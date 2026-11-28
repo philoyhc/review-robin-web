@@ -73,6 +73,7 @@ Taken 2026-11-28 at `3ec4683da`.
   - `panels/recheck` lacked the lost-race 409; `panels/lookup` read the database on the event loop;
   - Recheck audited when nothing was asked.
   A sign-in with no tenant gets no directory (`_directory_or_none`); the gate already refuses one, so it is defense in depth. Kept as decided: Save asks again for every unbound member (Recheck's cost on each save, bounded by the budget), and the lookup steps stay in the routes, beside their transactions.
+- Spec pass (2026-11-28, `spec-writer`, before the close): `applications.md` and `architecture.md` written for what shipped. Its flags: Create dossiers counts a file's rows per address, not per account, so Semantics' "counted against the per-person cap" holds only by address (the cap there is the row limit, so it does not bite); Invitees' *Recheck* is on the Invitees tab, not Process's card; the `directory.py` row needed no change.
 - Built against the ladder: Create dossiers' and Invitees' Recheck is a `recheck` action on their change route, Panels' its own route; Panels' CSV is looked up at import (`panels/lookup`) and again at Save.
 
 ## PR ladder
