@@ -100,14 +100,16 @@
    or a CSV (rulings 75, 77): Create dossiers' entries, or a Form's
    invitees (ruling 84). Its page script is `_people_list_js.html`, keyed
    by `data-cand-kind`. #}
-{% macro people_list(kind, listed, list_url, one, many, hint, titles, count=false, fold=true, via=false, manage=none, label=none, tally=none, strip=false) %}
+{% macro people_list(kind, listed, list_url, one, many, hint, titles, count=false, fold=true, via=false, manage=none, label=none, tally=none, strip=false, recheck=false) %}
   {# ``fold``: the list folds under its count (Process); a page of its own
      shows it whole. ``via``: a *How added* column (Invitees, AD2N).
      ``manage``: (page, url, pending) where the list is kept; Process shows a count
      line linking to it in place of the table (segment AD2N). ``tally``: a
      page's own count, on the left of the add row (author, 2026-11-27).
      ``strip``: the add row alone, the page reloading after a change (the
-     Dossiers page's one table, author 2026-11-27). #}
+     Dossiers page's one table, author 2026-11-27). ``recheck``: a
+     *Recheck the directory* button, asking again for the list's people not
+     yet matched to an account (segment AD2Y). #}
   <div data-cand-live data-cand-kind="{{ kind }}" data-cand-url="{{ list_url }}" data-cand-unit="{{ one }}|{{ many }}" data-cand-titles="{{ 'true' if titles else 'false' }}" data-cand-via="{{ 'true' if via else 'false' }}"{% if strip %} data-cand-reload{% endif %}>
   {% if tally %}<div class="pl-top"><div class="pn-readout pl-tally"><span class="pn-rl">{{ tally }}:</span> <span class="chip chip-info" data-cand-tally="{{ kind }}">{{ listed | length }}</span></div><div class="pl-add">{% endif %}
   {# Names or emails, several at once, separated by commas, as a panel's
@@ -129,6 +131,7 @@
     {% if count %}<label class="fc-l pc-cand-n">Dossiers per person<input class="fc-in" type="number" min="1" max="20" step="1" value="1" data-cand-n></label>{% endif %}
     <button type="button" class="btn btn-secondary" data-cand-add-all disabled title="Type a name or email first">Add</button>
     <button type="button" class="btn btn-secondary" data-cand-csv>Upload CSV…</button><input type="file" accept=".csv,text/csv" data-cand-file hidden aria-label="CSV of people to add">
+    {% if recheck %}<button type="button" class="btn btn-secondary" data-cand-recheck title="Ask the directory again for the people not yet matched to an account">Recheck the directory</button>{% endif %}
   </div>
   <p class="pc-line muted pc-hint">{{ hint | safe }} Rows that do not read are listed back, not saved.</p>
   <p class="muted fb-said" data-cand-said role="status"></p>

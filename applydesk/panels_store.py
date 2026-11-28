@@ -582,3 +582,18 @@ def bound_among(addresses: Iterable[str]) -> frozenset[str]:
         )
     finally:
         session.close()
+
+
+def person_ids(session: Session, public_id: str) -> list[int]:
+    """The people on the exercise's saved Panels roster: what *Recheck*
+    looks at (segment AD2Y)."""
+    exercise = session.scalar(select(Exercise.id).where(Exercise.public_id == public_id))
+    if exercise is None:
+        return []
+    return list(
+        session.scalars(
+            select(RosterEntry.person_id).where(
+                RosterEntry.exercise_id == exercise, RosterEntry.retired_at.is_(None)
+            )
+        )
+    )

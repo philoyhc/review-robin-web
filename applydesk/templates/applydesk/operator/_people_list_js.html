@@ -370,6 +370,11 @@
     var rm = e.target.closest("[data-cand-remove]");
     if (rm) { change(item, { action: "remove", entry_id: Number(rm.dataset.candRemove) }); return; }
     if (e.target.closest("[data-cand-csv]")) item.querySelector("[data-cand-file]").click();
+    // Recheck (segment AD2Y): the list's people not yet matched to an
+    // account asked of the directory again.
+    if (e.target.closest("[data-cand-recheck]")) {
+      change(item, { action: "recheck" }).then(function (why) { if (!why) reloadIfStrip(item); });
+    }
   });
   // The Form's invite list shows while Invitees is chosen (segment AD2I).
   root.addEventListener("change", function (e) {

@@ -180,3 +180,18 @@ def tab_shown(public_id: str) -> bool:
         return not eligibility.from_dossiers(session, exercise)
     finally:
         session.close()
+
+
+def person_ids(session: Session, public_id: str) -> list[int]:
+    """The people the Form's live invitations are for: what *Recheck*
+    looks at (segment AD2Y)."""
+    exercise = session.scalar(select(Exercise.id).where(Exercise.public_id == public_id))
+    if exercise is None:
+        return []
+    return list(
+        session.scalars(
+            select(Invitee.person_id).where(
+                Invitee.exercise_id == exercise, Invitee.removed_at.is_(None)
+            )
+        )
+    )

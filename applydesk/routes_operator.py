@@ -718,6 +718,31 @@ def directory_line(counts: directory_check.Counts, reason: str) -> str:
     return ", ".join(parts) + "." + kept
 
 
+#: *Recheck* held the same way (segment AD2Y).
+RENEW_RECHECK = (
+    "Your sign-in has expired, so the directory could not be asked. Sign in again, then recheck."
+)
+
+
+def recheck_line(lookup: directory_check.Lookup) -> str:
+    """What *Recheck* came to, in one line (segment AD2Y)."""
+    line = directory_line(lookup.counts, lookup.unchecked_reason)
+    return f"Rechecked. {line}" if line else "Everyone here is already verified."
+
+
+def _recheck_lookup(
+    request: Request, public_id: str, person_ids: Callable[[Session, str], list[int]]
+) -> directory_check.Lookup:
+    """A list's pending people looked up in the directory (segment AD2Y),
+    read in a session of its own so no transaction waits on the directory."""
+    asking = db.new_session()
+    try:
+        pending = directory_check.pending_addresses(asking, person_ids(asking, public_id))
+    finally:
+        asking.close()
+    return directory_check.look_up(_directory_or_none(request), pending)
+
+
 def _directory_or_none(request: Request) -> Finder | None:
     """The request's directory, or None when there is none to ask (no
     token): an upload then saves, every address not checked."""
@@ -778,6 +803,12 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
         )
         if lookup.stop:
             return JSONResponse({"error": RENEW, "renew": True}, status_code=400)
+    elif action == "recheck":
+        # Segment AD2Y: the list's pending people asked of the directory
+        # again, before the transaction that binds those found.
+        lookup = _recheck_lookup(request, exercise.public_id, svc.person_ids)
+        if lookup.stop:
+            return JSONResponse({"error": RENEW_RECHECK, "renew": True}, status_code=400)
     session = db.new_session()
     said = ""
     bad: tuple[str, ...] = ()
@@ -840,6 +871,16 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
                 if svc.remove(session, exercise.public_id, got["entry_id"], actor)
                 else "Not on the list: removed already."
             )
+        elif action == "recheck":
+            directory_check.recheck(
+                session,
+                candidates.exercise_row(session, exercise.public_id),
+                lookup,
+                (identity.tenant_id or "").strip(),
+                actor,
+                listed="candidates" if svc is candidates else "invitees",
+            )
+            said = recheck_line(lookup)
         elif action == "csv" and isinstance(got.get("text"), str):
             done = svc.import_csv(
                 session,
@@ -1049,6 +1090,38 @@ async def panels_lookup(request: Request, exercise_id: str) -> Response:
             "not_checked": lookup.counts.not_checked,
         }
     )
+
+
+@router.post("/exercises/{exercise_id}/panels/recheck", name="applydesk_panels_recheck")
+async def panels_recheck(request: Request, exercise_id: str) -> Response:
+    """Panels' *Recheck* (segment AD2Y): the saved roster's pending people
+    asked of the directory again, those found bound; the page reloads."""
+    await _page_json(request)
+    return await run_in_threadpool(_recheck_panels, request, exercise_id)
+
+
+def _recheck_panels(request: Request, exercise_id: str) -> Response:
+    exercise = exercise_or_404(exercise_id)
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    lookup = _recheck_lookup(request, exercise.public_id, panels_store.person_ids)
+    if lookup.stop:
+        return JSONResponse({"error": RENEW_RECHECK, "renew": True}, status_code=400)
+    session = db.new_session()
+    try:
+        actor = people.resolve(session, identity)
+        row = candidates.exercise_row(session, exercise.public_id)
+        directory_check.recheck(
+            session, row, lookup, (identity.tenant_id or "").strip(), actor, listed="panels"
+        )
+        session.commit()
+    except candidates.Refused as why:
+        session.rollback()
+        return JSONResponse({"error": str(why)}, status_code=400)
+    finally:
+        session.close()
+    return JSONResponse({"said": recheck_line(lookup)})
 
 
 @router.post("/exercises/{exercise_id}/panels", name="applydesk_exercise_panels_save")

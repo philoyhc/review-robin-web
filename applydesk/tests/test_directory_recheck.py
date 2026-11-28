@@ -1,0 +1,137 @@
+"""*Recheck* (segment AD2Y rung 5): a list's people not yet matched to a
+directory account asked of the directory again, those now found bound and
+the counts audited; an expired sign-in binds nothing."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from applydesk import db, directory
+from applydesk.models import AuditEvent, Exercise, Person
+from applydesk.tests._host import host_with
+from cordware.graph import DirectoryUser, GraphError
+
+pytestmark = pytest.mark.usefixtures("applydesk_db")
+
+LOBBY = "/applydesk/operator/exercises"
+MODEL = "wa9juxbc2t"
+FOUND = "arun.kumar@example.edu"  # in the fake directory, in no sample
+MISSING = "nobody.here@example.edu"
+FILE = f"Name,Email\nArun,{FOUND}\nNobody,{MISSING}\n"
+
+
+def _client() -> TestClient:
+    return TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+
+
+def _no_directory(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_token(request: object) -> object:
+        raise GraphError("no_token")
+
+    monkeypatch.setattr(directory, "for_request", no_token)
+
+
+def _bound(address: str) -> bool:
+    session = db.new_session()
+    try:
+        found = session.scalar(select(Person).where(Person.email_key == address))
+        return found is not None and found.object_id is not None
+    finally:
+        session.close()
+
+
+def _last_recheck() -> dict[str, Any]:
+    session = db.new_session()
+    try:
+        event = session.scalar(
+            select(AuditEvent)
+            .where(AuditEvent.event_type == "exercise.directory_rechecked")
+            .order_by(AuditEvent.id.desc())
+        )
+        assert event is not None
+        return dict(event.detail or {})
+    finally:
+        session.close()
+
+
+@pytest.mark.parametrize("path", ["candidates", "invitees"])
+def test_recheck_binds_whom_the_directory_now_finds(
+    path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _client()
+    with monkeypatch.context() as m:
+        _no_directory(m)
+        assert (
+            client.post(f"{LOBBY}/{MODEL}/{path}", json={"action": "csv", "text": FILE}).status_code
+            == 200
+        )
+    assert not _bound(FOUND)
+    reply = client.post(f"{LOBBY}/{MODEL}/{path}", json={"action": "recheck"})
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["said"].startswith("Rechecked. Directory: 1 found, 1 not found.")
+    assert _bound(FOUND) and not _bound(MISSING)
+    listed = {c["email"]: c["verified"] for c in reply.json()["candidates"]}
+    assert listed[FOUND] is True
+    detail = _last_recheck()
+    assert detail["context"]["list"] == path
+    assert detail["counts"]["directory_by_mail"] == 1
+
+
+class _Expired:
+    def find_users(self, address: str) -> list[DirectoryUser]:
+        raise GraphError("unauthorized", 401)
+
+    def search_users(self, prefix: str) -> list[DirectoryUser]:
+        raise GraphError("unauthorized", 401)
+
+
+def test_an_expired_sign_in_binds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _client()
+    with monkeypatch.context() as m:
+        _no_directory(m)
+        client.post(f"{LOBBY}/{MODEL}/invitees", json={"action": "csv", "text": FILE})
+    monkeypatch.setattr(directory, "for_request", lambda request: _Expired())
+    reply = client.post(f"{LOBBY}/{MODEL}/invitees", json={"action": "recheck"})
+    assert reply.status_code == 400 and reply.json()["renew"] is True
+    assert not _bound(FOUND)
+
+
+def test_nothing_pending_says_so() -> None:
+    client = _client()
+    client.post(f"{LOBBY}/{MODEL}/invitees", json={"action": "csv", "text": f"Email\n{FOUND}\n"})
+    reply = client.post(f"{LOBBY}/{MODEL}/invitees", json={"action": "recheck"})
+    assert reply.json()["said"] == "Everyone here is already verified."
+
+
+def test_panels_recheck_binds_the_saved_roster(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _client()
+    made = client.post(f"{LOBBY}/new", data={"name": "Recheck panels"}).headers["location"]
+    made = made.rsplit("/", 1)[-1]
+    snapshot = {
+        "revision": 0,
+        "panels": [{"key": "made-1", "name": "Readers"}],
+        "people": [
+            {"name": "Arun", "email": FOUND, "note": "", "panels": ["made-1"]},
+            {"name": "Nobody", "email": MISSING, "note": "", "panels": ["made-1"]},
+        ],
+    }
+    with monkeypatch.context() as m:
+        _no_directory(m)
+        assert client.post(f"{LOBBY}/{made}/panels", json=snapshot).status_code == 200
+    assert not _bound(FOUND)
+    reply = client.post(f"{LOBBY}/{made}/panels/recheck", json={})
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["said"].startswith("Rechecked. Directory: 1 found")
+    assert _bound(FOUND)
+    assert _last_recheck()["context"]["list"] == "panels"
+    session = db.new_session()
+    try:
+        assert (
+            session.scalar(select(Exercise.panels_revision).where(Exercise.public_id == made)) == 1
+        )
+    finally:
+        session.close()

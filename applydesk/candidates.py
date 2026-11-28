@@ -462,3 +462,18 @@ def csv_addresses(text: str) -> list[str]:
         if address and len(address) <= MAX_EMAIL and _EMAIL.fullmatch(address):
             found.append(address)
     return found
+
+
+def person_ids(session: Session, public_id: str) -> list[int]:
+    """The people the exercise's live entries are for: what *Recheck*
+    looks at (segment AD2Y)."""
+    exercise = session.scalar(select(Exercise.id).where(Exercise.public_id == public_id))
+    if exercise is None:
+        return []
+    return list(
+        session.scalars(
+            select(Candidate.person_id).where(
+                Candidate.exercise_id == exercise, Candidate.removed_at.is_(None)
+            )
+        )
+    )

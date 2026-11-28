@@ -50,6 +50,7 @@
       <span class="pn-chips" data-pn-chips>{% for p in panels %}<span class="chip chip-info" data-panel="{{ p.key }}"><span data-pn-name>{{ p.name }}</span>&nbsp;(<span data-pn-num>{{ p.members | length }}</span>)</span>{% endfor %}</span>
       <span class="pn-rl" data-pn-inuse>· {{ used | length }} in use</span>
       <button class="btn btn-secondary pn-manage" type="button" data-pn-act="manage" aria-expanded="false" aria-controls="pn-manage">Manage panels</button>
+      <button class="btn btn-secondary" type="button" data-pn-recheck="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/panels/recheck') }}" title="Ask the directory again for the people not yet matched to an account">Recheck the directory</button>
     </div>
     <ul class="pc-issues" data-pn-issues hidden></ul>
     <p class="pn-said" data-pn-said aria-live="polite"></p>
@@ -1078,6 +1079,22 @@
     };
   };
   root.addEventListener("applydesk:saved", function () { keptAny = false; keptMark.hidden = true; });
+  // Recheck (segment AD2Y): the saved roster's people not yet matched to
+  // an account asked of the directory again; the page reloads to show
+  // them. Refused while something here is not yet saved.
+  var recheck = root.querySelector("[data-pn-recheck]");
+  if (recheck) recheck.addEventListener("click", function () {
+    if (keptAny || anyPending() || rowsPending()) { said.textContent = "Save first, then recheck."; return; }
+    said.textContent = "Asking the directory…";
+    ask(recheck.dataset.pnRecheck, {}).then(function (got) {
+      try { sessionStorage.setItem("applydeskPanelsSaid", got.said); } catch (e) {}
+      location.reload();
+    }, function (e) { said.textContent = e.message; });
+  });
+  try {
+    var told = sessionStorage.getItem("applydeskPanelsSaid");
+    if (told) { said.textContent = told; sessionStorage.removeItem("applydeskPanelsSaid"); }
+  } catch (e) {}
   check();
 })();
 </script>

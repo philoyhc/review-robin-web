@@ -20,10 +20,11 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import people
-from applydesk.models import Person
+from applydesk import audit, people
+from applydesk.models import Exercise, Person
 from cordware.graph import RESOLVED, Finder, Outcome, look_up_all
 
 #: The lookup's time budget, in seconds, as Review Robin's upload has: a
@@ -147,4 +148,41 @@ def bind(
     for key, outcome in lookup.outcomes.items():
         if outcome.status in RESOLVED and outcome.user is not None:
             bound[key] = people.from_directory(session, outcome.user, tenant_id, actor)
+    return bound
+
+
+def pending_addresses(session: Session, person_ids: Iterable[int]) -> list[str]:
+    """The addresses of ``person_ids`` no directory account binds yet: what
+    *Recheck* asks about (segment AD2Y)."""
+    ids = list(dict.fromkeys(person_ids))
+    if not ids:
+        return []
+    found = session.scalars(
+        select(Person.email).where(Person.id.in_(ids), Person.object_id.is_(None))
+    )
+    return [e for e in found if e]
+
+
+def recheck(
+    session: Session,
+    exercise: Exercise,
+    lookup: Lookup,
+    tenant_id: str,
+    actor: Person | None,
+    *,
+    listed: str,
+) -> dict[str, Person]:
+    """*Recheck* (segment AD2Y): bind the people ``lookup`` found among a
+    list's pending ones, and audit the counts, ``listed`` naming the list
+    (`candidates`, `invitees` or `panels`). Flushes."""
+    bound = bind(session, lookup, tenant_id, actor)
+    audit.write_event(
+        session,
+        event_type="exercise.directory_rechecked",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(**lookup.counts.as_dict()),
+        context={"list": listed}
+        | ({"directory_unchecked": lookup.unchecked_reason} if lookup.unchecked_reason else {}),
+    )
     return bound
