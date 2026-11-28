@@ -24,7 +24,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/alembic.ini`, `applydesk/alembic/` | Its migration history ("The database") |
 | `applydesk/people.py` | People and their binding: `resolve` at sign-in, `from_directory` for a directory find, `pending` for an address the directory did not find ("Binding") |
 | `applydesk/directory.py` | The people search every place that adds people uses: people on record first, then the directory through `cordware/graph.py`; a failed directory search is reported, never read as nobody there. `for_request` is the request's directory; a local run's fake one finds Cordware's fake accounts first, then `local_directory.PEOPLE` |
-| `applydesk/directory_check.py` | Addresses an upload takes in, looked up in the directory (segment AD2Y): `look_up` asks each distinct address once through `cordware.graph.look_up_all` and counts the answers (`Counts`: by mail, by UPN, not found, ambiguous, not checked; `unchecked_reason`; `stop` when Graph refused an expired sign-in), touching no database; `bind` binds each resolved address's person (`people.from_directory`) in the caller's transaction. Not found stays the caller's to keep pending |
+| `applydesk/directory_check.py` | Addresses an upload takes in, looked up in the directory (segment AD2Y): `look_up` asks each distinct address once through `cordware.graph.look_up_all` and counts the answers (`Counts`: by mail, by UPN, not found, ambiguous, not checked, and `held` for *Recheck* only; `unchecked_reason`; `stop` when Graph refused an expired sign-in), touching no database; `bind` binds each resolved address's person (`people.from_directory`) in the caller's transaction. Not found stays the caller's to keep pending. `pending_addresses` names a list's people no account binds yet; `recheck` binds those a lookup found, counts one found on an account another person holds as held, and audits `exercise.directory_rechecked` |
 | `applydesk/operators.py` | The rules of who may operate and who operates each exercise: the allowlist (`admit`, `revoke`), the Admin tier (`promote`, `demote`; `is_admin`; `is_protected` marks a super-admin's row, which no Revoke, Promote or Demote acts on; `keeps_the_list` says who admits and revokes, `makes_admins` who promotes and demotes) and an exercise's Owners and operators (`create_exercise`, `add_operator`, `remove_operator`, `hand_over`, `adopt`, `can_operate`, `is_owner`, `owners_of`; `owner_labels` names each exercise's Owners, comma-separated, for the Owners columns). `Actor` is the person, whether they are the super-admin, and `platform`, the seed acting as no one with every exercise, never built from a sign-in. Refusing with `Refused` and its `key` ("Operators"); `_allowed` re-reads the allowlist row, under `FOR SHARE` where a change rests on it |
 | `applydesk/audit.py` | `write_event` in Review Robin's envelope, copied, and `EVENT_SCHEMAS` ("Audit") |
 | `applydesk/local_directory.py` | The directory a local run searches (segment AD2X): `PEOPLE`, the RA exercise's panels' 48 people as (name, email) pairs, written out as data, never derived from `sample_data` |
@@ -37,9 +37,9 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/stages.py` | Stages, gates, outcomes and their rules; each row's cells; evaluators, assignments and pairs. `plan_of` reads the stored timeline (`process_store.stored_stages`) once Process has saved the exercise, else the sample (a new exercise's one stage); `gate_keyed` and `gate_numbered` find a gate by its key or its old number; `rule_problems` is what a rule reads amiss |
 | `applydesk/process_store.py` | An exercise's timeline in the database ("Process"): `load` and `stored_stages` build the dataclasses the pages read, `save` keeps a page's snapshot whole (the revision guard, keys, the references check, the audit), `move_form` is Home's *Open form* and *Close form*. Flushes, never commits; refuses with `Refused` and its `key` |
 | `applydesk/rules.py` | The rule engine, the only rule evaluator: `propose` answers what each rule would change in a table of dossiers (Dossiers' *Apply rules…*), over `Dossier`, `Column` and `Cell` rows built by `columns_of` and `rows_of`. Pure: reads no database |
-| `applydesk/candidates.py` | An exercise's entries, shown as *Create dossiers* (`Candidate` in code; "Candidates"): `listing`, `add`, `add_many`, `remove` and `import_csv`; `set_per_person`, the Form's *Max dossiers per person*. Flushes, never commits |
+| `applydesk/candidates.py` | An exercise's entries, shown as *Create dossiers* (`Candidate` in code; "Candidates"): `listing`, `add`, `add_many`, `remove` and `import_csv`; `set_per_person`, the Form's *Max dossiers per person*; `csv_addresses`, a CSV's *Email* values for the route to look up before `import_csv`; `person_ids`, the people *Recheck* looks at. Flushes, never commits |
 | `applydesk/dossiers.py` | An exercise's dossiers ("Dossiers"): `record_samples` (the seed's), `feeds_gates`, `sync_candidates` (mints), `retire_for`, and the readers Process and Dossiers draw rows from (`candidate_rows`, `hand_rows`, `verified_emails`). Flushes, never commits |
-| `applydesk/invitees.py` | A Form's invite list ("Invitees"): `listing`, `full`, `add`, `remove` and `import_csv`, sharing `candidates.read_csv`; `tab_shown`, whether the Setup row shows the Invitees tab. Flushes, never commits |
+| `applydesk/invitees.py` | A Form's invite list ("Invitees"): `listing`, `full`, `add`, `remove` and `import_csv`, sharing `candidates.read_csv`; `person_ids`, the people *Recheck* looks at; `tab_shown`, whether the Setup row shows the Invitees tab. Flushes, never commits |
 | `applydesk/eligibility.py` | Who may apply (segment AD4A; ruling 84): `may_apply` answers why a person may apply to an exercise (`open`, `invited`, `dossier`) or None, by the Form's *Who may apply* as stored, Create dossiers' entries when it is on the timeline. Reads only |
 | `applydesk/participant.py` | The signed-in person on `/me` (segment AD4A): `signed_in` binds the identity to a person (`people.resolve`); `my_applications`, `open_to`, `archived_ids`, `on_me` (with `ON_ME`) and `lobby` give *Open to me* (each exercise on /me whose Form admits them, with why) and *My applications*; `may_see` and `owns` gate the exercise and application pages. Never shows an archived exercise |
 | `applydesk/timeline_checks.py` | The timeline checked as saved, whole: the errors and warnings Process's Outline shows (`NO_FIRST_ITEM`, `POPULATE_AFTER_FORM`, `NO_ENTRIES`, `NO_INVITEES`, `NO_LAST_OUTCOME`) |
@@ -52,7 +52,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/process_save.py` | Process's *Save*, before the store: the page's snapshot shape-checked and built back into stages (`build`), minting the keys of what the page added; `build(checking=True)` serves the rules check |
 | `applydesk/form_store.py` | An exercise's form in the database (segment AD2D): `parse`, `load`, `stored`, `revision`, `save` (under `panels_store.lock`, guarded by `exercise.form_revision`; "Form") |
 | `applydesk/email_store.py` | An exercise's emails in the database (segment AD2L): `sends`, `stored_sends` and `save_sends` (Process's ticks, in its transaction); `templates`, `stored_templates` and `save_template` (one card, under `panels_store.lock`, the owed check made under the lock, guarded by the template's `version`; "Emails") |
-| `applydesk/panels_store.py` | An exercise's panels and the Panels roster in the database (segment AD2E): `load`, `stored`, `revision`, `lock`, `save` (guarded by `exercise.panels_revision`) and `adopt` for the panels Form and Process make ("Panels") |
+| `applydesk/panels_store.py` | An exercise's panels and the Panels roster in the database (segment AD2E): `load`, `stored`, `revision`, `lock`, `save` (guarded by `exercise.panels_revision`) and `adopt` for the panels Form and Process make; `unbound_addresses`, the members no bound person holds (what a save asks the directory); `bound_among`, which addresses a bound person holds (the table's pills); `person_ids`, the people *Recheck* looks at ("Panels") |
 | `applydesk/tones.py` | Each state's chip tone, one map for every page |
 | `applydesk/paging.py` | A long table's pages, 200 rows each, and its sort read from the query |
 | `applydesk/templates/applydesk/` | Its templates; `base.html` carries the favicon and the bar |
@@ -259,9 +259,14 @@ save drops is retired.
   keeping their keys; the seed writes none. Names park on placeholders
   before they are written, so two panels may swap names in one save.
 - **Caps:** at most 50 panels and 2,000 people (`MAX_PANELS`, `MAX_PEOPLE`).
-- **People.** An address is matched to a person on record (a bound one first,
-  by its address snapshot, else a pending one), else made pending
-  (`people.pending`).
+- **People.** An address the caller's `lookup` resolved is its account's
+  person (`directory_check.bind`, in the save's transaction); any other is
+  matched to a person on record (a bound one first, by its address snapshot,
+  else a pending one), else made pending (`people.pending`). Two rows that
+  reach one person (an account's mail and UPN) are one roster entry, kept
+  on every panel either row ticks. The route looks up before the
+  transaction (`unbound_addresses`), and refuses on an expired sign-in
+  before `save` runs.
 - **Audit.** `exercise.panels_saved`: a counts envelope (`panels`, `people`,
   `retired`) and `context.revision`; an adoption audits the same.
 
@@ -331,7 +336,7 @@ records and each card's template. Nothing is deleted.
 `invitation`, shown as *Invitees*). `add` and `remove` flush and audit
 (`invitee.added`, `invitee.removed`); a person is listed once
 (`uq_invitee_pair`), and removing then adding revives the same row. `import_csv`
-reads as Create dossiers' does. The list is kept as each change is made, not by
+reads as Create dossiers' does, with the route's directory `lookup`. The list is kept as each change is made, not by
 Process's save, through `GET …/invitees/search` and `POST …/invitees`. An
 archived or deleted exercise refuses every change. `timeline_checks` warns when
 the Form is for invitees and none is listed.
@@ -355,8 +360,9 @@ holds unless a title is given; `add_many` adds a count of them (Add's
 *Dossiers per person*, 1 to 20). `add` and `remove` flush and audit; removing
 sets `removed_at` and retires the entry's dossier, and adding the person again
 is a new entry. `import_csv` adds each good row, matching an address to a
-person on record or making a pending one (`people.pending`), and returns the
-rows it could not read, not saved. An archived or deleted exercise refuses
+person the route's directory `lookup` resolved (`directory_check.bind`), else
+on record, else making a pending one (`people.pending`), and returns the
+rows it could not read, not saved, with the directory's counts. An archived or deleted exercise refuses
 every change.
 
 ### Dossiers
@@ -450,7 +456,11 @@ and `retired`; `context.revision`), `exercise.stage_reverted` (`reason`,
 `cards`, `fields`, `retired`; `context.revision`), `exercise.email_saved`
 (`context`: `item`, `audience`, `version`, `written`), `candidate.added` (`refs.person_id`, `refs.candidate_id`, `context.via`), `candidate.removed`
 (`refs.person_id`, `refs.candidate_id`), `exercise.dossiers_per_person_set` (a changes envelope), `invitee.added` (`refs.person_id`, `context.via`) and `invitee.removed`
-(`refs.person_id`). A directory find is audited to the searcher, not the
+(`refs.person_id`), `candidate.imported` and `invitee.imported` (a counts
+envelope: `added`, `already`, `bad` and the directory's `directory_*` counts;
+`context.directory_unchecked` when any address went unchecked) and
+`exercise.directory_rechecked` (the directory's counts, `directory_held`
+when any; `context.list`: `candidates`, `invitees` or `panels`). A directory find is audited to the searcher, not the
 person found.
 
 ### The seed

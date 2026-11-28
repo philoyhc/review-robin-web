@@ -986,7 +986,9 @@ but the lobby's *Stage* column reads:
     list under the box as a name is typed, the people search's matches; a
     pick is that account's pill. The box grows with its pills to five
     rows, then scrolls. *Add* invites each pill; *Upload CSV…* takes an
-    *Email* column. Each add and removal is made at once, audited
+    *Email* column, each address looked up in the directory as Create
+    dossiers' CSV's are (its *CSV* item, under Create dossiers), recorded as
+    `invitee.imported`; two addresses of one account are one invitee. Each add and removal is made at once, audited
     (`invitee.added`, `invitee.removed`), outside the Form's lock and not
     waiting for *Save*. Routes: `GET …/invitees/search`, `POST
     …/invitees` (`search`, `remove` and `csv` changes, as Create dossiers').
@@ -1005,7 +1007,9 @@ but the lobby's *Stage* column reads:
   2026-11-27), above the full list (Name, Email, *How added*: Search or CSV,
   Added, *Remove*), each change kept as made. An address bound to a
   directory account is a pill, as Panels shows a verified one; its name is
-  the directory's.
+  the directory's. A *Recheck the directory* button on the tab asks
+  again for the pending people (*Recheck the directory* under Create
+  dossiers' CSV; audited with `context.list` `invitees`).
 - **A gate** is one Review Robin run (ruling 28), in four parts, in this
   order. The *Gate* and *Evaluators* cards are collapsible, start shut and
   say what they hold on their summary line (`stages.gate_summary`,
@@ -1347,12 +1351,31 @@ but the lobby's *Stage* column reads:
   - **CSV** has an *Email* column and, if given, a *Name* and a *Title*
     (any case, any order), one dossier a row, at most 2,000 rows; a person
     may be in it as often as they are to hold dossiers, and a row without a
-    title is *Dossier n*. Each row's address is matched to a person on
-    record, else made a pending person (`people.pending`; the directory is
-    not searched per row); a name fills a pending person's blank name. The
-    good rows are saved in one transaction and the rest reported back by row
-    number, not saved. A file with no *Email* column, an empty file or one
-    that cannot be read is refused whole. Added as `csv`.
+    title is *Dossier n*. Before anything is written, each distinct address
+    is looked up in the directory (`applydesk/directory_check.py`; the
+    route, not the service, asks). One found, by mail or by UPN, is bound to
+    its account's person (`people.from_directory`; a pending person on that
+    address is bound in place). One not found, or matching several accounts,
+    is made a pending person (`people.pending`) and counted, never refused;
+    a name fills a pending person's blank name. Two addresses that resolve to
+    one account are one person. The reply's `said` carries one directory line (*Directory: n found, n not
+    found, n matching more than one account, n on an account already on
+    record under another address, n not checked (why)*; *Those not found are
+    kept, unverified.*), and the upload is audited as `candidate.imported`
+    with the counts. With no directory to ask (no token, a refused sign-in,
+    no tenant) the file saves with every address *not checked*; an expired
+    sign-in (`unauthorized`) saves nothing and asks the operator to sign in
+    again. The good rows are saved in one transaction and the rest reported
+    back by row number, not saved. A file with no *Email* column, an empty
+    file or one that cannot be read is refused whole. Added as `csv`.
+  - **Recheck the directory** (`recheck` action on the same route) asks again
+    for the entries' people still pending, those found are bound, and the
+    reply names the counts in the same line, *Rechecked.* first. A person
+    found on an account another person already holds by its other address
+    stays pending and is counted as held, not found. An expired sign-in
+    refuses it; nothing asked is not audited. Audited
+    `exercise.directory_rechecked` (`context.list`: `candidates`). The button
+    is in the *Add people* row on Dossiers.
   - **Dossiers.** Each entry is one dossier. Where the item is the first of
     the first stage (`dossiers.feeds_gates`), its dossiers are minted with
     their own IDs once the exercise is published (`dossiers.sync_candidates`)
@@ -1394,7 +1417,12 @@ A panel made on Form or Process appears here once that page is saved.
 - **The roster card.** *People* (the count of rows), a pill per panel with its
   count, how many panels are in use, and *Manage panels*. Problems list under
   it: an email not found in the directory, one listed twice, a panel in use
-  with nobody on it.
+  with nobody on it. *Recheck the directory* on the card asks again for the
+  saved roster's people not yet matched to an account, those found are
+  bound (counts as Create dossiers' *Recheck*, `exercise.directory_rechecked`
+  with `context.list` `panels`), and the page reloads with the reply's line.
+  The page refuses it (*Save first, then recheck.*) while anything is
+  unsaved. An expired sign-in refuses it.
 - **Manage panels** opens a card of actions (ruling 23), where Review Robin
   has *Unlock*:
   - *Panels*: each panel's name edited in place, *Copy emails* (its addresses,
@@ -1407,8 +1435,12 @@ A panel made on Form or Process appears here once that page is saved.
     *+New panel…* has; a row is added for anyone not yet in the table.
     *+Panel* is Secondary.
   - *Upload*: *Upload CSV* and *Download CSV*. The CSV has `Name`, `Email` and
-    `Note` and a column per panel by name, marked for each member; people not
-    found in the directory are left out and named.
+    `Note` and a column per panel by name, marked for each member. The file's
+    addresses are first asked of the directory (`POST …/panels/lookup`; it
+    saves nothing, and an expired sign-in imports nothing). People not found
+    are added unverified and named; a row is one person by the address they
+    will hold, so a UPN the directory resolves to its mail meets that mail's
+    row, their panels joining.
   - *Cancel*, *Save* and *Close* at the card's bottom right. A rename, a
     panel added and a panel retired wait for *Save*: each is marked *not
     saved yet* (a retired panel's heading and chip struck through), and the
@@ -1441,8 +1473,16 @@ A panel made on Form or Process appears here once that page is saved.
   (Enter too) keeps its changes on the page; unticking without ✓ puts the row
   back, and a new row never kept goes. A verified email, found in the
   directory, is a pill, clicked to change it; unticked it reads as text, red
-  when the directory has no such person.
+  when the directory has no such person. A member is a pill on load when a
+  bound person holds the address (`panels_store.bound_among`). The email
+  box's typeahead is the directory's people search (`GET …/panels/search`:
+  people on record and bound first, then the directory; a failed search says
+  so), not the sample institution; a person picked there is already found.
 - **Checks.** An email is required, found in the directory and listed once.
+  A typed entry must be found: looked up as typed (`…/panels/lookup`, or
+  a name searched), or picked from the typeahead. An unchanged
+  unverified row already on the roster (an upload's not-found address) may
+  be kept with ✓.
 - **Save** (`routes_operator._save_panels`; `applydesk/panels_store.py`),
   for every exercise: the page's panels and roster are
   kept in the database, and a page saved says *Saved.*.
@@ -1467,9 +1507,15 @@ A panel made on Form or Process appears here once that page is saved.
     and never reused: a retired panel keeps its key, so a question or gate
     naming it reads as missing, never as another panel. A page's own
     placeholder key (`made-1`, `new-1`) never reaches a row.
-  - **People.** Each address is matched to a person on record, else made
-    pending (`people.pending`), as Create dossiers' CSV is; the directory is not
-    searched per row. The note belongs to the person's row, not to each panel.
+  - **People.** Before the transaction, Save asks the directory about the
+    members no bound person holds (`panels_store.unbound_addresses`) and
+    binds those found (`people.from_directory`); a roster already bound
+    costs no lookup. Any other address is matched to a person on record, else
+    made pending (`people.pending`), as Create dossiers' CSV is, never
+    refused for not being found. An expired sign-in saves nothing (400,
+    *Sign in again, then save again*); with no directory to ask the roster
+    saves unbound. An account's mail and its UPN on two rows are one member,
+    kept once and on every panel either row ticks. The note belongs to the person's row, not to each panel.
     A name left blank is stored blank and shown as the address. A row ticked
     on no panel stays on the roster; a row removed retires its entry and
     memberships, and adding the person again revives them.
@@ -1482,7 +1528,8 @@ A panel made on Form or Process appears here once that page is saved.
   exercise's lock, so a refusal of either keeps neither. It is minted a key,
   named and capped as above, its members join the roster, and a panel the
   exercise already holds by that name is that panel, not a second one. A
-  save naming no new panel writes no panels save.
+  save naming no new panel writes no panels save. Its members box still
+  checks against the sample institution, not the directory (deferred).
 - **An opened gate** (`workflow.gate_opened`: its Review Robin session has
   opened, ruling 29) keeps the roster it opened with: its panel says so here,
   with an *Opened* chip, and on Process. Every panel source of a gate counts
