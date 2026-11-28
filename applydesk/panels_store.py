@@ -366,7 +366,12 @@ def _write(
     for position, (member, keys) in enumerate(state.roster):
         person = _on_record(session, member.email, actor, bound)
         if person.id in kept:
-            raise Refused(f"{member.email} is someone already on the roster under another address.")
+            # Two addresses for one directory account (its mail and its
+            # UPN) are one person: kept once, on every panel either row
+            # ticks (segment AD2Y semantics, cold read).
+            first, ticked = kept[person.id]
+            kept[person.id] = (first, ticked | keys)
+            continue
         entry = entries.get(person.id)
         if entry is None:
             entry = RosterEntry(exercise_id=exercise.id, person_id=person.id)

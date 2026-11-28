@@ -704,13 +704,17 @@ _UNCHECKED = {
 def directory_line(counts: directory_check.Counts, reason: str) -> str:
     """What the directory said of an upload's addresses, in one line
     (segment AD2Y): found, not found, ambiguous, not checked and why."""
-    if not (counts.found or counts.not_found or counts.ambiguous or counts.not_checked):
+    if not (
+        counts.found or counts.not_found or counts.ambiguous or counts.not_checked or counts.held
+    ):
         return ""
     parts = [f"Directory: {counts.found} found"]
     if counts.not_found:
         parts.append(f"{counts.not_found} not found")
     if counts.ambiguous:
         parts.append(f"{counts.ambiguous} matching more than one account")
+    if counts.held:
+        parts.append(f"{counts.held} on an account already on record under another address")
     if counts.not_checked:
         why = _UNCHECKED.get(reason, "the directory could not be reached")
         parts.append(f"{counts.not_checked} not checked ({why})")
@@ -724,9 +728,9 @@ RENEW_RECHECK = (
 )
 
 
-def recheck_line(lookup: directory_check.Lookup) -> str:
+def recheck_line(counts: directory_check.Counts, reason: str) -> str:
     """What *Recheck* came to, in one line (segment AD2Y)."""
-    line = directory_line(lookup.counts, lookup.unchecked_reason)
+    line = directory_line(counts, reason)
     return f"Rechecked. {line}" if line else "Everyone here is already verified."
 
 
@@ -745,7 +749,11 @@ def _recheck_lookup(
 
 def _directory_or_none(request: Request) -> Finder | None:
     """The request's directory, or None when there is none to ask (no
-    token): an upload then saves, every address not checked."""
+    token, or a sign-in with no tenant to bind an account in: cold read):
+    an upload then saves, every address not checked."""
+    signed_in = current_identity(request)
+    if signed_in is None or not (signed_in.tenant_id or "").strip():
+        return None
     try:
         return directory.for_request(request)
     except GraphError:
@@ -872,7 +880,7 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
                 else "Not on the list: removed already."
             )
         elif action == "recheck":
-            directory_check.recheck(
+            counts = directory_check.recheck(
                 session,
                 candidates.exercise_row(session, exercise.public_id),
                 lookup,
@@ -880,7 +888,7 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
                 actor,
                 listed="candidates" if svc is candidates else "invitees",
             )
-            said = recheck_line(lookup)
+            said = recheck_line(counts, lookup.unchecked_reason)
         elif action == "csv" and isinstance(got.get("text"), str):
             done = svc.import_csv(
                 session,
@@ -1065,16 +1073,18 @@ async def panels_lookup(request: Request, exercise_id: str) -> Response:
     """Panels' CSV and typed addresses asked of the directory (segment
     AD2Y): each found one as [name, mail], by its address as sent, and
     the line an upload shows. Nothing is saved: Save binds them."""
-    exercise_or_404(exercise_id)
     sent = await _page_json(request)
+    return await run_in_threadpool(_lookup_panels, request, exercise_id, sent)
+
+
+def _lookup_panels(request: Request, exercise_id: str, sent: object) -> Response:
+    exercise_or_404(exercise_id)
     got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
     raw = got.get("addresses")
     if not isinstance(raw, list) or len(cast(list[Any], raw)) > candidates.MAX_ROWS:
         return JSONResponse({"error": "The addresses are malformed."}, status_code=400)
     addresses = [a for a in cast(list[Any], raw) if isinstance(a, str)]
-    lookup = await run_in_threadpool(
-        directory_check.look_up, _directory_or_none(request), addresses
-    )
+    lookup = directory_check.look_up(_directory_or_none(request), addresses)
     if lookup.stop:
         return JSONResponse({"error": RENEW, "renew": True}, status_code=400)
     found: dict[str, list[str]] = {}
@@ -1112,16 +1122,23 @@ def _recheck_panels(request: Request, exercise_id: str) -> Response:
     try:
         actor = people.resolve(session, identity)
         row = candidates.exercise_row(session, exercise.public_id)
-        directory_check.recheck(
+        counts = directory_check.recheck(
             session, row, lookup, (identity.tenant_id or "").strip(), actor, listed="panels"
         )
         session.commit()
     except candidates.Refused as why:
         session.rollback()
         return JSONResponse({"error": str(why)}, status_code=400)
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        return JSONResponse(
+            {"error": "Someone else changed these people just now; try again."}, status_code=409
+        )
     finally:
         session.close()
-    return JSONResponse({"said": recheck_line(lookup)})
+    return JSONResponse({"said": recheck_line(counts, lookup.unchecked_reason)})
 
 
 @router.post("/exercises/{exercise_id}/panels", name="applydesk_exercise_panels_save")

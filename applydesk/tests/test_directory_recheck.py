@@ -135,3 +135,46 @@ def test_panels_recheck_binds_the_saved_roster(monkeypatch: pytest.MonkeyPatch) 
         )
     finally:
         session.close()
+
+
+def test_an_account_held_under_another_address_is_held_not_found() -> None:
+    """Cold read: a pending person by an account's UPN, while that account's
+    person is on record by its mail, stays pending; Recheck says so rather
+    than counting them found every time."""
+    from applydesk import invitees, people
+    from cordware.graph import FAKE_USERS
+
+    jane = FAKE_USERS[0]  # mail jane.tan@, UPN e0123456@
+    session = db.new_session()
+    try:
+        people.from_directory(session, jane, "local-tenant", None)
+        waiting = people.pending(session, jane.user_principal_name, None)
+        invitees.add(session, MODEL, waiting, "csv", None)
+        session.commit()
+    finally:
+        session.close()
+    reply = _client().post(f"{LOBBY}/{MODEL}/invitees", json={"action": "recheck"})
+    assert reply.status_code == 200, reply.text
+    said = reply.json()["said"]
+    assert "0 found" in said and "1 on an account already on record under another address" in said
+    assert _last_recheck()["counts"]["directory_held"] == 1
+
+
+def test_panels_recheck_with_an_expired_sign_in_binds_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _client()
+    made = client.post(f"{LOBBY}/new", data={"name": "Expired recheck"}).headers["location"]
+    made = made.rsplit("/", 1)[-1]
+    snapshot = {
+        "revision": 0,
+        "panels": [{"key": "made-1", "name": "Readers"}],
+        "people": [{"name": "Arun", "email": FOUND, "note": "", "panels": ["made-1"]}],
+    }
+    with monkeypatch.context() as m:
+        _no_directory(m)
+        assert client.post(f"{LOBBY}/{made}/panels", json=snapshot).status_code == 200
+    monkeypatch.setattr(directory, "for_request", lambda request: _Expired())
+    reply = client.post(f"{LOBBY}/{made}/panels/recheck", json={})
+    assert reply.status_code == 400 and reply.json()["renew"] is True
+    assert not _bound(FOUND)

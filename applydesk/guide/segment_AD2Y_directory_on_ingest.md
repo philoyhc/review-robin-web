@@ -67,6 +67,13 @@ Taken 2026-11-28 at `3ec4683da`.
 - Rung 3: the lookup runs in the route before any write; the upload records `candidate.imported` / `invitee.imported` with its counts and the directory's; the reply's `said` carries the directory line. The seed's Create dossiers CSV now comes out bound (its test updated).
 - Rung 4 split in two at the build (2026-11-28): **4a** the server (`panels/search` for the typeahead, `panels/lookup` for a CSV or a typed address, Save binding the members no bound person holds, an expired sign-in saving nothing); **4b** the page asking them, the sample-institution list gone. A typed entry stays as strict as before, found through the typeahead or refused (the author's ruling 2); an upload's address not found is added unverified (ruling 1). A member is a pill on load when a bound person holds the address (`panels_store.bound_among`).
 - Rung 5: *Recheck the directory* on Create dossiers' add row (Dossiers), Invitees and Panels' roster card; the list's pending people looked up before the transaction, those found bound, `exercise.directory_rechecked` audited with `context.list`. Panels refuses it while anything is unsaved and reloads after it.
+- Cumulative read (base `3ce40e98f`, at rung 5) found 7; the build acted on:
+  - Panels Save refused an account's mail and UPN on two rows: now one member on both rows' panels, as Semantics says;
+  - Recheck counted a pending person found forever when the account's person is on record by its other address: now *held*, not found (`directory_held`, as Review Robin's);
+  - `panels/recheck` lacked the lost-race 409; `panels/lookup` read the database on the event loop;
+  - Recheck audited when nothing was asked.
+  A sign-in with no tenant gets no directory (`_directory_or_none`); the gate already refuses one, so it is defense in depth. Kept as decided: Save asks again for every unbound member (Recheck's cost on each save, bounded by the budget), and the lookup steps stay in the routes, beside their transactions.
+- Built against the ladder: Create dossiers' and Invitees' Recheck is a `recheck` action on their change route, Panels' its own route; Panels' CSV is looked up at import (`panels/lookup`) and again at Save.
 
 ## PR ladder
 
