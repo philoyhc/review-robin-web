@@ -192,19 +192,21 @@ def recheck(
         if outcome.status in RESOLVED
     }
     bound = bind(session, lookup, tenant_id, actor)
-    held = sum(
-        1
+    held_keys = [
+        key
         for key, person in bound.items()
         if (was := waiting.get(key)) is not None and was.object_id is None and was.id != person.id
-    )
+    ]
     counts = lookup.counts
-    if held:
-        by_upn = min(counts.by_upn, held)
+    if held_keys:
+        # Each held answer leaves the category it was counted in (Codex on
+        # #4289): a mail match from by_mail, a UPN one from by_upn.
+        by_mail = sum(1 for k in held_keys if lookup.outcomes[k].status == "OK")
         counts = replace(
             counts,
-            by_upn=counts.by_upn - by_upn,
-            by_mail=counts.by_mail - (held - by_upn),
-            held=held,
+            by_mail=counts.by_mail - by_mail,
+            by_upn=counts.by_upn - (len(held_keys) - by_mail),
+            held=len(held_keys),
         )
     audit.write_event(
         session,
