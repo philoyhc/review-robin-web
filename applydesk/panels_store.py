@@ -413,7 +413,7 @@ def _write(
         if pair not in live and member_row.retired_at is None:
             member_row.retired_at = at
     session.flush()
-    return {"panels": len(state.panels), "people": len(state.roster), "retired": retired}
+    return {"panels": len(state.panels), "people": len(kept), "retired": retired}
 
 
 def save(
