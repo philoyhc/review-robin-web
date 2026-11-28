@@ -178,3 +178,27 @@ def test_panels_recheck_with_an_expired_sign_in_binds_nothing(
     reply = client.post(f"{LOBBY}/{made}/panels/recheck", json={})
     assert reply.status_code == 400 and reply.json()["renew"] is True
     assert not _bound(FOUND)
+
+
+def test_a_held_mail_match_leaves_by_mail_not_by_upn() -> None:
+    """Codex on #4289: a held answer leaves the category it was counted
+    in, so a bound UPN match beside a held mail match stays by UPN."""
+    from applydesk import invitees, people
+    from cordware.graph import FAKE_USERS
+    from cordware.graph import DirectoryUser as User
+
+    jane = FAKE_USERS[0]  # mail jane.tan@, UPN e0123456@
+    moved = User(jane.id, jane.display_name, "jane.old@example.edu", jane.user_principal_name)
+    session = db.new_session()
+    try:
+        people.from_directory(session, moved, "local-tenant", None)  # on record by an old mail
+        for address in ("jane.tan@example.edu", "lab01@example.edu"):  # lab01: by UPN, no mail
+            invitees.add(session, MODEL, people.pending(session, address, None), "csv", None)
+        session.commit()
+    finally:
+        session.close()
+    reply = _client().post(f"{LOBBY}/{MODEL}/invitees", json={"action": "recheck"})
+    assert reply.status_code == 200, reply.text
+    counts = _last_recheck()["counts"]
+    assert (counts["directory_by_mail"], counts["directory_by_upn"]) == (0, 1)
+    assert counts["directory_held"] == 1
