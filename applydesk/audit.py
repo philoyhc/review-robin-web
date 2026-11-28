@@ -155,6 +155,9 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # names why addresses went unchecked.
     "candidate.imported": EventSchema(_EXERCISE | {"counts", "context"}),
     "invitee.imported": EventSchema(_EXERCISE | {"counts", "context"}),
+    # *Recheck* on a list (segment AD2Y): the directory's counts; context
+    # names the list and why addresses went unchecked.
+    "exercise.directory_rechecked": EventSchema(_EXERCISE | {"counts", "context"}),
     # Segment AD2I (ruling 84): a Form's invitees added and removed.
     "invitee.added": EventSchema(_EXERCISE | {"refs", "context"}),
     "invitee.removed": EventSchema(_EXERCISE | {"refs"}),

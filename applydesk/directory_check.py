@@ -18,12 +18,13 @@ none to ask, which checks nothing.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import people
-from applydesk.models import Person
+from applydesk import audit, people
+from applydesk.models import Exercise, Person
 from cordware.graph import RESOLVED, Finder, Outcome, look_up_all
 
 #: The lookup's time budget, in seconds, as Review Robin's upload has: a
@@ -52,6 +53,10 @@ class Counts:
     not_found: int = 0
     ambiguous: int = 0
     not_checked: int = 0
+    #: *Recheck*'s only: found, but on an account another person already
+    #: holds, so the pending person stays (cold read; Review Robin's
+    #: `directory_held`).
+    held: int = 0
 
     @property
     def found(self) -> int:
@@ -65,7 +70,7 @@ class Counts:
             "directory_not_found": self.not_found,
             "directory_ambiguous": self.ambiguous,
             "directory_not_checked": self.not_checked,
-        }
+        } | ({"directory_held": self.held} if self.held else {})
 
 
 @dataclass(frozen=True)
@@ -148,3 +153,68 @@ def bind(
         if outcome.status in RESOLVED and outcome.user is not None:
             bound[key] = people.from_directory(session, outcome.user, tenant_id, actor)
     return bound
+
+
+def pending_addresses(session: Session, person_ids: Iterable[int]) -> list[str]:
+    """The addresses of ``person_ids`` no directory account binds yet: what
+    *Recheck* asks about (segment AD2Y)."""
+    ids = list(dict.fromkeys(person_ids))
+    if not ids:
+        return []
+    found = session.scalars(
+        select(Person.email).where(Person.id.in_(ids), Person.object_id.is_(None))
+    )
+    return [e for e in found if e]
+
+
+def recheck(
+    session: Session,
+    exercise: Exercise,
+    lookup: Lookup,
+    tenant_id: str,
+    actor: Person | None,
+    *,
+    listed: str,
+) -> Counts:
+    """*Recheck* (segment AD2Y): bind the people ``lookup`` found among a
+    list's pending ones and audit the counts, ``listed`` naming the list
+    (`candidates`, `invitees` or `panels`); the counts as they came out.
+    One found on an account another person already holds (its mail on
+    record, this address its UPN) stays pending and is counted as held,
+    not found (cold read). Nothing asked, nothing audited. Flushes."""
+    if not lookup.outcomes and not lookup.counts.not_checked:
+        return lookup.counts
+    waiting = {
+        key: session.scalar(
+            select(Person).where(Person.email_key == key, Person.object_id.is_(None))
+        )
+        for key, outcome in lookup.outcomes.items()
+        if outcome.status in RESOLVED
+    }
+    bound = bind(session, lookup, tenant_id, actor)
+    held_keys = [
+        key
+        for key, person in bound.items()
+        if (was := waiting.get(key)) is not None and was.object_id is None and was.id != person.id
+    ]
+    counts = lookup.counts
+    if held_keys:
+        # Each held answer leaves the category it was counted in (Codex on
+        # #4289): a mail match from by_mail, a UPN one from by_upn.
+        by_mail = sum(1 for k in held_keys if lookup.outcomes[k].status == "OK")
+        counts = replace(
+            counts,
+            by_mail=counts.by_mail - by_mail,
+            by_upn=counts.by_upn - (len(held_keys) - by_mail),
+            held=len(held_keys),
+        )
+    audit.write_event(
+        session,
+        event_type="exercise.directory_rechecked",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(**counts.as_dict()),
+        context={"list": listed}
+        | ({"directory_unchecked": lookup.unchecked_reason} if lookup.unchecked_reason else {}),
+    )
+    return counts

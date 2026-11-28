@@ -366,7 +366,12 @@ def _write(
     for position, (member, keys) in enumerate(state.roster):
         person = _on_record(session, member.email, actor, bound)
         if person.id in kept:
-            raise Refused(f"{member.email} is someone already on the roster under another address.")
+            # Two addresses for one directory account (its mail and its
+            # UPN) are one person: kept once, on every panel either row
+            # ticks (segment AD2Y semantics, cold read).
+            first, ticked = kept[person.id]
+            kept[person.id] = (first, ticked | keys)
+            continue
         entry = entries.get(person.id)
         if entry is None:
             entry = RosterEntry(exercise_id=exercise.id, person_id=person.id)
@@ -408,7 +413,7 @@ def _write(
         if pair not in live and member_row.retired_at is None:
             member_row.retired_at = at
     session.flush()
-    return {"panels": len(state.panels), "people": len(state.roster), "retired": retired}
+    return {"panels": len(state.panels), "people": len(kept), "retired": retired}
 
 
 def save(
@@ -582,3 +587,18 @@ def bound_among(addresses: Iterable[str]) -> frozenset[str]:
         )
     finally:
         session.close()
+
+
+def person_ids(session: Session, public_id: str) -> list[int]:
+    """The people on the exercise's saved Panels roster: what *Recheck*
+    looks at (segment AD2Y)."""
+    exercise = session.scalar(select(Exercise.id).where(Exercise.public_id == public_id))
+    if exercise is None:
+        return []
+    return list(
+        session.scalars(
+            select(RosterEntry.person_id).where(
+                RosterEntry.exercise_id == exercise, RosterEntry.retired_at.is_(None)
+            )
+        )
+    )

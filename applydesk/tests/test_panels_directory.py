@@ -126,3 +126,49 @@ def test_a_bound_roster_asks_the_directory_nothing(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(directory, "for_request", lambda request: _Counting())
     assert client.post(f"{LOBBY}/{made}/panels", json=_snapshot(made)).status_code == 200
     assert asked == [MISSING]
+
+
+def test_an_account_s_mail_and_upn_on_two_rows_are_one_member() -> None:
+    """Cold read (the plan's "two rows, one account"): kept once, on every
+    panel either row ticks, never refused."""
+    from applydesk import panels_store
+
+    client = _client()
+    made = _made(client)
+    snapshot = {
+        "revision": 0,
+        "panels": [{"key": "made-1", "name": "Readers"}, {"key": "made-2", "name": "Chairs"}],
+        "people": [
+            {"name": "Jane", "email": "jane.tan@example.edu", "note": "", "panels": ["made-1"]},
+            {"name": "Jane", "email": "e0123456@example.edu", "note": "", "panels": ["made-2"]},
+        ],
+    }
+    reply = client.post(f"{LOBBY}/{made}/panels", json=snapshot)
+    assert reply.status_code == 200, reply.text
+    session = db.new_session()
+    try:
+        stored = panels_store.load(session, made)
+    finally:
+        session.close()
+    assert stored is not None and len(stored.roster) == 1
+    assert len(stored.roster[0][1]) == 2
+    # The save's audit counts the people kept, not the rows sent (Codex on #4289).
+    from applydesk.models import AuditEvent
+
+    session = db.new_session()
+    try:
+        event = session.scalar(
+            select(AuditEvent)
+            .where(AuditEvent.event_type == "exercise.panels_saved")
+            .order_by(AuditEvent.id.desc())
+        )
+        assert event is not None and (event.detail or {})["counts"]["people"] == 1
+    finally:
+        session.close()
+
+
+def test_a_malformed_lookup_is_refused() -> None:
+    client = _client()
+    assert client.post(f"{BASE}/lookup", json={"addresses": "x"}).status_code == 400
+    too_many = {"addresses": ["a@example.edu"] * 2001}
+    assert client.post(f"{BASE}/lookup", json=too_many).status_code == 400
