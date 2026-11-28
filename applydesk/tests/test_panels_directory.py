@@ -152,6 +152,19 @@ def test_an_account_s_mail_and_upn_on_two_rows_are_one_member() -> None:
         session.close()
     assert stored is not None and len(stored.roster) == 1
     assert len(stored.roster[0][1]) == 2
+    # The save's audit counts the people kept, not the rows sent (Codex on #4289).
+    from applydesk.models import AuditEvent
+
+    session = db.new_session()
+    try:
+        event = session.scalar(
+            select(AuditEvent)
+            .where(AuditEvent.event_type == "exercise.panels_saved")
+            .order_by(AuditEvent.id.desc())
+        )
+        assert event is not None and (event.detail or {})["counts"]["people"] == 1
+    finally:
+        session.close()
 
 
 def test_a_malformed_lookup_is_refused() -> None:
