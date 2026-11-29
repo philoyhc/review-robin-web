@@ -8,6 +8,10 @@ guarded by ``exercise.form_revision``. ``load`` builds the pages' shape,
 ``sample_data.FormCard`` with its key, from the stored rows; None until
 Form is first saved, so the pages keep the sample's.
 
+``freeze`` keeps the form as its stage is published (segment AD4B): a
+``form_version`` row an application answers, so a later revert and edit
+never change what was asked. ``current_version`` is the latest.
+
 Keys are ``q<n>``, minted here past every key the exercise has held,
 retired ones and the sample's included, so a key is never given twice. A
 card keeps the key it was sent with when the form it opened held it live;
@@ -19,7 +23,7 @@ naming it is refused, not re-pointed.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -27,7 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from applydesk import audit, db, panels_store, sample_data
-from applydesk.models import Exercise, Person
+from applydesk.models import Exercise, FormVersion, Person
 from applydesk.models import FormCard as CardRow
 from applydesk.sample_data import FormCard
 
@@ -364,3 +368,74 @@ def save(
     )
     session.flush()
     return exercise.form_revision
+
+
+# --- Versions (segment AD4B) ----------------------------------------------
+
+
+def _latest(session: Session, exercise: Exercise) -> FormVersion | None:
+    return session.scalars(
+        select(FormVersion)
+        .where(FormVersion.exercise_id == exercise.id)
+        .order_by(FormVersion.number.desc())
+        .limit(1)
+    ).first()
+
+
+def freeze(session: Session, exercise: Exercise, actor: Person | None) -> FormVersion | None:
+    """The form kept as its stage is published: the latest version when it
+    froze this ``form_revision`` already (published again unedited), else
+    the next one, written and audited. None when Form was never saved (a
+    sample's form is the sample's). The caller holds the exercise's lock.
+    Flushes."""
+    latest = _latest(session, exercise)
+    if exercise.form_revision < 1:
+        return None
+    if latest is not None and latest.form_revision == exercise.form_revision:
+        return latest
+    form = load(session, exercise.public_id)
+    assert form is not None  # a saved form loads
+    version = FormVersion(
+        exercise_id=exercise.id,
+        number=(latest.number if latest else 0) + 1,
+        form_revision=exercise.form_revision,
+        frozen={
+            "title": form.title,
+            "description": form.description,
+            "cards": [asdict(c) for c in form.cards],
+        },
+        frozen_by_id=actor.id if actor else None,
+    )
+    session.add(version)
+    audit.write_event(
+        session,
+        event_type="exercise.form_frozen",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(
+            cards=len(form.cards), fields=sum(1 for c in form.cards if c.kind == "field")
+        ),
+        context={"version": version.number, "revision": exercise.form_revision},
+    )
+    session.flush()
+    return version
+
+
+def current_version(session: Session, exercise: Exercise) -> FormVersion | None:
+    """The form as last published: what an application starts on (AD4C).
+    None before any publish froze one."""
+    return _latest(session, exercise)
+
+
+def as_form(version: FormVersion) -> Form:
+    """A version in the pages' shape, read from its JSON alone."""
+    kept = version.frozen
+    known = set(FormCard.__dataclass_fields__)
+    return Form(
+        str(kept.get("title") or ""),
+        str(kept.get("description") or ""),
+        tuple(
+            FormCard(**{k: v for k, v in c.items() if k in known})
+            for c in cast(list[dict[str, Any]], kept.get("cards") or [])
+        ),
+    )
