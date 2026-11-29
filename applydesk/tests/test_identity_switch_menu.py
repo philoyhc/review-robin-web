@@ -23,6 +23,27 @@ def test_the_account_menu_switches_identity(monkeypatch: pytest.MonkeyPatch) -> 
     assert "data-switch-identity>Switch to Local Operator</a>" in client.get("/applydesk/me").text
 
 
+def test_each_switch_lands_on_its_lobby(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The author's check (2026-11-29): to the second account lands on the
+    User Lobby, back to the operator on the Operator Lobby, from any page."""
+    from urllib.parse import parse_qs, urlsplit
+
+    monkeypatch.setattr(identity_settings, "fake_auth_alt_email", "divya.petrova@example.edu")
+    monkeypatch.setattr(identity_settings, "fake_auth_alt_name", "Divya Petrova")
+    client = TestClient(host_with(("applydesk",))[0])
+
+    def target(path: str) -> str:
+        page = client.get(path).text
+        href = page.split("data-switch-identity")[0].rsplit('href="', 1)[1].split('"')[0]
+        return href.replace("&amp;", "&")
+
+    to_alt = target("/applydesk/operator/exercises/wa9juxbc2t/process")
+    assert parse_qs(urlsplit(to_alt).query)["return_to"] == ["/applydesk/me"]
+    client.get(to_alt, follow_redirects=False)
+    back = target("/applydesk/me/exercises/wa9juxbc2t")
+    assert parse_qs(urlsplit(back).query)["return_to"] == ["/applydesk/operator"]
+
+
 def test_no_second_account_no_menu_item(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(identity_settings, "fake_auth_alt_email", "")
     page = TestClient(host_with(("applydesk",))[0]).get("/applydesk/me").text

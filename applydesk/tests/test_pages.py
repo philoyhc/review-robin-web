@@ -875,9 +875,8 @@ def test_a_blank_exercise_lists_what_is_still_to_set_up(client: TestClient) -> N
     missing = home[home.index("data-tl-blocking") :]
     missing = missing[: missing.index("</ul>")]
     base = "/applydesk/operator/exercises/n5wg8tjr3e"
+    # Neither the code nor the description blocks it (author, 2026-11-29).
     assert re.findall(r'<li><a href="([^"]+)">([^<]+)</a> not set</li>', missing) == [
-        (f"{base}#details", "Exercise code"),
-        (f"{base}#details", "Description"),
         (f"{base}/process", "Dates"),
         (f"{base}/form", "Application form"),
     ]
@@ -891,7 +890,11 @@ def test_a_blank_exercise_s_pages_say_what_is_missing(client: TestClient) -> Non
     base = f"/applydesk/operator/exercises/{BLANK}"
     lobby = client.get("/applydesk/operator/exercises").text
     row = lobby[lobby.index("Graduate Travel Grant 2027") :]
-    assert '<span class="muted">Not set</span>' in row[: row.index("</tr>")]
+    # No code yet: the exercise ID stands in (author, 2026-11-29).
+    assert (
+        f'<code class="muted" title="The exercise ID, until a code is set">{BLANK}</code>'
+        in (row[: row.index("</tr>")])
+    )
     form = client.get(f"{base}/form").text
     cards = form[form.index('id="fb-cards"') : form.index('<template id="fb-new-field">')]
     assert cards.count('data-kind="field"') == 1 and 'placeholder="Untitled form"' in form
@@ -1162,7 +1165,8 @@ def test_pages_snap_and_clamp() -> None:
 def test_a_blank_exercise_s_details_and_evaluations_say_not_yet(client: TestClient) -> None:
     base = f"/applydesk/operator/exercises/{BLANK}"
     home = client.get(base).text
-    assert home.count('<span class="muted">Not set</span>') >= 2  # code, summary
+    assert home.count('<span class="muted">Not set</span>') >= 1  # the summary
+    assert f'<code>{BLANK}</code> <span class="muted">· the exercise ID, until one is set' in home
     # The help contact and timezone start as the operator settings'
     # defaults (AD1G amendment); the model exercise sets its own contact.
     assert (

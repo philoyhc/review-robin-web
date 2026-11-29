@@ -74,8 +74,8 @@ def test_publishing_names_what_the_stage_lacks() -> None:
     blank = _e(BLANK)
     assert locks.publish_problems(blank, _stage(BLANK, 1)) == (
         "Stage 1 has no start and end.",
-        "Exercise code is not set.",
-        "Description is not set.",
+        # Neither the code (the ID stands in) nor the description holds it
+        # back (author, 2026-11-29).
         "The application form has no questions.",
     )
     assert locks.publish_problems(_e(RA), _stage(RA, 3)) == ()
