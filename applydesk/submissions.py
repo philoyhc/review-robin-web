@@ -128,6 +128,9 @@ def start(session: Session, exercise: Exercise, person: Person) -> Application:
     """A draft on the form as last published, or the applicant's open
     one (one draft per applicant per exercise). Flushes."""
     _allowed(session, exercise, person)
+    # One person's starts one at a time, so two clicks make one draft (the
+    # cold read): FOR NO KEY UPDATE on their row, as `exercises.make` does.
+    session.scalar(select(Person.id).where(Person.id == person.id).with_for_update(key_share=True))
     held = open_draft(session, exercise, person)
     if held is not None:
         return held
@@ -198,6 +201,21 @@ def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Val
     return kept
 
 
+def _locked(session: Session, application: Application) -> Application:
+    """The application's row locked and read afresh, so two saves or two
+    submits sent at once take turns and the second sees the first (the
+    cold read)."""
+    found = session.scalar(
+        select(Application)
+        .where(Application.id == application.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if found is None:
+        raise Refused("This application is gone.", "not_yours")
+    return found
+
+
 def _owned_draft(application: Application, person: Person) -> None:
     if application.person_id != person.id:
         raise Refused("This application is not yours.", "not_yours")
@@ -216,6 +234,7 @@ def save(
     """Keep the draft's answers as typed. Refused when the page was opened
     at an older revision. A draft on an older version moves to the current
     one, its answers carried by key. Flushes."""
+    application = _locked(session, application)
     _owned_draft(application, person)
     _allowed(session, exercise, person)
     if opened != application.revision:
@@ -254,6 +273,16 @@ def _number(text: str) -> Decimal | None:
     return value if value.is_finite() else None
 
 
+def _on_step(number: Decimal, base: Decimal, step: Decimal) -> bool:
+    """Whether ``number`` is ``base`` plus a whole number of ``step``s; a
+    number too large for the arithmetic is not (Codex on #4298: 1e28 in
+    steps of 1 raised `DivisionImpossible`)."""
+    try:
+        return (number - base) % step == 0
+    except InvalidOperation:
+        return False
+
+
 def _bound(text: str) -> Decimal | None:
     return _number(text) if text.strip() else None
 
@@ -284,7 +313,7 @@ def _problem(card: FormCard, value: Value | None, known: Known) -> str:
             return f"At least {card.min}."
         if high is not None and number > high:
             return f"At most {card.max}."
-        if step is not None and step > 0 and ((number - (low or 0)) % step) != 0:
+        if step is not None and step > 0 and not _on_step(number, low or Decimal(0), step):
             return f"In steps of {card.step}."
         return ""
     if card.type == "list":
@@ -333,7 +362,7 @@ def submit(
     """Save, then check every answer against its version's rules: with
     none broken the draft is submitted; else it stays a draft, its answers
     kept, and the problems are returned by key. Flushes."""
-    save(session, exercise, application, person, sent, opened)
+    application = save(session, exercise, application, person, sent, opened)
     found = problems(cards(session, application), application.answers or {}, known)
     if found:
         return found
