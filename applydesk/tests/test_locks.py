@@ -234,13 +234,6 @@ def test_items_fall_inside_their_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     assert locks.publish_problems(e, after) == ("Selection is due outside the dates of Selection.",)
 
 
-def test_the_form_s_dates_sit_inside_its_stage() -> None:
-    e, first = _e(RA), _stage(RA, 1)
-    assert first.when is not None
-    wide = replace(first, form_when=stages.span(first.when.start, stages.day(2026, 10, 3)))
-    assert locks.publish_problems(e, wide) == ("The form runs outside the dates of Applications.",)
-
-
 def test_an_outcome_reads_its_gates_wherever_they_sit(monkeypatch: pytest.MonkeyPatch) -> None:
     """Codex: a gate in an earlier stage, read by an outcome in the next,
     still closes before the outcome is due."""

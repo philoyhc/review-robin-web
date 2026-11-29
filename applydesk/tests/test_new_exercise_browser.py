@@ -335,13 +335,12 @@ def test_invitees_show_with_their_choice_and_are_added(page: Page) -> None:
     page.goto(page.url + "/process")
     stage = page.locator("#pc-cards > .fc").first
     stage.locator('[data-pc-act="form"]').click()
-    # Opens, Closes, Who may apply and Max dossiers per person: one row.
+    # Who may apply and Max dossiers per person: one row. The form's window
+    # is its stage's dates (segment AD2Z).
     form = stage.locator('.pc-item[data-item="form"]')
     tops = [
         form.locator(sel).bounding_box()
         for sel in (
-            '[data-pc="item-from"]',
-            '[data-pc="item-to"]',
             '[data-rel="who-may-apply"]',
             '[data-rel="per-person"]',
         )

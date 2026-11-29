@@ -97,7 +97,14 @@ def publish_problems(e: Exercise, st: stages.Stage) -> tuple[str, ...]:
     gates' and outcomes' setup as Process's Outline names them."""
     plan = stages.plan_of(e.public_id)
     out: list[str] = []
-    if st.when is None:
+    # Segment AD2Z: Create dossiers is undated; an outcome's stage has one
+    # date, its outcome's.
+    if st.candidates:
+        pass
+    elif st.kind == "outcome":
+        if st.when is None:
+            out.append(f"{st.label} has no date.")
+    elif st.when is None:
         out.append(f"{st.label} has no start and end.")
     elif not st.when.valid:
         out.append(f"{st.label} ends before it starts.")

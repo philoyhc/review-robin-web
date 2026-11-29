@@ -304,17 +304,23 @@ class Outcome:
 class StageDates:
     """A stage's start and end (segment AD1K, author 2026-11-18): each a
     date and a time in the exercise's time zone, declared before the
-    stage can be published, its end what completes it."""
+    stage can be published, its end what completes it. An outcome's stage
+    is a milestone, its start and end one moment (segment AD2Z)."""
 
     start: datetime
     end: datetime
 
     @property
     def valid(self) -> bool:
-        """Its end after its start: a reversed range is no dates to the
-        timeline and to a stage's status, and refused at publishing
-        (Codex; the old parser refused it too)."""
-        return self.end > self.start
+        """Its end after its start, or at it for a milestone: a reversed
+        range is no dates to the timeline and to a stage's status, and
+        refused at publishing (Codex; the old parser refused it too)."""
+        return self.end >= self.start
+
+
+def on(at: datetime) -> StageDates:
+    """A milestone: an outcome's stage, its one date (segment AD2Z)."""
+    return StageDates(at, at)
 
 
 def day(y: int, m: int, d: int, hh: int = 0, mm: int = 0) -> datetime:
@@ -336,11 +342,13 @@ STAGE_STATUSES = ("Draft", "Published")
 
 @dataclass(frozen=True)
 class Stage:
-    """A step of the exercise's timeline (ruling 15): it holds the
-    application form, or gates, and may hold an outcome; never the form
-    and a gate together. Named by the operator, "Stage N" until then.
-    ``when`` is its declared start and end, None until set; ``status``
-    the operator's Draft or Published (ruling 35)."""
+    """A step of the exercise's timeline (ruling 15 as segment AD2Z recasts
+    it): it holds one item, the application form, Create dossiers or an
+    outcome, or holds gates running together. Named by the operator,
+    "Stage N" until then. ``when`` is its declared start and end, None
+    until set: the form's window on its stage, a milestone (``on``) for an
+    outcome's, None for Create dossiers'; ``status`` the operator's Draft
+    or Published (ruling 35)."""
 
     number: int
     name: str  # "" until the operator names it
@@ -349,9 +357,6 @@ class Stage:
     form: bool = False  # holds the application form (ruling 15)
     status: str = "Draft"
     shown: bool = True  # on the applicant's timeline (ruling 46); False hides it there
-    # The form's open and close, inside the stage's dates (author,
-    # 2026-11-18); None is the stage's (``window``).
-    form_when: StageDates | None = None
     # Its key, stable across saves once stored (segment AD2C); "" for a
     # sample's or a new stage's, a save minting one (``process_store``).
     key: str = ""
@@ -371,6 +376,18 @@ class Stage:
     @property
     def label(self) -> str:
         return self.name or f"Stage {self.number}"
+
+    @property
+    def kind(self) -> str:
+        """What it holds (segment AD2Z): "form", "candidates", "outcome" or
+        "gates", "" while empty; the first of them if it holds more."""
+        if self.form:
+            return "form"
+        if self.candidates:
+            return "candidates"
+        if any(isinstance(c, Outcome) for c in self.columns):
+            return "outcome"
+        return "gates" if self.columns else ""
 
 
 @dataclass(frozen=True)
@@ -580,6 +597,11 @@ _K_O1 = Outcome(
 )
 
 
+def _on(outcome: Outcome) -> StageDates | None:
+    """An outcome's stage: a milestone on its date (segment AD2Z)."""
+    return on(outcome.due_at) if outcome.due_at else None
+
+
 _STAGES: dict[str, tuple[Stage, ...]] = {
     # A draft still being set up (segment AD1F): its selection gate added
     # just in time, its panel not chosen yet.
@@ -617,9 +639,7 @@ _STAGES: dict[str, tuple[Stage, ...]] = {
             (_G1, _G2),
             status="Published",
         ),
-        Stage(
-            3, "Shortlisting", span(day(2026, 11, 6), day(2026, 11, 6)), (_O1,), status="Published"
-        ),
+        Stage(3, "Shortlisting", _on(_O1), (_O1,), status="Published"),
         Stage(
             4,
             "Interviews",
@@ -627,7 +647,7 @@ _STAGES: dict[str, tuple[Stage, ...]] = {
             (_G3,),
             status="Published",
         ),
-        Stage(5, "Selection", span(day(2026, 12, 4), day(2026, 12, 4)), (_O2,), status="Published"),
+        Stage(5, "Selection", _on(_O2), (_O2,), status="Published"),
     ),
     # A smaller exercise, read blind by one panel; its second stage not
     # yet named.
@@ -676,7 +696,7 @@ _STAGES: dict[str, tuple[Stage, ...]] = {
             status="Published",
         ),
         # Segment AD2Z: the outcome a stage of its own after its gates.
-        Stage(3, "", span(day(2026, 11, 30), day(2026, 11, 30)), (_K_O1,), status="Published"),
+        Stage(3, "", _on(_K_O1), (_K_O1,), status="Published"),
     ),
 }
 
@@ -1053,15 +1073,15 @@ def closes_text(exercise_id: str) -> str:
 
 def window(st: Stage, item: Gate | Outcome | None) -> StageDates | None:
     """An item's dates, its own or else its stage's (author, 2026-11-18):
-    the form's (``None``) open and close, a gate's review window, an
-    outcome's from the stage's start to when it is due."""
+    the form's (``None``) its stage's (segment AD2Z), a gate's review
+    window, an outcome's its one date."""
+    if isinstance(item, Outcome) and item.due_at is not None:
+        return on(item.due_at)
     if st.when is None:
         return None
-    if item is None:
-        return st.form_when or st.when
     if isinstance(item, Gate):
         return item.when or st.when
-    return StageDates(st.when.start, item.due_at or st.when.end)
+    return st.when
 
 
 def date_problems(plan: Plan, st: Stage) -> tuple[str, ...]:
@@ -1071,8 +1091,8 @@ def date_problems(plan: Plan, st: Stage) -> tuple[str, ...]:
     if st.when is None or not st.when.valid:
         return ()
     bounds = st.when
-    named: list[tuple[str, Gate | Outcome | None]] = [("The form", None)] if st.form else []
-    named += [
+    # The form's window is its stage's (segment AD2Z): nothing to check.
+    named: list[tuple[str, Gate | Outcome | None]] = [
         (f"Gate {c.number} · {c.label or 'untitled'}", c)
         if isinstance(c, Gate)
         else (c.label or "The outcome", c)

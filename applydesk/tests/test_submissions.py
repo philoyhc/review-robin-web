@@ -153,9 +153,9 @@ def test_a_closed_form_refuses_every_move(session: Session, open_form: str) -> N
 def test_a_passed_close_time_closes_the_form(session: Session, open_form: str) -> None:
     exercise = _exercise(session, open_form)
     row = session.scalars(
-        select(StageRow).where(StageRow.exercise_id == exercise.id, StageRow.holds_form)
+        select(StageRow).where(StageRow.exercise_id == exercise.id, StageRow.kind == "form")
     ).one()
-    row.form_closes_at = datetime.now(UTC) - timedelta(days=2)
+    row.ends_at = datetime.now(UTC) - timedelta(days=2)
     session.commit()
     assert not submissions.is_open(session, exercise)
     with pytest.raises(Refused) as closed:
@@ -270,9 +270,9 @@ def test_people_are_kept_once_in_any_case() -> None:
 def test_the_close_minute_is_open_to_its_end(session: Session, open_form: str) -> None:
     exercise = _exercise(session, open_form)
     row = session.scalars(
-        select(StageRow).where(StageRow.exercise_id == exercise.id, StageRow.holds_form)
+        select(StageRow).where(StageRow.exercise_id == exercise.id, StageRow.kind == "form")
     ).one()
-    row.form_closes_at = datetime(2026, 12, 1, 23, 59, tzinfo=UTC)  # wall clock, stored as UTC
+    row.ends_at = datetime(2026, 12, 1, 23, 59, tzinfo=UTC)  # wall clock, stored as UTC
     session.commit()
     zone = submissions.ZoneInfo("Asia/Singapore")
     inside = datetime(2026, 12, 1, 23, 59, 30, tzinfo=zone)

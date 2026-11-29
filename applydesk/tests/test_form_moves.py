@@ -178,12 +178,12 @@ def test_the_form_keeps_its_state_when_it_moves_stage() -> None:
         (first,) = stored.stages
         # The form moved on to a new draft stage after the published one.
         later = replace(first, key="", name="Next", status="Draft", columns=())
-        moved = (replace(first, form=False, form_when=None), later)
+        moved = (replace(first, form=False), later)
         process_store.save(session, OPEN, moved, stored.revision, None)
         session.commit()
         assert process_store.form_state(session, OPEN) == "closed"
         holder = session.scalar(
-            select(StageRow).where(StageRow.holds_form.is_(True), StageRow.retired_at.is_(None))
+            select(StageRow).where(StageRow.kind == "form", StageRow.retired_at.is_(None))
         )
         assert holder is not None and holder.form_closed_at is not None  # moved with it
     finally:
@@ -229,7 +229,7 @@ def test_the_form_keeps_its_state_when_removed_and_added_back_later() -> None:
         stored = process_store.load(session, OPEN)
         assert stored is not None
         (first,) = stored.stages
-        without = (replace(first, form=False, form_when=None),)
+        without = (replace(first, form=False),)
         process_store.save(session, OPEN, without, stored.revision, None)
         session.commit()
         again = process_store.load(session, OPEN)

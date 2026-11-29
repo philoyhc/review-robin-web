@@ -40,7 +40,7 @@ def _as_read(public_id: str, built: tuple[stages.Stage, ...]) -> list[object]:
     them, keys included."""
     out: list[object] = []
     for st in built:
-        out.append((st.name, st.when, st.form, st.status, st.shown, st.form_when))
+        out.append((st.name, st.when, st.form, st.status, st.shown, st.candidates))
         for c in st.columns:
             if isinstance(c, stages.Gate):
                 n = process_store._normalized(public_id, c)  # pyright: ignore[reportPrivateUsage]
@@ -612,3 +612,48 @@ def test_outcome_text_wider_than_its_column_is_refused(post: dict[str, object], 
     with pytest.raises(process_save.Refused) as refused:
         process_save._outcome(post, 1)  # pyright: ignore[reportPrivateUsage]
     assert str(refused.value) == said
+
+
+def test_an_outcome_s_date_is_its_stage_s_and_create_dossiers_is_undated(
+    session: Session,
+) -> None:
+    """Segment AD2Z: an outcome's one date is stored as its stage's end,
+    with no start, and read back as a milestone; Create dossiers is stored
+    undated and never shown to participants, whatever the page sent."""
+    from applydesk import locks, sample_data
+    from applydesk.models import Stage as StageRow
+
+    built = _built(MODEL)
+    people = stages.Stage(
+        1,
+        "People",
+        stages.span(stages.day(2026, 8, 1), stages.day(2026, 8, 2)),
+        status="Draft",
+        candidates=True,
+    )
+    _save(session, MODEL, (people, *(replace(st, status="Draft") for st in built)))
+    session.commit()
+    rows = {
+        r.name: r for r in session.scalars(select(StageRow).where(StageRow.retired_at.is_(None)))
+    }
+    short, held = rows["Shortlisting"], rows["People"]
+    assert short.kind == "outcome" and short.starts_at is None and short.ends_at is not None
+    assert (held.kind, held.starts_at, held.ends_at, held.shown) == (
+        "candidates",
+        None,
+        None,
+        False,
+    )
+    assert rows["Applications"].kind == "form" and rows["Review"].kind == "gates"
+    stored = process_store.load(session, MODEL)
+    assert stored is not None
+    by_name = {st.name: st for st in stored.stages}
+    o1 = by_name["Shortlisting"].columns[0]
+    assert isinstance(o1, stages.Outcome) and o1.due_at is not None
+    assert by_name["Shortlisting"].when == stages.on(o1.due_at)
+    assert by_name["People"].when is None
+    e = sample_data.exercise(MODEL)
+    assert e is not None
+    assert not any("People has no" in p for p in locks.publish_problems(e, by_name["People"]))
+    blank = replace(by_name["Shortlisting"], when=None, columns=(replace(o1, due_at=None),))
+    assert "Shortlisting has no date." in locks.publish_problems(e, blank)

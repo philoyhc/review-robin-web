@@ -305,6 +305,16 @@
       guard(card, "form", hasForm ? "This stage holds the form" : hasGates ? "A stage holding gates holds no form" : !bare ? "The Form is a stage of its own" : holder ? "Another stage holds the form" : "");
       guard(card, "gate", hasForm ? "A stage holding the form holds no gate" : hasCand ? "Create dossiers is a stage of its own" : hasOut ? "An outcome is a stage of its own" : "");
       guard(card, "outcome", hasOut ? "A stage holds one outcome at most" : !bare ? "An outcome is a stage of its own" : "");
+      // An outcome's stage takes its one date from the outcome's Due;
+      // Create dossiers' is undated and never shown (segment AD2Z).
+      ["from", "to"].forEach(function (f) {
+        var input = card.querySelector('[data-pc="' + f + '"]');
+        if (!input) return;
+        if (hasOut || hasCand) input.value = "";
+        input.closest("label").hidden = hasOut || hasCand;
+      });
+      var shownBox = card.querySelector('[data-pc="shown"]');
+      if (shownBox) shownBox.closest("label").hidden = hasCand;
       // Max dossiers per person on the item that creates them: the Form's box
       // only while no Create dossiers is on the timeline.
       items(card, "form").forEach(function (f) {
@@ -360,8 +370,16 @@
       if (card.dataset.status !== "Draft") derive(card);
       // Its dates, checked as they now stand (cold read): both, in order.
       var dates = box.querySelector("[data-pc-dates-problem]"), a = field(card, "from"), b = field(card, "to");
-      dates.hidden = !!(a && b && a < b);
-      dates.textContent = !a || !b ? labelOf(card) + " has no start and end." : labelOf(card) + " ends before it starts.";
+      var outItem = items(card, "outcome")[0];
+      if (items(card, "candidates").length) {
+        dates.hidden = true;  // undated (segment AD2Z)
+      } else if (outItem) {
+        dates.hidden = !!field(outItem, "due");  // its one date
+        dates.textContent = labelOf(card) + " has no date.";
+      } else {
+        dates.hidden = !!(a && b && a < b);
+        dates.textContent = !a || !b ? labelOf(card) + " has no start and end." : labelOf(card) + " ends before it starts.";
+      }
       var open = Array.prototype.filter.call(box.querySelectorAll("[data-pc-problems] li"), function (li) { return !li.hidden; }).length;
       box.querySelector("[data-pc-problems]").hidden = card.dataset.status !== "Draft" || !open;
       // A revert goes from the last published stage back (cold read), so
@@ -419,7 +437,9 @@
   var NOW = root.dataset.now;
   var STATUS_CHIP = {{ STATUS_CHIP | tojson }};
   function derive(card) {
-    var end = field(card, "to"), od = card.querySelector("[data-pc-overdue]");
+    // An outcome's stage ends on its one date, the outcome's Due (AD2Z).
+    var out = items(card, "outcome")[0];
+    var end = out ? field(out, "due") : field(card, "to"), od = card.querySelector("[data-pc-overdue]");
     var waiting = od ? od.dataset.waiting : "";
     var status = !end || NOW <= end ? "Published" : waiting ? "Overdue" : "Completed";
     card.dataset.status = status;

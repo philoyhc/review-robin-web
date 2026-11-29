@@ -81,7 +81,14 @@ Taken 2026-11-29 at `4e158cd`.
 
 Open. Rung 1 merged (#4309). Rung 2 split in two (2026-11-29, author: "split if necessary"):
 - **2a, the shape.** `stages.problems` refuses a stage holding more than one kind of item and Create dossiers anywhere but first. `timeline_checks.POPULATE_NOT_FIRST` replaces `POPULATE_AFTER_FORM`. Process's add buttons follow, on the server and in the script. The samples' and the fellowship fixture's mixed stages are split, each outcome a one-day stage after its gates. No schema change yet.
-- **2b, the schema:** `stage.kind`, the dropped columns, the Outcome's date as the stage's, Create dossiers undated.
+- **2b, the schema.**
+  - `stage.kind` replaces `holds_form` and `holds_candidates`.
+  - `form_opens_at`, `form_closes_at` and `outcome.due_at` are dropped (`ad2z1_stage_kind.py`, rows carried both ways).
+  - The Form's window is its stage's dates: the form item's own Opens and Closes are gone.
+  - An outcome's stage is a milestone (`stages.on`) on its outcome's Due, stored as the stage's `ends_at` with no start. Its stage dates are hidden on Process.
+  - Create dossiers is stored undated and unshown, its stage dates and *Shown to applicants* hidden.
+  - Publishing an outcome's stage asks for its date, and Create dossiers' asks for none.
+  - `StageDates.valid` admits a start equal to its end, which is what a milestone is.
 
 Found at 2a:
 - An outcome's evaluator email takes its sample evaluator from the gates the outcome reads (`stages.scope`), no longer its stage's gates, which it no longer shares.
