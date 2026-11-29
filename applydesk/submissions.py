@@ -278,6 +278,16 @@ def _number(text: str) -> Decimal | None:
     return value if value.is_finite() else None
 
 
+def _on_step(number: Decimal, base: Decimal, step: Decimal) -> bool:
+    """Whether ``number`` is ``base`` plus a whole number of ``step``s; a
+    number too large for the arithmetic is not (Codex on #4298: 1e28 in
+    steps of 1 raised `DivisionImpossible`)."""
+    try:
+        return (number - base) % step == 0
+    except InvalidOperation:
+        return False
+
+
 def _bound(text: str) -> Decimal | None:
     return _number(text) if text.strip() else None
 
@@ -310,7 +320,7 @@ def _problem(card: FormCard, value: Value | None, known: Known) -> str:
             return f"At least {card.min}."
         if high is not None and number > high:
             return f"At most {card.max}."
-        if step is not None and step > 0 and ((number - (low or 0)) % step) != 0:
+        if step is not None and step > 0 and not _on_step(number, low or Decimal(0), step):
             return f"In steps of {card.step}."
         return ""
     if card.type == "list":

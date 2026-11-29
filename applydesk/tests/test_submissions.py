@@ -201,6 +201,7 @@ def _card(type_: str, **over: Any) -> FormCard:
         (_card("decimal", max="1.5"), "1.6", "At most 1.5."),
         (_card("integer", min="1", step="2"), "4", "In steps of 2."),
         (_card("integer", min="1", step="2"), "5", ""),
+        (_card("integer", step="1"), "1e28", "In steps of 1."),  # too large to check (Codex)
         (_card("list", options="A, B"), "C", "Choose from the options given."),
         (_card("list", options="A, B"), ["A", "B"], "Choose one."),
         (_card("list", options="A, B", exclusive=False), ["A", "B"], ""),
