@@ -168,8 +168,14 @@ def test_process_saved_into_a_new_exercise_survives_a_reload(page: Page) -> None
     second.locator('[data-pc="name"]').fill("Review")
     second.locator('[data-pc-act="gate"]').click()
     second.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').fill("Panel read")
-    second.locator('[data-pc-act="outcome"]').click()
-    outcome = second.locator('.pc-item[data-item="outcome"]')
+    # The outcome a stage of its own (segment AD2Z).
+    second.locator('[data-fc-act="new"]').click()
+    third = page.locator("#pc-cards > .fc").nth(2)
+    if third.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
+        third.locator("[data-fc-toggle]").click()
+    third.locator('[data-pc="name"]').fill("Award")
+    third.locator('[data-pc-act="outcome"]').click()
+    outcome = third.locator('.pc-item[data-item="outcome"]')
     outcome.locator('[data-pc="item-name"]').fill("Award")
     for v in ("Awarded", "Not awarded"):
         outcome.locator('[data-pc-act="add-value"]').click()
@@ -186,6 +192,7 @@ def test_process_saved_into_a_new_exercise_survives_a_reload(page: Page) -> None
     assert [names.nth(i).input_value() for i in range(names.count())] == [
         "Applications",
         "Review",
+        "Award",
     ]
     gate = page.locator('.pc-item[data-item="gate"]')
     assert gate.get_attribute("data-key") == "g1"
@@ -299,8 +306,13 @@ def test_who_may_apply_follows_create_dossiers(page: Page) -> None:
     page.goto(page.url + "/process")
     stage = page.locator("#pc-cards > .fc").first
     stage.locator('[data-pc-act="candidates"]').click()
-    stage.locator('[data-pc-act="form"]').click()
-    who = stage.locator('[data-rel="who-may-apply"]')
+    # The Form a stage of its own after it (segment AD2Z).
+    stage.locator('[data-fc-act="new"]').click()
+    second = page.locator("#pc-cards > .fc").nth(1)
+    if second.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
+        second.locator("[data-fc-toggle]").click()
+    second.locator('[data-pc-act="form"]').click()
+    who = second.locator('[data-rel="who-may-apply"]')
     assert who.input_value() == "dossiers" and who.is_disabled()
     stage.locator('[data-pc-act="remove-candidates"]').click()
     assert who.is_enabled() and who.input_value() == "open"
@@ -541,58 +553,36 @@ def test_the_invitees_tab_adds_and_removes(page: Page) -> None:
 
 def test_a_stages_items_reorder_within_the_rules(page: Page) -> None:
     """Ruling 84: a stage's gates swap by their grips and save in that
-    order; a move putting a gate before Create dossiers, or the outcome
-    before a gate, is put back, saying why."""
+    order. Since AD2Z only gates share a stage, so any order of them
+    stands."""
     page.goto(LOBBY)
     page.get_by_role("button", name="New exercise").click()
     page.locator("[data-nx-name]").fill("Reorder Walkthrough")
     page.get_by_role("button", name="Create").click()
     page.wait_for_url(f"{LOBBY}/*")
     page.goto(page.url + "/process")
-    stage = page.locator("#pc-cards > .fc").first
+    first = page.locator("#pc-cards > .fc").first
+    if first.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
+        first.locator("[data-fc-toggle]").click()
+    first.locator('[data-pc-act="candidates"]').click()
+    first.locator('[data-fc-act="new"]').click()
+    stage = page.locator("#pc-cards > .fc").nth(1)
     if stage.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
         stage.locator("[data-fc-toggle]").click()
-    stage.locator('[data-pc-act="candidates"]').click()
     for name in ("Screen", "Interview"):
         stage.locator('[data-pc-act="gate"]').click()
         stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').last.fill(name)
-    stage.locator('[data-pc-act="outcome"]').click()
-    stage.locator('.pc-item[data-item="outcome"] [data-pc="item-name"]').fill("Offer")
     gates = stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]')
     said = stage.locator("[data-pc-move-said]")
-
-    def kinds() -> list[str]:
-        found = stage.locator(".pc-item")
-        return [found.nth(i).get_attribute("data-item") or "" for i in range(found.count())]
-
-    assert kinds() == ["candidates", "gate", "gate", "outcome"]
     stage.locator('.pc-item[data-item="gate"] [data-pi-grip]').nth(1).press("ArrowUp")
     assert [gates.nth(i).input_value() for i in range(2)] == ["Interview", "Screen"]
     assert (
         stage.locator('.pc-item[data-item="gate"] [data-pc-kicker]').first.inner_text() == "Gate 1"
     )
     assert said.is_hidden()
-    # Above Create dossiers: put back, the reason on the stage.
-    stage.locator('.pc-item[data-item="gate"] [data-pi-grip]').first.press("ArrowUp")
-    assert kinds() == ["candidates", "gate", "gate", "outcome"]
-    assert "Create dossiers comes before the gates" in said.inner_text()
-    stage.locator('.pc-item[data-item="outcome"] [data-pi-grip]').press("ArrowUp")
-    assert kinds()[-1] == "outcome"
-    assert "The outcome comes last" in said.inner_text()
-    # Dragged by the mouse, the outcome above a gate is put back too.
-    grip = stage.locator('.pc-item[data-item="outcome"] [data-pi-grip]').bounding_box()
-    over = stage.locator('.pc-item[data-item="gate"]').first.bounding_box()
-    assert grip and over
-    said.evaluate("e => { e.textContent = ''; e.hidden = true; }")
-    page.mouse.move(grip["x"] + 4, grip["y"] + 4)
-    page.mouse.down()
-    page.mouse.move(over["x"] + 20, over["y"] + 4, steps=5)
-    page.mouse.up()
-    assert kinds()[-1] == "outcome"
-    assert "The outcome comes last" in said.inner_text()
     with page.expect_navigation():
         page.locator("[data-fb-save]").click()
     page.locator("[data-fb-said]").filter(has_text="Saved").wait_for()
-    stage = page.locator("#pc-cards > .fc").first
+    stage = page.locator("#pc-cards > .fc").nth(1)
     names = stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]')
     assert [names.nth(i).input_value() for i in range(2)] == ["Interview", "Screen"]

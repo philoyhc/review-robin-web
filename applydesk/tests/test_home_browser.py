@@ -22,6 +22,10 @@ def _blind_open(monkeypatch: pytest.MonkeyPatch) -> None:
 
 ORIGIN = "http://applydesk.test"
 HOME = f"{ORIGIN}/applydesk/operator/exercises/wa9juxbc2t"
+# Three stages, so it starts Horizontal; the model holds five since each
+# outcome is a stage of its own (segment AD2Z), so it starts Vertical.
+THREE = f"{ORIGIN}/applydesk/operator/exercises/k7mfr3pq8z"
+CHOSE_H = "localStorage.setItem('applydesk-timeline', 'h')"
 
 
 def _layout(page: Page) -> str | None:
@@ -29,7 +33,7 @@ def _layout(page: Page) -> str | None:
 
 
 def test_the_timeline_flips_and_the_choice_is_kept(page: Page) -> None:
-    page.goto(HOME)
+    page.goto(THREE)
     switch = page.get_by_role("group", name="Timeline layout")
     assert switch.is_visible() and _layout(page) == "h"
     assert switch.get_by_role("button", name="Horizontal").get_attribute("aria-pressed") == "true"
@@ -70,9 +74,9 @@ def test_without_storage_the_starting_rule_holds(page: Page) -> None:
         "Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } })"
     )
     page.goto(HOME)
-    assert _layout(page) == "h"
-    page.get_by_role("button", name="Vertical").click()
-    assert _layout(page) == "v"  # still flips on this page
+    assert _layout(page) == "v"  # five stages
+    page.get_by_role("button", name="Horizontal").click()
+    assert _layout(page) == "h"  # still flips on this page
 
 
 # --- Rung 4: Details unlocked ---
@@ -259,11 +263,12 @@ def test_cards_share_a_height_only_when_theirs_are_close(page: Page) -> None:
 
 
 def test_the_operator_part_lines_up_across_stages(page: Page) -> None:
+    page.add_init_script(CHOSE_H)
     page.goto(HOME)
     tops = page.locator(".tl-op").evaluate_all(
         "els => els.map(e => Math.round(e.getBoundingClientRect().top))"
     )
-    assert len(tops) == 3 and len(set(tops)) == 1, tops
+    assert len(tops) == 5 and len(set(tops)) == 1, tops
     # The participants' part spaced as on the applicant's page (cold read).
     bar = page.locator(".tl-now .tl-bar").bounding_box()
     dot = page.locator(".tl-now .tl-dot").bounding_box()
@@ -278,17 +283,18 @@ def test_the_operator_part_lines_up_across_stages(page: Page) -> None:
 
 
 def test_horizontal_says_operator_only_once_and_its_rows_align(page: Page) -> None:
+    page.add_init_script(CHOSE_H)
     page.goto(HOME)
     assert _layout(page) == "h"
     labels = page.locator(".tl-op-k")
-    assert labels.count() == 3  # each stage keeps one, read aloud
+    assert labels.count() == 5  # each stage keeps one, read aloud
     widths = labels.evaluate_all("els => els.map(e => e.getBoundingClientRect().width)")
-    assert [w > 1 for w in widths] == [True, False, False], widths
+    assert [w > 1 for w in widths] == [True, False, False, False, False], widths
     # Each column's first operator row starts on one shared line.
     tops = page.locator(".tl-op-rows").evaluate_all(
         "els => els.map(e => Math.round(e.firstElementChild.getBoundingClientRect().top))"
     )
-    assert len(tops) == 3 and len(set(tops)) == 1, tops
+    assert len(tops) == 5 and len(set(tops)) == 1, tops
     # The label sits above that line, and the stage under way says Now.
     label = labels.nth(0).bounding_box()
     assert label and label["y"] + label["height"] <= tops[0]

@@ -12,7 +12,7 @@ from applydesk.tests.test_form_browser import ORIGIN
 from applydesk.tests.test_form_browser import page as page  # the fixture, re-exported
 
 EMAILS = f"{ORIGIN}/applydesk/operator/exercises/wa9juxbc2t/emails"
-OWED = "Interviews: Outcome · Applicants"
+OWED = "Selection: Outcome · Applicants"
 WRITTEN = "Applications: Receipt · Applicants"
 
 
@@ -111,7 +111,7 @@ def test_insert_field_puts_it_at_the_cursor_of_the_box_last_used(page: Page) -> 
     label = card.locator("[data-em-insert] option").first.inner_text()
     assert label == "$applicant_name — the applicant's name"
     # A body never used takes the field at its end.
-    other = _card(page, "Interviews: Outcome · Evaluators")
+    other = _card(page, "Selection: Outcome · Evaluators")
     other.locator("[data-em-body]").evaluate("b => { b.value = 'Dear'; }")
     other.locator("[data-em-insert]").select_option("evaluator_name")
     other.locator('[data-em-act="insert"]').click()
@@ -144,7 +144,7 @@ def test_preview_fills_each_field_from_the_sample_and_marks_a_foreign_one(page: 
     assert button.get_attribute("aria-expanded") == "true"
     preview = card.locator("[data-em-preview]")
     subject = preview.locator("[data-em-preview-subject]").inner_text()
-    assert subject == "Recruitment and Selection of Residential Assistants: Interviews outcome"
+    assert subject == "Recruitment and Selection of Residential Assistants: Selection outcome"
     body = preview.locator("[data-em-preview-body]").inner_text()
     assert body.startswith("Dear Aisha Bello,") and "is: Pending." in body
     assert "/applydesk/me/exercises/wa9juxbc2t" in body

@@ -499,7 +499,8 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
     """What Preview fills a template's fields with (segment AD1L): the
     exercise's first submitted application, the outcome's value in its row
     (to an applicant) or its tally (to an evaluator), and the evaluator
-    the first member of the first panel evaluating at that stage's gates.
+    the first member of the first panel evaluating at the gates the
+    outcome reads.
     ``exercise_url`` is the participant page's app path; the route adds
     the mount.
     Only the email's kind's fields."""
@@ -508,10 +509,16 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
     stage = next((st for st in plan.stages if any(c.key == email.item for c in st.columns)), None)
     outcome = next((c for c in plan.columns if c.key == email.item), None)
     panels = {p.key: p for p in sample_data.panels_of(exercise.public_id)}
+    # The gates an outcome reads, which sit in the stages before its own
+    # (segment AD2Z: an outcome is a stage of its own).
+    gates = (
+        stages.scope(plan, outcome)
+        if isinstance(outcome, stages.Outcome)
+        else tuple(c for c in (stage.columns if stage else ()) if isinstance(c, stages.Gate))
+    )
     refs = [
         s.ref
-        for c in (stage.columns if stage else ())
-        if isinstance(c, stages.Gate)
+        for c in gates
         for s in stages.sources_of(exercise.public_id, c)[0]
         if s.kind == "panel" and s.ref in panels and panels[s.ref].members
     ]

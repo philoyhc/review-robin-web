@@ -192,10 +192,17 @@ def test_process_places_candidates_on_one_stage() -> None:
 
     client = _client()
     form = {"from": "", "to": "", "receipt": False, "reminder": False}
-    sent = {"stages": [_stage("Applications", form=form, candidates=True), _stage("Review")]}
+    # Create dossiers is a stage of its own, the first (segment AD2Z).
+    sent = {
+        "stages": [
+            _stage("People", candidates=True),
+            _stage("Applications", form=form),
+            _stage("Review"),
+        ]
+    }
     saved = _post_process(client, MODEL, sent)
     assert saved.status_code == 200, saved.text
-    assert [st.candidates for st in stages.plan_of(MODEL).stages] == [True, False]
+    assert [st.candidates for st in stages.plan_of(MODEL).stages] == [True, False, False]
     page = client.get(f"{LOBBY}/{MODEL}/process").text
     assert (
         page.count('class="pc-item" data-item="candidates"') == 2
@@ -203,7 +210,7 @@ def test_process_places_candidates_on_one_stage() -> None:
     assert 'data-pc-act="candidates" disabled title="Another stage holds Create dossiers"' in page
     both = {
         "stages": [
-            _stage("Applications", form=form, candidates=True),
+            _stage("People", candidates=True),
             _stage("Review", candidates=True),
         ]
     }
@@ -288,8 +295,11 @@ def test_a_form_takes_create_dossiers_away_and_follows_it() -> None:
     assert _post_process(client, made, sent).status_code == 200
     page = client.get(f"{LOBBY}/{made}/process").text
     cards = page[page.index('id="pc-cards"') : page.index('<template id="pc-new-stage">')]
-    assert cards.count('data-pc-act="form">+Form</button>') == 2  # its own stage, and the next
+    # The next stage offers +Form; Create dossiers' own is a stage of its
+    # own (segment AD2Z).
+    assert cards.count('data-pc-act="form">+Form</button>') == 1
+    assert 'data-pc-act="form" disabled title="The Form is a stage of its own"' in cards
     moved = {"stages": [_stage("Applications"), _stage("People", candidates=True)]}
-    assert _post_process(client, made, moved).status_code == 200
-    page = client.get(f"{LOBBY}/{made}/process").text
-    assert 'data-pc-act="form" disabled title="The Form comes after Create dossiers"' in page
+    refused = _post_process(client, made, moved)
+    assert refused.status_code == 400
+    assert "Create dossiers is the first stage." in refused.json()["error"]

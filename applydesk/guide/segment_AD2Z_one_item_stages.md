@@ -77,6 +77,18 @@ Taken 2026-11-29 at `4e158cd`.
 | Test files naming a stage | 44 | `grep -rln "stage" applydesk/tests --include=*.py \| wc -l` |
 | Specs naming a stage | 3 (`applications.md`: 167 lines) | `grep -c "stage" applydesk/spec/applications.md` |
 
+## Status
+
+Open. Rung 1 merged (#4309). Rung 2 split in two (2026-11-29, author: "split if necessary"):
+- **2a, the shape.** `stages.problems` refuses a stage holding more than one kind of item and Create dossiers anywhere but first. `timeline_checks.POPULATE_NOT_FIRST` replaces `POPULATE_AFTER_FORM`. Process's add buttons follow, on the server and in the script. The samples' and the fellowship fixture's mixed stages are split, each outcome a one-day stage after its gates. No schema change yet.
+- **2b, the schema:** `stage.kind`, the dropped columns, the Outcome's date as the stage's, Create dossiers undated.
+
+Found at 2a:
+- An outcome's evaluator email takes its sample evaluator from the gates the outcome reads (`stages.scope`), no longer its stage's gates, which it no longer shares.
+- An outcome's emails are named for its own stage now (*Selection: Outcome · Applicants*).
+- The stage under way no longer carries a *Next: Outcome* item: the outcome is its own stage after it. Rung 5's milestone takes this up.
+- Replicating a stage no longer copies an outcome with its gates, so a replica's rule renaming has nothing to rename. Its tests now check that an outcome reads the copied gates by its scope.
+
 ## PR ladder
 
 1. **This plan and mock-up v1** (prose and an image).

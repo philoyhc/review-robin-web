@@ -8,10 +8,11 @@ them); errors and warnings both show on Process's Outline, as saved.
 
 - **Errors.** The first stage holds neither a Form nor *Create
   dossiers*: nothing says whose dossiers the exercise holds. *Create
-  dossiers* after a Form: a Form creates the dossiers itself, so the item
-  is not offered after one (ruling 83 as amended, author 2026-11-27); a
-  timeline saved before says so. A Form after *Create dossiers* is
-  allowed: it writes to the dossiers already made.
+  dossiers* anywhere but first: it is the exercise's setup, before
+  anything else (segment AD2Z, author 2026-11-29), and a Form creates the
+  dossiers itself (ruling 83 as amended); a timeline saved before says so.
+  A Form after *Create dossiers* is allowed: it writes to the dossiers
+  already made.
 - **Warnings.** *Create dossiers* has no entries; the Form's *Who may
   apply* is *Invitees* with no one invited (ruling 84, segment AD2I); no
   outcome follows the last gate, so its results decide nothing.
@@ -31,8 +32,8 @@ from applydesk.models import Candidate, Exercise, Invitee
 NO_FIRST_ITEM = (
     "The first stage holds no Form and no Create dossiers: add one, so the exercise has dossiers."
 )
-POPULATE_AFTER_FORM = (
-    "Create dossiers comes after the Form, which creates the dossiers itself: remove one."
+POPULATE_NOT_FIRST = (
+    "Create dossiers is not the first stage: move it first, before the Form and any gate."
 )
 NO_ENTRIES = "Create dossiers has no one on it yet."
 NO_INVITEES = "The Form is for invitees, and no one is invited yet."
@@ -58,8 +59,8 @@ def check(plan: stages.Plan, entries: int, invited: int | None = None) -> Checke
     populate_at = next((i for i, st in enumerate(plan.stages) if st.candidates), None)
     if not (first.form or first.candidates):
         errors.append(NO_FIRST_ITEM)
-    if form_at is not None and populate_at is not None and populate_at > form_at:
-        errors.append(POPULATE_AFTER_FORM)
+    if populate_at is not None and populate_at > 0:
+        errors.append(POPULATE_NOT_FIRST)
     if populate_at is not None and entries == 0:
         warnings.append(NO_ENTRIES)
     # Invitees chosen counts only where the Form does not invite from

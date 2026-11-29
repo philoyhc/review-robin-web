@@ -609,20 +609,25 @@ _STAGES: dict[str, tuple[Stage, ...]] = {
             form=True,
             status="Published",
         ),
+        # Segment AD2Z: each outcome a stage of its own after its gates.
         Stage(
             2,
             "Review",
             span(day(2026, 10, 1), day(2026, 11, 6)),
-            (_G1, _G2, _O1),
+            (_G1, _G2),
             status="Published",
         ),
         Stage(
-            3,
+            3, "Shortlisting", span(day(2026, 11, 6), day(2026, 11, 6)), (_O1,), status="Published"
+        ),
+        Stage(
+            4,
             "Interviews",
             span(day(2026, 11, 9), day(2026, 12, 4)),
-            (_G3, _O2),
+            (_G3,),
             status="Published",
         ),
+        Stage(5, "Selection", span(day(2026, 12, 4), day(2026, 12, 4)), (_O2,), status="Published"),
     ),
     # A smaller exercise, read blind by one panel; its second stage not
     # yet named.
@@ -667,10 +672,11 @@ _STAGES: dict[str, tuple[Stage, ...]] = {
                     (GateResult("r1", "Score", _LIKERT, "mean"),),
                     panel="panel-a",
                 ),
-                _K_O1,
             ),
             status="Published",
         ),
+        # Segment AD2Z: the outcome a stage of its own after its gates.
+        Stage(3, "", span(day(2026, 11, 30), day(2026, 11, 30)), (_K_O1,), status="Published"),
     ),
 }
 
@@ -887,24 +893,41 @@ def form_keyed(built: tuple[Stage, ...], exercise_id: str) -> tuple[Stage, ...]:
 
 
 def problems(stages: tuple[Stage, ...]) -> tuple[str, ...]:
-    """What breaks ruling 15's shape: at most one stage holds the
-    form, anywhere in the timeline (a gate may come first, its
-    outcome deciding who may apply: author, 2026-11-13); no stage holds
-    the form and a gate, or more than one outcome; at most one holds
-    Create dossiers (ruling 77). (A stage left
-    empty while it is set up is allowed.)"""
+    """What breaks the timeline's shape (ruling 15 as segment AD2Z recasts
+    it, author 2026-11-29): a stage holds one item, the Form, Create
+    dossiers or an outcome, or holds gates, one or more, running together.
+    At most one stage holds the form, anywhere in the timeline (a gate may
+    come first, its outcome deciding who may apply: author, 2026-11-13);
+    at most one holds Create dossiers (ruling 77), and it is the first
+    stage. (A stage left empty while it is set up is allowed.)"""
     out: list[str] = []
     holding = [st for st in stages if st.form]
     if len(holding) > 1:
         out.append("More than one stage holds the form.")
     if sum(st.candidates for st in stages) > 1:
         out.append("More than one stage holds Create dossiers.")
-    for st in stages:
-        if st.form and any(isinstance(c, Gate) for c in st.columns):
-            out.append(f"{st.label} holds both the form and a gate.")
-        if sum(isinstance(c, Outcome) for c in st.columns) > 1:
+    for i, st in enumerate(stages):
+        if st.candidates and i > 0:
+            out.append("Create dossiers is the first stage.")
+        if mixed(st):
+            out.append(
+                f"{st.label} holds more than one kind of item: a stage holds the Form, "
+                "Create dossiers or an outcome, or holds gates."
+            )
+        elif sum(isinstance(c, Outcome) for c in st.columns) > 1:
             out.append(f"{st.label} holds more than one outcome.")
     return tuple(out)
+
+
+def mixed(st: Stage) -> bool:
+    """Whether a stage holds items of more than one kind (segment AD2Z)."""
+    kinds = (
+        st.form,
+        st.candidates,
+        any(isinstance(c, Gate) for c in st.columns),
+        any(isinstance(c, Outcome) for c in st.columns),
+    )
+    return sum(kinds) > 1
 
 
 def going_on(outcome: Outcome) -> tuple[str, ...]:

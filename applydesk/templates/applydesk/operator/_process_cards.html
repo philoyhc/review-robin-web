@@ -564,15 +564,21 @@
        stage offers only those two; gates and outcomes wait. #}
     {% set first_item = plan.form_stage or (plan.stages | selectattr("candidates") | first) %}
     <p class="pc-line muted pc-empty" data-pc-empty>{% if first_item %}Nothing in this stage yet: add the form, a gate or an outcome.{% else %}Nothing yet: begin with the Form or Create dossiers.{% endif %}</p>
+    {# Segment AD2Z (author, 2026-11-29): a stage holds one item, the Form,
+       Create dossiers or an outcome, or holds gates running together; Create
+       dossiers is the first stage. Ruling 83 as amended: a Form creates the
+       dossiers, so none is created by hand once it exists. #}
+    {% set cand_st = plan.stages | selectattr("candidates") | first %}
+    {% set empty = not (st.form or st.candidates or gates or outs) %}
+    {% set why_gate = "A stage holding the form holds no gate" if st.form else ("Create dossiers is a stage of its own" if st.candidates else ("An outcome is a stage of its own" if outs else "")) %}
+    {% set why_out = "A stage holds one outcome at most" if outs else ("" if empty else "An outcome is a stage of its own") %}
+    {% set why_cand = "This stage holds Create dossiers" if st.candidates else ("Another stage holds Create dossiers" if cand_st else ("The Form creates the dossiers" if plan.form_stage else ("Create dossiers is a stage of its own" if not empty else ("Create dossiers is the first stage" if st.number > 1 else "")))) %}
+    {% set why_form = "This stage holds the form" if st.form else ("A stage holding gates holds no form" if gates else ("The Form is a stage of its own" if not empty else ("Another stage holds the form" if plan.form_stage else ""))) %}
     <div class="pc-adds">
-      <button type="button" class="btn btn-secondary" data-pc-act="gate"{% if not first_item %} hidden{% endif %}{% if st.form %} disabled title="A stage holding the form holds no gate"{% endif %}>+Gate</button>
-      <button type="button" class="btn btn-secondary" data-pc-act="outcome"{% if not first_item %} hidden{% endif %}{% if outs %} disabled title="A stage holds one outcome at most"{% endif %}>+Outcome</button>
-      {# Ruling 83 as amended (author, 2026-11-27): a Form creates the
-         dossiers, so none is created by hand once it exists; Create
-         dossiers may be followed by a Form, never preceded by one. #}
-      {% set cand_st = plan.stages | selectattr("candidates") | first %}
-      <button type="button" class="btn btn-secondary" data-pc-act="candidates"{% if st.candidates %} disabled title="This stage holds Create dossiers"{% elif cand_st %} disabled title="Another stage holds Create dossiers"{% elif plan.form_stage %} disabled title="The Form creates the dossiers"{% endif %}>+Create dossiers</button>
-      <button type="button" class="btn btn-secondary" data-pc-act="form"{% if st.form %} disabled title="This stage holds the form"{% elif gates %} disabled title="A stage holding gates holds no form"{% elif plan.form_stage %} disabled title="Another stage holds the form"{% elif cand_st and st.number < cand_st.number %} disabled title="The Form comes after Create dossiers"{% endif %}>+Form</button>
+      <button type="button" class="btn btn-secondary" data-pc-act="gate"{% if not first_item %} hidden{% endif %}{% if why_gate %} disabled title="{{ why_gate }}"{% endif %}>+Gate</button>
+      <button type="button" class="btn btn-secondary" data-pc-act="outcome"{% if not first_item %} hidden{% endif %}{% if why_out %} disabled title="{{ why_out }}"{% endif %}>+Outcome</button>
+      <button type="button" class="btn btn-secondary" data-pc-act="candidates"{% if why_cand %} disabled title="{{ why_cand }}"{% endif %}>+Create dossiers</button>
+      <button type="button" class="btn btn-secondary" data-pc-act="form"{% if why_form %} disabled title="{{ why_form }}"{% endif %}>+Form</button>
     </div>
     <div class="fc-foot">
       <button type="button" class="btn btn-secondary" data-fc-act="replicate">Replicate</button>

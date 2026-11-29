@@ -295,12 +295,16 @@
     var candHolder = all.filter(function (c) { return items(c, "candidates").length; })[0];
     all.forEach(function (card) {
       var hasForm = items(card, "form").length > 0, hasGates = items(card, "gate").length > 0;
-      // Ruling 77: at most one stage holds Create dossiers. Ruling 83 as amended
-      // (author, 2026-11-27): a Form creates the dossiers, so none is made
-      // by hand once it exists; a Form may follow Create dossiers, never
-      // precede it.
-      guard(card, "candidates", card === candHolder ? "This stage holds Create dossiers" : candHolder ? "Another stage holds Create dossiers" : holder ? "The Form creates the dossiers" : "");
-      guard(card, "form", hasForm ? "This stage holds the form" : hasGates ? "A stage holding gates holds no form" : holder ? "Another stage holds the form" : candHolder && all.indexOf(card) < all.indexOf(candHolder) ? "The Form comes after Create dossiers" : "");
+      var hasCand = items(card, "candidates").length > 0, hasOut = items(card, "outcome").length > 0;
+      var bare = kindsIn(card) === 0;
+      // Segment AD2Z (author, 2026-11-29): a stage holds one item, or gates
+      // running together; Create dossiers is the first stage. Ruling 77: at
+      // most one stage holds Create dossiers. Ruling 83 as amended: a Form
+      // creates the dossiers, so none is made by hand once it exists.
+      guard(card, "candidates", hasCand ? "This stage holds Create dossiers" : candHolder ? "Another stage holds Create dossiers" : holder ? "The Form creates the dossiers" : !bare ? "Create dossiers is a stage of its own" : all.indexOf(card) > 0 ? "Create dossiers is the first stage" : "");
+      guard(card, "form", hasForm ? "This stage holds the form" : hasGates ? "A stage holding gates holds no form" : !bare ? "The Form is a stage of its own" : holder ? "Another stage holds the form" : "");
+      guard(card, "gate", hasForm ? "A stage holding the form holds no gate" : hasCand ? "Create dossiers is a stage of its own" : hasOut ? "An outcome is a stage of its own" : "");
+      guard(card, "outcome", hasOut ? "A stage holds one outcome at most" : !bare ? "An outcome is a stage of its own" : "");
       // Max dossiers per person on the item that creates them: the Form's box
       // only while no Create dossiers is on the timeline.
       items(card, "form").forEach(function (f) {
@@ -329,11 +333,6 @@
         if (invitees) invitees.hidden = who.value !== "invitation";
       });
       var gate = card.querySelector('[data-pc-act="gate"]'), out = card.querySelector('[data-pc-act="outcome"]');
-      gate.disabled = hasForm;
-      if (hasForm) gate.title = "A stage holding the form holds no gate"; else gate.removeAttribute("title");
-      var hasOut = items(card, "outcome").length > 0;
-      out.disabled = hasOut;
-      if (hasOut) out.title = "A stage holds one outcome at most"; else out.removeAttribute("title");
       // Ruling 84: gates and outcomes wait for a Form or Create dossiers.
       gate.hidden = out.hidden = !(holder || candHolder);
       var empty = card.querySelector("[data-pc-empty]");
@@ -799,13 +798,19 @@
     if (!bad && total === 0 && !reads) return "";
     return bad ? "has weights that are not all numbers" : total !== 100 ? "has weights adding up to " + total + ", not 100" : "";
   }
-  // Ruling 15's shape, as `stages.problems` words it.
+  // The timeline's shape, as `stages.problems` words it (segment AD2Z):
+  // a stage holds the Form, Create dossiers or an outcome, or gates.
+  function kindsIn(c) {
+    return ["form", "candidates", "gate", "outcome"].filter(function (k) { return items(c, k).length; }).length;
+  }
   function stageProblems() {
     var out = [], all = cards();
     if (all.filter(function (c) { return items(c, "form").length; }).length > 1) out.push("More than one stage holds the form.");
-    all.forEach(function (c) {
-      if (items(c, "form").length && items(c, "gate").length) out.push(labelOf(c) + " holds both the form and a gate.");
-      if (items(c, "outcome").length > 1) out.push(labelOf(c) + " holds more than one outcome.");
+    if (all.filter(function (c) { return items(c, "candidates").length; }).length > 1) out.push("More than one stage holds Create dossiers.");
+    all.forEach(function (c, i) {
+      if (items(c, "candidates").length && i > 0) out.push("Create dossiers is the first stage.");
+      if (kindsIn(c) > 1) out.push(labelOf(c) + " holds more than one kind of item: a stage holds the Form, Create dossiers or an outcome, or holds gates.");
+      else if (items(c, "outcome").length > 1) out.push(labelOf(c) + " holds more than one outcome.");
     });
     return out;
   }
@@ -1276,13 +1281,11 @@
   // any drop is let through as it moves, and one breaking a rule is put
   // back where it began, the reason shown on the stage. The gates between
   // keep the order they are dropped in, saved as their positions.
+  // A stage holds one kind of item (segment AD2Z), so only gates share one,
+  // and any order of them is allowed.
   function orderProblem(card) {
-    var kinds = items(card).map(function (i) { return i.dataset.item; });
-    var cand = kinds.indexOf("candidates"), form = kinds.indexOf("form"), out = kinds.indexOf("outcome");
-    if (cand > -1 && form > -1 && cand > form) return "Create dossiers comes before the Form: the Form writes to its dossiers.";
-    if (cand > -1 && kinds.slice(0, cand).indexOf("gate") > -1) return "Create dossiers comes before the gates: they evaluate its dossiers.";
-    if (out > -1 && out !== kinds.length - 1) return "The outcome comes last in its stage: it decides on the gates before it.";
-    return "";
+    return card && items(card).some(function (i) { return i.dataset.item !== "gate"; }) && items(card).length > 1
+      ? "A stage holds the Form, Create dossiers or an outcome alone, or holds gates." : "";
   }
   function moveSaid(card, text) {
     var said = card.querySelector("[data-pc-move-said]");
