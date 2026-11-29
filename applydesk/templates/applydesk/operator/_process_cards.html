@@ -506,7 +506,7 @@
     {% set ns = namespace(prev=false) %}
     {# The stage before it, followed by the page: there whether or not it
        was a problem when the page loaded (Codex). #}
-    <ul class="pc-issues"><li data-pc-dates-problem hidden></li>{% for p in problems if not p.startswith(st.label ~ " has no start and end") and not p.startswith(st.label ~ " ends before it starts") %}{% set prev = p.endswith(" is not published yet.") %}{% if prev %}{% set ns.prev = true %}{% endif %}<li{% if prev %} data-pc-prev{% endif %}>{{ p }}</li>{% endfor %}{% if not ns.prev %}<li data-pc-prev hidden></li>{% endif %}</ul>
+    <ul class="pc-issues"><li data-pc-dates-problem hidden></li>{% for p in problems if not p.startswith(st.label ~ " has no start and end") and not p.startswith(st.label ~ " ends before it starts") and p != st.label ~ " has no date." %}{% set prev = p.endswith(" is not published yet.") %}{% if prev %}{% set ns.prev = true %}{% endif %}<li{% if prev %} data-pc-prev{% endif %}>{{ p }}</li>{% endfor %}{% if not ns.prev %}<li data-pc-prev hidden></li>{% endif %}</ul>
   </div>
   <div class="btnrow">
     <button type="button" class="btn btn-primary" data-pc-st="publish"{% if status != "Draft" %} hidden{% endif %}{% if not st.number %} data-pc-new disabled title="A new stage is checked for publishing once saved"{% elif problems %} disabled title="Put right what is listed first"{% endif %}>Publish stage</button>
