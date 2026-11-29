@@ -14,20 +14,20 @@
 - **The word stays *stage*** (author, 2026-11-29): Home, the applicant's timeline, the rulings, the specs and the code use it.
 - **A single-item stage is its item.** Its name and dates are the item's, entered once.
   - **Form:** the stage's dates are the form's window. `stage.form_opens_at` and `form_closes_at` go.
-  - **Create dossiers:** the stage's dates, as today.
+  - **Create dossiers is a setup stage** (author, 2026-11-29). It is undated, it is never shown to participants, and when it exists it is stage 1. Its card is pinned to the top of Process. It still publishes, since publishing is what creates its dossiers (ruling 81).
   - **Gate:** the stage's dates are the gate's review window. A gate's own `review_from` / `review_to` are used only inside a stage of several gates, blank meaning the stage's.
   - **Outcome:** one date, a **milestone**, not a span (author, 2026-11-29). It is the stage's `ends_at`, and `starts_at` stays NULL. `outcome.due_at` goes.
 - **A stage of several gates** takes a name of its own (*Interviews and references*), and its dates span its gates.
 - **A stage's kind is stored**, as a `stage.kind` column in place of `holds_form` and `holds_candidates`. The checks read it.
 - **Each stage publishes on its own**, as today (author, 2026-11-29).
-- **A new stage opens where the previous one ends** (author, 2026-11-29): its start is filled from the previous stage's end, or from its date for an Outcome.
+- **A new stage opens where the previous one ends** (author, 2026-11-29): its start is filled from the previous stage's end, or from its date for an Outcome. Create dossiers, being undated, fills nothing.
 - **The Process page as mock-up v1:**
   - a card per stage, showing its number, its kind as a tag, its name, a line of essentials and its status;
   - *+Stage* between stages, with a menu of the four kinds, greyed where the rules refuse;
   - *+Gate alongside* in a gate's button row, before *Replicate*;
   - in a stage of several gates, one gate open at a time across the stage, the others side by side below it;
   - an Outline listing the stages, a group's gates indented under it.
-- **The timelines draw an Outcome as a milestone**, a dot on its date, on Home and on the applicant's page.
+- **The timelines draw an Outcome as a milestone**, a dot on its date, on Home and on the applicant's page. Create dossiers is not on the applicant's timeline. On Home it is an undated note before the dated stages (*Setup: Create dossiers, 10 dossiers*).
 
 **Rejected:**
 - **Items with their own dates and dependencies, no stages.** It is the most general option, but it scatters publishing, applicant visibility and the timeline's names across items, for a case the author calls rare.
@@ -39,7 +39,7 @@
 - **Kinds and counts.**
   - At most one Form stage and one Create dossiers stage per exercise.
   - The first stage is a Form or Create dossiers, as `timeline_checks` requires today.
-  - Create dossiers never follows the Form.
+  - Create dossiers, when it exists, is the first stage (author, 2026-11-29). This replaces "never after the Form": nothing may come before it, a gate included.
   - A Gate stage holds one or more gates. Every other kind holds exactly one item.
 - **Order.**
   - An Outcome may follow anything, including another Outcome.
@@ -48,6 +48,7 @@
 - **Dates.**
   - A span's end follows its start, as `StageDates.valid` checks.
   - An Outcome has one date and no start.
+  - Create dossiers has no dates. Publishing it does not ask for any, and it carries no *Shown to applicants*.
   - A gate inside a stage of several keeps its window within the stage's dates.
   - The filled start of a new stage is a proposal; the operator may change it.
 - **A stage of several gates.**
@@ -116,7 +117,7 @@ Taken 2026-11-29 at `4e158cd`.
 
 ## Open questions
 
-- **Create dossiers' dates.** A span, as today, or one date for when the dossiers are made, like an Outcome? The author decides; the plan keeps the span until then.
+- Answered (author, 2026-11-29): Create dossiers is undated, hidden from participants, and first when it exists.
 - **Gate kind in the Outline when a stage holds several:** the stage's name over its gates (mock-up v1), settled unless the author's browser check says otherwise.
 
 ## Out of scope
@@ -127,7 +128,7 @@ Taken 2026-11-29 at `4e158cd`.
 
 ## Doc impact
 
-- `applydesk/spec/applications.md` — "The Process page" for stages of one kind: the cards, *+Stage*, *+Gate alongside*, a group's layout, a new stage's filled start; the timeline's milestone; the Form's window read from its stage.
+- `applydesk/spec/applications.md` — "The Process page" for stages of one kind: the cards, *+Stage*, *+Gate alongside*, a group's layout, a new stage's filled start; Create dossiers as the undated first stage; the timeline's milestone, and Home's setup note; the Form's window read from its stage.
 - `applydesk/spec/architecture.md` — `stage.kind`; the dropped columns; `stages.problems` and `timeline_checks` on the new shape.
 - `applydesk/guide/ad2_series.md` — the AD2Z row, then its archive pointer (at close).
 - `applydesk/README.md` — rows for this plan while open and for `applydesk/docs/process_stages/`.
