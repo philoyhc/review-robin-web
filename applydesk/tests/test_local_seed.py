@@ -91,7 +91,8 @@ def test_the_second_account_sees_its_application_and_the_open_form() -> None:
     client.cookies.set("cordware_fake_as", "alt")
     lobby = client.get("/applydesk/me").text
     assert local_seed.OPEN_FORM in lobby
-    assert "Herb garden on the roof" in lobby
+    # Her application is a pill on the exercise's row (segment AD4H).
+    assert f"/me/exercises/{made.public_id}/applications/" in lobby
     assert client.get(f"/applydesk/me/exercises/{made.public_id}").status_code == 200
 
 
@@ -129,7 +130,7 @@ def test_the_create_dossiers_scenario() -> None:
     # Local Operator holds dossiers here, so /me says so.
     lobby = TestClient(host_with(("applydesk",))[0]).get("/applydesk/me").text
     shown = lobby[lobby.index(local_seed.CREATE_DOSSIERS) :]
-    assert "A dossier is held for you" in shown[: shown.index("</p>")]
+    assert "Dossier held" in shown[: shown.index("</tr>")]
 
 
 def test_a_half_built_scenario_is_refused_not_skipped() -> None:
@@ -206,8 +207,8 @@ def test_the_second_account_s_application_is_its_own_if_it_signed_in_first() -> 
     client = TestClient(host_with(("applydesk",))[0])
     client.cookies.set("cordware_fake_as", "alt")
     assert client.get("/applydesk/me").status_code == 200  # signs in first
-    _open_form()
-    assert "Herb garden on the roof" in client.get("/applydesk/me").text
+    made = _open_form()
+    assert f"/me/exercises/{made.public_id}/applications/" in client.get("/applydesk/me").text
 
 
 def test_the_create_dossiers_scenario_runs_once() -> None:

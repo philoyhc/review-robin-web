@@ -1,6 +1,7 @@
 {% extends "applydesk/base.html" %}
 {% block content %}
 <div class="ptitle"><h1>User Lobby</h1></div>
+{% with read_only = true %}{% include "applydesk/_placeholder.html" %}{% endwith %}
 {# Segment AD4H: one table, a row per exercise the person takes part in
    (`applydesk/me_lobby.py` builds the rows; this draws them). The
    exercise's own page carries its timeline and the rest. #}

@@ -83,9 +83,9 @@ def test_start_save_and_submit_from_the_page(client: TestClient, open_form: str)
     # Save draft keeps answers the browser would refuse (Codex on #4300).
     assert 'value="save" formnovalidate' in page
     assert 'name="revision" value="0"' in page
-    # The lobby links it by a label though it has no title (Codex on #4300).
+    # The lobby links it as a pill on the exercise's row (segment AD4H).
     lobby = client.get("/applydesk/me").text
-    assert f'{app_id}">Untitled application</a>' in lobby
+    assert f'/applications/{app_id}" data-me-pill>Application form' in lobby
     # Started again, the same draft: one per applicant.
     again = client.post(f"/applydesk/me/exercises/{open_form}/applications", headers=POST)
     assert again.headers["location"] == where
