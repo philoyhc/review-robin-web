@@ -1110,14 +1110,18 @@ def setup_missing(e: Exercise) -> tuple[tuple[str, str], ...]:
         missing.append(("Exercise code", ""))
     if not e.summary:
         missing.append(("Description", ""))
+    from applydesk import stages  # it builds on this module
+
+    plan = stages.plan_of(e.public_id)
     # Who may apply is the Form's (ruling 84): unset reads as Anyone signed in.
-    if "Not set" in (e.opens, e.application_stage_ends):
+    # The dates are the first stage's as Process saved them, a sample's
+    # from its own; not the exercise's sample fields, which an ordinary
+    # exercise never sets (the author's check, 2026-11-29).
+    if not plan.stages or plan.stages[0].when is None:
         missing.append(("Dates", "process"))
     # Only a timeline holding the form owes its questions (segment AD2K):
     # one begun by Create dossiers has none to write.
-    from applydesk import stages  # it builds on this module
-
-    if stages.plan_of(e.public_id).form_stage is not None and form_is_empty(e.public_id):
+    if plan.form_stage is not None and form_is_empty(e.public_id):
         missing.append(("Application form", "form"))
     return tuple(missing)
 
