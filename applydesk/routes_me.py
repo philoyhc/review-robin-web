@@ -14,7 +14,6 @@ from starlette.datastructures import FormData
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from applydesk import (
-    allowlist,
     applications,
     clock,
     db,
@@ -101,7 +100,7 @@ def exercise(request: Request, exercise_id: str) -> Response:
         results=stages.released_results,
         form_state=workflow.form_state,
         # Segment AD4C: offered to someone who may apply while it is open.
-        startable=submissions.startable(found.public_id, _person(request)),
+        start_refusal=submissions.start_refusal(found.public_id, _person(request)),
         said=START_SAID.get(request.query_params.get("said", ""), ""),
     )
 
@@ -259,8 +258,11 @@ def _save(request: Request, exercise_id: str, application_id: str, form: FormDat
                 problems = {}
         except submissions.Refused as refused:
             session.rollback()
+            # A stale page is redrawn from what is saved, so the next save
+            # cannot overwrite the newer one unseen (the cold read).
+            kept = None if refused.key == "stale" else sent
             return _application_page(
-                request, found, app, sent=sent, said=str(refused), status_code=409
+                request, found, app, sent=kept, said=str(refused), status_code=409
             )
         session.commit()
     finally:
@@ -284,33 +286,21 @@ def _finder(request: Request) -> Directory | None:
 
 @router.get("/exercises/{exercise_id}/people", name="applydesk_me_people")
 def people_search(request: Request, exercise_id: str, pool: str = "", q: str = "") -> Response:
-    """*Select people*'s typeahead (segment AD4C): a panel pool's members
-    whose name or address holds the text, else the institution's people
-    the directory finds, as [name, email]."""
+    """*Select people*'s typeahead (segment AD4C), for someone who may
+    apply and a pool the published form's questions name: a panel's
+    members whose name or address holds the text, else the people the
+    directory finds (never Apply Desk's own records), as [name, email]."""
     found = exercise_or_404(exercise_id)
-    if not participant.may_see(_person(request), found):
+    if submissions.start_refusal(found.public_id, _person(request)) == "not_admitted":
         raise HTTPException(status_code=404)
-    text = q.strip().casefold()
-    members = submissions.pool_members(exercise_id, pool)
-    if members is not None:
-        picked = [
-            [name, email]
-            for name, email in members
-            if text and (text in name.casefold() or text in email.casefold())
-        ][:20]
-        return JSONResponse({"people": picked})
     session = db.new_session()
     try:
-        result = allowlist.search(session, q, lambda: directory.for_request(request))
+        named = submissions.people_pools(session, _row(session, exercise_id))
     finally:
         session.close()
-    picked = [
-        [p.display_name or p.email or "", p.email or ""]
-        for p in result.on_record
-        if p.object_id and p.email
-    ]
-    picked += [[u.display_name, u.mail or u.user_principal_name] for u in result.in_directory]
-    return JSONResponse({"people": picked})
+    if pool not in named:
+        raise HTTPException(status_code=404)
+    return JSONResponse({"people": submissions.pool_search(exercise_id, pool, q, _finder(request))})
 
 
 @router.get(

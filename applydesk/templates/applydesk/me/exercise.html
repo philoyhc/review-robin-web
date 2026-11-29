@@ -19,11 +19,13 @@
     {% for label, value, when in results(exercise.public_id, a.public_id) %}<p class="me-result">Your result, {{ label }}: <strong>{{ value }}</strong> <span class="muted">· released {{ when }}</span></p>{% endfor %}{% endfor %}
     {% if exercise.state == "Closed" %}
       <p>This exercise is closed. What was released to you stays here.</p>
-    {% elif startable %}
+    {% elif not start_refusal %}
       <p>Start an application; you can save a draft and come back before applications close.</p>
       <form class="btnrow" method="post" action="{{ url('/me/exercises/' ~ exercise.public_id ~ '/applications') }}" data-ap-start><button class="btn btn-primary" type="submit">{{ "Continue your draft" if mine | selectattr("state", "equalto", "Draft") | list else "Start an application" }}</button></form>
-    {% elif form_state(exercise) == "Open" %}
+    {% elif form_state(exercise) == "Open" and start_refusal == "not_admitted" %}
       <p>Applications are open, but you are not among those who may apply.</p>
+    {% elif form_state(exercise) == "Open" and start_refusal == "no_form" %}
+      <p>Applications are open, but the form is not published yet.</p>
     {% else %}
       <p>Applications have closed.</p>
     {% endif %}

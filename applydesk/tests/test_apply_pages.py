@@ -156,7 +156,60 @@ def test_the_typeahead_lists_a_panel_and_searches_the_institution(
         params={"pool": card.pool, "q": mentor[:4]},
     ).json()
     assert any(p[1] == mentor for p in panel["people"])
-    found = client.get(
+    # Only a pool the published form's questions name (the cold read).
+    other = client.get(
         f"/applydesk/me/exercises/{open_form}/people", params={"pool": "institution", "q": "arun"}
-    ).json()
-    assert ["Arun Kumar", "arun.kumar@example.edu"] in found["people"]
+    )
+    assert other.status_code == 404
+    assert (
+        client.get(
+            f"/applydesk/me/exercises/{open_form}/people", params={"pool": "zz-none", "q": "ar"}
+        ).status_code
+        == 404
+    )
+
+
+def test_the_institution_is_the_directory_s_people_only() -> None:
+    from cordware.graph import FakeDirectory
+
+    found = submissions.pool_search("wa9juxbc2t", "institution", "jane", FakeDirectory())
+    assert found and all(len(p) == 2 for p in found)
+    assert submissions.pool_search("wa9juxbc2t", "institution", "j", FakeDirectory()) == []
+    assert submissions.pool_search("wa9juxbc2t", "institution", "jane", None) == []
+
+
+def test_a_stale_page_is_redrawn_from_what_is_saved(client: TestClient, open_form: str) -> None:
+    where = _start(client, open_form).removeprefix(HERE)
+    keys = _keys(where.rsplit("/", 1)[-1])
+    title = keys["Project title"]
+    client.post(where, data={"action": "save", "revision": "0", title: "Kept"}, headers=POST)
+    stale = client.post(
+        where, data={"action": "save", "revision": "0", title: "Overwritten"}, headers=POST
+    )
+    assert stale.status_code == 409
+    assert 'value="Kept"' in stale.text and "Overwritten" not in stale.text
+    assert 'name="revision" value="1"' in stale.text
+
+
+def test_the_exercise_page_says_why_it_offers_no_start(client: TestClient, open_form: str) -> None:
+    """The cold read: not admitted and not published say different things."""
+    assert submissions.start_refusal(open_form, None) == "not_admitted"
+    session = db.new_session()
+    try:
+        from applydesk.models import Exercise, FormVersion
+
+        row = session.scalars(select(Exercise).where(Exercise.public_id == open_form)).one()
+        # The applications' references first, then the versions (Postgres
+        # holds the foreign key).
+        for app in session.scalars(select(Application).where(Application.exercise_id == row.id)):
+            app.form_version_id = None
+        session.flush()
+        for version in session.scalars(
+            select(FormVersion).where(FormVersion.exercise_id == row.id)
+        ):
+            session.delete(version)  # a test's stand-in for a form never published
+        session.commit()
+    finally:
+        session.close()
+    page = client.get(f"/applydesk/me/exercises/{open_form}").text
+    assert "the form is not published yet" in page and "data-ap-start" not in page

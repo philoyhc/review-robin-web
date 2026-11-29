@@ -42,11 +42,11 @@
   </div>
 </form>
 <script>
-  /* Select people from the institution: the directory's people as one
-     types after the last comma (segment AD4C). A panel's pool is listed
-     in full already. */
+  /* Select people: as one types after the last comma, those the pool
+     holds whose name or address matches (a panel's members, or the
+     directory's people), each offered after the addresses already typed
+     (segment AD4C). Without script a panel's members are listed whole. */
   document.querySelectorAll("[data-ap-people]").forEach(function (box) {
-    if (box.dataset.apPool !== "institution") return;
     var list = document.getElementById(box.getAttribute("list"));
     var asked = 0;
     box.addEventListener("input", function () {
@@ -54,7 +54,7 @@
       var text = parts[parts.length - 1].trim();
       if (text.length < 2) return;
       var mine = ++asked;
-      fetch(box.dataset.apPeople + "?pool=institution&q=" + encodeURIComponent(text))
+      fetch(box.dataset.apPeople + "?pool=" + encodeURIComponent(box.dataset.apPool) + "&q=" + encodeURIComponent(text))
         .then(function (r) { return r.ok ? r.json() : { people: [] }; })
         .then(function (body) {
           if (mine !== asked) return;

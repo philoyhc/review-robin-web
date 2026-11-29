@@ -70,5 +70,10 @@ def test_a_new_exercise_s_form_close_is_its_timeline_s(open_form: str) -> None:
     client = TestClient(host_with(("applydesk",))[0])
     home = client.get(f"/applydesk/operator/exercises/{open_form}").text
     assert f"Applications close {closes}." in home
+    # The {closes} placeholder an email fills (workflow.sample_values).
+    from applydesk import workflow
+
+    email = workflow.Email("Reminder", "", True, "reminder", "Applicants")
+    assert workflow.sample_values(exercise_or_404(open_form), email)["closes"] == closes
     admin = client.get("/applydesk/admin/exercises").text
     assert closes in admin and stages.opens_text(open_form) in admin

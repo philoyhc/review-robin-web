@@ -34,7 +34,7 @@ from applydesk import audit, db, eligibility, form_store, ids, sample_data, work
 from applydesk.models import Application, Exercise, FormVersion, Person
 from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
-from cordware.graph import Finder, GraphError
+from cordware.graph import Directory, Finder, GraphError
 
 #: An answer: text, or a list for *Choose any* and *Select people*.
 Value = str | list[str]
@@ -99,7 +99,8 @@ def is_open(session: Session, exercise: Exercise, now: datetime | None = None) -
     if close is None:
         return True
     zone = ZoneInfo(sample_data.timezone(pages))
-    here = (now or _now()).astimezone(zone).replace(tzinfo=None)
+    # To the minute, as the page says it ("…, 23:59" holds all of 23:59).
+    here = (now or _now()).astimezone(zone).replace(tzinfo=None, second=0, microsecond=0)
     return here <= close
 
 
@@ -131,6 +132,9 @@ def start(session: Session, exercise: Exercise, person: Person) -> Application:
     """A draft on the form as last published, or the applicant's open
     one (one draft per applicant per exercise). Flushes."""
     _allowed(session, exercise, person)
+    # One person's starts one at a time, so two clicks make one draft (the
+    # cold read): FOR NO KEY UPDATE on their row, as `exercises.make` does.
+    session.scalar(select(Person.id).where(Person.id == person.id).with_for_update(key_share=True))
     held = open_draft(session, exercise, person)
     if held is not None:
         return held
@@ -193,12 +197,28 @@ def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Val
                 else []
             )
             texts = [v.strip()[:MAX_TEXT] for v in values if isinstance(v, str) and v.strip()]
-            clean = list(dict.fromkeys(texts))
+            # One value each, in any case: the checks count them so (cold read).
+            clean = list({t.casefold(): t for t in reversed(texts)}.values())[::-1]
             if clean:
                 kept[key] = clean[:MAX_VALUES]
         elif isinstance(got, str) and got.strip():
             kept[key] = got.strip()[:MAX_TEXT]
     return kept
+
+
+def _locked(session: Session, application: Application) -> Application:
+    """The application's row locked and read afresh, so two saves or two
+    submits sent at once take turns and the second sees the first (the
+    cold read)."""
+    found = session.scalar(
+        select(Application)
+        .where(Application.id == application.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if found is None:
+        raise Refused("This application is gone.", "not_yours")
+    return found
 
 
 def _owned_draft(application: Application, person: Person) -> None:
@@ -219,6 +239,7 @@ def save(
     """Keep the draft's answers as typed. Refused when the page was opened
     at an older revision. A draft on an older version moves to the current
     one, its answers carried by key. Flushes."""
+    application = _locked(session, application)
     _owned_draft(application, person)
     _allowed(session, exercise, person)
     if opened != application.revision:
@@ -262,7 +283,9 @@ def _bound(text: str) -> Decimal | None:
 
 
 def _count(text: str) -> int | None:
-    return int(text) if text.strip().isdigit() else None
+    # ASCII digits only: "²" is a digit to `isdigit` but not to `int`.
+    stripped = text.strip()
+    return int(stripped) if stripped.isascii() and stripped.isdecimal() else None
 
 
 def _problem(card: FormCard, value: Value | None, known: Known) -> str:
@@ -336,7 +359,7 @@ def submit(
     """Save, then check every answer against its version's rules: with
     none broken the draft is submitted; else it stays a draft, its answers
     kept, and the problems are returned by key. Flushes."""
-    save(session, exercise, application, person, sent, opened)
+    application = save(session, exercise, application, person, sent, opened)
     found = problems(cards(session, application), application.answers or {}, known)
     if found:
         return found
@@ -431,21 +454,58 @@ def draft_of(public_id: str) -> Draft | None:
         session.close()
 
 
-def startable(exercise_id: str, person_id: int | None) -> bool:
-    """Whether *Start an application* is offered: the person may apply,
-    the form is open, and it is published."""
+def start_refusal(exercise_id: str, person_id: int | None) -> str:
+    """Why *Start an application* is not offered, as a `Refused` key ("" when
+    it is): not admitted, closed, or no published form (the cold read)."""
     if person_id is None:
-        return False
+        return "not_admitted"
     session = db.new_session()
     try:
         exercise = session.scalar(select(Exercise).where(Exercise.public_id == exercise_id))
         person = session.get(Person, person_id)
         if exercise is None or person is None:
-            return False
+            return "not_admitted"
         try:
             _allowed(session, exercise, person)
-        except Refused:
-            return False
-        return form_store.current_version(session, exercise) is not None
+        except Refused as refused:
+            return refused.key
+        return "" if form_store.current_version(session, exercise) is not None else "no_form"
     finally:
         session.close()
+
+
+def startable(exercise_id: str, person_id: int | None) -> bool:
+    """Whether *Start an application* is offered."""
+    return start_refusal(exercise_id, person_id) == ""
+
+
+def people_pools(session: Session, exercise: Exercise) -> frozenset[str]:
+    """The pools the published form's *Select people* questions name: the
+    only ones its typeahead answers for (the cold read)."""
+    version = form_store.current_version(session, exercise)
+    asked = form_store.as_form(version).cards if version is not None else ()
+    return frozenset(c.pool for c in asked if c.kind == "field" and c.type == "people")
+
+
+def pool_search(
+    exercise_id: str, pool: str, query: str, finder: Directory | None
+) -> list[list[str]]:
+    """Whom *Select people*'s typeahead offers for ``query``: a panel's
+    members whose name or address holds it, else the directory's people
+    (two letters at least), as [name, email], at most 20."""
+    text = query.strip()
+    members = pool_members(exercise_id, pool)
+    if members is not None:
+        key = text.casefold()
+        return [
+            [name, email]
+            for name, email in members
+            if key and (key in name.casefold() or key in email.casefold())
+        ][:20]
+    if finder is None or len(text) < 2:
+        return []
+    try:
+        found = finder.search_users(text)
+    except GraphError:
+        return []
+    return [[u.display_name, u.mail or u.user_principal_name] for u in found][:20]
