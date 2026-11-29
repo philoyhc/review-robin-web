@@ -22,7 +22,8 @@ by posting what the pages post:
 
 - **Community Project Grant 2027**: a published Form, opened 10 days before
   the seeding and open for 30 days after it, that anyone signed in may apply to; six applications, four
-  submitted and two drafts (answers are derived until AD4C stores them).
+  submitted and two drafts, answering the form's version 1 (their answers are
+  derived; an applicant's own are stored, AD4C).
 - **Peer Mentor Nominations 2027**: *Create dossiers* alone, two dossiers a
   person; five people, Local Operator among them, ten dossiers in all.
 - Each has two panels, *Readers* (Local Operator among them) and *Mentors*.
@@ -78,8 +79,6 @@ The local people search finds Cordware's fake accounts and the 48 people of
 | `guide/ad2_series.md` | The AD2 series: what every AD2 segment holds to (its own database, checkable on localhost) and the segments AD2A–AD2G in order, each with the findings it takes |
 | `guide/segment_AD1U_ui_adjustments.md` | AD1U: a standing segment for small UI adjustments the author asks for, each an item closing on its own; Item 1, Admin's pages take the operator pages' layout |
 | `guide/ad4_series.md` | The AD4 series, the applicant's side (2026-11-28): what every AD4 segment holds to, the series' rulings (a submission writes its dossier at submit; a withdrawn one frees a place; each application a new record) and AD4A–AD4F in order |
-| `guide/segment_AD4B_form_as_published.md` | AD4B: publishing the Form's stage freezes a version of its questions (`form_version`), and an application answers that version |
-| `guide/segment_AD4C_drafts_and_submit.md` | AD4C: the application page as a form, *Save draft* and *Submit* within the window, answers stored on the application and checked on the server against their version; `/me` open to signed-in people |
 | `guide/segment_AD2X_local_seed.md` | AD2X: the localhost seed as scenario exercises built through the services (an open form with applications; Create dossiers with ten dossiers; two panels each), the local directory a fixed list, and switching between two identities on localhost; the samples stay as test fixtures |
 | `guide/segment_AD2H_gate_entries.md` | AD2H: the Dossiers grid's cells in the database: gate entries, result values and outcome decisions with who and when; *Lock* saves; release per audience; *Decided* derived |
 | `guide/segment_AD2G_retire_simulation.md` | AD2G: retire the simulation. Item 1 makes every exercise an ordinary database exercise (the scratch store removed, *New exercise* and *Duplicate* capped at 50 live per creator, the seed's `--reset` and `--blank`); Item 2, request-scoped loading and paging, is planned when Item 1 closes |
