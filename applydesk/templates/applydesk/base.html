@@ -139,6 +139,11 @@
     .field fieldset { border: 0; margin: 0; padding: 0; }
     .field fieldset label { display: flex; gap: 8px; align-items: center; font-weight: 400; }
     .field fieldset input { width: auto; }
+    .field fieldset [data-ap-clear] { margin-top: 4px; }
+    /* A long answer grows with its text, no resize handle (author, 2026-11-29). */
+    .field textarea.ap-grow { resize: none; overflow: hidden; min-height: 4.5em; }
+    /* Select people's pills: the shared .tokens box, its input unboxed. */
+    .field .tokens .token-input { width: auto; border: 0; padding: 4px 2px; background: transparent; }
     .field input, .field textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 400; padding: 8px 12px; border: 1px solid var(--border-default); border-radius: 6px; background: var(--surface-card); color: var(--text-body); }
     .card h3 { margin: 12px 0 6px; font-size: 15px; }
     .card h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }

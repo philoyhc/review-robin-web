@@ -1,7 +1,10 @@
 {# Segment AD4C: a draft as a form, drawn from the version it answers.
    Each input is named by its question's key; *Save draft* keeps the
    answers as typed, *Submit* checks them against the version's rules on
-   the server, and a refused one is marked under its question. #}
+   the server, and a refused one is marked under its question. The form
+   takes two of the page's three columns; the third is kept for a card
+   to come, as Process keeps its Outline (author, 2026-11-29). #}
+<div class="hm-grid ap-grid">
 <form class="card" method="post" action="{{ url('/me/exercises/' ~ exercise.public_id ~ '/applications/' ~ application.public_id) }}" data-ap-form>
   <input type="hidden" name="revision" value="{{ draft.revision }}">
   {% for c in draft.cards %}
@@ -17,20 +20,32 @@
         {% if c.help %}<span class="field-help">{{ c.help }}</span>{% endif %}
         {% set picked = value if value is not string else [value] %}
         {% for o in c.options.split(",") if o.strip() %}<label><input type="{{ 'radio' if c.exclusive else 'checkbox' }}" name="{{ c.key }}" value="{{ o.strip() }}"{% if o.strip() in picked %} checked{% endif %}> {{ o.strip() }}</label>{% endfor %}
-        {# An optional choose-one can go back to blank (Codex on #4300). #}
-        {% if c.exclusive and not c.required %}<label><input type="radio" name="{{ c.key }}" value=""{% if not picked or picked == [""] %} checked{% endif %} data-ap-none> <span class="muted">No answer</span></label>{% endif %}
+        {# A choice can be taken back (Codex on #4300; author, 2026-11-29):
+           nothing ticked sends nothing, so no answer is kept. Without script
+           an optional one offers "No answer"; the script swaps it for Clear
+           (Codex on #4302). #}
+        {% if c.exclusive and not c.required %}<label data-ap-none><input type="radio" name="{{ c.key }}" value=""{% if not picked or picked == [""] %} checked{% endif %}> <span class="muted">No answer</span></label>{% endif %}
+        {% if c.exclusive %}<button class="btn btn-secondary btn-short" type="button" data-ap-clear hidden>Clear</button>{% endif %}
       </fieldset>
       {% else %}
       <label for="{{ id }}">{{ c.label or "Untitled question" }}{% if c.required %} <span aria-hidden="true">*</span>{% endif %}</label>
       {% if c.help %}<span class="field-help">{{ c.help }}</span>{% endif %}
-      {% if c.type == "string" and c.max.isdigit() and c.max | int > 200 %}<textarea id="{{ id }}" name="{{ c.key }}" rows="5" maxlength="{{ c.max }}">{{ value }}</textarea>
+      {% if c.type == "string" and c.max.isdigit() and c.max | int > 200 %}<textarea class="ap-grow" id="{{ id }}" name="{{ c.key }}" rows="3" maxlength="{{ c.max }}" data-ap-grow>{{ value }}</textarea>
       {% elif c.type == "string" %}<input id="{{ id }}" name="{{ c.key }}" value="{{ value }}"{% if c.max.isdigit() %} maxlength="{{ c.max }}"{% endif %}>
       {% elif c.type in ("integer", "decimal") %}<input id="{{ id }}" name="{{ c.key }}" type="number" inputmode="{{ 'numeric' if c.type == 'integer' else 'decimal' }}" value="{{ value }}"{% if c.min %} min="{{ c.min }}"{% endif %}{% if c.max %} max="{{ c.max }}"{% endif %} step="{{ c.step or ('1' if c.type == 'integer' else 'any') }}">
       {% elif c.type == "people" %}
-        {% set members = pool_members(c.pool) %}
-        <span class="field-help">Addresses, separated by commas{% if c.max %}; at most {{ c.max }}{% endif %}.</span>
-        <input id="{{ id }}" name="{{ c.key }}" value="{{ value | join(', ') if value is not string else value }}" list="{{ id }}-list" autocomplete="off" data-ap-people="{{ url('/me/exercises/' ~ exercise.public_id ~ '/people') | e }}" data-ap-pool="{{ c.pool }}">
-        <datalist id="{{ id }}-list">{% for name, email in members or () %}<option value="{{ email }}">{{ name }}</option>{% endfor %}</datalist>
+        {# Select people as every *find people* box (Process's Panel, the
+           invite list): a name or address typed, a match picked from the
+           suggestions, each one picked a pill with × (author, 2026-11-29). #}
+        {% set members = pool_members(c.pool) or () %}
+        {% set picked = value if value is not string else ([value] if value else []) %}
+        <div class="tokens" role="group" aria-labelledby="{{ id }}-label" data-ap-tokens data-ap-people="{{ url('/me/exercises/' ~ exercise.public_id ~ '/people') }}" data-ap-pool="{{ c.pool }}" data-ap-key="{{ c.key }}"{% if c.max %} data-ap-max="{{ c.max }}"{% endif %}>
+          {# The saved addresses as editable text; the script makes them pills
+             (Codex on #4302: without script they stay editable). #}
+          <input class="token-input" id="{{ id }}" type="text" name="{{ c.key }}" value="{{ picked | join(', ') }}" list="{{ id }}-list" autocomplete="off" aria-label="Find a person by name or email" placeholder="Name or email">
+        </div>
+        <span class="field-help" id="{{ id }}-label">{% if c.max %}At most {{ c.max }}. {% endif %}Pick from the suggestions as you type.</span>
+        <datalist id="{{ id }}-list">{% for name, email in members %}<option value="{{ email }}">{{ name }}</option>{% endfor %}</datalist>
       {% elif c.type == "photo" %}<p class="muted" id="{{ id }}">Photo upload comes later.</p>
       {% endif %}
       {% endif %}
@@ -43,31 +58,102 @@
     <button class="btn btn-primary" type="submit" name="action" value="submit">Submit</button>
   </div>
 </form>
+<div aria-hidden="true" data-ap-side></div>
+</div>
 <script>
-  /* Select people: as one types after the last comma, those the pool
-     holds whose name or address matches (a panel's members, or the
-     directory's people), each offered after the addresses already typed
-     (segment AD4C). Without script a panel's members are listed whole. */
-  document.querySelectorAll("[data-ap-people]").forEach(function (box) {
-    var list = document.getElementById(box.getAttribute("list"));
-    var asked = 0;
-    box.addEventListener("input", function () {
-      var parts = box.value.split(",");
-      var text = parts[parts.length - 1].trim();
-      if (text.length < 2) return;
-      var mine = ++asked;
-      fetch(box.dataset.apPeople + "?pool=" + encodeURIComponent(box.dataset.apPool) + "&q=" + encodeURIComponent(text))
-        .then(function (r) { return r.ok ? r.json() : { people: [] }; })
-        .then(function (body) {
-          if (mine !== asked) return;
-          var head = parts.slice(0, -1).map(function (p) { return p.trim(); }).filter(Boolean);
-          list.replaceChildren.apply(list, body.people.map(function (p) {
-            var o = document.createElement("option");
-            o.value = head.concat([p[1]]).join(", ");
-            o.textContent = p[0];
-            return o;
-          }));
-        });
+  (function () {
+    /* A long answer's box grows with its text; it has no resize handle. */
+    function grow(box) { box.style.height = "auto"; box.style.height = box.scrollHeight + 2 + "px"; }
+    document.querySelectorAll("[data-ap-grow]").forEach(function (box) {
+      grow(box);
+      box.addEventListener("input", function () { grow(box); });
     });
-  });
+
+    /* Clear takes back a choose-one's choice, in place of "No answer". */
+    document.querySelectorAll("[data-ap-none]").forEach(function (none) { none.remove(); });
+    document.querySelectorAll("[data-ap-clear]").forEach(function (button) {
+      button.hidden = false;
+      button.addEventListener("click", function () {
+        button.closest("fieldset").querySelectorAll("input[type=radio]").forEach(function (r) { r.checked = false; });
+      });
+    });
+
+    /* Select people: suggestions as one types (a panel's members, or the
+       directory's people); a suggestion picked, or an address typed and
+       ended with a comma or Enter, becomes a pill holding its address. */
+    document.querySelectorAll("[data-ap-tokens]").forEach(function (box) {
+      var input = box.querySelector(".token-input");
+      var list = document.getElementById(input.getAttribute("list"));
+      var key = box.dataset.apKey;
+      var asked = 0;
+      var known = {};
+      Array.prototype.forEach.call(list.options, function (o) { known[o.value.toLowerCase()] = o.textContent; });
+      // Typed text only posts without script: with it, pills carry the answer.
+      input.removeAttribute("name");
+
+      function has(address) {
+        return Array.prototype.some.call(box.querySelectorAll("input[type=hidden]"), function (h) {
+          return h.value.toLowerCase() === address.toLowerCase();
+        });
+      }
+      function add(address) {
+        address = address.trim();
+        if (!address || has(address)) return;
+        var name = known[address.toLowerCase()] || address;
+        var pill = document.createElement("span");
+        pill.className = "token";
+        pill.title = address;
+        pill.appendChild(document.createTextNode(name));
+        var hidden = document.createElement("input");
+        hidden.type = "hidden"; hidden.name = key; hidden.value = address;
+        pill.appendChild(hidden);
+        var x = document.createElement("button");
+        x.type = "button"; x.className = "token-x"; x.textContent = "×";
+        x.setAttribute("aria-label", "Remove " + name);
+        x.setAttribute("data-ap-untoken", "");
+        pill.appendChild(x);
+        box.insertBefore(pill, input);
+      }
+      box.addEventListener("click", function (e) {
+        var x = e.target.closest("[data-ap-untoken]");
+        if (x) { x.closest(".token").remove(); input.focus(); }
+        else if (e.target === box) input.focus();
+      });
+      input.addEventListener("keydown", function (e) {
+        if ((e.key === "Enter" || e.key === ",") && input.value.trim()) {
+          e.preventDefault();
+          add(input.value); input.value = "";
+        } else if (e.key === "Backspace" && !input.value) {
+          var last = box.querySelectorAll(".token");
+          if (last.length) last[last.length - 1].remove();
+        }
+      });
+      input.addEventListener("input", function () {
+        var text = input.value.trim();
+        if (known[text.toLowerCase()] !== undefined) { add(text); input.value = ""; return; }
+        if (text.length < 2) return;
+        var mine = ++asked;
+        fetch(box.dataset.apPeople + "?pool=" + encodeURIComponent(box.dataset.apPool) + "&q=" + encodeURIComponent(text))
+          .then(function (r) { return r.ok ? r.json() : { people: [] }; })
+          .then(function (body) {
+            if (mine !== asked) return;
+            list.replaceChildren.apply(list, body.people.map(function (p) {
+              known[p[1].toLowerCase()] = p[0];
+              var o = document.createElement("option");
+              o.value = p[1];
+              o.textContent = p[0];
+              return o;
+            }));
+          });
+      });
+      // An address typed and left in the box is kept as a pill on submit.
+      // The saved addresses, drawn as text, become pills.
+      var saved = input.value;
+      input.value = "";
+      saved.split(",").forEach(add);
+      box.closest("form").addEventListener("submit", function () {
+        if (input.value.trim()) { input.value.split(",").forEach(add); input.value = ""; }
+      });
+    });
+  })();
 </script>

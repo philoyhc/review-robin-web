@@ -72,7 +72,14 @@ def test_start_save_and_submit_from_the_page(client: TestClient, open_form: str)
     assert f'name="{keys["Project title"]}"' in page and "data-ap-form" in page
     # An optional choose-one can be cleared; a required one cannot (Codex on #4300).
     area = re.search(r'data-ap-q="' + keys["Area"] + r'".*?</div>', page, re.S)
-    assert area is not None and "data-ap-none" not in area.group(0)  # Area is required
+    # A choose-one has Clear (shown by script); a required one no "No answer".
+    assert area is not None and "data-ap-clear" in area.group(0)
+    assert "data-ap-none" not in area.group(0)
+    # The form keeps two columns of three; a long answer grows; people are pills.
+    assert "hm-grid ap-grid" in page and "data-ap-side" in page
+    assert "data-ap-grow" in page and "data-ap-tokens" in page
+    # Without script, a saved people answer is the box's editable text (Codex on #4302).
+    assert 'class="token"' not in page
     # Save draft keeps answers the browser would refuse (Codex on #4300).
     assert 'value="save" formnovalidate' in page
     assert 'name="revision" value="0"' in page
