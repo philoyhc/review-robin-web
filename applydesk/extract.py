@@ -243,14 +243,19 @@ _TEXT = (
 )
 
 
-def _form_answer(e: Exercise, a: sample_data.Application, c: sample_data.FormCard) -> str:
+def _form_answer(
+    e: Exercise,
+    a: sample_data.Application,
+    c: sample_data.FormCard,
+    asked: tuple[sample_data.FormCard, ...] | None = None,
+) -> str:
     """An answer the sample does not hold, seeded per application and
     question (module docstring): a Select people question's nominees
     (Codex) and a choose-any list's choices joined by "; " (Semantics); a
     number within its bounds; a photo its file name; text a canned line."""
     n = _seed(a.public_id, c.label)
     if c.type == "people":
-        return "; ".join(sample_data.nominees(e.public_id, a, c.key))
+        return "; ".join(sample_data.nominees(e.public_id, a, c.key, asked))
     if c.type == "list":
         options = [o.strip() for o in c.options.split(",") if o.strip()]
         if not options:
@@ -283,13 +288,13 @@ def form_answers(
     and unlabeled questions are not questions; the title is the page's own.
     ``cards`` is the version the application answers (segment AD4B), else
     the live form's."""
-    known = sample_data.answers(e.public_id, a)
+    known = sample_data.answers(e.public_id, a, cards)
     shown: list[tuple[str, str]] = []
     hidden: list[tuple[str, str]] = []
     for c in sample_data.form_cards(e.public_id) if cards is None else cards:
         if c.kind != "field" or c.type == "text" or not c.label:
             continue
-        value = known.get(c.key) or _form_answer(e, a, c)
+        value = known.get(c.key) or _form_answer(e, a, c, cards)
         (shown if c.shown else hidden).append((c.label, value or "—"))
     return tuple(shown), tuple(hidden)
 

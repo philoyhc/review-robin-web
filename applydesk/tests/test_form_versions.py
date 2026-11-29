@@ -212,3 +212,29 @@ def test_an_application_s_page_shows_the_questions_it_answered(session: Session)
     page = _get_as_owner(client, f"/applydesk/me/exercises/{MODEL}/applications/{APP}").text
     assert f"<dt>{asked}</dt>" in page
     assert "A question reworded" not in page
+
+
+def test_an_answer_is_one_the_frozen_question_offered(session: Session) -> None:
+    """Codex on #4295: a choose-one list's options changed after the
+    freeze; the answer shown under the frozen question is one of its own
+    options, not the live form's."""
+    from applydesk import extract
+    from applydesk.lookups import exercise_or_404
+
+    year = 4  # "Year of study", a choose-one list
+    cards = _sample()
+    cards[year] = cards[year] | {"options": "Old option"}
+    _save(session, cards)
+    _publish(session)
+    frozen = form_store.current_version(session, _exercise(session))
+    assert frozen is not None
+    _publish(session, status="Draft", reason="New options")
+    cards[year] = cards[year] | {"options": "New option"}
+    _save(session, cards)
+    application = sample_data.application(MODEL, APP)
+    assert application is not None
+    shown, _ = extract.form_answers(
+        exercise_or_404(MODEL), application, form_store.as_form(frozen).cards
+    )
+    label = form_store.as_form(frozen).cards[year].label
+    assert dict(shown)[label] == "Old option"
