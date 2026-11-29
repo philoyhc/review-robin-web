@@ -102,27 +102,30 @@ def current_stage(e: sample_data.Exercise, today: date | None = None) -> tuple[s
     form = next((st.number for st in stages.plan_of(e.public_id).stages if st.form), None)
     window = stages.form_window(e.public_id) if form is not None else None
 
-    def opens(s: timeline.StageView) -> date | None:
-        return window.start.date() if s.number == form and window else s.start
-
-    def closes(s: timeline.StageView) -> date | None:
-        return window.end.date() if s.number == form and window else s.end
+    def span(s: timeline.StageView) -> tuple[date | None, date | None]:
+        """A stage's days; the form's stage, the form's own open and
+        close (the cold read: a form may open after its stage starts)."""
+        if s.number == form and window is not None:
+            return window.start.date(), window.end.date()
+        return s.start, s.end
 
     def line(word: str, day: date | None) -> str:
         return f"{word} {_day(day)}" if day else ""
 
-    dated = [s for s in t.stages if s.start and s.end]
+    dated = [(s, *span(s)) for s in t.stages if s.start and s.end]
     if not dated:
         # No stage dated yet: the form's stage, if any, else not started.
         held = next((s for s in t.stages if s.number == form), None)
         return (held.name, "") if held else ("Not started", "")
-    if t.now is not None:
-        return t.now.name, line("Closes", closes(t.now))
-    ahead = [s for s in dated if s.start and s.start > t.today]
+    for s, opens, closes in dated:
+        if opens and closes and opens <= t.today <= closes:
+            return s.name, line("Closes", closes)
+    ahead = [(s, opens) for s, opens, _ in dated if opens and opens > t.today]
     if ahead:
-        return ahead[0].name, line("Opens", opens(ahead[0]))
-    last = dated[-1]
-    return last.name, line("Closed", closes(last))
+        s, opens = min(ahead, key=lambda pair: pair[1] or t.today)
+        return s.name, line("Opens", opens)
+    s, _, closes = max(dated, key=lambda row: row[2] or t.today)
+    return s.name, line("Closed", closes)
 
 
 def _not_yet(e: sample_data.Exercise) -> bool:
