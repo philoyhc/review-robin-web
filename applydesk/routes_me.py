@@ -111,6 +111,7 @@ def application(request: Request, exercise_id: str, application_id: str) -> Resp
         answered=extract.form_answers(found, app, asked.cards if asked else None),
         form_state=workflow.form_state(found),
         withdrawal_closed_by=workflow.withdrawal_closed_by(found.public_id, app.public_id),
+        closes=stages.closes_text(found.public_id),
         results=stages.released_results(found.public_id, app.public_id),
     )
 

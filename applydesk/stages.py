@@ -1006,6 +1006,28 @@ def window_text(w: StageDates | None) -> str:
     return clock.span(w.start, w.end) if w and w.valid else ""
 
 
+def form_window(exercise_id: str) -> StageDates | None:
+    """The application form's open and close (segment AD4C): the Form's
+    own, else its stage's, as the timeline holds them; None with no form
+    or no valid dates. What the pages and emails say for an exercise's
+    opening and close, in place of a sample's own fields."""
+    st = plan_of(exercise_id).form_stage
+    w = window(st, None) if st is not None else None
+    return w if w is not None and w.valid else None
+
+
+def opens_text(exercise_id: str) -> str:
+    """When applications open, "1 Sep 2026", else "Not set"."""
+    w = form_window(exercise_id)
+    return f"{w.start.day} {w.start:%b %Y}" if w else "Not set"
+
+
+def closes_text(exercise_id: str) -> str:
+    """When applications close, "30 Sep 2026, 23:59", else "Not set"."""
+    w = form_window(exercise_id)
+    return f"{w.end.day} {w.end:%b %Y, %H:%M}" if w else "Not set"
+
+
 def window(st: Stage, item: Gate | Outcome | None) -> StageDates | None:
     """An item's dates, its own or else its stage's (author, 2026-11-18):
     the form's (``None``) open and close, a gate's review window, an

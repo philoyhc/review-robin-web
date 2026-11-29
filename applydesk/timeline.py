@@ -79,8 +79,10 @@ def _items(st: stages.Stage, e: Exercise) -> tuple[Item, ...]:
     out: list[Item] = []
     if st.form:
         out.append(Item("applicants", "Applicants", "Apply online with the application form."))
-        if e.application_stage_ends != "Not set":
-            close = f"Applications close {e.application_stage_ends}."
+        # The form's close as the timeline holds it (segment AD4C): an
+        # exercise made with New exercise has no sample fields to read.
+        if (closes := stages.closes_text(e.public_id)) != "Not set":
+            close = f"Applications close {closes}."
             out.append(Item("milestone", "Milestone", close))
     for c in st.columns:
         if isinstance(c, stages.Gate):
