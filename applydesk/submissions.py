@@ -1,0 +1,382 @@
+"""An applicant's draft and its submission (segment AD4C).
+
+The applicant is the signed-in person. Each move checks, on the server,
+that they may apply (`eligibility.may_apply`) and that the form is open:
+the operator's *Open form* (`workflow.form_state`), and, once a close time
+is set on the stored timeline, not past it. ``start`` makes a draft on the
+form as last published (`form_store.current_version`), or returns the
+applicant's open one. ``save`` keeps the answers as typed, checking only
+their shape and size. ``submit`` saves, then checks every answer against
+its version's rules and, when none fails, submits. The answers are stored
+on the application by question key (``application.answers``); a save from
+an older page is refused by ``application.revision``.
+
+What a *Select people* answer may name is the caller's to say (``known``):
+a panel's members, or the directory's people, which only a request can
+ask. The dossier a submission writes and the per-person maximum are
+AD4D's.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any, cast
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from applydesk import audit, eligibility, form_store, ids, sample_data, workflow
+from applydesk.models import Application, Exercise, FormVersion, Person
+from applydesk.models import Stage as StageRow
+from applydesk.sample_data import FormCard
+
+#: An answer: text, or a list for *Choose any* and *Select people*.
+Value = str | list[str]
+
+#: Whether ``address`` is someone a *Select people* question's ``pool``
+#: may name (the caller's: a panel's members, or the directory).
+Known = Callable[[str, str], bool]
+
+#: The longest text kept for any answer, whatever its question allows.
+MAX_TEXT = 20000
+#: The most values kept for a list or people answer.
+MAX_VALUES = 200
+
+#: The types an applicant answers with an input; a photo is AD4E's.
+ANSWERED = ("string", "integer", "decimal", "list", "people")
+
+
+class Refused(Exception):
+    """A move the applicant may not make, said to them; ``key`` names the
+    kind for a caller that tells them apart."""
+
+    def __init__(self, message: str, key: str) -> None:
+        super().__init__(message)
+        self.key = key
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+# --- The form's window -----------------------------------------------------
+
+
+def _close_time(session: Session, exercise: Exercise) -> datetime | None:
+    """When the form closes on the stored timeline, the exercise's wall
+    clock without a zone, as stored stage dates are: the Form's close,
+    else its stage's end. None before Process has saved one."""
+    if exercise.process_revision < 1:
+        return None
+    row = session.scalar(
+        select(StageRow).where(
+            StageRow.exercise_id == exercise.id,
+            StageRow.holds_form.is_(True),
+            StageRow.retired_at.is_(None),
+        )
+    )
+    if row is None:
+        return None
+    at = row.form_closes_at or row.ends_at
+    if at is None:
+        return None
+    return at.astimezone(UTC).replace(tzinfo=None) if at.tzinfo else at
+
+
+def is_open(session: Session, exercise: Exercise, now: datetime | None = None) -> bool:
+    """Whether the form takes saves and submissions: *Open* on Home, and
+    its set close time, if any, not passed in the exercise's zone."""
+    pages = sample_data.exercise(exercise.public_id)
+    if pages is None or workflow.form_state(pages) != "Open":
+        return False
+    close = _close_time(session, exercise)
+    if close is None:
+        return True
+    zone = ZoneInfo(sample_data.timezone(pages))
+    here = (now or _now()).astimezone(zone).replace(tzinfo=None)
+    return here <= close
+
+
+def _allowed(session: Session, exercise: Exercise, person: Person) -> None:
+    if eligibility.may_apply(session, exercise, person) is None:
+        raise Refused("You are not among those who may apply to this exercise.", "not_admitted")
+    if not is_open(session, exercise):
+        raise Refused("Applications are closed.", "closed")
+
+
+# --- Moves -----------------------------------------------------------------
+
+
+def open_draft(session: Session, exercise: Exercise, person: Person) -> Application | None:
+    """The applicant's draft in this exercise, if they have one."""
+    return session.scalars(
+        select(Application)
+        .where(
+            Application.exercise_id == exercise.id,
+            Application.person_id == person.id,
+            Application.state == "draft",
+        )
+        .order_by(Application.id)
+        .limit(1)
+    ).first()
+
+
+def start(session: Session, exercise: Exercise, person: Person) -> Application:
+    """A draft on the form as last published, or the applicant's open
+    one (one draft per applicant per exercise). Flushes."""
+    _allowed(session, exercise, person)
+    # One person's starts one at a time, so two clicks make one draft (the
+    # cold read): FOR NO KEY UPDATE on their row, as `exercises.make` does.
+    session.scalar(select(Person.id).where(Person.id == person.id).with_for_update(key_share=True))
+    held = open_draft(session, exercise, person)
+    if held is not None:
+        return held
+    version = form_store.current_version(session, exercise)
+    if version is None:
+        raise Refused("This exercise's form is not published yet.", "no_form")
+    application = Application(
+        public_id=ids.generate_public_id(),
+        exercise_id=exercise.id,
+        person_id=person.id,
+        name=(person.display_name or "")[:200],
+        title="",
+        state="draft",
+        started_at=_now(),
+        form_version_id=version.id,
+        answers={},
+        revision=0,
+    )
+    session.add(application)
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="application.started",
+        actor=person,
+        exercise=exercise,
+        refs={"application_id": application.id},
+        context={"version": version.number},
+    )
+    return application
+
+
+def cards(session: Session, application: Application) -> tuple[FormCard, ...]:
+    """The questions an application answers: its version's cards."""
+    version = (
+        session.get(FormVersion, application.form_version_id)
+        if application.form_version_id is not None
+        else None
+    )
+    return form_store.as_form(version).cards if version is not None else ()
+
+
+def _questions(asked: tuple[FormCard, ...]) -> dict[str, FormCard]:
+    return {c.key: c for c in asked if c.kind == "field" and c.type in ANSWERED and c.key}
+
+
+def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Value]:
+    """What a save keeps: an answer to each of the version's questions,
+    trimmed and capped; one the version does not ask, or of the wrong
+    shape, is dropped. A blank answer is not kept."""
+    kept: dict[str, Value] = {}
+    for key, card in _questions(asked).items():
+        got = sent.get(key)
+        many = card.type == "people" or (card.type == "list" and not card.exclusive)
+        if many:
+            values: list[object] = (
+                list(cast(list[object], got))
+                if isinstance(got, list)
+                else [got]
+                if isinstance(got, str)
+                else []
+            )
+            texts = [v.strip()[:MAX_TEXT] for v in values if isinstance(v, str) and v.strip()]
+            clean = list(dict.fromkeys(texts))
+            if clean:
+                kept[key] = clean[:MAX_VALUES]
+        elif isinstance(got, str) and got.strip():
+            kept[key] = got.strip()[:MAX_TEXT]
+    return kept
+
+
+def _locked(session: Session, application: Application) -> Application:
+    """The application's row locked and read afresh, so two saves or two
+    submits sent at once take turns and the second sees the first (the
+    cold read)."""
+    found = session.scalar(
+        select(Application)
+        .where(Application.id == application.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if found is None:
+        raise Refused("This application is gone.", "not_yours")
+    return found
+
+
+def _owned_draft(application: Application, person: Person) -> None:
+    if application.person_id != person.id:
+        raise Refused("This application is not yours.", "not_yours")
+    if application.state != "draft":
+        raise Refused("This application is no longer a draft.", "not_draft")
+
+
+def save(
+    session: Session,
+    exercise: Exercise,
+    application: Application,
+    person: Person,
+    sent: Mapping[str, Any],
+    opened: int,
+) -> Application:
+    """Keep the draft's answers as typed. Refused when the page was opened
+    at an older revision. A draft on an older version moves to the current
+    one, its answers carried by key. Flushes."""
+    application = _locked(session, application)
+    _owned_draft(application, person)
+    _allowed(session, exercise, person)
+    if opened != application.revision:
+        raise Refused(
+            "Not saved: this application was saved since the page opened. Reload to see it.",
+            "stale",
+        )
+    current = form_store.current_version(session, exercise)
+    moved = current is not None and current.id != application.form_version_id
+    if moved and current is not None:
+        application.form_version_id = current.id
+    answers = _kept(cards(session, application), sent)
+    application.answers = answers
+    application.revision += 1
+    audit.write_event(
+        session,
+        event_type="application.saved",
+        actor=person,
+        exercise=exercise,
+        payload=audit.counts(answered=len(answers)),
+        refs={"application_id": application.id},
+        context={"revision": application.revision, "moved_version": moved},
+    )
+    session.flush()
+    return application
+
+
+# --- Submit's checks -------------------------------------------------------
+
+
+def _number(text: str) -> Decimal | None:
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() else None
+
+
+def _on_step(number: Decimal, base: Decimal, step: Decimal) -> bool:
+    """Whether ``number`` is ``base`` plus a whole number of ``step``s; a
+    number too large for the arithmetic is not (Codex on #4298: 1e28 in
+    steps of 1 raised `DivisionImpossible`)."""
+    try:
+        return (number - base) % step == 0
+    except InvalidOperation:
+        return False
+
+
+def _bound(text: str) -> Decimal | None:
+    return _number(text) if text.strip() else None
+
+
+def _count(text: str) -> int | None:
+    return int(text) if text.strip().isdigit() else None
+
+
+def _problem(card: FormCard, value: Value | None, known: Known) -> str:
+    """What is wrong with one answer under its question's rules, "" if
+    nothing is."""
+    if value is None or value == "" or value == []:
+        return "An answer is required." if card.required else ""
+    if card.type == "string":
+        text = value if isinstance(value, str) else ""
+        least, most = _count(card.min), _count(card.max)
+        if least is not None and len(text) < least:
+            return f"At least {least} characters."
+        if most is not None and len(text) > most:
+            return f"At most {most} characters."
+        return ""
+    if card.type in ("integer", "decimal"):
+        number = _number(value) if isinstance(value, str) else None
+        if number is None or (card.type == "integer" and number != number.to_integral_value()):
+            return "A whole number." if card.type == "integer" else "A number."
+        low, high, step = _bound(card.min), _bound(card.max), _bound(card.step)
+        if low is not None and number < low:
+            return f"At least {card.min}."
+        if high is not None and number > high:
+            return f"At most {card.max}."
+        if step is not None and step > 0 and not _on_step(number, low or Decimal(0), step):
+            return f"In steps of {card.step}."
+        return ""
+    if card.type == "list":
+        options = {o.strip() for o in card.options.split(",") if o.strip()}
+        picked = [value] if isinstance(value, str) else value
+        if card.exclusive and len(picked) != 1:
+            return "Choose one."
+        if any(p not in options for p in picked):
+            return "Choose from the options given."
+        return ""
+    # Select people: distinct addresses, each one the pool may name.
+    picked = [value] if isinstance(value, str) else value
+    keys = {p.casefold() for p in picked}
+    least, most = _count(card.min), _count(card.max)
+    if least is not None and len(keys) < least:
+        return f"Name at least {least}."
+    if most is not None and len(keys) > most:
+        return f"Name at most {most}."
+    unknown = [p for p in picked if not known(card.pool, p)]
+    if unknown:
+        return f"Not found among those this question names from: {', '.join(unknown)}."
+    return ""
+
+
+def problems(
+    asked: tuple[FormCard, ...], answers: Mapping[str, Value], known: Known
+) -> dict[str, str]:
+    """Each question whose answer breaks its rules, by key, with why."""
+    found: dict[str, str] = {}
+    for key, card in _questions(asked).items():
+        said = _problem(card, answers.get(key), known)
+        if said:
+            found[key] = said
+    return found
+
+
+def submit(
+    session: Session,
+    exercise: Exercise,
+    application: Application,
+    person: Person,
+    sent: Mapping[str, Any],
+    opened: int,
+    known: Known,
+) -> dict[str, str]:
+    """Save, then check every answer against its version's rules: with
+    none broken the draft is submitted; else it stays a draft, its answers
+    kept, and the problems are returned by key. Flushes."""
+    application = save(session, exercise, application, person, sent, opened)
+    found = problems(cards(session, application), application.answers or {}, known)
+    if found:
+        return found
+    application.state = "submitted"
+    application.submitted_at = _now()
+    application.form_revision = exercise.form_revision
+    audit.write_event(
+        session,
+        event_type="application.submitted",
+        actor=person,
+        exercise=exercise,
+        payload=audit.counts(answered=len(application.answers or {})),
+        refs={"application_id": application.id},
+        context={"revision": application.revision},
+    )
+    session.flush()
+    return {}
