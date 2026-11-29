@@ -197,8 +197,13 @@ def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Val
                 else []
             )
             texts = [v.strip()[:MAX_TEXT] for v in values if isinstance(v, str) and v.strip()]
-            # One value each, in any case: the checks count them so (cold read).
-            clean = list({t.casefold(): t for t in reversed(texts)}.values())[::-1]
+            # One value each: an address in any case, as the checks count
+            # people (cold read); a list's options exactly, as they are
+            # checked (Codex on #4300: "US" and "us" are two options).
+            if card.type == "people":
+                clean = list({t.casefold(): t for t in reversed(texts)}.values())[::-1]
+            else:
+                clean = list(dict.fromkeys(texts))
             if clean:
                 kept[key] = clean[:MAX_VALUES]
         elif isinstance(got, str) and got.strip():
