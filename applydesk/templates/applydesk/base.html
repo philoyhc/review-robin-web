@@ -987,6 +987,31 @@
     .lb-tags .lbl { color: var(--text-subtle); margin-right: 2px; }
     .lb-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
     .lb-filter { width: 100%; box-sizing: border-box; }
+    /* The User Lobby (segment AD4H): Exercise, Current stage, My
+       participation; a pill per form, its tone its state; on a phone each
+       row stacks, its cells labelled. */
+    .ml-table th.ml-ex { width: 34%; }
+    .ml-table th.ml-st { width: 22%; }
+    .ml-name { font-weight: 500; }
+    .ml-stage { font-weight: 500; }
+    .ml-sub { display: block; color: var(--text-subtle); font-size: 12.5px; margin-top: 2px; }
+    .ml-part { display: flex; flex-wrap: wrap; gap: 6px; }
+    a.mp { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 9999px; border: 1px solid transparent; font-size: 13px; font-weight: 500; white-space: nowrap; text-decoration: none; }
+    a.mp:hover, a.mp:focus-visible { text-decoration: underline; }
+    a.mp .mp-st { font-weight: 400; }
+    .mp-info { background: var(--chip-info-bg); color: var(--chip-info-fg); }
+    .mp-warn { background: var(--chip-warn-bg); color: var(--chip-warn-fg); }
+    .mp-ok { background: var(--chip-ok-bg); color: var(--chip-ok-fg); }
+    .mp-bad { background: var(--chip-bad-bg); color: var(--chip-bad-fg); }
+    .mp-mute { background: var(--chip-mute-bg); color: var(--chip-mute-fg); }
+    .mp-start { background: var(--surface-card); color: var(--chip-info-fg); border-color: currentColor; }
+    @media (max-width: 640px) {
+      .ml-table thead { display: none; }
+      .ml-table, .ml-table tbody, .ml-table tr, .ml-table td { display: block; width: auto; }
+      .ml-table tr { border-bottom: 1px solid var(--border-default); padding: 10px 0; }
+      .ml-table td { border: 0; padding: 3px 4px; }
+      .ml-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11.5px; color: var(--text-subtle); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
+    }
     th.lb-sort { white-space: nowrap; }
     th.lb-sort .arr { color: var(--accent); margin-left: 4px; font-size: 12px; }
     .lb-when, .lb-stage { white-space: nowrap; }

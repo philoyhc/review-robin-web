@@ -135,7 +135,7 @@ def test_open_to_me_lists_only_what_admits_the_viewer() -> None:
     _add(ex, "admin@example.edu", invitees)
     lobby = client.get("/applydesk/me").text
     shown = lobby[lobby.index("Invited Fellowship") :]
-    assert "You are invited" in shown[: shown.index("</p>")]
+    assert "Invited" in shown[: shown.index("</tr>")]
 
 
 def _publish(public_id: str, name: str) -> None:
@@ -170,7 +170,7 @@ def test_the_lobby_reads_the_stored_form_state() -> None:
     client = TestClient(host_with(("applydesk",))[0])
     lobby = client.get("/applydesk/me").text
     shown = lobby[lobby.index("Stored Form") :]
-    assert "Applications closed" in shown[: shown.index("</p>")]
+    assert "Applications closed" in shown[: shown.index("</tr>")]
     page = client.get(f"/applydesk/me/exercises/{ex}").text
     assert "Start an application" not in page
 
@@ -216,7 +216,7 @@ def test_a_dossier_held_shows_its_chip() -> None:
     _add(ex, "admin@example.edu", candidates)
     lobby = client.get("/applydesk/me").text
     shown = lobby[lobby.index("Held For You") :]
-    assert "A dossier is held for you" in shown[: shown.index("</p>")]
+    assert "Dossier held" in shown[: shown.index("</tr>")]
 
 
 def test_a_retired_create_dossiers_stage_falls_back_to_the_stored_choice() -> None:
