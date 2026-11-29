@@ -287,11 +287,15 @@ def _finder(request: Request) -> Directory | None:
 @router.get("/exercises/{exercise_id}/people", name="applydesk_me_people")
 def people_search(request: Request, exercise_id: str, pool: str = "", q: str = "") -> Response:
     """*Select people*'s typeahead (segment AD4C), for someone who may
-    apply and a pool the published form's questions name: a panel's
+    apply now and a pool the published form's questions name: a panel's
     members whose name or address holds the text, else the people the
     directory finds (never Apply Desk's own records), as [name, email]."""
     found = exercise_or_404(exercise_id)
-    if submissions.start_refusal(found.public_id, _person(request)) == "not_admitted":
+    # Only while the person could answer it: the exercise on /me to them
+    # (Codex on #4300: a reverted exercise's panels stayed searchable),
+    # and its form open to them, published.
+    person = _person(request)
+    if not participant.may_see(person, found) or submissions.start_refusal(found.public_id, person):
         raise HTTPException(status_code=404)
     session = db.new_session()
     try:

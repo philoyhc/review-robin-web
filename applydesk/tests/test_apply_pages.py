@@ -97,7 +97,7 @@ def test_start_save_and_submit_from_the_page(client: TestClient, open_form: str)
         r'data-ap-q="' + keys["Area"] + r'".*?An answer is required', refused.text, re.S
     )
     assert _row(app_id).state == "draft"
-    card = next(c for c in submissions.cards(db.new_session(), _row(app_id)) if c.label == "Mentor")
+    pool = _mentor_pool(app_id)
     done = client.post(
         where.removeprefix(HERE),
         data={
@@ -106,7 +106,7 @@ def test_start_save_and_submit_from_the_page(client: TestClient, open_form: str)
             keys["Project title"]: "Herb garden",
             keys["Area"]: "Environment",
             keys["Weeks it will run"]: "6",
-            keys["Mentor"]: _mentor(open_form, card.pool),
+            keys["Mentor"]: _mentor(open_form, pool),
         },
         headers=POST,
     )
@@ -150,15 +150,11 @@ def test_the_typeahead_lists_a_panel_and_searches_the_institution(
     client: TestClient, open_form: str
 ) -> None:
     where = _start(client, open_form)
-    card = next(
-        c
-        for c in submissions.cards(db.new_session(), _row(where.rsplit("/", 1)[-1]))
-        if c.label == "Mentor"
-    )
-    mentor = _mentor(open_form, card.pool)
+    pool = _mentor_pool(where.rsplit("/", 1)[-1])
+    mentor = _mentor(open_form, pool)
     panel = client.get(
         f"/applydesk/me/exercises/{open_form}/people",
-        params={"pool": card.pool, "q": mentor[:4]},
+        params={"pool": pool, "q": mentor[:4]},
     ).json()
     assert any(p[1] == mentor for p in panel["people"])
     # Only a pool the published form's questions name (the cold read).
@@ -218,3 +214,30 @@ def test_the_exercise_page_says_why_it_offers_no_start(client: TestClient, open_
         session.close()
     page = client.get(f"/applydesk/me/exercises/{open_form}").text
     assert "the form is not published yet" in page and "data-ap-start" not in page
+
+
+def _mentor_pool(app_id: str) -> str:
+    session = db.new_session()
+    try:
+        row = session.scalars(select(Application).where(Application.public_id == app_id)).one()
+        return next(c.pool for c in submissions.cards(session, row) if c.label == "Mentor")
+    finally:
+        session.close()
+
+
+def test_the_typeahead_closes_with_the_form(client: TestClient, open_form: str) -> None:
+    """Codex on #4300: once the form no longer takes answers (here closed
+    on Home), its pools are not searched."""
+    from applydesk import process_store
+
+    pool = _mentor_pool(_start(client, open_form).rsplit("/", 1)[-1])
+    session = db.new_session()
+    try:
+        process_store.move_form(session, open_form, "closed", True, None)
+        session.commit()
+    finally:
+        session.close()
+    closed = client.get(
+        f"/applydesk/me/exercises/{open_form}/people", params={"pool": pool, "q": "a"}
+    )
+    assert closed.status_code == 404
