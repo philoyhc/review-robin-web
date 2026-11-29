@@ -262,8 +262,8 @@ def test_a_deployed_operator_lands_on_the_lobby(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Spec-writer at the close: deployed, an allowlisted operator who is not
-    the super-admin lands on the Operator Lobby from `/`, not a 404; a
-    stranger still gets 404 there."""
+    the super-admin lands on the Operator Lobby from `/`, not a 404; anyone
+    else signed in lands on the User Lobby (segment AD4C; Codex on #4300)."""
     from applydesk import gate
 
     session = db.new_session()
@@ -274,7 +274,8 @@ def test_a_deployed_operator_lands_on_the_lobby(
     assert landed.status_code == 302 and landed.headers["location"].endswith("/operator/exercises")
     assert client.get("/applydesk/operator", follow_redirects=False).status_code == 302
     monkeypatch.setattr(identity_settings, "fake_auth_principal_id", "someone-else")
-    assert client.get("/applydesk/", follow_redirects=False).status_code == 404
+    other = client.get("/applydesk/", follow_redirects=False)
+    assert other.status_code == 302 and other.headers["location"].endswith("/applydesk/me")
 
 
 def test_only_the_super_admin_reaches_the_admin_scaffolds(client: TestClient) -> None:

@@ -221,6 +221,12 @@ def test_deployed_only_the_super_admin_reaches_a_placeholder(
         # only whom it concerns; the evaluator's dossier page stays gated.
         if path.startswith("/applydesk/me") and "/dossiers/" not in path:
             continue
+        # The entry points land them on the User Lobby (Codex on #4300).
+        if path in ("/applydesk/", "/applydesk/operator"):
+            landed = client.get(path, follow_redirects=False)
+            assert landed.status_code == 302, path
+            assert landed.headers["location"].endswith("/applydesk/me"), path
+            continue
         assert client.get(path).status_code == 404, path
     assert client.get("/applydesk/health").status_code == 200
     assert client.get("/applydesk/me").status_code == 200

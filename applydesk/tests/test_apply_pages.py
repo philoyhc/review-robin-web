@@ -70,6 +70,8 @@ def test_start_save_and_submit_from_the_page(client: TestClient, open_form: str)
     page = client.get(where.removeprefix(HERE)).text
     keys = _keys(app_id)
     assert f'name="{keys["Project title"]}"' in page and "data-ap-form" in page
+    # Save draft keeps answers the browser would refuse (Codex on #4300).
+    assert 'value="save" formnovalidate' in page
     assert 'name="revision" value="0"' in page
     # Started again, the same draft: one per applicant.
     again = client.post(f"/applydesk/me/exercises/{open_form}/applications", headers=POST)

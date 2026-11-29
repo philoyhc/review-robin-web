@@ -160,11 +160,11 @@ def require_admin(request: Request) -> None:
 def landing(request: Request) -> None:
     """`/` and `/operator`: an operator (the super-admin, or someone on the
     operator list) lands on the Operator Lobby, deployed too; anyone else
-    is held to the placeholders' gate until a later AD2 segment
-    (spec-writer at the AD2A close)."""
+    signed in on the User Lobby, which answers them since segment AD4C
+    (Codex on #4300: the host's link is `/applydesk/`)."""
     if is_operator(request):
         return
-    placeholders_only(request)
+    signed_in(request)
 
 
 def reaches_placeholders(request: Request) -> bool:
