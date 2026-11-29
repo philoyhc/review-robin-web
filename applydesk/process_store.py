@@ -858,8 +858,10 @@ def save(
             reason=why or None,
             refs={"stage_id": row.id},
         )
-    # Segment AD4B: the Form's stage published freezes the form, a version
-    # an application answers; an unedited form keeps the version it has.
+    # Segment AD4B: a save that leaves the Form's stage Published freezes
+    # the form, a version an application answers; an unedited form keeps
+    # the version it has (a published form refuses edits, so only a revert,
+    # an edit and a republish make a new one).
     if any(st.form and st.status == "Published" for st in built):
         form_store.freeze(session, exercise, actor)
     # Rulings 81, 83: Create dossiers as the first item, published, mints.

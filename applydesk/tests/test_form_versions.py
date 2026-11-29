@@ -75,6 +75,7 @@ def test_freezing_writes_version_one_and_reads_back_as_saved(session: Session) -
     assert event is not None
     detail = event.detail or {}
     assert detail["context"]["version"] == 1
+    assert detail["refs"]["form_version_id"] == version.id
     assert detail["counts"]["cards"] == len(saved.cards)
 
 
@@ -156,6 +157,25 @@ def test_publishing_the_form_s_stage_freezes_it_once(session: Session) -> None:
     assert _versions(session) == 1
     _publish(session)  # saved again, the form unedited
     assert _versions(session) == 1
+
+
+def test_publishing_a_form_never_saved_freezes_nothing(session: Session) -> None:
+    _publish(session)
+    assert _versions(session) == 0
+
+
+def test_publishing_only_stages_without_the_form_freezes_nothing(session: Session) -> None:
+    from dataclasses import replace as with_
+
+    from applydesk import process_store, stages
+
+    _save(session, _sample())
+    plan = stages.plan_of(MODEL).stages
+    assert any(not st.form for st in plan)
+    built = tuple(with_(st, status="Draft" if st.form else "Published") for st in plan)
+    process_store.save(session, MODEL, built, _exercise(session).process_revision, None)
+    session.commit()
+    assert _versions(session) == 0
 
 
 def test_a_revert_an_edit_and_a_publish_write_version_two(session: Session) -> None:

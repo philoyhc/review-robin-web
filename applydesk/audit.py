@@ -143,7 +143,7 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # Segment AD2D: Form saved whole.
     "exercise.form_saved": EventSchema(_EXERCISE | {"counts", "context"}),
     # Segment AD4B: the form frozen as its stage is published.
-    "exercise.form_frozen": EventSchema(_EXERCISE | {"counts", "context"}),
+    "exercise.form_frozen": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
     # Segment AD2L: one Emails card's template saved.
     "exercise.email_saved": EventSchema(_EXERCISE | {"context"}),
     # Create dossiers (ruling 77): added by search or CSV, removed in the list.
