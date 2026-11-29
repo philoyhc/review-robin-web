@@ -524,6 +524,11 @@ class Application(Base):
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     withdraw_reason: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     form_revision: Mapped[int | None] = mapped_column(Integer)
+    #: The frozen form this application answers (segment AD4B); None for an
+    #: application from before versions, or a sample's.
+    form_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("form_version.id", name="fk_application_form_version"), index=True
+    )
 
 
 class Dossier(Base):
@@ -652,6 +657,31 @@ class FormCard(Base):
     required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     shown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class FormVersion(Base):
+    """A form as it was published (segment AD4B): frozen when the stage
+    holding the Form is published, numbered 1, 2, … per exercise. ``frozen``
+    holds the form's title and description and its live cards' fields in
+    order, keys included, as `form_store` builds them for the pages. A
+    version is written once and never changed or deleted (ruling 74);
+    ``form_revision`` is the exercise's it froze, so publishing an unedited
+    form again reuses it."""
+
+    __tablename__ = "form_version"
+    __table_args__ = (UniqueConstraint("exercise_id", "number", name="uq_form_version_number"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exercise_id: Mapped[int] = _exercise_fk("form_version")
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    form_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    frozen: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    frozen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_now
+    )
+    frozen_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id", name="fk_form_version_frozen_by")
+    )
 
 
 class EmailSend(Base):
