@@ -40,7 +40,7 @@
     {% for e in rows %}
       <tr data-ex-row="{{ e.public_id }}">
         <td><a href="{{ url('/operator/exercises/' ~ e.public_id) }}">{{ e.name }}</a></td>
-        <td class="adm-nowrap">{% if e.code %}<code>{{ e.code }}</code>{% else %}<span class="muted">Not set</span>{% endif %}</td>
+        <td class="adm-nowrap">{% if e.code %}<code>{{ e.code }}</code>{% else %}<code class="muted" title="The exercise ID, until a code is set">{{ e.public_id }}</code>{% endif %}</td>
         <td>{% if owners[e.public_id] is defined %}{{ owners[e.public_id] }}{% else %}<span class="muted" title="No Owner on record">—</span>{% endif %}</td>
         <td>{% with v = opens_text(e.public_id) %}{% if v == "Not set" %}<span class="muted">—</span>{% else %}{{ v }}{% endif %}{% endwith %}</td>
         <td>{% with v = closes_text(e.public_id) %}{% if v == "Not set" %}<span class="muted">—</span>{% else %}{{ v }}{% endif %}{% endwith %}</td>

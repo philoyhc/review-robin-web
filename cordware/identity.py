@@ -360,10 +360,17 @@ class FakeSwitch:
     href: str
 
 
-def fake_switch(request: Request, settings: IdentitySettings | None = None) -> FakeSwitch | None:
+def fake_switch(
+    request: Request,
+    settings: IdentitySettings | None = None,
+    *,
+    lands: tuple[str, str] | None = None,
+) -> FakeSwitch | None:
     """*Switch to …* for the account menu, or None: only for a fake
     identity on a local run with a second account set. It names the
-    account switched to and comes back to this page."""
+    account switched to and comes back to this page, or, with ``lands``,
+    to the first path for the main account and the second for the
+    alternate (an application's own lobbies)."""
     from urllib.parse import urlencode
 
     cfg = _settings(settings)
@@ -379,6 +386,8 @@ def fake_switch(request: Request, settings: IdentitySettings | None = None) -> F
     here = request.url.path
     if request.url.query:
         here += "?" + request.url.query
+    if lands is not None:
+        here = lands[0] if on_alternate else lands[1]
     query = urlencode({"to": "main" if on_alternate else "alt", "return_to": here})
     return FakeSwitch(label=f"Switch to {other}", href=f"{SWITCH_PATH}?{query}")
 

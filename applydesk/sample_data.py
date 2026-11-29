@@ -67,6 +67,12 @@ def help_contact(e: Exercise) -> str:
     return e.help_contact or DEFAULT_HELP_CONTACT
 
 
+def exercise_code(e: Exercise) -> str:
+    """The exercise's code, or its ID while none is set (author,
+    2026-11-29): what names it where a code is shown."""
+    return e.code or e.public_id
+
+
 def timezone(e: Exercise) -> str:
     """The exercise's timezone, or the operator settings' default."""
     return e.timezone or DEFAULT_TIMEZONE
@@ -1106,10 +1112,8 @@ def setup_missing(e: Exercise) -> tuple[tuple[str, str], ...]:
     page that sets it ("" for Home's details, ruling 14): Home's, then
     Process's, then the Form's."""
     missing: list[tuple[str, str]] = []
-    if not e.code:
-        missing.append(("Exercise code", ""))
-    if not e.summary:
-        missing.append(("Description", ""))
+    # Neither the code nor the description holds publishing back (author,
+    # 2026-11-29): a blank code reads as the exercise's ID (`exercise_code`).
     from applydesk import stages  # it builds on this module
 
     plan = stages.plan_of(e.public_id)

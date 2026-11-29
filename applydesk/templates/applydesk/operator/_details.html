@@ -13,7 +13,7 @@
   <div data-dt-view>
     <dl class="facts">
       <dt>Name</dt><dd data-dt-show="name">{{ exercise.name }}</dd>
-      <dt>Exercise code</dt><dd data-dt-show="code">{% if exercise.code %}<code>{{ exercise.code }}</code>{% else %}<span class="muted">Not set</span>{% endif %}</dd>
+      <dt>Exercise code</dt><dd data-dt-show="code" data-dt-id="{{ exercise.public_id }}">{% if exercise.code %}<code>{{ exercise.code }}</code>{% else %}<code>{{ exercise.public_id }}</code> <span class="muted">· the exercise ID, until one is set</span>{% endif %}</dd>
       <dt>Description</dt><dd data-dt-show="description">{% if exercise.summary %}{{ exercise.summary }}{% else %}<span class="muted">Not set</span>{% endif %}</dd>
       {# Review Robin's for every gate (AD1G amendment): the exercise's, or
          the operator settings' default until one is set. #}
@@ -68,7 +68,11 @@
   function show(v) {
     text(card.querySelector('[data-dt-show="name"]'), v.name, "Not set");
     var code = card.querySelector('[data-dt-show="code"]');
-    if (v.code) { code.textContent = ""; var c = document.createElement("code"); c.textContent = v.code; code.appendChild(c); } else text(code, "", "Not set");
+    code.textContent = "";
+    var c = document.createElement("code");
+    c.textContent = v.code || code.dataset.dtId;
+    code.appendChild(c);
+    if (!v.code) { var m = document.createElement("span"); m.className = "muted"; m.textContent = " · the exercise ID, until one is set"; code.appendChild(m); }
     text(card.querySelector('[data-dt-show="description"]'), v.description, "Not set");
     var contact = card.querySelector('[data-dt-show="contact"]');
     contact.textContent = v.contact || defContact;
