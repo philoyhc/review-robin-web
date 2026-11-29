@@ -11,6 +11,13 @@ AD4 is a series of segments, as AD2 is (author, 2026-11-28), taken before AD2H. 
 - **Each application is a new record.** A second application starts fresh, with its own answers and dossier; earlier ones stay as they were. A withdrawn application is never reopened.
 - **G1 is settled by what is built:** Apply Desk's own form engine (`applydesk/form_store.py`, the Form page's renderer), not a shared package with Review Robin. The series records any deviation from Review Robin's field rules where it occurs.
 
+## Rulings for the series (author, 2026-11-29)
+
+- **Order: the Form's submit first, then Create dossiers.** AD4B to AD4D come first. AD4G and AD4F follow.
+- **Create dossiers may carry dossier fields beyond the Form.** It comes first, so the fields it fills are the dossier's own, and its CSV fills them as a Form's answers would be filled. Each field takes one of the Form's field types.
+- **A pre-filled answer stays editable** by the applicant when a later Form shows it.
+- **A person with several dossiers picks** which one a submission writes to.
+
 ## What every AD4 segment holds to
 
 - AD2's rules (`applydesk/guide/ad2_series.md`, "What every AD2 segment holds to"): the database, localhost, the layering, people by tenant and object ID, every change audited, revision guards, and nothing hard-deleted.
@@ -22,13 +29,14 @@ AD4 is a series of segments, as AD2 is (author, 2026-11-28), taken before AD2H. 
 | Segment | Lands | Plan |
 |---|---|---|
 | **AD4A — The User Lobby is the signed-in person's** | `/me` reads the signed-in person: their own applications from the store, and the exercises open to them by the Form's *Who may apply* (anyone signed in, the invite list, or the dossiers made for them). No page reads the sample `MINE`. **Closed 2026-11-28** | `applydesk/guide/archive/segment_AD4A_user_lobby.md` |
-| **AD4B — The form as published** | Publishing the form's stage freezes a version of its questions. An application answers a version, and later edits never change what was asked | — |
+| **AD4B — The form as published** | Publishing the form's stage freezes a version of its questions. An application answers a version, and later edits never change what was asked | `applydesk/guide/segment_AD4B_form_as_published.md` |
 | **AD4C — Drafts and submit** | The application page becomes a form: *Save draft*, and *Submit* within the window. Answers are stored and checked against the version's rules on the server (required, bounds, list options, Select people from the directory). Opens `/me` to every signed-in person | — |
 | **AD4D — Dossiers from submissions, and withdrawing** | At submit, the dossier is written to or created, as the series ruling says. *Withdraw* until a gate holding the dossier completes (ruling 49). *Max dossiers per person* is enforced at submit, race-safe, with withdrawn applications freeing a place | — |
+| **AD4G — Dossier fields at creation** | *Create dossiers* defines the dossier's own fields, each of a Form field type, and its CSV fills them by column (ruling of 2026-11-29). How a later Form's question takes its pre-fill from a dossier field is settled in that plan | — |
 | **AD4E — The photo answer** | The photo field (ruling 12; `applydesk/docs/photo_field_design.md`): taken, cropped to its ratio, and kept as the stated JPEG | — |
-| **AD4F — A later Form over existing dossiers** | Ruling 83's entry rule: a Form that follows *Create dossiers* admits the dossiers' people and writes to their dossiers. Which of a person's several dossiers a submission writes to is settled in that plan | — |
+| **AD4F — A later Form over existing dossiers** | Ruling 83's entry rule: a Form that follows *Create dossiers* admits the dossiers' people and writes to their dossiers. The applicant picks which of their dossiers a submission writes to, and the dossier's fields show pre-filled and editable (rulings of 2026-11-29) | — |
 
-**Order:** AD4A, then AD4B before AD4C (an answer needs a version to answer), then AD4D. AD4E and AD4F follow, in either order.
+**Order:** AD4A, then AD4B before AD4C (an answer needs a version to answer), then AD4D. Then AD4G before AD4F, since a later Form pre-fills from the dossier's fields. AD4E fits anywhere after AD4C.
 
 ## Outside the series
 
