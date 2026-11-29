@@ -5,10 +5,10 @@ answer. The template draws them and decides nothing.
 - **Who has a row**: an exercise that invites the person (the invite list,
   or a dossier made for them by Create dossiers), or one they hold an
   application in. An open call is not listed until they start there.
-- **Current stage**: the stage whose window holds today; between two, the
-  last begun; before the first, *Not started*; a Closed exercise, *Closed*.
-  The line under it reads the form's state for the form's stage, and the
-  stage's end otherwise.
+- **Current stage**: the stage under way, with *Closes <day>*; before the
+  first or between two, the next, with *Opens <day>* (author, 2026-11-29);
+  after the last, the last, with *Closed <day>*; a Closed exercise, *Closed*.
+  The form's stage reads the form's own open and close.
 - **Pills**: each application, titled as the published form and numbered
   when there are several, its state after the label; then *Start* for the
   next one while the form takes it, the person holds no draft, and their
@@ -71,7 +71,6 @@ class _Form:
 
     title: str
     most: int
-    takes_answers: bool
 
 
 def _form(public_id: str) -> _Form:
@@ -79,14 +78,10 @@ def _form(public_id: str) -> _Form:
     try:
         row = session.scalar(select(ExerciseRow).where(ExerciseRow.public_id == public_id))
         if row is None:
-            return _Form(UNTITLED, 1, False)
+            return _Form(UNTITLED, 1)
         version = form_store.current_version(session, row)
         title = form_store.as_form(version).title.strip() if version is not None else ""
-        return _Form(
-            title or UNTITLED,
-            candidates.per_person(session, public_id),
-            submissions.is_open(session, row),
-        )
+        return _Form(title or UNTITLED, candidates.per_person(session, public_id))
     finally:
         session.close()
 
@@ -95,36 +90,42 @@ def _day(at: date) -> str:
     return f"{clock.short(at)} {at.year}"
 
 
-def current_stage(
-    e: sample_data.Exercise, takes_answers: bool, today: date | None = None
-) -> tuple[str, str]:
-    """The row's *Current stage* and the line under it."""
+def current_stage(e: sample_data.Exercise, today: date | None = None) -> tuple[str, str]:
+    """The row's *Current stage* and the line under it (author, 2026-11-29):
+    the stage under way with *Closes <day>*; else, before the first or in a
+    gap between two, the next with *Opens <day>*; after the last, the last
+    with *Closed <day>*. The form's stage reads the form's own open and
+    close. A Closed exercise reads *Closed*."""
     if e.state == "Closed":
         return "Closed", ""
     t = timeline.of(e, today, applicant=True)
     form = next((st.number for st in stages.plan_of(e.public_id).stages if st.form), None)
+    window = stages.form_window(e.public_id) if form is not None else None
 
-    def form_line() -> str:
-        closes = stages.closes_text(e.public_id)
-        if takes_answers:
-            return "open" + (f" · closes {closes}" if closes != "Not set" else "")
-        return "applications closed"
+    def span(s: timeline.StageView) -> tuple[date | None, date | None]:
+        """A stage's days; the form's stage, the form's own open and
+        close (the cold read: a form may open after its stage starts)."""
+        if s.number == form and window is not None:
+            return window.start.date(), window.end.date()
+        return s.start, s.end
 
-    dated = [s for s in t.stages if s.start and s.end]
+    def line(word: str, day: date | None) -> str:
+        return f"{word} {_day(day)}" if day else ""
+
+    dated = [(s, *span(s)) for s in t.stages if s.start and s.end]
     if not dated:
-        # No stage dated yet: the form's stage, if any, as the form stands.
+        # No stage dated yet: the form's stage, if any, else not started.
         held = next((s for s in t.stages if s.number == form), None)
-        return (held.name, form_line()) if held else ("Not started", "")
-    begun = [s for s in dated if s.start and s.start <= t.today]
-    if not begun:
-        first = dated[0]
-        return "Not started", f"{first.name} opens {_day(first.start)}" if first.start else ""
-    now = t.now or begun[-1]
-    if now.number == form:
-        return now.name, form_line()
-    if now.end is None:
-        return now.name, ""
-    return now.name, f"{'ended' if now.end < t.today else 'until'} {_day(now.end)}"
+        return (held.name, "") if held else ("Not started", "")
+    for s, opens, closes in dated:
+        if opens and closes and opens <= t.today <= closes:
+            return s.name, line("Closes", closes)
+    ahead = [(s, opens) for s, opens, _ in dated if opens and opens > t.today]
+    if ahead:
+        s, opens = min(ahead, key=lambda pair: pair[1] or t.today)
+        return s.name, line("Opens", opens)
+    s, _, closes = max(dated, key=lambda row: row[2] or t.today)
+    return s.name, line("Closed", closes)
 
 
 def _not_yet(e: sample_data.Exercise) -> bool:
@@ -186,7 +187,7 @@ def rows(
     out: list[Row] = []
     for e in listed:
         form = _form(e.public_id)
-        stage, line = current_stage(e, form.takes_answers)
+        stage, line = current_stage(e)
         apps = held.get(e.public_id, [])
         out.append(Row(e, stage, line, pills(e, apps, e.public_id in why, person_id, form)))
     return tuple(out)

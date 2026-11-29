@@ -2063,7 +2063,7 @@ def test_a_closed_exercise_stays_on_me_read_only(
     monkeypatch.setattr(sample_data, "exercise", lambda i: closed if i == ex.public_id else None)
     _sign_in_as_the_applicant(client, monkeypatch)
     lobby = client.get("/applydesk/me").text
-    assert '<span class="ml-stage">Closed</span>' in lobby
+    assert '<strong class="ml-stage">Closed</strong>' in lobby
     page = client.get("/applydesk/me/exercises/wa9juxbc2t").text
     assert "This exercise is closed." in page and "Your result, Shortlisting" in page
     archived = dataclasses.replace(ex, state="Archived")

@@ -30,7 +30,7 @@
 
 ## Semantics
 
-- **Current stage.** The stage whose window holds now. Between two stages, the last one begun. Before the first, *Not started*, with the first stage's opening under it. Once the exercise is Closed, *Closed*, with no line under it. The line reads the form's state for the form's stage (`workflow.form_state`), and the stage's own end otherwise.
+- **Current stage** (as rung 4 settled it, author 2026-11-29). The stage under way, in bold, with *Closes <day>*. Before the first stage or in a gap between two, the next stage, with *Opens <day>*. After the last, the last, with *Closed <day>*. The form's stage is judged by the form's own open and close, not its stage's. An exercise with no dated stage reads its form's stage, else *Not started*, with no line. Once the exercise is Closed, *Closed*, with no line.
 - **The form pill's target.** A draft or a submitted application links its page. *Start* (and the offered next form) links the exercise page, where *Start an application* posts; the lobby itself posts nothing.
 - **States, in order of a pill's life.** *Not open yet*: the form is Draft or its open time has not come. *Start*: it is open and the person has no application, or may make another. *Draft*, *Submitted*: the application's state. *Closed*: invited, never started, and the form closed.
 - **Numbering.** By the order the applications were started, the offered next one last. One form means no number.
@@ -58,17 +58,19 @@ Taken 2026-11-29 at `0055c85`.
 
 ## Status
 
-Open. Rungs 1 (#4304) and 2 (#4305) merged or in review; rung 3 built, the last build rung.
+Open. Rungs 1–3 merged (#4304, #4305, #4306); rung 4, the author's iteration, in review.
+
+Rung 4 (author, 2026-11-29, after the browser check): *Current stage* is the stage under way in bold with *Closes <day>*; before the first or in a gap between two, the next stage with *Opens <day>*; after the last, the last with *Closed <day>*. The form's stage reads the form's own open and close. This replaces the line's form state (*open · closes …*, *applications closed*) and *Not started* for a dated exercise. The Exercise column is narrower.
 
 Decisions confirmed at build (2026-11-29):
 - **Not open yet is the form never opened on Home** (`workflow.form_state` Draft), or no published form. An open time still ahead does not hold it shut: Home's *Open form* is the switch, as the server's `submissions.is_open` (AD4C). The Semantics' "or its open time has not come" is superseded (the cold read).
-- **The form stage's line reads `submissions.is_open`**, not `workflow.form_state`: a passed close time reads *applications closed*, as the server refuses it.
-- **An exercise with no dated stage** reads its form's stage with the form's line, else *Not started* with none. The form's stage is known by its number, not its name.
+- ~~The form stage's line reads `submissions.is_open`~~: superseded by rung 4's *Opens* / *Closes* line.
+- **An exercise with no dated stage** reads its form's stage, else *Not started*, with no line. The form's stage is known by its number, not its name.
 - **A withdrawn application keeps its pill**, numbered, and frees its place for the offered next form (series ruling, G4).
 - Pills take the chips' colors (`chip-<tone>`); *Start* is outlined. *Closed* takes the form's Closed tone, *Not open yet* the muted one.
-- The lobby's *Current stage* follows the exercise page's timeline, so today is `clock.FROZEN`'s until AD2G; *open*/*closed* and the pills read the wall clock.
+- The lobby's *Current stage* follows the exercise page's timeline, so its today is `clock.FROZEN`'s until AD2G; the pills (`submissions.start_refusal`) read the wall clock.
 
-Reads: one `diff-reviewer` read of rungs 2–3 (`4f03115..`), 11 findings; fixed the four above, the test that could not fail, and the duplicated sort and colors; copy (*Applications opens 1 Dec 2026*, the close's time) left for the author's browser check; per-row reads noted for later.
+Reads: one `diff-reviewer` read of rungs 2–3 (`4f03115..`), 11 findings; fixed the four above, the test that could not fail, and the duplicated sort and colors; copy (*Applications opens 1 Dec 2026*, the close's time) left for the author's browser check; per-row reads noted for later. Rung 4 took its own read (it reopened `app` code after the first): one finding, a form whose window is narrower than its stage, fixed by judging the form's stage on the form's window.
 
 ## PR ladder
 
