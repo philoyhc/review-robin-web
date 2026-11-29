@@ -10,6 +10,7 @@ from dataclasses import asdict
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,8 @@ from applydesk.models import Application, AuditEvent, Exercise, FormVersion
 pytestmark = pytest.mark.usefixtures("applydesk_db")
 
 MODEL = "wa9juxbc2t"
+APP = "m3qx8vkt2n"  # one of its applications
+ASKED = 10  # "Why you want to be an RA", a question shown to evaluators
 
 
 @pytest.fixture
@@ -97,7 +100,7 @@ def test_an_edit_then_a_freeze_writes_the_next_and_the_first_stands(session: Ses
     assert first is not None
     before = form_store.as_form(first)
     cards = _sample()
-    cards[1] = cards[1] | {"label": "A question reworded"}
+    cards[ASKED] = cards[ASKED] | {"label": "A question reworded"}
     _save(session, cards)
     second = form_store.freeze(session, _exercise(session), None)
     session.commit()
@@ -105,7 +108,7 @@ def test_an_edit_then_a_freeze_writes_the_next_and_the_first_stands(session: Ses
     assert form_store.current_version(session, _exercise(session)) == second
     session.refresh(first)
     assert form_store.as_form(first) == before
-    assert form_store.as_form(second).cards[1].label == "A question reworded"
+    assert form_store.as_form(second).cards[ASKED].label == "A question reworded"
 
 
 def test_an_application_names_its_version(session: Session) -> None:
@@ -129,3 +132,63 @@ def test_a_version_ignores_a_field_it_does_not_know() -> None:
     )
     form = form_store.as_form(version)
     assert form.title == "T" and form.cards[0].kind == "field"
+
+
+# --- Rung 3: publishing freezes; the applicant's page reads the version ----
+
+
+def _publish(session: Session, *, status: str = "Published", reason: str = "") -> None:
+    from dataclasses import replace as with_
+
+    from applydesk import process_store, stages
+
+    stored = process_store.load(session, MODEL)
+    plan = stored.stages if stored is not None else stages.plan_of(MODEL).stages
+    built = tuple(with_(st, status=status, revert_reason=reason) for st in plan)
+    revision = _exercise(session).process_revision
+    process_store.save(session, MODEL, built, revision, None)
+    session.commit()
+
+
+def test_publishing_the_form_s_stage_freezes_it_once(session: Session) -> None:
+    _save(session, _sample())
+    _publish(session)
+    assert _versions(session) == 1
+    _publish(session)  # saved again, the form unedited
+    assert _versions(session) == 1
+
+
+def test_a_revert_an_edit_and_a_publish_write_version_two(session: Session) -> None:
+    _save(session, _sample())
+    _publish(session)
+    _publish(session, status="Draft", reason="A question to reword")
+    cards = _sample()
+    cards[ASKED] = cards[ASKED] | {"label": "A question reworded"}
+    _save(session, cards)
+    assert _versions(session) == 1  # a draft freezes nothing
+    _publish(session)
+    current = form_store.current_version(session, _exercise(session))
+    assert current is not None and current.number == 2
+
+
+def test_an_application_s_page_shows_the_questions_it_answered(session: Session) -> None:
+    from applydesk.tests._host import host_with
+    from applydesk.tests.test_pages import _get_as_owner
+
+    _save(session, _sample())
+    _publish(session)
+    first = form_store.current_version(session, _exercise(session))
+    assert first is not None
+    asked = form_store.as_form(first).cards[ASKED].label
+    application = session.scalar(select(Application).where(Application.public_id == APP))
+    assert application is not None
+    application.form_version_id = first.id
+    session.commit()
+    _publish(session, status="Draft", reason="Reword")
+    cards = _sample()
+    cards[ASKED] = cards[ASKED] | {"label": "A question reworded"}
+    _save(session, cards)
+    client = TestClient(host_with(("applydesk",))[0])
+    page = _get_as_owner(client, f"/applydesk/me/exercises/{MODEL}/applications/{APP}").text
+    assert f"<dt>{asked}</dt>" in page
+    assert "A question reworded" not in page

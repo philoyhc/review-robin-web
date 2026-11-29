@@ -33,7 +33,7 @@ from typing import Any, cast
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, dossiers, sample_data, stages
+from applydesk import audit, db, dossiers, form_store, sample_data, stages
 from applydesk.models import (
     Exercise,
     GateField,
@@ -858,6 +858,10 @@ def save(
             reason=why or None,
             refs={"stage_id": row.id},
         )
+    # Segment AD4B: the Form's stage published freezes the form, a version
+    # an application answers; an unedited form keeps the version it has.
+    if any(st.form and st.status == "Published" for st in built):
+        form_store.freeze(session, exercise, actor)
     # Rulings 81, 83: Create dossiers as the first item, published, mints.
     dossiers.sync_candidates(session, exercise, actor)
     return exercise.process_revision

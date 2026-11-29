@@ -7,7 +7,16 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.responses import Response
 
-from applydesk import clock, extract, participant, sample_data, stages, timeline, workflow
+from applydesk import (
+    applications,
+    clock,
+    extract,
+    participant,
+    sample_data,
+    stages,
+    timeline,
+    workflow,
+)
 from applydesk.exercises import ordinaries, stored_all
 from applydesk.gate import placeholders_only
 from applydesk.lookups import application_or_404, dossier_or_404, exercise_or_404
@@ -90,13 +99,16 @@ def application(request: Request, exercise_id: str, application_id: str) -> Resp
     # anyone else, the super-admin included, has a 404, as for none.
     if not participant.owns(_person(request), app.public_id):
         raise HTTPException(status_code=404)
+    # The questions as published, when the application answers a version
+    # (segment AD4B); else the live form's.
+    asked = applications.answered_form(app.public_id)
     return render(
         request,
         "applydesk/me/application.html",
         area=USER_LOBBY,
         exercise=found,
         application=app,
-        answered=extract.form_answers(found, app),
+        answered=extract.form_answers(found, app, asked.cards if asked else None),
         form_state=workflow.form_state(found),
         withdrawal_closed_by=workflow.withdrawal_closed_by(found.public_id, app.public_id),
         results=stages.released_results(found.public_id, app.public_id),

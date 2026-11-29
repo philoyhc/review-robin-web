@@ -273,16 +273,20 @@ def _form_answer(e: Exercise, a: sample_data.Application, c: sample_data.FormCar
 
 
 def form_answers(
-    e: Exercise, a: sample_data.Application
+    e: Exercise,
+    a: sample_data.Application,
+    cards: tuple[sample_data.FormCard, ...] | None = None,
 ) -> tuple[tuple[tuple[str, str], ...], tuple[tuple[str, str], ...]]:
     """The application as its form asks it (AD-26), the same answers
     Extract writes: each question of the Form's cards, in order, "—" where
     it has none; split into shown to evaluators and not shown. Text blocks
-    and unlabeled questions are not questions; the title is the page's own."""
+    and unlabeled questions are not questions; the title is the page's own.
+    ``cards`` is the version the application answers (segment AD4B), else
+    the live form's."""
     known = sample_data.answers(e.public_id, a)
     shown: list[tuple[str, str]] = []
     hidden: list[tuple[str, str]] = []
-    for c in sample_data.form_cards(e.public_id):
+    for c in sample_data.form_cards(e.public_id) if cards is None else cards:
         if c.kind != "field" or c.type == "text" or not c.label:
             continue
         value = known.get(c.key) or _form_answer(e, a, c)
