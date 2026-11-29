@@ -322,6 +322,12 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   wherever it is made. CSV files are *Upload CSV* and *Download CSV*, both
   Secondary. A cross-page link reads `Verb on Page →` (*Open Gate 2 →*,
   *Review Robin card →*, *Pairs (n) →*); `↓` jumps within a page.
+- **Every *find people* box looks and works alike** (author, 2026-11-29):
+  Process's Panel and Create dossiers' add, Panels' members, the Form's
+  invite list, and the applicant's *Select people*. One box (`.tokens`)
+  takes a name or an address; suggestions come as one types; each person
+  picked becomes a pill (`.token`) with ×, and Backspace in an empty box
+  takes the last pill back. A new box of this kind follows the same.
 - **No citations on a page.** A page's copy carries no ruling, segment, AD
   or gate citation. A control not built yet is disabled and its title says
   *… is not built yet* (*Applying is not built yet*), never *comes with AD4*.
