@@ -10,7 +10,7 @@ import pytest
 
 from applydesk import locks, sample_data, stages, timeline, workflow
 
-RA = "wa9juxbc2t"  # stages 1–2 done, stage 3 under way
+RA = "wa9juxbc2t"  # stages 1–3 done, stage 4 under way (segment AD2Z: each outcome its own stage)
 DRAFT = "c4xh2ndv6s"  # nothing published, a gate with no evaluators
 BLANK = "n5wg8tjr3e"
 
@@ -29,26 +29,27 @@ def test_a_stage_completes_when_its_end_has_passed_and_its_items_are_done() -> N
     e = _e(RA)
     assert [locks.stage_status(e, st) for st in stages.plan_of(RA).stages] == [
         "Completed",  # its form closed, its end passed
-        "Completed",  # both gates' results in, Shortlisting released
-        "Published",  # its end, 4 Dec, still ahead
+        "Completed",  # both gates' results in
+        "Completed",  # Shortlisting released
+        "Published",  # Interviews: its end, 4 Dec, still ahead
+        "Published",  # Selection, on 4 Dec
     ]
     assert locks.exercise_status(e) == "Published"
 
 
 def test_an_item_open_after_the_end_leaves_the_stage_overdue() -> None:
-    e, st = _e(RA), _stage(RA, 3)
+    e, st, selection = _e(RA), _stage(RA, 4), _stage(RA, 5)
     later = datetime(2026, 12, 5, 9)
     assert locks.stage_status(e, st, later) == "Overdue"
-    assert locks.outstanding(e, st) == (
-        "Staff interview's results are not in",
-        "Selection is not released",
-    )
+    assert locks.outstanding(e, st) == ("Staff interview's results are not in",)
+    assert locks.stage_status(e, selection, later) == "Overdue"
+    assert locks.outstanding(e, selection) == ("Selection is not released",)
 
 
 def test_an_extension_keeps_the_stage_open() -> None:
     """Author, 2026-11-18: moving the end later is how a stage is kept
     from completing or reopened."""
-    e, st = _e(RA), _stage(RA, 3)
+    e, st = _e(RA), _stage(RA, 4)
     assert st.when is not None
     extended = replace(st, when=stages.span(st.when.start, stages.day(2026, 12, 18)))
     assert locks.stage_status(e, extended, datetime(2026, 12, 5, 9)) == "Published"
@@ -78,16 +79,16 @@ def test_publishing_names_what_the_stage_lacks() -> None:
         # back (author, 2026-11-29).
         "The application form has no questions.",
     )
-    assert locks.publish_problems(_e(RA), _stage(RA, 3)) == ()
+    assert locks.publish_problems(_e(RA), _stage(RA, 4)) == ()
 
 
 def test_a_published_stage_locks_what_it_holds_and_says_why() -> None:
     e = _e(RA)
-    review, interviews = _stage(RA, 2), _stage(RA, 3)
+    review, interviews, selection = _stage(RA, 2), _stage(RA, 4), _stage(RA, 5)
     assert locks.stage_lock(e, interviews).fixed
     assert "Interviews is published" in locks.stage_lock(e, interviews).reason
     assert locks.form_lock(e).fixed  # AD-03
-    g1, o2 = review.columns[0], interviews.columns[1]
+    g1, o2 = review.columns[0], selection.columns[0]
     assert isinstance(g1, stages.Gate) and isinstance(o2, stages.Outcome)
     # An opened gate says the stronger reason, which a revert does not lift.
     assert locks.item_lock(e, g1).reason.startswith("Its Review Robin session has opened")
@@ -121,7 +122,7 @@ def test_a_revert_says_what_stays() -> None:
         "Gate 1's Review Robin session has opened: it stays fixed.",
         "Gate 2's Review Robin session has opened: it stays fixed.",
     )
-    assert locks.revert_warnings(e, _stage(RA, 3)) == ()
+    assert locks.revert_warnings(e, _stage(RA, 4)) == ()
 
 
 def test_publishing_reads_the_outline_s_checks(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -129,14 +130,15 @@ def test_publishing_reads_the_outline_s_checks(monkeypatch: pytest.MonkeyPatch) 
     gone, blocks its stage as Process's Outline says."""
     e = _e(RA)
     model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    interviews = model[2]
-    g3, o2 = interviews.columns
+    interviews, selection = model[3], model[4]
+    (g3,), (o2,) = interviews.columns, selection.columns
     assert isinstance(g3, stages.Gate) and isinstance(o2, stages.Outcome) and o2.rule
     bad_gate = replace(g3, total=stages.Total(0, 999))
     bad_rule = replace(o2.rule, when=(("out", "o9", "is", "Interview"),), then="Hired")
-    broken = replace(interviews, columns=(bad_gate, replace(o2, rule=bad_rule)))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:2], broken))  # pyright: ignore[reportPrivateUsage]  -- as above
-    problems = locks.publish_problems(e, broken)
+    broken = replace(interviews, columns=(bad_gate,))
+    decides = replace(selection, columns=(replace(o2, rule=bad_rule),))
+    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, decides))  # pyright: ignore[reportPrivateUsage]  -- as above
+    problems = locks.publish_problems(e, broken) + locks.publish_problems(e, decides)
     assert any(p.startswith("Gate 3 · Staff interview: the Total's") for p in problems)
     assert "Selection's rule reads an outcome no longer in the process." in problems
     assert "Selection's rule decides \u201cHired\u201d, not among its values." in problems
@@ -147,14 +149,14 @@ def test_publishing_reads_each_source(monkeypatch: pytest.MonkeyPatch) -> None:
     its Total, so the stage cannot be published."""
     e = _e(RA)
     model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    interviews = model[2]
-    g3, o2 = interviews.columns
+    interviews = model[3]
+    (g3,) = interviews.columns
     assert isinstance(g3, stages.Gate)
     gone = replace(
         g3, sources=(stages.Source("panel", "missing-panel", 2, 2),), total=stages.Total(2, 2)
     )
-    broken = replace(interviews, columns=(gone, o2))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:2], broken))  # pyright: ignore[reportPrivateUsage]  -- as above
+    broken = replace(interviews, columns=(gone,))
+    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, model[4]))  # pyright: ignore[reportPrivateUsage]  -- as above
     assert locks.publish_problems(e, broken) == (
         "Gate 3 · Staff interview: source 1's panel is gone.",
     )
@@ -165,13 +167,13 @@ def test_a_reversed_range_is_no_dates(monkeypatch: pytest.MonkeyPatch) -> None:
     completes a stage, and the timeline shows no dates for it."""
     e = _e(RA)
     model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    interviews = model[2]
+    interviews = model[3]
     assert interviews.when is not None
     back = replace(interviews, when=stages.StageDates(interviews.when.end, interviews.when.start))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:2], back))  # pyright: ignore[reportPrivateUsage]  -- as above
+    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], back, model[4]))  # pyright: ignore[reportPrivateUsage]  -- as above
     assert "Interviews ends before it starts." in locks.publish_problems(e, back)
     assert locks.stage_status(e, back, datetime(2027, 1, 1)) == "Published"
-    assert timeline.of(e).stages[2].when == "Dates not set"
+    assert timeline.of(e).stages[3].when == "Dates not set"
 
 
 def test_publishing_reads_how_a_rule_compares(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,15 +181,15 @@ def test_publishing_reads_how_a_rule_compares(monkeypatch: pytest.MonkeyPatch) -
     result likewise, blocks the stage as Process's Outline says."""
     e = _e(RA)
     model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    interviews = model[2]
-    g3, o2 = interviews.columns
+    selection = model[4]
+    (o2,) = selection.columns
     assert isinstance(o2, stages.Outcome) and o2.rule
     bad = replace(
         o2.rule,
         when=(("res", "g3.r1", "ge", "not-a-number"), ("comb", "", "ge", "x")),
     )
-    broken = replace(interviews, columns=(g3, replace(o2, rule=bad)))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:2], broken))  # pyright: ignore[reportPrivateUsage]  -- as above
+    broken = replace(selection, columns=(replace(o2, rule=bad),))
+    monkeypatch.setitem(stages._STAGES, RA, (*model[:4], broken))  # pyright: ignore[reportPrivateUsage]  -- as above
     problems = locks.publish_problems(e, broken)
     assert "Selection's rule compares with \u201cnot-a-number\u201d, not a number." in problems
     assert "Selection's rule compares with \u201cx\u201d, not a number." in problems
@@ -196,16 +198,16 @@ def test_publishing_reads_how_a_rule_compares(monkeypatch: pytest.MonkeyPatch) -
 def test_an_item_s_dates_default_to_its_stage_s() -> None:
     """Author, 2026-11-18: an item with no dates of its own runs on its
     stage's; an outcome's are the stage's start to its due."""
-    first, review = _stage(RA, 1), _stage(RA, 2)
+    first, review, short = _stage(RA, 1), _stage(RA, 2), _stage(RA, 3)
     assert stages.window(first, None) == first.when
-    g1, o1 = review.columns[0], review.columns[2]
+    g1, o1 = review.columns[0], short.columns[0]
     assert isinstance(g1, stages.Gate) and isinstance(o1, stages.Outcome)
     assert stages.window(review, g1) == g1.when
-    w = stages.window(review, o1)
-    assert review.when is not None and w is not None
-    assert (w.start, w.end) == (review.when.start, o1.due_at)
+    w = stages.window(short, o1)
+    assert short.when is not None and w is not None
+    assert (w.start, w.end) == (short.when.start, o1.due_at)
     blank = replace(o1, due_at=None)
-    assert stages.window(review, blank) == review.when
+    assert stages.window(short, blank) == short.when
 
 
 def test_items_fall_inside_their_stage(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -213,27 +215,23 @@ def test_items_fall_inside_their_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     an outcome is due no sooner than the gates it reads close."""
     e = _e(RA)
     model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    interviews = model[2]
-    g3, o2 = interviews.columns
+    interviews, selection = model[3], model[4]
+    (g3,), (o2,) = interviews.columns, selection.columns
     assert isinstance(g3, stages.Gate) and isinstance(o2, stages.Outcome)
     late = replace(g3, when=stages.span(stages.day(2026, 11, 9), stages.day(2026, 12, 9)))
-    early = replace(o2, due_at=stages.day(2026, 11, 20, 17))
-    broken = replace(interviews, columns=(late, early))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:2], broken))  # pyright: ignore[reportPrivateUsage]  -- as above
+    broken = replace(interviews, columns=(late,))
+    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, selection))  # pyright: ignore[reportPrivateUsage]  -- as above
     assert locks.publish_problems(e, broken) == (
         "Gate 3 · Staff interview runs outside the dates of Interviews.",
-        "Selection is due before Staff interview closes.",
     )
-    after = replace(o2, due_at=stages.day(2026, 12, 10))
     backwards = replace(
         g3, when=stages.StageDates(stages.day(2026, 12, 1), stages.day(2026, 11, 10))
     )
-    broken = replace(interviews, columns=(backwards, after))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:2], broken))  # pyright: ignore[reportPrivateUsage]  -- as above
-    assert locks.publish_problems(e, broken) == (
-        "Gate 3 · Staff interview ends before it starts.",
-        "Selection is due outside the dates of Interviews.",
-    )
+    broken = replace(interviews, columns=(backwards,))
+    after = replace(selection, columns=(replace(o2, due_at=stages.day(2026, 12, 10)),))
+    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, after))  # pyright: ignore[reportPrivateUsage]  -- as above
+    assert locks.publish_problems(e, broken) == ("Gate 3 · Staff interview ends before it starts.",)
+    assert locks.publish_problems(e, after) == ("Selection is due outside the dates of Selection.",)
 
 
 def test_the_form_s_dates_sit_inside_its_stage() -> None:
@@ -248,16 +246,17 @@ def test_an_outcome_reads_its_gates_wherever_they_sit(monkeypatch: pytest.Monkey
     still closes before the outcome is due."""
     e = _e(RA)
     model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    review, interviews = model[1], model[2]
-    g1, g2, _o1 = review.columns
-    g3, o2 = interviews.columns
+    interviews, selection = model[3], model[4]
+    (g3,), (o2,) = interviews.columns, selection.columns
     assert isinstance(g3, stages.Gate) and isinstance(o2, stages.Outcome)
-    late = replace(g3, when=stages.span(stages.day(2026, 11, 9), stages.day(2026, 12, 2)))
-    gates_only = replace(review, columns=(g1, g2, late))
-    early = replace(o2, due_at=stages.day(2026, 11, 20, 17))
-    alone = replace(interviews, columns=(early,))
-    monkeypatch.setitem(stages._STAGES, RA, (model[0], gates_only, alone))  # pyright: ignore[reportPrivateUsage]  -- as above
-    assert "Selection is due before Staff interview closes." in locks.publish_problems(e, alone)
+    late = replace(
+        interviews,
+        columns=(replace(g3, when=stages.span(stages.day(2026, 11, 9), stages.day(2026, 12, 2))),),
+    )
+    on = stages.span(stages.day(2026, 11, 20), stages.day(2026, 11, 20))
+    early = replace(selection, when=on, columns=(replace(o2, due_at=stages.day(2026, 11, 20, 17)),))
+    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], late, early))  # pyright: ignore[reportPrivateUsage]  -- as above
+    assert "Selection is due before Staff interview closes." in locks.publish_problems(e, early)
 
 
 @pytest.mark.parametrize("public_id", [RA, "k7mfr3pq8z"])
@@ -272,23 +271,23 @@ def test_every_published_sample_stage_passes_its_own_checks(public_id: str) -> N
 def test_a_release_waits_on_its_owed_emails() -> None:
     """AD-21: Released stays off while an email it sends is owed; a
     release already made may be withdrawn."""
-    e, review, interviews = _e(RA), _stage(RA, 2), _stage(RA, 3)
-    o1, o2 = review.columns[2], interviews.columns[1]
+    e, short, selection = _e(RA), _stage(RA, 3), _stage(RA, 5)
+    (o1,), (o2,) = short.columns, selection.columns
     assert isinstance(o1, stages.Outcome) and isinstance(o2, stages.Outcome)
     assert locks.release_lock(e, o1) == locks.OPEN  # released already
     lock = locks.release_lock(e, o2)
     assert lock.fixed
     assert lock.reason == (
-        "Write its emails on Emails first: Interviews: Outcome · Applicants;"
-        " Interviews: Outcome · Evaluators"
+        "Write its emails on Emails first: Selection: Outcome · Applicants;"
+        " Selection: Outcome · Evaluators"
     )
 
 
 def test_a_released_outcome_carries_its_owed_emails(monkeypatch: pytest.MonkeyPatch) -> None:
     """Codex: withdrawn on the page and released again, an outcome waits
     on its owed emails as any other."""
-    e, review = _e(RA), _stage(RA, 2)
-    o1 = review.columns[2]
+    e, short = _e(RA), _stage(RA, 3)
+    (o1,) = short.columns
     assert isinstance(o1, stages.Outcome)
     assert locks.release_lock(e, o1).owed == ""  # its emails are written
     monkeypatch.setitem(workflow._WRITTEN, RA, frozenset())  # pyright: ignore[reportPrivateUsage]  -- a sample's shape

@@ -4,8 +4,6 @@ kicker, and is counted as no outcome."""
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from playwright.sync_api import Page
 
 from applydesk import db, process_store, stages
@@ -17,13 +15,13 @@ DRAFT = "c4xh2ndv6s"
 
 
 def _held(exercise_id: str = MODEL) -> None:
-    """The first stage holds Create dossiers (rung 9: a stage's own flag)."""
+    """Create dossiers on a stage of its own, the first (rung 9: a stage's
+    own flag; segment AD2Z)."""
     built = stages.plan_of(exercise_id).stages
+    first = stages.Stage(1, "People", None, status="Draft", candidates=True)
     session = db.new_session()
     try:
-        process_store.save(
-            session, exercise_id, (replace(built[0], candidates=True), *built[1:]), 0, None
-        )
+        process_store.save(session, exercise_id, (first, *built), 0, None)
         session.commit()
     finally:
         session.close()
@@ -71,6 +69,7 @@ def test_the_form_s_box_shows_only_without_create_dossiers(page: Page) -> None:
     _held(DRAFT)
     page.goto(f"{ORIGIN}/applydesk/operator/exercises/{DRAFT}/process")
     _open_all(_cards(page).nth(0))
+    _open_all(_cards(page).nth(1))
     form = page.locator('#pc-cards .pc-item[data-item="form"]')
     item = page.locator('#pc-cards .pc-item[data-item="candidates"]')
     assert form.locator("[data-per-person-row]").is_hidden()

@@ -477,8 +477,9 @@ def test_the_retired_sections_are_gone(client: TestClient, old: str) -> None:
     [
         (DRAFT, "Stage 1", "Stage 1 of 2"),
         (OPEN, "Stage 1", "Stage 1 of 1"),
-        (EX, "Interviews", "Stage 3 of 3 · Interviews"),
-        (BLIND, "Stage 2", "Stage 2 of 2"),
+        # Each outcome a stage of its own (segment AD2Z).
+        (EX, "Interviews", "Stage 4 of 5 · Interviews"),
+        (BLIND, "Stage 2", "Stage 2 of 3"),
     ],
 )
 def test_the_lobby_names_each_exercise_s_current_stage(
@@ -590,7 +591,7 @@ def test_a_timezone_shows_as_its_offset(zone: str, at: datetime, shown: str) -> 
 
 def test_stage_position_counts_the_exercise_s_stages() -> None:
     ra = sample_data.exercise(EX)
-    assert ra is not None and workflow.stage_position(ra) == (3, 3, "Interviews")
+    assert ra is not None and workflow.stage_position(ra) == (4, 5, "Interviews")
 
 
 def _page(text: str) -> str:
@@ -609,8 +610,8 @@ def test_process_is_a_stack_of_stage_cards(client: TestClient) -> None:
     full = client.get(f"/applydesk/operator/exercises/{EX}/process").text
     text = _page(full)
     names = re.findall(r'<span class="fc-q" data-sum="name">([^<]+)</span>', text)
-    assert names == ["Applications", "Review", "Interviews"]
-    assert len(_stage_cards(text)) == 3
+    assert names == ["Applications", "Review", "Shortlisting", "Interviews", "Selection"]
+    assert len(_stage_cards(text)) == 5
     items = re.findall(r'<div class="pc-item" data-item="(\w+)"', text)
     assert items == ["form", "gate", "gate", "outcome", "gate", "outcome"]
     # Ruling 30's rules, branched, as the Dossiers page's headers.
@@ -619,7 +620,7 @@ def test_process_is_a_stack_of_stage_cards(client: TestClient) -> None:
     assert "data-rel-template" not in text
     assert len(re.findall(r'data-rel="applicants-email" checked', text)) == 2
     assert len(re.findall(r'data-rel="evaluators-email" checked', text)) == 1
-    assert "3 stages · 3 gates · 2 outcomes" in full
+    assert "5 stages · 3 gates · 2 outcomes" in full
     assert "announcement" not in text.lower()  # the exercise's own setup (author)
     # Ruling 15's shape, as the inert buttons say it.
     assert 'disabled title="A stage holding the form holds no gate">+Gate' in text
@@ -712,9 +713,9 @@ def test_emails_lists_every_template_process_makes_owed(client: TestClient) -> N
     assert names == [
         "Applications: Receipt · Applicants",
         "Applications: Reminder · Applicants",
-        "Review: Outcome · Applicants",
-        "Interviews: Outcome · Applicants",
-        "Interviews: Outcome · Evaluators",
+        "Shortlisting: Outcome · Applicants",
+        "Selection: Outcome · Applicants",
+        "Selection: Outcome · Evaluators",
     ]
     chips = re.findall(r'<span class="chip chip-\w+" data-em-chip>(Written|Owed)</span>', text)
     assert chips == ["Written", "Written", "Written", "Owed", "Owed"]
@@ -1274,7 +1275,7 @@ def test_an_unnamed_stage_names_its_owed_template(client: TestClient) -> None:
     blocked = [s.blocked for s in workflow.steps(blind) if s.blocked]
     assert blocked == ["Not ready: its email to applicants is not written"]
     emails = client.get(f"{base}/emails").text
-    assert 'data-email="Stage 2: Outcome · Applicants"' in emails
+    assert 'data-email="Stage 3: Outcome · Applicants"' in emails
 
 
 def test_the_breadcrumb_ends_at_the_page(client: TestClient) -> None:
@@ -1352,7 +1353,7 @@ def test_a_gate_stage_may_come_before_the_application(
     assert titles.index("Office checks") < titles.index("Application form")
     text = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
     groups = re.findall(r"<th class=\"ap-(?:first|r)\"[^>]*><b>([^<]+)</b>", text)
-    assert groups == ["Dossiers", "Review", "Interviews"]
+    assert groups == ["Dossiers", "Review", "Shortlisting", "Interviews", "Selection"]
     assert "From elsewhere" not in text
     assert workflow.current_stage(e) == "Interviews"
 
@@ -1360,20 +1361,21 @@ def test_a_gate_stage_may_come_before_the_application(
 def test_an_application_stage_later_in_the_timeline_keeps_the_headers_aligned(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An application stage that is not first, holding an outcome: its
-    group sits at its place, once, and the group spans match the columns."""
+    """An application stage that is not first, an outcome after it: the
+    groups sit at their places, once, and the group spans match the
+    columns (the Form's stage, holding no column, has no group)."""
     model = stages._STAGES[EX]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    review, interviews = model[1], model[2]
-    selection = stages.Stage(4, "Later", None, interviews.columns[1:])
-    interview = stages.Stage(3, "Interviews", None, interviews.columns[:1])
+    # An outcome is a stage of its own (segment AD2Z): it follows the Form.
+    review, interview, selection = model[1], model[3], model[4]
     when = stages.span(stages.day(2026, 9, 1), stages.day(2026, 10, 15))
-    apply = stages.Stage(9, "Apply", when, selection.columns, form=True)
-    monkeypatch.setitem(stages._STAGES, EX, (review, interview, apply))  # pyright: ignore[reportPrivateUsage]  -- as above
+    apply = stages.Stage(9, "Apply", when, form=True)
+    later = stages.Stage(10, "Later", None, selection.columns)
+    monkeypatch.setitem(stages._STAGES, EX, (review, interview, apply, later))  # pyright: ignore[reportPrivateUsage]  -- as above
     text = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
     start = text.index('<tr class="ap-groups">')
     head = text[start : text.index("</thead>", start)]
     groups = re.findall(r"<th class=\"ap-(?:first|r)\"[^>]*><b>([^<]+)</b>", head)
-    assert groups == ["Dossiers", "Review", "Interviews", "Apply"]
+    assert groups == ["Dossiers", "Review", "Interviews", "Later"]
     spans = sum(int(n) for n in re.findall(r'colspan="(\d+)"', head))
     # The information row and the headers row (ruling 52) each match.
     info = head[head.index('<tr class="ap-info">') : head.index('<tr class="ap-heads">')]
@@ -1894,7 +1896,7 @@ def test_home_and_the_lobby_say_each_stage_s_status(client: TestClient) -> None:
     status; the lobby and the status row the exercise's, from its stages."""
     home = client.get("/applydesk/operator/exercises/wa9juxbc2t").text
     rows = re.findall(r'data-tl-status><b>Stage <span class="chip chip-\w+">(\w+)</span>', home)
-    assert rows == ["Completed", "Completed", "Published"]
+    assert rows == ["Completed", "Completed", "Completed", "Published", "Published"]
     lobby = client.get("/applydesk/operator/exercises").text
     assert '<span class="chip chip-warn">Draft</span>' in lobby
     assert '<span class="chip chip-info">Published</span>' in lobby  # as a stage's
@@ -2251,9 +2253,11 @@ def test_preview_s_sample_values_follow_each_kind() -> None:
         "exercise_url": f"/me/exercises/{EX}",
         "help_contact": sample_data.help_contact(e),
     }
-    review = workflow.sample_values(e, mails["Review: Outcome · Applicants"])
-    assert (review["stage_name"], review["outcome"]) == ("Review", "Re-appointment")
-    panel = workflow.sample_values(e, mails["Interviews: Outcome · Evaluators"])
+    # Each outcome a stage of its own (segment AD2Z); its evaluator from
+    # the gates it reads.
+    review = workflow.sample_values(e, mails["Shortlisting: Outcome · Applicants"])
+    assert (review["stage_name"], review["outcome"]) == ("Shortlisting", "Re-appointment")
+    panel = workflow.sample_values(e, mails["Selection: Outcome · Evaluators"])
     assert (panel["evaluator_name"], panel["outcome"]) == ("Dr Hana Ito", "55 pending")
     assert "applicant_name" not in panel
 

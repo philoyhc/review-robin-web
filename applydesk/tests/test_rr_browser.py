@@ -231,13 +231,13 @@ def test_a_scale_review_robin_would_refuse_is_never_sent(
     out; a send or a re-send of a field Review Robin's import would
     refuse is refused here, by name."""
     model = stages._STAGES[EX]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    interviews = model[2]
-    g3, o2 = interviews.columns
+    interviews = model[3]
+    (g3,) = interviews.columns
     assert isinstance(g3, stages.Gate) and g3.fields
     bad = stages.Field("integer", "1", "5", "", scale=True)
     field = replace(g3.fields[0], field=bad)
-    broken = replace(interviews, columns=(replace(g3, fields=(field, *g3.fields[1:])), o2))
-    monkeypatch.setitem(stages._STAGES, EX, (*model[:2], broken))  # pyright: ignore[reportPrivateUsage]  -- as above
+    broken = replace(interviews, columns=(replace(g3, fields=(field, *g3.fields[1:])),))
+    monkeypatch.setitem(stages._STAGES, EX, (*model[:3], broken, model[4]))  # pyright: ignore[reportPrivateUsage]  -- as above
     page.on("dialog", lambda d: d.accept())
     page.goto(INTERVIEW)
     _approve_all(page)

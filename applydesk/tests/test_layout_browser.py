@@ -92,18 +92,21 @@ def test_process_opens_the_card_a_link_names(page: Page) -> None:
     page.set_viewport_size({"width": 1300, "height": 900})
     page.goto(f"{EX}/process")
 
-    def last(kind: str) -> str:
+    def first(kind: str) -> str:
         keys = page.locator(f'.pc-item[data-item="{kind}"]').evaluate_all(
             "els => els.map(e => e.dataset.key)"
         )
-        return keys[-1]
+        return keys[0]
 
     for kind in ("gate", "outcome"):
-        key = last(kind)
+        key = first(kind)
         item = page.locator(f'.pc-item[data-key="{key}"]')
         page.goto(f"{EX}/panels")
         page.goto(f"{EX}/process")
-        assert item.get_attribute("data-open") is None, kind  # shut on a plain load
+        # A gate sharing its stage is shut on a plain load; an item alone in
+        # its stage opens (each outcome is, since segment AD2Z).
+        if kind == "gate":
+            assert item.get_attribute("data-open") is None, kind
         page.goto(f"{EX}/panels")
         page.goto(f"{EX}/process#{kind}-{key}")  # as the gate page's and Emails' links
         expect(item).to_have_attribute("data-open", "")

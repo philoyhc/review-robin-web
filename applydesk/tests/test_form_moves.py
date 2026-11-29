@@ -149,13 +149,14 @@ def test_a_published_stage_s_end_is_extended() -> None:
 def test_nothing_is_added_to_a_published_stage() -> None:
     """The page disables a published stage's adds; a save refuses them too."""
     stored = _published()
-    # Interviews' gate moved into Review, both published.
-    review, interviews = stored[1], stored[2]
+    # Interviews' gate moved into Review, both published (segment AD2Z:
+    # Review holds gates alone, Interviews its one gate).
+    review, interviews = stored[1], stored[3]
     moved = interviews.columns[0]
     assert isinstance(moved, stages.Gate)
     changed = list(stored)
-    changed[1] = replace(review, columns=(*review.columns[:-1], moved, review.columns[-1]))
-    changed[2] = replace(interviews, columns=interviews.columns[1:])
+    changed[1] = replace(review, columns=(*review.columns, moved))
+    changed[3] = replace(interviews, columns=())
     session = db.new_session()
     try:
         with pytest.raises(Refused) as locked:

@@ -26,7 +26,8 @@ def client() -> TestClient:
 def test_the_columns_follow_the_setup(client: TestClient) -> None:
     text = client.get(PAGE).text
     groups = re.findall(r"<th class=\"ap-(?:first|r)\"[^>]*><b>([^<]+)</b>", text)
-    assert groups == ["Applications", "Review", "Interviews"]  # ruling 15
+    # Ruling 15 as segment AD2Z recasts it: each outcome a stage of its own.
+    assert groups == ["Applications", "Review", "Shortlisting", "Interviews", "Selection"]
     for dates in ("1–30 Sep 2026", "1 Oct – 6 Nov 2026", "9 Nov – 4 Dec 2026"):
         assert dates in text
     heads = re.findall(r'data-col="(\w+)" data-kind="(\w+)"', text)
@@ -177,7 +178,10 @@ def test_a_stage_may_not_hold_the_application_and_a_gate() -> None:
         stages.Stage(2, "", None, form=True),
     )
     late = (stages.Stage(1, "", None, (gate,)), stages.Stage(2, "", None, form=True))
-    assert stages.problems(both) == ("Stage 1 holds both the form and a gate.",)
+    assert stages.problems(both) == (
+        "Stage 1 holds more than one kind of item: a stage holds the Form, "
+        "Create dossiers or an outcome, or holds gates.",
+    )
     assert "More than one stage holds the form." in stages.problems(two)
     assert stages.problems(late) == ()  # a gate may come first (author, 2026-11-13)
     assert stages.problems((stages.Stage(1, "", None, (gate,)),)) == ()  # from elsewhere
@@ -352,8 +356,17 @@ def test_a_stage_holds_one_outcome_at_most() -> None:
     o = stages.Outcome("o1", 1, "A", ("Yes",), None, "")
     two = (stages.Stage(1, "", None, (o, o)),)
     assert stages.problems(two) == ("Stage 1 holds more than one outcome.",)
+    # An outcome is a stage of its own (segment AD2Z, author 2026-11-29).
     with_application = (stages.Stage(1, "Applications", None, (o,), form=True),)
-    assert stages.problems(with_application) == ()
+    assert stages.problems(with_application) == (
+        "Applications holds more than one kind of item: a stage holds the Form, "
+        "Create dossiers or an outcome, or holds gates.",
+    )
+    gate = stages.Gate("g1", 1, "Panel", "RRW")
+    with_gate = (stages.Stage(1, "Review", None, (gate, o)),)
+    assert len(stages.problems(with_gate)) == 1
+    created = (stages.Stage(1, "", None, form=True), stages.Stage(2, "", None, candidates=True))
+    assert "Create dossiers is the first stage." in stages.problems(created)
 
 
 def _timed(i: str, started: str, submitted: str | None) -> sample_data.Application:

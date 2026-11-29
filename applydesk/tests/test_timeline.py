@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from applydesk import clock, sample_data, stages, timeline, tones
 from applydesk.tests._host import host_with
 
-EX = "wa9juxbc2t"  # the RA recruitment, mid Stage 3
+EX = "wa9juxbc2t"  # the RA recruitment, mid Stage 4 (each outcome a stage, AD2Z)
 DRAFT = "c4xh2ndv6s"  # no dates set
 PCG = "r6tm4kq9wz"  # one stage across the year's end
 
@@ -34,17 +34,19 @@ def test_each_stage_has_its_dates_state_and_progress() -> None:
     assert [(s.name, s.when, s.state) for s in t.stages] == [
         ("Applications", "1–30 Sep 2026", "Closed"),
         ("Review", "1 Oct – 6 Nov 2026", "Done"),
+        ("Shortlisting", "6 Nov 2026", "Done"),
         ("Interviews", "9 Nov – 4 Dec 2026", "Now"),
+        ("Selection", "4 Dec 2026", "Next"),
     ]
     assert (t.start, t.end) == (date(2026, 9, 1), date(2026, 12, 4))
-    assert t.now is t.stages[2] and t.stages[2].progress == pytest.approx(8.5 / 26)
+    assert t.now is t.stages[3] and t.stages[3].progress == pytest.approx(8.5 / 26)
 
 
 def test_a_stage_s_state_follows_today() -> None:
     before = _of(EX, date(2026, 8, 1))
-    assert [s.state for s in before.stages] == ["Next", "Next", "Next"]
+    assert [s.state for s in before.stages] == ["Next"] * 5
     after = _of(EX, date(2027, 1, 1))
-    assert [s.state for s in after.stages] == ["Closed", "Done", "Done"]
+    assert [s.state for s in after.stages] == ["Closed", "Done", "Done", "Done", "Done"]
     e = sample_data.exercise(EX)
     assert e is not None
     assert timeline.next_step(e, after) == "Every stage is done."
@@ -68,15 +70,17 @@ def test_items_say_what_happens_and_nothing_operator_only() -> None:
     assert [(i.kind, i.kicker, i.text) for i in t.stages[1].items] == [
         ("step", "Step", "Peer review."),
         ("step", "Step", "Office checks."),
+    ]
+    # An outcome is a stage of its own (segment AD2Z).
+    assert [(i.kind, i.kicker, i.text) for i in t.stages[2].items] == [
         (
             "outcome",
             "Outcome · released 6 Nov",
             "Shortlisting: Re-appointment, Interview or Not shortlisted.",
         ),
     ]
-    # The stage under way's outcome due is its Next item (AD1S).
-    assert t.stages[2].items[-1] == timeline.Item(
-        "next", "Next: Outcome · expected December 2026", "Selection."
+    assert t.stages[4].items[-1] == timeline.Item(
+        "outcome-due", "Outcome · expected December 2026", "Selection."
     )
     said = " ".join(i.kicker + i.text for s in t.stages for i in s.items)
     for operator_only in (
@@ -94,17 +98,21 @@ def test_home_is_the_timeline_beside_details(client: TestClient) -> None:
     home = client.get(f"/applydesk/operator/exercises/{EX}").text
     grid = home[home.index('<div class="hm-grid">') :]
     assert grid.index("data-timeline") < grid.index('id="details"')
-    assert re.findall(r'data-tl-stage="(\d)"', home) == ["1", "2", "3"]
+    assert re.findall(r'data-tl-stage="(\d)"', home) == ["1", "2", "3", "4", "5"]
     assert 'data-tl-p="32.7"' in home
     # Equal widths (Decision amended): no proportions ride the page.
     assert "data-tl-flex" not in home and "tl-scale" not in home
-    # Three stages start Horizontal; the switch shows once the script runs.
-    assert 'data-timeline data-layout="h" data-tl-count="3"' in home
+    # Five stages start Vertical (each outcome a stage, AD2Z); three start
+    # Horizontal. The switch shows once the script runs.
+    assert 'data-timeline data-layout="v" data-tl-count="5"' in home
+    three = client.get("/applydesk/operator/exercises/k7mfr3pq8z").text
+    assert 'data-timeline data-layout="h" data-tl-count="3"' in three
     assert '<div class="tl-switch" role="group" aria-label="Timeline layout" hidden>' in home
-    # Now on the timeline itself (AD1S): the marker, and the Next item;
-    # no line under the timeline while a stage is under way.
+    # Now on the timeline itself (AD1S): the marker; an outcome due is its
+    # own stage since AD2Z, so the stage under way carries no Next item.
+    # No line under the timeline while a stage is under way.
     assert "<span>Now · until 4 Dec</span>" in home
-    assert "<b>Next: Outcome · expected December 2026</b>Selection." in home
+    assert "<b>Outcome · expected December 2026</b>Selection." in home
     assert "Now: " not in home and "data-tl-next" not in home
     # The old fact cards are gone: their facts are the status row's and
     # the timeline's.
@@ -152,8 +160,8 @@ def test_a_stage_s_dates_are_typed_and_printed_as_before() -> None:
 
 def test_today_between_stages_is_said_and_marked() -> None:
     gap = _of(EX, date(2026, 11, 7))
-    assert [s.state for s in gap.stages] == ["Closed", "Done", "Next"]
-    assert gap.today_text == "Today, 7 Nov, is between Review and Interviews."
+    assert [s.state for s in gap.stages] == ["Closed", "Done", "Done", "Next", "Next"]
+    assert gap.today_text == "Today, 7 Nov, is between Shortlisting and Interviews."
     assert _of(EX, date(2026, 8, 1)).today_text == "Today, 1 Aug, is before Applications."
     assert _of(EX, date(2026, 11, 6)).stages[1].state == "Now"  # its last day is in it
     assert _of(DRAFT).today_text == ""
@@ -180,7 +188,7 @@ def test_an_outcome_released_to_others_reads_as_to_come(
             ),
         ),
     )
-    items = _of(EX).stages[1].items
+    items = _of(EX).stages[2].items
     assert items[-1] == timeline.Item(
         "outcome-due", "Outcome · expected December 2026", "Shortlisting."
     )
@@ -194,9 +202,8 @@ def test_past_four_stages_the_timeline_starts_vertical(
 
     from applydesk import stages
 
-    plan = stages.plan_of(EX)
-    more = tuple(replace(plan.stages[2], number=n) for n in (4, 5))
-    monkeypatch.setattr(stages, "plan_of", lambda _: replace(plan, stages=(*plan.stages, *more)))
+    # The model exercise holds five since each outcome is a stage (AD2Z).
+    del monkeypatch, replace, stages
     home = client.get(f"/applydesk/operator/exercises/{EX}").text
     assert 'data-timeline data-layout="v" data-tl-count="5"' in home
 
@@ -241,6 +248,8 @@ def test_the_applicant_s_page_shows_the_same_timeline_and_nothing_operator_only(
     assert re.findall(r'class="tl-name">[^<]*<span class="chip[^"]*">([^<]*)', home) == [
         "Completed",
         "Completed",
+        "Completed",
+        "Published",
         "Published",
     ]
     assert "Today, 17 Nov, is in Interviews." in mine
@@ -273,10 +282,12 @@ def test_home_s_operator_part_says_how_each_stage_stands() -> None:
     assert [[r.label for r in st] for st in rows] == [
         ["Form"],
         # A gate as Gate N · label (U4, AD-91); an outcome by its label.
-        ["Gate 1 · Peer review", "Gate 2 · Office checks", "Shortlisting"],
-        ["Gate 3 · Staff interview", "Selection"],
+        ["Gate 1 · Peer review", "Gate 2 · Office checks"],
+        ["Shortlisting"],
+        ["Gate 3 · Staff interview"],
+        ["Selection"],
     ]
-    form, (g1, _, o1), (g3, o2) = rows[0][0], rows[1], rows[2]
+    form, (g1, _), (o1,), (g3,), (o2,) = rows[0][0], rows[1], rows[2], rows[3], rows[4]
     assert (form.state, form.detail) == ("Closed", "100 submitted · 3 drafts")
     assert (g1.state, g1.target) == ("Results in", "g1")
     assert "2,980 pairs · 100 of 100 reviewed" in g1.detail
@@ -299,7 +310,7 @@ def test_home_s_operator_part_says_how_each_stage_stands() -> None:
 
 def test_home_draws_the_operator_part_and_links_where_it_is_worked(client: TestClient) -> None:
     home = client.get(f"/applydesk/operator/exercises/{EX}").text
-    assert home.count("data-tl-op") == 3 and 'class="card tl tl-ops"' in home
+    assert home.count("data-tl-op") == 5 and 'class="card tl tl-ops"' in home
     assert f'href="/applydesk/operator/exercises/{EX}/evaluations/g3">Open Gate 3 →</a>' in home
     assert f'href="/applydesk/operator/exercises/{EX}/dossiers">Open Dossiers →</a>' in home
 
@@ -355,14 +366,14 @@ def test_the_timeline_names_its_audience_and_carries_now() -> None:
     # still due: mid Stage 2, Shortlisting is released, Selection is later.
     stage2 = _of(EX, date(2026, 10, 20))
     assert not [i for s in stage2.stages for i in s.items if i.kind == "next"]
-    assert stage2.stages[2].items[-1].kind == "outcome-due"
+    assert stage2.stages[4].items[-1].kind == "outcome-due"
 
 
 def test_the_applicant_s_timeline_carries_now_but_no_operator_row(client: TestClient) -> None:
     page = client.get(f"/applydesk/me/exercises/{EX}").text
     mine = page[page.index("data-timeline") : page.index("</section>", page.index("data-timeline"))]
     assert "<span>Now · until 4 Dec</span>" in mine
-    assert "<b>Next: Outcome · expected December 2026</b>Selection." in mine
+    assert "<b>Outcome · expected December 2026</b>Selection." in mine
     assert "<b>Applicants</b>Apply online" in mine and "<b>You</b>" not in mine
     for operator in ("Operator only", "tl-op", "Open Gate"):
         assert operator not in mine, operator

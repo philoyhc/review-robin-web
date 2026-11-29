@@ -454,6 +454,11 @@ def _process() -> dict[str, object]:
                 "Review",
                 **{"from": "2027-02-01T09:00", "to": "2027-02-28T17:00"},
                 gates=[_gate("gnew1", "Panel read")],
+            ),
+            # The outcome a stage of its own (segment AD2Z).
+            _stage(
+                "Award",
+                **{"from": "2027-03-01T00:00", "to": "2027-03-01T23:59"},
                 outcome=outcome,
             ),
         ]
@@ -498,7 +503,7 @@ def test_process_saves_into_a_new_exercise() -> None:
     assert "&#34;g1.r1&#34;" in process or '"g1.r1"' in process
     # Read back outside any request: the saved plan and its ticks.
     plan = stages.plan_of(made)
-    assert [st.label for st in plan.stages] == ["Applications", "Review"]
+    assert [st.label for st in plan.stages] == ["Applications", "Review", "Award"]
     assert plan.stages[0].status == "Published" and plan.stages[0].form
     assert workflow.sends(made, "receipt", workflow.APPLICANTS)
     assert not workflow.sends(made, "reminder", workflow.APPLICANTS)
@@ -714,7 +719,7 @@ def test_process_save_is_checked() -> None:
                 "stages": [
                     _stage(
                         outcome={
-                            **_process()["stages"][1]["outcome"],  # pyright: ignore[reportIndexIssue]  -- a test's dict
+                            **_process()["stages"][2]["outcome"],  # pyright: ignore[reportIndexIssue]  -- a test's dict
                             "weights": {"g1.r1": "half"},
                         }
                     )
@@ -755,7 +760,12 @@ def test_a_rule_naming_a_removed_gate_is_refused() -> None:
     }
     # Gate g1 removed on the page; g2 is all that is left, and the rule
     # still names g1.
-    sent = {"stages": [_stage("Review", gates=[_gate("g2", "Second")], outcome=outcome)]}
+    sent = {
+        "stages": [
+            _stage("Review", gates=[_gate("g2", "Second")]),
+            _stage("Award", outcome=outcome),
+        ]
+    }
     refused = _post_process(client, made, sent)
     assert refused.status_code == 400 and "no longer" in refused.json()["error"], refused.text
     # A result removed from a gate still there is refused the same way.
@@ -763,12 +773,19 @@ def test_a_rule_naming_a_removed_gate_is_refused() -> None:
         **outcome,
         "rule": {"when": [["res", "g2.r2", "ge", "3"]], "then": "Yes", "otherwise": "No"},
     }
-    sent = {"stages": [_stage("Review", gates=[_gate("g2", "Second")], outcome=two)]}
+    sent = {
+        "stages": [_stage("Review", gates=[_gate("g2", "Second")]), _stage("Award", outcome=two)]
+    }
     refused = _post_process(client, made, sent)
     assert refused.status_code == 400 and "no longer" in refused.json()["error"], refused.text
     for bad in ("NaN", "Infinity", "-inf", "33.3", "-5", ""):
         weighed = {**outcome, "weights": {"g2.r1": bad, "g2.r2": "50"}}
-        sent = {"stages": [_stage("Review", gates=[_gate("g2", "Second")], outcome=weighed)]}
+        sent = {
+            "stages": [
+                _stage("Review", gates=[_gate("g2", "Second")]),
+                _stage("Award", outcome=weighed),
+            ]
+        }
         refused = _post_process(client, made, sent)
         assert refused.status_code == 400 and "not all whole percents" in refused.json()["error"], (
             bad

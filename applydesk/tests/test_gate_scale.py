@@ -133,12 +133,12 @@ def test_a_scale_review_robin_would_refuse_blocks_publishing(
     e = sample_data.exercise(RA)
     assert e is not None
     model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    interviews = model[2]
-    g3, o2 = interviews.columns
+    interviews = model[3]
+    (g3,) = interviews.columns
     assert isinstance(g3, stages.Gate) and g3.fields
     bad = replace(g3.fields[0], field=_scale(max="6", step="2"))
-    broken = replace(interviews, columns=(replace(g3, fields=(bad, *g3.fields[1:])), o2))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:2], broken))  # pyright: ignore[reportPrivateUsage]  -- as above
+    broken = replace(interviews, columns=(replace(g3, fields=(bad, *g3.fields[1:])),))
+    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, model[4]))  # pyright: ignore[reportPrivateUsage]  -- as above
     assert locks.publish_problems(e, broken) == (
         f"Gate 3 · Staff interview: field 1 ({bad.label}) is a scale whose Max is not"
         " Min plus a whole number of Steps.",

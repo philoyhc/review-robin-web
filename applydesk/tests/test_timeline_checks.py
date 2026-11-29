@@ -15,7 +15,7 @@ from applydesk.timeline_checks import (
     NO_FIRST_ITEM,
     NO_INVITEES,
     NO_LAST_OUTCOME,
-    POPULATE_AFTER_FORM,
+    POPULATE_NOT_FIRST,
 )
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
@@ -39,16 +39,17 @@ def test_the_first_item_is_a_form_or_populate_dossiers() -> None:
     assert timeline_checks.check(populated, 3) == timeline_checks.Checked((), ())
 
 
-def test_one_populating_item_in_order() -> None:
+def test_create_dossiers_is_the_first_stage() -> None:
+    """Segment AD2Z (author, 2026-11-29): Create dossiers is the
+    exercise's setup, before the Form and any gate."""
     form_then = _plan(Stage(1, "", None, form=True), Stage(2, "", None, candidates=True))
-    assert timeline_checks.check(form_then, 1).errors == (POPULATE_AFTER_FORM,)
+    assert timeline_checks.check(form_then, 1).errors == (POPULATE_NOT_FIRST,)
+    gate_then = _plan(Stage(1, "", None, (_GATE,)), Stage(2, "", None, candidates=True))
+    assert timeline_checks.check(gate_then, 1).errors == (NO_FIRST_ITEM, POPULATE_NOT_FIRST)
     then_form = _plan(Stage(1, "", None, candidates=True), Stage(2, "", None, form=True))
     # A Form after Create dossiers writes to the dossiers it made
     # (ruling 83 as amended, author 2026-11-27).
     assert timeline_checks.check(then_form, 1).errors == ()
-    # One stage holding both is the Invitation only roster, until AD4.
-    both = _plan(Stage(1, "", None, form=True, candidates=True))
-    assert timeline_checks.check(both, 1).errors == ()
 
 
 def test_warnings_publish_anyway() -> None:

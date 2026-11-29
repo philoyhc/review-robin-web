@@ -123,9 +123,12 @@ _O3 = Outcome(
 
 STAGES: tuple[Stage, ...] = (
     Stage(1, "Call for applications", span(day(2026, 9, 1), day(2026, 10, 15)), form=True),
-    Stage(2, "Review", span(day(2026, 10, 16), day(2026, 11, 10)), (_G1, _G2, _O1)),
-    Stage(3, "Interview", span(day(2026, 11, 11), day(2026, 11, 24)), (_G3, _O2)),
-    Stage(4, "Decision", span(day(2026, 11, 25), day(2026, 12, 12)), (_O3,)),
+    # Segment AD2Z: each outcome a stage of its own after its gates.
+    Stage(2, "Review", span(day(2026, 10, 16), day(2026, 11, 10)), (_G1, _G2)),
+    Stage(3, "Shortlist", span(day(2026, 11, 10), day(2026, 11, 10)), (_O1,)),
+    Stage(4, "Interview", span(day(2026, 11, 11), day(2026, 11, 24)), (_G3,)),
+    Stage(5, "Finalists", span(day(2026, 11, 24), day(2026, 11, 24)), (_O2,)),
+    Stage(6, "Decision", span(day(2026, 11, 25), day(2026, 12, 12)), (_O3,)),
 )
 GATES = {
     "g1": ("Results in", "92 of 92 reviewed"),

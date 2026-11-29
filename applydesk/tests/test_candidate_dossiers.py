@@ -154,7 +154,11 @@ def test_a_publishing_process_save_mints_and_the_grid_draws_every_column() -> No
     session.commit()
     session.close()
     outcome = stages.Outcome("o1", 1, "Decision", ("Yes", "No"), None, "")
-    built = (stages.Stage(1, "Shortlist", None, (outcome,), status="Draft", candidates=True),)
+    # Create dossiers first, the outcome a stage of its own (segment AD2Z).
+    built = (
+        stages.Stage(1, "People", None, status="Draft", candidates=True),
+        stages.Stage(2, "Shortlist", None, (outcome,), status="Draft"),
+    )
     session = db.new_session()
     process_store.save(session, ex, built, 0, owner)
     session.commit()

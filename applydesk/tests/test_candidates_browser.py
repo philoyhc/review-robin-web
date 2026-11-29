@@ -16,9 +16,15 @@ from applydesk.tests.test_process_browser import page as page  # the fixture, re
 MODEL = "wa9juxbc2t"
 
 
+def _first(built: tuple[stages.Stage, ...]) -> tuple[stages.Stage, ...]:
+    """The timeline with Create dossiers before it, a stage of its own and
+    the first (segment AD2Z)."""
+    return (stages.Stage(1, "People", None, status="Draft", candidates=True), *built)
+
+
 def _with_candidates() -> None:
     built = stages.plan_of(MODEL).stages
-    held = (replace(built[0], candidates=True), *built[1:])
+    held = _first(built)
     session = db.new_session()
     try:
         process_store.save(session, MODEL, held, 0, None)
@@ -76,9 +82,10 @@ def test_the_list_is_kept_as_it_is_changed(page: Page) -> None:
     assert page.locator("[data-unsaved]").is_hidden()
 
 
-def test_candidates_moved_to_another_stage_shows_the_list_as_it_stands(page: Page) -> None:
-    """Codex on #4161: +Create dossiers on another stage draws the list as it
-    now is, not as the page first loaded it."""
+def test_candidates_taken_off_and_added_back_shows_the_list_as_it_stands(page: Page) -> None:
+    """Codex on #4161: +Create dossiers again draws the list as it now is,
+    not as the page first loaded it. It can only go back on the first stage
+    (segment AD2Z)."""
     built = stages.plan_of(MODEL).stages
     drafts = tuple(
         replace(st, status="Draft", candidates=(i == 0), form=False) for i, st in enumerate(built)
@@ -102,8 +109,8 @@ def test_candidates_moved_to_another_stage_shows_the_list_as_it_stands(page: Pag
     item.locator("[data-cand-add-all]").click()
     item.locator("[data-cand-sum]").filter(has_text="1 dossier for 1 person").wait_for()
     first.locator('[data-pc-act="remove-candidates"]').click()
-    other.locator('[data-pc-act="candidates"]').click()
-    moved = other.locator('.pc-item[data-item="candidates"]')
+    first.locator('[data-pc-act="candidates"]').click()
+    moved = first.locator('.pc-item[data-item="candidates"]')
     assert moved.locator("[data-cand-sum]").inner_text() == "1 dossier for 1 person"
     assert moved.locator("[data-cand-count]").text_content() == "1 dossier"
 
@@ -114,9 +121,7 @@ def test_changes_are_sent_one_at_a_time(page: Page) -> None:
     built = stages.plan_of(MODEL).stages
     session = db.new_session()
     try:
-        process_store.save(
-            session, MODEL, (replace(built[0], candidates=True), *built[1:]), 0, None
-        )
+        process_store.save(session, MODEL, _first(built), 0, None)
         for address in ("one@example.edu", "two@example.edu"):
             candidates.add(session, MODEL, people.pending(session, address, None), "csv", None)
         session.commit()
@@ -180,8 +185,9 @@ def test_a_replicated_stage_leaves_candidates_behind(page: Page) -> None:
 
 
 def test_an_answer_after_a_move_redraws_the_item_on_the_page(page: Page) -> None:
-    """Codex on #4161: a change answered after Create dossiers moved stage is
-    drawn on the item now on the page, not the one taken off."""
+    """Codex on #4161: a change answered after Create dossiers was taken off
+    and added back is drawn on the item now on the page, not the one taken
+    off (segment AD2Z: it goes back on the first stage alone)."""
     _drafts_holding_candidates()
     held: list[Route] = []
 
@@ -204,9 +210,9 @@ def test_an_answer_after_a_move_redraws_the_item_on_the_page(page: Page) -> None
     item.locator("[data-cand-add-all]").click()
     page.wait_for_timeout(200)
     first.locator('[data-pc-act="remove-candidates"]').click()
-    other.locator('[data-pc-act="candidates"]').click()
+    first.locator('[data-pc-act="candidates"]').click()
     held.pop().fallback()
-    moved = other.locator('.pc-item[data-item="candidates"]')
+    moved = first.locator('.pc-item[data-item="candidates"]')
     moved.locator("[data-cand-sum]").filter(has_text="1 dossier for 1 person").wait_for()
     assert moved.locator("[data-cand-count]").text_content() == "1 dossier"
 
