@@ -19,6 +19,7 @@ from applydesk import (
     db,
     directory,
     extract,
+    me_lobby,
     participant,
     sample_data,
     stages,
@@ -57,22 +58,18 @@ def _on_me(found: sample_data.Exercise) -> bool:
 
 @router.get("", name="applydesk_me")
 def me(request: Request) -> Response:
-    """The User Lobby, the signed-in person's (segment AD4A): their own
-    applications, and the exercises whose Form admits them."""
+    """The User Lobby, the signed-in person's (segments AD4A, AD4H): a row
+    per exercise they take part in (`me_lobby.rows`)."""
     # As the database has them; a deleted one is gone (segment AD2B), and
     # ordinary exercises with the samples.
-    admitted, mine = participant.lobby(
-        _person(request), ordinaries() + stored_all(sample_data.EXERCISES)
-    )
+    live = ordinaries() + stored_all(sample_data.EXERCISES)
+    admitted, mine = participant.lobby(_person(request), live)
     return render(
         request,
         "applydesk/me/home.html",
         area=USER_LOBBY,
-        exercises=admitted,
-        form_state=workflow.form_state,
-        mine=mine,
-        # Who evaluates which dossier is AD5's pairing: none until then.
-        dossiers=[],
+        rows=me_lobby.rows(admitted, mine, live, workflow.form_state),
+        email=(identity.email if (identity := current_identity(request)) else None) or "",
     )
 
 

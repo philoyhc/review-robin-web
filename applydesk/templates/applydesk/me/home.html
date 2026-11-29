@@ -1,29 +1,32 @@
 {% extends "applydesk/base.html" %}
 {% block content %}
 <div class="ptitle"><h1>User Lobby</h1></div>
-{% with read_only = true %}{% include "applydesk/_placeholder.html" %}{% endwith %}
+{# Segment AD4H: one table, a row per exercise the person takes part in
+   (`applydesk/me_lobby.py` builds the rows; this draws them). The
+   exercise's own page carries its timeline and the rest. #}
+{% if rows %}
 <section class="card">
-  <h2>My applications</h2>
-  {% for a in mine %}
-    <p><a href="{{ url('/me/exercises/' ~ a.exercise_id ~ '/applications/' ~ a.public_id) }}">{{ a.title or "Untitled application" }}</a> {% with value = a.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}</p>
-  {% else %}<p class="muted">No applications yet.</p>
-  {% endfor %}
+  <table class="ml-table" data-me-lobby>
+    <thead><tr><th class="ml-ex">Exercise</th><th class="ml-st">Current stage</th><th>My participation</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr data-me-row="{{ r.exercise.public_id }}">
+        <td data-label="Exercise"><a class="ml-name" href="{{ url('/me/exercises/' ~ r.exercise.public_id) }}">{{ r.exercise.name }}</a></td>
+        <td data-label="Current stage"><span class="ml-stage">{{ r.stage or "—" }}</span>{% if r.stage_line %}<span class="ml-sub">{{ r.stage_line }}</span>{% endif %}</td>
+        <td data-label="My participation">
+          {% if r.pills %}<div class="ml-part">{% for p in r.pills %}<a class="mp mp-{{ p.tone }}" href="{{ url(p.href) }}" data-me-pill>{{ p.label }} <span class="mp-st">· {{ p.state }}</span></a>{% endfor %}</div>
+          {% elif r.note %}<span class="muted">{{ r.note }}</span>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
 </section>
-<section class="card">
-  <h2>Open to me</h2>
-  {# Each exercise whose Form admits the viewer (segment AD4A,
-     `eligibility.may_apply`), with why when it is not open to all. #}
-  {% for e, why in exercises %}
-    <p><a href="{{ url('/me/exercises/' ~ e.public_id) }}">{{ e.name }}</a> <span class="muted">· {{ "Closed: its released results stay here" if e.state == "Closed" else ("Applications open" if form_state(e) == "Open" else "Applications closed") }}</span>{% if why == "invited" %} <span class="chip chip-info">You are invited</span>{% elif why == "dossier" %} <span class="chip chip-info">A dossier is held for you</span>{% endif %}</p>
-  {% else %}<p class="muted">No exercise is open to you yet.</p>
-  {% endfor %}
+{% else %}
+<section class="card" data-me-empty>
+  <p>You're signed in as <strong>{{ email }}</strong>. Nothing is listed for you yet: an exercise shows here once you are invited to apply, once you start an application, or once you are asked to evaluate.</p>
+  <p class="muted">Answering an open call? Use the link its organizers sent you.</p>
 </section>
-<section class="card">
-  <h2>Dossiers I am asked to evaluate</h2>
-  <p class="muted">Usually opened from Review Robin's <strong>View</strong> link.</p>
-  {% for e, a in dossiers %}
-    <p><a href="{{ url('/me/exercises/' ~ e.public_id ~ '/dossiers/' ~ a.dossier_id) }}">{{ "An application" if e.blind else a.title }}</a> <span class="muted">· {{ e.name }}</span></p>
-  {% else %}<p class="muted">None to evaluate yet.</p>
-  {% endfor %}
-</section>
+{% endif %}
 {% endblock %}
