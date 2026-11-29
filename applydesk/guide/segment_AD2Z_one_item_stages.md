@@ -27,7 +27,7 @@
   - *+Gate alongside* in a gate's button row, before *Replicate*;
   - in a stage of several gates, one gate open at a time across the stage, the others side by side below it;
   - an Outline listing the stages, a group's gates indented under it.
-- **The timelines draw an Outcome as a milestone**, a dot on its date, on Home and on the applicant's page. Create dossiers is not on the applicant's timeline. On Home it is an undated note before the dated stages (*Setup: Create dossiers, 10 dossiers*).
+- **The timelines draw an Outcome as a milestone**, a dot on its date, on Home and on the applicant's page. Create dossiers is on neither timeline (author, 2026-11-29). On Home it belongs to the operator's part (*Operator only*, `home_ops`): a lead row before the first stage's, giving its status, its count of dossiers (*10 dossiers*), anything blocking its publication, and a link to Dossiers.
 
 **Rejected:**
 - **Items with their own dates and dependencies, no stages.** It is the most general option, but it scatters publishing, applicant visibility and the timeline's names across items, for a case the author calls rare.
@@ -128,7 +128,7 @@ Taken 2026-11-29 at `4e158cd`.
 
 ## Doc impact
 
-- `applydesk/spec/applications.md` — "The Process page" for stages of one kind: the cards, *+Stage*, *+Gate alongside*, a group's layout, a new stage's filled start; Create dossiers as the undated first stage; the timeline's milestone, and Home's setup note; the Form's window read from its stage.
+- `applydesk/spec/applications.md` — "The Process page" for stages of one kind: the cards, *+Stage*, *+Gate alongside*, a group's layout, a new stage's filled start; Create dossiers as the undated first stage; the timeline's milestone; Create dossiers off both timelines and in Home's operator part; the Form's window read from its stage.
 - `applydesk/spec/architecture.md` — `stage.kind`; the dropped columns; `stages.problems` and `timeline_checks` on the new shape.
 - `applydesk/guide/ad2_series.md` — the AD2Z row, then its archive pointer (at close).
 - `applydesk/README.md` — rows for this plan while open and for `applydesk/docs/process_stages/`.
