@@ -529,6 +529,12 @@ class Application(Base):
     form_version_id: Mapped[int | None] = mapped_column(
         ForeignKey("form_version.id", name="fk_application_form_version"), index=True
     )
+    #: The applicant's answers by question key (segment AD4C): text, or a
+    #: list for *Choose any* and *Select people*. None until first saved
+    #: (a sample's answers are derived, `sample_data.answers`).
+    answers: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    #: Raised by every save: a save from an older page is refused (AD4C).
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
 class Dossier(Base):
