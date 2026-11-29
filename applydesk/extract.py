@@ -24,6 +24,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from applydesk import clock, locks, sample_data, stages, workflow
+from applydesk.applications import stored_answers
 from applydesk.sample_data import Exercise
 
 #: Every application file's first columns: who and when.
@@ -227,10 +228,9 @@ def applications(e: Exercise, rows: str = "last", drafts: bool = False) -> Table
         a = r.application
         if a is None:
             continue  # a candidate's dossier has no application (AD2F)
-        known = sample_data.answers(e.public_id, a)
         out.append(
             [a.public_id, a.dossier_id, a.applicant, a.email, a.state, a.submitted]
-            + [known.get(c.key) or _form_answer(e, a, c) for c in questions]
+            + _answers(e, a, questions)
         )
     return APPLICATION_KEYS + tuple(c.label for c in questions), out
 
@@ -277,6 +277,24 @@ def _form_answer(
     return text or ("" if not c.required else _TEXT[0])
 
 
+def _answers(
+    e: Exercise,
+    a: sample_data.Application,
+    questions: tuple[sample_data.FormCard, ...],
+    asked: tuple[sample_data.FormCard, ...] | None = None,
+) -> list[str]:
+    """Each question's answer, in order: the applicant's own once saved
+    (segment AD4C), several values joined by "; " and a blank one "";
+    else the sample's derived one."""
+    stored = stored_answers(a.public_id)
+    if stored is not None:
+        return [
+            "; ".join(v) if isinstance(v := stored.get(c.key, ""), list) else v for c in questions
+        ]
+    known = sample_data.answers(e.public_id, a, asked)
+    return [known.get(c.key) or _form_answer(e, a, c, asked) for c in questions]
+
+
 def form_answers(
     e: Exercise,
     a: sample_data.Application,
@@ -288,13 +306,14 @@ def form_answers(
     and unlabeled questions are not questions; the title is the page's own.
     ``cards`` is the version the application answers (segment AD4B), else
     the live form's."""
-    known = sample_data.answers(e.public_id, a, cards)
     shown: list[tuple[str, str]] = []
     hidden: list[tuple[str, str]] = []
-    for c in sample_data.form_cards(e.public_id) if cards is None else cards:
-        if c.kind != "field" or c.type == "text" or not c.label:
-            continue
-        value = known.get(c.key) or _form_answer(e, a, c, cards)
+    asked = tuple(
+        c
+        for c in (sample_data.form_cards(e.public_id) if cards is None else cards)
+        if c.kind == "field" and c.type != "text" and c.label
+    )
+    for c, value in zip(asked, _answers(e, a, asked, cards), strict=True):
         (shown if c.shown else hidden).append((c.label, value or "—"))
     return tuple(shown), tuple(hidden)
 

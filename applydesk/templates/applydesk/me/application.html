@@ -21,7 +21,7 @@
   <dl class="facts">{% for label, value, when in results %}<dt>{{ label }}</dt><dd><strong>{{ value }}</strong> <span class="muted">· released {{ when }}</span></dd>{% endfor %}</dl>
 </section>{% endif %}
 <div class="btnrow">
-  {% if application.state == "Draft" and form_state == "Closed" %}<p class="muted">Applications closed on {{ exercise.application_stage_ends }}.</p>
+  {% if application.state == "Draft" and form_state == "Closed" %}<p class="muted">Applications closed{% if closes != "Not set" %} on {{ closes }}{% endif %}.</p>
   {% elif application.state == "Draft" %}<button class="btn btn-secondary" type="button" disabled title="Applying is not built yet">Save draft</button><button class="btn btn-primary" type="button" disabled title="Applying is not built yet">Submit</button>
   {# Ruling 49: until a gate holding the dossier completes; Outline-amber,
      with a confirm once AD4 builds it. #}

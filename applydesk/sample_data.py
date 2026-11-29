@@ -1006,6 +1006,13 @@ def answers(
     option, seeded per application and question key. Nothing is stored
     until AD4. ``asked`` is the form version the application answers
     (segment AD4B), so an answer is one of the options it offered."""
+    from applydesk import applications  # it builds on this module
+
+    # What the applicant saved, once they have (segment AD4C): a choose-one
+    # list's answer is its text.
+    stored = applications.stored_answers(application.public_id)
+    if stored is not None:
+        return {k: v for k, v in stored.items() if isinstance(v, str)}
     out: dict[str, str] = {}
     questions = list_questions(exercise_id, asked)
     for key, q in questions.items():

@@ -17,7 +17,17 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
-from applydesk import allowlist, db, directory, exercises, gate, locks, operators, sample_data
+from applydesk import (
+    allowlist,
+    db,
+    directory,
+    exercises,
+    gate,
+    locks,
+    operators,
+    sample_data,
+    stages,
+)
 from applydesk.ids import row_id
 from applydesk.models import Exercise
 from applydesk.web import ADMIN, render, url_path
@@ -219,6 +229,9 @@ def exercises_page(
         said=ADOPT_SAID.get(request.query_params.get("said", ""), ""),
         by_status=locks.status_tally(rows),
         exercise_status=locks.exercise_status,
+        # Each form's open and close as its timeline holds them (AD4C).
+        opens_text=stages.opens_text,
+        closes_text=stages.closes_text,
         default_timezone=sample_data.DEFAULT_TIMEZONE,
         back_path=back_path,
         back_label=back_label,

@@ -521,7 +521,7 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
         "applicant_name": row.dossier.name if row else "",
         "exercise_name": exercise.name,
         "application_id": row.dossier.key if row else "",
-        "closes": exercise.application_stage_ends,
+        "closes": stages.closes_text(exercise.public_id),
         "stage_name": stage.label if stage else "",
         "outcome": (
             stages.counts(plan, outcome)

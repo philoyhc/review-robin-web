@@ -143,6 +143,20 @@ def record_samples(
     return added
 
 
+def stored_answers(public_id: str) -> dict[str, str | list[str]] | None:
+    """The answers an applicant saved (segment AD4C), by question key;
+    None for an application with none on record (a sample's, derived by
+    `sample_data.answers`)."""
+    session = db.new_session()
+    try:
+        found = session.scalar(
+            select(Application.answers).where(Application.public_id == public_id)
+        )
+    finally:
+        session.close()
+    return dict(found) if found is not None else None
+
+
 def answered_form(public_id: str) -> Form | None:
     """The form an application answers, as it was published (segment
     AD4B): its version's, else None (an application from before versions,
