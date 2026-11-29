@@ -63,12 +63,13 @@ def me(request: Request) -> Response:
     # As the database has them; a deleted one is gone (segment AD2B), and
     # ordinary exercises with the samples.
     live = ordinaries() + stored_all(sample_data.EXERCISES)
-    admitted, mine = participant.lobby(_person(request), live)
+    person_id = _person(request)
+    admitted, mine = participant.lobby(person_id, live)
     return render(
         request,
         "applydesk/me/home.html",
         area=USER_LOBBY,
-        rows=me_lobby.rows(admitted, mine, live, workflow.form_state),
+        rows=me_lobby.rows(person_id, admitted, mine, live),
         email=(identity.email if (identity := current_identity(request)) else None) or "",
     )
 
