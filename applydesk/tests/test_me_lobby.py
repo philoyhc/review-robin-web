@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from applydesk import local_seed, me_lobby, sample_data, stages, submissions, timeline
+from applydesk.eligibility import Reason
 from applydesk.tests._host import host_with
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
@@ -41,7 +42,11 @@ def test_an_open_call_is_listed_only_once_started(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(me_lobby, "current_stage", lambda _e, _o: ("Applications", ""))
     monkeypatch.setattr(submissions, "start_refusal", lambda _e, _p: "")
     a, b, c, d = sample_data.EXERCISES[:4]
-    admitted = ((a, "open"), (b, "invited"), (c, "dossier"))
+    admitted: tuple[tuple[sample_data.Exercise, Reason], ...] = (
+        (a, "open"),
+        (b, "invited"),
+        (c, "dossier"),
+    )
     rows = me_lobby.rows(1, admitted, (_app(d.public_id, "x1", "Submitted"),), (a, b, c, d))
     assert {r.exercise.public_id for r in rows} == {b.public_id, c.public_id, d.public_id}
     started = me_lobby.rows(1, admitted, (_app(a.public_id, "x2", "Draft"),), (a, b, c))
