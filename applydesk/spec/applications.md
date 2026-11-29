@@ -555,29 +555,60 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
 - **The User Lobby** (`applydesk/templates/applydesk/me/home.html`) is the
   signed-in person's: `/me` reads the viewer (`participant.signed_in`, which
   binds the identity to a person as the operator pages do, `people.resolve`),
-  never a fixed sample. The super-admin sees their own, as anyone does. Three
-  cards:
-  - *My applications*: the person's own stored applications, each with its
-    state, linking its page (an untitled one reads *Untitled application*), a
-    draft included, in the exercises that show on `/me` (not deleted or
-    archived).
-  - *Open to me*: each exercise that shows on `/me` whose Form admits the
-    person (`eligibility.may_apply`: *Anyone signed in*, *Invitees* by the
-    person row, or, where Create dossiers is on the timeline, a live dossier
-    entry, which overrides the stored *Who may apply*). Each says
-    *Applications open* or *Applications closed* (`workflow.form_state`), or
-    *Closed: its released results stay here*, with the chip *You are invited*
-    or *A dossier is held for you* where that is why. A removed invitee or a
-    retired entry no longer admits the person; their applications still show.
-  - *Dossiers I am asked to evaluate*: empty until AD5 pairs evaluators with
-    dossiers (*None to evaluate yet.*).
+  never a fixed sample. The super-admin sees their own, as anyone does. It is
+  one card holding one table, a row per exercise the person takes part in;
+  `applydesk/me_lobby.py` builds the rows and the template draws them.
+  - **Who has a row.** An exercise that shows on `/me` and that invites the
+    person (the invite list, or a dossier made for them by Create dossiers),
+    or where they hold an application, a draft or withdrawn one included. An
+    open call (*Anyone signed in*) is listed only once the person starts an
+    application there; until then they reach it by the link its organizers
+    sent. A person no longer admitted (invitation removed, entry retired)
+    keeps the row while they hold an application there, and loses it without
+    one. Nobody else's applications, and no deleted or archived exercise,
+    ever appear.
+  - **Columns.** *Exercise*, the name linking `/me/exercises/<id>`; *Current
+    stage*; *My participation*. On a phone each row stacks, its cells
+    labelled. There are no sort or filter controls.
+  - **Current stage.** The stage under way, in bold, with *Closes <day>*.
+    Before the first stage or in a gap between two, the next stage, with
+    *Opens <day>*. After the last, the last, with *Closed <day>*. The form's
+    stage is judged on the form's own open and close, not its stage's. An
+    exercise with no dated stage reads its form's stage, else *Not started*,
+    with no line; a Closed exercise reads *Closed*, with no line. The day is
+    the exercise page timeline's, so it follows `clock.FROZEN` until AD2G.
+  - **My participation**, a pill per form the person answers, each linking:
+    - Titled as the published form (*Application form* where it has no title),
+      and numbered in the order the applications were started when there are
+      several, the offered next one last; one form carries no number. The
+      state follows the label (*Draft*, *Submitted*, and the rest of an
+      application's states), the pill taking that state's chip color.
+    - An application's pill links its page
+      (`/me/exercises/<id>/applications/<app>`).
+    - *Start*, outlined, is offered for the next form while the form takes
+      applications (`submissions.start_refusal`), the person holds no draft,
+      and their live applications are fewer than *Max dossiers per person*. It
+      links the exercise page, where *Start an application* posts; the lobby
+      posts nothing.
+    - An invited person with no application reads *Not open yet* (the form was
+      never opened on Home, or there is no published form; an open time still
+      ahead does not hold it shut) or *Closed*, linking the exercise page.
+    - A withdrawn application keeps its pill and frees its place for the
+      offered next form.
+  - **Order.** Newest-created exercise first, so an operator's edit never
+    moves a row.
+  - **Empty.** A person with no row sees who they are signed in as and *Nothing
+    is listed for you yet: an exercise shows here once you are invited to
+    apply, once you start an application, or once you are asked to evaluate.*,
+    with *Answering an open call? Use the link its organizers sent you.*
+  - **Evaluator rows** wait on AD5, which pairs evaluators with dossiers.
 
-  An empty card says so (*No applications yet.*, *No exercise is open to you
-  yet.*). An exercise shows on `/me` (`participant.on_me`) by its state
+  An exercise shows on `/me` (`participant.on_me`) by its state
   (Published, Completed, Closed) for a sample, and by `locks.exercise_status`
   for one made with *New exercise*; never one with `archived_at` set.
   `/me` is open to anyone signed in (`gate.signed_in`). The exercise page
-  (`/me/exercises/<id>`) answers only someone its Form admits or who has an
+  (`/me/exercises/<id>`) answers anyone its Form admits (`eligibility.may_apply`,
+  so an open call answers anyone signed in, listed or not) or who has an
   application there (`participant.may_see`); anyone else has a 404. The application page answers only its own applicant
   (`participant.owns`); anyone else, the super-admin included, has a 404.
 - **The applicant's application**
@@ -911,7 +942,7 @@ include.
 - **The applicant's page** draws the same partial beside *Apply*, without the
   operator's part or the Next step line, for an exercise that shows on `/me`.
   *Apply* links each of the applicant's own applications there (*Your
-  application*), as the User Lobby's *My applications* lists them all
+  application*), as the User Lobby's pills list them all
   (`participant.my_applications`, the stored applications the viewer owns).
   Under each, every outcome released to applicants gives *Your result*
   with the applicant's own value and when (`stages.released_results`; the

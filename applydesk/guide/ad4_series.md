@@ -35,7 +35,7 @@ AD4 is a series of segments, as AD2 is (author, 2026-11-28), taken before AD2H. 
 | **AD4G — Dossier fields at creation** | *Create dossiers* defines the dossier's own fields, each of a Form field type, and its CSV fills them by column (ruling of 2026-11-29). How a later Form's question takes its pre-fill from a dossier field is settled in that plan | — |
 | **AD4E — The photo answer** | The photo field (ruling 12; `applydesk/docs/photo_field_design.md`): taken, cropped to its ratio, and kept as the stated JPEG | — |
 | **AD4F — A later Form over existing dossiers** | Ruling 83's entry rule: a Form that follows *Create dossiers* admits the dossiers' people and writes to their dossiers. The applicant picks which of their dossiers a submission writes to, and the dossier's fields show pre-filled and editable (rulings of 2026-11-29) | — |
-| **AD4H — The User Lobby, revamped** | A fuller revamp of `/me` after Review Robin's own participant lobby: the applicant's exercises and applications laid out as Review Robin lays out a participant's sessions (author, 2026-11-29: noted now; taken before AD4D, same day) | `applydesk/guide/segment_AD4H_user_lobby_revamp.md` |
+| **AD4H — The User Lobby, revamped** | A fuller revamp of `/me` after Review Robin's own participant lobby: the applicant's exercises and applications laid out as Review Robin lays out a participant's sessions (author, 2026-11-29: noted now; taken before AD4D, same day) | `applydesk/guide/archive/segment_AD4H_user_lobby_revamp.md` (closed 2026-11-29) |
 
 **Order:** AD4A, then AD4B before AD4C (an answer needs a version to answer), then AD4D. Then AD4G before AD4F, since a later Form pre-fills from the dossier's fields. AD4E fits anywhere after AD4C. AD4H comes before AD4D (author, 2026-11-29).
 

@@ -1,5 +1,6 @@
 """The signed-in person on the participant's pages, `/me/…` (segment AD4A):
-who they are, their own applications, and the exercises open to them.
+who they are, their own applications, and the exercises whose Form admits
+them; the User Lobby's rows are built from these by `me_lobby` (AD4H).
 Each reads in a session of its own, as the pages hand none."""
 
 from __future__ import annotations
@@ -130,15 +131,16 @@ def on_me(e: sample_data.Exercise, archived: frozenset[str]) -> bool:
 def lobby(
     person_id: int | None, live: Iterable[sample_data.Exercise]
 ) -> tuple[tuple[tuple[sample_data.Exercise, Reason], ...], tuple[sample_data.Application, ...]]:
-    """The User Lobby's *Open to me* (each exercise on /me whose Form admits
-    the person, with why) and *My applications* (their own, in exercises
-    not deleted or archived). Who may apply is checked before the status,
-    so the stages of an exercise the person cannot apply to are not read."""
+    """What the User Lobby is built from (`me_lobby.rows`): each exercise on
+    /me whose Form admits the person, with why, and their own applications
+    in exercises on /me, so a row never links a page that answers 404 (the
+    AD4H close). Who may apply is checked before the status, so the stages
+    of an exercise the person cannot apply to are not read."""
     live = tuple(live)
     archived = archived_ids(e.public_id for e in live)
     kept = [e for e in live if e.public_id not in archived]
     admitted = tuple(pair for pair in open_to(person_id, kept) if on_me(pair[0], archived))
-    shown = {e.public_id for e in kept}
+    shown = {e.public_id for e in kept if on_me(e, archived)}
     mine = tuple(a for a in my_applications(person_id) if a.exercise_id in shown)
     return admitted, mine
 

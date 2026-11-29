@@ -267,3 +267,30 @@ def test_a_started_open_call_is_a_row_with_its_pill() -> None:
     row = lobby[lobby.index(f'data-me-row="{made.public_id}"') :]
     row = row[: row.index("</tr>")]
     assert f'/applications/{app_id}" data-me-pill>' in row and "· Draft</span>" in row
+
+
+def test_an_exercise_taken_off_me_has_no_row_though_applied_in() -> None:
+    """The AD4H close: an exercise reverted to Draft leaves /me, its pages
+    answer 404, so its row goes too, though the person applied there."""
+    from sqlalchemy import select
+
+    from applydesk import db
+    from applydesk.models import Exercise as ExerciseRow
+    from applydesk.models import Stage as StageRow
+
+    made = next(m for m in local_seed.seed_local() if m.name == local_seed.OPEN_FORM)
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    client.post(f"/applydesk/me/exercises/{made.public_id}/applications")
+    assert f'data-me-row="{made.public_id}"' in client.get("/applydesk/me").text
+    session = db.new_session()
+    try:
+        row = session.scalars(
+            select(ExerciseRow).where(ExerciseRow.public_id == made.public_id)
+        ).one()
+        for stage in session.scalars(select(StageRow).where(StageRow.exercise_id == row.id)):
+            stage.status = "draft"
+        session.commit()
+    finally:
+        session.close()
+    assert client.get(f"/applydesk/me/exercises/{made.public_id}").status_code == 404
+    assert f'data-me-row="{made.public_id}"' not in client.get("/applydesk/me").text

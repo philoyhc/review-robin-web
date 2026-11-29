@@ -58,19 +58,17 @@ Taken 2026-11-29 at `0055c85`.
 
 ## Status
 
-Open. Rungs 1–3 merged (#4304, #4305, #4306); rung 4, the author's iteration, in review.
+**Closed 2026-11-29.** Ladder as planned: plan and mock-ups (#4304), scaffold (#4305), rows (#4306), the author's iteration (#4307), close.
 
-Rung 4 (author, 2026-11-29, after the browser check): *Current stage* is the stage under way in bold with *Closes <day>*; before the first or in a gap between two, the next stage with *Opens <day>*; after the last, the last with *Closed <day>*. The form's stage reads the form's own open and close. This replaces the line's form state (*open · closes …*, *applications closed*) and *Not started* for a dated exercise. The Exercise column is narrower.
+Intended vs done:
+- **As planned:** one table, a row per exercise the person takes part in (invited, a dossier held, or an application there; an open call only once started); Exercise, Current stage, My participation; pills titled and numbered, the next form offered under *Max dossiers per person*; newest created first; the empty state; rows stacking on a phone; evaluator rows left for AD5.
+- **Current stage, as the author set it at the browser check:** the stage under way in bold with *Closes <day>*; before the first or in a gap, the next with *Opens <day>*; after the last, the last with *Closed <day>*. It replaced the planned line of the form's state (*open · closes …*). The form's stage is judged on the form's own window, and known by number, not name.
+- **Not open yet** is the form never opened on Home, or no published form: Home's *Open form* is the switch, as on the server (AD4C). The Semantics' "or its open time has not come" did not ship.
+- **A withdrawn application** keeps its pill and frees its place for the next form.
+- **Found at close (spec-writer):** an application in an exercise taken off `/me` (reverted to Draft) still gave a row whose links answer 404, a gap the old *My applications* card had too; `participant.lobby` now keeps applications only in exercises on `/me`.
+- **Clock:** *Current stage* reads the exercise page's timeline, so its today is `clock.FROZEN`'s until AD2G; the pills read the wall clock.
 
-Decisions confirmed at build (2026-11-29):
-- **Not open yet is the form never opened on Home** (`workflow.form_state` Draft), or no published form. An open time still ahead does not hold it shut: Home's *Open form* is the switch, as the server's `submissions.is_open` (AD4C). The Semantics' "or its open time has not come" is superseded (the cold read).
-- ~~The form stage's line reads `submissions.is_open`~~: superseded by rung 4's *Opens* / *Closes* line.
-- **An exercise with no dated stage** reads its form's stage, else *Not started*, with no line. The form's stage is known by its number, not its name.
-- **A withdrawn application keeps its pill**, numbered, and frees its place for the offered next form (series ruling, G4).
-- Pills take the chips' colors (`chip-<tone>`); *Start* is outlined. *Closed* takes the form's Closed tone, *Not open yet* the muted one.
-- The lobby's *Current stage* follows the exercise page's timeline, so its today is `clock.FROZEN`'s until AD2G; the pills (`submissions.start_refusal`) read the wall clock.
-
-Reads: one `diff-reviewer` read of rungs 2–3 (`4f03115..`), 11 findings; fixed the four above, the test that could not fail, and the duplicated sort and colors; copy (*Applications opens 1 Dec 2026*, the close's time) left for the author's browser check; per-row reads noted for later. Rung 4 took its own read (it reopened `app` code after the first): one finding, a form whose window is narrower than its stage, fixed by judging the form's stage on the form's window.
+Reads: two `diff-reviewer` reads. Rungs 2–3 (`4f03115..`): 11 findings, the four logic ones fixed (*Not open yet*, an undated exercise, the form stage by number, a test that could not fail) and the duplicated sort and colors removed; per-row database reads left for later. Rung 4: one finding, a form window narrower than its stage, fixed. `spec-writer` at close: one finding, the row above, fixed.
 
 ## PR ladder
 
@@ -94,8 +92,8 @@ Reads: one `diff-reviewer` read of rungs 2–3 (`4f03115..`), 11 findings; fixed
 
 ## Open questions
 
-- Answered (author, 2026-11-29): the stage keeps its line (mock-up E over E′); evaluator rows wait; the next numbered form is offered.
-- **Where does an organizer find the link to send for an open call?** Home or the Emails page could show it. It does not block this segment; the author decides whether it joins this plan.
+- Answered (author, 2026-11-29): the stage keeps a line under it (mock-up E); evaluator rows wait for AD5; the next numbered form is offered.
+- Where an organizer finds an open call's link to send: moved to `applydesk/guide/todo_master.md`, "Follow-ups from closed plans".
 
 ## Out of scope
 
@@ -111,3 +109,4 @@ Reads: one `diff-reviewer` read of rungs 2–3 (`4f03115..`), 11 findings; fixed
 - `applydesk/spec/permissions.md` — who sees an exercise on `/me` (an open call only once started), where it names *Open to me*.
 - `applydesk/guide/ad4_series.md` — AD4H's row points to this plan, then to the archive; the order line says AD4H before AD4D (author, 2026-11-29).
 - `applydesk/README.md` — a row for this plan while open, removed at close; a row for `applydesk/docs/me_lobby/`.
+- `applydesk/guide/todo_master.md` — the open call's link, as a follow-up (at close).

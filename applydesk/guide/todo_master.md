@@ -981,6 +981,9 @@ Segments in order; each gets a plan in this folder when it starts.
 - **AD2:** operator pages' dates as Review Robin's `YYYY-MM-DD HH:MM`
   through one helper, once dates are stored (U18; AD1P).
 - **Form:** card drag has no Escape and no auto-scroll (AD1B).
+- **An open call's link:** `/me` lists an open call only once the person
+  starts there (AD4H), so organizers send its link; where they find it
+  (Home, or the Emails page) is the author's call.
 
 ## Open decisions
 

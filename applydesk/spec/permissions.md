@@ -144,7 +144,7 @@ placeholders' gate (`gate.placeholders_only`: anyone on a local run, deployed
 only the super-admin) until evaluators are paired with dossiers. Each page
 then answers the signed-in person's own records:
 
-- *My applications* lists only the person's own.
+- `/me` lists only the person's own applications, and an exercise only where they are invited, hold a dossier, or hold an application; an open call is listed once they start an application there. The exercise page itself still answers anyone its Form admits.
 - The exercise page (`/me/exercises/<id>`) answers someone whose Form admits
   them (`eligibility.may_apply`) or who has an application there
   (`participant.may_see`); anyone else has a 404.
