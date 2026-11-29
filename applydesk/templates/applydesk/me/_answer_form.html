@@ -21,8 +21,11 @@
         {% set picked = value if value is not string else [value] %}
         {% for o in c.options.split(",") if o.strip() %}<label><input type="{{ 'radio' if c.exclusive else 'checkbox' }}" name="{{ c.key }}" value="{{ o.strip() }}"{% if o.strip() in picked %} checked{% endif %}> {{ o.strip() }}</label>{% endfor %}
         {# A choice can be taken back (Codex on #4300; author, 2026-11-29):
-           nothing ticked sends nothing, so no answer is kept. #}
-        {% if c.exclusive %}<button class="btn btn-secondary btn-short" type="button" data-ap-clear>Clear</button>{% endif %}
+           nothing ticked sends nothing, so no answer is kept. Without script
+           an optional one offers "No answer"; the script swaps it for Clear
+           (Codex on #4302). #}
+        {% if c.exclusive and not c.required %}<label data-ap-none><input type="radio" name="{{ c.key }}" value=""{% if not picked or picked == [""] %} checked{% endif %}> <span class="muted">No answer</span></label>{% endif %}
+        {% if c.exclusive %}<button class="btn btn-secondary btn-short" type="button" data-ap-clear hidden>Clear</button>{% endif %}
       </fieldset>
       {% else %}
       <label for="{{ id }}">{{ c.label or "Untitled question" }}{% if c.required %} <span aria-hidden="true">*</span>{% endif %}</label>
@@ -66,8 +69,10 @@
       box.addEventListener("input", function () { grow(box); });
     });
 
-    /* Clear takes back a choose-one's choice. */
+    /* Clear takes back a choose-one's choice, in place of "No answer". */
+    document.querySelectorAll("[data-ap-none]").forEach(function (none) { none.remove(); });
     document.querySelectorAll("[data-ap-clear]").forEach(function (button) {
+      button.hidden = false;
       button.addEventListener("click", function () {
         button.closest("fieldset").querySelectorAll("input[type=radio]").forEach(function (r) { r.checked = false; });
       });

@@ -38,6 +38,7 @@ def test_people_pills_clear_and_a_growing_box(page: Page) -> None:
     # A choose-one ticked, then cleared.
     area = page.locator("[data-ap-q] fieldset").first
     area.locator("input[type=radio]").first.check()
+    expect(page.locator("[data-ap-none]")).to_have_count(0)  # swapped for Clear
     area.locator("[data-ap-clear]").click()
     expect(area.locator("input[type=radio]:checked")).to_have_count(0)
     # The summary box grows with its text, and cannot be resized.
