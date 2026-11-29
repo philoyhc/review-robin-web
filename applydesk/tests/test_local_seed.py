@@ -26,6 +26,27 @@ def _open_form() -> local_seed.Made:
     return next(m for m in local_seed.seed_local() if m.name == local_seed.OPEN_FORM)
 
 
+def test_the_open_form_s_applications_answer_its_published_version() -> None:
+    """Segment AD4B: Process publishes the form's stage, which freezes
+    version 1, and the seeded applications name it."""
+    from applydesk import form_store
+
+    made = _open_form()
+    session = db.new_session()
+    try:
+        row = session.scalars(select(Exercise).where(Exercise.public_id == made.public_id)).one()
+        version = form_store.current_version(session, row)
+        assert version is not None and version.number == 1
+        named = set(
+            session.scalars(
+                select(Application.form_version_id).where(Application.exercise_id == row.id)
+            )
+        )
+        assert named == {version.id}
+    finally:
+        session.close()
+
+
 def test_the_open_form_scenario() -> None:
     made = _open_form()
     assert made.made

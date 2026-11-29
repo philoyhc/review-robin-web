@@ -394,7 +394,8 @@ def freeze(session: Session, exercise: Exercise, actor: Person | None) -> FormVe
     if latest is not None and latest.form_revision == exercise.form_revision:
         return latest
     form = load(session, exercise.public_id)
-    assert form is not None  # a saved form loads
+    if form is None:  # a saved form always loads; never freeze nothing
+        raise Refused("The form could not be read to freeze it.", key="unreadable")
     version = FormVersion(
         exercise_id=exercise.id,
         number=(latest.number if latest else 0) + 1,
@@ -407,11 +408,13 @@ def freeze(session: Session, exercise: Exercise, actor: Person | None) -> FormVe
         frozen_by_id=actor.id if actor else None,
     )
     session.add(version)
+    session.flush()  # its id, for the event's refs
     audit.write_event(
         session,
         event_type="exercise.form_frozen",
         actor=actor,
         exercise=exercise,
+        refs={"form_version_id": version.id},
         payload=audit.counts(
             cards=len(form.cards), fields=sum(1 for c in form.cards if c.kind == "field")
         ),

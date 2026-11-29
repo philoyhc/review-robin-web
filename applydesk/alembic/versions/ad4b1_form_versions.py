@@ -6,8 +6,9 @@ Create Date: 2026-11-29
 
 Segment AD4B (`applydesk/guide/segment_AD4B_form_as_published.md`): a
 form frozen when its stage is published, one row per version, and the
-version an application answers. Nothing existing is frozen: a published
-form's first version is written the next time its stage is published.
+version an application answers. Nothing existing is frozen here: a
+published form's first version is written by the next Process save that
+keeps its stage Published.
 """
 
 from __future__ import annotations

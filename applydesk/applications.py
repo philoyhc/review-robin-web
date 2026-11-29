@@ -13,8 +13,9 @@ from datetime import UTC, datetime
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, people, sample_data
-from applydesk.models import Application, Dossier, Exercise, Person
+from applydesk import audit, db, form_store, people, sample_data
+from applydesk.form_store import Form
+from applydesk.models import Application, Dossier, Exercise, FormVersion, Person
 
 #: A sample's state, as `sample_data` words it, and the stored one.
 _STATES = {"Draft": "draft", "Submitted": "submitted", "Withdrawn": "withdrawn"}
@@ -107,6 +108,8 @@ def record_samples(
         session.scalars(select(Application.public_id).where(Application.exercise_id == exercise.id))
     )
     new = [sample for sample in samples if sample.public_id not in known]
+    # Each answers the form as last published, if it was (segment AD4B).
+    version = form_store.current_version(session, exercise)
     applicants = people.pending_many(session, (sample.email for sample in new), actor)
     added = 0
     for sample in new:
@@ -124,6 +127,7 @@ def record_samples(
                 submitted_at=None if state == "draft" else when,
                 withdrawn_at=when if state == "withdrawn" else None,
                 form_revision=None if state == "draft" else exercise.form_revision,
+                form_version_id=version.id if version else None,
             )
         )
         added += 1
@@ -137,3 +141,19 @@ def record_samples(
             payload=audit.counts(added=added),
         )
     return added
+
+
+def answered_form(public_id: str) -> Form | None:
+    """The form an application answers, as it was published (segment
+    AD4B): its version's, else None (an application from before versions,
+    or a sample's), which reads the live form."""
+    session = db.new_session()
+    try:
+        version = session.scalar(
+            select(FormVersion)
+            .join(Application, Application.form_version_id == FormVersion.id)
+            .where(Application.public_id == public_id)
+        )
+        return form_store.as_form(version) if version is not None else None
+    finally:
+        session.close()

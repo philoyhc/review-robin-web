@@ -926,13 +926,18 @@ def people_pools(exercise_id: str) -> dict[str, Pool]:
     return pools
 
 
-def field_key(exercise_id: str, ref: str, of_type: str) -> str | None:
+def field_key(
+    exercise_id: str, ref: str, of_type: str, asked: tuple[FormCard, ...] | None = None
+) -> str | None:
     """The key of the field of type ``of_type`` that ``ref`` names (segment
     AD2D): its key; else, for a reference stored before keys, the key the
     sample's form gave that label while the form still holds it; else the
-    first field carrying that label; None if none does."""
+    first field carrying that label; None if none does. ``asked`` is a
+    form version's cards (segment AD4B), else the live form's."""
     cards = [
-        c for c in form_cards(exercise_id) if c.kind == "field" and c.type == of_type and c.key
+        c
+        for c in (form_cards(exercise_id) if asked is None else asked)
+        if c.kind == "field" and c.type == of_type and c.key
     ]
     keys = {c.key for c in cards}
     if ref in keys:
@@ -943,14 +948,21 @@ def field_key(exercise_id: str, ref: str, of_type: str) -> str | None:
     return next((c.key for c in cards if (c.label or "Untitled question") == ref), None)
 
 
-def nominees(exercise_id: str, application: Application, question: str) -> tuple[str, ...]:
+def nominees(
+    exercise_id: str,
+    application: Application,
+    question: str,
+    asked: tuple[FormCard, ...] | None = None,
+) -> tuple[str, ...]:
     """Whom an applicant named in a *Select people* question, named by key
     (a label stored before keys is read through it), by email (segment
     AD1G's sample): drawn from the question's pool, up to its max, one
     applicant in five naming no one, seeded by the question's key so a
-    rename keeps them. Nothing is stored until AD4."""
-    key = field_key(exercise_id, question, "people")
-    card = next((c for c in form_cards(exercise_id) if key and c.key == key), None)
+    rename keeps them. Nothing is stored until AD4. ``asked`` is a form
+    version's cards (segment AD4B), else the live form's."""
+    cards = form_cards(exercise_id) if asked is None else asked
+    key = field_key(exercise_id, question, "people", cards)
+    card = next((c for c in cards if key and c.key == key), None)
     if card is None:
         return ()
     pools = people_pools(exercise_id)
@@ -972,24 +984,30 @@ class ListQuestion:
     options: tuple[str, ...]
 
 
-def list_questions(exercise_id: str) -> dict[str, ListQuestion]:
+def list_questions(
+    exercise_id: str, asked: tuple[FormCard, ...] | None = None
+) -> dict[str, ListQuestion]:
     """The form's choose-one *List* questions, by key (segment AD2D, AD-45):
-    what a rule's form-answer condition may read (ruling 30)."""
+    what a rule's form-answer condition may read (ruling 30). ``asked`` is
+    a form version's cards (segment AD4B), else the live form's."""
     out: dict[str, ListQuestion] = {}
-    for c in form_cards(exercise_id):
+    for c in form_cards(exercise_id) if asked is None else asked:
         if c.kind == "field" and c.type == "list" and c.exclusive and c.key:
             options = tuple(o.strip() for o in c.options.split(",") if o.strip())
             out[c.key] = ListQuestion(c.key, c.label or "Untitled question", options)
     return out
 
 
-def answers(exercise_id: str, application: Application) -> dict[str, str]:
+def answers(
+    exercise_id: str, application: Application, asked: tuple[FormCard, ...] | None = None
+) -> dict[str, str]:
     """The application's answers to the form's *List* questions, by key
     (ruling 30's form-answer condition reads them): a choose-one list's
     option, seeded per application and question key. Nothing is stored
-    until AD4."""
+    until AD4. ``asked`` is the form version the application answers
+    (segment AD4B), so an answer is one of the options it offered."""
     out: dict[str, str] = {}
-    questions = list_questions(exercise_id)
+    questions = list_questions(exercise_id, asked)
     for key, q in questions.items():
         if q.options:
             seed = f"answer {application.public_id} {key}"  # a rename keeps it
