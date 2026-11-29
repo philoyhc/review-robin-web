@@ -38,6 +38,7 @@ def test_people_pills_clear_and_a_growing_box(page: Page) -> None:
     # A choose-one ticked, then cleared.
     area = page.locator("[data-ap-q] fieldset").first
     area.locator("input[type=radio]").first.check()
+    expect(page.locator("[data-ap-none]")).to_have_count(0)  # swapped for Clear
     area.locator("[data-ap-clear]").click()
     expect(area.locator("input[type=radio]:checked")).to_have_count(0)
     # The summary box grows with its text, and cannot be resized.
@@ -66,3 +67,7 @@ def test_people_pills_clear_and_a_growing_box(page: Page) -> None:
     expect(page.locator("[data-ap-said]")).to_have_text("Draft saved.")
     answers = _row(app_id).answers or {}
     assert email in [v for vs in answers.values() if isinstance(vs, list) for v in vs]
+    # Reopened, the saved mentor is a pill again; without script it would be
+    # the box's editable text (Codex on #4302).
+    expect(page.locator("[data-ap-tokens] .token")).to_have_count(1)
+    expect(page.locator("[data-ap-tokens] .token-input")).to_have_value("")
