@@ -160,6 +160,10 @@ def _saves(path: str) -> bool:
     Panels and Emails."""
     if path in ("/applydesk/", "/applydesk/operator"):
         return True  # both land on the Lobby
+    # An applicant's exercise and application pages are real (AD4C); the
+    # evaluator's dossier page stays a placeholder until AD5.
+    if re.fullmatch(r"/applydesk/me/exercises/[a-z0-9]{10}(/applications/[a-z0-9]{10})?", path):
+        return True
     tail = path.removeprefix("/applydesk/operator/exercises")
     return (
         tail == ""
@@ -213,8 +217,13 @@ def test_deployed_only_the_super_admin_reaches_a_placeholder(
     someone = Identity(principal_id="1", email="someone@example.edu", name="Someone")
     monkeypatch.setattr(gate, "current_identity", lambda request: someone)
     for path in PAGES:
+        # Segment AD4C: the applicant's pages answer anyone signed in, each
+        # only whom it concerns; the evaluator's dossier page stays gated.
+        if path.startswith("/applydesk/me") and "/dossiers/" not in path:
+            continue
         assert client.get(path).status_code == 404, path
     assert client.get("/applydesk/health").status_code == 200
+    assert client.get("/applydesk/me").status_code == 200
     monkeypatch.setattr(gate, "current_identity", lambda request: None)
     assert client.get("/applydesk/me").status_code == 404
 
@@ -344,7 +353,8 @@ def _gated_routes(routes: Any, gates: tuple[object, ...] = ()) -> Iterator[tuple
 def test_every_route_but_health_carries_the_gate() -> None:
     """A router that forgot its gate would pass the path checks above; this
     walks every route the factory builds: the operator's carry the
-    operator check (segment AD2A), the rest the placeholders' gate."""
+    operator check (segment AD2A), the applicant's the signed-in check
+    (segment AD4C), the rest the placeholders' gate."""
     routes = list(_gated_routes(create_app().routes))
     assert len(routes) > 1
     missing = [
@@ -358,6 +368,8 @@ def test_every_route_but_health_carries_the_gate() -> None:
             if r.path.startswith("/admin/")
             else gate.landing
             if r.path in ("/", "/operator", "/operator/")
+            else gate.signed_in
+            if r.path.startswith("/me") and "/dossiers/" not in r.path
             else gate.placeholders_only
         )
         not in calls

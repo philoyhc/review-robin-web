@@ -179,6 +179,14 @@ def reaches_placeholders(request: Request) -> bool:
     return identity is not None and identity.is_super_admin
 
 
+def signed_in(request: Request) -> None:
+    """The User Lobby, an exercise's and an application's pages (segment
+    AD4C): anyone signed in, else 404; each page then answers only whom
+    it concerns."""
+    if current_identity(request) is None:
+        raise HTTPException(status_code=404)
+
+
 def placeholders_only(request: Request) -> None:
     """The participant's pages, until a later AD2 segment:
     `reaches_placeholders`, else 404."""

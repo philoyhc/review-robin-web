@@ -1,0 +1,71 @@
+{# Segment AD4C: a draft as a form, drawn from the version it answers.
+   Each input is named by its question's key; *Save draft* keeps the
+   answers as typed, *Submit* checks them against the version's rules on
+   the server, and a refused one is marked under its question. #}
+<form class="card" method="post" action="{{ url('/me/exercises/' ~ exercise.public_id ~ '/applications/' ~ application.public_id) }}" data-ap-form>
+  <input type="hidden" name="revision" value="{{ draft.revision }}">
+  {% for c in draft.cards %}
+    {% set value = answers.get(c.key, "") %}
+    {% if c.kind == "section" %}<h2>{{ c.label }}</h2>{% if c.help %}<p class="muted">{{ c.help }}</p>{% endif %}
+    {% elif c.kind == "pagebreak" %}<hr>
+    {% elif c.type == "text" %}{% if c.label %}<h3>{{ c.label }}</h3>{% endif %}{% if c.help %}<p>{{ c.help }}</p>{% endif %}
+    {% else %}
+    <div class="field" data-ap-q="{{ c.key }}">
+      {% set id = "ap-" ~ c.key %}
+      {% if c.type == "list" %}
+      <fieldset><legend><strong>{{ c.label or "Untitled question" }}</strong>{% if c.required %} <span aria-hidden="true">*</span>{% endif %}</legend>
+        {% if c.help %}<span class="field-help">{{ c.help }}</span>{% endif %}
+        {% set picked = value if value is not string else [value] %}
+        {% for o in c.options.split(",") if o.strip() %}<label><input type="{{ 'radio' if c.exclusive else 'checkbox' }}" name="{{ c.key }}" value="{{ o.strip() }}"{% if o.strip() in picked %} checked{% endif %}> {{ o.strip() }}</label>{% endfor %}
+      </fieldset>
+      {% else %}
+      <label for="{{ id }}">{{ c.label or "Untitled question" }}{% if c.required %} <span aria-hidden="true">*</span>{% endif %}</label>
+      {% if c.help %}<span class="field-help">{{ c.help }}</span>{% endif %}
+      {% if c.type == "string" and c.max.isdigit() and c.max | int > 200 %}<textarea id="{{ id }}" name="{{ c.key }}" rows="5" maxlength="{{ c.max }}">{{ value }}</textarea>
+      {% elif c.type == "string" %}<input id="{{ id }}" name="{{ c.key }}" value="{{ value }}"{% if c.max.isdigit() %} maxlength="{{ c.max }}"{% endif %}>
+      {% elif c.type in ("integer", "decimal") %}<input id="{{ id }}" name="{{ c.key }}" type="number" inputmode="{{ 'numeric' if c.type == 'integer' else 'decimal' }}" value="{{ value }}"{% if c.min %} min="{{ c.min }}"{% endif %}{% if c.max %} max="{{ c.max }}"{% endif %} step="{{ c.step or ('1' if c.type == 'integer' else 'any') }}">
+      {% elif c.type == "people" %}
+        {% set members = pool_members(c.pool) %}
+        <span class="field-help">Addresses, separated by commas{% if c.max %}; at most {{ c.max }}{% endif %}.</span>
+        <input id="{{ id }}" name="{{ c.key }}" value="{{ value | join(', ') if value is not string else value }}" list="{{ id }}-list" autocomplete="off" data-ap-people="{{ url('/me/exercises/' ~ exercise.public_id ~ '/people') | e }}" data-ap-pool="{{ c.pool }}">
+        <datalist id="{{ id }}-list">{% for name, email in members or () %}<option value="{{ email }}">{{ name }}</option>{% endfor %}</datalist>
+      {% elif c.type == "photo" %}<p class="muted" id="{{ id }}">Photo upload comes later.</p>
+      {% endif %}
+      {% endif %}
+      {% if problems.get(c.key) %}<span class="field-err" data-ap-problem>{{ problems[c.key] }}</span>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+  <div class="btnrow">
+    <button class="btn btn-secondary" type="submit" name="action" value="save">Save draft</button>
+    <button class="btn btn-primary" type="submit" name="action" value="submit">Submit</button>
+  </div>
+</form>
+<script>
+  /* Select people from the institution: the directory's people as one
+     types after the last comma (segment AD4C). A panel's pool is listed
+     in full already. */
+  document.querySelectorAll("[data-ap-people]").forEach(function (box) {
+    if (box.dataset.apPool !== "institution") return;
+    var list = document.getElementById(box.getAttribute("list"));
+    var asked = 0;
+    box.addEventListener("input", function () {
+      var parts = box.value.split(",");
+      var text = parts[parts.length - 1].trim();
+      if (text.length < 2) return;
+      var mine = ++asked;
+      fetch(box.dataset.apPeople + "?pool=institution&q=" + encodeURIComponent(text))
+        .then(function (r) { return r.ok ? r.json() : { people: [] }; })
+        .then(function (body) {
+          if (mine !== asked) return;
+          var head = parts.slice(0, -1).map(function (p) { return p.trim(); }).filter(Boolean);
+          list.replaceChildren.apply(list, body.people.map(function (p) {
+            var o = document.createElement("option");
+            o.value = head.concat([p[1]]).join(", ");
+            o.textContent = p[0];
+            return o;
+          }));
+        });
+    });
+  });
+</script>

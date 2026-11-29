@@ -19,7 +19,9 @@ AD4D's.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, cast
@@ -28,10 +30,11 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, eligibility, form_store, ids, sample_data, workflow
+from applydesk import audit, db, eligibility, form_store, ids, sample_data, workflow
 from applydesk.models import Application, Exercise, FormVersion, Person
 from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
+from cordware.graph import Finder, GraphError
 
 #: An answer: text, or a list for *Choose any* and *Select people*.
 Value = str | list[str]
@@ -351,3 +354,98 @@ def submit(
     )
     session.flush()
     return {}
+
+
+# --- What the page posts, and whom a pool holds ----------------------------
+
+#: How a *Select people* box separates the addresses typed into it.
+_SEPARATORS = re.compile(r"[\s,;]+")
+
+
+def from_post(asked: tuple[FormCard, ...], got: Callable[[str], list[str]]) -> dict[str, Value]:
+    """The answers a page posted, by key: ``got(key)`` is every value
+    sent under the question's key. *Choose any* sends a value per box,
+    *Select people* one box of addresses."""
+    sent: dict[str, Value] = {}
+    for key, card in _questions(asked).items():
+        values = got(key)
+        if card.type == "people":
+            sent[key] = [a for v in values for a in _SEPARATORS.split(v) if a]
+        elif card.type == "list" and not card.exclusive:
+            sent[key] = values
+        elif values:
+            sent[key] = values[0]
+    return sent
+
+
+def pool_members(exercise_id: str, pool: str) -> tuple[tuple[str, str], ...] | None:
+    """A panel pool's members, (name, address); None for the institution,
+    which only the directory can say."""
+    if pool == "institution":
+        return None
+    panel = next((p for p in sample_data.panels_of(exercise_id) if p.key == pool), None)
+    return tuple((m.name, m.email) for m in panel.members) if panel is not None else ()
+
+
+def known_in(exercise_id: str, finder: Finder | None) -> Known:
+    """Whom a *Select people* answer may name: a panel pool's members, by
+    address in any case; for the institution, an address the directory
+    finds as exactly one account (none without a directory)."""
+
+    def known(pool: str, address: str) -> bool:
+        members = pool_members(exercise_id, pool)
+        if members is not None:
+            return address.casefold() in {email.casefold() for _, email in members}
+        if finder is None:
+            return False
+        try:
+            return len(finder.find_users(address)) == 1
+        except GraphError:
+            return False
+
+    return known
+
+
+# --- What the pages read ---------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Draft:
+    """A draft as its page draws it: the questions it answers, the
+    answers saved, and the revision a save must send back."""
+
+    cards: tuple[FormCard, ...]
+    answers: Mapping[str, Value]
+    revision: int
+
+
+def draft_of(public_id: str) -> Draft | None:
+    """The draft an applicant edits, None unless the application is one."""
+    session = db.new_session()
+    try:
+        found = session.scalar(select(Application).where(Application.public_id == public_id))
+        if found is None or found.state != "draft":
+            return None
+        return Draft(cards(session, found), dict(found.answers or {}), found.revision)
+    finally:
+        session.close()
+
+
+def startable(exercise_id: str, person_id: int | None) -> bool:
+    """Whether *Start an application* is offered: the person may apply,
+    the form is open, and it is published."""
+    if person_id is None:
+        return False
+    session = db.new_session()
+    try:
+        exercise = session.scalar(select(Exercise).where(Exercise.public_id == exercise_id))
+        person = session.get(Person, person_id)
+        if exercise is None or person is None:
+            return False
+        try:
+            _allowed(session, exercise, person)
+        except Refused:
+            return False
+        return form_store.current_version(session, exercise) is not None
+    finally:
+        session.close()
