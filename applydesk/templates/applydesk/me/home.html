@@ -5,7 +5,7 @@
 <section class="card">
   <h2>My applications</h2>
   {% for a in mine %}
-    <p><a href="{{ url('/me/exercises/' ~ a.exercise_id ~ '/applications/' ~ a.public_id) }}">{{ a.title }}</a> {% with value = a.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}</p>
+    <p><a href="{{ url('/me/exercises/' ~ a.exercise_id ~ '/applications/' ~ a.public_id) }}">{{ a.title or "Untitled application" }}</a> {% with value = a.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}</p>
   {% else %}<p class="muted">No applications yet.</p>
   {% endfor %}
 </section>
