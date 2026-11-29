@@ -1,0 +1,133 @@
+# Segment AD2Z — One item per stage
+
+**Opened:** 2026-11-29 · **Theme:** a stage is its item, so Process asks for one name and one set of dates; only gates that run together share a stage · **Related:** `applydesk/guide/ad2_series.md`, `applydesk/spec/applications.md` ("The Process page"), `applydesk/stages.py`, `applydesk/timeline_checks.py`, mock-up in `applydesk/docs/process_stages/`
+
+## Opportunity
+
+- **Two layers to fill in for one thing.** A stage holds items (the Form, Create dossiers, gates, an outcome), and each layer has its own name and dates. Building "Applications, then Review, then Shortlisting" today means a stage card, its name and dates, then an item inside it with its own. Only parallel work needs a stage holding several items, and the author expects that to be rare (2026-11-29).
+- **The outcome is folded into its gate's stage.** Three of the seven sample stages hold a gate and an outcome together (`stages._STAGES`). Yet a gate stores what it collects as it is entered, and an outcome is a separate act: it writes a decision to Dossiers, the timeline and announcements. A process can run with no outcome until the end (author, 2026-11-29).
+- **No exercise is stored yet** (author, 2026-11-29), so the model can change without a data migration's care.
+
+## Decision
+
+- **A stage holds one item, or gates running together** (author, 2026-11-29). Its kind is one of *Form*, *Create dossiers*, *Gate* (one or more gates) or *Outcome*. Only gates may run together, for the MVP.
+- **The word stays *stage*** (author, 2026-11-29): Home, the applicant's timeline, the rulings, the specs and the code use it.
+- **A single-item stage is its item.** Its name and dates are the item's, entered once.
+  - **Form:** the stage's dates are the form's window. `stage.form_opens_at` and `form_closes_at` go.
+  - **Create dossiers:** the stage's dates, as today.
+  - **Gate:** the stage's dates are the gate's review window. A gate's own `review_from` / `review_to` are used only inside a stage of several gates, blank meaning the stage's.
+  - **Outcome:** one date, a **milestone**, not a span (author, 2026-11-29). It is the stage's `ends_at`, and `starts_at` stays NULL. `outcome.due_at` goes.
+- **A stage of several gates** takes a name of its own (*Interviews and references*), and its dates span its gates.
+- **A stage's kind is stored**, as a `stage.kind` column in place of `holds_form` and `holds_candidates`. The checks read it.
+- **Each stage publishes on its own**, as today (author, 2026-11-29).
+- **A new stage opens where the previous one ends** (author, 2026-11-29): its start is filled from the previous stage's end, or from its date for an Outcome.
+- **The Process page as mock-up v1:**
+  - a card per stage, showing its number, its kind as a tag, its name, a line of essentials and its status;
+  - *+Stage* between stages, with a menu of the four kinds, greyed where the rules refuse;
+  - *+Gate alongside* in a gate's button row, before *Replicate*;
+  - in a stage of several gates, one gate open at a time across the stage, the others side by side below it;
+  - an Outline listing the stages, a group's gates indented under it.
+- **The timelines draw an Outcome as a milestone**, a dot on its date, on Home and on the applicant's page.
+
+**Rejected:**
+- **Items with their own dates and dependencies, no stages.** It is the most general option, but it scatters publishing, applicant visibility and the timeline's names across items, for a case the author calls rare.
+- **The outcome as a footer of its gate's stage.** An outcome is its own act and may come later or not at all (author, 2026-11-29).
+- **The word *step*.** It would be a rename with nothing gained once a stage is its item (author, 2026-11-29).
+
+## Semantics
+
+- **Kinds and counts.**
+  - At most one Form stage and one Create dossiers stage per exercise.
+  - The first stage is a Form or Create dossiers, as `timeline_checks` requires today.
+  - Create dossiers never follows the Form.
+  - A Gate stage holds one or more gates. Every other kind holds exactly one item.
+- **Order.**
+  - An Outcome may follow anything, including another Outcome.
+  - A gate may come before the Form, its outcome deciding who may apply (author, 2026-11-13).
+  - The warning "no outcome follows the last gate" stays.
+- **Dates.**
+  - A span's end follows its start, as `StageDates.valid` checks.
+  - An Outcome has one date and no start.
+  - A gate inside a stage of several keeps its window within the stage's dates.
+  - The filled start of a new stage is a proposal; the operator may change it.
+- **A stage of several gates.**
+  - *+Gate alongside* on a gate stage adds a gate to it.
+  - *Split into separate stages* gives each gate a stage of its own, each taking its gate's window.
+  - Removing a group's last gate but one leaves a one-gate stage, which keeps the group's name.
+- **Readers of the form's window** (`stages.form_window`, `submissions.is_open`, AD4C's close time, AD4H's *Current stage*) read the Form stage's dates.
+
+## Judgment calls — decided
+
+- **Drop the columns, not just stop reading them** (2026-11-29): with no stored exercises, a column left unused is a trap for the next reader.
+- **The Outcome's date in `stage.ends_at`** (2026-11-29): one date column per stage, read the same way for "opens where the previous ends".
+
+## Blast radius (measured)
+
+Taken 2026-11-29 at `4e158cd`.
+
+| What | Count | Command |
+|---|---|---|
+| App modules reading `holds_form` / `holds_candidates` | 5 / 6 | `grep -rln "holds_form" applydesk --include=*.py \| grep -v tests \| wc -l` (same for `holds_candidates`) |
+| App modules reading the form's own window | 4 (`form_opens_at`/`form_closes_at`), 2 (`form_when`) | `grep -rln "form_opens_at\|form_closes_at" applydesk --include=*.py \| grep -v tests` |
+| App modules walking a stage's `.columns` | 12 | `grep -rln "\.columns" applydesk --include=*.py \| grep -v tests \| wc -l` |
+| Sample stages holding a gate and an outcome | 3 of 7 | `stages._STAGES`, each stage's kinds counted |
+| Process templates | 2 files, 2,491 lines | `wc -l applydesk/templates/applydesk/operator/_process*.html` |
+| Timeline readers | 5 (`me_lobby`, `routes_me`, `routes_operator`, `operator/home.html`, `me/exercise.html`) | `grep -rln "timeline.of\|_timeline.html" applydesk --include=*.py --include=*.html \| grep -v tests` |
+| Test files naming a stage | 44 | `grep -rln "stage" applydesk/tests --include=*.py \| wc -l` |
+| Specs naming a stage | 3 (`applications.md`: 167 lines) | `grep -c "stage" applydesk/spec/applications.md` |
+
+## PR ladder
+
+1. **This plan and mock-up v1** (prose and an image).
+2. **The model.**
+   - `stage.kind` in place of `holds_form` and `holds_candidates`.
+   - `form_opens_at`, `form_closes_at` and `outcome.due_at` dropped, in one Alembic revision that round-trips on Postgres.
+   - `stages.Stage` and `process_store` follow, and `stages.problems` and `timeline_checks` check the new shape.
+   - The samples' mixed stages are split.
+   - Process's save payload takes a stage's kind. The local seed posts the new payload, so it keeps building.
+   - The Process page draws the new model in its current layout, with no new controls.
+3. **The Process page, scaffold:**
+   - the cards, kind tags, essentials line and *+Stage* menu;
+   - a group's one-open-at-a-time layout;
+   - *+Gate alongside*, which is inert until rung 4;
+   - the Outline.
+4. **The Process page, wired:**
+   - *+Stage* by kind, with the new start filled from the previous end;
+   - *+Gate alongside* and *Split into separate stages*;
+   - saving, and the guards the Semantics name.
+5. **The timelines:** an Outcome drawn as a milestone on Home and on the applicant's page. AD4H's *Current stage* reads a milestone as *On <day>*. This is the *last build rung*: `diff-reviewer` reads rungs 2–5 together.
+6. **The local seed's scenarios** rebuilt in the new shape: an open Form, then a gate and an outcome as their own stages.
+7. **Author iteration** after the browser check, if any.
+8. **Close.**
+
+## Definition of done
+
+- A stage holds one item, or one or more gates. `stages.problems` refuses anything else (tests).
+- The Form's window, a gate's window and an Outcome's date are each entered once on Process (tests, and the browser check).
+- A new stage's start is filled from the previous stage's end (a browser test).
+- Home and the applicant's timeline draw an Outcome as a milestone (tests).
+- `alembic upgrade head` and `downgrade base` pass on Postgres (`ci-postgres`).
+- The local seed builds its scenarios (`test_local_seed.py`).
+- `## Doc impact` section present and current
+- `python3 tools/close_check.py AD2Z` exits 0; any warning adjudicated
+- `spec-writer` run against the doc-impact specs; flags adjudicated
+- `## Status` compacted to intended vs done; answered open questions collapsed
+- `guide/todo_master.md` entries deleted; plan moved to `guide/archive/` + index row
+
+## Open questions
+
+- **Create dossiers' dates.** A span, as today, or one date for when the dossiers are made, like an Outcome? The author decides; the plan keeps the span until then.
+- **Gate kind in the Outline when a stage holds several:** the stage's name over its gates (mock-up v1), settled unless the author's browser check says otherwise.
+
+## Out of scope
+
+- Anything but gates running together: a Form beside a gate, Create dossiers beside the Form (author, 2026-11-29: gates only for the MVP).
+- The Process page at phone width (author, 2026-11-29: not the place for it).
+- Release to audiences and what an outcome writes (AD2H, AD7).
+
+## Doc impact
+
+- `applydesk/spec/applications.md` — "The Process page" for stages of one kind: the cards, *+Stage*, *+Gate alongside*, a group's layout, a new stage's filled start; the timeline's milestone; the Form's window read from its stage.
+- `applydesk/spec/architecture.md` — `stage.kind`; the dropped columns; `stages.problems` and `timeline_checks` on the new shape.
+- `applydesk/guide/ad2_series.md` — the AD2Z row, then its archive pointer (at close).
+- `applydesk/README.md` — rows for this plan while open and for `applydesk/docs/process_stages/`.
