@@ -70,6 +70,9 @@ def test_start_save_and_submit_from_the_page(client: TestClient, open_form: str)
     page = client.get(where.removeprefix(HERE)).text
     keys = _keys(app_id)
     assert f'name="{keys["Project title"]}"' in page and "data-ap-form" in page
+    # An optional choose-one can be cleared; a required one cannot (Codex on #4300).
+    area = re.search(r'data-ap-q="' + keys["Area"] + r'".*?</div>', page, re.S)
+    assert area is not None and "data-ap-none" not in area.group(0)  # Area is required
     # Save draft keeps answers the browser would refuse (Codex on #4300).
     assert 'value="save" formnovalidate' in page
     assert 'name="revision" value="0"' in page

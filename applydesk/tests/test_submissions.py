@@ -285,3 +285,9 @@ def test_a_choose_any_list_keeps_options_that_differ_in_case() -> None:
     """Codex on #4300: only people are folded by case."""
     card = _card("list", options="US, us", exclusive=False)
     assert submissions._kept((card,), {"q1": ["US", "us", "US"]}) == {"q1": ["US", "us"]}  # pyright: ignore[reportPrivateUsage]  -- the shape a save keeps
+
+
+def test_a_blank_choose_one_is_not_kept() -> None:
+    """The page's "No answer" radio sends an empty value: no answer kept."""
+    card = _card("list", options="A, B")
+    assert submissions._kept((card,), {"q1": ""}) == {}  # pyright: ignore[reportPrivateUsage]  -- the shape a save keeps

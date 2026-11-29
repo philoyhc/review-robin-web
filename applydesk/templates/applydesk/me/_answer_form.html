@@ -17,6 +17,8 @@
         {% if c.help %}<span class="field-help">{{ c.help }}</span>{% endif %}
         {% set picked = value if value is not string else [value] %}
         {% for o in c.options.split(",") if o.strip() %}<label><input type="{{ 'radio' if c.exclusive else 'checkbox' }}" name="{{ c.key }}" value="{{ o.strip() }}"{% if o.strip() in picked %} checked{% endif %}> {{ o.strip() }}</label>{% endfor %}
+        {# An optional choose-one can go back to blank (Codex on #4300). #}
+        {% if c.exclusive and not c.required %}<label><input type="radio" name="{{ c.key }}" value=""{% if not picked or picked == [""] %} checked{% endif %} data-ap-none> <span class="muted">No answer</span></label>{% endif %}
       </fieldset>
       {% else %}
       <label for="{{ id }}">{{ c.label or "Untitled question" }}{% if c.required %} <span aria-hidden="true">*</span>{% endif %}</label>
