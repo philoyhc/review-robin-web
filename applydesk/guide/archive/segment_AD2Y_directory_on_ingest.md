@@ -63,18 +63,27 @@ Taken 2026-11-28 at `3ec4683da`.
 
 ## Status
 
-- Rung 2: `look_up` (asks and counts, no database) and `bind` (stores the found, in the caller's transaction), so a caller refuses an expired sign-in before writing anything. No audit event of its own: `people.from_directory` audits each binding, and the upload's counts go on its own event at rung 3, *Recheck*'s at rung 5.
-- Rung 3: the lookup runs in the route before any write; the upload records `candidate.imported` / `invitee.imported` with its counts and the directory's; the reply's `said` carries the directory line. The seed's Create dossiers CSV now comes out bound (its test updated).
-- Rung 4 split in two at the build (2026-11-28): **4a** the server (`panels/search` for the typeahead, `panels/lookup` for a CSV or a typed address, Save binding the members no bound person holds, an expired sign-in saving nothing); **4b** the page asking them, the sample-institution list gone. A typed entry stays as strict as before, found through the typeahead or refused (the author's ruling 2); an upload's address not found is added unverified (ruling 1). A member is a pill on load when a bound person holds the address (`panels_store.bound_among`).
-- Rung 5: *Recheck the directory* on Create dossiers' add row (Dossiers), Invitees and Panels' roster card; the list's pending people looked up before the transaction, those found bound, `exercise.directory_rechecked` audited with `context.list`. Panels refuses it while anything is unsaved and reloads after it.
-- Cumulative read (base `3ce40e98f`, at rung 5) found 7; the build acted on:
-  - Panels Save refused an account's mail and UPN on two rows: now one member on both rows' panels, as Semantics says;
-  - Recheck counted a pending person found forever when the account's person is on record by its other address: now *held*, not found (`directory_held`, as Review Robin's);
-  - `panels/recheck` lacked the lost-race 409; `panels/lookup` read the database on the event loop;
-  - Recheck audited when nothing was asked.
-  A sign-in with no tenant gets no directory (`_directory_or_none`); the gate already refuses one, so it is defense in depth. Kept as decided: Save asks again for every unbound member (Recheck's cost on each save, bounded by the budget), and the lookup steps stay in the routes, beside their transactions.
-- Spec pass (2026-11-28, `spec-writer`, before the close): `applications.md` and `architecture.md` written for what shipped. Its flags: Create dossiers counts a file's rows per address, not per account, so Semantics' "counted against the per-person cap" holds only by address (the cap there is the row limit, so it does not bite); Invitees' *Recheck* is on the Invitees tab, not Process's card; the `directory.py` row needed no change.
-- Built against the ladder: Create dossiers' and Invitees' Recheck is a `recheck` action on their change route, Panels' its own route; Panels' CSV is looked up at import (`panels/lookup`) and again at Save.
+Closed 2026-11-29 (#4285–#4290); the author's browser check passed.
+
+- **The ladder as built.** Rungs 1–3 and 5 as planned. Rung 4 split at the build: **4a** the server (`panels/search`, `panels/lookup`, Save binding the members no bound person holds), **4b** the page. Create dossiers' and Invitees' *Recheck* is a `recheck` action on their change route; Panels' is its own route. Panels' CSV is looked up at import (`panels/lookup`) and again at Save.
+- **Decisions confirmed at build.**
+  - The service does no auditing of its own. `people.from_directory` audits each binding. The upload's counts go on `candidate.imported` / `invitee.imported`, and *Recheck*'s on `exercise.directory_rechecked` with `context.list`.
+  - A typed Panels entry stays strict: it is found through the typeahead or a lookup, or it is refused (ruling 2). An uploaded address the directory does not find is added unverified (ruling 1).
+  - Panels refuses *Recheck* while anything is unsaved, and reloads after it.
+  - Save asks the directory again for every unbound member. Its cost is bounded by the budget.
+  - The lookups stay in the routes, beside their transactions.
+- **One cumulative read** (base `3ce40e98f`, at rung 5) found 7. Acted on:
+  - An account's mail and UPN on two rows are now one member.
+  - A pending person found on an account another person already holds counts as *held* (`directory_held`), not found.
+  - `panels/recheck` returns 409 when it loses a race.
+  - `panels/lookup` no longer reads the database on the event loop.
+  - *Recheck* writes no audit row when it asked nothing.
+  - A sign-in with no tenant gets no directory, as defense in depth.
+
+  Codex's findings on #4287–#4289 were fixed in their PRs: CSV row counting, the Panels page's concurrency, and held answers subtracted by status.
+- **Spec pass** (`spec-writer`): `applications.md` and `architecture.md` now match what shipped. Two flags, adjudicated without changing the code:
+  - Create dossiers counts a file's rows per address, not per account. The cap there is the row limit, so it does not bite.
+  - Invitees' *Recheck* is on the Invitees tab.
 
 ## PR ladder
 
@@ -100,7 +109,7 @@ Taken 2026-11-28 at `3ec4683da`.
 
 ## Open questions
 
-- **Recheck's place on Dossiers:** in the Create dossiers add row, or in the page's bulk bar. Decided at rung 5's browser check by the author.
+- ~~Recheck's place on Dossiers~~: in the Create dossiers add row, as built (the author's browser check, 2026-11-29).
 
 ## Out of scope
 
