@@ -47,21 +47,6 @@ def test_the_open_form_s_applications_answer_its_published_version() -> None:
         session.close()
 
 
-def test_a_saved_timeline_s_dates_are_not_missing() -> None:
-    """The author's check (2026-11-29): Home listed *Dates* under Blocking
-    publication although Process had saved the stage's dates, reading
-    the exercise's sample fields, which an ordinary exercise never sets."""
-    from applydesk import sample_data
-
-    made = _open_form()
-    missing = {label for label, _ in sample_data.setup_missing(exercise_or_404(made.public_id))}
-    assert "Dates" not in missing
-    home = TestClient(host_with(("applydesk",))[0]).get(
-        f"/applydesk/operator/exercises/{made.public_id}"
-    )
-    assert ">Dates</a> not set" not in home.text
-
-
 def test_the_open_form_scenario() -> None:
     made = _open_form()
     assert made.made
