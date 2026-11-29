@@ -286,3 +286,13 @@ def test_a_released_outcome_carries_its_owed_emails(monkeypatch: pytest.MonkeyPa
     monkeypatch.setitem(workflow._WRITTEN, RA, frozenset())  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
     lock = locks.release_lock(e, o1)
     assert not lock.fixed and lock.owed.startswith("Write its emails on Emails first:")
+
+
+def test_a_published_create_dossiers_stage_is_completed() -> None:
+    """Codex on #4311: Create dossiers is undated setup (segment AD2Z), so
+    once published it is Completed, never left Published for want of an
+    end, and its exercise can complete."""
+    e = _e(RA)
+    setup = stages.Stage(1, "People", None, status="Published", candidates=True)
+    assert locks.stage_status(e, setup) == "Completed"
+    assert locks.stage_status(e, replace(setup, status="Draft")) == "Draft"

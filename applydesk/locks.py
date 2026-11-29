@@ -65,6 +65,10 @@ def stage_status(e: Exercise, st: stages.Stage, now: datetime | None = None) -> 
     now = now or clock.midday(sample_data.timezone(e))
     if st.status != "Published":
         return "Draft"
+    if st.candidates:
+        # Create dossiers is undated setup (segment AD2Z): publishing it
+        # makes its dossiers, and nothing is left to wait on (Codex on #4311).
+        return "Completed"
     if st.when is None or not st.when.valid or now <= st.when.end:
         return "Published"
     return "Overdue" if outstanding(e, st) else "Completed"

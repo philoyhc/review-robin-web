@@ -441,7 +441,8 @@
     var out = items(card, "outcome")[0];
     var end = out ? field(out, "due") : field(card, "to"), od = card.querySelector("[data-pc-overdue]");
     var waiting = od ? od.dataset.waiting : "";
-    var status = !end || NOW <= end ? "Published" : waiting ? "Overdue" : "Completed";
+    // Create dossiers, undated setup, is done once published (AD2Z).
+    var status = items(card, "candidates").length ? "Completed" : !end || NOW <= end ? "Published" : waiting ? "Overdue" : "Completed";
     card.dataset.status = status;
     var chip = card.querySelector("[data-pc-status]");
     chip.textContent = status;
