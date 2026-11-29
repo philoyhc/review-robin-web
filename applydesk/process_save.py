@@ -501,7 +501,6 @@ def _build(
                 form is not None,
                 "Published" if _flag(st.get("published"), f"Stage {n}") else "Draft",
                 _flag(st.get("shown"), f"Stage {n}"),
-                _span(form.get("from"), form.get("to"), "The form") if form else None,
                 key=stage_key,
                 candidates=_flag(st.get("candidates", False), f"Stage {n}"),
                 revert_reason=_text(st.get("revert_reason", ""), f"Stage {n}'s reason", 500),

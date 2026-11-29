@@ -234,13 +234,6 @@ def test_items_fall_inside_their_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     assert locks.publish_problems(e, after) == ("Selection is due outside the dates of Selection.",)
 
 
-def test_the_form_s_dates_sit_inside_its_stage() -> None:
-    e, first = _e(RA), _stage(RA, 1)
-    assert first.when is not None
-    wide = replace(first, form_when=stages.span(first.when.start, stages.day(2026, 10, 3)))
-    assert locks.publish_problems(e, wide) == ("The form runs outside the dates of Applications.",)
-
-
 def test_an_outcome_reads_its_gates_wherever_they_sit(monkeypatch: pytest.MonkeyPatch) -> None:
     """Codex: a gate in an earlier stage, read by an outcome in the next,
     still closes before the outcome is due."""
@@ -293,3 +286,13 @@ def test_a_released_outcome_carries_its_owed_emails(monkeypatch: pytest.MonkeyPa
     monkeypatch.setitem(workflow._WRITTEN, RA, frozenset())  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
     lock = locks.release_lock(e, o1)
     assert not lock.fixed and lock.owed.startswith("Write its emails on Emails first:")
+
+
+def test_a_published_create_dossiers_stage_is_completed() -> None:
+    """Codex on #4311: Create dossiers is undated setup (segment AD2Z), so
+    once published it is Completed, never left Published for want of an
+    end, and its exercise can complete."""
+    e = _e(RA)
+    setup = stages.Stage(1, "People", None, status="Published", candidates=True)
+    assert locks.stage_status(e, setup) == "Completed"
+    assert locks.stage_status(e, replace(setup, status="Draft")) == "Draft"

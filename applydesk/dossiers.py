@@ -80,7 +80,7 @@ def feeds_gates(session: Session, exercise: Exercise) -> bool:
         .order_by(StageRow.position, StageRow.id)
         .limit(1)
     ).first()
-    return first is not None and first.holds_candidates
+    return first is not None and first.kind == "candidates"
 
 
 def published(session: Session, exercise: Exercise) -> bool:

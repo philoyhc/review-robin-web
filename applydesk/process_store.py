@@ -339,14 +339,15 @@ def load(session: Session, public_id: str) -> Stored | None:
             own_fields=True,
         )
 
-    def outcome_of(o: Outcome, number: int) -> stages.Outcome:
+    def outcome_of(o: Outcome, number: int, on: datetime | None) -> stages.Outcome:
         own = value_labels.get(o.id, {})
         return stages.Outcome(
             o.key,
             number,
             o.label,
             tuple(own.values()),
-            _naive(o.due_at),
+            # Its one date is its stage's (segment AD2Z).
+            _naive(on),
             "",
             tuple(
                 (gate_key[w.gate_id] + (f".{w.result_key}" if w.result_key else ""), w.weight)
@@ -366,19 +367,27 @@ def load(session: Session, public_id: str) -> Stored | None:
             columns.append(gate_of(g, gates_n))
         for o in (o for o in outcomes if o.stage_id == st.id):
             outcomes_n += 1
-            columns.append(outcome_of(o, outcomes_n))
+            columns.append(outcome_of(o, outcomes_n, st.ends_at))
+        # Segment AD2Z: an outcome's stage is a milestone on its one date;
+        # Create dossiers' has none.
+        if st.kind == "outcome":
+            ends = _naive(st.ends_at)
+            when = stages.on(ends) if ends else None
+        elif st.kind == "candidates":
+            when = None
+        else:
+            when = _dates(st.starts_at, st.ends_at)
         built.append(
             stages.Stage(
                 st.position,
                 st.name or "",
-                _dates(st.starts_at, st.ends_at),
+                when,
                 tuple(columns),
-                st.holds_form,
+                st.kind == "form",
                 "Published" if st.status == "published" else "Draft",
                 st.shown,
-                _dates(st.form_opens_at, st.form_closes_at) if st.holds_form else None,
                 key=st.key,
-                candidates=st.holds_candidates,
+                candidates=st.kind == "candidates",
             )
         )
     return Stored(tuple(built), exercise.process_revision)
@@ -498,7 +507,7 @@ def _check(built: tuple[stages.Stage, ...], questions: dict[str, sample_data.Lis
     if shape:
         raise Refused(shape[0], key="shape")
     for st in built:
-        spans = [st.when, st.form_when] + [c.when for c in st.columns if isinstance(c, stages.Gate)]
+        spans = [st.when] + [c.when for c in st.columns if isinstance(c, stages.Gate)]
         if any(s is not None and not s.valid for s in spans):
             raise Refused(f"{st.label} has dates ending before they start.", key="dates")
     keys = [c.key for st in built for c in st.columns]
@@ -520,12 +529,14 @@ def _check(built: tuple[stages.Stage, ...], questions: dict[str, sample_data.Lis
 def _changed_locked(row: StageRow, st: stages.Stage) -> bool:
     """Whether what the page locks on a published stage differs in the
     snapshot: its name, its start and whether applicants see it. Its end
-    stays editable, an extension keeping it open (ruling 35)."""
-    starts = _stored(st.when.start) if st.when else None
+    stays editable, an extension keeping it open (ruling 35). An outcome's
+    stage and Create dossiers' store no start (segment AD2Z)."""
+    dated = st.kind not in ("outcome", "candidates")
+    starts = _stored(st.when.start) if st.when and dated else None
     return (
         (row.name or "") != (st.name or "")
         or _naive(row.starts_at) != _naive(starts)
-        or row.shown != st.shown
+        or row.shown != (st.shown and st.kind != "candidates")  # never shown (AD2Z)
     )
 
 
@@ -537,7 +548,7 @@ def _adds_to(
 ) -> bool:
     """Whether the snapshot puts on a published stage a gate, an outcome or
     the form it did not hold: the page disables its adds (ruling 35)."""
-    if st.form and not row.holds_form:
+    if st.form and row.kind != "form":
         return True
     for c in st.columns:
         held = gate_rows.get(c.key) if isinstance(c, stages.Gate) else outcome_rows.get(c.key)
@@ -725,7 +736,7 @@ def save(
     # takes the state its last holder recorded, retired or not, the
     # furthest along if more than one did.
     recorded = [r for r in stage_rows.values() if r.form_state]
-    holder = [r for r in recorded if r.holds_form and r.retired_at is None]
+    holder = [r for r in recorded if r.kind == "form" and r.retired_at is None]
     last = holder or sorted(recorded, key=lambda r: _FORM_ORDER.get(r.form_state or "", 0))[-1:]
     form_was = (
         (last[0].form_state, last[0].form_opened_at, last[0].form_closed_at) if last else None
@@ -756,6 +767,16 @@ def save(
                 )
             if st.status != "Published":
                 reverted.append((before, st.revert_reason))
+        # A single-item stage's dates are its item's (segment AD2Z): an
+        # outcome's one date its end, no start; Create dossiers undated.
+        due = next((c.due_at for c in st.columns if isinstance(c, stages.Outcome)), None)
+        if st.kind == "outcome":
+            starts, ends = None, _stored(due)
+        elif st.kind == "candidates":
+            starts = ends = None
+        else:
+            starts = _stored(st.when.start) if st.when else None
+            ends = _stored(st.when.end) if st.when else None
         srow = _upsert(
             session,
             stage_rows,
@@ -764,14 +785,12 @@ def save(
             exercise_id=exercise.id,
             position=position,
             name=st.name or None,
-            starts_at=_stored(st.when.start) if st.when else None,
-            ends_at=_stored(st.when.end) if st.when else None,
+            starts_at=starts,
+            ends_at=ends,
             status="published" if st.status == "Published" else "draft",
-            shown=st.shown,
-            holds_form=st.form,
-            holds_candidates=st.candidates,
-            form_opens_at=_stored(st.form_when.start) if st.form and st.form_when else None,
-            form_closes_at=_stored(st.form_when.end) if st.form and st.form_when else None,
+            # Create dossiers is never shown to participants (AD2Z).
+            shown=st.shown and st.kind != "candidates",
+            kind=st.kind,
         )
         if st.form and form_was is not None:
             srow.form_state, srow.form_opened_at, srow.form_closed_at = form_was
@@ -805,7 +824,6 @@ def save(
                     exercise_id=exercise.id,
                     stage_id=srow.id,
                     label=c.label,
-                    due_at=_stored(c.due_at),
                     rule=rule_json(c.rule, outcome_keys.get(c.key, {}), outcome_keys),
                 )
                 session.flush()
@@ -1034,7 +1052,7 @@ def form_state(session: Session, public_id: str) -> str | None:
     row = session.scalar(
         select(StageRow).where(
             StageRow.exercise_id == exercise.id,
-            StageRow.holds_form.is_(True),
+            StageRow.kind == "form",
             StageRow.retired_at.is_(None),
         )
     )
@@ -1063,7 +1081,7 @@ def move_form(
     row = session.scalar(
         select(StageRow).where(
             StageRow.exercise_id == exercise.id,
-            StageRow.holds_form.is_(True),
+            StageRow.kind == "form",
             StageRow.retired_at.is_(None),
         )
     )

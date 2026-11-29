@@ -28,12 +28,11 @@ def _exercise(eligibility_: str | None = None, *, create_dossiers: bool = False)
             exercise_id=row.id,
             key="s1",
             position=1,
-            holds_form=not create_dossiers,
-            holds_candidates=create_dossiers,
+            kind="candidates" if create_dossiers else "form",
         )
     )
     if create_dossiers:
-        session.add(StageRow(exercise_id=row.id, key="s2", position=2, holds_form=True))
+        session.add(StageRow(exercise_id=row.id, key="s2", position=2, kind="form"))
     session.commit()
     public_id = row.public_id
     session.close()
@@ -230,7 +229,7 @@ def test_a_retired_create_dossiers_stage_falls_back_to_the_stored_choice() -> No
     session = db.new_session()
     row = session.scalars(select(Exercise).where(Exercise.public_id == ex)).one()
     for stage in session.scalars(select(StageRow).where(StageRow.exercise_id == row.id)):
-        if stage.holds_candidates:
+        if stage.kind == "candidates":
             stage.retired_at = datetime.now(UTC)
     session.commit()
     session.close()

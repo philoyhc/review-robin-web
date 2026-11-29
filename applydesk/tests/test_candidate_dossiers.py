@@ -32,8 +32,9 @@ def _exercise(*, form: bool, published: bool) -> str:
             key="s1",
             position=1,
             status="published" if published else "draft",
-            holds_form=form,
-            holds_candidates=True,
+            # Segment AD2Z: one kind a stage; ``form`` kept the Form
+            # beside it until then, the Form now its own stage after.
+            kind="candidates",
         )
     )
     session.commit()
@@ -188,7 +189,7 @@ def test_a_form_placed_first_later_keeps_the_dossiers_and_mints_no_more() -> Non
     [first] = _live(ex)
     session = db.new_session()
     exercise = session.scalars(select(Exercise).where(Exercise.public_id == ex)).one()
-    session.add(StageRow(exercise_id=exercise.id, key="s0", position=0, holds_form=True))
+    session.add(StageRow(exercise_id=exercise.id, key="s0", position=0, kind="form"))
     session.commit()
     session.close()
     _add(ex, "bob@example.edu")  # not the first item now: Bob gets none

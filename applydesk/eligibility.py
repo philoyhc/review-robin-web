@@ -35,7 +35,7 @@ def from_dossiers(session: Session, exercise: Exercise) -> bool:
         select(Stage.id).where(
             Stage.exercise_id == exercise.id,
             Stage.retired_at.is_(None),
-            Stage.holds_candidates.is_(True),
+            Stage.kind == "candidates",
         )
     )
     return held is not None

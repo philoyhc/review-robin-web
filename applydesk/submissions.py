@@ -70,20 +70,21 @@ def _now() -> datetime:
 
 def _close_time(session: Session, exercise: Exercise) -> datetime | None:
     """When the form closes on the stored timeline, the exercise's wall
-    clock without a zone, as stored stage dates are: the Form's close,
-    else its stage's end. None before Process has saved one."""
+    clock without a zone, as stored stage dates are: its stage's end, the
+    form's window being its stage's (segment AD2Z). None before Process
+    has saved one."""
     if exercise.process_revision < 1:
         return None
     row = session.scalar(
         select(StageRow).where(
             StageRow.exercise_id == exercise.id,
-            StageRow.holds_form.is_(True),
+            StageRow.kind == "form",
             StageRow.retired_at.is_(None),
         )
     )
     if row is None:
         return None
-    at = row.form_closes_at or row.ends_at
+    at = row.ends_at  # the form's window is its stage's (segment AD2Z)
     if at is None:
         return None
     return at.astimezone(UTC).replace(tzinfo=None) if at.tzinfo else at

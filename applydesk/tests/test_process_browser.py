@@ -1850,6 +1850,24 @@ def test_publish_checks_the_dates_as_they_stand(page: Page) -> None:
     )
 
 
+def test_an_outcome_s_due_is_its_stage_s_date_as_it_stands(page: Page) -> None:
+    """Codex on #4311: an outcome's stage takes its one date from the
+    outcome's Due (segment AD2Z), so clearing it holds Publish back and
+    filling it releases it, without a save in between."""
+    page.goto(MODEL)
+    selection = _cards(page).nth(4)
+    _revert(selection)
+    _open_all(selection)
+    publish = selection.locator('[data-pc-st="publish"]')
+    assert publish.is_enabled()
+    due = selection.locator('[data-pc="due"]')
+    due.fill("")
+    assert publish.is_disabled()
+    assert "Selection has no date." in selection.locator("[data-pc-problems]").inner_text()
+    due.fill("2026-12-04T17:00")
+    assert publish.is_enabled()
+
+
 def test_publish_marks_the_page_unsaved(page: Page) -> None:
     """Codex: publishing, the first change on the page, shows Unsaved
     changes and asks before leaving."""

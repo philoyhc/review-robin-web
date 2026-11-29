@@ -238,9 +238,12 @@ def _exercise_fk(table: str) -> Mapped[int]:
 class Stage(Base):
     """A stage of an exercise's timeline (segment AD2C, rulings 15 and
     35): its place, name and dates (NULL unset), its status, whether
-    applicants see it, and, on the stage holding the form, the form's own
-    window and state, the one source of either (AD-36, AD-59). ``key`` is
-    stable across saves (``s<n>``). Retired, never deleted (ruling 74)."""
+    applicants see it, and, on the stage holding the form, the form's
+    state (AD-59). ``kind`` is what it holds (segment AD2Z): "form",
+    "candidates", "outcome" or "gates", "" while empty. A single-item
+    stage's dates are its item's: the form's window, an outcome's one date
+    (``ends_at``, no start), none for Create dossiers. ``key`` is stable
+    across saves (``s<n>``). Retired, never deleted (ruling 74)."""
 
     __tablename__ = "stage"
     __table_args__ = (UniqueConstraint("exercise_id", "key", name="uq_stage_key"),)
@@ -254,11 +257,7 @@ class Stage(Base):
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft")
     shown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    holds_form: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    # Ruling 77: the exercise's one Create dossiers item sits on a stage.
-    holds_candidates: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    form_opens_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    form_closes_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
     # "draft", "open" or "closed" on the stage holding the form (ruling 24).
     form_state: Mapped[str | None] = mapped_column(String(8))
     form_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -369,7 +368,8 @@ class GateSource(Base):
 
 class Outcome(Base):
     """An outcome (rulings 13, 14, 38): its key unique per exercise and never
-    reused, its due time, its rule; *Decided* is derived, never stored."""
+    reused, its rule; *Decided* is derived, never stored. Its one date is
+    its stage's ``ends_at`` (segment AD2Z: an outcome is a stage of its own)."""
 
     __tablename__ = "outcome"
     __table_args__ = (UniqueConstraint("exercise_id", "key", name="uq_outcome_key"),)
@@ -381,7 +381,6 @@ class Outcome(Base):
     )
     key: Mapped[str] = mapped_column(String(16), nullable=False)
     label: Mapped[str] = mapped_column(String(200), nullable=False, default="")
-    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rule: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
