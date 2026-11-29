@@ -127,10 +127,11 @@ def test_the_create_dossiers_scenario() -> None:
     }
     state = panels_store.stored(made.public_id)
     assert state is not None and len(state.panels) == 2
-    # Local Operator holds dossiers here, so /me says so.
+    # Local Operator holds dossiers here, so /me lists the exercise with its
+    # form's pill (segment AD4H).
     lobby = TestClient(host_with(("applydesk",))[0]).get("/applydesk/me").text
     shown = lobby[lobby.index(local_seed.CREATE_DOSSIERS) :]
-    assert "Dossier held" in shown[: shown.index("</tr>")]
+    assert "data-me-pill" in shown[: shown.index("</tr>")]
 
 
 def test_a_half_built_scenario_is_refused_not_skipped() -> None:

@@ -2,30 +2,55 @@
 takes part in, each with its current stage and a pill per form they
 answer. The template draws them and decides nothing.
 
-Rung 2 (the scaffold) draws today's admissions and applications in the
-new table: the stage cell carries what the old *Open to me* line said,
-and each application is a pill. Rung 3 builds who has a row, the current
-stage and the pills as `applydesk/guide/segment_AD4H_user_lobby_revamp.md`
-says.
+- **Who has a row**: an exercise that invites the person (the invite list,
+  or a dossier made for them by Create dossiers), or one they hold an
+  application in. An open call is not listed until they start there.
+- **Current stage**: the stage whose window holds today; between two, the
+  last begun; before the first, *Not started*; a Closed exercise, *Closed*.
+  The line under it reads the form's state for the form's stage, and the
+  stage's end otherwise.
+- **Pills**: each application, titled as the published form and numbered
+  when there are several, its state after the label; then *Start* for the
+  next one while the form takes it, the person holds no draft, and their
+  live applications are fewer than *Max dossiers per person*. An invited
+  person with none reads *Not open yet* or *Closed*.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
-from applydesk import sample_data
+from sqlalchemy import select
+
+from applydesk import (
+    candidates,
+    clock,
+    db,
+    form_store,
+    sample_data,
+    stages,
+    submissions,
+    timeline,
+    workflow,
+)
 from applydesk.eligibility import Reason
+from applydesk.models import Exercise as ExerciseRow
 from applydesk.tones import tone
 
-#: Why an exercise admits the person, as the old *Open to me* chips said.
-WHY: dict[str, str] = {"invited": "Invited", "dossier": "Dossier held", "open": "Open call"}
+#: The label a form with no title of its own goes by.
+UNTITLED = "Application form"
+
+#: The tone of the pill for a form the person may start: outlined, an action.
+START = "start"
 
 
 @dataclass(frozen=True)
 class Pill:
-    """One form the person answers: its label, its state, the chip tone
-    for that state, and the app-relative path it links."""
+    """One form the person answers: its label, its state, the tone for
+    that state, and the app-relative path it links."""
 
     label: str
     state: str
@@ -39,50 +64,131 @@ class Row:
     stage: str
     stage_line: str
     pills: tuple[Pill, ...]
-    #: Shown in place of pills when there are none: why the person is listed.
-    note: str = ""
 
 
-def _stage(e: sample_data.Exercise, form_state: Callable[[sample_data.Exercise], str]) -> str:
+@dataclass(frozen=True)
+class _Form:
+    """What the rows read of an exercise's form, in one session."""
+
+    title: str
+    most: int
+    takes_answers: bool
+
+
+def _form(public_id: str) -> _Form:
+    session = db.new_session()
+    try:
+        row = session.scalar(select(ExerciseRow).where(ExerciseRow.public_id == public_id))
+        if row is None:
+            return _Form(UNTITLED, 1, False)
+        version = form_store.current_version(session, row)
+        title = form_store.as_form(version).title.strip() if version is not None else ""
+        return _Form(
+            title or UNTITLED,
+            candidates.per_person(session, public_id),
+            submissions.is_open(session, row),
+        )
+    finally:
+        session.close()
+
+
+def _day(at: date) -> str:
+    return f"{clock.short(at)} {at.year}"
+
+
+def current_stage(
+    e: sample_data.Exercise, takes_answers: bool, today: date | None = None
+) -> tuple[str, str]:
+    """The row's *Current stage* and the line under it."""
     if e.state == "Closed":
-        return "Closed"
-    return "Applications open" if form_state(e) == "Open" else "Applications closed"
+        return "Closed", ""
+    t = timeline.of(e, today, applicant=True)
+    dated = [s for s in t.stages if s.start and s.end]
+    begun = [s for s in dated if s.start and s.start <= t.today]
+    if not begun:
+        first = dated[0].start if dated else None
+        return "Not started", (f"{dated[0].name} opens {_day(first)}" if first else "")
+    now = t.now or begun[-1]
+    is_form = any(st.form and st.label == now.name for st in stages.plan_of(e.public_id).stages)
+    if is_form:
+        closes = stages.closes_text(e.public_id)
+        if takes_answers:
+            return now.name, "open" + (f" · closes {closes}" if closes != "Not set" else "")
+        return now.name, "applications closed"
+    if now.end is None:
+        return now.name, ""
+    return now.name, f"{'ended' if now.end < t.today else 'until'} {_day(now.end)}"
+
+
+def _not_yet(e: sample_data.Exercise) -> bool:
+    """Whether the form has yet to open: never opened on Home, or its
+    opening still ahead on the exercise's wall clock."""
+    if workflow.form_state(e) == "Draft":
+        return True
+    window = stages.form_window(e.public_id)
+    if window is None:
+        return False
+    here = datetime.now(UTC).astimezone(ZoneInfo(sample_data.timezone(e))).replace(tzinfo=None)
+    return here < window.start
+
+
+def pills(
+    e: sample_data.Exercise,
+    apps: list[sample_data.Application],
+    admitted: bool,
+    person_id: int | None,
+    form: _Form,
+) -> tuple[Pill, ...]:
+    """The person's pills on one exercise's row, as the module says."""
+    live = [a for a in apps if a.state != "Withdrawn"]
+    has_draft = any(a.state == "Draft" for a in apps)
+    refusal = submissions.start_refusal(e.public_id, person_id) if admitted else "not_admitted"
+    offer = admitted and refusal == "" and not has_draft and len(live) < form.most
+    count = len(apps) + (1 if offer else 0)
+
+    def label(n: int) -> str:
+        return f"{form.title} {n}" if count > 1 else form.title
+
+    base = f"/me/exercises/{e.public_id}"
+    out = [
+        Pill(label(n), a.state, tone(a.state), f"{base}/applications/{a.public_id}")
+        for n, a in enumerate(apps, start=1)
+    ]
+    if offer:
+        out.append(Pill(label(len(apps) + 1), "Start", START, base))
+    elif admitted and not apps:
+        state = "Not open yet" if refusal == "no_form" or _not_yet(e) else "Closed"
+        out.append(Pill(label(1), state, "mute", base))
+    return tuple(out)
+
+
+def _newest_first(e: sample_data.Exercise) -> tuple[float, str]:
+    at = sample_data.created_at(e)
+    return (at.timestamp() if at else 0.0, e.public_id)
 
 
 def rows(
+    person_id: int | None,
     admitted: Iterable[tuple[sample_data.Exercise, Reason]],
     mine: Iterable[sample_data.Application],
     live: Iterable[sample_data.Exercise],
-    form_state: Callable[[sample_data.Exercise], str],
 ) -> tuple[Row, ...]:
-    """A row per exercise admitted or applied in, admitted first in their
-    order, then the rest as the applications were started; each
-    application a pill, numbered when there are several."""
+    """A row per exercise the person takes part in, newest created first,
+    so an operator's edit never moves a row."""
     by_id = {e.public_id: e for e in live}
     why: dict[str, Reason] = {}
-    order: list[str] = []
     for e, reason in admitted:
         by_id.setdefault(e.public_id, e)
         why[e.public_id] = reason
-        order.append(e.public_id)
     held: dict[str, list[sample_data.Application]] = {}
     for a in mine:
         held.setdefault(a.exercise_id, []).append(a)
-        if a.exercise_id not in order and a.exercise_id in by_id:
-            order.append(a.exercise_id)
+    listed = [e for i, e in by_id.items() if i in held or why.get(i) in ("invited", "dossier")]
+    listed.sort(key=_newest_first, reverse=True)
     out: list[Row] = []
-    for public_id in order:
-        e = by_id[public_id]
-        apps = held.get(public_id, [])
-        pills = tuple(
-            Pill(
-                label="Application form" + (f" {n}" if len(apps) > 1 else ""),
-                state=a.state,
-                tone=tone(a.state),
-                href=f"/me/exercises/{public_id}/applications/{a.public_id}",
-            )
-            for n, a in enumerate(apps, start=1)
-        )
-        note = "" if pills else WHY.get(why.get(public_id, ""), "")
-        out.append(Row(e, _stage(e, form_state), "", pills, note))
+    for e in listed:
+        form = _form(e.public_id)
+        stage, line = current_stage(e, form.takes_answers)
+        apps = held.get(e.public_id, [])
+        out.append(Row(e, stage, line, pills(e, apps, e.public_id in why, person_id, form)))
     return tuple(out)

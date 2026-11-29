@@ -1331,12 +1331,13 @@ def test_an_exercise_whose_applications_came_from_elsewhere(
     assert "From elsewhere" in text
 
 
-def test_applicants_see_whether_applications_are_open(client: TestClient) -> None:
-    text = client.get("/applydesk/me").text
+def test_an_open_call_is_reached_by_its_link_not_the_lobby(client: TestClient) -> None:
+    """Segment AD4H: an open call is not listed on /me until the person
+    starts there; its page answers anyone signed in."""
     e = sample_data.exercise(OPEN)
     assert e is not None
-    row = text[text.index(e.name) :]
-    assert "Applications open" in row[: row.index("</tr>")]
+    assert e.name not in client.get("/applydesk/me").text
+    assert client.get(f"/applydesk/me/exercises/{OPEN}").status_code == 200
 
 
 def test_a_gate_stage_may_come_before_the_application(

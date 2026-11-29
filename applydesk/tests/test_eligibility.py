@@ -157,7 +157,7 @@ def test_the_lobby_reads_the_stored_form_state() -> None:
 
     from applydesk.tests._host import host_with
 
-    ex = _exercise("open")
+    ex = _exercise("invitation")
     session = db.new_session()
     row = session.scalars(select(Exercise).where(Exercise.public_id == ex)).one()
     row.name = "Stored Form"
@@ -168,9 +168,13 @@ def test_the_lobby_reads_the_stored_form_state() -> None:
     session.commit()
     session.close()
     client = TestClient(host_with(("applydesk",))[0])
+    _add(ex, "admin@example.edu", invitees)
+    # Invited, so listed (segment AD4H); its form stored closed, so the
+    # pill says Closed.
     lobby = client.get("/applydesk/me").text
     shown = lobby[lobby.index("Stored Form") :]
-    assert "Applications closed" in shown[: shown.index("</tr>")]
+    shown = shown[: shown.index("</tr>")]
+    assert "· Closed</span>" in shown
     page = client.get(f"/applydesk/me/exercises/{ex}").text
     assert "Start an application" not in page
 
@@ -191,7 +195,8 @@ def test_the_lobby_hides_drafts_archived_and_what_does_not_admit() -> None:
     invited_only = _exercise("invitation")
     _publish(invited_only, "Closed Circle")
     lobby = client.get("/applydesk/me").text
-    assert "Open Bursary" in lobby and "Closed Circle" not in lobby
+    # An open call is reached by its link, not listed (segment AD4H).
+    assert "Open Bursary" not in lobby and "Closed Circle" not in lobby
     assert client.get(f"/applydesk/me/exercises/{open_ex}").status_code == 200
     assert client.get(f"/applydesk/me/exercises/{draft}").status_code == 404
     assert client.get(f"/applydesk/me/exercises/{invited_only}").status_code == 404
@@ -216,7 +221,7 @@ def test_a_dossier_held_shows_its_chip() -> None:
     _add(ex, "admin@example.edu", candidates)
     lobby = client.get("/applydesk/me").text
     shown = lobby[lobby.index("Held For You") :]
-    assert "Dossier held" in shown[: shown.index("</tr>")]
+    assert "data-me-pill" in shown[: shown.index("</tr>")]
 
 
 def test_a_retired_create_dossiers_stage_falls_back_to_the_stored_choice() -> None:
