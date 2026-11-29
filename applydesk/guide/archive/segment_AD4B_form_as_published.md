@@ -53,7 +53,20 @@ Taken 2026-11-29 at `d26e728`.
 | Test files on the form store or its revision | 12 | `grep -rln "form_store\|form_revision" applydesk/tests \| wc -l` |
 | Specs naming the form revision or a version | 2 | `grep -rln "form_revision\|freez\|version" applydesk/spec` |
 
-## PR ladder
+## Status
+
+Closed 2026-11-29 (#4293 plan, #4294, #4295); the author's browser check passed, together with AD4C's.
+
+- **The ladder held.** Rung 2: the version and its service. Rung 3: the process save freezes, and the applicant's page reads the version.
+- **As built:**
+  - The audit event is `exercise.form_frozen` (beside `exercise.form_saved`), not the plan's `form.version_frozen`. It names the row it wrote (`refs.form_version_id`).
+  - A version holds the form's title and description with its cards.
+  - Any Process save that leaves the Form's stage *Published* freezes, so an exercise published before AD4B gets version 1 at its next save. The form is locked from publish on, so the content never differs.
+  - `freeze` raises `Refused` rather than asserting when a saved form cannot be read.
+- **Reads.** One cumulative `diff-reviewer` read at rung 3 (base `7bf4050c0`) found no defects and 5 small points, all acted on: two Semantics tests through the process save, the event's refs, the assert, and the migration's wording. Codex on #4295 found that the sample answers still read the live form. The answer helpers now take the version's cards.
+- **Spec pass:** `applications.md` and `architecture.md` written for what shipped; its flags (the version's title and description, the event name) are recorded above.
+
+
 
 1. **Plan** (this file), its README row, the series' AD4B row, and the series' rulings of 2026-11-29. Prose only.
 2. **The version.**
@@ -80,7 +93,7 @@ Taken 2026-11-29 at `d26e728`.
 
 ## Open questions
 
-- None open.
+- None were open.
 
 ## Out of scope
 

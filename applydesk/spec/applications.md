@@ -48,7 +48,7 @@ mounts it beside every other application. Its records are stamped
 Paths are under `/applydesk`: operators under `/operator/exercises`,
 participants under `/me`. `<id>` is an exercise's public ID, `<app>` an
 application's, `<dossier>` a dossier's and `<gate>` a gate's key (`g1`…).
-Every page is a `GET`; the operator's are `applydesk/routes_operator.py`, the
+Every page is a `GET` (the `/me` posts are named above); the operator's are `applydesk/routes_operator.py`, the
 participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 `applydesk/routes_admin.py`. The few `POST`s are named where they belong.
 
@@ -78,7 +78,9 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `/admin/system` | Admin → System Status: a scaffold |
 | `/me` | The User Lobby |
 | `/me/exercises/<id>` | An exercise as an applicant sees it: its timeline and *Apply* |
-| `/me/exercises/<id>/applications/<app>` | The applicant's application |
+| `/me/exercises/<id>/applications` | Post: *Start an application* ("Applying") |
+| `/me/exercises/<id>/applications/<app>` | The applicant's application; its post is *Save draft* and *Submit* |
+| `/me/exercises/<id>/people` | *Select people*'s typeahead: JSON |
 | `/me/exercises/<id>/dossiers/<dossier>` | The dossier an evaluator opens |
 
 Any other page under an exercise is a 404. The `/me/exercises/<id>` pages
@@ -98,7 +100,8 @@ exercise and application pages only to the people named there.
   application page read the Form's questions (text blocks aside), grouped
   by visibility in the Form's order, with the answers Extract writes, *—*
   where there is none (`extract.form_answers`); the title is the page's
-  heading alone.
+  heading alone. The application page's questions are the version the
+  application answers ("The applicant's application").
 - **The chrome** is the shared bar (`cordware/spec/header_chrome.md`): the app
   icon, the workspace's top line over *Apply Desk* (the app's name, as
   Review Robin's bar names Review Robin; author, 2026-11-13), a switcher of the
@@ -106,7 +109,10 @@ exercise and application pages only to the people named there.
   Lobby* (`/me`) then *All applications*, the Light/Dark toggle and the
   account menu, which carries *Admin* for Admins and the platform super-admin
   (`cordware/spec/header_chrome.md` §4) and, under the name, a line reading
-  *super admin* or *admin*. Each lobby's H1 and tab read its name, as Review Robin's
+  *super admin* or *admin*. On a local run with a second fake account, the
+  menu's *Switch to …* lands on `/me` for the second account and on
+  `/operator` coming back (`cordware.identity.fake_switch`'s `lands`, passed
+  by `web.py`), not on the page left. Each lobby's H1 and tab read its name, as Review Robin's
   do (author, 2026-11-13). An exercise's operator pages add Review Robin's chrome
   under a breadcrumb (ruling 14, segment AD1D): *Exercise Home*
   double-height on the left; a Setup row (Process, Invitees while shown (segment AD2N), Form, Panels,
@@ -133,13 +139,14 @@ exercise and application pages only to the people named there.
   | `/operator/…` | The platform super-admin, or someone on the operator list (Admins included) |
   | An exercise's pages, `/operator/exercises/<id>/…` | Whoever holds a current grant on that exercise, the super-admin and Admins included: one they hold none on, they adopt from Exercises Diagnostics |
   | `/admin/…` | Admins and the super-admin; an operator is not enough |
-  | The landing, `/` and `/operator` | Any operator (so a deployed operator lands on the Lobby); anyone else the placeholders' gate |
-  | `/me/…` | The placeholders' gate (`gate.placeholders_only`): anyone on a local run, deployed only the super-admin, until AD4C; then, within it, the person's records ("The User Lobby") |
+  | The landing, `/` and `/operator` | Any operator (so a deployed operator lands on the Lobby); anyone else signed in lands on the User Lobby (`gate.landing`) |
+  | `/me`, `/me/exercises/<id>/…` except dossiers | Anyone signed in (`gate.signed_in`); each page then answers only the person it concerns ("The User Lobby") |
+  | `/me/exercises/<id>/dossiers/<dossier>` | The placeholders' gate (`gate.placeholders_only`): anyone on a local run, deployed only the super-admin, until evaluators are paired with dossiers |
 
-  A link to `/me/…` (the switcher's *User Lobby*, a dossier's *View as
-  evaluators see it*) is offered only where that gate admits the viewer
-  (`gate.reaches_placeholders`, `participant_pages` in the page context), so
-  none leads to a 404.
+  The switcher's *User Lobby* is offered to anyone signed in. A dossier's
+  *View as evaluators see it* is offered only where the placeholders' gate
+  admits the viewer (`gate.reaches_placeholders`, `participant_pages` in the
+  page context), so no link leads to a 404.
 
   Taking someone off the operator list ends their access at once and keeps
   their grants. The super-admin has no implicit reach to exercises: their
@@ -174,7 +181,9 @@ exercise and application pages only to the people named there.
     the ordinary exercises and the samples (columns *Exercise*, *Exercise code*, *Owners*,
     *Opens*, *Applications close*, *Timezone*, *State*), with *Manage*, and
     *Outbox* and *Audit log*, disabled with a title saying each is not built
-    yet. *Owners* is every current Owner on record, comma-separated
+    yet. *Opens* and *Applications close* read the form's window from the
+    timeline (`stages.opens_text`, `closes_text`), *—* where none is set.
+    *Owners* is every current Owner on record, comma-separated
     (`operators.owner_labels`), each named as pages name a person; *—* where
     there is none, as before the local seed has run.
   - ***Manage*** is a plain link to the exercise's Home where the viewer
@@ -330,7 +339,7 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   takes the last pill back. A new box of this kind follows the same.
 - **No citations on a page.** A page's copy carries no ruling, segment, AD
   or gate citation. A control not built yet is disabled and its title says
-  *… is not built yet* (*Applying is not built yet*), never *comes with AD4*.
+  *… is not built yet* (*Withdrawing is not built yet*), never *comes with AD4*.
 - **Buttons** take Review Robin's roles and hovers (`spec/ui_elements.md` §6):
   each of Primary, Secondary, Outline-amber and Destructive has its own hover,
   none while disabled. A page context never reshapes `.btn`. A small button is
@@ -381,7 +390,7 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
     or tag), *Clear*, *New exercise* (Primary; opens the name form, "Ordinary exercises")
     and *Go to Archive* (the Archive, below).
   - **Columns**, in order: *Exercise* (its name, linking Home), *Exercise
-    code* (*Not set* when none; the public ID shows only in the link), *Your
+    code* (the exercise's ID, muted, while none is set; on Admin's table and Details too), *Your
     role*, *Created*, *Timezone*, *Status*, *Tags*, and a tick box. Every
     column but *Tags* and the tick sorts; *Created* carries the descending
     arrow by default.
@@ -549,8 +558,9 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   never a fixed sample. The super-admin sees their own, as anyone does. Three
   cards:
   - *My applications*: the person's own stored applications, each with its
-    state, linking its page, a draft included, in the exercises that show on
-    `/me` (not deleted or archived).
+    state, linking its page (an untitled one reads *Untitled application*), a
+    draft included, in the exercises that show on `/me` (not deleted or
+    archived).
   - *Open to me*: each exercise that shows on `/me` whose Form admits the
     person (`eligibility.may_apply`: *Anyone signed in*, *Invitees* by the
     person row, or, where Create dossiers is on the timeline, a live dossier
@@ -566,23 +576,112 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   yet.*). An exercise shows on `/me` (`participant.on_me`) by its state
   (Published, Completed, Closed) for a sample, and by `locks.exercise_status`
   for one made with *New exercise*; never one with `archived_at` set.
-  The exercise page (`/me/exercises/<id>`) answers only someone its Form
-  admits or who has an application there (`participant.may_see`); anyone else
-  has a 404. The application page answers only its own applicant
+  `/me` is open to anyone signed in (`gate.signed_in`). The exercise page
+  (`/me/exercises/<id>`) answers only someone its Form admits or who has an
+  application there (`participant.may_see`); anyone else has a 404. The application page answers only its own applicant
   (`participant.owns`); anyone else, the super-admin included, has a 404.
 - **The applicant's application**
   (`applydesk/templates/applydesk/me/application.html`): the crumb *User
-  Lobby / exercise / Your application*; the title with its state; *Shown to
-  evaluators* and *Not shown to evaluators*, each a card of the Form's
-  questions with the answers (`extract.form_answers`) as one fact list, *—*
-  where there is none and *None* for a card with no question; *Your
-  results* (`stages.released_results`), a card likewise, once an outcome is
-  released to applicants. Then a draft's *Save draft* and *Submit*
-  (disabled until AD4), or *Applications closed on <date>* once the form
-  has closed; a submitted application's *Withdraw* (Outline-amber, disabled
-  until AD4) until a gate holding its dossier completes, then *You can no
-  longer withdraw: your application has gone to <gate>*
-  (`workflow.withdrawal_closed_by`).
+  Lobby / exercise / Your application*; the page's title and heading, the
+  application's title or *Your application* when it has none, with its state.
+  - **Read**: *Shown to evaluators* and *Not shown to evaluators*, each a
+    card of the questions with the answers as one fact list, *—* where there
+    is none and *None* for a card with no question; *Your results*
+    (`stages.released_results`), a card likewise, once an outcome is released
+    to applicants. The questions are the version the application answers
+    (`applications.answered_form`: its `form_version_id`'s, as published), else
+    the live form's for one that names none (a sample's). The answers are the
+    applicant's stored ones (`applications.stored_answers`, by question key),
+    the sample's derived ones (`sample_data.answers`) only for an application
+    holding none; Extract and Dossiers' form conditions read the same
+    (`extract.form_answers`).
+  - **Edit**: a draft that its applicant may save now (see "Applying") is the
+    form in place of the two cards, in two of the page's three columns
+    (`hm-grid ap-grid`; the third is kept for a card to come).
+  - Below: a draft with the form *Closed* says *Applications closed on <close>*
+    (*Applications closed* with no close set; `stages.closes_text`); a
+    submitted application's *Withdraw* (Outline-amber, disabled until AD4D)
+    until a gate holding its dossier completes, then *You can no longer
+    withdraw: your application has gone to <gate>*
+    (`workflow.withdrawal_closed_by`).
+
+- **Applying** (`applydesk/submissions.py`; the routes are `routes_me.py`'s).
+  - **Start.** The exercise page's *Apply* card offers *Start an application*
+    (Primary; *Continue your draft* while one is open) to someone for whom
+    `submissions.startable` holds: they may apply (`eligibility.may_apply`),
+    the form is open and a version is published. Otherwise the card says why
+    (not admitted, no published form, closed). The post
+    (`/me/exercises/<id>/applications`, same-site) makes a draft on
+    `form_store.current_version` and lands on its page, or returns to the
+    exercise page with the refusal's key (`not_admitted`, `closed`,
+    `no_form`), never text from the query. A person has one open draft per
+    exercise: *Start* returns it, and two clicks at once make one (the person's
+    row is locked `FOR NO KEY UPDATE`).
+  - **The window.** The form takes a save or a submit only while Home's *Open
+    form* has opened it (`workflow.form_state`) and the stored close time, the
+    Form's `form_closes_at` else its stage's end, has not passed, to the
+    minute and in the exercise's timezone ("…, 23:59" holds all of 23:59). An
+    open time does not open the form by itself. Before Process has saved a
+    timeline there is no close time. The applicant's move is refused on the
+    server whatever the page showed, and **who may apply is checked on every
+    move**, not only at start: a removed invitee's draft stays theirs to read
+    and can no longer be saved or submitted.
+  - **Save draft** and **Submit** post to `…/applications/<app>` (same-site)
+    with the page's `revision` and `action` (`save` or `submit`, else 400). The
+    application's row is locked `FOR UPDATE` and `application.revision`
+    guards it: a post from a page older than the stored revision is refused and
+    the page redrawn from what is saved, so a newer save is never overwritten
+    unseen. Every refused move (stale, closed, not admitted, no longer a draft)
+    is a 409 saying why on the page, the typed answers kept except for a stale
+    one; an application not the person's is a 404.
+    - A save keeps each answer as typed, by question key: trimmed, text at
+      most 20,000 characters, at most 200 values for a list or people answer,
+      a blank one not kept, a value for a key the version lacks dropped. It
+      checks no rule, so a partly filled draft always saves (*Save draft*
+      skips the browser's own checks). It raises the revision and says *Draft
+      saved.*
+    - **Version move.** A draft started on version *n* answers *n* until its
+      next save after *n+1* is published; that save moves it to *n+1*, its
+      answers carried by key, and a dropped question's answer is lost.
+    - **Submit** saves, then checks every answer against its version's cards;
+      with none broken the application is *Submitted* (`submitted_at`,
+      `form_revision`) and the page says *Submitted.* A broken one leaves the
+      draft saved, says *Not submitted: see the questions marked below.* and
+      marks each question with its reason. The checks:
+      - required means not blank;
+      - String: its min and max length;
+      - Integer and Decimal: a number (a whole one for Integer) within min and
+        max, on the step counted from min (0 when none);
+      - List: *Choose one* exactly one of the options, *Choose any* each
+        value one of them;
+      - Select people: between min and max distinct people (an address in any
+        case), each in the question's pool: a panel's live members; for
+        *Institution-wide*, an address the directory finds as exactly one
+        account (`submissions.known_in`; none without a directory).
+    - Section, page-break and Title and Description cards are headings and
+      text, never inputs. **Photo** is not built: the question reads *Photo
+      upload comes later* and its *Required* is not enforced.
+    - Not built here: the per-person maximum and the dossier written at
+      submit, and *Withdraw*.
+  - **The form drawn** (`me/_answer_form.html`) on the server from the
+    version's cards, each input named by its key. A long String answer (Max
+    length over 200) is a box that grows with its text, with no resize handle.
+    A *Choose one* has a *Clear* button. *Select people* is the `.tokens` pill
+    box of "One look across pages": typing asks the typeahead, a suggestion
+    or a comma or Enter makes a pill, and an address left typed is kept as one
+    on submit.
+  - **The typeahead** (`GET /me/exercises/<id>/people?pool=<pool>&q=<text>`,
+    `routes_me.people_search`) answers JSON, `{"people": [[name, email], …]}`,
+    at most 20. It is a 404 unless the exercise shows on `/me` to the person
+    and Start is offered to them (`submissions.start_refusal` empty), and
+    unless `pool` is one a *Select people* question of the published form names
+    (`submissions.people_pools`). A panel pool offers the members whose name
+    or address holds the text; the institution offers the directory's people
+    for two characters or more, never Apply Desk's own records, and nobody
+    when the directory fails.
+  - **Audited** (`applydesk/spec/architecture.md` "Audit"): `application.started`,
+    `application.saved` (counts only; no answer is in an event) and
+    `application.submitted`.
 
 ## The Form page
 
@@ -691,6 +790,21 @@ blank exercise shows the form's own card and one empty String card, open.
   but each card's toggle is disabled with the reason in its title, a line says
   so, and the cards still open and shut to be read; the Outline and Preview
   still work.
+- **Published form** (`form_store.freeze`, `current_version`, `as_form`;
+  table `form_version`). A Process save that leaves the stage holding the Form
+  *Published* freezes the form in that transaction, under the exercise's lock.
+  - A **version** is the form's title, description and live cards (every kind,
+    in order, keys included) as the pages read them, numbered 1, 2, … per
+    exercise (`uq_form_version_number`) with the `form_revision` it froze. It
+    is written once and never changed or deleted. Retired cards are not in it.
+  - **Reuse.** A save finding the latest version already froze the current
+    `form_revision` writes none, so reverting a stage to draft and publishing
+    it again unedited keeps the version; an edit between raises the revision
+    and writes the next. An application keeps the version it answers.
+  - **Nothing is frozen** for a form never saved (a sample's form is the
+    sample's) or a published stage holding no Form. A version written is
+    audited `exercise.form_frozen`; a reuse writes no event.
+  - `form_store.current_version` is the latest, what an application starts on.
 - **Conditional questions** (branching) are not built: deferred, see
   `applydesk/guide/todo_master.md`.
 - **Saving Form** (`applydesk/form_store.py`; the post is
@@ -761,7 +875,9 @@ include.
   <the stage's last date>* (*Now* when it has none); between stages the
   line under the timeline says where today falls.
 - **Items**: the form as *Applicants* (items name their audience, never
-  *you*), its close as a *Milestone*, each gate as a
+  *you*), its close as a *Milestone* (*Applications close 30 Sep 2026, 23:59.*,
+  from the form's window, `stages.form_window`: the Form's own close, else
+  its stage's end; no Milestone while none is set), each gate as a
   *Step* by name (*A step.* unnamed), each outcome by name with *released
   <date>* or *expected <the exercise's expected outcome>*. In the stage
   under way, its first outcome due replaces its place in the list as a
@@ -783,7 +899,7 @@ include.
   each stage leads with its status chip (`locks.stage_rows`):
   - a Draft lists *Blocking publication*, each one `locks.publish_problems`
     names, or says *Ready to publish.* The first stage's missing setup is
-    linked to where each is set (Home's details, Process, Form), in place of
+    linked to where each is set (Process, Form), in place of
     the problem that repeats it;
   - an Overdue stage says *Waiting on:* what is outstanding;
   - each row links to Process.
@@ -845,6 +961,8 @@ Unlocked, each is a field with a line saying where it is used.
   the last kept values, saying *Changes discarded.* only when something
   changed. *Unsaved changes* shows, and the browser warns on leaving, from
   any change since load.
+- A blank Exercise code reads as the exercise's ID, said so (*the exercise
+  ID, until one is set*).
 - *Lock* refuses an empty Name (at most 200 characters), an Exercise code of
   more than 40 characters or one a live exercise holds (any case), a Description of more than 2,000 characters, and a Help contact that
   is not an email address. The Timezone is chosen from `sample_data.TIMEZONES`,
@@ -1001,8 +1119,8 @@ but the lobby's *Stage* column reads:
     A person is listed once; *Remove* retires the row and adding them again
     revives it. The list stays when another choice is picked, unused. An
     invitee may submit up to *Max dossiers per person*; their dossiers are made
-    only as they submit. Checking the list when someone applies is not
-    built (AD4). *Invitees* with no one on the list is an Outline warning
+    only as they submit. The list is checked on every start, save and
+    submit ("Applying"). *Invitees* with no one on the list is an Outline warning
     (`timeline_checks.NO_INVITEES`), not an error.
 - **The Invitees tab** (segment AD2N, author 2026-11-27), `…/invitees`: in
   the Setup row after *Process* and before *Form*, shown only while the
@@ -1240,11 +1358,13 @@ but the lobby's *Stage* column reads:
     while `locks.publish_problems` names anything, which the box lists: the
     stage has no start and end, or ends before it starts; an item's dates
     (above); the stage before it is not published (a stage is never published
-    before the one before it); for the first stage, Home's details; a form with
-    no questions; a gate with no evaluators, a source with none to give, a
+    before the one before it); a form with no questions; a gate with no
+    evaluators, a source with none to give, a
     Total outside its sources' bounds; an outcome with no values; any rule that
     reads what no longer holds (`stages.rule_problems`). A stage added on the
-    page waits to be checked until saved (AD2).
+    page waits to be checked until saved (AD2). Neither an Exercise code nor a
+    Description is required. A save that leaves the stage holding the Form
+    *Published* freezes the form ("The Form page", "Published form").
   - **Completed** and **Overdue** are derived, never set: once the stage's end
     has passed it is Completed when every item is complete (the form closed,
     each gate's results in, the outcome released) and Overdue otherwise,
@@ -1391,8 +1511,9 @@ but the lobby's *Stage* column reads:
     its `/me` counterpart answer 404 for it.
   - **Remove** retires the entry and its dossier; adding the person again
     makes a new entry and dossier (ruling 83).
-  - A Form after it invites from these dossiers; nothing checks the dossiers
-    when someone applies yet (AD4).
+  - A Form after it invites from these dossiers: a live entry admits
+    its person, checked on every start, save and submit
+    (`eligibility.may_apply`).
 - **Emails** (ruling 16). Process picks no template. Each email ticked, the
   form's receipt and reminder or an outcome's *Send email* per audience, is a
   template owed on the Emails page, named for its stage (*Review: Outcome ·
@@ -1946,7 +2067,9 @@ from AD2.
     last submitted one (Dossiers', ruling 13); *All applications* every
     submitted one; *Drafts* adds drafts, never a withdrawn application. It
     always names its applicants. A list answer is one cell, items joined by
-    `; ` (Select people: the nominees); a photo its file name. Where the
+    `; ` (Select people: the nominees); a photo its file name. An
+    application holding stored answers (`application.answers`) writes those,
+    by question key. For one that holds none, where the
     sample holds no answer, one is seeded per application and question key (a
     rename keeps it), the same every time.
   - **`gate_<key>.csv`**, by the gate's key and downloaded as

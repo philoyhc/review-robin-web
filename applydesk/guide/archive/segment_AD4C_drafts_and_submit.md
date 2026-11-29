@@ -65,7 +65,41 @@ Taken 2026-11-29 at `63ff3a0`.
 | Non-test uses of the `/me` gate | 5 lines | `grep -rn "placeholders_only" applydesk --include=*.py \| grep -v /tests/ \| wc -l` |
 | Test files naming `/me` | 24 | `grep -rln "/me\b\|/me/" applydesk/tests \| wc -l` |
 
-## PR ladder
+## Status
+
+Closed 2026-11-29 (#4297 plan, #4298, #4299, #4300, then the author's refinements #4301 and #4302). The author's browser check passed, together with AD4B's.
+
+- **The ladder held** (rungs 2–4). The four "Not set" readers rode with rung 3, as planned.
+- **As built:**
+  - The window's close time is read from the stored stage row (`form_closes_at`, else `ends_at`). There is none before Process is first saved. It is checked to the minute, so "…, 23:59" holds all of 23:59. `stages.form_window` drives only the text shown.
+  - A save or a submit reads the application `FOR UPDATE`. A start takes the person's row `FOR NO KEY UPDATE`, so two clicks make one draft.
+  - A stale page is redrawn from what is saved.
+  - *Save draft* is `formnovalidate`.
+  - The typeahead answers only someone who may see the exercise and for whom *Start* is offered. It searches only the pools the published form's questions name, and for the institution only the directory's people.
+  - `/` and `/operator` land anyone signed in on `/me`.
+  - A start reason (`start_refusal`) words the exercise page.
+  - An untitled application reads *Untitled application* in the lobby.
+- **The author's refinements** (browser check, 2026-11-29):
+  - Publishing needs neither an exercise code nor a description. A blank code shows as the exercise ID (Details, Lobby, Archive, Admin).
+  - *Switch to …* lands on `/me` and on `/operator`.
+  - The form takes two columns of three, *Select people* is a pill box, long answers grow, and a choose-one has *Clear*.
+  - The User Lobby's revamp is noted as AD4H.
+- **Reads.** One cumulative `diff-reviewer` read at rung 4 (base `128e7569f`) found 12 points, acted on except two, which are left as noted:
+  - Extract opens one session per application;
+  - `sample_data.answers` imports up into `applications`.
+
+  Codex found 3 points on #4298 (the two races, and Decimal on a huge number) and 6 on #4300:
+  - the landing route;
+  - *Save draft*'s browser checks;
+  - case folding for lists;
+  - clearing a choice;
+  - the typeahead on a reverted exercise;
+  - the empty lobby link.
+
+  All were fixed.
+- **Spec pass:** `applications.md`, `architecture.md` and `permissions.md` written for what shipped. Its flags are adjudicated: the Archive now shows the ID too, and an unused helper was removed in #4302. The others confirm the code.
+
+
 
 1. **Plan** (this file), its README row, and the series' AD4C row. Prose only.
 2. **The store and the service.**
@@ -99,7 +133,7 @@ Taken 2026-11-29 at `63ff3a0`.
 
 ## Open questions
 
-- None open.
+- None were open.
 
 ## Out of scope
 

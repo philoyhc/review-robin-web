@@ -125,8 +125,8 @@ whole or not at all. *To build:* the purge (AD2D, with stored applications:
 
 | Kind | Recognized by | Reaches | Built |
 |---|---|---|---|
-| **Applicant** (*Candidate*, ruling 71) | their application | `/me`: the exercises open to them, their applications, and what is released to applicants | The pages read the signed-in person; the gate opens in AD4C |
-| **Invitee** | being on the invite list of a Form whose *Who may apply* is *Invitees* (`applydesk/invitees.py`; "The Process page" in `applydesk/spec/applications.md`) | as an Applicant, for that exercise | The list is built; `/me` admits them by it (`applydesk/eligibility.py`); checking it when someone applies is AD4C's |
+| **Applicant** (*Candidate*, ruling 71) | their application | `/me`: the exercises open to them, their applications, and what is released to applicants | The pages read the signed-in person; `/me` is open to anyone signed in |
+| **Invitee** | being on the invite list of a Form whose *Who may apply* is *Invitees* (`applydesk/invitees.py`; "The Process page" in `applydesk/spec/applications.md`) | as an Applicant, for that exercise | `/me` admits them by it (`applydesk/eligibility.py`), and it is checked again on every start, save and submit |
 | **Evaluator** | membership of a panel a gate draws on | the dossiers they evaluate, `/me/…/dossiers/<id>` (a dossier's own ID, never its application's; a dossier created by hand has no page there yet, AD2V), showing only what their gate × panel's view shows, during the gate's window (ruling 79); they respond in Review Robin, never in Apply Desk | AD2E, AD4, AD5 |
 
 | **Observer** | named on an exercise as observing it (pre-positioned: the model has a place for them; nothing is built until a later segment) | `/me`: what the exercise grants observers, read-only, as Review Robin's observers read `/me/sessions/<id>/collation` | Later |
@@ -137,10 +137,12 @@ role on the exercise's operator pages. Their grants join ruling 68's
 audiences (*Applicant*, *Assigned evaluators*, *Evaluators*) as *Observers*
 when they are built.
 
-A participant may also be an operator; the two are independent. Until AD4C,
-the participant's pages stay behind the placeholders' gate
-(`gate.placeholders_only`: anyone on a local run, deployed only the
-super-admin). Within it they read the signed-in person's records:
+A participant may also be an operator; the two are independent. `/me` and the
+exercise and application pages under it are open to anyone signed in
+(`gate.signed_in`, else 404); the dossier page alone stays behind the
+placeholders' gate (`gate.placeholders_only`: anyone on a local run, deployed
+only the super-admin) until evaluators are paired with dossiers. Each page
+then answers the signed-in person's own records:
 
 - *My applications* lists only the person's own.
 - The exercise page (`/me/exercises/<id>`) answers someone whose Form admits
@@ -148,6 +150,21 @@ super-admin). Within it they read the signed-in person's records:
   (`participant.may_see`); anyone else has a 404.
 - The application page answers only its own applicant (`participant.owns`):
   anyone else, the super-admin included, has a 404.
+- **Who may start, save or submit.** Only the application's own applicant,
+  and on every move, not only the first: they must still be admitted
+  (`eligibility.may_apply`) and the form must be open (*Open form* given, any
+  stored close time not passed). A removed invitee's draft stays readable and
+  can no longer be saved or submitted. Starting needs the exercise page's own
+  reach (`participant.may_see`). Each is a same-site post, refused on the
+  server whatever the page showed; a refusal is said in words, and a post for
+  someone else's application is a 404. Starting, saving and submitting are
+  audited (§8).
+- ***Select people*'s typeahead** (`/me/exercises/<id>/people`) answers only
+  someone who may see the exercise and for whom *Start an application* is
+  offered, and only for a pool a *Select people* question of the published
+  form names (else 404). A panel pool offers that panel's members; the
+  institution pool offers the directory's people alone, never Apply Desk's own
+  records. It cannot be used to list anyone a question does not name.
 
 ## 5. What each kind of account may do
 
@@ -190,8 +207,9 @@ role, so every change has an Owner on record.
 | An exercise's pages, `/operator/exercises/<id>/…` | its operators and Owners, an Admin or the super-admin among them once adopted | Yes |
 | Owner-only posts (operators, ownership, archive, restore, purge, delete) | its Owners | Operators and ownership, archive, restore and delete: yes. Purge: to build (AD2D) |
 | `/admin/…` | Admins and the super-admin | Yes |
-| `/me/…` | participants, by their records (§4): the exercise page to those admitted or applied, an application to its applicant only | Behind the placeholders' gate |
-| `/` and `/operator` | an operator lands on the Lobby; anyone else on the User Lobby | Yes |
+| `/me`, `/me/exercises/<id>/…` (not dossiers) | anyone signed in; then by their records (§4): the exercise page to those admitted or applied, an application to its applicant only, its posts and the typeahead to someone who may apply now | Yes |
+| `/me/exercises/<id>/dossiers/<dossier>` | the placeholders' gate: anyone on a local run, deployed only the super-admin | Behind the gate until evaluators are paired with dossiers |
+| `/` and `/operator` | an operator lands on the Lobby; anyone else signed in on the User Lobby (`gate.landing`) | Yes |
 
 ## 7. The Operator Lobby and Exercise Home
 
