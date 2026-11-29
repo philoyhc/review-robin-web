@@ -35,11 +35,11 @@
            invite list): a name or address typed, a match picked from the
            suggestions, each one picked a pill with × (author, 2026-11-29). #}
         {% set members = pool_members(c.pool) or () %}
-        {% set names = {} %}{% for name, email in members %}{% if names.update({email: name}) %}{% endif %}{% endfor %}
         {% set picked = value if value is not string else ([value] if value else []) %}
         <div class="tokens" role="group" aria-labelledby="{{ id }}-label" data-ap-tokens data-ap-people="{{ url('/me/exercises/' ~ exercise.public_id ~ '/people') }}" data-ap-pool="{{ c.pool }}" data-ap-key="{{ c.key }}"{% if c.max %} data-ap-max="{{ c.max }}"{% endif %}>
-          {% for email in picked %}<span class="token" title="{{ email }}">{{ names.get(email, email) }}<input type="hidden" name="{{ c.key }}" value="{{ email }}"><button class="token-x" type="button" aria-label="Remove {{ names.get(email, email) }}" data-ap-untoken>×</button></span>{% endfor %}
-          <input class="token-input" id="{{ id }}" type="text" name="{{ c.key }}" list="{{ id }}-list" autocomplete="off" aria-label="Find a person by name or email" placeholder="Name or email">
+          {# The saved addresses as editable text; the script makes them pills
+             (Codex on #4302: without script they stay editable). #}
+          <input class="token-input" id="{{ id }}" type="text" name="{{ c.key }}" value="{{ picked | join(', ') }}" list="{{ id }}-list" autocomplete="off" aria-label="Find a person by name or email" placeholder="Name or email">
         </div>
         <span class="field-help" id="{{ id }}-label">{% if c.max %}At most {{ c.max }}. {% endif %}Pick from the suggestions as you type.</span>
         <datalist id="{{ id }}-list">{% for name, email in members %}<option value="{{ email }}">{{ name }}</option>{% endfor %}</datalist>
@@ -142,6 +142,10 @@
           });
       });
       // An address typed and left in the box is kept as a pill on submit.
+      // The saved addresses, drawn as text, become pills.
+      var saved = input.value;
+      input.value = "";
+      saved.split(",").forEach(add);
       box.closest("form").addEventListener("submit", function () {
         if (input.value.trim()) { input.value.split(",").forEach(add); input.value = ""; }
       });

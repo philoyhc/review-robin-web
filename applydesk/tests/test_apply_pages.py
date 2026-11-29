@@ -76,6 +76,8 @@ def test_start_save_and_submit_from_the_page(client: TestClient, open_form: str)
     # The form keeps two columns of three; a long answer grows; people are pills.
     assert "hm-grid ap-grid" in page and "data-ap-side" in page
     assert "data-ap-grow" in page and "data-ap-tokens" in page
+    # Without script, a saved people answer is the box's editable text (Codex on #4302).
+    assert 'class="token"' not in page
     # Save draft keeps answers the browser would refuse (Codex on #4300).
     assert 'value="save" formnovalidate' in page
     assert 'name="revision" value="0"' in page

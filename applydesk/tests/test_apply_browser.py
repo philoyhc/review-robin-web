@@ -66,3 +66,7 @@ def test_people_pills_clear_and_a_growing_box(page: Page) -> None:
     expect(page.locator("[data-ap-said]")).to_have_text("Draft saved.")
     answers = _row(app_id).answers or {}
     assert email in [v for vs in answers.values() if isinstance(vs, list) for v in vs]
+    # Reopened, the saved mentor is a pill again; without script it would be
+    # the box's editable text (Codex on #4302).
+    expect(page.locator("[data-ap-tokens] .token")).to_have_count(1)
+    expect(page.locator("[data-ap-tokens] .token-input")).to_have_value("")
