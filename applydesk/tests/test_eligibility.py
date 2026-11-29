@@ -135,7 +135,7 @@ def test_open_to_me_lists_only_what_admits_the_viewer() -> None:
     _add(ex, "admin@example.edu", invitees)
     lobby = client.get("/applydesk/me").text
     shown = lobby[lobby.index("Invited Fellowship") :]
-    assert "Invited" in shown[: shown.index("</tr>")]
+    assert "data-me-pill" in shown[: shown.index("</tr>")]
 
 
 def _publish(public_id: str, name: str) -> None:

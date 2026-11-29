@@ -15,7 +15,7 @@
         <td data-label="Exercise"><a class="ml-name" href="{{ url('/me/exercises/' ~ r.exercise.public_id) }}">{{ r.exercise.name }}</a></td>
         <td data-label="Current stage"><span class="ml-stage">{{ r.stage or "—" }}</span>{% if r.stage_line %}<span class="ml-sub">{{ r.stage_line }}</span>{% endif %}</td>
         <td data-label="My participation">
-          {% if r.pills %}<div class="ml-part">{% for p in r.pills %}<a class="mp mp-{{ p.tone }}" href="{{ url(p.href) }}" data-me-pill>{{ p.label }} <span class="mp-st">· {{ p.state }}</span></a>{% endfor %}</div>
+          {% if r.pills %}<div class="ml-part">{% for p in r.pills %}<a class="mp chip-{{ p.tone }}" href="{{ url(p.href) }}" data-me-pill>{{ p.label }} <span class="mp-st">· {{ p.state }}</span></a>{% endfor %}</div>
           {% else %}<span class="muted">—</span>{% endif %}
         </td>
       </tr>

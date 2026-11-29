@@ -129,12 +129,14 @@ def test_someone_no_longer_admitted_keeps_their_applications_only() -> None:
 # --- Current stage ----------------------------------------------------------
 
 
-def _view(name: str, start: date, end: date, state: str) -> timeline.StageView:
-    return timeline.StageView(1, name, start, end, "", state, 0.0, ())
+def _view(
+    name: str, start: date | None, end: date | None, state: str, number: int = 1
+) -> timeline.StageView:
+    return timeline.StageView(number, name, start, end, "", state, 0.0, ())
 
 
 def _timeline(
-    monkeypatch: pytest.MonkeyPatch, today: date, *views: timeline.StageView, form: str = ""
+    monkeypatch: pytest.MonkeyPatch, today: date, *views: timeline.StageView, form: int = 0
 ) -> sample_data.Exercise:
     e = dataclasses.replace(sample_data.EXERCISES[0], state="Published")
     monkeypatch.setattr(
@@ -142,9 +144,7 @@ def _timeline(
         "of",
         lambda _e, _t=None, applicant=False: timeline.Timeline(views, None, None, today),
     )
-    held = tuple(
-        stages.Stage(i, v.name, None, form=v.name == form) for i, v in enumerate(views, start=1)
-    )
+    held = tuple(stages.Stage(v.number, v.name, None, form=v.number == form) for v in views)
     monkeypatch.setattr(stages, "plan_of", lambda _i: stages.Plan(held, ()))
     monkeypatch.setattr(stages, "closes_text", lambda _i: "15 Jan 2027, 23:59")
     return e
@@ -152,8 +152,8 @@ def _timeline(
 
 def test_the_stage_under_way_and_its_line(monkeypatch: pytest.MonkeyPatch) -> None:
     apps = _view("Applications", date(2026, 12, 1), date(2027, 1, 15), "Now")
-    review = _view("Peer review", date(2027, 1, 20), date(2027, 2, 10), "Next")
-    e = _timeline(monkeypatch, date(2026, 12, 5), apps, review, form="Applications")
+    review = _view("Peer review", date(2027, 1, 20), date(2027, 2, 10), "Next", 2)
+    e = _timeline(monkeypatch, date(2026, 12, 5), apps, review, form=1)
     assert me_lobby.current_stage(e, True) == ("Applications", "open · closes 15 Jan 2027, 23:59")
     assert me_lobby.current_stage(e, False) == ("Applications", "applications closed")
 
@@ -162,7 +162,7 @@ def test_between_stages_the_last_begun_and_before_the_first(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     apps = _view("Applications", date(2026, 12, 1), date(2027, 1, 15), "Closed")
-    review = _view("Peer review", date(2027, 1, 20), date(2027, 2, 10), "Next")
+    review = _view("Peer review", date(2027, 1, 20), date(2027, 2, 10), "Next", 2)
     between = _timeline(monkeypatch, date(2027, 1, 17), apps, review)
     assert me_lobby.current_stage(between, False) == ("Applications", "ended 15 Jan 2027")
     before = _timeline(monkeypatch, date(2026, 11, 1), apps, review)
@@ -170,9 +170,48 @@ def test_between_stages_the_last_begun_and_before_the_first(
         "Not started",
         "Applications opens 1 Dec 2026",
     )
-    review_now = _view("Peer review", date(2027, 1, 20), date(2027, 2, 10), "Now")
+    review_now = _view("Peer review", date(2027, 1, 20), date(2027, 2, 10), "Now", 2)
     during = _timeline(monkeypatch, date(2027, 1, 25), apps, review_now)
     assert me_lobby.current_stage(during, False) == ("Peer review", "until 10 Feb 2027")
+
+
+def test_the_form_stage_is_known_by_number_not_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cold read: two stages of one name, only one holding the form."""
+    first = _view("Round", date(2026, 12, 1), date(2027, 1, 15), "Done")
+    second = _view("Round", date(2027, 1, 20), date(2027, 2, 10), "Now", 2)
+    e = _timeline(monkeypatch, date(2027, 1, 25), first, second, form=1)
+    assert me_lobby.current_stage(e, True) == ("Round", "until 10 Feb 2027")
+
+
+def test_with_no_dates_the_form_s_stage_reads_as_the_form_stands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    undated = _view("Applications", None, None, "Next")
+    e = _timeline(monkeypatch, date(2026, 12, 5), undated, form=1)
+    assert me_lobby.current_stage(e, True) == ("Applications", "open · closes 15 Jan 2027, 23:59")
+    plain = _timeline(monkeypatch, date(2026, 12, 5), _view("Review", None, None, "Next"))
+    assert me_lobby.current_stage(plain, True) == ("Not started", "")
+
+
+def test_not_open_yet_is_the_form_never_opened_on_home(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Home's *Open form* is the switch (AD4C), so an open time ahead
+    does not hold a form shut on the lobby either (the cold read)."""
+    from applydesk import workflow
+
+    e = sample_data.EXERCISES[0]
+    monkeypatch.setattr(workflow, "form_state", lambda _e: "Draft")
+    assert me_lobby._not_yet(e)  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    monkeypatch.setattr(workflow, "form_state", lambda _e: "Closed")
+    assert not me_lobby._not_yet(e)  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+
+
+def test_the_form_facts_read_the_published_version() -> None:
+    """The local seed's open Form: its published title, its maximum, and
+    open; an exercise not stored reads the untitled defaults."""
+    made = next(m for m in local_seed.seed_local() if m.name == local_seed.OPEN_FORM)
+    facts = me_lobby._form(made.public_id)  # pyright: ignore[reportPrivateUsage]  -- the facts a row reads
+    assert facts.title not in ("", me_lobby.UNTITLED) and facts.most >= 1 and facts.takes_answers
+    assert me_lobby._form("zz-none") == me_lobby._Form(me_lobby.UNTITLED, 1, False)  # pyright: ignore[reportPrivateUsage]  -- the defaults
 
 
 def test_a_closed_exercise_reads_closed() -> None:

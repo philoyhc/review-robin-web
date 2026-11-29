@@ -999,12 +999,8 @@
     a.mp { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 9999px; border: 1px solid transparent; font-size: 13px; font-weight: 500; white-space: nowrap; text-decoration: none; }
     a.mp:hover, a.mp:focus-visible { text-decoration: underline; }
     a.mp .mp-st { font-weight: 400; }
-    .mp-info { background: var(--chip-info-bg); color: var(--chip-info-fg); }
-    .mp-warn { background: var(--chip-warn-bg); color: var(--chip-warn-fg); }
-    .mp-ok { background: var(--chip-ok-bg); color: var(--chip-ok-fg); }
-    .mp-bad { background: var(--chip-bad-bg); color: var(--chip-bad-fg); }
-    .mp-mute { background: var(--chip-mute-bg); color: var(--chip-mute-fg); }
-    .mp-start { background: var(--surface-card); color: var(--chip-info-fg); border-color: currentColor; }
+    /* Its colors are the chips' (`chip-<tone>`); *Start* is outlined, an action. */
+    a.mp.chip-start { background: var(--surface-card); color: var(--chip-info-fg); border-color: currentColor; }
     @media (max-width: 640px) {
       .ml-table thead { display: none; }
       .ml-table, .ml-table tbody, .ml-table tr, .ml-table td { display: block; width: auto; }

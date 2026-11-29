@@ -20,8 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
-from zoneinfo import ZoneInfo
+from datetime import date
 
 from sqlalchemy import select
 
@@ -103,33 +102,36 @@ def current_stage(
     if e.state == "Closed":
         return "Closed", ""
     t = timeline.of(e, today, applicant=True)
-    dated = [s for s in t.stages if s.start and s.end]
-    begun = [s for s in dated if s.start and s.start <= t.today]
-    if not begun:
-        first = dated[0].start if dated else None
-        return "Not started", (f"{dated[0].name} opens {_day(first)}" if first else "")
-    now = t.now or begun[-1]
-    is_form = any(st.form and st.label == now.name for st in stages.plan_of(e.public_id).stages)
-    if is_form:
+    form = next((st.number for st in stages.plan_of(e.public_id).stages if st.form), None)
+
+    def form_line() -> str:
         closes = stages.closes_text(e.public_id)
         if takes_answers:
-            return now.name, "open" + (f" · closes {closes}" if closes != "Not set" else "")
-        return now.name, "applications closed"
+            return "open" + (f" · closes {closes}" if closes != "Not set" else "")
+        return "applications closed"
+
+    dated = [s for s in t.stages if s.start and s.end]
+    if not dated:
+        # No stage dated yet: the form's stage, if any, as the form stands.
+        held = next((s for s in t.stages if s.number == form), None)
+        return (held.name, form_line()) if held else ("Not started", "")
+    begun = [s for s in dated if s.start and s.start <= t.today]
+    if not begun:
+        first = dated[0]
+        return "Not started", f"{first.name} opens {_day(first.start)}" if first.start else ""
+    now = t.now or begun[-1]
+    if now.number == form:
+        return now.name, form_line()
     if now.end is None:
         return now.name, ""
     return now.name, f"{'ended' if now.end < t.today else 'until'} {_day(now.end)}"
 
 
 def _not_yet(e: sample_data.Exercise) -> bool:
-    """Whether the form has yet to open: never opened on Home, or its
-    opening still ahead on the exercise's wall clock."""
-    if workflow.form_state(e) == "Draft":
-        return True
-    window = stages.form_window(e.public_id)
-    if window is None:
-        return False
-    here = datetime.now(UTC).astimezone(ZoneInfo(sample_data.timezone(e))).replace(tzinfo=None)
-    return here < window.start
+    """Whether the form has yet to open: never opened on Home. Home's *Open
+    form* is the switch, as the server's (`submissions.is_open`); an open
+    time ahead does not hold it shut (AD4C)."""
+    return workflow.form_state(e) == "Draft"
 
 
 def pills(
@@ -158,13 +160,8 @@ def pills(
         out.append(Pill(label(len(apps) + 1), "Start", START, base))
     elif admitted and not apps:
         state = "Not open yet" if refusal == "no_form" or _not_yet(e) else "Closed"
-        out.append(Pill(label(1), state, "mute", base))
+        out.append(Pill(label(1), state, "mute" if state == "Not open yet" else tone(state), base))
     return tuple(out)
-
-
-def _newest_first(e: sample_data.Exercise) -> tuple[float, str]:
-    at = sample_data.created_at(e)
-    return (at.timestamp() if at else 0.0, e.public_id)
 
 
 def rows(
@@ -183,8 +180,9 @@ def rows(
     held: dict[str, list[sample_data.Application]] = {}
     for a in mine:
         held.setdefault(a.exercise_id, []).append(a)
-    listed = [e for i, e in by_id.items() if i in held or why.get(i) in ("invited", "dossier")]
-    listed.sort(key=_newest_first, reverse=True)
+    listed = sample_data.newest_first(
+        e for i, e in by_id.items() if i in held or why.get(i) in ("invited", "dossier")
+    )
     out: list[Row] = []
     for e in listed:
         form = _form(e.public_id)

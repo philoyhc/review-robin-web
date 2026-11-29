@@ -56,6 +56,20 @@ Taken 2026-11-29 at `0055c85`.
 | Tests asserting the old cards' text | 2 (`test_apply_pages.py`, `test_eligibility.py`) | `grep -rn "Untitled application\|Open to me" applydesk/tests --include=*.py` |
 | Specs naming the lobby's cards | 3 (`applications.md`, `architecture.md`, `permissions.md`) | `grep -rln "Open to me\|My applications" applydesk/spec` |
 
+## Status
+
+Open. Rungs 1 (#4304) and 2 (#4305) merged or in review; rung 3 built, the last build rung.
+
+Decisions confirmed at build (2026-11-29):
+- **Not open yet is the form never opened on Home** (`workflow.form_state` Draft), or no published form. An open time still ahead does not hold it shut: Home's *Open form* is the switch, as the server's `submissions.is_open` (AD4C). The Semantics' "or its open time has not come" is superseded (the cold read).
+- **The form stage's line reads `submissions.is_open`**, not `workflow.form_state`: a passed close time reads *applications closed*, as the server refuses it.
+- **An exercise with no dated stage** reads its form's stage with the form's line, else *Not started* with none. The form's stage is known by its number, not its name.
+- **A withdrawn application keeps its pill**, numbered, and frees its place for the offered next form (series ruling, G4).
+- Pills take the chips' colors (`chip-<tone>`); *Start* is outlined. *Closed* takes the form's Closed tone, *Not open yet* the muted one.
+- The lobby's *Current stage* follows the exercise page's timeline, so today is `clock.FROZEN`'s until AD2G; *open*/*closed* and the pills read the wall clock.
+
+Reads: one `diff-reviewer` read of rungs 2–3 (`4f03115..`), 11 findings; fixed the four above, the test that could not fail, and the duplicated sort and colors; copy (*Applications opens 1 Dec 2026*, the close's time) left for the author's browser check; per-row reads noted for later.
+
 ## PR ladder
 
 1. **This plan**, with the mock-ups (prose and images).
