@@ -4,26 +4,41 @@ opens from Review Robin. Placeholders on sample data."""
 
 from __future__ import annotations
 
+import functools
+
 from fastapi import APIRouter, Depends, HTTPException, Request
-from starlette.responses import Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import FormData
+from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from applydesk import (
     applications,
     clock,
+    db,
+    directory,
     extract,
     participant,
     sample_data,
     stages,
+    submissions,
     timeline,
     workflow,
 )
 from applydesk.exercises import ordinaries, stored_all
-from applydesk.gate import placeholders_only
+from applydesk.gate import placeholders_only, same_site, signed_in
 from applydesk.lookups import application_or_404, dossier_or_404, exercise_or_404
-from applydesk.web import USER_LOBBY, render
+from applydesk.models import Application, Person
+from applydesk.models import Exercise as ExerciseRow
+from applydesk.web import USER_LOBBY, render, url_path
+from cordware.graph import Directory, GraphError
 from cordware.identity import current_identity
 
-router = APIRouter(prefix="/me", dependencies=[Depends(placeholders_only)])
+# Open to every signed-in person (segment AD4C): each page answers only
+# whom it concerns (`participant.may_see`, `owns`); the dossier page keeps
+# the placeholder gate until AD5 pairs evaluators with dossiers.
+router = APIRouter(prefix="/me", dependencies=[Depends(signed_in)])
 
 
 def _person(request: Request) -> int | None:
@@ -84,6 +99,9 @@ def exercise(request: Request, exercise_id: str) -> Response:
         ),
         results=stages.released_results,
         form_state=workflow.form_state,
+        # Segment AD4C: offered to someone who may apply while it is open.
+        start_refusal=submissions.start_refusal(found.public_id, _person(request)),
+        said=START_SAID.get(request.query_params.get("said", ""), ""),
     )
 
 
@@ -99,15 +117,40 @@ def application(request: Request, exercise_id: str, application_id: str) -> Resp
     # anyone else, the super-admin included, has a 404, as for none.
     if not participant.owns(_person(request), app.public_id):
         raise HTTPException(status_code=404)
+    return _application_page(request, found, app)
+
+
+def _application_page(
+    request: Request,
+    found: sample_data.Exercise,
+    app: sample_data.Application,
+    *,
+    sent: dict[str, submissions.Value] | None = None,
+    problems: dict[str, str] | None = None,
+    said: str = "",
+    status_code: int = 200,
+) -> Response:
+    """The application: its answers to read, or, for a draft while the
+    form is open, the form to save and submit (segment AD4C); ``sent``
+    and ``problems`` redraw a submit the rules refused."""
     # The questions as published, when the application answers a version
     # (segment AD4B); else the live form's.
     asked = applications.answered_form(app.public_id)
+    said = said or APPLICATION_SAID.get(request.query_params.get("said", ""), "")
+    draft = submissions.draft_of(app.public_id)
+    editable = draft is not None and submissions.startable(found.public_id, _person(request))
     return render(
         request,
         "applydesk/me/application.html",
+        status_code=status_code,
         area=USER_LOBBY,
         exercise=found,
         application=app,
+        draft=draft if editable else None,
+        answers=sent if sent is not None else (draft.answers if draft else {}),
+        problems=problems or {},
+        said=said,
+        pool_members=functools.partial(submissions.pool_members, found.public_id),
         answered=extract.form_answers(found, app, asked.cards if asked else None),
         form_state=workflow.form_state(found),
         withdrawal_closed_by=workflow.withdrawal_closed_by(found.public_id, app.public_id),
@@ -116,7 +159,159 @@ def application(request: Request, exercise_id: str, application_id: str) -> Resp
     )
 
 
-@router.get("/exercises/{exercise_id}/dossiers/{dossier_id}", name="applydesk_me_dossier")
+#: What the application page says after a save or a submit (AD4C).
+APPLICATION_SAID = {"saved": "Draft saved.", "submitted": "Submitted."}
+
+#: What *Start an application* says when it is refused, by `Refused.key`.
+START_SAID = {
+    "not_admitted": "You are not among those who may apply to this exercise.",
+    "closed": "Applications are closed.",
+    "no_form": "This exercise's form is not published yet.",
+}
+
+
+def _row(session: Session, exercise_id: str) -> ExerciseRow:
+    found = session.scalar(select(ExerciseRow).where(ExerciseRow.public_id == exercise_id))
+    if found is None:
+        raise HTTPException(status_code=404)
+    return found
+
+
+def _viewer(session: Session, request: Request) -> Person:
+    person_id = _person(request)
+    person = session.get(Person, person_id) if person_id is not None else None
+    if person is None:
+        raise HTTPException(status_code=404)
+    return person
+
+
+@router.post("/exercises/{exercise_id}/applications", name="applydesk_me_start")
+async def start(request: Request, exercise_id: str) -> Response:
+    """*Start an application* (segment AD4C): a draft on the form as
+    published, or the applicant's open one; its page next."""
+    same_site(request)
+    return await run_in_threadpool(_start, request, exercise_id)
+
+
+def _start(request: Request, exercise_id: str) -> Response:
+    found = exercise_or_404(exercise_id)
+    if not participant.may_see(_person(request), found):
+        raise HTTPException(status_code=404)
+    session = db.new_session()
+    try:
+        try:
+            draft = submissions.start(
+                session, _row(session, exercise_id), _viewer(session, request)
+            )
+        except submissions.Refused as refused:
+            session.rollback()
+            path = f"/me/exercises/{exercise_id}?said={refused.key}"
+            return RedirectResponse(url_path(request, path), status_code=303)
+        session.commit()
+        path = f"/me/exercises/{exercise_id}/applications/{draft.public_id}"
+    finally:
+        session.close()
+    return RedirectResponse(url_path(request, path), status_code=303)
+
+
+@router.post(
+    "/exercises/{exercise_id}/applications/{application_id}", name="applydesk_me_application_save"
+)
+async def save_application(request: Request, exercise_id: str, application_id: str) -> Response:
+    """*Save draft* and *Submit* (segment AD4C): the answers kept, and on
+    *Submit* checked against the version's rules; refused ones redrawn."""
+    same_site(request)
+    form = await request.form()
+    return await run_in_threadpool(_save, request, exercise_id, application_id, form)
+
+
+def _save(request: Request, exercise_id: str, application_id: str, form: FormData) -> Response:
+    found = exercise_or_404(exercise_id)
+    app = application_or_404(found, application_id)
+    if not participant.owns(_person(request), app.public_id):
+        raise HTTPException(status_code=404)
+    action = str(form.get("action", "save"))
+    if action not in ("save", "submit"):
+        raise HTTPException(status_code=400)
+    opened_text = str(form.get("revision", ""))
+    if not opened_text.isdigit():
+        raise HTTPException(status_code=400)
+    session = db.new_session()
+    try:
+        row = session.scalar(select(Application).where(Application.public_id == application_id))
+        if row is None:
+            raise HTTPException(status_code=404)
+        exercise = _row(session, exercise_id)
+        person = _viewer(session, request)
+        sent = submissions.from_post(
+            submissions.cards(session, row),
+            lambda key: [str(v) for v in form.getlist(key)],
+        )
+        try:
+            if action == "submit":
+                known = submissions.known_in(exercise_id, _finder(request))
+                problems = submissions.submit(
+                    session, exercise, row, person, sent, int(opened_text), known
+                )
+            else:
+                submissions.save(session, exercise, row, person, sent, int(opened_text))
+                problems = {}
+        except submissions.Refused as refused:
+            session.rollback()
+            # A stale page is redrawn from what is saved, so the next save
+            # cannot overwrite the newer one unseen (the cold read).
+            kept = None if refused.key == "stale" else sent
+            return _application_page(
+                request, found, app, sent=kept, said=str(refused), status_code=409
+            )
+        session.commit()
+    finally:
+        session.close()
+    if problems:
+        said = "Not submitted: see the questions marked below. Your answers are saved."
+        return _application_page(request, found, app, problems=problems, said=said)
+    said = "submitted" if action == "submit" else "saved"
+    path = f"/me/exercises/{exercise_id}/applications/{application_id}?said={said}"
+    return RedirectResponse(url_path(request, path), status_code=303)
+
+
+def _finder(request: Request) -> Directory | None:
+    """The directory as the applicant sees it, None when there is none to
+    ask (then only a panel's members can be named)."""
+    try:
+        return directory.for_request(request)
+    except GraphError:
+        return None
+
+
+@router.get("/exercises/{exercise_id}/people", name="applydesk_me_people")
+def people_search(request: Request, exercise_id: str, pool: str = "", q: str = "") -> Response:
+    """*Select people*'s typeahead (segment AD4C), for someone who may
+    apply now and a pool the published form's questions name: a panel's
+    members whose name or address holds the text, else the people the
+    directory finds (never Apply Desk's own records), as [name, email]."""
+    found = exercise_or_404(exercise_id)
+    # Only while the person could answer it: the exercise on /me to them
+    # (Codex on #4300: a reverted exercise's panels stayed searchable),
+    # and its form open to them, published.
+    person = _person(request)
+    if not participant.may_see(person, found) or submissions.start_refusal(found.public_id, person):
+        raise HTTPException(status_code=404)
+    session = db.new_session()
+    try:
+        named = submissions.people_pools(session, _row(session, exercise_id))
+    finally:
+        session.close()
+    if pool not in named:
+        raise HTTPException(status_code=404)
+    return JSONResponse({"people": submissions.pool_search(exercise_id, pool, q, _finder(request))})
+
+
+@router.get(
+    "/exercises/{exercise_id}/dossiers/{dossier_id}",
+    name="applydesk_me_dossier",
+    dependencies=[Depends(placeholders_only)],
+)
 def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
     """The dossier (rulings 5, 6, 9, 13 and 25): the *Shown to
     reviewers* section only; in a blind exercise the applicant's name and

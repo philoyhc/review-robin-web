@@ -1,11 +1,12 @@
 {% extends "applydesk/base.html" %}
 {% set crumbed = true %}{# the crumb just under the bar, as an exercise's (cold read) #}
-{% block title %}{{ application.title }}{% endblock %}
+{% block title %}{{ application.title or "Your application" }}{% endblock %}
 {% block content %}
 <nav class="crumbs" aria-label="Breadcrumb"><span class="crumb"><a href="{{ url('/me') }}">User Lobby</a></span><span class="crumb"><a href="{{ url('/me/exercises/' ~ exercise.public_id) }}">{{ exercise.name }}</a></span><span aria-current="page">Your application</span></nav>
-<div class="ptitle"><h1>{{ application.title }}</h1>{% with value = application.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}</div>
+<div class="ptitle"><h1>{{ application.title or "Your application" }}</h1>{% with value = application.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}</div>
 <p class="lede">{{ exercise.name }}</p>
-{% with read_only = true %}{% include "applydesk/_placeholder.html" %}{% endwith %}
+{% if said %}<p class="nx-said" role="status" data-ap-said>{{ said }}</p>{% endif %}
+{% if draft %}{% include "applydesk/me/_answer_form.html" %}{% else %}
 <section class="card">
   <h2>Shown to evaluators</h2>
   <p class="muted">Evaluators read this part.</p>
@@ -15,14 +16,13 @@
   <h2>Not shown to evaluators</h2>
   <p class="muted">Only you and this exercise's operators see this part.</p>
   <dl class="facts">{% for label, value in answered[1] %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{{ value }}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl>
-</section>
+</section>{% endif %}
 {% if results %}<section class="card">
   <h2>Your results</h2>
   <dl class="facts">{% for label, value, when in results %}<dt>{{ label }}</dt><dd><strong>{{ value }}</strong> <span class="muted">· released {{ when }}</span></dd>{% endfor %}</dl>
 </section>{% endif %}
 <div class="btnrow">
   {% if application.state == "Draft" and form_state == "Closed" %}<p class="muted">Applications closed{% if closes != "Not set" %} on {{ closes }}{% endif %}.</p>
-  {% elif application.state == "Draft" %}<button class="btn btn-secondary" type="button" disabled title="Applying is not built yet">Save draft</button><button class="btn btn-primary" type="button" disabled title="Applying is not built yet">Submit</button>
   {# Ruling 49: until a gate holding the dossier completes; Outline-amber,
      with a confirm once AD4 builds it. #}
   {% elif application.state == "Submitted" and withdrawal_closed_by %}<p class="muted">You can no longer withdraw: your application has gone to {{ withdrawal_closed_by }}.</p>

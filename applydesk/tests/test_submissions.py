@@ -208,6 +208,7 @@ def _card(type_: str, **over: Any) -> FormCard:
         (_card("people", min="2"), ["a@x.edu"], "Name at least 2."),
         (_card("people", max="1"), ["a@x.edu", "b@x.edu"], "Name at most 1."),
         (_card("people"), ["a@x.edu", "A@X.edu"], ""),
+        (_card("string", min="²"), "x", ""),  # not an ASCII bound: no bound
     ],
 )
 def test_each_rule(card: FormCard, value: Any, said: str) -> None:
@@ -258,3 +259,35 @@ def test_a_draft_moves_to_a_new_version_on_its_next_save(session: Session, open_
     session.commit()
     assert draft.form_version_id != first
     assert "Project name" in _keys(session, draft)
+
+
+def test_people_are_kept_once_in_any_case() -> None:
+    card = _card("people")
+    kept = submissions.from_post((card,), lambda key: ["a@x.edu, A@X.edu; b@x.edu"])
+    assert submissions._kept((card,), kept) == {"q1": ["a@x.edu", "b@x.edu"]}  # pyright: ignore[reportPrivateUsage]  -- the shape a save keeps
+
+
+def test_the_close_minute_is_open_to_its_end(session: Session, open_form: str) -> None:
+    exercise = _exercise(session, open_form)
+    row = session.scalars(
+        select(StageRow).where(StageRow.exercise_id == exercise.id, StageRow.holds_form)
+    ).one()
+    row.form_closes_at = datetime(2026, 12, 1, 23, 59, tzinfo=UTC)  # wall clock, stored as UTC
+    session.commit()
+    zone = submissions.ZoneInfo("Asia/Singapore")
+    inside = datetime(2026, 12, 1, 23, 59, 30, tzinfo=zone)
+    after = datetime(2026, 12, 2, 0, 0, tzinfo=zone)
+    assert submissions.is_open(session, exercise, inside)
+    assert not submissions.is_open(session, exercise, after)
+
+
+def test_a_choose_any_list_keeps_options_that_differ_in_case() -> None:
+    """Codex on #4300: only people are folded by case."""
+    card = _card("list", options="US, us", exclusive=False)
+    assert submissions._kept((card,), {"q1": ["US", "us", "US"]}) == {"q1": ["US", "us"]}  # pyright: ignore[reportPrivateUsage]  -- the shape a save keeps
+
+
+def test_a_blank_choose_one_is_not_kept() -> None:
+    """The page's "No answer" radio sends an empty value: no answer kept."""
+    card = _card("list", options="A, B")
+    assert submissions._kept((card,), {"q1": ""}) == {}  # pyright: ignore[reportPrivateUsage]  -- the shape a save keeps

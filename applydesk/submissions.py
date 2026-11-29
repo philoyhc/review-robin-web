@@ -19,7 +19,9 @@ AD4D's.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, cast
@@ -28,10 +30,11 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, eligibility, form_store, ids, sample_data, workflow
+from applydesk import audit, db, eligibility, form_store, ids, sample_data, workflow
 from applydesk.models import Application, Exercise, FormVersion, Person
 from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
+from cordware.graph import Directory, Finder, GraphError
 
 #: An answer: text, or a list for *Choose any* and *Select people*.
 Value = str | list[str]
@@ -96,7 +99,8 @@ def is_open(session: Session, exercise: Exercise, now: datetime | None = None) -
     if close is None:
         return True
     zone = ZoneInfo(sample_data.timezone(pages))
-    here = (now or _now()).astimezone(zone).replace(tzinfo=None)
+    # To the minute, as the page says it ("…, 23:59" holds all of 23:59).
+    here = (now or _now()).astimezone(zone).replace(tzinfo=None, second=0, microsecond=0)
     return here <= close
 
 
@@ -193,7 +197,13 @@ def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Val
                 else []
             )
             texts = [v.strip()[:MAX_TEXT] for v in values if isinstance(v, str) and v.strip()]
-            clean = list(dict.fromkeys(texts))
+            # One value each: an address in any case, as the checks count
+            # people (cold read); a list's options exactly, as they are
+            # checked (Codex on #4300: "US" and "us" are two options).
+            if card.type == "people":
+                clean = list({t.casefold(): t for t in reversed(texts)}.values())[::-1]
+            else:
+                clean = list(dict.fromkeys(texts))
             if clean:
                 kept[key] = clean[:MAX_VALUES]
         elif isinstance(got, str) and got.strip():
@@ -288,7 +298,9 @@ def _bound(text: str) -> Decimal | None:
 
 
 def _count(text: str) -> int | None:
-    return int(text) if text.strip().isdigit() else None
+    # ASCII digits only: "²" is a digit to `isdigit` but not to `int`.
+    stripped = text.strip()
+    return int(stripped) if stripped.isascii() and stripped.isdecimal() else None
 
 
 def _problem(card: FormCard, value: Value | None, known: Known) -> str:
@@ -380,3 +392,135 @@ def submit(
     )
     session.flush()
     return {}
+
+
+# --- What the page posts, and whom a pool holds ----------------------------
+
+#: How a *Select people* box separates the addresses typed into it.
+_SEPARATORS = re.compile(r"[\s,;]+")
+
+
+def from_post(asked: tuple[FormCard, ...], got: Callable[[str], list[str]]) -> dict[str, Value]:
+    """The answers a page posted, by key: ``got(key)`` is every value
+    sent under the question's key. *Choose any* sends a value per box,
+    *Select people* one box of addresses."""
+    sent: dict[str, Value] = {}
+    for key, card in _questions(asked).items():
+        values = got(key)
+        if card.type == "people":
+            sent[key] = [a for v in values for a in _SEPARATORS.split(v) if a]
+        elif card.type == "list" and not card.exclusive:
+            sent[key] = values
+        elif values:
+            sent[key] = values[0]
+    return sent
+
+
+def pool_members(exercise_id: str, pool: str) -> tuple[tuple[str, str], ...] | None:
+    """A panel pool's members, (name, address); None for the institution,
+    which only the directory can say."""
+    if pool == "institution":
+        return None
+    panel = next((p for p in sample_data.panels_of(exercise_id) if p.key == pool), None)
+    return tuple((m.name, m.email) for m in panel.members) if panel is not None else ()
+
+
+def known_in(exercise_id: str, finder: Finder | None) -> Known:
+    """Whom a *Select people* answer may name: a panel pool's members, by
+    address in any case; for the institution, an address the directory
+    finds as exactly one account (none without a directory)."""
+
+    def known(pool: str, address: str) -> bool:
+        members = pool_members(exercise_id, pool)
+        if members is not None:
+            return address.casefold() in {email.casefold() for _, email in members}
+        if finder is None:
+            return False
+        try:
+            return len(finder.find_users(address)) == 1
+        except GraphError:
+            return False
+
+    return known
+
+
+# --- What the pages read ---------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Draft:
+    """A draft as its page draws it: the questions it answers, the
+    answers saved, and the revision a save must send back."""
+
+    cards: tuple[FormCard, ...]
+    answers: Mapping[str, Value]
+    revision: int
+
+
+def draft_of(public_id: str) -> Draft | None:
+    """The draft an applicant edits, None unless the application is one."""
+    session = db.new_session()
+    try:
+        found = session.scalar(select(Application).where(Application.public_id == public_id))
+        if found is None or found.state != "draft":
+            return None
+        return Draft(cards(session, found), dict(found.answers or {}), found.revision)
+    finally:
+        session.close()
+
+
+def start_refusal(exercise_id: str, person_id: int | None) -> str:
+    """Why *Start an application* is not offered, as a `Refused` key ("" when
+    it is): not admitted, closed, or no published form (the cold read)."""
+    if person_id is None:
+        return "not_admitted"
+    session = db.new_session()
+    try:
+        exercise = session.scalar(select(Exercise).where(Exercise.public_id == exercise_id))
+        person = session.get(Person, person_id)
+        if exercise is None or person is None:
+            return "not_admitted"
+        try:
+            _allowed(session, exercise, person)
+        except Refused as refused:
+            return refused.key
+        return "" if form_store.current_version(session, exercise) is not None else "no_form"
+    finally:
+        session.close()
+
+
+def startable(exercise_id: str, person_id: int | None) -> bool:
+    """Whether *Start an application* is offered."""
+    return start_refusal(exercise_id, person_id) == ""
+
+
+def people_pools(session: Session, exercise: Exercise) -> frozenset[str]:
+    """The pools the published form's *Select people* questions name: the
+    only ones its typeahead answers for (the cold read)."""
+    version = form_store.current_version(session, exercise)
+    asked = form_store.as_form(version).cards if version is not None else ()
+    return frozenset(c.pool for c in asked if c.kind == "field" and c.type == "people")
+
+
+def pool_search(
+    exercise_id: str, pool: str, query: str, finder: Directory | None
+) -> list[list[str]]:
+    """Whom *Select people*'s typeahead offers for ``query``: a panel's
+    members whose name or address holds it, else the directory's people
+    (two letters at least), as [name, email], at most 20."""
+    text = query.strip()
+    members = pool_members(exercise_id, pool)
+    if members is not None:
+        key = text.casefold()
+        return [
+            [name, email]
+            for name, email in members
+            if key and (key in name.casefold() or key in email.casefold())
+        ][:20]
+    if finder is None or len(text) < 2:
+        return []
+    try:
+        found = finder.search_users(text)
+    except GraphError:
+        return []
+    return [[u.display_name, u.mail or u.user_principal_name] for u in found][:20]

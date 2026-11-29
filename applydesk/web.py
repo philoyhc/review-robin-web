@@ -102,9 +102,9 @@ ADMIN = "Admin"
 
 #: The switcher's places (`cordware/spec/header_chrome.md` §3), named as Review
 #: Robin's are (author, 2026-11-13): the Operator Lobby for an operator
-#: (`gate.is_operator`), the User Lobby for whoever reaches it
-#: (`gate.reaches_placeholders`: deployed, only the super-admin until a
-#: later AD2 segment; the author's ruling at the AD2A close).
+#: (`gate.is_operator`), the User Lobby for anyone signed in (segment AD4C;
+#: deployed, only the super-admin before it, the author's ruling at the
+#: AD2A close).
 PLACES: tuple[Mapping[str, Any], ...] = (
     {"label": OPERATOR_LOBBY, "path": "/operator/exercises", "operators": True},
     {"label": USER_LOBBY, "path": "/me", "operators": False, "participants": True},
@@ -194,9 +194,10 @@ def render(
                 p
                 for p in PLACES
                 if (operator or not p["operators"])
-                and (participant_pages or not p.get("participants"))
+                and (viewer is not None or not p.get("participants"))
             ],
-            # Whether a link to the participant's pages answers the viewer.
+            # Whether a dossier's *View as evaluators see it* answers the
+            # viewer (the evaluator's page keeps the placeholders' gate).
             "participant_pages": participant_pages,
             # The account menu's Admin, for the super-admin, carrying the
             # page to come back to; omitted on the Admin pages (§4).

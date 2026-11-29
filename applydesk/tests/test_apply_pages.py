@@ -1,0 +1,246 @@
+"""The applicant's pages (segment AD4C rung 4): *Start an application*, the
+draft drawn as a form from its version, *Save draft* and *Submit* posted
+from the page, a refused submit redrawn with its problems, and *Select
+people*'s typeahead; as the signed-in person (the local fake account)."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from applydesk import db, local_seed, submissions
+from applydesk.models import Application
+from applydesk.tests._host import host_with
+
+pytestmark = pytest.mark.usefixtures("applydesk_db")
+
+HERE = "http://testserver"
+POST: dict[str, str] = {}  # the host's client posts same-origin
+
+
+@pytest.fixture
+def open_form() -> str:
+    """The local seed's open Form: published, open, anyone signed in;
+    the local operator has not applied."""
+    return next(m for m in local_seed.seed_local() if m.name == local_seed.OPEN_FORM).public_id
+
+
+@pytest.fixture
+def client() -> TestClient:
+    return TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+
+
+def _start(client: TestClient, exercise: str) -> str:
+    page = client.get(f"/applydesk/me/exercises/{exercise}").text
+    assert "data-ap-start" in page and "Start an application" in page
+    made = client.post(f"/applydesk/me/exercises/{exercise}/applications", headers=POST)
+    assert made.status_code == 303
+    return made.headers["location"]
+
+
+def _keys(app_id: str) -> dict[str, str]:
+    session = db.new_session()
+    try:
+        row = session.scalars(select(Application).where(Application.public_id == app_id)).one()
+        return {c.label: c.key for c in submissions.cards(session, row) if c.kind == "field"}
+    finally:
+        session.close()
+
+
+def _row(app_id: str) -> Application:
+    session = db.new_session()
+    try:
+        return session.scalars(select(Application).where(Application.public_id == app_id)).one()
+    finally:
+        session.close()
+
+
+def _mentor(exercise: str, pool: str) -> str:
+    members = submissions.pool_members(exercise, pool)
+    assert members
+    return members[0][1]
+
+
+def test_start_save_and_submit_from_the_page(client: TestClient, open_form: str) -> None:
+    where = _start(client, open_form)
+    app_id = where.rsplit("/", 1)[-1]
+    page = client.get(where.removeprefix(HERE)).text
+    keys = _keys(app_id)
+    assert f'name="{keys["Project title"]}"' in page and "data-ap-form" in page
+    # An optional choose-one can be cleared; a required one cannot (Codex on #4300).
+    area = re.search(r'data-ap-q="' + keys["Area"] + r'".*?</div>', page, re.S)
+    assert area is not None and "data-ap-none" not in area.group(0)  # Area is required
+    # Save draft keeps answers the browser would refuse (Codex on #4300).
+    assert 'value="save" formnovalidate' in page
+    assert 'name="revision" value="0"' in page
+    # The lobby links it by a label though it has no title (Codex on #4300).
+    lobby = client.get("/applydesk/me").text
+    assert f'{app_id}">Untitled application</a>' in lobby
+    # Started again, the same draft: one per applicant.
+    again = client.post(f"/applydesk/me/exercises/{open_form}/applications", headers=POST)
+    assert again.headers["location"] == where
+    saved = client.post(
+        where.removeprefix(HERE),
+        data={"action": "save", "revision": "0", keys["Project title"]: "Herb garden"},
+        headers=POST,
+    )
+    assert saved.status_code == 303 and saved.headers["location"].endswith("said=saved")
+    assert _row(app_id).answers == {keys["Project title"]: "Herb garden"}
+    # A submit with Area missing is redrawn with the problem, kept a draft.
+    refused = client.post(
+        where.removeprefix(HERE),
+        data={"action": "submit", "revision": "1", keys["Project title"]: "Herb garden"},
+        headers=POST,
+    )
+    assert refused.status_code == 200
+    assert re.search(
+        r'data-ap-q="' + keys["Area"] + r'".*?An answer is required', refused.text, re.S
+    )
+    assert _row(app_id).state == "draft"
+    pool = _mentor_pool(app_id)
+    done = client.post(
+        where.removeprefix(HERE),
+        data={
+            "action": "submit",
+            "revision": "2",
+            keys["Project title"]: "Herb garden",
+            keys["Area"]: "Environment",
+            keys["Weeks it will run"]: "6",
+            keys["Mentor"]: _mentor(open_form, pool),
+        },
+        headers=POST,
+    )
+    assert done.status_code == 303 and done.headers["location"].endswith("said=submitted")
+    assert _row(app_id).state == "submitted"
+    read = client.get(done.headers["location"].removeprefix(HERE)).text
+    assert "data-ap-form" not in read and "Herb garden" in read and "Submitted." in read
+
+
+def test_a_stale_page_is_refused(client: TestClient, open_form: str) -> None:
+    where = _start(client, open_form).removeprefix(HERE)
+    client.post(where, data={"action": "save", "revision": "0"}, headers=POST)
+    stale = client.post(where, data={"action": "save", "revision": "0"}, headers=POST)
+    assert stale.status_code == 409 and "Reload to see it" in stale.text
+
+
+def test_a_post_from_elsewhere_is_refused(client: TestClient, open_form: str) -> None:
+    made = client.post(
+        f"/applydesk/me/exercises/{open_form}/applications",
+        headers={"sec-fetch-site": "cross-site"},
+    )
+    assert made.status_code == 403
+
+
+def test_someone_else_s_application_is_404(client: TestClient, open_form: str) -> None:
+    session = db.new_session()
+    try:
+        theirs = session.scalars(select(Application.public_id).limit(1)).first()
+    finally:
+        session.close()
+    assert theirs is not None
+    answer = client.post(
+        f"/applydesk/me/exercises/{open_form}/applications/{theirs}",
+        data={"action": "save", "revision": "0"},
+        headers=POST,
+    )
+    assert answer.status_code == 404
+
+
+def test_the_typeahead_lists_a_panel_and_searches_the_institution(
+    client: TestClient, open_form: str
+) -> None:
+    where = _start(client, open_form)
+    pool = _mentor_pool(where.rsplit("/", 1)[-1])
+    mentor = _mentor(open_form, pool)
+    panel = client.get(
+        f"/applydesk/me/exercises/{open_form}/people",
+        params={"pool": pool, "q": mentor[:4]},
+    ).json()
+    assert any(p[1] == mentor for p in panel["people"])
+    # Only a pool the published form's questions name (the cold read).
+    other = client.get(
+        f"/applydesk/me/exercises/{open_form}/people", params={"pool": "institution", "q": "arun"}
+    )
+    assert other.status_code == 404
+    assert (
+        client.get(
+            f"/applydesk/me/exercises/{open_form}/people", params={"pool": "zz-none", "q": "ar"}
+        ).status_code
+        == 404
+    )
+
+
+def test_the_institution_is_the_directory_s_people_only() -> None:
+    from cordware.graph import FakeDirectory
+
+    found = submissions.pool_search("wa9juxbc2t", "institution", "jane", FakeDirectory())
+    assert found and all(len(p) == 2 for p in found)
+    assert submissions.pool_search("wa9juxbc2t", "institution", "j", FakeDirectory()) == []
+    assert submissions.pool_search("wa9juxbc2t", "institution", "jane", None) == []
+
+
+def test_a_stale_page_is_redrawn_from_what_is_saved(client: TestClient, open_form: str) -> None:
+    where = _start(client, open_form).removeprefix(HERE)
+    keys = _keys(where.rsplit("/", 1)[-1])
+    title = keys["Project title"]
+    client.post(where, data={"action": "save", "revision": "0", title: "Kept"}, headers=POST)
+    stale = client.post(
+        where, data={"action": "save", "revision": "0", title: "Overwritten"}, headers=POST
+    )
+    assert stale.status_code == 409
+    assert 'value="Kept"' in stale.text and "Overwritten" not in stale.text
+    assert 'name="revision" value="1"' in stale.text
+
+
+def test_the_exercise_page_says_why_it_offers_no_start(client: TestClient, open_form: str) -> None:
+    """The cold read: not admitted and not published say different things."""
+    assert submissions.start_refusal(open_form, None) == "not_admitted"
+    session = db.new_session()
+    try:
+        from applydesk.models import Exercise, FormVersion
+
+        row = session.scalars(select(Exercise).where(Exercise.public_id == open_form)).one()
+        # The applications' references first, then the versions (Postgres
+        # holds the foreign key).
+        for app in session.scalars(select(Application).where(Application.exercise_id == row.id)):
+            app.form_version_id = None
+        session.flush()
+        for version in session.scalars(
+            select(FormVersion).where(FormVersion.exercise_id == row.id)
+        ):
+            session.delete(version)  # a test's stand-in for a form never published
+        session.commit()
+    finally:
+        session.close()
+    page = client.get(f"/applydesk/me/exercises/{open_form}").text
+    assert "the form is not published yet" in page and "data-ap-start" not in page
+
+
+def _mentor_pool(app_id: str) -> str:
+    session = db.new_session()
+    try:
+        row = session.scalars(select(Application).where(Application.public_id == app_id)).one()
+        return next(c.pool for c in submissions.cards(session, row) if c.label == "Mentor")
+    finally:
+        session.close()
+
+
+def test_the_typeahead_closes_with_the_form(client: TestClient, open_form: str) -> None:
+    """Codex on #4300: once the form no longer takes answers (here closed
+    on Home), its pools are not searched."""
+    from applydesk import process_store
+
+    pool = _mentor_pool(_start(client, open_form).rsplit("/", 1)[-1])
+    session = db.new_session()
+    try:
+        process_store.move_form(session, open_form, "closed", True, None)
+        session.commit()
+    finally:
+        session.close()
+    closed = client.get(
+        f"/applydesk/me/exercises/{open_form}/people", params={"pool": pool, "q": "a"}
+    )
+    assert closed.status_code == 404
