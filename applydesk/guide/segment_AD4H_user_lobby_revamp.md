@@ -1,42 +1,48 @@
 # Segment AD4H — The User Lobby, revamped
 
-**Opened:** 2026-11-29 · **Theme:** `/me` as one table of the person's exercises, after Review Robin's User Lobby · **Related:** `applydesk/guide/ad4_series.md`, `applydesk/guide/archive/segment_AD4A_user_lobby.md`, `spec/reviewer-surface.md` ("Dashboard (`/me`)"), `applydesk/spec/applications.md` ("The lobbies and the applicant's application")
+**Opened:** 2026-11-29 · **Theme:** `/me` as one table of the exercises a person takes part in: the exercise, its current stage, and their part in it · **Related:** `applydesk/guide/ad4_series.md`, `applydesk/guide/archive/segment_AD4A_user_lobby.md`, `spec/reviewer-surface.md` ("Dashboard (`/me`)"), `applydesk/spec/applications.md` ("The lobbies and the applicant's application"), mock-ups in `applydesk/docs/me_lobby/`
 
 ## Opportunity
 
-- **`/me` is three lists of links**, not a lobby. *My applications*, *Open to me* and *Dossiers I am asked to evaluate* are each a card of `<p>` lines (`applydesk/templates/applydesk/me/home.html`). An exercise the person has applied to shows twice: its application under *My applications* and the exercise under *Open to me*.
-- **What a person needs to know is missing**: when applications open and close, in which zone, and whether the form takes answers now. The exercise page shows these; the lobby shows only *Applications open* or *closed*.
-- **Review Robin's User Lobby already answers this** for a participant (`spec/reviewer-surface.md`, "Dashboard (`/me`)"): one card, one table, a row per session with the roles on it, its dates, its status and the person's progress. The author asked for Apply Desk's to follow it (2026-11-29), and to take it before AD4D (2026-11-29, overriding the series' "AD4H after AD4D").
+- **`/me` is three lists of links**, not a lobby. *My applications*, *Open to me* and *Dossiers I am asked to evaluate* are each a card of `<p>` lines (`applydesk/templates/applydesk/me/home.html`). An exercise the person has applied to shows twice.
+- **An open call shows to everyone.** *Open to me* lists every exercise whose Form admits *Anyone signed in*, so once Apply Desk is deployed every person in the institution would see every open call on `/me`. Review Robin's lobby can list every session a person touches because its participants are named at setup; Apply Desk's open calls name no one.
+- **The author asked for a lobby after Review Robin's** (2026-11-29), taken before AD4D (same day, overriding the series' "AD4H after AD4D").
 
 ## Decision
 
-- **One card, one table, a row per exercise** the person touches: an exercise *Open to me* admits them to, or one they hold an application in (`participant.lobby`, unchanged in what it admits). The two lists merge on the exercise's ID, so each exercise is one row.
-- **Six columns, after Review Robin's:**
-  - **Exercise**: its name, linking the exercise's `/me` page, with the person's roles as pills on the line below (see Semantics).
-  - **Opens** and **Closes**: the form's window (`stages.form_window`), as `pill-count` chips; *Closes* turns red once passed; *—* when unset.
-  - **Timezone**: the exercise's zone (`sample_data.timezone`) as a compact GMT offset, the full name on hover, as Review Robin's.
-  - **Status**: one pill from a fixed vocabulary, *Not open yet* / *Open* / *Closed* / *Results*, from the form's state, its window and released results (see Semantics).
-  - **My application**: each of the person's applications there as its state chip, linking its page; *Not started* otherwise.
-- **The empty state is Review Robin's card**, worded for Apply Desk: signed in as the address, nothing here yet, ask the person running it.
-- **The row shape is computed in a view module**, `applydesk/me_lobby.py`, as `applydesk/lobby.py` is for the Operator Lobby: the template draws rows and decides nothing.
+- **One card, one table, a row per exercise the person takes part in** (author, 2026-11-29). Mock-up v1 in `applydesk/docs/me_lobby/` is the approved shape.
+- **Who has a row** (author, 2026-11-29):
+  - a person invited to apply: on the invite list, or holding a dossier made by Create dossiers;
+  - a person who has started or submitted an application there.
+  An open call is not listed until the person starts an application; they reach it by the link its organizers send. An evaluator's row waits on AD5 (see Out of scope).
+- **Three columns:**
+  - **Exercise**: its name, linking `/me/exercises/<id>`.
+  - **Current stage**: the stage's name, with a muted line under it giving its state and date (*open · closes 15 Jan 2027*). The full timeline stays on the exercise page, since an exercise has several stages, each with its own window (author, 2026-11-29).
+  - **My participation**: a pill per form the person answers, each linking where it acts. The label is the form's own title, numbered when the person has more than one (*Nomination form 1*, *Nomination form 2*). The state follows the label inside the pill, and the pill's tone shows it: *Start*, *Draft*, *Submitted*, *Not open yet*, *Closed*.
+- **The next numbered form is offered** while the form is open, the person has no draft, and their applications are fewer than the Form's *Max dossiers per person* (`candidates.per_person`) (author, 2026-11-29).
+- **The empty state says what lists an exercise** (invited, started, or asked to evaluate) and points an open call's applicant to its organizers' link.
+- **The rows are computed in a view module**, `applydesk/me_lobby.py`, as `applydesk/lobby.py` is for the Operator Lobby; the template draws them and decides nothing.
 
 **Rejected:**
-- **Keeping three cards and adding dates to each.** The duplication stays, and a person with one application still reads three cards to learn one thing.
-- **A table per role** (applicant, evaluator). Review Robin rejected it for the same reason it is rejected here: a row is an exercise, and the roles are pills on it.
+- **Review Robin's columns** (Start, End, Timezone, Session status; mock-ups A–C). One window per session suits Review Robin; an exercise has a window per stage, which only the timeline shows well.
+- **Listing open calls to everyone signed in** (today's *Open to me*): the whole institution would see them.
+- **Role pills under the exercise's name**: *My participation* already says what the person does there.
 
 ## Semantics
 
-- **Roles.** *Applicant* on every row the person may apply to or has applied in. *Invited* where an invitation admits them, and *Dossier held* where a Create dossiers entry does, as today's chips say. *Evaluator* waits on AD5's pairing: no row carries it until then, and the column set does not change when it comes.
-- **Status vocabulary.** *Not open yet*: the form is Draft, or its open time has not come. *Open*: the form takes answers now (`submissions.is_open`). *Closed*: it does not, and nothing is released to the person. *Results*: an outcome is released to applicants and the person has an application there (`stages.released_results`). One rule for every row, as Review Robin's *Session status* is.
-- **Order.** Newest-created first, so a row never moves under an operator's edit (Review Robin's rule). Rows with an open draft are not pinned to the top; that would be a second rule for one table.
-- **Several applications in one exercise** (once AD4D lets a person submit again): one chip each, oldest first, in the one cell.
-- **An exercise that left `/me`** (archived, deleted, or no longer admitting the person with no application there) has no row, as today.
-- **An application with no title** reads *Untitled application* in its chip's link label.
+- **Current stage.** The stage whose window holds now. Between two stages, the last one begun. Before the first, *Not started*, with the first stage's opening under it. Once the exercise is Closed, *Closed*, with no line under it. The line reads the form's state for the form's stage (`workflow.form_state`), and the stage's own end otherwise.
+- **The form pill's target.** A draft or a submitted application links its page. *Start* (and the offered next form) links the exercise page, where *Start an application* posts; the lobby itself posts nothing.
+- **States, in order of a pill's life.** *Not open yet*: the form is Draft or its open time has not come. *Start*: it is open and the person has no application, or may make another. *Draft*, *Submitted*: the application's state. *Closed*: invited, never started, and the form closed.
+- **Numbering.** By the order the applications were started, the offered next one last. One form means no number.
+- **A person no longer admitted** (invitation removed, entry retired) keeps their row while they hold an application there; without one, the row goes.
+- **Order.** Newest-created exercise first, so a row never moves under an operator's edit (Review Robin's rule).
 
 ## Judgment calls — decided
 
 - **The module is `me_lobby.py`**, not an addition to `participant.py`: `participant` decides who sees what, the view decides how a row reads (2026-11-29).
-- **No sorting or filter controls.** Review Robin's User Lobby has none; a person holds a handful of exercises (2026-11-29).
+- **No sorting or filter controls**, as Review Robin's lobby has none (2026-11-29).
+- **On a phone each row stacks**, its cells labelled, rather than scrolling sideways (mock-up v1, phone) (2026-11-29).
+- **The lobby offers the next form before AD4D enforces the maximum** (author, 2026-11-29). AD4D adds the server's check at start and submit; until then the offer reads the same setting.
 
 ## Blast radius (measured)
 
@@ -47,22 +53,22 @@ Taken 2026-11-29 at `0055c85`.
 | Templates drawing `/me` | 1 (`me/home.html`) | `grep -rln "me/home.html" applydesk --include=*.py` |
 | Callers of `participant.lobby` | 2 (`routes_me.py`, `test_eligibility.py`) | `grep -rn "participant.lobby(" applydesk --include=*.py` |
 | Test files requesting `/applydesk/me` | 8 | `grep -rln '"/applydesk/me"' applydesk/tests --include=*.py` |
-| Tests asserting the old card text | 2 (`test_apply_pages.py`, `test_eligibility.py`) | `grep -rn "Untitled application\|Open to me" applydesk/tests --include=*.py` |
+| Tests asserting the old cards' text | 2 (`test_apply_pages.py`, `test_eligibility.py`) | `grep -rn "Untitled application\|Open to me" applydesk/tests --include=*.py` |
 | Specs naming the lobby's cards | 3 (`applications.md`, `architecture.md`, `permissions.md`) | `grep -rln "Open to me\|My applications" applydesk/spec` |
 
 ## PR ladder
 
-1. **This plan** (prose).
-2. **Scaffold.** `me/home.html` becomes the one card and table, with the six headings, the empty state's card and the role pills' CSS; the rows are drawn from today's `lobby` pairs with the new columns' cells as *—*. The old three cards go. Tests move to the table's markers. Must not touch `participant.py`'s admission rules.
-3. **The rows.** `applydesk/me_lobby.py` builds each row: the merge, roles, Opens, Closes, Timezone, Status and the application chips; unit tests per Semantics bullet; the route passes rows. *Last build rung*: `diff-reviewer` reads rungs 2–3 together.
+1. **This plan**, with the mock-ups (prose and images).
+2. **Scaffold.** `me/home.html` becomes the one card and table: three headings, the phone stacking, the pills' CSS and the new empty state. Rows come from today's `lobby` data; *Current stage* is *—*, and each application is a pill. The old cards go, and tests move to the table's markers. Must not touch who has a row.
+3. **The rows.** `applydesk/me_lobby.py` builds each row: who has one (open calls dropped unless started), the current stage and its line, and the pills with their labels, numbers, states, targets and the offered next form. Unit tests for each Semantics bullet; the route passes rows. *Last build rung*: `diff-reviewer` reads rungs 2–3 together.
 4. **Author iteration** after the browser check, if any (layout and copy only).
 5. **Close.**
 
 ## Definition of done
 
-- `/me` is one `.card` with one table, a row per exercise, six columns as Decision says.
-- An exercise the person applied to and may apply to is one row (`applydesk/tests/test_me_lobby.py`).
-- Each Status label and each role pill has a test.
+- `/me` is one `.card` with one table of three columns, a row per exercise as Decision says (`applydesk/tests/test_me_lobby.py`).
+- An open call is not listed for someone who has not started there, and is listed once they have (tests).
+- Each pill state, the numbering and the offered next form have a test.
 - The empty state shows for a person with no row.
 - `## Doc impact` section present and current
 - `python3 tools/close_check.py AD4H` exits 0; any warning adjudicated
@@ -72,19 +78,20 @@ Taken 2026-11-29 at `0055c85`.
 
 ## Open questions
 
-- **The *Status* vocabulary**: *Results* or Review Robin's *Available* for a closed exercise with something to read? The author decides at the scaffold's browser check.
-- **Evaluator rows before AD5**: none (this plan), or a row per exercise where the person sits on a panel, with nothing to open yet? The author decides.
+- Answered (author, 2026-11-29): the stage keeps its line (mock-up E over E′); evaluator rows wait; the next numbered form is offered.
+- **Where does an organizer find the link to send for an open call?** Home or the Emails page could show it. It does not block this segment; the author decides whether it joins this plan.
 
 ## Out of scope
 
-- The evaluator's dossier list itself: AD5 (`applydesk/guide/ad4_series.md`, "Outside the series").
+- **Evaluator rows** (a pill per gate the person's panel serves, e.g. *Peer review*): AD5, with the dossier list they open (author, 2026-11-29).
+- **Enforcing *Max dossiers per person*** on the server at start and submit: AD4D.
 - A notice banner (`?notice=`) as Review Robin's: no Apply Desk page redirects to `/me` with a reason yet.
 - The exercise page and the application page: unchanged.
 
 ## Doc impact
 
-- `applydesk/spec/applications.md` — "The User Lobby" rewritten for the table: rows, columns, roles, status vocabulary, order, empty state.
+- `applydesk/spec/applications.md` — "The User Lobby" rewritten for the table: who has a row, the columns, current stage, the pills, the offered next form, order, the empty state, the phone layout.
 - `applydesk/spec/architecture.md` — a row for `applydesk/me_lobby.py`; `participant.py`'s row no longer names the cards.
-- `applydesk/spec/permissions.md` — the lobby's wording where it names *Open to me* and *My applications*.
+- `applydesk/spec/permissions.md` — who sees an exercise on `/me` (an open call only once started), where it names *Open to me*.
 - `applydesk/guide/ad4_series.md` — AD4H's row points to this plan, then to the archive; the order line says AD4H before AD4D (author, 2026-11-29).
-- `applydesk/README.md` — a row for this plan while open; removed at close.
+- `applydesk/README.md` — a row for this plan while open, removed at close; a row for `applydesk/docs/me_lobby/`.
