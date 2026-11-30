@@ -175,6 +175,7 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "dossier.seeded": EventSchema(_EXERCISE | {"counts"}),
     # Segment AD2F: Create dossiers' dossiers minted, and retired (AD2K: one per entry).
     "dossier.minted": EventSchema(_EXERCISE | {"counts"}),
+    "dossier.created": EventSchema(_EXERCISE | {"refs"}),
     "dossier.retired": EventSchema(_EXERCISE | {"refs"}),
     "candidate.removed": EventSchema(_EXERCISE | {"refs"}),
     "exercise.archived": EventSchema(_EXERCISE),

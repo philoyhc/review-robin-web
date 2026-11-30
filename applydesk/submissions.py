@@ -13,8 +13,8 @@ an older page is refused by ``application.revision``.
 
 What a *Select people* answer may name is the caller's to say (``known``):
 a panel's members, or the directory's people, which only a request can
-ask. The dossier a submission writes and the per-person maximum are
-AD4D's.
+ask. A submission writes its dossier as it is submitted, in the same
+transaction (segment AD4D: `dossiers.for_application`).
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, eligibility, form_store, ids, sample_data, workflow
+from applydesk import audit, db, dossiers, eligibility, form_store, ids, sample_data, workflow
 from applydesk.models import Application, Exercise, FormVersion, Person
 from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
@@ -391,6 +391,8 @@ def submit(
         refs={"application_id": application.id},
         context={"revision": application.revision},
     )
+    # Its dossier, written at submit (series ruling, 2026-11-28).
+    dossiers.for_application(session, exercise, application, person)
     session.flush()
     return {}
 
