@@ -744,6 +744,26 @@
     .fc .pc-item[data-open] .fc-toggle::before { content: "▾"; }
     .pc-item[data-open] .pi-head { padding-bottom: 6px; border-bottom: 1px solid var(--border-subtle); }
     .pc-adds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    /* Segment AD2Z (mock-up v1): a stage's number and kind on its card and
+       in the Outline. */
+    .pc-n { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--chip-mute-bg); color: var(--chip-mute-fg); font-size: 12px; font-weight: 600; }
+    .pc-kind { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-subtle); }
+    .pc-kind[hidden] { display: none; }
+    /* A stage of several gates: its gates two to a row, the open one at
+       full width above the others; the rest of the body at full width. */
+    .fc-foot > [hidden] { display: none; }
+    .fc.pc.pc-group { border-style: dashed; border-color: var(--amber); }
+    .fc.pc.pc-group[data-open] > .fc-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+    .pc-group > .fc-body > * { grid-column: 1 / -1; order: 3; }
+    .pc-group > .fc-body > [data-pc-status-box], .pc-group > .fc-body > .pc-row { order: 0; }
+    .pc-group > .fc-body > .pc-item[data-item="gate"] { grid-column: auto; order: 2; }
+    .pc-group > .fc-body > .pc-item[data-item="gate"][data-open] { grid-column: 1 / -1; order: 1; }
+    /* *+Stage* sits in the gap below its card (mock-up v1). */
+    .fc.pc { position: relative; margin-bottom: 34px; }
+    .pc-plus { position: absolute; left: 0; right: 0; top: 100%; z-index: 1; display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
+    .pc-plus > summary { list-style: none; padding: 2px 12px; font-size: 13px; }
+    .pc-plus > summary::-webkit-details-marker { display: none; }
+    .pc-plus-menu { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; padding: 8px; border: 1px solid var(--border-default); border-radius: 8px; background: var(--surface-card); }
     .pc-rule-warn { margin: 6px 0 0; color: var(--amber); font-size: 13px; }
     .pc-rule-ed { margin-top: 10px; padding: 10px; border: 1px dashed var(--border-default); border-radius: 6px; background: var(--surface-card); }
     .pc-cond { margin-bottom: 8px; }
@@ -757,8 +777,9 @@
     .pc-branch-head { justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .pc-branch-label { font-size: 12px; font-weight: 600; color: var(--text-subtle); }
     .pc-branch + .pc-branch { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border-default); }
-    .pc-o { margin: 0; padding-left: 18px; font-size: 14px; }
+    .pc-o { margin: 0; padding-left: 0; list-style: none; font-size: 14px; }
     .pc-o > li { margin: 6px 0; }
+    .pc-o .fb-o-list { padding-left: 30px; }
     .pc-o-stage { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--text-link); cursor: pointer; text-align: left; }
     /* Ruling 23: a builder's one Save says when there is something to save.
        The one unsaved marker (AD-70): Dossiers' change count and Panels'
