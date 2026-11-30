@@ -322,6 +322,7 @@ def return_to_draft(
     application: Application,
     actor: Person | None,
     reason: str,
+    gone: Mapping[str, str] | None = None,
 ) -> Application:
     """The operator's *Return to draft* (rulings 45 and 49; segment AD4D
     rung 5): a submitted application back to a draft its applicant may
@@ -329,13 +330,23 @@ def return_to_draft(
     holding its dossier has *Results in*, for one not submitted, and while
     its applicant holds another draft here (one draft at a time, AD4C).
     Its dossier is kept, so its ID stands when it is submitted again; as a
-    draft it no longer counts toward the maximum. Flushes."""
+    draft it no longer counts toward the maximum. ``gone`` is
+    `workflow.closed_by` worked out once for many (cold read). Flushes."""
+    # Its applicant's row first, as `start` and `submit` take it, so a draft
+    # they start meanwhile is seen and the order cannot deadlock (cold read).
+    applicant = session.get(Person, application.person_id)
+    if applicant is not None:
+        _lock(session, applicant)
     application = _locked(session, application)
     if application.exercise_id != exercise.id:
         raise Refused("This application is not in this exercise.", "not_yours")
     if application.state != "submitted":
         raise Refused("Only a submitted application returns to draft.", "not_submitted")
-    gone_to = workflow.withdrawal_closed_by(exercise.public_id, application.public_id)
+    gone_to = (
+        gone.get(application.public_id, "")
+        if gone is not None
+        else workflow.withdrawal_closed_by(exercise.public_id, application.public_id)
+    )
     if gone_to:
         raise Refused(f"It has gone to {gone_to}, which has its results in.", "gone_to_gate")
     other = session.scalar(
@@ -369,8 +380,19 @@ def return_many(
 ) -> tuple[tuple[str, ...], dict[str, str]]:
     """Dossiers' *Return to draft* over the applications ``names`` (public
     IDs), each on its own (segment AD4D rung 5): those returned, and those
-    refused with why. Each refused one changes nothing. Flushes."""
-    exercise = session.scalars(select(Exercise).where(Exercise.public_id == exercise_id)).one()
+    refused with why. Each refused one changes nothing. Under the
+    exercise's lock, refused whole when it is archived or gone (cold read).
+    Flushes."""
+    exercise = session.scalar(
+        select(Exercise)
+        .where(Exercise.public_id == exercise_id, Exercise.deleted_at.is_(None))
+        .with_for_update()
+    )
+    if exercise is None:
+        raise Refused("That exercise is no longer on record.", "gone")
+    if exercise.archived_at is not None:
+        raise Refused("Archived: restore it to change it.", "archived")
+    gone = workflow.closed_by(exercise.public_id)  # once, not per row
     returned: list[str] = []
     refused: dict[str, str] = {}
     for name in dict.fromkeys(names):
@@ -384,7 +406,7 @@ def return_many(
             continue
         try:
             with session.begin_nested():
-                return_to_draft(session, exercise, row, actor, reason)
+                return_to_draft(session, exercise, row, actor, reason, gone)
         except Refused as no:
             refused[name] = str(no)
             continue

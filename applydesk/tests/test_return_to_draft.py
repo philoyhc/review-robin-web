@@ -120,3 +120,27 @@ def test_the_ticked_rows_are_each_returned_on_their_own(open_form: str) -> None:
     assert client.post(url, json={"applications": []}).status_code == 400
     page = client.get(f"/applydesk/operator/exercises/{open_form}/dossiers").text
     assert "data-ap-redraft=" in page and "data-ap-redraft-one" in page
+
+
+def test_an_archived_exercise_returns_none(
+    session: Session, open_form: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cold read: under the exercise's lock, refused whole once archived;
+    the gates' closings are worked out once for every row."""
+    from datetime import UTC, datetime
+
+    app = _submitted(session, open_form, _applicant(session))
+    calls: list[str] = []
+    real = workflow.closed_by
+    monkeypatch.setattr(workflow, "closed_by", lambda e: calls.append(e) or real(e))
+    returned, refused = submissions.return_many(
+        session, open_form, [app.public_id, "zzzzzzzzzz"], None, ""
+    )
+    assert returned == (app.public_id,) and list(refused) == ["zzzzzzzzzz"]
+    assert len(calls) == 1
+    session.rollback()
+    _exercise(session, open_form).archived_at = datetime.now(UTC)
+    session.flush()
+    with pytest.raises(Refused) as why:
+        submissions.return_many(session, open_form, [app.public_id], None, "")
+    assert why.value.key == "archived"

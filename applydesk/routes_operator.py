@@ -1018,6 +1018,18 @@ def _redraft(request: Request, exercise_id: str, sent: Any) -> Response:
             session, exercise_id, cast(list[str], names), actor, reason
         )
         session.commit()
+    except submissions.Refused as why:
+        session.rollback()
+        return JSONResponse({"error": str(why)}, status_code=409)
+    except (IntegrityError, OperationalError) as error:
+        # Another change won (two returns overlapping): reload and try
+        # again, as the other operator writes say (cold read).
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        return JSONResponse(
+            {"error": "Not returned: the page has moved on. Reload and try again."}, status_code=409
+        )
     finally:
         session.close()
     return JSONResponse({"returned": list(returned), "refused": refused})
