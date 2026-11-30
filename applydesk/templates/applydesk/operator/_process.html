@@ -1574,9 +1574,10 @@
     var to = all.indexOf(over) + (before ? 0 : 1);
     if (to <= lastLive()) return;
     if (to <= pinned()) return;  // Create dossiers stays first (segment AD2Z)
-    // Nor a gate or an outcome first (rung 7h).
-    var rest = all.filter(function (c) { return c !== drag; });
-    if (columnsIn(to === 0 ? drag : rest[0])) return;
+    // Nor a gate or an outcome made first (rung 7h). A first stage already
+    // holding one, saved before, lets the others move (cold read).
+    var rest = all.filter(function (c) { return c !== drag; }), first = to === 0 ? drag : rest[0];
+    if (first !== all[0] && columnsIn(first)) return;
     if (before) over.before(drag); else over.after(drag);
   });
   function drop() {

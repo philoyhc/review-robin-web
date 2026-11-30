@@ -922,17 +922,25 @@ def test_a_decision_outside_the_values_is_named(page: Page) -> None:
     )
 
 
-def test_a_stage_is_dragged_by_its_handle(page: Page) -> None:
-    page.goto(PAGE)
-    grip = _cards(page).nth(3).locator("[data-fc-grip]")
-    target = _cards(page).nth(0).bounding_box()
+def _drag(page: Page, at: int, to: int) -> None:
+    grip = _cards(page).nth(at).locator("[data-fc-grip]")
+    target = _cards(page).nth(to).bounding_box()
     box = grip.bounding_box()
     assert target and box
     page.mouse.move(box["x"] + 4, box["y"] + 4)
     page.mouse.down()
     page.mouse.move(target["x"] + 20, target["y"] + 4, steps=8)
     page.mouse.up()
-    assert _names(page)[0] == "Interview"
+
+
+def test_a_stage_is_dragged_by_its_handle(page: Page) -> None:
+    page.goto(PAGE)
+    names = _names(page)
+    _drag(page, 3, 1)
+    assert _names(page)[1] == "Interview"
+    # Never first: a gate or an outcome waits on the Form (rung 7h).
+    _drag(page, 1, 0)
+    assert _names(page)[0] == names[0]
 
 
 def test_every_rule_line_reads_as_the_server_wrote_it(page: Page) -> None:

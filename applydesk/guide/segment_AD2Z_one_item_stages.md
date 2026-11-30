@@ -43,7 +43,7 @@
   - A Gate stage holds one or more gates. Every other kind holds exactly one item.
 - **Order.**
   - An Outcome may follow anything, including another Outcome.
-  - A gate may come before the Form, its outcome deciding who may apply (author, 2026-11-13).
+  - A gate may come before the Form, its outcome deciding who may apply (author, 2026-11-13). *Amended at rung 7h: only after Create dossiers, which is first; a gate or an outcome never is.*
   - The warning "no outcome follows the last gate" stays.
 - **Dates.**
   - A span's end follows its start, as `StageDates.valid` checks.
