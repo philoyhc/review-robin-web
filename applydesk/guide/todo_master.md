@@ -856,6 +856,11 @@ the rulings it relied on but does not move them.
       Form).
     - **Built** in segment AD2I (closed 2026-11-27, `applydesk/guide/ad2_series.md`); a Form's
       submissions joining dossiers stay AD4's.
+    - **Amended** (author, 2026-11-30): *Create dossiers* is refused only
+      after the Form, never before it. A blank first stage ahead of an
+      existing Form may take it, turning that Form to way (1); a Form for
+      invitees asks first, since its invite list stops applying. Built in
+      segment AD2Z rung 7f.
 
 ## What a linked Review Robin gate needs (2026-11-16)
 

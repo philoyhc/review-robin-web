@@ -256,6 +256,39 @@ def test_a_stage_of_one_item_is_flat_and_named_by_its_stage(page: Page) -> None:
     assert g1.locator('[data-pc="item-name"]').input_value() == "Peer Review"
 
 
+def test_create_dossiers_may_come_first_with_the_form_after_it(page: Page) -> None:
+    """Ruling 84 as amended (author, 2026-11-30): a blank first stage ahead
+    of the Form may take Create dossiers; the Form, for invitees, asks
+    first, then invites from its dossiers."""
+    page.goto(PAGE)
+    form = _cards(page).nth(0)
+    _open(form)
+    who = page.locator('.pc-item[data-item="form"] [data-rel="who-may-apply"]')
+    who.select_option("invitation")
+    new = _add_stage(form)
+    new.locator("[data-fc-grip]").focus()
+    page.keyboard.press("ArrowUp")
+    first = _cards(page).nth(0)
+    assert first.locator('[data-pc="kind"]').evaluate("e => e.value") == ""
+    assert _option(first, "candidates").evaluate("o => !o.disabled")
+    asked: list[str] = []
+
+    def no(dialog: Dialog) -> None:
+        asked.append(dialog.message)
+        dialog.dismiss()
+
+    page.once("dialog", no)
+    first.locator('[data-pc="kind"]').select_option("candidates")
+    assert "invite list stops applying" in asked[0]
+    assert first.locator(".pc-item").count() == 0 and who.input_value() == "invitation"
+    page.once("dialog", lambda d: d.accept())
+    first.locator('[data-pc="kind"]').select_option("candidates")
+    assert first.locator('.pc-item[data-item="candidates"]').count() == 1
+    assert who.input_value() == "dossiers" and who.is_disabled()
+    # Never after the Form: a later stage still refuses it.
+    assert _option(_cards(page).nth(2), "candidates").evaluate("o => o.disabled")
+
+
 def test_changing_a_filled_stage_s_kind_asks_first(page: Page) -> None:
     """Rung 7a: a stage holding something keeps it unless the operator
     says yes."""
@@ -324,7 +357,7 @@ def test_a_new_stage_opens_where_the_one_before_ends(page: Page) -> None:
     assert new.locator("[data-pc-kind]").is_hidden()
     assert _option(new, "form").inner_text() == "Form (another stage holds the form)"
     assert _option(new, "candidates").inner_text() == (
-        "Create dossiers (the Form creates the dossiers)"
+        "Create dossiers (Create dossiers is the first stage)"
     )
     _kind(new, "gate")
     assert new.locator("[data-pc-kind]").text_content() == "Gate"

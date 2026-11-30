@@ -281,15 +281,15 @@ def test_the_search_names_a_directory_match_s_sign_in_too(monkeypatch: Any) -> N
     ]
 
 
-def test_a_form_takes_create_dossiers_away_and_follows_it() -> None:
-    """Ruling 83 as amended (author, 2026-11-27): once a Form exists no
-    stage offers +Create dossiers; with Create dossiers first, a later
-    stage still offers +Form, and no stage before it does."""
+def test_create_dossiers_is_first_and_a_form_follows_it() -> None:
+    """Ruling 84 as amended (author, 2026-11-30): only the first stage
+    offers Create dossiers, a Form after it or not; with Create dossiers
+    first, a later stage still offers +Form, and no stage before it does."""
     from applydesk.tests.test_new_exercise import _create, _post_process, _stage
 
     client = _client()
     page = client.get(f"{LOBBY}/{MODEL}/process").text  # the model's first stage holds the Form
-    assert "Create dossiers (the Form creates the dossiers)</option>" in page
+    assert "Create dossiers (Create dossiers is the first stage)</option>" in page
     made = _create(client)
     sent = {"stages": [_stage("People", candidates=True), _stage("Applications")]}
     assert _post_process(client, made, sent).status_code == 200

@@ -307,8 +307,9 @@
       var hasCand = items(card, "candidates").length > 0, hasOut = items(card, "outcome").length > 0;
       // Segment AD2Z (author, 2026-11-29): a stage holds one item, or gates
       // running together; Create dossiers is the first stage. Ruling 77: at
-      // most one stage holds Create dossiers. Ruling 83 as amended: a Form
-      // creates the dossiers, so none is made by hand once it exists.
+      // most one stage holds Create dossiers. Ruling 84 as amended (author,
+      // 2026-11-30): it may come first with a Form already after it, never
+      // after a Form, which the first-stage rule already says.
       // Rung 7a: the Kind dropdown says what the stage holds, and greys the
       // kinds the rules refuse. Gates and outcomes wait for a Form or Create
       // dossiers in another stage (ruling 84).
@@ -319,7 +320,7 @@
       var otherForm = holder && holder !== card, otherCand = candHolder && candHolder !== card;
       var begin = otherForm || otherCand ? "" : "begin with the Form or Create dossiers";
       kindGuard(sel, "form", otherForm ? "another stage holds the form" : "");
-      kindGuard(sel, "candidates", otherCand ? "another stage holds Create dossiers" : otherForm ? "the Form creates the dossiers" : all.indexOf(card) > 0 ? "Create dossiers is the first stage" : "");
+      kindGuard(sel, "candidates", otherCand ? "another stage holds Create dossiers" : all.indexOf(card) > 0 ? "Create dossiers is the first stage" : "");
       kindGuard(sel, "gate", begin);
       kindGuard(sel, "outcome", begin);
 
@@ -1346,6 +1347,14 @@
     var ask = "Changing the kind removes what " + labelOf(card) + " holds now. It goes once Process is saved."
       + (setUp ? " Its gate is set up in Review Robin: its draft there is discarded too, with any instrument built there." : "");
     if (had.length && !window.confirm(ask)) {
+      sel.value = sel.dataset.was || "";
+      return;
+    }
+    // Create dossiers ahead of a Form for invitees turns the Form to invite
+    // from its dossiers (ruling 84 as amended, 2026-11-30): say so first.
+    var who = to === "candidates" && document.querySelector('.pc-item[data-item="form"] [data-rel="who-may-apply"]');
+    if (who && who.value === "invitation" && !window.confirm(
+      "With Create dossiers first, the Form's Who may apply becomes Dossiers: its invite list stops applying.")) {
       sel.value = sel.dataset.was || "";
       return;
     }

@@ -140,7 +140,9 @@ The `diff-reviewer` read of rungs 7a and 7b (`608ccdb..2102c2a`), 2026-11-30, fo
 
 Rung 7d (2026-11-30): the old *Gate* sub-card is gone. Its name moves above the sub-cards (shown only in a group) and its type, description and *Confidential* move into *Method*. The entry rule gets its own sub-card. The lock is split into several fieldsets so *Create Review Robin session* can sit in *Method* while staying outside the lock, as before (23J).
 
-Rung 7e (2026-11-30): `gate.shown` (`ad2z2_gate_shown.py`, defaulting to true). On save, a group's stage is shown while one of its gates is, and a gate alone takes its stage's value (`process_save`). The candidates' timeline lists only the shown gates. Codex: existing gates are backfilled from their stage, and on Split, or when a gate is left alone, its stage takes that gate's value.
+Rung 7e (2026-11-30): `gate.shown` (`ad2z2_gate_shown.py`, defaulting to true). On save, a group's stage is shown while one of its gates is, and a gate alone takes its stage's value (`process_save`). The candidates' timeline lists only the shown gates. Codex: existing gates are backfilled from their stage, and on Split, or when a gate is left alone, its stage takes that gate's value. Codex's later rounds: a lone gate joined by another takes its stage's value, and a published stage's gates keep theirs.
+
+Rung 7f (2026-11-30): ruling 84 amended. *Create dossiers* is refused only after the Form, so a blank first stage ahead of an existing Form may take it (author's browser check). A Form for invitees asks first.
 
 Rung 7b (2026-11-30):
 - The script draws a group's tab bar (`drawTabs`) from its gates on every redraw, with *+Gate alongside* as the last tab. The gate shown is the one open: `openOne` closes the rest, and a group with none open shows its first.
@@ -174,6 +176,8 @@ Rung 7b (2026-11-30):
        - **7c, thirds.** Every box sits on thirds of the card: Kind takes a third, Stage name two; the dates, *Shown to candidates* and the shorter boxes a third each. "Before it can be published" and *Publish stage* go to the card's foot, ahead of the other buttons. *Shown to applicants* becomes *Shown to candidates* on every card. A group's gates have no order.
        - **7d, gate sub-cards.** A gate's settings are five sub-cards: *Entry rule*, *Evaluators*, *Response fields*, *Method* and *Results*. *Method* holds the session type, *Description*, *Confidential* and *Create Review Robin session*. In a group, each tab holds its gate's name, own dates and own *Shown to candidates*.
        - **7e, shown per gate.** A `gate.shown` column holds each gate's *Shown to candidates*. A group's stage is shown on the timeline so long as one of its gates is.
+       - **7f, Create dossiers before the Form** (author's browser check, 2026-11-30). Ruling 84 amended: refused only after the Form.
+       - **7g, sub-cards for the Outcome and the Form** (author, 2026-11-30). The Outcome card follows the Gate card: *Values*, *Combined results*, *Rule* and *When released* become sub-cards, and so do the Form's *Emails*.
      - **7b, gates as tabs.** A stage of several gates shows one tab per gate, named by the gate, with *+Gate alongside* as the last tab. A gate's name and own window are editable only in such a group. A gate left alone takes its stage's name again.
 8. **Close.**
 
