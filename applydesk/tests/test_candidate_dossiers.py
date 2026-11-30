@@ -179,6 +179,11 @@ def test_a_publishing_process_save_mints_and_the_grid_draws_every_column() -> No
     assert f"<code>{dossier}</code>" in page.text and 'data-status="Candidate"' in page.text
     # An outcome is decidable for a candidate's dossier (it is enterable).
     assert 'aria-label="Decision for ' + dossier in page.text
+    # Home's lead row counts the dossiers it made, not applications
+    # (segment AD2Z; Codex on #4314).
+    home = TestClient(host_with(("applydesk",))[0]).get(f"/applydesk/operator/exercises/{ex}")
+    lead = home.text[home.text.index("data-tl-lead") : home.text.index('<ol class="tl-stages">')]
+    assert "<span>1 dossier</span>" in lead
 
 
 def test_a_form_placed_first_later_keeps_the_dossiers_and_mints_no_more() -> None:

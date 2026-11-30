@@ -1114,8 +1114,10 @@ def setup_missing(e: Exercise) -> tuple[tuple[str, str], ...]:
     # Who may apply is the Form's (ruling 84): unset reads as Anyone signed in.
     # The dates are the first stage's as Process saved them, a sample's
     # from its own; not the exercise's sample fields, which an ordinary
-    # exercise never sets (the author's check, 2026-11-29).
-    if not plan.stages or plan.stages[0].when is None:
+    # exercise never sets (the author's check, 2026-11-29). Create
+    # dossiers, undated, is passed over for the stage after it (AD2Z).
+    dated = [st for st in plan.stages if not st.candidates]
+    if not dated or dated[0].when is None:
         missing.append(("Dates", "process"))
     # Only a timeline holding the form owes its questions (segment AD2K):
     # one begun by Create dossiers has none to write.

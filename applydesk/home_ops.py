@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from applydesk import locks, sample_data, stages, tones, workflow
+from applydesk import candidates, db, dossiers, locks, sample_data, stages, tones, workflow
 from applydesk.sample_data import Exercise
 
 
@@ -75,12 +75,58 @@ def _outcome(e: Exercise, o: stages.Outcome, plan: stages.Plan) -> Row:
 
 
 def of(e: Exercise) -> tuple[tuple[Row, ...], ...]:
-    """The operator's rows, one tuple per stage in the timeline's order."""
+    """The operator's rows, one tuple per stage in the timeline's order:
+    Create dossiers, on no timeline, is `lead`'s (segment AD2Z)."""
     plan = stages.plan_of(e.public_id)
     out: list[tuple[Row, ...]] = []
     for st in plan.stages:
+        if st.candidates:
+            continue
         rows: list[Row] = [_form(e)] if st.form else []
         for c in st.columns:
             rows.append(_gate(e, c) if isinstance(c, stages.Gate) else _outcome(e, c, plan))
         out.append(tuple(rows))
     return tuple(out)
+
+
+@dataclass(frozen=True)
+class Lead:
+    """Create dossiers as Home's operator part leads with it (segment AD2Z,
+    author, 2026-11-29): a setup stage, before the first stage's row and on
+    no timeline. Its status, its count (*10 dossiers* once published, *10
+    listed* before), what blocks its publication, and the first stage's
+    setup when it is first."""
+
+    status: str
+    detail: str
+    blocking: tuple[str, ...]
+    setup: tuple[tuple[str, str], ...]
+    warnings: tuple[str, ...]
+
+
+def _listed(public_id: str) -> int:
+    session = db.new_session()
+    try:
+        return len(candidates.listing(session, public_id))
+    finally:
+        session.close()
+
+
+def lead(e: Exercise, rows: list[locks.StageRow]) -> Lead | None:
+    """The lead row, if a stage holds Create dossiers; `rows` are
+    `locks.stage_rows`, the stage's own read from them."""
+    row = next((r for r in rows if r.stage.candidates), None)
+    if row is None:
+        return None
+    if row.status == "Draft":
+        detail = f"{workflow.plural(_listed(e.public_id), 'person', 'people')} listed"
+    else:
+        # The dossiers this stage made, not the Form's applications (Codex).
+        detail = workflow.plural(len(dossiers.candidate_rows(e.public_id)), "dossier")
+    return Lead(row.status, detail, row.blocking, row.setup, row.warnings)
+
+
+def timeline_rows(rows: list[locks.StageRow]) -> list[locks.StageRow]:
+    """`locks.stage_rows` as the timeline draws them: Create dossiers' is
+    the lead's, so the rest line up with the timeline's stages."""
+    return [r for r in rows if not r.stage.candidates]

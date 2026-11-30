@@ -282,8 +282,8 @@ class Outcome:
     number: int
     label: str
     values: tuple[str, ...]  # the decided values; Pending is always offered
-    # When it is to be released, inside its stage and after the gates it
-    # reads close (author, 2026-11-18); None is the stage's end (``window``).
+    # Its one date, after the gates it reads close (author, 2026-11-18): its
+    # stage's, a milestone (segment AD2Z), stored as the stage's end.
     due_at: datetime | None
     released: str  # "" until released, else when and to whom
     # Its combined result: a weighted average of the gates in its scope
@@ -1050,8 +1050,8 @@ def window_text(w: StageDates | None) -> str:
 
 
 def form_window(exercise_id: str) -> StageDates | None:
-    """The application form's open and close (segment AD4C): the Form's
-    own, else its stage's, as the timeline holds them; None with no form
+    """The application form's open and close (segment AD4C): its stage's
+    dates since segment AD2Z, as the timeline holds them; None with no form
     or no valid dates. What the pages and emails say for an exercise's
     opening and close, in place of a sample's own fields."""
     st = plan_of(exercise_id).form_stage

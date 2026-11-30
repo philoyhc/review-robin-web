@@ -15,10 +15,21 @@
     </div>
   </div>
   <p class="tl-sub">{{ tl.stages | length }} {{ "stage" if tl.stages | length == 1 else "stages" }}{% if tl.dates %}, {{ tl.dates }}{% endif %}, in {{ timezone(exercise) }} time.{% if tl.today_text %} {{ tl.today_text }}{% endif %}</p>
+  {# Create dossiers, a setup stage on no timeline (segment AD2Z): Home's
+     operator part leads with it, before the first stage. #}
+  {% if lead is defined and lead %}<div class="tl-op tl-lead" data-tl-lead>
+    <span class="tl-op-k">Operator only</span>
+    <div class="tl-op-rows"><div class="tl-op-row"><b>Create dossiers <span class="chip chip-{{ STATUS_CHIP[lead.status] }}">{{ lead.status }}</span></b><span>{{ lead.detail }}</span>
+      {% if lead.setup or lead.blocking %}<span class="tl-op-h">Blocking publication</span>
+      <ul class="tl-op-list" data-tl-blocking>{% for label, tab in lead.setup %}<li><a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ ('/' ~ tab if tab else '')) }}{{ '' if tab else '#details' }}">{{ label }}</a> not set</li>{% endfor %}{% for p in lead.blocking %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+      {% if lead.warnings %}<span class="tl-op-h">Worth a look</span>
+      <ul class="tl-op-list" data-tl-warnings>{% for w in lead.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+      <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers') }}">Open Dossiers →</a></div></div>
+  </div>{% endif %}
   <ol class="tl-stages">
     {% for s in tl.stages %}
-    <li class="tl-stage tl-{{ s.state | lower }}" data-tl-stage="{{ s.number }}"{% if s.state == "Now" %} data-tl-p="{{ '%.1f' % (s.progress * 100) }}"{% endif %}>
-      <div class="tl-bar" aria-hidden="true">{% if s.state == "Now" %}<span class="tl-today"><span>{{ "Now · until " ~ short(s.end) if s.end else "Now" }}</span></span>{% endif %}</div>
+    <li class="tl-stage tl-{{ s.state | lower }}{{ ' tl-milestone' if s.milestone }}" data-tl-stage="{{ s.number }}"{% if s.state == "Now" %} data-tl-p="{{ '%.1f' % (s.progress * 100) }}"{% endif %}>
+      <div class="tl-bar" aria-hidden="true">{% if s.state == "Now" %}<span class="tl-today"><span>{{ ("Today" if s.milestone else "Now · until " ~ short(s.end)) if s.end else "Now" }}</span></span>{% endif %}</div>
       <span class="tl-dot" aria-hidden="true">{{ "✓" if s.state in ("Done", "Closed") else s.number }}</span>
       {# Operator pages name a stage by its status (ruling 64, U2); the
          applicant's page, by where it stands (Done, Now, Next, Closed). #}

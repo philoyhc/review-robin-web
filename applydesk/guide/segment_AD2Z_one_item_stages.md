@@ -83,7 +83,7 @@ Open. Rung 1 merged (#4309). Rung 2 split in two (2026-11-29, author: "split if 
 - **2a, the shape.** `stages.problems` refuses a stage holding more than one kind of item and Create dossiers anywhere but first. `timeline_checks.POPULATE_NOT_FIRST` replaces `POPULATE_AFTER_FORM`. Process's add buttons follow, on the server and in the script. The samples' and the fellowship fixture's mixed stages are split, each outcome a one-day stage after its gates. No schema change yet.
 - **2b, the schema.**
   - `stage.kind` replaces `holds_form` and `holds_candidates`.
-  - `form_opens_at`, `form_closes_at` and `outcome.due_at` are dropped (`ad2z1_stage_kind.py`, rows carried both ways).
+  - `form_opens_at`, `form_closes_at` and `outcome.due_at` are dropped (`ad2z1_stage_kind.py`). Rows are carried both ways for the one-kind stages; a mixed stage keeps its first kind and loses the rest, accepted since no exercise is stored. No test runs the revision with rows.
   - The Form's window is its stage's dates: the form item's own Opens and Closes are gone.
   - An outcome's stage is a milestone (`stages.on`) on its outcome's Due, stored as the stage's `ends_at` with no start. Its stage dates are hidden on Process.
   - Create dossiers is stored undated and unshown, its stage dates and *Shown to applicants* hidden.
@@ -103,6 +103,19 @@ Rungs 3 and 4 (2026-11-30):
 - One gate open at a time applies to opening by hand and to adding a gate. A page loaded with several open leaves them open.
 - Found: rung 2b's hidden Starts and Ends (an outcome's stage, Create dossiers) still showed, because `.fc-l`'s display beat `[hidden]`. This is fixed by `.pc-row > [hidden]`.
 - Deferred to the author's check: a single-item stage's name is still entered twice, once for the stage and once for its gate or outcome. Gate and outcome names feed Review Robin, rules and emails.
+
+Rung 5 (2026-11-30):
+- `timeline.of` leaves Create dossiers off both pages. Home's operator part leads with it (`home_ops.lead`), and `home_ops.timeline_rows` keeps the other stages' rows lined up with the timeline.
+- An Outcome's stage is `StageView.milestone`. Horizontally it is a dot on a line; vertically its number sits in a square. Its *Now* marker reads *Today*.
+
+The `diff-reviewer` read of `549f753..3265d5f` (rungs 2a–5), 2026-11-30. It ran once and found six things:
+- Fixed: a draft Create dossiers first owed *Dates* on Home. `setup_missing` now reads the first stage after it.
+- Fixed: *Split* left the first gate's own window behind. Each stage now takes its gate's window.
+- Fixed: a Create dossiers card that was not first could not move up to first. It is pinned only once first.
+- Fixed: stale prose (Process's intro, `me_lobby`, `form_window`, `Outcome.due_at`). `me_lobby`'s Form branch is gone, since the form's window is its stage's.
+- Accepted: the migration's lossy carry of mixed stages (above).
+- Not a defect: Replicate on a Form or Create dossiers stage, since the copy leaves that item behind.
+- The rung 2 sentence "the save payload takes a stage's kind" overclaims. The server derives the kind from the stage's items.
 
 ## PR ladder
 

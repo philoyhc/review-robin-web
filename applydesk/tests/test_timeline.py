@@ -4,6 +4,7 @@ in two columns with the old fact cards folded away."""
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from datetime import date
 
@@ -377,3 +378,58 @@ def test_the_applicant_s_timeline_carries_now_but_no_operator_row(client: TestCl
     assert "<b>Applicants</b>Apply online" in mine and "<b>You</b>" not in mine
     for operator in ("Operator only", "tl-op", "Open Gate"):
         assert operator not in mine, operator
+
+
+def test_an_outcome_is_a_milestone_on_both_pages(client: TestClient) -> None:
+    """Segment AD2Z: an Outcome's stage is one date, drawn as a dot."""
+    t = _of(EX)
+    assert [s.milestone for s in t.stages] == [False, False, True, False, True]
+    home = client.get(f"/applydesk/operator/exercises/{EX}").text
+    assert len(re.findall(r'class="tl-stage tl-\w+ tl-milestone"', home)) == 2
+
+
+def test_create_dossiers_is_on_no_timeline_and_leads_home_s_operator_part(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
+    """Segment AD2Z (author, 2026-11-29): Create dossiers, a setup stage, is
+    on neither page's timeline; Home's operator part leads with it, its
+    status and count, linked to Dossiers."""
+    plan = stages.plan_of(EX)
+    people = stages.Stage(1, "People", None, status="Published", candidates=True)
+    moved = tuple(dataclasses.replace(st, number=st.number + 1) for st in plan.stages)
+    monkeypatch.setattr(
+        stages, "plan_of", lambda _i: dataclasses.replace(plan, stages=(people, *moved))
+    )
+    e = sample_data.exercise(EX)
+    assert e is not None
+    for applicant in (False, True):
+        names = [s.name for s in timeline.of(e, clock.SAMPLE_TODAY, applicant=applicant).stages]
+        assert "People" not in names
+    home = client.get(f"/applydesk/operator/exercises/{EX}").text
+    lead = home[home.index("data-tl-lead") : home.index('<ol class="tl-stages">')]
+    assert "Create dossiers" in lead and "dossiers</span>" in lead
+    assert f"/applydesk/operator/exercises/{EX}/dossiers" in lead
+    # The stages' own rows still line up with the timeline's stages.
+    assert re.findall(r'data-tl-stage="(\d)"', home) == ["2", "3", "4", "5", "6"]
+    assert home.count("data-tl-status") == 5
+
+
+def test_a_draft_create_dossiers_owes_no_dates(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cold read on AD2Z: Create dossiers is undated, so a draft one
+    first owes no *Dates*; the stage after it is the dated one."""
+    plan = stages.plan_of(EX)
+    people = stages.Stage(1, "People", None, status="Draft", candidates=True)
+    moved = tuple(dataclasses.replace(st, number=st.number + 1) for st in plan.stages)
+    monkeypatch.setattr(
+        stages, "plan_of", lambda _i: dataclasses.replace(plan, stages=(people, *moved))
+    )
+    e = sample_data.exercise(EX)
+    assert e is not None
+    assert ("Dates", "process") not in sample_data.setup_missing(e)
+    undated = dataclasses.replace(moved[0], when=None)
+    monkeypatch.setattr(
+        stages,
+        "plan_of",
+        lambda _i: dataclasses.replace(plan, stages=(people, undated, *moved[1:])),
+    )
+    assert ("Dates", "process") in sample_data.setup_missing(e)

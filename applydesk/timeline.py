@@ -36,6 +36,8 @@ class StageView:
     state: str  # Closed, Done, Now, Next
     progress: float  # how far today is through it, 0 to 1
     items: tuple[Item, ...]
+    #: An Outcome's stage: one date, drawn as a dot, not a span (AD2Z).
+    milestone: bool = False
 
 
 @dataclass(frozen=True)
@@ -106,10 +108,12 @@ def _items(st: stages.Stage, e: Exercise) -> tuple[Item, ...]:
 def of(e: Exercise, today: date | None = None, applicant: bool = False) -> Timeline:
     """The exercise's timeline from Process's stages (Semantics, AD1I),
     against `today`, else the clock's in the exercise's timezone (AD-40);
-    for an ``applicant``, only the stages *Shown to applicants* (ruling 46)."""
+    for an ``applicant``, only the stages *Shown to applicants* (ruling 46).
+    Create dossiers is on neither page's timeline: a setup stage, Home
+    gives it the operator's lead row (segment AD2Z, `home_ops.lead`)."""
     today = today or clock.today(sample_data.timezone(e))
     plan = stages.plan_of(e.public_id)
-    kept = [st for st in plan.stages if st.shown or not applicant]
+    kept = [st for st in plan.stages if not st.candidates and (st.shown or not applicant)]
     # A stage's declared start and end (segment AD1K): typed, no parsing.
     spans: list[tuple[date | None, date | None]] = [
         (st.when.start.date(), st.when.end.date()) if st.when and st.when.valid else (None, None)
@@ -132,7 +136,8 @@ def of(e: Exercise, today: date | None = None, applicant: bool = False) -> Timel
         items = _items(st, e)
         if state == "Now":
             items = _next_in(items)
-        views.append(StageView(st.number, st.label, s, f, when, state, progress, items))
+        milestone = st.kind == "outcome"
+        views.append(StageView(st.number, st.label, s, f, when, state, progress, items, milestone))
     return Timeline(tuple(views), start, end, today)
 
 
