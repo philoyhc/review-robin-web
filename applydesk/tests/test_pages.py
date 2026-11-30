@@ -1792,11 +1792,25 @@ def test_a_gate_card_follows_ruling_28(client: TestClient) -> None:
     Response fields, then Results; no Runs as."""
     text = client.get(f"/applydesk/operator/exercises/{EX}/process").text
     gate = text[text.index('data-item="gate"') : text.index('data-pc-act="remove-gate"')]
-    assert re.findall(r'<details class="gsec" data-gsec="(\w+)"', gate) == ["gate", "evaluators"]
-    assert '<details class="gsec" data-gsec="gate" open' not in gate  # shut on load
+    # Segment AD2Z rung 7d (mock-up v6): five sub-cards, in this order,
+    # each shut, saying what it holds.
+    assert re.findall(r'<details class="gsec" data-gsec="(\w+)"', gate) == [
+        "rule",
+        "evaluators",
+        "fields",
+        "method",
+        "results",
+    ]
+    assert '<details class="gsec" data-gsec="rule" open' not in gate  # shut on load
     sums = re.findall(r"data-gsec-sum>([^<]*)<", gate)
-    assert sums[0].startswith("Review Robin Session (custom) · Enters: Status is Submitted")
+    assert sums[0].startswith("Enters: Status is Submitted")
     assert sums[1] == "Current RAs 29–30 · Total 29–30 · Automatic"
+    assert sums[3] == "Review Robin Session (custom)"
+    # Method holds the type, the description, Confidential and the button
+    # that makes its Review Robin session (author, 2026-11-30).
+    method = gate[gate.index('data-gsec="method"') : gate.index('data-gsec="results"')]
+    assert 'data-pc="type"' in method and 'data-pc="description"' in method
+    assert 'data-pc="confidential"' in method and "data-pc-rr-create" in method
     assert re.findall(
         r'<option value="([\w-]+)"( selected)?>', gate[gate.index('data-pc="type"') :]
     )[:2] == [("RRW", ""), ("RRW-custom", " selected")]
@@ -1805,7 +1819,7 @@ def test_a_gate_card_follows_ruling_28(client: TestClient) -> None:
     assert 'data-pc="confidential"' in gate and ">Confidential<" in gate
     order = [
         gate.index(m)
-        for m in ('data-gsec="gate"', 'data-gsec="evaluators"', ">Response fields<", ">Results<")
+        for m in ('data-gsec="rule"', 'data-gsec="evaluators"', ">Response fields<", ">Results<")
     ]
     assert order == sorted(order)
     assert re.findall(r'data-rf="(\w+)"', gate) == ["score", "comment"]
