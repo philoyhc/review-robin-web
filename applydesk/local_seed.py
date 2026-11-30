@@ -256,14 +256,17 @@ def open_form(client: TestClient, owner: Person, settings: IdentitySettings) -> 
     """Scenario 1: a published Form, open for 30 days from the run, that
     anyone signed in may apply to; two panels; six applications by people
     of the local directory, four submitted and two drafts. Local Operator
-    has not applied: submitting is AD4C's."""
+    has not applied: submitting is AD4C's. After the Form, in draft, a
+    Review gate read by the Readers for two weeks from its close, and an
+    Award outcome a week after that, each a stage of its own (segment
+    AD2Z)."""
     found = _existing(owner.id, OPEN_FORM, lambda e: _count(e, Application) >= APPLICANTS)
     if found is not None:
         return Made(OPEN_FORM, found, made=False)
     public_id = _make(client, OPEN_FORM)
     base = f"/operator/exercises/{public_id}"
     operator = (settings.fake_auth_name, settings.fake_auth_email)
-    _, mentors = _panels(client, public_id, operator, start=0)
+    readers, mentors = _panels(client, public_id, operator, start=0)
 
     from applydesk import form_store
 
@@ -300,15 +303,13 @@ def open_form(client: TestClient, owner: Person, settings: IdentitySettings) -> 
                 "to": _when(now + OPEN_FOR),
                 "shown": True,
                 "published": True,
-                "form": {
-                    "from": _when(now - OPENED),
-                    "to": _when(now + OPEN_FOR),
-                    "receipt": True,
-                    "reminder": False,
-                },
+                # The form's window is its stage's (segment AD2Z).
+                "form": {"receipt": True, "reminder": False},
                 "gates": [],
                 "outcome": None,
-            }
+            },
+            _review(readers, now + OPEN_FOR),
+            _award(now + OPEN_FOR + REVIEW_FOR + timedelta(days=7)),
         ],
     }
     _ok(client.post(f"{base}/process", json=process), "Process's Save")
@@ -321,6 +322,90 @@ def open_form(client: TestClient, owner: Person, settings: IdentitySettings) -> 
         raise LocalSeedRefused(f"Opening the form was refused: {moved.headers['location']}")
     _applications(public_id, owner, settings)
     return Made(OPEN_FORM, public_id, made=True)
+
+
+#: How long the Review gate runs from the form's close (segment AD2Z).
+REVIEW_FOR = timedelta(days=14)
+
+
+def _review(readers: str, opens: datetime) -> dict[str, object]:
+    """The open form's Review: a draft gate stage, opening where the Form
+    closes (segment AD2Z), each application read by two Readers who rate it."""
+    return {
+        "name": "Review",
+        "from": _when(opens),
+        "to": _when(opens + REVIEW_FOR),
+        "shown": True,
+        "published": False,
+        "form": None,
+        "gates": [
+            {
+                "key": "gnew1",
+                "label": "Readers' rating",
+                "from": "",
+                "to": "",
+                "description": "Two Readers rate each application.",
+                "confidential": False,
+                "rule": None,
+                "mode": "automatic",
+                "sources": [{"kind": "panel", "ref": readers, "min": 2, "max": 2}],
+                "total": {"min": 2, "max": 2},
+                "fields": [
+                    {
+                        "key": "f1",
+                        "label": "Rating",
+                        "type": "integer",
+                        "min": "1",
+                        "max": "5",
+                        "step": "1",
+                        "options": "",
+                        "required": True,
+                        "help": "1 weak, 5 outstanding",
+                    }
+                ],
+                "results": [
+                    {
+                        "key": "r1",
+                        "name": "Mean rating",
+                        "source": "f1",
+                        "derive": "mean",
+                        "value": "",
+                        "at_least": 1,
+                        "ignore_zero": False,
+                    }
+                ],
+            }
+        ],
+        "outcome": None,
+    }
+
+
+def _award(on: datetime) -> dict[str, object]:
+    """The open form's Award: a draft outcome stage, a milestone on its one
+    date (segment AD2Z), reading the Review's mean rating."""
+    return {
+        "name": "Award",
+        "from": "",
+        "to": "",
+        "shown": True,
+        "published": False,
+        "form": None,
+        "gates": [],
+        "outcome": {
+            "key": "onew2",
+            "label": "Award",
+            "due": _when(on.replace(hour=17, minute=0)),
+            "values": ["Awarded", "Not awarded"],
+            "weights": {},
+            "rule": {
+                "when": [["res", "gnew1.r1", "ge", "3.5"]],
+                "then": "Awarded",
+                "otherwise": "Not awarded",
+            },
+            "applicants_email": True,
+            "evaluators_email": False,
+        },
+    }
 
 
 def _signed_in(name: str, email: str, settings: IdentitySettings) -> Identity:

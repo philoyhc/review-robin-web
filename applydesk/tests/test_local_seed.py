@@ -52,6 +52,14 @@ def test_the_open_form_scenario() -> None:
     assert made.made
     plan = stages.plan_of(made.public_id)
     assert plan.stages[0].status == "Published" and plan.stages[0].form
+    # Segment AD2Z: then a gate and an outcome, each a stage of its own,
+    # in draft; the gate opens where the form closes, the outcome a day.
+    assert [st.kind for st in plan.stages] == ["form", "gates", "outcome"]
+    assert [st.status for st in plan.stages[1:]] == ["Draft", "Draft"]
+    form, review, award = plan.stages
+    assert form.when and review.when and award.when
+    assert review.when.start == form.when.end
+    assert award.when.start == award.when.end > review.when.end
     session = db.new_session()
     try:
         row = session.scalars(select(Exercise).where(Exercise.public_id == made.public_id)).one()
