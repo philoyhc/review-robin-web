@@ -1580,6 +1580,7 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
     # The settings and the revision Details' Lock names, from one read.
     exercise, revision = exercise_store.stored_at(found)
     tl = timeline.of(exercise)
+    rows = locks.stage_rows(exercise)
     op_q = request.query_params.get("op_q", "").strip()
     session = db.new_session()
     try:
@@ -1617,7 +1618,8 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
         revision=revision,
         # Read-only until restored (the author, 2026-11-22).
         archived=exercise_store.is_archived(exercise.public_id),
-        stage_rows=locks.stage_rows(exercise),
+        stage_rows=home_ops.timeline_rows(rows),
+        lead=home_ops.lead(exercise, rows),
         STATUS_CHIP=locks.STATUS_CHIP,
         # The viewer's other exercises' codes and names, so Details refuses
         # a clashing code on the page (segment AD1I Semantics); a clash with

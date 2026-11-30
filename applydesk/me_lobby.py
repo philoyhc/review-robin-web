@@ -8,7 +8,8 @@ answer. The template draws them and decides nothing.
 - **Current stage**: the stage under way, with *Closes <day>*; before the
   first or between two, the next, with *Opens <day>* (author, 2026-11-29);
   after the last, the last, with *Closed <day>*; a Closed exercise, *Closed*.
-  The form's stage reads the form's own open and close.
+  The form's stage reads the form's own open and close. An Outcome, a
+  milestone, reads *On <day>* wherever it falls (segment AD2Z).
 - **Pills**: each application, titled as the published form and numbered
   when there are several, its state after the label; then *Start* for the
   next one while the form takes it, the person holds no draft, and their
@@ -95,7 +96,7 @@ def current_stage(e: sample_data.Exercise, today: date | None = None) -> tuple[s
     the stage under way with *Closes <day>*; else, before the first or in a
     gap between two, the next with *Opens <day>*; after the last, the last
     with *Closed <day>*. The form's stage reads the form's own open and
-    close. A Closed exercise reads *Closed*."""
+    close. A Closed exercise reads *Closed*; an Outcome, *On <day>*."""
     if e.state == "Closed":
         return "Closed", ""
     t = timeline.of(e, today, applicant=True)
@@ -109,8 +110,8 @@ def current_stage(e: sample_data.Exercise, today: date | None = None) -> tuple[s
             return window.start.date(), window.end.date()
         return s.start, s.end
 
-    def line(word: str, day: date | None) -> str:
-        return f"{word} {_day(day)}" if day else ""
+    def line(word: str, day: date | None, s: timeline.StageView) -> str:
+        return f"{'On' if s.milestone else word} {_day(day)}" if day else ""
 
     dated = [(s, *span(s)) for s in t.stages if s.start and s.end]
     if not dated:
@@ -119,13 +120,13 @@ def current_stage(e: sample_data.Exercise, today: date | None = None) -> tuple[s
         return (held.name, "") if held else ("Not started", "")
     for s, opens, closes in dated:
         if opens and closes and opens <= t.today <= closes:
-            return s.name, line("Closes", closes)
+            return s.name, line("Closes", closes, s)
     ahead = [(s, opens) for s, opens, _ in dated if opens and opens > t.today]
     if ahead:
         s, opens = min(ahead, key=lambda pair: pair[1] or t.today)
-        return s.name, line("Opens", opens)
+        return s.name, line("Opens", opens, s)
     s, _, closes = max(dated, key=lambda row: row[2] or t.today)
-    return s.name, line("Closed", closes)
+    return s.name, line("Closed", closes, s)
 
 
 def _not_yet(e: sample_data.Exercise) -> bool:

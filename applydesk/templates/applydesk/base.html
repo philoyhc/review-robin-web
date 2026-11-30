@@ -212,6 +212,15 @@
     .tl-dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface-card); font-size: 12px; font-weight: 700; color: var(--accent); box-sizing: border-box; }
     .tl-done .tl-dot, .tl-closed .tl-dot { background: var(--accent); color: var(--on-accent); }
     .tl-now .tl-dot { box-shadow: 0 0 0 4px var(--accent-tint); }
+    /* An Outcome, a milestone (segment AD2Z): one date, drawn as a dot on
+       the track, its stage's number in a square. */
+    .tl-milestone .tl-dot { border-radius: 4px; }
+    .tl[data-layout="h"] .tl-milestone .tl-bar, .tl[data-layout="h"] .tl-milestone.tl-now .tl-bar { background: none; border-width: 0; }
+    .tl[data-layout="h"] .tl-milestone .tl-bar::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--accent); }
+    .tl[data-layout="h"] .tl-milestone.tl-next .tl-bar::before { border-top-style: dashed; }
+    .tl[data-layout="h"] .tl-milestone .tl-bar::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface-card); box-sizing: border-box; transform: translate(-50%, -50%); }
+    .tl[data-layout="h"] .tl-milestone.tl-done .tl-bar::after, .tl[data-layout="h"] .tl-milestone.tl-now .tl-bar::after { background: var(--accent); }
+    .tl-lead { margin: 0 0 12px; }
     .tl-name { margin: 0; font-size: 15px; overflow-wrap: anywhere; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .card .tl-when { margin: 2px 0 8px; font-size: 13px; color: var(--text-subtle); }
     .tl-items { margin: 0; padding: 0; list-style: none; font-size: 13.5px; }

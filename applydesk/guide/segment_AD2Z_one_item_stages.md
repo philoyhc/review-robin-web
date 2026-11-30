@@ -104,6 +104,10 @@ Rungs 3 and 4 (2026-11-30):
 - Found: rung 2b's hidden Starts and Ends (an outcome's stage, Create dossiers) still showed, because `.fc-l`'s display beat `[hidden]`. This is fixed by `.pc-row > [hidden]`.
 - Deferred to the author's check: a single-item stage's name is still entered twice, once for the stage and once for its gate or outcome. Gate and outcome names feed Review Robin, rules and emails.
 
+Rung 5 (2026-11-30):
+- `timeline.of` leaves Create dossiers off both pages. Home's operator part leads with it (`home_ops.lead`), and `home_ops.timeline_rows` keeps the other stages' rows lined up with the timeline.
+- An Outcome's stage is `StageView.milestone`. Horizontally it is a dot on a line; vertically its number sits in a square. Its *Now* marker reads *Today*.
+
 ## PR ladder
 
 1. **This plan and mock-up v1** (prose and an image).

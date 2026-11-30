@@ -294,3 +294,15 @@ def test_an_exercise_taken_off_me_has_no_row_though_applied_in() -> None:
         session.close()
     assert client.get(f"/applydesk/me/exercises/{made.public_id}").status_code == 404
     assert f'data-me-row="{made.public_id}"' not in client.get("/applydesk/me").text
+
+
+def test_an_outcome_reads_on_its_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Segment AD2Z: an Outcome is a milestone, *On <day>*, before, on or
+    after its date."""
+    award = dataclasses.replace(
+        _view("Award", date(2027, 2, 20), date(2027, 2, 20), "Next", 3), milestone=True
+    )
+    ahead = _timeline(monkeypatch, date(2027, 2, 12), APPS, REVIEW, award)
+    assert me_lobby.current_stage(ahead) == ("Award", "On 20 Feb 2027")
+    after = _timeline(monkeypatch, date(2027, 3, 1), APPS, REVIEW, award)
+    assert me_lobby.current_stage(after) == ("Award", "On 20 Feb 2027")
