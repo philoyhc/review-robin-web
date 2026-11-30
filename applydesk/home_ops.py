@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from applydesk import candidates, db, locks, sample_data, stages, tones, workflow
+from applydesk import candidates, db, dossiers, locks, sample_data, stages, tones, workflow
 from applydesk.sample_data import Exercise
 
 
@@ -121,8 +121,8 @@ def lead(e: Exercise, rows: list[locks.StageRow]) -> Lead | None:
     if row.status == "Draft":
         detail = f"{workflow.plural(_listed(e.public_id), 'person', 'people')} listed"
     else:
-        made = sum(a.state != "Withdrawn" for a in sample_data.applications_of(e.public_id))
-        detail = workflow.plural(made, "dossier")
+        # The dossiers this stage made, not the Form's applications (Codex).
+        detail = workflow.plural(len(dossiers.candidate_rows(e.public_id)), "dossier")
     return Lead(row.status, detail, row.blocking, row.setup, row.warnings)
 
 
