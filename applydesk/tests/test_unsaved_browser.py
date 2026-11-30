@@ -52,9 +52,7 @@ def test_process_marks_a_change_and_asks_before_leaving(page: Page) -> None:
     assert not mark.is_visible() and not page.evaluate(LEAVES)
     page.locator("#pc-cards > .pc [data-fc-toggle]").first.click()
     assert not mark.is_visible()
-    page.locator("#pc-cards > .pc [data-pc-plus] > summary").first.click()
-    assert not mark.is_visible()  # opening the menu is no change
-    page.locator('#pc-cards > .pc [data-pc-plus-kind="gate"]').first.click()
+    page.locator("#pc-cards > .pc [data-pc-plus]").first.click()
     assert mark.is_visible()
     assert page.evaluate(LEAVES)
 

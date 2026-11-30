@@ -70,7 +70,7 @@
     {{ per_person_box(hidden=from_dossiers) }}
     </fieldset>
   </div>
-  <p class="pc-line muted pc-hint">Blank: the stage's dates. Its questions are built on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/form') }}">Form</a>.</p>
+  <p class="pc-line muted pc-hint">It is open for its stage's dates. Its questions are built on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/form') }}">Form</a>.</p>
   {# The invite list, shown while Invitees is chosen; kept when another
      choice is picked (segment AD2I). Outside the Form's lock, as Create
      dossiers' list is: people are invited, or taken off, while it is open,
@@ -89,7 +89,7 @@
     </div>
     <p class="pc-line muted pc-hint">Each email ticked is a template owed on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}">Emails</a>; <em>Template →</em> opens one once saved.</p>
   </div>
-  <div class="pc-item-foot"><button type="button" class="btn btn-destructive" data-pc-act="remove-form">Remove the form</button></div>
+  <div class="pc-item-foot"><button type="button" class="btn btn-destructive pc-rm-item" data-pc-act="remove-form">Remove the form</button></div>
   </fieldset>
   </div>
 </div>
@@ -168,7 +168,7 @@
   <div class="pi-body">
   <p class="pc-line">People added by hand, with the dossiers each holds, for the gates that follow. A Form after it writes to these dossiers.</p>
   {{ people_list("candidates", listed, url('/operator/exercises/' ~ exercise.public_id ~ '/candidates'), "dossier", "dossiers", "A CSV has an <em>Email</em> column and, if you like, a <em>Name</em> and a <em>Title</em>; each row is one dossier.", true, count=true, label="Add people", manage=("Dossiers", url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers'), not saved)) }}
-  <div class="pc-item-foot"><button type="button" class="btn btn-destructive" data-pc-act="remove-candidates">Remove Create dossiers</button></div>
+  <div class="pc-item-foot"><button type="button" class="btn btn-destructive pc-rm-item" data-pc-act="remove-candidates">Remove Create dossiers</button></div>
   </div>
 </div>
 {% endmacro %}
@@ -342,7 +342,7 @@
     <summary><span class="gsec-t">Gate</span><span class="gsec-s" data-gsec-sum>{{ gate_summary(plan, g) }}</span></summary>
     <div class="gsec-b">
       <div class="pc-row">
-        <label class="fc-l pc-wide">Name<input class="fc-in" data-pc="item-name" maxlength="200" value="{{ g.label }}" placeholder="Untitled gate"></label>
+        <label class="fc-l pc-wide pc-item-name">Name<input class="fc-in" data-pc="item-name" maxlength="200" value="{{ g.label }}" placeholder="Untitled gate"></label>
         <label class="fc-l pc-type">Type<select class="fc-in" data-pc="type"{{ sent_attr(sent) }} title="Custom: Review Robin may reorder the fields, set required, add its own and branch between them; the gate's fields stay as set here">{% for k, label in gate_types %}<option value="{{ k }}"{% if k == (g.via or "RRW") %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
       </div>
       <label class="fc-l">Description<textarea class="fc-in" rows="1" data-fit-box data-pc="description" placeholder="What evaluators do at this gate, as Review Robin shows it"{{ sent_attr(sent) }}>{{ g.description }}</textarea></label>
@@ -414,7 +414,7 @@
      still be edited, but what was sent stays as sent. #}
   <p class="pc-line muted pr-rrw" data-pr-send data-tz="{{ timezone(exercise) }}" data-contact="{{ help_contact(exercise) }}"{% if sent %} data-fixed{% endif %}>Review Robin receives <strong>{{ g.label.strip() or "Untitled gate" }}</strong>{{ (": " ~ desc) if desc }}, open {{ window or "when its stage's dates are set" }} ({{ timezone(exercise) }}); help contact {{ help_contact(exercise) }}; tagged <code>applydesk</code>.</p>
   <p class="pc-line muted pr-rrw" data-pr-rrw{% if not fs %} hidden{% endif %}>For Review Robin, each evaluator answers: {% for f in fs %}<strong>{{ f.label or "Untitled field" }}</strong> ({{ field_text(f.field) }}{{ ", required" if f.required }}{{ ("; help: “" ~ f.help ~ "”") if f.help }}){{ "; " if not loop.last }}{% endfor %}.</p>
-  <div class="pc-item-foot"><button type="button" class="btn btn-destructive" data-pc-act="remove-gate">Remove the gate</button></div>
+  <div class="pc-item-foot"><button type="button" class="btn btn-destructive pc-rm-item" data-pc-act="remove-gate">Remove the gate</button></div>
   </fieldset>
   {# Segment 23J (amended, 2026-11-25): the gate's Review Robin session
      made from here, at the card's end, opened in a new tab by its code;
@@ -444,7 +444,7 @@
   </div>
   {{ lock_open(item_lock(o)) }}
   <div class="pc-row">
-    <label class="fc-l pc-wide">Name<input class="fc-in" data-pc="item-name" maxlength="200" value="{{ o.label }}" placeholder="Untitled outcome"></label>
+    <label class="fc-l pc-wide pc-item-name">Name<input class="fc-in" data-pc="item-name" maxlength="200" value="{{ o.label }}" placeholder="Untitled outcome"></label>
   </div>
   {# Its values, one row each (AD-57): a row keeps its key when renamed,
      and the rules naming it follow on the page. #}
@@ -484,7 +484,7 @@
     </div>
   </div>
   <p class="pc-line muted">{{ ("Released " ~ o.released) if o.released else "Not released yet: its Released checkbox is on Dossiers." }}</p>
-  <div class="pc-item-foot"><button type="button" class="btn btn-destructive" data-pc-act="remove-outcome">Remove the outcome</button></div>
+  <div class="pc-item-foot"><button type="button" class="btn btn-destructive pc-rm-item" data-pc-act="remove-outcome">Remove the outcome</button></div>
   </fieldset>
   </div>
 </div>
@@ -548,6 +548,22 @@
   <div class="fc-body{% if not st.form and not st.columns %} pc-body-empty{% endif %}">
     {{ status_box(st, status) }}
     <div class="pc-row">
+      {# Segment AD2Z rung 7a (author, 2026-11-30, mock-up v3): a stage's
+         kind from its own dropdown, in place of the item buttons; the
+         script greys the kinds the rules refuse, saying why. #}
+      {% set kind_now = "form" if st.form else ("candidates" if st.candidates else ("outcome" if outs else ("gate" if gates else ""))) %}
+      {% set cand_st = plan.stages | selectattr("candidates") | first %}
+      {% set other_form = plan.form_stage and not st.form %}
+      {% set other_cand = cand_st and not st.candidates %}
+      {% set begin = "" if (other_form or other_cand) else "begin with the Form or Create dossiers" %}
+      {% set why = {
+        "form": "another stage holds the form" if other_form else "",
+        "candidates": "another stage holds Create dossiers" if other_cand else ("the Form creates the dossiers" if other_form else ("Create dossiers is the first stage" if st.number > 1 else "")),
+        "gate": begin, "outcome": begin} %}
+      <label class="fc-l pc-kind-l">Kind<select class="fc-in" data-pc="kind" data-was="{{ kind_now }}">
+        <option value=""{% if not kind_now %} selected{% endif %}>Choose…</option>
+        {% for v, t in (("form", "Form"), ("candidates", "Create dossiers"), ("gate", "Gate"), ("outcome", "Outcome")) %}<option value="{{ v }}" data-label="{{ t }}"{% if kind_now == v %} selected{% endif %}{% if why[v] %} disabled{% endif %}>{{ t }}{% if why[v] %} ({{ why[v] }}){% endif %}</option>{% endfor %}
+      </select></label>
       <label class="fc-l pc-wide">Stage name<input class="fc-in" data-pc="name" maxlength="200" value="{{ st.name }}" placeholder="Stage {{ st.number }}"></label>
       {# Segment AD2Z: an outcome's stage takes its one date from the
          outcome's Due; Create dossiers' is undated and never shown. #}
@@ -566,26 +582,8 @@
     {% for g in gates %}{{ gate_item(plan, g, rule_text, open=lone, window=window_text(window(st, g))) }}{% endfor %}
     {% for o in outs %}{{ outcome_item(plan, o, rule_text, open=lone) }}{% endfor %}
     <p class="pc-line pc-move-said" data-pc-move-said role="status" hidden></p>
-    {# Ruling 84: until a Form or Create dossiers is in the process, a
-       stage offers only those two; gates and outcomes wait. #}
-    {% set first_item = plan.form_stage or (plan.stages | selectattr("candidates") | first) %}
-    <p class="pc-line muted pc-empty" data-pc-empty>{% if first_item %}Nothing in this stage yet: add the form, a gate or an outcome.{% else %}Nothing yet: begin with the Form or Create dossiers.{% endif %}</p>
-    {# Segment AD2Z (author, 2026-11-29): a stage holds one item, the Form,
-       Create dossiers or an outcome, or holds gates running together; Create
-       dossiers is the first stage. Ruling 83 as amended: a Form creates the
-       dossiers, so none is created by hand once it exists. #}
-    {% set cand_st = plan.stages | selectattr("candidates") | first %}
-    {% set empty = not (st.form or st.candidates or gates or outs) %}
-    {% set why_gate = "A stage holding the form holds no gate" if st.form else ("Create dossiers is a stage of its own" if st.candidates else ("An outcome is a stage of its own" if outs else "")) %}
-    {% set why_out = "A stage holds one outcome at most" if outs else ("" if empty else "An outcome is a stage of its own") %}
-    {% set why_cand = "This stage holds Create dossiers" if st.candidates else ("Another stage holds Create dossiers" if cand_st else ("The Form creates the dossiers" if plan.form_stage else ("Create dossiers is a stage of its own" if not empty else ("Create dossiers is the first stage" if st.number > 1 else "")))) %}
-    {% set why_form = "This stage holds the form" if st.form else ("A stage holding gates holds no form" if gates else ("The Form is a stage of its own" if not empty else ("Another stage holds the form" if plan.form_stage else ""))) %}
-    <div class="pc-adds"{% if not empty %} hidden{% endif %}>
-      <button type="button" class="btn btn-secondary" data-pc-act="gate"{% if not first_item %} hidden{% endif %}{% if why_gate %} disabled title="{{ why_gate }}"{% endif %}>+Gate</button>
-      <button type="button" class="btn btn-secondary" data-pc-act="outcome"{% if not first_item %} hidden{% endif %}{% if why_out %} disabled title="{{ why_out }}"{% endif %}>+Outcome</button>
-      <button type="button" class="btn btn-secondary" data-pc-act="candidates"{% if why_cand %} disabled title="{{ why_cand }}"{% endif %}>+Create dossiers</button>
-      <button type="button" class="btn btn-secondary" data-pc-act="form"{% if why_form %} disabled title="{{ why_form }}"{% endif %}>+Form</button>
-    </div>
+    {# A stage takes its item from its Kind (segment AD2Z rung 7a). #}
+    <p class="pc-line muted pc-empty" data-pc-empty>Choose its kind.</p>
     <div class="fc-foot">
       <button type="button" class="btn btn-secondary" data-pc-split{% if gates | length < 2 %} hidden{% endif %}>Split into separate stages</button>
       <button type="button" class="btn btn-secondary" data-pc-alongside{% if not gates %} hidden{% endif %}>+Gate alongside</button>
@@ -593,16 +591,9 @@
       <button type="button" class="btn btn-destructive fc-del" data-fc-act="delete"{% if last %} disabled title="The last stage cannot be deleted"{% endif %}>Delete</button>
     </div>
   </div>
-  {# *+Stage* after this stage, by kind (segment AD2Z, mock-up v1). Inside
-     the card, so the cards stay each other's siblings for moving. #}
-  <details class="pc-plus" data-pc-plus>
-    <summary class="btn btn-secondary">+Stage</summary>
-    <div class="pc-plus-menu" role="group" aria-label="Add a stage after {{ st.label }}">
-      <button type="button" class="btn btn-secondary" data-pc-plus-kind="form">Form</button>
-      <button type="button" class="btn btn-secondary" data-pc-plus-kind="candidates">Create dossiers</button>
-      <button type="button" class="btn btn-secondary" data-pc-plus-kind="gate">Gate</button>
-      <button type="button" class="btn btn-secondary" data-pc-plus-kind="outcome">Outcome</button>
-    </div>
-  </details>
+  {# *+Stage* after this stage: a blank stage, its kind picked from its
+     own dropdown (segment AD2Z, mock-up v3). Inside the card, so the cards
+     stay each other's siblings for moving. #}
+  <div class="pc-plus"><button type="button" class="btn btn-secondary" data-pc-plus aria-label="Add a stage after {{ st.label }}">+Stage</button></div>
 </article>
 {% endmacro %}

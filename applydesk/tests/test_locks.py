@@ -41,7 +41,7 @@ def test_an_item_open_after_the_end_leaves_the_stage_overdue() -> None:
     e, st, selection = _e(RA), _stage(RA, 4), _stage(RA, 5)
     later = datetime(2026, 12, 5, 9)
     assert locks.stage_status(e, st, later) == "Overdue"
-    assert locks.outstanding(e, st) == ("Staff interview's results are not in",)
+    assert locks.outstanding(e, st) == ("Interviews's results are not in",)
     assert locks.stage_status(e, selection, later) == "Overdue"
     assert locks.outstanding(e, selection) == ("Selection is not released",)
 
@@ -70,7 +70,7 @@ def test_publishing_names_what_the_stage_lacks() -> None:
     assert locks.publish_problems(e, second) == (
         "Selection has no start and end.",
         "Stage 1 is not published yet.",
-        "Gate 1 · Placement interview has no evaluators.",
+        "Gate 1 · Selection has no evaluators.",
     )
     blank = _e(BLANK)
     assert locks.publish_problems(blank, _stage(BLANK, 1)) == (
@@ -139,7 +139,7 @@ def test_publishing_reads_the_outline_s_checks(monkeypatch: pytest.MonkeyPatch) 
     decides = replace(selection, columns=(replace(o2, rule=bad_rule),))
     monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, decides))  # pyright: ignore[reportPrivateUsage]  -- as above
     problems = locks.publish_problems(e, broken) + locks.publish_problems(e, decides)
-    assert any(p.startswith("Gate 3 · Staff interview: the Total's") for p in problems)
+    assert any(p.startswith("Gate 3 · Interviews: the Total's") for p in problems)
     assert "Selection's rule reads an outcome no longer in the process." in problems
     assert "Selection's rule decides \u201cHired\u201d, not among its values." in problems
 
@@ -157,9 +157,7 @@ def test_publishing_reads_each_source(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     broken = replace(interviews, columns=(gone,))
     monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, model[4]))  # pyright: ignore[reportPrivateUsage]  -- as above
-    assert locks.publish_problems(e, broken) == (
-        "Gate 3 · Staff interview: source 1's panel is gone.",
-    )
+    assert locks.publish_problems(e, broken) == ("Gate 3 · Interviews: source 1's panel is gone.",)
 
 
 def test_a_reversed_range_is_no_dates(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -222,7 +220,7 @@ def test_items_fall_inside_their_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     broken = replace(interviews, columns=(late,))
     monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, selection))  # pyright: ignore[reportPrivateUsage]  -- as above
     assert locks.publish_problems(e, broken) == (
-        "Gate 3 · Staff interview runs outside the dates of Interviews.",
+        "Gate 3 · Interviews runs outside the dates of Interviews.",
     )
     backwards = replace(
         g3, when=stages.StageDates(stages.day(2026, 12, 1), stages.day(2026, 11, 10))
@@ -230,7 +228,7 @@ def test_items_fall_inside_their_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     broken = replace(interviews, columns=(backwards,))
     after = replace(selection, columns=(replace(o2, due_at=stages.day(2026, 12, 10)),))
     monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, after))  # pyright: ignore[reportPrivateUsage]  -- as above
-    assert locks.publish_problems(e, broken) == ("Gate 3 · Staff interview ends before it starts.",)
+    assert locks.publish_problems(e, broken) == ("Gate 3 · Interviews ends before it starts.",)
     assert locks.publish_problems(e, after) == ("Selection is due outside the dates of Selection.",)
 
 
@@ -249,7 +247,7 @@ def test_an_outcome_reads_its_gates_wherever_they_sit(monkeypatch: pytest.Monkey
     on = stages.span(stages.day(2026, 11, 20), stages.day(2026, 11, 20))
     early = replace(selection, when=on, columns=(replace(o2, due_at=stages.day(2026, 11, 20, 17)),))
     monkeypatch.setitem(stages._STAGES, RA, (*model[:3], late, early))  # pyright: ignore[reportPrivateUsage]  -- as above
-    assert "Selection is due before Staff interview closes." in locks.publish_problems(e, early)
+    assert "Selection is due before Interviews closes." in locks.publish_problems(e, early)
 
 
 @pytest.mark.parametrize("public_id", [RA, "k7mfr3pq8z"])

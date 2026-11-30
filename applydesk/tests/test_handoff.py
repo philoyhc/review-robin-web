@@ -56,7 +56,7 @@ def test_the_files_carry_review_robin_s_columns() -> None:
     ]
     assert sent.files["settings"].startswith("field,value,data_type\r\n")
     assert (sent.name, sent.code) == (
-        "Recruitment and Selection of Residential Assistants — Staff interview",
+        "Recruitment and Selection of Residential Assistants — Interviews",
         f"{EX}-g3",
     )
 

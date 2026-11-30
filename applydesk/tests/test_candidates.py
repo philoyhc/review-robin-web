@@ -207,7 +207,7 @@ def test_process_places_candidates_on_one_stage() -> None:
     assert (
         page.count('class="pc-item" data-item="candidates"') == 2
     )  # the stage's, and the template
-    assert 'data-pc-act="candidates" disabled title="Another stage holds Create dossiers"' in page
+    assert "Create dossiers (another stage holds Create dossiers)</option>" in page
     both = {
         "stages": [
             _stage("People", candidates=True),
@@ -289,16 +289,15 @@ def test_a_form_takes_create_dossiers_away_and_follows_it() -> None:
 
     client = _client()
     page = client.get(f"{LOBBY}/{MODEL}/process").text  # the model's first stage holds the Form
-    assert 'data-pc-act="candidates" disabled title="The Form creates the dossiers"' in page
+    assert "Create dossiers (the Form creates the dossiers)</option>" in page
     made = _create(client)
     sent = {"stages": [_stage("People", candidates=True), _stage("Applications")]}
     assert _post_process(client, made, sent).status_code == 200
     page = client.get(f"{LOBBY}/{made}/process").text
     cards = page[page.index('id="pc-cards"') : page.index('<template id="pc-new-stage">')]
-    # The next stage offers +Form; Create dossiers' own is a stage of its
-    # own (segment AD2Z).
-    assert cards.count('data-pc-act="form">+Form</button>') == 1
-    assert 'data-pc-act="form" disabled title="The Form is a stage of its own"' in cards
+    # Either stage's Kind may be the Form, no other stage holding it
+    # (segment AD2Z rung 7a).
+    assert cards.count('<option value="form" data-label="Form">Form</option>') == 2
     moved = {"stages": [_stage("Applications"), _stage("People", candidates=True)]}
     refused = _post_process(client, made, moved)
     assert refused.status_code == 400

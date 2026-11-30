@@ -85,10 +85,30 @@ def _counts(page: Page) -> str:
     return page.locator("[data-pc-counts]").inner_text()
 
 
-def _add_stage(card: Locator, kind: str) -> None:
-    """*+Stage* below a card, by kind (segment AD2Z)."""
-    card.locator("[data-pc-plus] > summary").click()
-    card.locator(f'[data-pc-plus-kind="{kind}"]').click()
+def _add_stage(card: Locator, kind: str = "") -> Locator:
+    """*+Stage* below a card: a blank stage, its Kind then picked (segment
+    AD2Z rung 7a). The new stage is the one its Kind's focus is on."""
+    card.locator("[data-pc-plus]").click()
+    at = card.page.evaluate(
+        "Array.from(document.querySelectorAll('#pc-cards > .pc'))"
+        ".indexOf(document.activeElement.closest('.pc'))"
+    )
+    new = _cards(card.page).nth(at)
+    if kind:
+        _kind(new, kind)
+    return new
+
+
+def _kind(card: Locator, kind: str) -> None:
+    """A stage's Kind picked; a stage holding something asks first, and
+    the test says yes."""
+    if card.locator(".pc-item").count():
+        card.page.once("dialog", lambda d: d.accept())
+    card.locator('[data-pc="kind"]').select_option(kind)
+
+
+def _option(card: Locator, kind: str) -> Locator:
+    return card.locator(f'[data-pc="kind"] option[value="{kind}"]')
 
 
 def _open(card: Locator) -> None:
@@ -179,47 +199,73 @@ def test_moving_a_stage_renumbers_its_gates_and_outcome(page: Page) -> None:
         "Call for applications",
         "Interview",
         "Review",
-        "Shortlist",
+        "Shortlist for interview",
         "Finalists",
-        "Decision",
+        "Final results",
     ]
     moved = _cards(page).nth(1)
     _open(moved)
     kickers = moved.locator("[data-pc-kicker]").all_inner_texts()
     assert [k.upper() for k in kickers] == ["GATE 1"]
-    assert "Gate 1 · Interview" in page.locator("[data-pc-outline]").inner_text()
+    assert "2 GATE Interview" in page.locator("[data-pc-outline]").inner_text()
     assert "Moved Interview to 2 of 6." in page.locator("[data-pc-live]").inner_text()
 
 
-def test_the_form_sits_in_one_stage_never_beside_a_gate(page: Page) -> None:
+def test_the_form_is_one_stage_s_kind(page: Page) -> None:
+    """Segment AD2Z rung 7a: a stage's Kind; the Form is one stage's, the
+    others' Kind greying it with the reason."""
     page.goto(PAGE)
-    first, review, decision = _cards(page).nth(0), _cards(page).nth(1), _cards(page).nth(5)
-    for card in (review, decision):
+    first, review, last = _cards(page).nth(0), _cards(page).nth(1), _cards(page).nth(5)
+    for card in (first, review, last):
         _open(card)
-    assert review.locator('[data-pc-act="form"]').get_attribute("title") == (
-        "A stage holding gates holds no form"
-    )
-    # Segment AD2Z: the Form is a stage of its own.
-    assert decision.locator('[data-pc-act="form"]').get_attribute("title") == (
-        "The Form is a stage of its own"
-    )
-    _open(first)
-    first.locator('[data-pc-act="remove-form"]').click()
+    assert _option(review, "form").evaluate("o => o.disabled")
+    assert _option(review, "form").inner_text() == "Form (another stage holds the form)"
+    assert _option(first, "form").evaluate("o => !o.disabled")  # its own
+    _kind(first, "")  # the form goes, asked first
+    assert first.locator(".pc-item").count() == 0
     assert first.locator('[data-sum="holds"]').inner_text().upper() == "NO GATES"
-    assert decision.locator('[data-pc-act="form"]').is_disabled()
-    # +Stage offers a Form stage while no stage holds the form.
-    assert decision.locator('[data-pc-plus-kind="form"]').is_enabled()
-    _add_stage(decision, "form")
+    assert _option(last, "form").evaluate("o => !o.disabled")
+    _add_stage(last, "form")
     last = _cards(page).nth(6)
     assert last.locator('.pc-item[data-item="form"]').count() == 1
-    assert decision.locator('[data-pc-plus-kind="form"]').get_attribute("title") == (
-        "Another stage holds the form"
-    )
-    assert first.locator('[data-pc-act="form"]').get_attribute("title") == (
-        "Another stage holds the form"
-    )
+    assert _option(first, "form").inner_text() == "Form (another stage holds the form)"
     outline = page.locator("[data-pc-outline]").inner_text()
-    assert outline.index("Form") > outline.index("Decision")
+    assert outline.index("FORM") > outline.index("Final results")
+
+
+def test_a_stage_of_one_item_is_flat_and_named_by_its_stage(page: Page) -> None:
+    """Segment AD2Z rung 7a (mock-up v3): a stage's one item shows no head,
+    no name and no Remove of its own; its name follows the stage's. A
+    group's gates keep theirs."""
+    page.goto(PAGE)
+    review, interview = _cards(page).nth(1), _cards(page).nth(3)
+    _open(review)
+    _open(interview)
+    g3 = interview.locator('.pc-item[data-key="g3"]')
+    assert g3.locator(".pi-head").is_hidden()
+    assert g3.locator('[data-pc="item-name"]').is_hidden()
+    assert g3.locator('[data-pc-act="remove-gate"]').is_hidden()
+    assert g3.locator("[data-gsec]").first.is_visible()
+    interview.locator('[data-pc="name"]').fill("Panel interviews")
+    assert g3.locator('[data-pc="item-name"]').input_value() == "Panel interviews"
+    g1 = review.locator('.pc-item[data-key="g1"]')
+    assert g1.locator(".pi-head").is_visible()
+    assert g1.locator('[data-pc="item-name"]').input_value() == "Peer Review"
+
+
+def test_changing_a_filled_stage_s_kind_asks_first(page: Page) -> None:
+    """Rung 7a: a stage holding something keeps it unless the operator
+    says yes."""
+    page.goto(PAGE)
+    shortlist = _cards(page).nth(2)
+    _open(shortlist)
+    page.once("dialog", lambda d: d.dismiss())
+    shortlist.locator('[data-pc="kind"]').select_option("gate")
+    assert shortlist.locator('[data-pc="kind"]').input_value() == "outcome"
+    assert shortlist.locator('.pc-item[data-item="outcome"]').count() == 1
+    _kind(shortlist, "gate")
+    assert shortlist.locator('.pc-item[data-item="gate"]').count() == 1
+    assert shortlist.locator('.pc-item[data-item="outcome"]').count() == 0
 
 
 def test_a_blank_exercise_starts_with_one_open_stage(page: Page) -> None:
@@ -248,11 +294,10 @@ def test_a_stage_card_shows_its_number_and_kind(page: Page) -> None:
     _open(shortlist)
     assert review.locator("[data-pc-alongside]").is_visible()
     assert shortlist.locator("[data-pc-alongside]").is_hidden()
-    # Removing the outcome leaves an empty stage: no tag; a gate added
-    # makes it a gate stage.
-    shortlist.locator('[data-pc-act="remove-outcome"]').click()
+    # No kind leaves an empty stage: no tag; Gate makes it a gate stage.
+    _kind(shortlist, "")
     assert shortlist.locator("[data-pc-kind]").is_hidden()
-    shortlist.locator('[data-pc-act="gate"]').click()
+    _kind(shortlist, "gate")
     assert shortlist.locator("[data-pc-kind]").text_content() == "Gate"
     assert shortlist.locator("[data-pc-alongside]").is_visible()
     # Moving a stage renumbers the cards.
@@ -262,34 +307,30 @@ def test_a_stage_card_shows_its_number_and_kind(page: Page) -> None:
     assert cards.locator("[data-pc-n]").all_text_contents() == ["1", "2", "3", "4", "5", "6"]
 
 
-def test_a_new_stage_by_kind_opens_where_the_one_before_ends(page: Page) -> None:
-    """Segment AD2Z rung 4: *+Stage* adds a stage holding the kind picked,
-    its start filled from the end of the stage before it, or that stage's
-    date for an Outcome; an Outcome, a milestone, takes no start."""
+def test_a_new_stage_opens_where_the_one_before_ends(page: Page) -> None:
+    """Segment AD2Z: *+Stage* adds a blank stage, its start filled from the
+    end of the stage before it, or that stage's date for an Outcome, and
+    its Kind focused (rung 7a); an Outcome, a milestone, takes no start."""
     page.goto(PAGE)
     review = _cards(page).nth(1)
     _open(review)
     review.locator('[data-pc="to"]').fill("2026-11-10T23:59")
-    plus = review.locator("[data-pc-plus]")
-    assert plus.locator('[data-pc-plus-kind="form"]').get_attribute("title") == (
-        "Another stage holds the form"
-    )
-    assert plus.locator('[data-pc-plus-kind="candidates"]').get_attribute("title") == (
-        "The Form creates the dossiers"
-    )
-    _add_stage(review, "gate")
-    new = _cards(page).nth(2)
-    assert new.locator("[data-pc-kind]").text_content() == "Gate"
+    new = _add_stage(review)
+    assert new.locator('[data-pc="kind"]').evaluate("e => e === document.activeElement")
     assert new.locator('[data-pc="from"]').input_value() == "2026-11-10T23:59"
-    assert plus.get_attribute("open") is None  # the menu shuts
-    assert new.locator('[data-pc="name"]').evaluate("e => e === document.activeElement")
-    _add_stage(new, "outcome")
-    out = _cards(page).nth(3)
+    assert new.locator("[data-pc-kind]").is_hidden()
+    assert _option(new, "form").inner_text() == "Form (another stage holds the form)"
+    assert _option(new, "candidates").inner_text() == (
+        "Create dossiers (the Form creates the dossiers)"
+    )
+    _kind(new, "gate")
+    assert new.locator("[data-pc-kind]").text_content() == "Gate"
+    out = _add_stage(new, "outcome")
     assert out.locator("[data-pc-kind]").text_content() == "Outcome"
     assert out.locator('[data-pc="from"]').is_hidden()
     out.locator('[data-pc="due"]').fill("2026-11-20T17:00")
-    _add_stage(out, "gate")
-    assert _cards(page).nth(4).locator('[data-pc="from"]').input_value() == "2026-11-20T17:00"
+    after = _add_stage(out, "gate")
+    assert after.locator('[data-pc="from"]').input_value() == "2026-11-20T17:00"
     assert _counts(page) == "9 stages · 5 gates · 4 outcomes"
 
 
@@ -342,25 +383,15 @@ def test_gates_and_an_outcome_are_added_and_removed(page: Page) -> None:
     new.locator('[data-pc="item-name"]').fill("Community panel")
     assert new.locator("[data-pc-kicker]").text_content() == "Gate 3"
     outline = page.locator("[data-pc-outline]").inner_text()
-    assert "Gate 3 · Community panel" in outline and "Gate 4 · Interview" in outline
+    # A group lists its gates; a stage of one is one line (rung 7a).
+    assert "Gate 3 · Community panel" in outline and "Gate 4 ·" not in outline
     assert _counts(page) == "6 stages · 4 gates · 3 outcomes"
-    # An outcome is a stage of its own (segment AD2Z), one to a stage: its
-    # button refuses beside gates, and on a stage holding one until it is
-    # removed.
-    assert review.locator('[data-pc-act="outcome"]').get_attribute("title") == (
-        "An outcome is a stage of its own"
-    )
     assert review.locator('[data-sum="holds"]').text_content() == "3 gates"
+    # An outcome is a stage of its own (segment AD2Z): its Kind, picked.
     shortlist = _cards(page).nth(2)
-    _open_all(shortlist)
-    add_out = shortlist.locator('[data-pc-act="outcome"]')
-    assert add_out.is_disabled()
-    assert shortlist.locator('[data-pc-act="gate"]').get_attribute("title") == (
-        "An outcome is a stage of its own"
-    )
-    shortlist.locator('[data-pc-act="remove-outcome"]').click()
-    assert add_out.is_enabled()
-    add_out.click()
+    _open(shortlist)
+    _kind(shortlist, "")
+    _kind(shortlist, "outcome")
     assert shortlist.locator('.pc-item[data-item="outcome"]').count() == 1
     assert _counts(page) == "6 stages · 4 gates · 3 outcomes"
     # An opened gate keeps its place (AD-01, ruling 29); the new one goes.
@@ -371,27 +402,25 @@ def test_gates_and_an_outcome_are_added_and_removed(page: Page) -> None:
     assert why.startswith("Its Review Robin session has opened")
     removes.nth(2).click()
     assert review.locator('.pc-item[data-item="gate"]').count() == 2
-    # Removing every gate lets a stage take the form, were it free.
+    # A stage of one gate shows no Remove: its Kind takes it away.
     interview = _cards(page).nth(3)
-    _open_all(interview)
-    interview.locator('[data-pc-act="remove-gate"]').click()
-    assert interview.locator('[data-pc-act="form"]').get_attribute("title") == (
-        "Another stage holds the form"
-    )
+    _open(interview)
+    assert interview.locator('[data-pc-act="remove-gate"]').is_hidden()
+    _kind(interview, "")
+    assert _option(interview, "form").inner_text() == "Form (another stage holds the form)"
 
 
-def test_a_stage_holding_the_form_takes_no_gate(page: Page) -> None:
+def test_a_stage_holding_the_form_waits_to_be_a_gate(page: Page) -> None:
+    """Ruling 84 on the Kind: gates and outcomes wait for a Form or Create
+    dossiers in another stage, so the Form's own stage may not turn into
+    one while it is the only first item."""
     page.goto(PAGE)
     first = _cards(page).nth(0)
     _open(first)
-    gate = first.locator('[data-pc-act="gate"]')
-    assert gate.is_disabled()
-    assert gate.get_attribute("title") == "A stage holding the form holds no gate"
-    # Nor an outcome beside it (segment AD2Z).
-    outcome = first.locator('[data-pc-act="outcome"]')
-    assert outcome.get_attribute("title") == "An outcome is a stage of its own"
-    first.locator('[data-pc-act="remove-form"]').click()
-    assert gate.is_enabled()
+    gate = _option(first, "gate")
+    assert gate.evaluate("o => o.disabled")
+    assert gate.inner_text() == "Gate (begin with the Form or Create dossiers)"
+    assert _option(first, "outcome").evaluate("o => o.disabled")
 
 
 # --- Rung 5: rules, edited on the item ---
@@ -422,7 +451,8 @@ def _values(item: Locator) -> list[str]:
 
 
 def _open_item(item: Locator) -> None:
-    if item.get_attribute("data-open") is None:
+    # A stage's one item is flat, never shut (segment AD2Z rung 7a).
+    if item.get_attribute("data-open") is None and item.locator("[data-pi-toggle]").is_visible():
         item.locator("[data-pi-toggle]").click()
     _open_cards(item)
 
@@ -646,8 +676,8 @@ def test_a_flagged_rule_keeps_its_column_while_edited(page: Page) -> None:
     page.goto(PAGE)
     interview = _cards(page).nth(3)
     _open_all(interview)
-    interview.locator('[data-pc-act="remove-gate"]').click()  # g3 goes
-    interview.locator('[data-pc-act="gate"]').click()
+    _kind(interview, "")  # g3 goes
+    _kind(interview, "gate")
     o2 = _item(page, "o2")
     _checked(page)
     warn = o2.locator("[data-rule-warn]")
@@ -812,28 +842,22 @@ def test_an_open_editor_follows_gates_added_and_renamed(page: Page) -> None:
 
 
 def test_the_outline_opens_and_goes_to_a_stage_or_its_item(page: Page) -> None:
-    """As Form's Outline goes to a question (author, 2026-11-13)."""
+    """As Form's Outline goes to a question (author, 2026-11-13): a line per
+    stage, and a group's gates under it (segment AD2Z rung 7a)."""
     page.goto(PAGE)
     interview = _cards(page).nth(3)
     assert interview.get_attribute("data-open") is None
     page.locator("[data-pc-outline] .pc-o-stage").nth(3).click()
     assert interview.get_attribute("data-open") == ""
     assert interview.locator("[data-fc-toggle]").evaluate("e => e === document.activeElement")
-    page.locator("[data-pc-outline] .fb-o-item", has_text="Outcome 1").click()
-    shortlist = _cards(page).nth(2)  # an outcome is a stage of its own (AD2Z)
-    assert shortlist.get_attribute("data-open") == ""
-    assert page.evaluate("document.activeElement.value") == "Shortlist for interview"
-
-
-def test_the_outline_s_form_row_opens_the_form_s_stage(page: Page) -> None:
-    page.goto(PAGE)
-    page.locator("[data-pc-outline] .fb-o-item", has_text="Form").click()
-    first = _cards(page).nth(0)
-    assert first.get_attribute("data-open") == ""
-    # The form item opens too, its own toggle taking focus (it has no name).
-    form = first.locator('.pc-item[data-item="form"]')
-    assert form.get_attribute("data-open") == ""
-    assert form.locator("[data-pi-toggle]").evaluate("e => e === document.activeElement")
+    assert page.locator("[data-pc-outline] .fb-o-item").all_inner_texts() == [
+        "Gate 1 · Peer Review",
+        "Gate 2 · Faculty Panel review",
+    ]
+    page.locator("[data-pc-outline] .fb-o-item", has_text="Gate 2").click()
+    review = _cards(page).nth(1)
+    assert review.get_attribute("data-open") == ""
+    assert review.locator('.pc-item[data-key="g2"]').get_attribute("data-open") == ""
 
 
 def _checks(item: Locator) -> list[bool]:
@@ -860,8 +884,8 @@ def test_a_new_outcome_and_form_send_what_is_usual(page: Page) -> None:
     page.goto(PAGE)
     interview = _cards(page).nth(4)  # Finalists: an outcome alone (AD2Z)
     _open_all(interview)
-    interview.locator('[data-pc-act="remove-outcome"]').click()
-    interview.locator('[data-pc-act="outcome"]').click()
+    _kind(interview, "")
+    _kind(interview, "outcome")
     assert _checks(interview.locator('.pc-item[data-item="outcome"]')) == [
         True,
         False,
@@ -872,8 +896,8 @@ def test_a_new_outcome_and_form_send_what_is_usual(page: Page) -> None:
     _open_all(first)
     form = first.locator('.pc-item[data-item="form"]')
     assert _checks(form) == [True, True]  # the sample's receipt and reminder
-    form.locator('[data-pc-act="remove-form"]').click()
-    first.locator('[data-pc-act="form"]').click()
+    _kind(first, "")
+    _kind(first, "form")
     assert _checks(first.locator('.pc-item[data-item="form"]')) == [True, False]
 
 
@@ -927,11 +951,13 @@ def test_a_lone_or_new_item_opens_and_the_outline_opens_an_item(page: Page) -> N
     review = _cards(page).nth(1)
     _open(review)
     review.locator("[data-pc-alongside]").click()
-    assert review.locator('.pc-item[data-item="gate"]').nth(2).get_attribute("data-open") == ""
-    page.locator("[data-pc-outline] .fb-o-item", has_text="Gate 4 · Interview").click()
-    g3 = page.locator('.pc-item[data-key="g3"]')
-    assert g3.get_attribute("data-open") == ""
-    assert g3.locator('[data-pc="item-name"]').evaluate("e => e === document.activeElement")
+    new = review.locator('.pc-item[data-item="gate"]').nth(2)
+    assert new.get_attribute("data-open") == ""
+    page.locator("[data-pc-outline] .fb-o-item", has_text="Gate 1 · Peer Review").click()
+    assert new.get_attribute("data-open") is None  # one gate open at a time
+    page.locator("[data-pc-outline] .fb-o-item", has_text="Gate 3 · Untitled gate").click()
+    assert new.get_attribute("data-open") == ""
+    assert new.locator('[data-pc="item-name"]').evaluate("e => e === document.activeElement")
 
 
 # --- Segment AD1F rung 4c: a gate's Evaluators on Process (ruling 20) ---
@@ -947,12 +973,12 @@ def test_a_gate_item_makes_and_picks_its_panel(page: Page) -> None:
     _open_cards(gate)
     _checked(page)
     issues = page.locator("[data-pc-issues]")
-    assert "Gate 1 · Placement interview has no evaluators." in issues.inner_text()
+    assert "Gate 1 · Selection has no evaluators." in issues.inner_text()
     assert page.locator("[data-o-panel]").text_content() == "No evaluators"
     assert not page.locator("[data-unsaved]").is_visible()
     gate.locator('[data-ps-act="add"]').click()
     assert page.locator("[data-unsaved]").is_visible()  # a source's buttons are changes
-    assert "Gate 1 · Placement interview has no panel chosen for source 1." in issues.inner_text()
+    assert "Gate 1 · Selection has no panel chosen for source 1." in issues.inner_text()
     gate.locator('[data-ps="total-min"]').fill("1")
     gate.locator('[data-ps="total-max"]').fill("1")
     menu = gate.locator("[data-pc-panel]")
@@ -973,7 +999,7 @@ def test_a_gate_item_makes_and_picks_its_panel(page: Page) -> None:
     # Back to none: the head and the Outline say so again.
     menu.select_option("")
     assert gate.locator("[data-pi-panel]").text_content() == "No panel 1 · Total 1"
-    assert "Gate 1 · Placement interview has no panel chosen for source 1." in issues.inner_text()
+    assert "Gate 1 · Selection has no panel chosen for source 1." in issues.inner_text()
 
 
 def test_a_sent_gate_keeps_its_panel(page: Page) -> None:
@@ -1522,10 +1548,6 @@ def test_a_new_gate_and_an_outline_jump_open_the_gate_card(page: Page) -> None:
     new = review.locator('.pc-item[data-item="gate"]').nth(2)
     assert new.locator('[data-gsec="gate"]').evaluate("e => e.open")
     assert new.locator('[data-pc="item-name"]').evaluate("e => e === document.activeElement")
-    page.locator("[data-pc-outline] .fb-o-item", has_text="Gate 4 · Interview").click()
-    g3 = page.locator('.pc-item[data-key="g3"]')
-    assert g3.locator('[data-gsec="gate"]').evaluate("e => e.open")
-    assert g3.locator('[data-pc="item-name"]').evaluate("e => e === document.activeElement")
 
 
 # --- Segment AD1G rung 4d: the gate card wired (ruling 28) ---
@@ -1569,7 +1591,7 @@ def test_response_fields_are_added_edited_and_removed(page: Page) -> None:
     assert row.locator('[data-r="derive"] option').count() == 0
     assert row.locator("[data-pr-type]").text_content() == "None until a field is chosen"
     _checked(page)
-    assert "Gate 1 · Placement interview has result 1 with no field chosen." in (
+    assert "Gate 1 · Selection has result 1 with no field chosen." in (
         page.locator("[data-pc-issues]").inner_text()
     )
     assert gate.locator('[data-rf-act="add"]').evaluate("e => e === document.activeElement")
@@ -1662,7 +1684,7 @@ def test_the_model_exercise_s_branched_rules_draw_as_the_server_does(page: Page)
     shown = page.locator("#pc-cards [data-rule-line]").all_text_contents()
     assert shown == served and len(shown) == 5
     assert any("Currently an RA? is Yes" in line for line in shown)
-    assert any("the best 20 by Interview score at Staff interview" in line for line in shown)
+    assert any("the best 20 by Interview score at Interviews" in line for line in shown)
     # Weights all 0 are no combined result, which its rule does not read.
     _checked(page)
     assert not page.locator("[data-pc-issues]").is_visible()
@@ -1707,13 +1729,14 @@ def test_what_will_be_sent_follows_the_gate_and_its_stage(page: Page) -> None:
     gate = _draft_gate(page)
     send = gate.locator("[data-pr-send]")
     assert "open when its stage's dates are set (Asia/Singapore)" in (send.text_content() or "")
-    gate.locator('[data-pc="item-name"]').fill("Placement chat")
+    stage = gate.locator("xpath=ancestor::article[@data-kind='stage']")
+    # A stage's one gate is named by its stage (segment AD2Z rung 7a).
+    stage.locator('[data-pc="name"]').fill("Placement chat")
     assert (send.text_content() or "").startswith("Review Robin receives Placement chat, open")
     gate.locator('[data-pc="description"]').fill("Talk about the placement...")
     assert (send.text_content() or "").startswith(
         "Review Robin receives Placement chat: Talk about the placement, open"
     )
-    stage = gate.locator("xpath=ancestor::article[@data-kind='stage']")
     stage.locator('[data-pc="from"]').fill("2027-03-01T00:00")
     stage.locator('[data-pc="to"]').fill("2027-03-15T23:59")
     assert send.text_content() == (
@@ -1843,7 +1866,7 @@ def test_a_published_stage_says_its_status_and_fixes_what_it_holds(page: Page) -
     assert interviews.locator('[data-pc="shown"]').is_disabled()  # author, 2026-11-18
     assert interviews.locator('[data-pc="to"]').is_enabled()
     assert interviews.locator('[data-fc-act="delete"]').is_disabled()
-    assert interviews.locator('.pc-adds [data-pc-act="gate"]').is_disabled()
+    assert interviews.locator('[data-pc="kind"]').is_disabled()
     selection = _cards(page).nth(4)  # an outcome alone (AD2Z)
     _open_all(selection)
     o2 = selection.locator('.pc-item[data-key="o2"]')
@@ -2193,7 +2216,9 @@ def test_removing_a_set_up_gate_asks_first(page: Page) -> None:
         dialog.dismiss()
 
     page.on("dialog", answer)
-    gate.locator('[data-pc-act="remove-gate"]').click()
+    # A stage's one gate goes by its Kind (segment AD2Z rung 7a).
+    stage = gate.locator("xpath=ancestor::article[@data-kind='stage']")
+    stage.locator('[data-pc="kind"]').select_option("")
     assert asked and "set up in Review Robin" in asked[0]
     assert page.locator(f'.pc-item[data-item="gate"][data-key="{key}"]').count() == 1
 

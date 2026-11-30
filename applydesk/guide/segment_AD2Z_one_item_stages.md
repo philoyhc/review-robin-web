@@ -117,6 +117,13 @@ The `diff-reviewer` read of `549f753..3265d5f` (rungs 2a–5), 2026-11-30. It ra
 - Not a defect: Replicate on a Form or Create dossiers stage, since the copy leaves that item behind.
 - The rung 2 sentence "the save payload takes a stage's kind" overclaims. The server derives the kind from the stage's items.
 
+Rung 7a (2026-11-30):
+- A stage's single item stays in the page, so the rules, emails and save code read it as before. It is drawn flat, with its head, its name and its Remove hidden.
+- The server names a single gate or outcome after its stage on save (`process_save`), unless the stage has no name.
+- The samples' and the fellowship fixture's single items were renamed to match their stages, for example the RA model's g3 *Interviews* and the draft's gate *Selection*.
+- *+Stage* adds a blank stage. Changing a filled stage's kind asks first, and warns when a gate is set up in Review Robin.
+- An outcome's date stays on its item (*Due*), not on the stage row as mock-up v3 shows. Left for the author's check.
+
 ## PR ladder
 
 1. **This plan and mock-up v1** (prose and an image).

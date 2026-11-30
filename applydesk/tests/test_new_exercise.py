@@ -473,8 +473,11 @@ def test_a_new_exercise_starts_with_a_blank_stage() -> None:
     cards = _cards(client.get(f"{LOBBY}/{made}/process").text)
     assert cards.count('class="fc pc"') == 1 and "pc-body-empty" in cards
     assert 'data-item="form"' not in cards and 'data-item="candidates"' not in cards
-    assert 'data-pc-act="form">+Form</button>' in cards
-    assert 'data-pc-act="candidates">+Create dossiers</button>' in cards
+    # Its Kind offers the Form and Create dossiers (segment AD2Z rung 7a).
+    assert '<option value="form" data-label="Form">Form</option>' in cards
+    assert (
+        '<option value="candidates" data-label="Create dossiers">Create dossiers</option>' in cards
+    )
     assert 'data-item="form"' in _cards(client.get(f"{LOBBY}/c4xh2ndv6s/process").text)
 
 
@@ -497,7 +500,9 @@ def test_process_saves_into_a_new_exercise() -> None:
     reply = _post_process(client, made, _process())
     assert reply.status_code == 200, reply.text
     process = client.get(f"{LOBBY}/{made}/process").text
-    assert 'value="Panel read"' in process and 'data-key="g1"' in process
+    # A stage's one gate is named by its stage (segment AD2Z rung 7a).
+    assert 'value="Review"' in process and 'data-key="g1"' in process
+    assert stages.plan_of(made).columns[0].label == "Review"
     assert 'data-key="o1"' in process and "gnew1" not in process and "onew2" not in process
     # The rule follows the gate's new key.
     assert "&#34;g1.r1&#34;" in process or '"g1.r1"' in process
@@ -540,7 +545,8 @@ def test_a_sample_exercise_s_process_saves_into_the_database() -> None:
     assert [c.key for c in stored.columns] == [gate_keys[0]]
     assert all(st.key for st in stored.stages)
     page = client.get(f"{LOBBY}/{model}/process").text
-    assert 'value="Kept read"' in page and 'data-revision="1"' in page
+    assert 'data-revision="1"' in page
+    assert stored.columns[0].label == "Review"  # named by its stage (rung 7a)
     assert f'data-stage-key="{stored.stages[0].key}"' in page
     # A gate added on the page: a key past all the sample's, never gnew1.
     top = max(int(k[1:]) for k in gate_keys)
@@ -1243,12 +1249,14 @@ def test_gates_and_outcomes_wait_for_the_first_item() -> None:
     client = _client()
     made = _create(client)
     cards = _cards(client.get(f"{LOBBY}/{made}/process").text)
-    assert 'data-pc-act="gate" hidden' in cards and 'data-pc-act="outcome" hidden' in cards
-    assert "begin with the Form or Create dossiers" in cards
+    assert "Gate (begin with the Form or Create dossiers)" in cards
+    assert "Outcome (begin with the Form or Create dossiers)" in cards
     sent = {"stages": [_stage("People", candidates=True), _stage("Review")]}
     assert _post_process(client, made, sent).status_code == 200
     cards = _cards(client.get(f"{LOBBY}/{made}/process").text)
-    assert 'data-pc-act="gate" hidden' not in cards and 'data-pc-act="outcome" hidden' not in cards
+    # The Review offers both; Create dossiers' own stage, holding the first
+    # item itself, still waits on another.
+    assert cards.count("(begin with the Form or Create dossiers)") == 2
 
 
 def test_who_may_apply_is_set_on_the_form() -> None:

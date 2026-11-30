@@ -285,7 +285,7 @@ def test_home_s_operator_part_says_how_each_stage_stands() -> None:
         # A gate as Gate N · label (U4, AD-91); an outcome by its label.
         ["Gate 1 · Peer review", "Gate 2 · Office checks"],
         ["Shortlisting"],
-        ["Gate 3 · Staff interview"],
+        ["Gate 3 · Interviews"],
         ["Selection"],
     ]
     form, (g1, _), (o1,), (g3,), (o2,) = rows[0][0], rows[1], rows[2], rows[3], rows[4]

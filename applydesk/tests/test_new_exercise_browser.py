@@ -72,9 +72,21 @@ def page() -> Iterator[Page]:
 
 
 def _add_stage(card: Locator, kind: str) -> None:
-    """*+Stage* below a card, by kind (segment AD2Z)."""
-    card.locator("[data-pc-plus] > summary").click()
-    card.locator(f'[data-pc-plus-kind="{kind}"]').click()
+    """*+Stage* below a card, then its Kind (segment AD2Z rung 7a)."""
+    card.locator("[data-pc-plus]").click()
+    at = card.page.evaluate(
+        "Array.from(document.querySelectorAll('#pc-cards > .pc'))"
+        ".indexOf(document.activeElement.closest('.pc'))"
+    )
+    _kind(card.page.locator("#pc-cards > .pc").nth(at), kind)
+
+
+def _kind(card: Locator, kind: str) -> None:
+    """A stage's Kind picked (segment AD2Z rung 7a); a stage holding
+    something asks first, and the test says yes."""
+    if card.locator(".pc-item").count():
+        card.page.once("dialog", lambda d: d.accept())
+    card.locator('[data-pc="kind"]').select_option(kind)
 
 
 def test_new_exercise_to_its_home_then_details_saved(page: Page) -> None:
@@ -166,17 +178,16 @@ def test_process_saved_into_a_new_exercise_survives_a_reload(page: Page) -> None
     if first.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
         first.locator("[data-fc-toggle]").click()
     first.locator('[data-pc="name"]').fill("Applications")
-    first.locator('[data-pc-act="form"]').click()  # ruling 84: the first item before gates
+    _kind(first, "form")  # ruling 84: the first item before gates
     _add_stage(first, "gate")
     second = page.locator("#pc-cards > .fc").nth(1)
+    # A stage's one gate or outcome is named by its stage (rung 7a).
     second.locator('[data-pc="name"]').fill("Review")
-    second.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').fill("Panel read")
     # The outcome a stage of its own (segment AD2Z).
     _add_stage(second, "outcome")
     third = page.locator("#pc-cards > .fc").nth(2)
     third.locator('[data-pc="name"]').fill("Award")
     outcome = third.locator('.pc-item[data-item="outcome"]')
-    outcome.locator('[data-pc="item-name"]').fill("Award")
     for v in ("Awarded", "Not awarded"):
         outcome.locator('[data-pc-act="add-value"]').click()
         outcome.locator('[data-pc="value"]').last.fill(v)
@@ -196,7 +207,7 @@ def test_process_saved_into_a_new_exercise_survives_a_reload(page: Page) -> None
     ]
     gate = page.locator('.pc-item[data-item="gate"]')
     assert gate.get_attribute("data-key") == "g1"
-    assert gate.locator('[data-pc="item-name"]').input_value() == "Panel read"
+    assert gate.locator('[data-pc="item-name"]').input_value() == "Review"
     outcome = page.locator('.pc-item[data-item="outcome"]')
     assert outcome.get_attribute("data-key") == "o1"
     rows = outcome.locator('[data-pc="value"]')
@@ -261,7 +272,7 @@ def test_an_email_saved_into_a_new_exercise_survives_a_reload(page: Page) -> Non
     home = page.url
     # A new exercise starts blank (segment AD2K): the receipt comes with a Form.
     page.goto(home + "/process")
-    page.locator('[data-pc-act="form"]').first.click()
+    _kind(page.locator("#pc-cards > .pc").first, "form")
     page.locator("[data-fb-save]").click()
     page.locator("[data-unsaved]").wait_for(state="hidden")
     page.goto(home + "/emails")
@@ -288,18 +299,18 @@ def test_gates_and_outcomes_appear_once_a_first_item_is_added(page: Page) -> Non
     page.get_by_role("button", name="Create").click()
     page.wait_for_url(f"{LOBBY}/*")
     page.goto(page.url + "/process")
-    adds = page.locator("#pc-cards .pc-adds").first
-    assert adds.locator('[data-pc-act="gate"]').is_hidden()
-    assert adds.locator('[data-pc-act="outcome"]').is_hidden()
     card = page.locator("#pc-cards > .fc").first
     for kind in ("gate", "outcome"):
-        assert card.locator(f'[data-pc-plus-kind="{kind}"]').get_attribute("title") == (
-            "Begin with the Form or Create dossiers"
+        assert (
+            card.locator(f'[data-pc="kind"] option[value="{kind}"]')
+            .inner_text()
+            .endswith("(begin with the Form or Create dossiers)")
         )
-    adds.locator('[data-pc-act="candidates"]').click()
-    assert adds.is_hidden()  # the stage holds its one item
-    for kind in ("gate", "outcome"):
-        assert card.locator(f'[data-pc-plus-kind="{kind}"]').is_enabled()
+    _kind(card, "candidates")
+    # Its own stage holds the first item; the next stage's may be either.
+    _add_stage(card, "gate")
+    second = page.locator("#pc-cards > .fc").nth(1)
+    assert second.locator('.pc-item[data-item="gate"]').count() == 1
 
 
 def test_who_may_apply_follows_create_dossiers(page: Page) -> None:
@@ -312,13 +323,13 @@ def test_who_may_apply_follows_create_dossiers(page: Page) -> None:
     page.wait_for_url(f"{LOBBY}/*")
     page.goto(page.url + "/process")
     stage = page.locator("#pc-cards > .fc").first
-    stage.locator('[data-pc-act="candidates"]').click()
+    _kind(stage, "candidates")
     # The Form a stage of its own after it (segment AD2Z).
     _add_stage(stage, "form")
     second = page.locator("#pc-cards > .fc").nth(1)
     who = second.locator('[data-rel="who-may-apply"]')
     assert who.input_value() == "dossiers" and who.is_disabled()
-    stage.locator('[data-pc-act="remove-candidates"]').click()
+    _kind(stage, "")
     assert who.is_enabled() and who.input_value() == "open"
     assert who.evaluate("s => s.querySelector('option[value=dossiers]').disabled")
     who.select_option("invitation")
@@ -338,7 +349,7 @@ def test_invitees_show_with_their_choice_and_are_added(page: Page) -> None:
     page.wait_for_url(f"{LOBBY}/*")
     page.goto(page.url + "/process")
     stage = page.locator("#pc-cards > .fc").first
-    stage.locator('[data-pc-act="form"]').click()
+    _kind(stage, "form")
     # Who may apply and Max dossiers per person: one row. The form's window
     # is its stage's dates (segment AD2Z).
     form = stage.locator('.pc-item[data-item="form"]')
@@ -390,7 +401,7 @@ def test_an_invite_that_fails_keeps_its_pill(page: Page) -> None:
     page.wait_for_url(f"{LOBBY}/*")
     page.goto(page.url + "/process")
     stage = page.locator("#pc-cards > .fc").first
-    stage.locator('[data-pc-act="form"]').click()
+    _kind(stage, "form")
     stage.locator('[data-rel="who-may-apply"]').select_option("invitation")
     lst = stage.locator('[data-cand-live][data-cand-kind="invitees"]')
     lst.locator("[data-cand-entry]").fill("admin@example.edu, zed.pill@example.edu,")
@@ -435,7 +446,7 @@ def test_a_name_waits_when_the_directory_is_down(page: Page) -> None:
     page.wait_for_url(f"{LOBBY}/*")
     page.goto(page.url + "/process")
     stage = page.locator("#pc-cards > .fc").first
-    stage.locator('[data-pc-act="form"]').click()
+    _kind(stage, "form")
     stage.locator('[data-rel="who-may-apply"]').select_option("invitation")
 
     def down(route: Route) -> None:
@@ -471,7 +482,7 @@ def test_an_address_is_that_address_or_nothing(page: Page) -> None:
     page.wait_for_url(f"{LOBBY}/*")
     page.goto(page.url + "/process")
     stage = page.locator("#pc-cards > .fc").first
-    stage.locator('[data-pc-act="form"]').click()
+    _kind(stage, "form")
     stage.locator('[data-rel="who-may-apply"]').select_option("invitation")
 
     def partial(route: Route) -> None:
@@ -502,7 +513,7 @@ def test_invitees_are_suggested_as_a_name_is_typed(page: Page) -> None:
     page.wait_for_url(f"{LOBBY}/*")
     page.goto(page.url + "/process")
     stage = page.locator("#pc-cards > .fc").first
-    stage.locator('[data-pc-act="form"]').click()
+    _kind(stage, "form")
     stage.locator('[data-rel="who-may-apply"]').select_option("invitation")
     lst = stage.locator('[data-cand-live][data-cand-kind="invitees"]')
     entry = lst.locator("[data-cand-entry]")
@@ -535,7 +546,7 @@ def test_the_invitees_tab_adds_and_removes(page: Page) -> None:
     home = page.url
     page.goto(home + "/process")
     stage = page.locator("#pc-cards > .fc").first
-    stage.locator('[data-pc-act="form"]').click()
+    _kind(stage, "form")
     stage.locator('[data-rel="who-may-apply"]').select_option("invitation")
     with page.expect_navigation():
         page.locator("[data-fb-save]").click()
@@ -567,12 +578,14 @@ def test_a_stages_items_reorder_within_the_rules(page: Page) -> None:
     first = page.locator("#pc-cards > .fc").first
     if first.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
         first.locator("[data-fc-toggle]").click()
-    first.locator('[data-pc-act="candidates"]').click()
+    _kind(first, "candidates")
     _add_stage(first, "gate")
     stage = page.locator("#pc-cards > .fc").nth(1)
-    stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').last.fill("Screen")
+    # Gates have names of their own only in a group (rung 7a).
     stage.locator("[data-pc-alongside]").click()
     stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').last.fill("Interview")
+    stage.locator('.pc-item[data-item="gate"] [data-pi-toggle]').first.click()
+    stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').first.fill("Screen")
     gates = stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]')
     said = stage.locator("[data-pc-move-said]")
     stage.locator('.pc-item[data-item="gate"] [data-pi-grip]').nth(1).press("ArrowUp")
@@ -600,10 +613,8 @@ def test_create_dossiers_stays_first(page: Page) -> None:
     page.wait_for_url(f"{LOBBY}/*")
     page.goto(page.url + "/process")
     first = page.locator("#pc-cards > .fc").first
-    first.locator('[data-pc-act="candidates"]').click()
-    assert first.locator('[data-pc-plus-kind="candidates"]').get_attribute("title") == (
-        "Another stage holds Create dossiers"
-    )
+    _kind(first, "candidates")
+    assert first.locator('[data-pc="kind"]').input_value() == "candidates"
     assert first.locator('[data-pc="from"]').is_hidden()
     _add_stage(first, "form")
     form = page.locator("#pc-cards > .fc").nth(1)

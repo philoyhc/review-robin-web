@@ -36,10 +36,9 @@
         {% set o_gates = st.columns | selectattr("via", "defined") | list %}
         {% set o_kind = "Form" if st.form else ("Create dossiers" if st.candidates else ("Outcome" if st.columns and not o_gates else ("Gates" if o_gates | length > 1 else ("Gate" if o_gates else "")))) %}
         <li><span class="pc-n" aria-hidden="true">{{ st.number }}</span>{% if o_kind %} <span class="pc-kind">{{ o_kind }}</span>{% endif %} <button type="button" class="pc-o-stage">{{ st.label }}</button> <span class="muted">{{ st.dates }}</span>
-          <ul class="fb-o-list">
-            {% if st.form %}<li><button type="button" class="fb-o-item">Form</button></li>{% endif %}
-            {% for c in st.columns %}<li><button type="button" class="fb-o-item">{{ ("Gate " ~ c.number) if c.via is defined else ("Outcome " ~ c.number) }} · {{ c.label }}</button></li>{% endfor %}
-          </ul>
+          {% if o_gates | length > 1 %}<ul class="fb-o-list">
+            {% for c in o_gates %}<li><button type="button" class="fb-o-item">Gate {{ c.number }} · {{ c.label }}</button></li>{% endfor %}
+          </ul>{% endif %}
         </li>
         {% endfor %}
       </ol>
@@ -293,17 +292,12 @@
     t.setAttribute("aria-expanded", open ? "true" : "false");
     t.setAttribute("aria-label", (open ? "Collapse " : "Expand ") + labelOf(card));
   }
-  function guard(card, act, why) {
-    var b = card.querySelector('[data-pc-act="' + act + '"]');
-    if (!b) return;
-    b.disabled = !!why;
-    if (why) b.title = why; else b.removeAttribute("title");
-  }
-  // Ruling 15, as the buttons say it: the form, a gate, an outcome.
-  function plusGuard(card, kind, why) {
-    var b = card.querySelector('[data-pc-plus-kind="' + kind + '"]');
-    b.disabled = !!why;
-    if (why) b.title = why; else b.removeAttribute("title");
+  // A Kind the rules refuse, greyed with the reason in its text (segment
+  // AD2Z rung 7a: an option carries no title a reader is sure to see).
+  function kindGuard(sel, kind, why) {
+    var o = sel.querySelector('option[value="' + kind + '"]');
+    o.disabled = !!why;
+    o.textContent = o.dataset.label + (why ? " (" + why + ")" : "");
   }
   function guards() {
     var all = cards(), holder = all.filter(function (c) { return items(c, "form").length; })[0];
@@ -311,15 +305,24 @@
     all.forEach(function (card) {
       var hasForm = items(card, "form").length > 0, hasGates = items(card, "gate").length > 0;
       var hasCand = items(card, "candidates").length > 0, hasOut = items(card, "outcome").length > 0;
-      var bare = kindsIn(card) === 0;
       // Segment AD2Z (author, 2026-11-29): a stage holds one item, or gates
       // running together; Create dossiers is the first stage. Ruling 77: at
       // most one stage holds Create dossiers. Ruling 83 as amended: a Form
       // creates the dossiers, so none is made by hand once it exists.
-      guard(card, "candidates", hasCand ? "This stage holds Create dossiers" : candHolder ? "Another stage holds Create dossiers" : holder ? "The Form creates the dossiers" : !bare ? "Create dossiers is a stage of its own" : all.indexOf(card) > 0 ? "Create dossiers is the first stage" : "");
-      guard(card, "form", hasForm ? "This stage holds the form" : hasGates ? "A stage holding gates holds no form" : !bare ? "The Form is a stage of its own" : holder ? "Another stage holds the form" : "");
-      guard(card, "gate", hasForm ? "A stage holding the form holds no gate" : hasCand ? "Create dossiers is a stage of its own" : hasOut ? "An outcome is a stage of its own" : "");
-      guard(card, "outcome", hasOut ? "A stage holds one outcome at most" : !bare ? "An outcome is a stage of its own" : "");
+      // Rung 7a: the Kind dropdown says what the stage holds, and greys the
+      // kinds the rules refuse. Gates and outcomes wait for a Form or Create
+      // dossiers in another stage (ruling 84).
+      var sel = card.querySelector('[data-pc="kind"]');
+      var now = hasForm ? "form" : hasCand ? "candidates" : hasOut ? "outcome" : hasGates ? "gate" : "";
+      sel.value = now;
+      sel.dataset.was = now;
+      var otherForm = holder && holder !== card, otherCand = candHolder && candHolder !== card;
+      var begin = otherForm || otherCand ? "" : "begin with the Form or Create dossiers";
+      kindGuard(sel, "form", otherForm ? "another stage holds the form" : "");
+      kindGuard(sel, "candidates", otherCand ? "another stage holds Create dossiers" : otherForm ? "the Form creates the dossiers" : all.indexOf(card) > 0 ? "Create dossiers is the first stage" : "");
+      kindGuard(sel, "gate", begin);
+      kindGuard(sel, "outcome", begin);
+
       // An outcome's stage takes its one date from the outcome's Due;
       // Create dossiers' is undated and never shown (segment AD2Z).
       ["from", "to"].forEach(function (f) {
@@ -357,11 +360,6 @@
         // The invite list shows while Invitees is chosen (segment AD2I).
         if (invitees) invitees.hidden = who.value !== "invitation";
       });
-      var gate = card.querySelector('[data-pc-act="gate"]'), out = card.querySelector('[data-pc-act="outcome"]');
-      // Ruling 84: gates and outcomes wait for a Form or Create dossiers.
-      gate.hidden = out.hidden = !(holder || candHolder);
-      var empty = card.querySelector("[data-pc-empty]");
-      if (empty) empty.textContent = holder || candHolder ? "Nothing in this stage yet: add the form, a gate or an outcome." : "Nothing yet: begin with the Form or Create dossiers.";
       // Hidden by kind; enabled here and fixed again by locksOf while the
       // stage is published, so a revert or a replica frees them (Codex).
       var along = card.querySelector("[data-pc-alongside]"), splitBtn = card.querySelector("[data-pc-split]");
@@ -385,15 +383,6 @@
           });
         }
       });
-      // An empty stage takes its item from its own buttons; a gate stage
-      // takes more gates from +Gate alongside (segment AD2Z).
-      card.querySelector(".pc-adds").hidden = !bare;
-      // +Stage by kind, greyed where the rules refuse (segment AD2Z).
-      var begin = holder || candHolder ? "" : "Begin with the Form or Create dossiers";
-      plusGuard(card, "form", holder ? "Another stage holds the form" : "");
-      plusGuard(card, "candidates", candHolder ? "Another stage holds Create dossiers" : holder ? "The Form creates the dossiers" : "Create dossiers is the first stage");
-      plusGuard(card, "gate", begin);
-      plusGuard(card, "outcome", begin);
       var del = card.querySelector('[data-fc-act="delete"]');
       del.disabled = all.length === 1;
       if (all.length === 1) del.title = "The last stage cannot be deleted"; else del.removeAttribute("title");
@@ -457,13 +446,13 @@
   function locksOf(card) {
     var why = card.dataset.locked || "";
     // Its name and whether applicants see it too (author, 2026-11-18).
-    ['[data-pc="name"]', '[data-pc="from"]', '[data-pc="shown"]', "[data-fc-grip]"].forEach(function (sel) {
+    ['[data-pc="name"]', '[data-pc="kind"]', '[data-pc="from"]', '[data-pc="shown"]', "[data-fc-grip]"].forEach(function (sel) {
       var c = card.querySelector(sel);
       c.disabled = !!why;
       if (why) c.title = why; else c.removeAttribute("title");
     });
     if (why) {
-      card.querySelectorAll('.pc-adds [data-pc-act], [data-fc-act="delete"], [data-pc-alongside], [data-pc-split]').forEach(function (b) { b.disabled = true; b.title = why; });
+      card.querySelectorAll('[data-fc-act="delete"], [data-pc-alongside], [data-pc-split]').forEach(function (b) { b.disabled = true; b.title = why; });
     }
     // An item's start is fixed with its stage, an opened gate's always;
     // its end stays editable, to extend it (Decision amended).
@@ -606,7 +595,8 @@
     setOpen(card, true);
     if (item) openOne(item);
     (item || card).scrollIntoView({ block: item ? "center" : "start" });
-    var f = item ? item.querySelector('[data-pc="item-name"]') || item.querySelector("[data-pi-toggle]") : null;
+    // A stage's one item is flat (rung 7a): the stage's own toggle takes focus.
+    var f = item && card.classList.contains("pc-group") ? item.querySelector('[data-pc="item-name"]') || item.querySelector("[data-pi-toggle]") : null;
     // A gate's name sits in its Gate card (ruling 28), shut until opened.
     var shut = f && f.closest("details:not([open])");
     if (shut) shut.open = true;
@@ -623,6 +613,15 @@
     outline.textContent = "";
     cards().forEach(function (card, i) {
       card.dataset.stage = String(i + 1);
+      // A single gate or outcome is named by its stage (author, 2026-11-30);
+      // only a gate among several has a name of its own.
+      // A stage not yet named leaves its item's name as it is.
+      if (items(card, "gate").length < 2 && field(card, "name")) {
+        items(card).forEach(function (it) {
+          var nm = it.querySelector('[data-pc="item-name"]');
+          if (nm) nm.value = field(card, "name");
+        });
+      }
       var name = card.querySelector('[data-pc="name"]');
       name.placeholder = "Stage " + (i + 1);
       card.querySelector('[data-sum="name"]').textContent = labelOf(card);
@@ -634,7 +633,7 @@
       tag.textContent = kindNow;
       tag.hidden = !kindNow;
       card.classList.toggle("pc-group", items(card, "gate").length > 1);
-      card.querySelector("[data-pc-plus] [role=group]").setAttribute("aria-label", "Add a stage after " + labelOf(card));
+      card.querySelector("[data-pc-plus]").setAttribute("aria-label", "Add a stage after " + labelOf(card));
       card.querySelector("[data-fc-grip]").setAttribute("aria-label", "Move " + labelOf(card) + ": drag, or press the up and down arrow keys");
       setOpen(card, card.hasAttribute("data-open"));
       var li = el("li"), sub = el("ul", "fb-o-list");
@@ -663,17 +662,20 @@
         b.type = "button";
         b.addEventListener("click", function () { goTo(card, item); });
         row.appendChild(b);
+        // One line per stage (rung 7a): only a group lists its gates; a
+        // stage of one gate names its evaluators on its own line.
+        var group = card.classList.contains("pc-group");
         if (kind === "gate") {
           drawSend(item, card);
           var srcs = sourcesOf(item);
-          row.appendChild(document.createTextNode(" "));
           var who = el("span", "muted", srcs.length ? srcs.map(srcName).join(", ") : "No evaluators");
           who.setAttribute("data-o-panel", "");
-          row.appendChild(who);
+          (group ? row : li).appendChild(document.createTextNode(" "));
+          (group ? row : li).appendChild(who);
         }
-        sub.appendChild(row);
+        if (group) sub.appendChild(row);
       });
-      li.appendChild(sub);
+      if (sub.children.length) li.appendChild(sub);
       outline.appendChild(li);
       heads(card);
     });
@@ -1237,15 +1239,33 @@
   // +Stage by kind: a new stage after this one (after the last published
   // one, if this comes before it), holding its item, its start filled from
   // the end of the stage before it. The operator may change it.
-  function addStage(card, kind) {
+  // +Stage: a blank stage after this one (after the last published one,
+  // if this comes before it), its start filled from the end of the stage
+  // before it; its kind is picked from its own dropdown (rung 7a).
+  function addStage(card) {
     var added = fresh("pc-new-stage"), at = lastLive(), all = cards();
     (all.indexOf(card) < at ? all[at] : card).after(added);
-    var menu = card.querySelector("[data-pc-plus]");
-    if (menu) menu.open = false;
-    var prev = added.previousElementSibling, from = added.querySelector('[data-pc="from"]');
-    if (prev && kind !== "outcome" && kind !== "candidates") from.value = endOf(prev);
-    addItem(added, kind);
-    added.querySelector('[data-pc="name"]').focus();
+    var prev = added.previousElementSibling;
+    if (prev) added.querySelector('[data-pc="from"]').value = endOf(prev);
+    changed();
+    added.querySelector('[data-pc="kind"]').focus();
+  }
+  // A stage's Kind changed (rung 7a): what it held goes, asked first, and
+  // the new kind's item comes in its place.
+  function setKind(card, sel) {
+    var to = sel.value, had = items(card);
+    // A gate set up in Review Robin has a draft there that this discards
+    // (segment 23J, ruling 80), as removing it would.
+    var setUp = had.some(function (it) { return it.dataset.item === "gate" && setUpOnly(it.dataset.key); });
+    var ask = "Changing the kind removes what " + labelOf(card) + " holds now. It goes once Process is saved."
+      + (setUp ? " Its gate is set up in Review Robin: its draft there is discarded too, with any instrument built there." : "");
+    if (had.length && !window.confirm(ask)) {
+      sel.value = sel.dataset.was || "";
+      return;
+    }
+    had.forEach(function (it) { it.remove(); });
+    if (to) addItem(card, to); else changed();
+    sel.focus();
   }
   // A stage of several gates split in two or more: each gate after the
   // first takes a stage of its own after it, named as the gate; each
@@ -1515,6 +1535,7 @@
   });
 
   list.addEventListener("change", function (e) {
+    if (e.target.matches('[data-pc="kind"]')) { setKind(e.target.closest(".pc"), e.target); return; }
     if (e.target.matches("input[data-rel]")) { heads(e.target.closest(".pc")); return; }
     ruleEvent(e);
   });
@@ -1538,20 +1559,17 @@
     if (!card) return;
     var a = e.target.closest("[data-fc-act]");
     if (a) { if (!a.disabled) act(card, a.dataset.fcAct); return; }
-    // Segment AD2Z rung 4: +Stage by kind, +Gate alongside, and a stage of
-    // several gates split into one stage each.
-    var plus = e.target.closest("[data-pc-plus-kind]");
-    if (plus) { if (!plus.disabled) addStage(card, plus.dataset.pcPlusKind); return; }
+    // Segment AD2Z: +Stage, +Gate alongside, and a stage of several gates
+    // split into one stage each.
+    var plus = e.target.closest("[data-pc-plus]");
+    if (plus) { addStage(card); return; }
     var along = e.target.closest("[data-pc-alongside]");
     if (along) { if (!along.disabled) addItem(card, "gate").querySelector('[data-pc="item-name"]').focus(); return; }
     var sp = e.target.closest("[data-pc-split]");
     if (sp) { if (!sp.disabled) split(card); return; }
     var p = e.target.closest("[data-pc-act]");
     if (p && !p.disabled) {
-      if (p.dataset.pcAct === "form") {
-        addItem(card, "form");
-        card.querySelector('[data-pc-act="remove-form"]').focus();
-      } else if (p.dataset.pcAct === "add-value") {
+      if (p.dataset.pcAct === "add-value") {
         var vlist = p.closest("[data-pc-values]").querySelector("[data-pc-value-list]");
         var li = document.createElement("li"), inp = document.createElement("input"), rm = document.createElement("button");
         li.dataset.valueKey = "";
@@ -1566,20 +1584,6 @@
         reconcileValues(outc);
         changed();
         outc.querySelector('[data-pc-act="add-value"]').focus();
-      } else if (p.dataset.pcAct === "candidates") {
-        addItem(card, "candidates");
-        card.querySelector('[data-pc-act="remove-candidates"]').focus();
-      } else if (p.dataset.pcAct === "remove-candidates") {
-        // The list stays kept on the exercise; only its place goes.
-        p.closest(".pc-item").remove();
-        changed();
-        card.querySelector('[data-pc-act="candidates"]').focus();
-      } else if (p.dataset.pcAct === "remove-form") {
-        p.closest(".pc-item").remove();
-        changed();
-        card.querySelector('[data-pc-act="form"]').focus();
-      } else if (p.dataset.pcAct === "gate" || p.dataset.pcAct === "outcome") {
-        addItem(card, p.dataset.pcAct).querySelector('[data-pc="item-name"]').focus();
       } else if (p.dataset.pcAct === "rule") {
         var item = p.closest(".pc-item"), ed = item.querySelector("[data-rule-ed]"), open = ed.hidden;
         ed.hidden = !open;
@@ -1591,9 +1595,11 @@
         // ruling 80), has an empty draft there: removing it discards that.
         if (p.dataset.pcAct === "remove-gate" && setUpOnly(p.closest(".pc-item").dataset.key)
             && !window.confirm("This gate is set up in Review Robin. Removing it discards its draft there once Process is saved, with any instrument built there.")) return;
+        // Only a gate among several shows Remove (rung 7a); a stage's one
+        // item goes by changing its Kind.
         p.closest(".pc-item").remove();
         changed();
-        card.querySelector('[data-pc-act="' + p.dataset.pcAct.slice(7) + '"]').focus();
+        card.querySelector('[data-pc="kind"]').focus();
       }
       return;
     }
