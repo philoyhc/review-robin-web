@@ -124,6 +124,10 @@ Rung 7a (2026-11-30):
 - *+Stage* adds a blank stage. Changing a filled stage's kind asks first, and warns when a gate is set up in Review Robin.
 - An outcome's date stays on its item (*Due*), not on the stage row as mock-up v3 shows. Left for the author's check.
 
+Rung 7b (2026-11-30):
+- The script draws a group's tab bar (`drawTabs`) from its gates on every redraw, with *+Gate alongside* as the last tab. The gate shown is the one open: `openOne` closes the rest, and a group with none open shows its first.
+- The shown gate keeps its head, with its state chips and the grip that reorders it, but without its toggle.
+
 ## PR ladder
 
 1. **This plan and mock-up v1** (prose and an image).

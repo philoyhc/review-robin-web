@@ -582,12 +582,13 @@ def test_a_stages_items_reorder_within_the_rules(page: Page) -> None:
     _add_stage(first, "gate")
     stage = page.locator("#pc-cards > .fc").nth(1)
     # Gates have names of their own only in a group (rung 7a).
-    stage.locator("[data-pc-alongside]").click()
+    stage.locator("[data-pc-alongside]:visible").click()
     stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').last.fill("Interview")
-    stage.locator('.pc-item[data-item="gate"] [data-pi-toggle]').first.click()
+    stage.locator("[data-pc-tab]").first.click()  # its tab (rung 7b)
     stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').first.fill("Screen")
     gates = stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]')
     said = stage.locator("[data-pc-move-said]")
+    stage.locator("[data-pc-tab]").nth(1).click()  # the gate shown moves (rung 7b)
     stage.locator('.pc-item[data-item="gate"] [data-pi-grip]').nth(1).press("ArrowUp")
     assert [gates.nth(i).input_value() for i in range(2)] == ["Interview", "Screen"]
     assert (
