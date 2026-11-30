@@ -79,80 +79,62 @@ Taken 2026-11-29 at `4e158cd`.
 
 ## Status
 
-Open. Rung 1 merged (#4309). Rung 2 split in two (2026-11-29, author: "split if necessary"):
-- **2a, the shape.** `stages.problems` refuses a stage holding more than one kind of item and Create dossiers anywhere but first. `timeline_checks.POPULATE_NOT_FIRST` replaces `POPULATE_AFTER_FORM`. Process's add buttons follow, on the server and in the script. The samples' and the fellowship fixture's mixed stages are split, each outcome a one-day stage after its gates. No schema change yet.
-- **2b, the schema.**
+**Closed 2026-11-30.** Every rung merged, from the plan (#4309) to rung 7i (#4325). The author checked each in a browser.
+
+**What the ladder became.**
+- Rungs 1–6 as planned (#4309–#4315). Rung 2 was split in two: 2a, the shape (#4310), and 2b, the schema (#4311).
+- Rung 7 grew from one author-iteration rung into nine (#4316–#4325). The author reshaped the Process page over three browser checks (mock-ups v2–v7, `applydesk/docs/process_stages/`). Intent is unchanged: one name and one set of dates per stage.
+  - 7a (#4317): a Kind dropdown replaces the item buttons; a single item is flat and named by its stage.
+  - 7b (#4318): a group's gates are tabs; an Outcome's date is the stage row's *On*.
+  - 7c (#4319): boxes on thirds; *Publish stage* at the card's foot; *Shown to candidates*.
+  - 7d (#4320): five gate sub-cards.
+  - 7e (#4321): `gate.shown`.
+  - 7f (#4322): Create dossiers ahead of an existing Form.
+  - 7g (#4323): the Outcome's and the Form's sub-cards.
+  - 7h (#4324): a first stage holding a gate or an outcome is refused at Save.
+  - 7i (#4325): collapsed cards tidied.
+
+**Decisions confirmed at build.**
+- The schema (2b, `ad2z1_stage_kind.py`):
   - `stage.kind` replaces `holds_form` and `holds_candidates`.
-  - `form_opens_at`, `form_closes_at` and `outcome.due_at` are dropped (`ad2z1_stage_kind.py`). Rows are carried both ways for the one-kind stages; a mixed stage keeps its first kind and loses the rest, accepted since no exercise is stored. No test runs the revision with rows.
-  - The Form's window is its stage's dates: the form item's own Opens and Closes are gone.
-  - An outcome's stage is a milestone (`stages.on`) on its outcome's Due, stored as the stage's `ends_at` with no start. Its stage dates are hidden on Process.
-  - Create dossiers is stored undated and unshown, its stage dates and *Shown to applicants* hidden.
-  - Publishing an outcome's stage asks for its date, and Create dossiers' asks for none.
-  - `StageDates.valid` admits a start equal to its end, which is what a milestone is.
+  - `form_opens_at`, `form_closes_at` and `outcome.due_at` are dropped.
+  - A mixed stage's rows carry only its first kind, accepted since no exercise was stored.
+  - An Outcome is a milestone (`stages.on`): it is stored as the stage's `ends_at`, with no start.
+- Create dossiers is undated and unshown, off both timelines, and leads Home's operator part (`home_ops.lead`). It may come first ahead of an existing Form: ruling 84 was amended so it is refused only after the Form, and a Form for invitees asks first.
+- The first stage never holds a gate or an outcome (7h, `stages.FIRST_HOLDS_COLUMNS`). Rulings 15 and 25, and this plan's Semantics, are annotated. A blank first stage still saves, left to `timeline_checks` at publish.
+- A single item stays in the page, drawn flat, so the rules, emails and save code read it unchanged. Its name follows the stage's only when the operator types; loading and saving rename nothing.
+- `gate.shown` (`ad2z2_gate_shown.py`) is backfilled from each gate's stage. A group's stage is shown while one of its gates is, and a lone gate takes its stage's value. Split, a lone gate joined or left alone, and a published stage all carry it (Codex, four rounds).
+- *Values* stay rows (author, 7i): a value is keyed, which one comma-separated box could not keep through a reorder.
 
-Found at 2a:
-- An outcome's evaluator email takes its sample evaluator from the gates the outcome reads (`stages.scope`), no longer its stage's gates, which it no longer shares.
-- An outcome's emails are named for its own stage now (*Selection: Outcome · Applicants*).
-- The stage under way no longer carries a *Next: Outcome* item: the outcome is its own stage after it. Rung 5's milestone takes this up.
-- Replicating a stage no longer copies an outcome with its gates, so a replica's rule renaming has nothing to rename. Its tests now check that an outcome reads the copied gates by its scope.
+**Scope that moved.**
+- *+Stage* adds a blank stage rather than a kind menu (7a).
+- The Outline is one line per stage (7a); a group lists its gates, and its tag reads *N gates* (7i).
+- An outcome's evaluator email takes its sample evaluator from the gates the outcome reads (`stages.scope`).
+- An outcome's emails are named for its own stage.
 
-Rungs 3 and 4 (2026-11-30):
-- *+Stage* sits in a bar below each card, inside it, so the cards stay siblings for moving. It replaces the card's own *+Stage*. Its *Create dossiers* is always greyed, since a stage added below another is never first.
-- A stage's item buttons (`pc-adds`) show only while it is empty. A gate stage takes more gates from *+Gate alongside*.
-- A gate alone in its stage has its own window hidden, and cleared while the stage is a draft. The RA model's Interviews stage now ends on 2 Dec, where its gate's own window did, and that gate has no window of its own.
-- One gate open at a time applies to opening by hand and to adding a gate. A page loaded with several open leaves them open.
-- Found: rung 2b's hidden Starts and Ends (an outcome's stage, Create dossiers) still showed, because `.fc-l`'s display beat `[hidden]`. This is fixed by `.pc-row > [hidden]`.
-- Deferred to the author's check: a single-item stage's name is still entered twice, once for the stage and once for its gate or outcome. Gate and outcome names feed Review Robin, rules and emails.
+**Cold reads: four** (`diff-reviewer`).
+- Rungs 2a–5: six findings, four fixed:
+  - a draft Create dossiers owed *Dates*;
+  - Split dropped a gate's window;
+  - a Create dossiers card could not move first;
+  - stale prose.
+- Rungs 7a–7b: ten findings, five fixed:
+  - an opened gate renamed or discarded through its stage;
+  - silent renames on load and save;
+  - a stale name;
+  - dead buttons;
+  - lost tab focus.
+- 7f: one defect fixed (the invitees prompt on the Form's own stage).
+- 7g: none.
+- 7h: none blocking; drag was made to match the keys.
+- Codex found further defects in rungs 4, 5, 7b and 7e; each was fixed in its PR.
 
-Rung 5 (2026-11-30):
-- `timeline.of` leaves Create dossiers off both pages. Home's operator part leads with it (`home_ops.lead`), and `home_ops.timeline_rows` keeps the other stages' rows lined up with the timeline.
-- An Outcome's stage is `StageView.milestone`. Horizontally it is a dot on a line; vertically its number sits in a square. Its *Now* marker reads *Today*.
+**`spec-writer` at close:** `applydesk/spec/applications.md` and `applydesk/spec/architecture.md` written to what shipped. Three flags were adjudicated:
+- The first-stage rule is split as the code has it: `stages.problems` refuses a gate or outcome first at Save, and `timeline_checks` requires the Form or Create dossiers at publish.
+- *Create dossiers* is refused anywhere but first, which covers "never after the Form".
+- The timeline's *Next:* item stays, since an Outcome's own stage can be the stage under way. A group's gates keep a saved `position`.
 
-The `diff-reviewer` read of `549f753..3265d5f` (rungs 2a–5), 2026-11-30. It ran once and found six things:
-- Fixed: a draft Create dossiers first owed *Dates* on Home. `setup_missing` now reads the first stage after it.
-- Fixed: *Split* left the first gate's own window behind. Each stage now takes its gate's window.
-- Fixed: a Create dossiers card that was not first could not move up to first. It is pinned only once first.
-- Fixed: stale prose (Process's intro, `me_lobby`, `form_window`, `Outcome.due_at`). `me_lobby`'s Form branch is gone, since the form's window is its stage's.
-- Accepted: the migration's lossy carry of mixed stages (above).
-- Not a defect: Replicate on a Form or Create dossiers stage, since the copy leaves that item behind.
-- The rung 2 sentence "the save payload takes a stage's kind" overclaims. The server derives the kind from the stage's items.
-
-Rung 7a (2026-11-30):
-- A stage's single item stays in the page, so the rules, emails and save code read it as before. It is drawn flat, with its head, its name and its Remove hidden.
-- A single gate or outcome takes its stage's name when the operator types the stage name, when the item is added, and when it is left alone. Loading the page renames nothing, and the server keeps whatever name it is sent (cold read).
-- The samples' and the fellowship fixture's single items were renamed to match their stages, for example the RA model's g3 *Interviews* and the draft's gate *Selection*.
-- *+Stage* adds a blank stage. Changing a filled stage's kind asks first, and warns when a gate is set up in Review Robin.
-- An outcome's date stays on its item (*Due*), not on the stage row as mock-up v3 shows. Superseded in 7b (author, 2026-11-30): it is the stage row's *On*, the stage's end field, with the hidden Due following it.
-
-The `diff-reviewer` read of rungs 7a and 7b (`608ccdb..2102c2a`), 2026-11-30, found ten things:
-- Fixed:
-  - a gate whose Review Robin session has opened could be renamed or discarded through its stage. Its stage's Kind is now fixed, and its name is never synced;
-  - names were rewritten silently on load and on save. They now follow only typing;
-  - clearing a stage name left a stale item name;
-  - dead Remove buttons;
-  - a tab click lost keyboard focus (7b).
-- For the author's browser check:
-  - pointer dragging of a group's gates, which is keyboard-only now that hidden gates have no box;
-  - whether the Kind dropdown fires on arrow keys in some browsers;
-  - Split naming the first gate after its stage;
-  - the tabs' partial ARIA;
-  - *Choose…* not being guarded on the only Form stage.
-
-Rung 7d (2026-11-30): the old *Gate* sub-card is gone. Its name moves above the sub-cards (shown only in a group) and its type, description and *Confidential* move into *Method*. The entry rule gets its own sub-card. The lock is split into several fieldsets so *Create Review Robin session* can sit in *Method* while staying outside the lock, as before (23J).
-
-Rung 7e (2026-11-30): `gate.shown` (`ad2z2_gate_shown.py`, defaulting to true). On save, a group's stage is shown while one of its gates is, and a gate alone takes its stage's value (`process_save`). The candidates' timeline lists only the shown gates. Codex: existing gates are backfilled from their stage, and on Split, or when a gate is left alone, its stage takes that gate's value. Codex's later rounds: a lone gate joined by another takes its stage's value, and a published stage's gates keep theirs.
-
-Rung 7f (2026-11-30): ruling 84 amended. *Create dossiers* is refused only after the Form, so a blank first stage ahead of an existing Form may take it (author's browser check). A Form for invitees asks first.
-
-Rung 7g (2026-11-30): the Outcome's *Values*, *Combined results* (hidden under two weighed results), *Rule* and *When released*, and the Form's *Emails*, are `details.gsec` sub-cards. Each shut one says what it holds (`itemLine`), and a new outcome opens its *Values* as a new gate opens *Method*.
-
-Rung 7h (2026-11-30, author): Save refuses a first stage holding a gate or an outcome (`stages.FIRST_HOLDS_COLUMNS`, in `stages.problems`). The page greys *Gate* and *Outcome* on the first stage and refuses a move that would put one first. A blank first stage still saves; publishing refuses it (`timeline_checks`).
-
-Rung 7i (2026-11-30, mock-up v7): a collapsed stage loses the grey pill that said what it held. A group's kind tag says how many (*2 gates*), on the card and the Outline. *+Stage* is a short button, centered in the gap between cards. The author kept *Values* as rows: a value is keyed, which one comma-separated box could not keep.
-
-Rung 7b (2026-11-30):
-- The script draws a group's tab bar (`drawTabs`) from its gates on every redraw, with *+Gate alongside* as the last tab. The gate shown is the one open: `openOne` closes the rest, and a group with none open shows its first.
-- The shown gate keeps its head, with its state chips and the grip that reorders it by keyboard, but without its toggle.
+**Left to the author's eye, not tested:** dragging a group's gates by pointer (keyboard-only), the Kind dropdown on arrow keys, and the tabs' partial ARIA.
 
 ## PR ladder
 
@@ -205,11 +187,10 @@ Rung 7b (2026-11-30):
 
 ## Open questions
 
-- Answered (author, 2026-11-30): a group of gates is drawn as tabs (mock-up v3, option B), not cards.
-- Answered (author, 2026-11-30): *Description*, *Confidential* and *Create Review Robin session* belong under *Method*. A stage is shown while one of its gates is. "Candidates" names the checkbox on every card.
-
 - Answered (author, 2026-11-29): Create dossiers is undated, hidden from participants, and first when it exists.
-- **Gate kind in the Outline when a stage holds several:** the stage's name over its gates (mock-up v1), settled unless the author's browser check says otherwise.
+- Answered (author, 2026-11-30): a group of gates is drawn as tabs (mock-up v3, option B).
+- Answered (author, 2026-11-30): *Description*, *Confidential* and *Create Review Robin session* sit under *Method*. A stage is shown while one of its gates is. The checkbox reads *Shown to candidates* on every card.
+- Answered (author's browser check): in the Outline, a group's stage name sits over its gates.
 
 ## Out of scope
 
