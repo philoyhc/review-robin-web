@@ -2019,7 +2019,11 @@
         var outcome = items(card, "outcome")[0];
         return {
           key: card.dataset.stageKey || "",
-          name: field(card, "name"), from: field(card, "from"), to: field(card, "to"),
+          // An outcome's stage sends its one date as the outcome's Due, its
+          // own range empty, as the server reads a milestone (Codex).
+          name: field(card, "name"),
+          from: items(card, "outcome").length ? "" : field(card, "from"),
+          to: items(card, "outcome").length ? "" : field(card, "to"),
           shown: !!(card.querySelector('[data-pc="shown"]') || {}).checked,
           published: card.dataset.status !== "Draft",
           revert_reason: card.dataset.revertReason || "",

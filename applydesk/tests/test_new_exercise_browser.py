@@ -187,6 +187,8 @@ def test_process_saved_into_a_new_exercise_survives_a_reload(page: Page) -> None
     _add_stage(second, "outcome")
     third = page.locator("#pc-cards > .fc").nth(2)
     third.locator('[data-pc="name"]').fill("Award")
+    # Its one date on the stage's row, saved as the outcome's (Codex on #4318).
+    third.locator('[data-pc="to"]').fill("2027-03-01T17:00")
     outcome = third.locator('.pc-item[data-item="outcome"]')
     for v in ("Awarded", "Not awarded"):
         outcome.locator('[data-pc-act="add-value"]').click()
@@ -212,6 +214,8 @@ def test_process_saved_into_a_new_exercise_survives_a_reload(page: Page) -> None
     assert outcome.get_attribute("data-key") == "o1"
     rows = outcome.locator('[data-pc="value"]')
     assert [rows.nth(i).input_value() for i in range(rows.count())] == ["Awarded", "Not awarded"]
+    award = page.locator("#pc-cards > .fc").nth(2)
+    assert award.locator('[data-pc="to"]').input_value() == "2027-03-01T17:00"
     assert outcome.locator("li").first.get_attribute("data-value-key")
     assert outcome.locator('[data-rel="applicants-email"]').is_checked()
     page.goto(home + "/emails")
