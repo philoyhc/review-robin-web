@@ -34,7 +34,7 @@
       <ol class="pc-o" data-pc-outline>
         {% for st in plan.stages %}
         {% set o_gates = st.columns | selectattr("via", "defined") | list %}
-        {% set o_kind = "Form" if st.form else ("Create dossiers" if st.candidates else ("Outcome" if st.columns and not o_gates else ("Gates" if o_gates | length > 1 else ("Gate" if o_gates else "")))) %}
+        {% set o_kind = "Form" if st.form else ("Create dossiers" if st.candidates else ("Outcome" if st.columns and not o_gates else ((o_gates | length) ~ " gates" if o_gates | length > 1 else ("Gate" if o_gates else "")))) %}
         <li><span class="pc-n" aria-hidden="true">{{ st.number }}</span>{% if o_kind %} <span class="pc-kind">{{ o_kind }}</span>{% endif %} <button type="button" class="pc-o-stage">{{ st.label }}</button> <span class="muted">{{ st.dates }}</span>
           {% if o_gates | length > 1 %}<ul class="fb-o-list">
             {% for c in o_gates %}<li><button type="button" class="fb-o-item">Gate {{ c.number }} · {{ c.label }}</button></li>{% endfor %}
@@ -276,15 +276,8 @@
     if (items(card, "form").length) return "Form";
     if (items(card, "candidates").length) return "Create dossiers";
     if (items(card, "outcome").length) return "Outcome";
-    return n > 1 ? "Gates" : n ? "Gate" : "";
-  }
-  function holds(card) {
-    var gates = items(card, "gate"), outs = items(card, "outcome"), parts = [];
-    if (items(card, "form").length) parts.push("Form");
-    else if (gates.length) parts.push(gates.length + (gates.length === 1 ? " gate" : " gates"));
-    else if (outs.length) parts.push("Outcome: " + itemName(outs[0], "Untitled outcome"));
-    else parts.push("No gates");
-    return parts.join(" · ");
+    // A group says how many (rung 7i): the grey pill that said so is gone.
+    return n > 1 ? n + " gates" : n ? "Gate" : "";
   }
   function setOpen(card, open) {
     if (open) card.setAttribute("data-open", ""); else card.removeAttribute("data-open");
@@ -699,7 +692,6 @@
       name.placeholder = "Stage " + (i + 1);
       card.querySelector('[data-sum="name"]').textContent = labelOf(card);
       card.querySelector('[data-sum="dates"]').textContent = datesOf(card);
-      card.querySelector('[data-sum="holds"]').textContent = holds(card);
       // Segment AD2Z rung 3: the stage's number and kind on its card.
       card.querySelector("[data-pc-n]").textContent = String(i + 1);
       var tag = card.querySelector("[data-pc-kind]"), kindNow = kindOf(card);
