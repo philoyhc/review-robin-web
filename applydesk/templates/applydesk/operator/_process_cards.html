@@ -529,16 +529,20 @@
 {% set outs = st.columns | rejectattr("via", "defined") | list %}
 {% set status = stage_status(st) %}
 {% set lk = stage_lock(st) %}
-<article class="fc pc" data-kind="stage" data-stage="{{ st.number }}" data-stage-key="{{ st.key }}" data-status="{{ status }}"{% if lk.fixed %} data-locked="{{ lk.reason }}"{% endif %}{% if open %} data-open{% endif %}>
+{# Segment AD2Z rung 3: a stage's kind, as its tag reads. #}
+{% set kind = "Form" if st.form else ("Create dossiers" if st.candidates else ("Outcome" if outs else ("Gates" if gates | length > 1 else ("Gate" if gates else "")))) %}
+<article class="fc pc{% if gates | length > 1 %} pc-group{% endif %}" data-kind="stage" data-stage="{{ st.number }}" data-stage-key="{{ st.key }}" data-status="{{ status }}"{% if lk.fixed %} data-locked="{{ lk.reason }}"{% endif %}{% if open %} data-open{% endif %}>
   <div class="fc-head">
     {{ grip() }}
     <button type="button" class="fc-toggle" data-fc-toggle aria-expanded="{{ 'true' if open else 'false' }}" aria-label="{{ 'Collapse' if open else 'Expand' }} {{ st.label }}"></button>
+    <span class="pc-n" data-pc-n aria-hidden="true">{{ st.number }}</span>
     <div class="fc-sum">
       <div class="fc-texts">
+        <span class="pc-kind" data-pc-kind{% if not kind %} hidden{% endif %}>{{ kind }}</span>
         <span class="fc-q" data-sum="name">{{ st.label }}</span>
         <span class="fc-h" data-sum="dates">{{ st.dates }}</span>
       </div>
-      <span class="fc-chips"><span class="chip chip-{{ STATUS_CHIP[status] }}" data-pc-status>{{ status }}</span><span class="chip chip-mute" data-sum="holds">{% if st.form %}Form{% elif gates %}{{ gates | length }} {{ "gate" if gates | length == 1 else "gates" }}{% else %}No gates{% endif %}{% if outs %} · Outcome: {{ outs[0].label }}{% endif %}</span></span>
+      <span class="fc-chips"><span class="chip chip-{{ STATUS_CHIP[status] }}" data-pc-status>{{ status }}</span><span class="chip chip-mute" data-sum="holds">{% if st.form %}Form{% elif gates %}{{ gates | length }} {{ "gate" if gates | length == 1 else "gates" }}{% elif outs %}Outcome: {{ outs[0].label }}{% else %}No gates{% endif %}</span></span>
     </div>
   </div>
   <div class="fc-body{% if not st.form and not st.columns %} pc-body-empty{% endif %}">
@@ -583,10 +587,24 @@
       <button type="button" class="btn btn-secondary" data-pc-act="form"{% if why_form %} disabled title="{{ why_form }}"{% endif %}>+Form</button>
     </div>
     <div class="fc-foot">
+      {# Rung 3's scaffold: inert until rung 4 wires it. #}
+      <button type="button" class="btn btn-secondary" data-pc-alongside{% if not gates %} hidden{% endif %}>+Gate alongside</button>
       <button type="button" class="btn btn-secondary" data-fc-act="replicate">Replicate</button>
       <button type="button" class="btn btn-secondary" data-fc-act="new">+Stage</button>
       <button type="button" class="btn btn-destructive fc-del" data-fc-act="delete"{% if last %} disabled title="The last stage cannot be deleted"{% endif %}>Delete</button>
     </div>
   </div>
+  {# *+Stage* after this stage, by kind (segment AD2Z, mock-up v1): rung 3's
+     scaffold, inert until rung 4 wires it. Inside the card, so the cards
+     stay each other's siblings for moving. #}
+  <details class="pc-plus" data-pc-plus>
+    <summary class="btn btn-secondary">+Stage</summary>
+    <div class="pc-plus-menu" role="group" aria-label="Add a stage after {{ st.label }}">
+      <button type="button" class="btn btn-secondary" data-pc-plus-kind="form">Form</button>
+      <button type="button" class="btn btn-secondary" data-pc-plus-kind="candidates">Create dossiers</button>
+      <button type="button" class="btn btn-secondary" data-pc-plus-kind="gate">Gate</button>
+      <button type="button" class="btn btn-secondary" data-pc-plus-kind="outcome">Outcome</button>
+    </div>
+  </details>
 </article>
 {% endmacro %}

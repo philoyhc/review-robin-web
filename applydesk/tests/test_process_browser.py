@@ -223,6 +223,37 @@ def test_a_blank_exercise_starts_with_one_open_stage(page: Page) -> None:
     assert card.locator('[data-fc-act="delete"]').is_disabled()
 
 
+def test_a_stage_card_shows_its_number_and_kind(page: Page) -> None:
+    """Segment AD2Z rung 3: each card carries its number and its kind's
+    tag, and the Outline both; a stage of several gates is drawn as a
+    group, and a gate stage offers *+Gate alongside*."""
+    page.goto(PAGE)
+    cards = _cards(page)
+    kinds = cards.locator("[data-pc-kind]").all_text_contents()
+    assert kinds == ["Form", "Gates", "Outcome", "Gate", "Outcome", "Outcome"]
+    assert cards.locator("[data-pc-n]").all_text_contents() == ["1", "2", "3", "4", "5", "6"]
+    assert page.locator("[data-pc-outline] .pc-kind").all_text_contents() == kinds
+    review, shortlist, interview = cards.nth(1), cards.nth(2), cards.nth(3)
+    assert "pc-group" in (review.get_attribute("class") or "")
+    assert "pc-group" not in (interview.get_attribute("class") or "")
+    _open(review)
+    _open(shortlist)
+    assert review.locator("[data-pc-alongside]").is_visible()
+    assert shortlist.locator("[data-pc-alongside]").is_hidden()
+    # Removing the outcome leaves an empty stage: no tag; a gate added
+    # makes it a gate stage.
+    shortlist.locator('[data-pc-act="remove-outcome"]').click()
+    assert shortlist.locator("[data-pc-kind]").is_hidden()
+    shortlist.locator('[data-pc-act="gate"]').click()
+    assert shortlist.locator("[data-pc-kind]").text_content() == "Gate"
+    assert shortlist.locator("[data-pc-alongside]").is_visible()
+    # Moving a stage renumbers the cards.
+    interview.locator("[data-fc-grip]").focus()
+    page.keyboard.press("ArrowUp")
+    assert cards.nth(2).locator("[data-sum=name]").inner_text() == "Interview"
+    assert cards.locator("[data-pc-n]").all_text_contents() == ["1", "2", "3", "4", "5", "6"]
+
+
 # --- Rung 4: gates and the outcome, added and removed ---
 def test_gates_and_an_outcome_are_added_and_removed(page: Page) -> None:
     page.goto(PAGE)

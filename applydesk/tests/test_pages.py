@@ -601,7 +601,9 @@ def _page(text: str) -> str:
 
 
 def _stage_cards(text: str) -> list[str]:
-    return re.findall(r'<article class="fc pc" data-kind="stage" data-stage="\d+"', _page(text))
+    return re.findall(
+        r'<article class="fc pc(?: pc-group)?" data-kind="stage" data-stage="\d+"', _page(text)
+    )
 
 
 def test_process_is_a_stack_of_stage_cards(client: TestClient) -> None:

@@ -33,7 +33,9 @@
       <h2 id="pc-outline-h">Outline</h2>
       <ol class="pc-o" data-pc-outline>
         {% for st in plan.stages %}
-        <li><button type="button" class="pc-o-stage">{{ st.label }}</button> <span class="muted">{{ st.dates }}</span>
+        {% set o_gates = st.columns | selectattr("via", "defined") | list %}
+        {% set o_kind = "Form" if st.form else ("Create dossiers" if st.candidates else ("Outcome" if st.columns and not o_gates else ("Gates" if o_gates | length > 1 else ("Gate" if o_gates else "")))) %}
+        <li><span class="pc-n" aria-hidden="true">{{ st.number }}</span>{% if o_kind %} <span class="pc-kind">{{ o_kind }}</span>{% endif %} <button type="button" class="pc-o-stage">{{ st.label }}</button> <span class="muted">{{ st.dates }}</span>
           <ul class="fb-o-list">
             {% if st.form %}<li><button type="button" class="fb-o-item">Form</button></li>{% endif %}
             {% for c in st.columns %}<li><button type="button" class="fb-o-item">{{ ("Gate " ~ c.number) if c.via is defined else ("Outcome " ~ c.number) }} · {{ c.label }}</button></li>{% endfor %}
@@ -269,12 +271,20 @@
     var i = item.querySelector('[data-pc="item-name"]');
     return (i && i.value.trim()) || fallback;
   }
+  // A stage's kind, as its tag reads (segment AD2Z): one item, or gates.
+  function kindOf(card) {
+    var n = items(card, "gate").length;
+    if (items(card, "form").length) return "Form";
+    if (items(card, "candidates").length) return "Create dossiers";
+    if (items(card, "outcome").length) return "Outcome";
+    return n > 1 ? "Gates" : n ? "Gate" : "";
+  }
   function holds(card) {
     var gates = items(card, "gate"), outs = items(card, "outcome"), parts = [];
     if (items(card, "form").length) parts.push("Form");
     else if (gates.length) parts.push(gates.length + (gates.length === 1 ? " gate" : " gates"));
+    else if (outs.length) parts.push("Outcome: " + itemName(outs[0], "Untitled outcome"));
     else parts.push("No gates");
-    if (outs.length) parts.push("Outcome: " + itemName(outs[0], "Untitled outcome"));
     return parts.join(" · ");
   }
   function setOpen(card, open) {
@@ -347,6 +357,7 @@
       gate.hidden = out.hidden = !(holder || candHolder);
       var empty = card.querySelector("[data-pc-empty]");
       if (empty) empty.textContent = holder || candHolder ? "Nothing in this stage yet: add the form, a gate or an outcome." : "Nothing yet: begin with the Form or Create dossiers.";
+      card.querySelector("[data-pc-alongside]").hidden = !hasGates;
       var del = card.querySelector('[data-fc-act="delete"]');
       del.disabled = all.length === 1;
       if (all.length === 1) del.title = "The last stage cannot be deleted"; else del.removeAttribute("title");
@@ -569,12 +580,27 @@
       card.querySelector('[data-sum="name"]').textContent = labelOf(card);
       card.querySelector('[data-sum="dates"]').textContent = datesOf(card);
       card.querySelector('[data-sum="holds"]').textContent = holds(card);
+      // Segment AD2Z rung 3: the stage's number and kind on its card.
+      card.querySelector("[data-pc-n]").textContent = String(i + 1);
+      var tag = card.querySelector("[data-pc-kind]"), kindNow = kindOf(card);
+      tag.textContent = kindNow;
+      tag.hidden = !kindNow;
+      card.classList.toggle("pc-group", items(card, "gate").length > 1);
+      card.querySelector("[data-pc-plus] [role=group]").setAttribute("aria-label", "Add a stage after " + labelOf(card));
       card.querySelector("[data-fc-grip]").setAttribute("aria-label", "Move " + labelOf(card) + ": drag, or press the up and down arrow keys");
       setOpen(card, card.hasAttribute("data-open"));
       var li = el("li"), sub = el("ul", "fb-o-list");
-      var go = el("button", "pc-o-stage", labelOf(card));
+      var go = el("button", "pc-o-stage", labelOf(card)), kind = kindOf(card);
       go.type = "button";
       go.addEventListener("click", function () { goTo(card); });
+      var num = el("span", "pc-n", String(i + 1));
+      num.setAttribute("aria-hidden", "true");
+      li.appendChild(num);
+      li.appendChild(document.createTextNode(" "));
+      if (kind) {
+        li.appendChild(el("span", "pc-kind", kind));
+        li.appendChild(document.createTextNode(" "));
+      }
       li.appendChild(go);
       li.appendChild(document.createTextNode(" "));
       li.appendChild(el("span", "muted", datesOf(card)));
