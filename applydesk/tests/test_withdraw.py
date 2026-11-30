@@ -138,3 +138,26 @@ def test_the_page_withdraws_and_says_so(open_form: str) -> None:
     # Sent again from a stale page: refused, said, nothing changed.
     again = client.post(f"{page}/withdraw", data={"reason": ""})
     assert again.status_code == 409 and "already withdrawn" in again.text
+
+
+def test_the_route_is_the_applicant_s_own_and_same_site(
+    open_form: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cold read: someone else's application and a cross-site post are
+    refused, and an exercise off /me (archived) is read-only."""
+    from applydesk import participant
+
+    session = db.new_session()
+    try:
+        app = _submitted(session, open_form, _applicant(session, "other.person@example.edu"))
+        name = app.public_id
+    finally:
+        session.close()
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    url = f"/applydesk/me/exercises/{open_form}/applications/{name}/withdraw"
+    assert client.post(url, data={}).status_code == 404  # not the signed-in person's
+    cross = client.post(url, data={}, headers={"sec-fetch-site": "cross-site"})
+    assert cross.status_code == 403
+    monkeypatch.setattr(participant, "owns", lambda _p, _a: True)
+    monkeypatch.setattr(participant, "on_me", lambda _e, _a: False)
+    assert client.post(url, data={}).status_code == 404

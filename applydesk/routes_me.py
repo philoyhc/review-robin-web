@@ -295,6 +295,8 @@ async def withdraw_application(request: Request, exercise_id: str, application_i
 
 def _withdraw(request: Request, exercise_id: str, application_id: str, reason: str) -> Response:
     found = exercise_or_404(exercise_id)
+    if not _on_me(found):  # an exercise off /me is read-only, as its pages (cold read)
+        raise HTTPException(status_code=404)
     app = application_or_404(found, application_id)
     if not participant.owns(_person(request), app.public_id):
         raise HTTPException(status_code=404)
