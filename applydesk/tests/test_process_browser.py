@@ -1950,6 +1950,12 @@ def test_a_published_stage_says_its_status_and_fixes_what_it_holds(page: Page) -
     )
     assert interviews.locator('[data-pc="from"]').is_disabled()
     assert interviews.locator('[data-pc="shown"]').is_disabled()  # author, 2026-11-18
+    # A group's gates too, each its own (Codex on #4321).
+    review = _cards(page).nth(1)
+    _open(review)
+    assert review.locator('.pc-item [data-pc="item-shown"]').evaluate_all(
+        "els => els.map(e => e.disabled)"
+    ) == [True, True]
     assert interviews.locator('[data-pc="to"]').is_enabled()
     assert interviews.locator('[data-fc-act="delete"]').is_disabled()
     assert interviews.locator('[data-pc="kind"]').is_disabled()

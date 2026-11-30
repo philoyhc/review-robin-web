@@ -528,17 +528,26 @@ def _check(built: tuple[stages.Stage, ...], questions: dict[str, sample_data.Lis
     check_references(built, questions)
 
 
-def _changed_locked(row: StageRow, st: stages.Stage) -> bool:
+def _changed_locked(row: StageRow, st: stages.Stage, gate_rows: dict[str, GateRow]) -> bool:
     """Whether what the page locks on a published stage differs in the
-    snapshot: its name, its start and whether applicants see it. Its end
-    stays editable, an extension keeping it open (ruling 35). An outcome's
-    stage and Create dossiers' store no start (segment AD2Z)."""
+    snapshot: its name, its start and whether candidates see it, or one of
+    its gates (Codex on #4321). Its end stays editable, an extension keeping
+    it open (ruling 35). An outcome's stage and Create dossiers' store no
+    start (segment AD2Z)."""
     dated = st.kind not in ("outcome", "candidates")
     starts = _stored(st.when.start) if st.when and dated else None
+    gates_shown = any(
+        held.shown != c.shown
+        for c in st.columns
+        if isinstance(c, stages.Gate)
+        and (held := gate_rows.get(c.key)) is not None
+        and held.stage_id == row.id
+    )
     return (
         (row.name or "") != (st.name or "")
         or _naive(row.starts_at) != _naive(starts)
         or row.shown != (st.shown and st.kind != "candidates")  # never shown (AD2Z)
+        or gates_shown
     )
 
 
@@ -751,7 +760,7 @@ def save(
         if before is not None and before.status == "published":
             # Ruling 35: what the page locks on a published stage, the save
             # refuses too; reverting it to draft is its own audited move.
-            if st.status == "Published" and _changed_locked(before, st):
+            if st.status == "Published" and _changed_locked(before, st, gate_rows):
                 raise Refused(
                     f"{st.label} is published: revert it to draft to change its name, "
                     "start or who sees it.",

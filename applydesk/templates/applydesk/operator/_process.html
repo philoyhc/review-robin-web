@@ -476,6 +476,11 @@
       i.disabled = !!r;
       if (r) i.title = r; else i.removeAttribute("title");
     });
+    // Whether candidates see a gate is fixed with its stage (Codex on #4321).
+    card.querySelectorAll('.pc-item [data-pc="item-shown"]').forEach(function (i) {
+      i.disabled = !!why;
+      if (why) i.title = why; else i.removeAttribute("title");
+    });
     card.querySelectorAll("[data-pc-lock]").forEach(function (f) {
       var r = f.dataset.opened || why;
       f.disabled = !!r;

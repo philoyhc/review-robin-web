@@ -146,6 +146,24 @@ def test_a_published_stage_s_end_is_extended() -> None:
         session.close()
 
 
+def test_a_published_group_s_gates_keep_who_sees_them() -> None:
+    """Codex on #4321: one gate of a published group hidden, its sibling
+    still shown, leaves the stage shown; the save refuses it all the same."""
+    stored = _published()
+    review = stored[1]
+    first = review.columns[0]
+    assert isinstance(first, stages.Gate) and len(review.columns) > 1
+    changed = list(stored)
+    changed[1] = replace(review, columns=(replace(first, shown=False), *review.columns[1:]))
+    session = db.new_session()
+    try:
+        with pytest.raises(Refused) as locked:
+            process_store.save(session, DONE, tuple(changed), 1, None)
+        assert locked.value.key == "published"
+    finally:
+        session.close()
+
+
 def test_nothing_is_added_to_a_published_stage() -> None:
     """The page disables a published stage's adds; a save refuses them too."""
     stored = _published()
