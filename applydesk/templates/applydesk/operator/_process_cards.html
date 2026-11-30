@@ -580,23 +580,21 @@
     {% set why_out = "A stage holds one outcome at most" if outs else ("" if empty else "An outcome is a stage of its own") %}
     {% set why_cand = "This stage holds Create dossiers" if st.candidates else ("Another stage holds Create dossiers" if cand_st else ("The Form creates the dossiers" if plan.form_stage else ("Create dossiers is a stage of its own" if not empty else ("Create dossiers is the first stage" if st.number > 1 else "")))) %}
     {% set why_form = "This stage holds the form" if st.form else ("A stage holding gates holds no form" if gates else ("The Form is a stage of its own" if not empty else ("Another stage holds the form" if plan.form_stage else ""))) %}
-    <div class="pc-adds">
+    <div class="pc-adds"{% if not empty %} hidden{% endif %}>
       <button type="button" class="btn btn-secondary" data-pc-act="gate"{% if not first_item %} hidden{% endif %}{% if why_gate %} disabled title="{{ why_gate }}"{% endif %}>+Gate</button>
       <button type="button" class="btn btn-secondary" data-pc-act="outcome"{% if not first_item %} hidden{% endif %}{% if why_out %} disabled title="{{ why_out }}"{% endif %}>+Outcome</button>
       <button type="button" class="btn btn-secondary" data-pc-act="candidates"{% if why_cand %} disabled title="{{ why_cand }}"{% endif %}>+Create dossiers</button>
       <button type="button" class="btn btn-secondary" data-pc-act="form"{% if why_form %} disabled title="{{ why_form }}"{% endif %}>+Form</button>
     </div>
     <div class="fc-foot">
-      {# Rung 3's scaffold: inert until rung 4 wires it. #}
+      <button type="button" class="btn btn-secondary" data-pc-split{% if gates | length < 2 %} hidden{% endif %}>Split into separate stages</button>
       <button type="button" class="btn btn-secondary" data-pc-alongside{% if not gates %} hidden{% endif %}>+Gate alongside</button>
       <button type="button" class="btn btn-secondary" data-fc-act="replicate">Replicate</button>
-      <button type="button" class="btn btn-secondary" data-fc-act="new">+Stage</button>
       <button type="button" class="btn btn-destructive fc-del" data-fc-act="delete"{% if last %} disabled title="The last stage cannot be deleted"{% endif %}>Delete</button>
     </div>
   </div>
-  {# *+Stage* after this stage, by kind (segment AD2Z, mock-up v1): rung 3's
-     scaffold, inert until rung 4 wires it. Inside the card, so the cards
-     stay each other's siblings for moving. #}
+  {# *+Stage* after this stage, by kind (segment AD2Z, mock-up v1). Inside
+     the card, so the cards stay each other's siblings for moving. #}
   <details class="pc-plus" data-pc-plus>
     <summary class="btn btn-secondary">+Stage</summary>
     <div class="pc-plus-menu" role="group" aria-label="Add a stage after {{ st.label }}">

@@ -35,11 +35,11 @@ def test_each_stage_has_its_dates_state_and_progress() -> None:
         ("Applications", "1–30 Sep 2026", "Closed"),
         ("Review", "1 Oct – 6 Nov 2026", "Done"),
         ("Shortlisting", "6 Nov 2026", "Done"),
-        ("Interviews", "9 Nov – 4 Dec 2026", "Now"),
+        ("Interviews", "9 Nov – 2 Dec 2026", "Now"),
         ("Selection", "4 Dec 2026", "Next"),
     ]
     assert (t.start, t.end) == (date(2026, 9, 1), date(2026, 12, 4))
-    assert t.now is t.stages[3] and t.stages[3].progress == pytest.approx(8.5 / 26)
+    assert t.now is t.stages[3] and t.stages[3].progress == pytest.approx(8.5 / 24)
 
 
 def test_a_stage_s_state_follows_today() -> None:
@@ -99,7 +99,7 @@ def test_home_is_the_timeline_beside_details(client: TestClient) -> None:
     grid = home[home.index('<div class="hm-grid">') :]
     assert grid.index("data-timeline") < grid.index('id="details"')
     assert re.findall(r'data-tl-stage="(\d)"', home) == ["1", "2", "3", "4", "5"]
-    assert 'data-tl-p="32.7"' in home
+    assert 'data-tl-p="35.4"' in home
     # Equal widths (Decision amended): no proportions ride the page.
     assert "data-tl-flex" not in home and "tl-scale" not in home
     # Five stages start Vertical (each outcome a stage, AD2Z); three start
@@ -111,7 +111,7 @@ def test_home_is_the_timeline_beside_details(client: TestClient) -> None:
     # Now on the timeline itself (AD1S): the marker; an outcome due is its
     # own stage since AD2Z, so the stage under way carries no Next item.
     # No line under the timeline while a stage is under way.
-    assert "<span>Now · until 4 Dec</span>" in home
+    assert "<span>Now · until 2 Dec</span>" in home
     assert "<b>Outcome · expected December 2026</b>Selection." in home
     assert "Now: " not in home and "data-tl-next" not in home
     # The old fact cards are gone: their facts are the status row's and
@@ -372,7 +372,7 @@ def test_the_timeline_names_its_audience_and_carries_now() -> None:
 def test_the_applicant_s_timeline_carries_now_but_no_operator_row(client: TestClient) -> None:
     page = client.get(f"/applydesk/me/exercises/{EX}").text
     mine = page[page.index("data-timeline") : page.index("</section>", page.index("data-timeline"))]
-    assert "<span>Now · until 4 Dec</span>" in mine
+    assert "<span>Now · until 2 Dec</span>" in mine
     assert "<b>Outcome · expected December 2026</b>Selection." in mine
     assert "<b>Applicants</b>Apply online" in mine and "<b>You</b>" not in mine
     for operator in ("Operator only", "tl-op", "Open Gate"):

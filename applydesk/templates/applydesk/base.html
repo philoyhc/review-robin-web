@@ -704,7 +704,7 @@
     .fb-fixed-note { margin: 0 0 12px; }
     .card p.em-help { font-size: 13px; margin: 0 0 8px; }
     .pc-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
-    .pc-row[hidden] { display: none; }
+    .pc-row[hidden], .pc-row > [hidden] { display: none; }  /* .fc-l's and .pc-check's display would keep them showing */
     /* AD1K: a published stage's items, fixed in one fieldset each. */
     fieldset.pc-lock { border: 0; margin: 0; padding: 0; min-width: 0; }
     .pc-status { display: flex; flex-direction: column; gap: 6px; }
@@ -744,6 +744,7 @@
     .fc .pc-item[data-open] .fc-toggle::before { content: "▾"; }
     .pc-item[data-open] .pi-head { padding-bottom: 6px; border-bottom: 1px solid var(--border-subtle); }
     .pc-adds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pc-adds[hidden] { display: none; }
     /* Segment AD2Z (mock-up v1): a stage's number and kind on its card and
        in the Outline. */
     .pc-n { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--chip-mute-bg); color: var(--chip-mute-fg); font-size: 12px; font-weight: 600; }

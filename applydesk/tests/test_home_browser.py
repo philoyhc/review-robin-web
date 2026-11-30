@@ -298,4 +298,4 @@ def test_horizontal_says_operator_only_once_and_its_rows_align(page: Page) -> No
     # The label sits above that line, and the stage under way says Now.
     label = labels.nth(0).bounding_box()
     assert label and label["y"] + label["height"] <= tops[0]
-    assert page.locator(".tl-now .tl-today").text_content() == "Now · until 4 Dec"
+    assert page.locator(".tl-now .tl-today").text_content() == "Now · until 2 Dec"
