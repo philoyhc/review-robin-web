@@ -336,6 +336,7 @@ def load(session: Session, public_id: str) -> Stored | None:
             confidential=g.confidential,
             fields=own_fields,
             when=_dates(g.review_from, g.review_to),
+            shown=g.shown,
             own_fields=True,
         )
 
@@ -496,6 +497,7 @@ def _normalized(public_id: str, gate: stages.Gate) -> stages.Gate:
         confidential=gate.confidential,
         fields=fields,
         when=gate.when,
+        shown=gate.shown,
         own_fields=True,
     )
 
@@ -910,6 +912,7 @@ def _save_gate(
         via=gate.via or "RRW",
         description=gate.description,
         confidential=gate.confidential,
+        shown=gate.shown,
         mode=gate.mode,
         total_min=total.min if total else None,
         total_max=total.max if total else None,

@@ -264,6 +264,9 @@ class Gate:
     # Its review window, inside its stage's dates (author, 2026-11-18);
     # None runs it on the stage's (``window``).
     when: StageDates | None = None
+    # On the candidates' timeline (segment AD2Z rung 7e): a gate among
+    # several, its own; a gate alone, its stage's.
+    shown: bool = True
     # Its ``fields`` are its own, even none (an ordinary exercise's, as
     # Process saved them): no field is made up per result in their place,
     # as for a sample gate listing none (``fields_of``; Codex on #4026).

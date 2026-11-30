@@ -243,6 +243,9 @@ def test_a_stage_of_one_item_is_flat_and_named_by_its_stage(page: Page) -> None:
     _open(interview)
     g3 = interview.locator('.pc-item[data-key="g3"]')
     assert g3.locator(".pi-head").is_hidden()
+    # Alone, its Shown to candidates is its stage's (rung 7e).
+    assert interview.locator('[data-pc="shown"]').is_visible()
+    assert g3.locator('[data-pc="item-shown"]').is_hidden()
     assert g3.locator('[data-pc="item-name"]').is_hidden()
     assert g3.locator('[data-pc-act="remove-gate"]').is_hidden()
     assert g3.locator("[data-gsec]").first.is_visible()
@@ -946,6 +949,10 @@ def test_a_group_s_gates_are_tabs_one_shown_at_a_time(page: Page) -> None:
     g1, g2 = review.locator('.pc-item[data-key="g1"]'), review.locator('.pc-item[data-key="g2"]')
     assert g1.locator(".chip").first.text_content() == "Results in"
     assert g1.is_visible() and g2.is_hidden()
+    # Each gate says whether candidates see it; the stage's box goes
+    # (segment AD2Z rung 7e).
+    assert g1.locator('[data-pc="item-shown"]').is_visible()
+    assert review.locator('[data-pc="shown"]').is_hidden()
     _open_cards(g1)
     assert g1.locator('[data-pc="item-name"]').is_disabled()  # opened: fixed (AD-01)
     tabs.nth(1).click()
