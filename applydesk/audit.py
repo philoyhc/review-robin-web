@@ -171,6 +171,7 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "application.started": EventSchema(_EXERCISE | {"refs", "context"}),
     "application.saved": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
     "application.submitted": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
+    "application.withdrawn": EventSchema(_EXERCISE | {"refs", "reason"}),
     # Segment AD2F: the samples' dossiers recorded by the seed.
     "dossier.seeded": EventSchema(_EXERCISE | {"counts"}),
     # Segment AD2F: Create dossiers' dossiers minted, and retired (AD2K: one per entry).

@@ -17,7 +17,9 @@ ask. A submission writes its dossier as it is submitted, in the same
 transaction (segment AD4D: `dossiers.for_application`). The Form's *Max
 dossiers per person* holds at start and at submit, counting the person's
 submitted applications that are not withdrawn, under a lock on their row
-(AD4D rung 3).
+(AD4D rung 3). ``withdraw`` takes back a submitted application until a
+gate holding its dossier has *Results in* (rulings 45 and 49), whatever
+the form's window; it frees its place (AD4D rung 4).
 """
 
 from __future__ import annotations
@@ -50,6 +52,9 @@ Known = Callable[[str, str], bool]
 MAX_TEXT = 20000
 #: The most values kept for a list or people answer.
 MAX_VALUES = 200
+
+#: The longest withdrawal reason kept (``application.withdraw_reason``).
+MAX_REASON = 500
 
 #: The types an applicant answers with an input; a photo is AD4E's.
 ANSWERED = ("string", "integer", "decimal", "list", "people")
@@ -272,6 +277,41 @@ def _owned_draft(application: Application, person: Person) -> None:
         raise Refused("This application is not yours.", "not_yours")
     if application.state != "draft":
         raise Refused("This application is no longer a draft.", "not_draft")
+
+
+def withdraw(
+    session: Session, exercise: Exercise, application: Application, person: Person, reason: str
+) -> Application:
+    """Take back the person's submitted ``application`` (rulings 45 and
+    49): refused once a gate holding its dossier has *Results in*, and for
+    a draft or one already withdrawn. The reason, optional, is trimmed and
+    kept to ``MAX_REASON``. Its dossier is kept, read as withdrawn, and its
+    place is freed (G4). Flushes."""
+    application = _locked(session, application)
+    if application.person_id != person.id:
+        raise Refused("This application is not yours.", "not_yours")
+    if application.state != "submitted":
+        said = "already withdrawn" if application.state == "withdrawn" else "not submitted"
+        raise Refused(f"This application is {said}.", "not_submitted")
+    gone_to = workflow.withdrawal_closed_by(exercise.public_id, application.public_id)
+    if gone_to:
+        raise Refused(
+            f"You can no longer withdraw: your application has gone to {gone_to}.", "gone_to_gate"
+        )
+    kept = " ".join(reason.split())[:MAX_REASON]
+    application.state = "withdrawn"
+    application.withdrawn_at = _now()
+    application.withdraw_reason = kept
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="application.withdrawn",
+        actor=person,
+        exercise=exercise,
+        refs={"application_id": application.id},
+        reason=kept or None,
+    )
+    return application
 
 
 def save(

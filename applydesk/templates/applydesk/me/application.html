@@ -23,9 +23,17 @@
 </section>{% endif %}
 <div class="btnrow">
   {% if application.state == "Draft" and form_state == "Closed" %}<p class="muted">Applications closed{% if closes != "Not set" %} on {{ closes }}{% endif %}.</p>
-  {# Ruling 49: until a gate holding the dossier completes; Outline-amber,
-     with a confirm once AD4 builds it. #}
+  {# Rulings 45 and 49 (segment AD4D rung 4): until a gate holding the
+     dossier completes; Outline-amber, its confirm the panel it opens. #}
   {% elif application.state == "Submitted" and withdrawal_closed_by %}<p class="muted">You can no longer withdraw: your application has gone to {{ withdrawal_closed_by }}.</p>
-  {% elif application.state == "Submitted" %}<button class="btn btn-alert" type="button" disabled title="Withdrawing is not built yet">Withdraw</button>{% endif %}
+  {% elif application.state == "Submitted" %}<details class="ap-withdraw" data-ap-withdraw>
+    <summary class="btn btn-alert">Withdraw</summary>
+    <form class="card ap-withdraw-card" method="post" action="{{ url('/me/exercises/' ~ exercise.public_id ~ '/applications/' ~ application.public_id ~ '/withdraw') }}">
+      <p>Withdrawing takes your application back. It cannot be reopened; while applications are open you may start a new one.</p>
+      <label class="fc-l">Reason (optional)<textarea class="fc-in" name="reason" maxlength="500" rows="2"></textarea></label>
+      <div class="btnrow"><button class="btn btn-alert" type="submit">Withdraw application</button></div>
+    </form>
+  </details>
+  {% elif application.state == "Withdrawn" %}<p class="muted">You withdrew this application. While applications are open you may start a new one.</p>{% endif %}
 </div>
 {% endblock %}
