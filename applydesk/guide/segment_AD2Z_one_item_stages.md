@@ -140,7 +140,7 @@ The `diff-reviewer` read of rungs 7a and 7b (`608ccdb..2102c2a`), 2026-11-30, fo
 
 Rung 7d (2026-11-30): the old *Gate* sub-card is gone. Its name moves above the sub-cards (shown only in a group) and its type, description and *Confidential* move into *Method*. The entry rule gets its own sub-card. The lock is split into several fieldsets so *Create Review Robin session* can sit in *Method* while staying outside the lock, as before (23J).
 
-Rung 7e (2026-11-30): `gate.shown` (`ad2z2_gate_shown.py`, defaulting to true). On save, a group's stage is shown while one of its gates is, and a gate alone takes its stage's value (`process_save`). The candidates' timeline lists only the shown gates.
+Rung 7e (2026-11-30): `gate.shown` (`ad2z2_gate_shown.py`, defaulting to true). On save, a group's stage is shown while one of its gates is, and a gate alone takes its stage's value (`process_save`). The candidates' timeline lists only the shown gates. Codex: existing gates are backfilled from their stage, and on Split, or when a gate is left alone, its stage takes that gate's value.
 
 Rung 7b (2026-11-30):
 - The script draws a group's tab bar (`drawTabs`) from its gates on every redraw, with *+Gate alongside* as the last tab. The gate shown is the one open: `openOne` closes the rest, and a group with none open shows its first.
