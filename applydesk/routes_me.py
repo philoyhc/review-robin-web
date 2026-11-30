@@ -165,6 +165,7 @@ START_SAID = {
     "not_admitted": "You are not among those who may apply to this exercise.",
     "closed": "Applications are closed.",
     "no_form": "This exercise's form is not published yet.",
+    "at_most": "You already hold the most applications this exercise allows.",
 }
 
 
@@ -255,7 +256,12 @@ def _save(request: Request, exercise_id: str, application_id: str, form: FormDat
                 submissions.save(session, exercise, row, person, sent, int(opened_text))
                 problems = {}
         except submissions.Refused as refused:
-            session.rollback()
+            # Past the maximum the save stands, its answers kept as a draft
+            # (AD4D rung 3); any other refusal changes nothing.
+            if refused.key == "at_most":
+                session.commit()
+            else:
+                session.rollback()
             # A stale page is redrawn from what is saved, so the next save
             # cannot overwrite the newer one unseen (the cold read).
             kept = None if refused.key == "stale" else sent

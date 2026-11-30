@@ -24,6 +24,8 @@
       <form class="btnrow" method="post" action="{{ url('/me/exercises/' ~ exercise.public_id ~ '/applications') }}" data-ap-start><button class="btn btn-primary" type="submit">{{ "Continue your draft" if mine | selectattr("state", "equalto", "Draft") | list else "Start an application" }}</button></form>
     {% elif form_state(exercise) == "Open" and start_refusal == "not_admitted" %}
       <p>Applications are open, but you are not among those who may apply.</p>
+    {% elif start_refusal == "at_most" %}
+      <p>You already hold the most applications this exercise allows. Withdrawing one frees a place.</p>
     {% elif form_state(exercise) == "Open" and start_refusal == "no_form" %}
       <p>Applications are open, but the form is not published yet.</p>
     {% else %}
