@@ -96,15 +96,16 @@ def test_process_opens_the_card_a_link_names(page: Page) -> None:
         keys = page.locator(f'.pc-item[data-item="{kind}"]').evaluate_all(
             "els => els.map(e => e.dataset.key)"
         )
-        return keys[0]
+        # A group's second gate: its first is shown on load (rung 7b).
+        return keys[1] if kind == "gate" else keys[0]
 
     for kind in ("gate", "outcome"):
         key = first(kind)
         item = page.locator(f'.pc-item[data-key="{key}"]')
         page.goto(f"{EX}/panels")
         page.goto(f"{EX}/process")
-        # A gate sharing its stage is shut on a plain load; an item alone in
-        # its stage opens (each outcome is, since segment AD2Z).
+        # A group's gate after its first is shut on a plain load; an item
+        # alone in its stage opens (each outcome is, since segment AD2Z).
         if kind == "gate":
             assert item.get_attribute("data-open") is None, kind
         page.goto(f"{EX}/panels")

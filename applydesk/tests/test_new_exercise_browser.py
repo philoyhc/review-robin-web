@@ -187,6 +187,8 @@ def test_process_saved_into_a_new_exercise_survives_a_reload(page: Page) -> None
     _add_stage(second, "outcome")
     third = page.locator("#pc-cards > .fc").nth(2)
     third.locator('[data-pc="name"]').fill("Award")
+    # Its one date on the stage's row, saved as the outcome's (Codex on #4318).
+    third.locator('[data-pc="to"]').fill("2027-03-01T17:00")
     outcome = third.locator('.pc-item[data-item="outcome"]')
     for v in ("Awarded", "Not awarded"):
         outcome.locator('[data-pc-act="add-value"]').click()
@@ -212,6 +214,8 @@ def test_process_saved_into_a_new_exercise_survives_a_reload(page: Page) -> None
     assert outcome.get_attribute("data-key") == "o1"
     rows = outcome.locator('[data-pc="value"]')
     assert [rows.nth(i).input_value() for i in range(rows.count())] == ["Awarded", "Not awarded"]
+    award = page.locator("#pc-cards > .fc").nth(2)
+    assert award.locator('[data-pc="to"]').input_value() == "2027-03-01T17:00"
     assert outcome.locator("li").first.get_attribute("data-value-key")
     assert outcome.locator('[data-rel="applicants-email"]').is_checked()
     page.goto(home + "/emails")
@@ -582,12 +586,13 @@ def test_a_stages_items_reorder_within_the_rules(page: Page) -> None:
     _add_stage(first, "gate")
     stage = page.locator("#pc-cards > .fc").nth(1)
     # Gates have names of their own only in a group (rung 7a).
-    stage.locator("[data-pc-alongside]").click()
+    stage.locator("[data-pc-alongside]:visible").click()
     stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').last.fill("Interview")
-    stage.locator('.pc-item[data-item="gate"] [data-pi-toggle]').first.click()
+    stage.locator("[data-pc-tab]").first.click()  # its tab (rung 7b)
     stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').first.fill("Screen")
     gates = stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]')
     said = stage.locator("[data-pc-move-said]")
+    stage.locator("[data-pc-tab]").nth(1).click()  # the gate shown moves (rung 7b)
     stage.locator('.pc-item[data-item="gate"] [data-pi-grip]').nth(1).press("ArrowUp")
     assert [gates.nth(i).input_value() for i in range(2)] == ["Interview", "Screen"]
     assert (

@@ -122,7 +122,7 @@ Rung 7a (2026-11-30):
 - A single gate or outcome takes its stage's name when the operator types the stage name, when the item is added, and when it is left alone. Loading the page renames nothing, and the server keeps whatever name it is sent (cold read).
 - The samples' and the fellowship fixture's single items were renamed to match their stages, for example the RA model's g3 *Interviews* and the draft's gate *Selection*.
 - *+Stage* adds a blank stage. Changing a filled stage's kind asks first, and warns when a gate is set up in Review Robin.
-- An outcome's date stays on its item (*Due*), not on the stage row as mock-up v3 shows. Left for the author's check.
+- An outcome's date stays on its item (*Due*), not on the stage row as mock-up v3 shows. Superseded in 7b (author, 2026-11-30): it is the stage row's *On*, the stage's end field, with the hidden Due following it.
 
 The `diff-reviewer` read of rungs 7a and 7b (`608ccdb..2102c2a`), 2026-11-30, found ten things:
 - Fixed:
@@ -137,6 +137,10 @@ The `diff-reviewer` read of rungs 7a and 7b (`608ccdb..2102c2a`), 2026-11-30, fo
   - Split naming the first gate after its stage;
   - the tabs' partial ARIA;
   - *Choose…* not being guarded on the only Form stage.
+
+Rung 7b (2026-11-30):
+- The script draws a group's tab bar (`drawTabs`) from its gates on every redraw, with *+Gate alongside* as the last tab. The gate shown is the one open: `openOne` closes the rest, and a group with none open shows its first.
+- The shown gate keeps its head, with its state chips and the grip that reorders it by keyboard, but without its toggle.
 
 ## PR ladder
 

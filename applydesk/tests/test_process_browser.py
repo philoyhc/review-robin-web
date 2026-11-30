@@ -292,14 +292,14 @@ def test_a_stage_card_shows_its_number_and_kind(page: Page) -> None:
     assert "pc-group" not in (interview.get_attribute("class") or "")
     _open(review)
     _open(shortlist)
-    assert review.locator("[data-pc-alongside]").is_visible()
-    assert shortlist.locator("[data-pc-alongside]").is_hidden()
+    assert review.locator("[data-pc-alongside]:visible").is_visible()
+    assert shortlist.locator("[data-pc-alongside]:visible").is_hidden()
     # No kind leaves an empty stage: no tag; Gate makes it a gate stage.
     _kind(shortlist, "")
     assert shortlist.locator("[data-pc-kind]").is_hidden()
     _kind(shortlist, "gate")
     assert shortlist.locator("[data-pc-kind]").text_content() == "Gate"
-    assert shortlist.locator("[data-pc-alongside]").is_visible()
+    assert shortlist.locator("[data-pc-alongside]:visible").is_visible()
     # Moving a stage renumbers the cards.
     interview.locator("[data-fc-grip]").focus()
     page.keyboard.press("ArrowUp")
@@ -328,7 +328,12 @@ def test_a_new_stage_opens_where_the_one_before_ends(page: Page) -> None:
     out = _add_stage(new, "outcome")
     assert out.locator("[data-pc-kind]").text_content() == "Outcome"
     assert out.locator('[data-pc="from"]').is_hidden()
-    out.locator('[data-pc="due"]').fill("2026-11-20T17:00")
+    # Its one date on the stage's row, *On* (author, 2026-11-30); its Due
+    # follows it.
+    on = out.locator('[data-pc="to"]')
+    assert on.evaluate("e => e.closest('label').firstChild.nodeValue") == "On"
+    on.fill("2026-11-20T17:00")
+    assert out.locator('[data-pc="due"]').input_value() == "2026-11-20T17:00"
     after = _add_stage(out, "gate")
     assert after.locator('[data-pc="from"]').input_value() == "2026-11-20T17:00"
     assert _counts(page) == "9 stages · 5 gates · 4 outcomes"
@@ -343,14 +348,14 @@ def test_gates_run_together_one_open_and_split_apart(page: Page) -> None:
     _open(interview)
     split = interview.locator("[data-pc-split]")
     assert split.is_hidden()
-    interview.locator("[data-pc-alongside]").click()
+    interview.locator("[data-pc-alongside]:visible").click()
     new = interview.locator('.pc-item[data-item="gate"]').nth(1)
     new.locator('[data-pc="item-name"]').fill("References")
     assert "pc-group" in (interview.get_attribute("class") or "")
     assert interview.locator("[data-pc-kind]").text_content() == "Gates"
     gates = interview.locator('.pc-item[data-item="gate"]')
     assert [gates.nth(i).get_attribute("data-open") for i in range(2)] == [None, ""]
-    gates.nth(0).locator("[data-pi-toggle]").click()
+    interview.locator("[data-pc-tab]").nth(0).click()  # its tab (rung 7b)
     assert [gates.nth(i).get_attribute("data-open") for i in range(2)] == ["", None]
     # Each gate's own window shows among several.
     assert gates.nth(0).locator("[data-pc-dates]").is_visible()
@@ -375,7 +380,7 @@ def test_gates_and_an_outcome_are_added_and_removed(page: Page) -> None:
     page.goto(PAGE)
     review = _cards(page).nth(1)
     _open_all(review)
-    review.locator("[data-pc-alongside]").click()
+    review.locator("[data-pc-alongside]:visible").click()
     items = review.locator(".pc-item").evaluate_all("els => els.map(e => e.dataset.item)")
     assert items == ["gate", "gate", "gate"]
     new = review.locator('.pc-item[data-item="gate"]').nth(2)
@@ -451,8 +456,13 @@ def _values(item: Locator) -> list[str]:
 
 
 def _open_item(item: Locator) -> None:
-    # A stage's one item is flat, never shut (segment AD2Z rung 7a).
-    if item.get_attribute("data-open") is None and item.locator("[data-pi-toggle]").is_visible():
+    # A stage's one item is flat, never shut (segment AD2Z rung 7a); a
+    # group's gate opens by its tab (rung 7b).
+    key = item.get_attribute("data-key")
+    tab = item.locator("xpath=ancestor::article[1]").locator(f'[data-pc-tab="{key}"]')
+    if item.get_attribute("data-open") is None and key and tab.count():
+        tab.click()
+    elif item.get_attribute("data-open") is None and item.locator("[data-pi-toggle]").is_visible():
         item.locator("[data-pi-toggle]").click()
     _open_cards(item)
 
@@ -641,7 +651,7 @@ def test_an_outcome_s_weights_follow_the_gates_before_it(page: Page) -> None:
     ]
     review = _cards(page).nth(1)
     _open_all(review)
-    review.locator("[data-pc-alongside]").click()
+    review.locator("[data-pc-alongside]:visible").click()
     review.locator('.pc-item[data-item="gate"]').nth(2).locator('[data-pc="item-name"]').fill(
         "Extra"
     )
@@ -734,7 +744,7 @@ def test_weights_say_when_their_gates_change_and_check_the_total(page: Page) -> 
     o1 = _item(page, "o1")
     review = _cards(page).nth(1)
     _open(review)
-    review.locator("[data-pc-alongside]").click()
+    review.locator("[data-pc-alongside]:visible").click()
     weights = o1.locator("[data-pc-weights]")
     assert weights.locator("[data-w-key]").evaluate_all("els => els.map(e => e.value)") == [
         "30",
@@ -826,7 +836,7 @@ def test_an_open_editor_follows_gates_added_and_renamed(page: Page) -> None:
     o1.locator(".pc-cond select").first.select_option("res")
     review = _cards(page).nth(1)
     _open(review)
-    review.locator("[data-pc-alongside]").click()
+    review.locator("[data-pc-alongside]:visible").click()
     review.locator('.pc-item[data-item="gate"]').nth(2).locator('[data-pc="item-name"]').fill(
         "Extra"
     )
@@ -913,33 +923,39 @@ def test_a_replica_keeps_its_outcome_s_release(page: Page) -> None:
 
 
 # --- Segment AD1F rung 4b: items collapse inside their stage (ruling 20) ---
-def test_items_open_and_shut_their_heads_always_named(page: Page) -> None:
+def test_a_group_s_gates_are_tabs_one_shown_at_a_time(page: Page) -> None:
+    """Segment AD2Z rung 7b (mock-up v3, option B): a stage of several
+    gates shows a tab a gate, named by it, the first's gate shown on load;
+    a tab shows its gate and hides the other. An item's head still says
+    its state (ruling 20)."""
     page.goto(PAGE)
     review = _cards(page).nth(1)
     _open(review)
     items = review.locator(".pc-item")
-    # Two gates in the stage: each shows its head, shut.
     assert items.evaluate_all("els => els.map(e => e.hasAttribute('data-open'))") == [
-        False,
+        True,
         False,
     ]
-    heads = review.locator("[data-pi-name]").all_inner_texts()
-    assert heads == ["Peer Review", "Faculty Panel review"]
-    g1 = review.locator('.pc-item[data-key="g1"]')
+    tabs = review.locator("[data-pc-tab]")
+    assert tabs.evaluate_all("els => els.map(e => e.firstChild.textContent)") == [
+        "Peer Review",
+        "Faculty Panel review",
+    ]
+    assert tabs.nth(0).get_attribute("aria-selected") == "true"
+    assert review.locator(".pc-tab-add").inner_text() == "+Gate alongside"
+    g1, g2 = review.locator('.pc-item[data-key="g1"]'), review.locator('.pc-item[data-key="g2"]')
     assert g1.locator(".chip").first.text_content() == "Results in"
-    assert not g1.locator('[data-pc="item-name"]').is_visible()
-    toggle = g1.locator("[data-pi-toggle]")
-    toggle.click()
-    assert g1.get_attribute("data-open") == ""
-    assert toggle.get_attribute("aria-label") == "Collapse Gate 1"
+    assert g1.is_visible() and g2.is_hidden()
     _open_cards(g1)
     assert g1.locator('[data-pc="item-name"]').is_disabled()  # opened: fixed (AD-01)
-    toggle.click()
-    assert g1.get_attribute("data-open") is None
+    tabs.nth(1).click()
+    assert g2.is_visible() and g1.is_hidden()
+    assert tabs.nth(1).get_attribute("aria-selected") == "true"
+    # The tab clicked keeps focus, its bar drawn again (cold read).
+    assert tabs.nth(1).evaluate("e => e === document.activeElement")
     # The outcome's email chip follows its boxes (its own stage, AD2Z).
     o1 = _item(page, "o1")
     assert o1.locator("[data-pi-emails]").text_content() == "1 email"
-    _open_item(o1)
     o1.locator('[data-rel="evaluators-email"]').check()
     assert o1.locator("[data-pi-emails]").text_content() == "2 emails"
 
@@ -950,7 +966,7 @@ def test_a_lone_or_new_item_opens_and_the_outline_opens_an_item(page: Page) -> N
     assert decision.locator(".pc-item").get_attribute("data-open") == ""
     review = _cards(page).nth(1)
     _open(review)
-    review.locator("[data-pc-alongside]").click()
+    review.locator("[data-pc-alongside]:visible").click()
     new = review.locator('.pc-item[data-item="gate"]').nth(2)
     assert new.get_attribute("data-open") == ""
     page.locator("[data-pc-outline] .fb-o-item", has_text="Gate 1 · Peer Review").click()
@@ -1226,10 +1242,9 @@ def test_an_item_left_alone_opens(page: Page) -> None:
     # then removed, leaves it alone, open.
     interview = _cards(page).nth(3)
     _open_all(interview)
-    interview.locator("[data-pc-alongside]").click()
+    interview.locator("[data-pc-alongside]:visible").click()
     g3 = interview.locator('.pc-item[data-key="g3"]')
-    if g3.get_attribute("data-open") == "":
-        g3.locator("[data-pi-toggle]").click()  # shut it
+    assert g3.get_attribute("data-open") is None  # the new gate's tab shows
     interview.locator('[data-pc-act="remove-gate"]').last.click()
     assert g3.get_attribute("data-open") == ""
 
@@ -1484,7 +1499,7 @@ def test_a_rule_matches_a_list_result_and_names_one_it_cannot_read(page: Page) -
     page.goto(PAGE)
     review = _cards(page).nth(1)
     _open(review)
-    review.locator("[data-pc-alongside]").click()
+    review.locator("[data-pc-alongside]:visible").click()
     gate = review.locator('.pc-item[data-item="gate"]').nth(2)
     gate.locator('[data-pc="item-name"]').fill("Vote")
     row = gate.locator("[data-result]").first
@@ -1515,7 +1530,7 @@ def test_a_new_gate_s_first_result_is_numbered(page: Page) -> None:
     page.goto(PAGE)
     review = _cards(page).nth(1)
     _open(review)
-    review.locator("[data-pc-alongside]").click()
+    review.locator("[data-pc-alongside]:visible").click()
     gate = review.locator('.pc-item[data-item="gate"]').nth(2)
     assert gate.locator("[data-pr-n]").all_text_contents() == ["1"]
 
@@ -1527,8 +1542,7 @@ def test_a_gate_s_cards_start_shut_and_say_what_they_hold(page: Page) -> None:
     page.goto(PAGE)
     g1 = page.locator('.pc-item[data-key="g1"]')
     _open(g1.locator("xpath=ancestor::article[1]"))
-    if g1.get_attribute("data-open") is None:
-        g1.locator("[data-pi-toggle]").click()
+    assert g1.get_attribute("data-open") == ""  # its group's first tab (rung 7b)
     cards = g1.locator("details.gsec")
     assert cards.evaluate_all("els => els.map(e => e.open)") == [False, False]
     assert g1.locator('[data-gsec="evaluators"] [data-gsec-sum]').is_visible()
@@ -1544,7 +1558,7 @@ def test_a_new_gate_and_an_outline_jump_open_the_gate_card(page: Page) -> None:
     page.goto(PAGE)
     review = _cards(page).nth(1)
     _open(review)
-    review.locator("[data-pc-alongside]").click()
+    review.locator("[data-pc-alongside]:visible").click()
     new = review.locator('.pc-item[data-item="gate"]').nth(2)
     assert new.locator('[data-gsec="gate"]').evaluate("e => e.open")
     assert new.locator('[data-pc="item-name"]').evaluate("e => e === document.activeElement")
@@ -1644,7 +1658,7 @@ def test_a_new_gate_s_field_shows_only_its_type_s_settings(page: Page) -> None:
     page.goto(PAGE)
     review = _cards(page).nth(1)
     _open(review)
-    review.locator("[data-pc-alongside]").click()
+    review.locator("[data-pc-alongside]:visible").click()
     new = review.locator('.pc-item[data-item="gate"]').nth(2)
     fld = _field(new, 0)
     assert fld.locator('[data-q-g="number"]').is_visible()
@@ -1783,7 +1797,7 @@ def test_a_gate_left_alone_keeps_its_window_as_its_stage_s(page: Page) -> None:
     page.goto(PAGE)
     interview = _cards(page).nth(3)
     _open(interview)
-    interview.locator("[data-pc-alongside]").click()
+    interview.locator("[data-pc-alongside]:visible").click()
     second = interview.locator('.pc-item[data-item="gate"]').nth(1)
     second.locator('[data-pc="item-from"]').fill("2026-11-15T09:00")
     second.locator('[data-pc="item-to"]').fill("2026-11-20T17:00")
@@ -1802,7 +1816,7 @@ def test_a_reverted_gate_stage_takes_gates_again(page: Page) -> None:
     page.goto(MODEL)
     review = _cards(page).nth(1)
     _open(review)
-    along = review.locator("[data-pc-alongside]")
+    along = review.locator("[data-pc-alongside]:visible")
     assert along.is_disabled() and review.locator("[data-pc-split]").is_disabled()
     _revert(review)
     assert along.is_enabled() and review.locator("[data-pc-split]").is_enabled()
@@ -2048,7 +2062,7 @@ def test_an_outcome_s_due_is_its_stage_s_date_as_it_stands(page: Page) -> None:
     _open_all(selection)
     publish = selection.locator('[data-pc-st="publish"]')
     assert publish.is_enabled()
-    due = selection.locator('[data-pc="due"]')
+    due = selection.locator('[data-pc="to"]')  # its *On*, on the stage's row (rung 7b)
     due.fill("")
     assert publish.is_disabled()
     assert "Selection has no date." in selection.locator("[data-pc-problems]").inner_text()

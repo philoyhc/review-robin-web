@@ -325,11 +325,19 @@
 
       // An outcome's stage takes its one date from the outcome's Due;
       // Create dossiers' is undated and never shown (segment AD2Z).
+      // Rung 7b (author, 2026-11-30): an outcome's one date is on its
+      // stage's row, *On*, in the stage's end field; its Due follows it.
       ["from", "to"].forEach(function (f) {
         var input = card.querySelector('[data-pc="' + f + '"]');
         if (!input) return;
-        if (hasOut || hasCand) input.value = "";
-        input.closest("label").hidden = hasOut || hasCand;
+        var off = hasCand || (hasOut && f === "from");
+        if (off) input.value = "";
+        input.closest("label").hidden = off;
+        if (f === "to") input.closest("label").firstChild.nodeValue = hasOut ? "On" : "Ends";
+      });
+      items(card, "outcome").forEach(function (o) {
+        var due = o.querySelector('[data-pc="due"]');
+        if (due) due.value = field(card, "to");
       });
       var shownBox = card.querySelector('[data-pc="shown"]');
       if (shownBox) shownBox.closest("label").hidden = hasCand;
@@ -362,10 +370,10 @@
       });
       // Hidden by kind; enabled here and fixed again by locksOf while the
       // stage is published, so a revert or a replica frees them (Codex).
-      var along = card.querySelector("[data-pc-alongside]"), splitBtn = card.querySelector("[data-pc-split]");
+      var along = card.querySelector(".fc-foot [data-pc-alongside]"), splitBtn = card.querySelector("[data-pc-split]");
       along.hidden = !hasGates;
       splitBtn.hidden = items(card, "gate").length < 2;
-      [along, splitBtn].forEach(function (b) { b.disabled = false; b.removeAttribute("title"); });
+      card.querySelectorAll("[data-pc-alongside], [data-pc-split]").forEach(function (b) { b.disabled = false; b.removeAttribute("title"); });
       // A gate alone in its stage runs on the stage's dates, entered once;
       // its own window is for a gate among several (segment AD2Z).
       var lone = items(card, "gate").length === 1;
@@ -563,6 +571,7 @@
       items(stage, "gate").forEach(function (o) { if (o !== item && o.hasAttribute("data-open")) itemOpen(o, false); });
     }
     itemOpen(item, true);
+    if (stage && stage.querySelector("[data-pc-tabs]")) drawTabs(stage);
   }
   function itemOpen(item, open) {
     if (open) item.setAttribute("data-open", ""); else item.removeAttribute("data-open");
@@ -605,6 +614,41 @@
     var shut = f && f.closest("details:not([open])");
     if (shut) shut.open = true;
     (f || card.querySelector("[data-fc-toggle]")).focus({ preventScroll: true });
+  }
+  // A group's gates as tabs (segment AD2Z rung 7b, mock-up v3): one tab a
+  // gate, named by it, then +Gate alongside; one gate is open, the one its
+  // tab shows. A stage of one item has none.
+  function drawTabs(card) {
+    var old = card.querySelector("[data-pc-tabs]"), gates = items(card, "gate");
+    // The tab holding focus keeps it, drawn again (cold read).
+    var focused = old && old.contains(document.activeElement) ? document.activeElement.getAttribute("data-pc-tab") : null;
+    if (old) old.remove();
+    if (gates.length < 2) return;
+    var refocus = null;
+    if (!gates.some(function (g) { return g.hasAttribute("data-open"); })) itemOpen(gates[0], true);
+    var bar = el("div", "pc-tabs");
+    bar.setAttribute("data-pc-tabs", "");
+    bar.setAttribute("role", "tablist");
+    bar.setAttribute("aria-label", labelOf(card) + ": its gates");
+    gates.forEach(function (g) {
+      var on = g.hasAttribute("data-open"), t = el("button", "pc-tab", itemName(g, "Untitled gate"));
+      t.type = "button";
+      t.setAttribute("role", "tab");
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.setAttribute("data-pc-tab", g.dataset.key || "");
+      t.appendChild(el("small", "", g.querySelector("[data-pc-kicker]").textContent));
+      t.addEventListener("click", function () { openOne(g); });
+      bar.appendChild(t);
+      if (focused !== null && focused === (g.dataset.key || "")) refocus = t;
+    });
+    var add = el("button", "pc-tab pc-tab-add", "+Gate alongside");
+    add.type = "button";
+    add.setAttribute("data-pc-alongside", "");
+    var foot = card.querySelector(".fc-foot [data-pc-alongside]");
+    if (foot.disabled) { add.disabled = true; add.title = foot.title; }
+    bar.appendChild(add);
+    gates[0].before(bar);
+    if (refocus) refocus.focus();
   }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -678,6 +722,7 @@
       if (sub.children.length) li.appendChild(sub);
       outline.appendChild(li);
       heads(card);
+      drawTabs(card);
     });
     nGates = g; nOuts = o;
     var n = cards().length;
@@ -1974,7 +2019,11 @@
         var outcome = items(card, "outcome")[0];
         return {
           key: card.dataset.stageKey || "",
-          name: field(card, "name"), from: field(card, "from"), to: field(card, "to"),
+          // An outcome's stage sends its one date as the outcome's Due, its
+          // own range empty, as the server reads a milestone (Codex).
+          name: field(card, "name"),
+          from: items(card, "outcome").length ? "" : field(card, "from"),
+          to: items(card, "outcome").length ? "" : field(card, "to"),
           shown: !!(card.querySelector('[data-pc="shown"]') || {}).checked,
           published: card.dataset.status !== "Draft",
           revert_reason: card.dataset.revertReason || "",
