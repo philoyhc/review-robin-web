@@ -308,6 +308,31 @@ def test_the_form_s_own_stage_turned_to_create_dossiers_asks_once(page: Page) ->
     assert form.locator('.pc-item[data-item="candidates"]').count() == 1
 
 
+def test_a_gate_or_an_outcome_never_comes_first(page: Page) -> None:
+    """Segment AD2Z rung 7h (author, 2026-11-30): the first stage begins
+    with the Form or Create dossiers. Its Kind greys Gate and Outcome, and a
+    move that would put one first is refused; a blank first stage is left
+    for publishing to refuse."""
+    page.goto(PAGE)
+    form, review = _cards(page).nth(0), _cards(page).nth(1)
+    reason = "the first stage holds the Form or Create dossiers"
+    assert _option(form, "gate").inner_text() == f"Gate ({reason})"
+    assert _option(form, "outcome").inner_text() == f"Outcome ({reason})"
+    assert _option(review, "gate").evaluate("o => !o.disabled")
+    names = _names(page)
+    review.locator("[data-fc-grip]").focus()
+    page.keyboard.press("ArrowUp")
+    form.locator("[data-fc-grip]").focus()
+    page.keyboard.press("ArrowDown")
+    assert _names(page) == names
+    # A blank stage moved first is allowed: the issue shows until it is set.
+    _open(form)
+    blank = _add_stage(form)
+    blank.locator("[data-fc-grip]").focus()
+    page.keyboard.press("ArrowUp")
+    assert _cards(page).nth(0).locator('[data-pc="kind"]').evaluate("e => e.value") == ""
+
+
 def test_changing_a_filled_stage_s_kind_asks_first(page: Page) -> None:
     """Rung 7a: a stage holding something keeps it unless the operator
     says yes."""
@@ -512,7 +537,7 @@ def test_a_stage_holding_the_form_waits_to_be_a_gate(page: Page) -> None:
     _open(first)
     gate = _option(first, "gate")
     assert gate.evaluate("o => o.disabled")
-    assert gate.inner_text() == "Gate (begin with the Form or Create dossiers)"
+    assert gate.inner_text() == "Gate (the first stage holds the Form or Create dossiers)"  # 7h
     assert _option(first, "outcome").evaluate("o => o.disabled")
 
 
@@ -897,17 +922,25 @@ def test_a_decision_outside_the_values_is_named(page: Page) -> None:
     )
 
 
-def test_a_stage_is_dragged_by_its_handle(page: Page) -> None:
-    page.goto(PAGE)
-    grip = _cards(page).nth(3).locator("[data-fc-grip]")
-    target = _cards(page).nth(0).bounding_box()
+def _drag(page: Page, at: int, to: int) -> None:
+    grip = _cards(page).nth(at).locator("[data-fc-grip]")
+    target = _cards(page).nth(to).bounding_box()
     box = grip.bounding_box()
     assert target and box
     page.mouse.move(box["x"] + 4, box["y"] + 4)
     page.mouse.down()
     page.mouse.move(target["x"] + 20, target["y"] + 4, steps=8)
     page.mouse.up()
-    assert _names(page)[0] == "Interview"
+
+
+def test_a_stage_is_dragged_by_its_handle(page: Page) -> None:
+    page.goto(PAGE)
+    names = _names(page)
+    _drag(page, 3, 1)
+    assert _names(page)[1] == "Interview"
+    # Never first: a gate or an outcome waits on the Form (rung 7h).
+    _drag(page, 1, 0)
+    assert _names(page)[0] == names[0]
 
 
 def test_every_rule_line_reads_as_the_server_wrote_it(page: Page) -> None:

@@ -21,6 +21,13 @@ LOBBY = "/applydesk/operator/exercises"
 RA = "wa9juxbc2t"
 
 
+def _people() -> dict[str, object]:
+    """Create dossiers, first: a gate never is (segment AD2Z rung 7h)."""
+    from applydesk.tests.test_new_exercise import _stage
+
+    return _stage("People", candidates=True)
+
+
 def _client() -> TestClient:
     return TestClient(host_with(("applydesk",))[0], follow_redirects=False)
 
@@ -56,7 +63,9 @@ def _save(client: TestClient, gate: dict[str, Any]) -> tuple[str, Any]:
         "gates": [gate],
         "outcome": None,
     }
-    return made, client.post(f"{LOBBY}/{made}/process", json={"stages": [stage], "revision": 0})
+    return made, client.post(
+        f"{LOBBY}/{made}/process", json={"stages": [_people(), stage], "revision": 0}
+    )
 
 
 def test_the_two_types() -> None:

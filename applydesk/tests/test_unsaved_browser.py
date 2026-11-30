@@ -9,11 +9,12 @@ import pytest
 from playwright.sync_api import Dialog, Page
 
 from applydesk import locks
-from applydesk.tests import _sample_directory
+from applydesk.tests import _fellowship, _sample_directory
 from applydesk.tests.test_form_browser import FORM
 from applydesk.tests.test_form_browser import page as page  # the fixture, re-exported
 from applydesk.tests.test_process_browser import MODEL as PROCESS
 from applydesk.tests.test_process_browser import ORIGIN
+from applydesk.tests.test_process_browser import PAGE as FELLOWSHIP_PROCESS
 
 
 @pytest.fixture(autouse=True)
@@ -57,8 +58,11 @@ def test_process_marks_a_change_and_asks_before_leaving(page: Page) -> None:
     assert page.evaluate(LEAVES)
 
 
-def test_a_move_a_toggle_and_a_rule_button_are_changes(page: Page) -> None:
+def test_a_move_a_toggle_and_a_rule_button_are_changes(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Cold read on rung 7b: none of these fires an input or a change."""
+    _fellowship.install(monkeypatch)
     page.goto(FORM)
     mark = page.locator("[data-unsaved]")
     page.locator("#fb-cards [data-fc-grip]").first.press("ArrowDown")
@@ -70,8 +74,11 @@ def test_a_move_a_toggle_and_a_rule_button_are_changes(page: Page) -> None:
     card.locator("[data-fc-toggle]").click()
     card.locator('[data-f="required"]').click()
     assert mark.is_visible()
-    page.goto(DRAFT_PROCESS)  # a draft's stages move; a published one's are fixed
-    page.locator("#pc-cards [data-fc-grip]").first.press("ArrowDown")
+    # A draft's stages move; a published one's are fixed. The draft sample's
+    # one move would put its gate first, refused (segment AD2Z rung 7h), so
+    # the fellowship's Interview moves up instead.
+    page.goto(FELLOWSHIP_PROCESS)
+    page.locator("#pc-cards [data-fc-grip]").nth(3).press("ArrowUp")
     assert mark.is_visible()
 
 

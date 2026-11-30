@@ -309,7 +309,7 @@ def test_gates_and_outcomes_appear_once_a_first_item_is_added(page: Page) -> Non
         assert (
             card.locator(f'[data-pc="kind"] option[value="{kind}"]')
             .inner_text()
-            .endswith("(begin with the Form or Create dossiers)")
+            .endswith("(the first stage holds the Form or Create dossiers)")  # rung 7h
         )
     _kind(card, "candidates")
     # Its own stage holds the first item; the next stage's may be either.

@@ -915,15 +915,23 @@ def form_keyed(built: tuple[Stage, ...], exercise_id: str) -> tuple[Stage, ...]:
     return tuple(replace(st, columns=tuple(column(c) for c in st.columns)) for st in built)
 
 
+FIRST_HOLDS_COLUMNS = (
+    "The first stage holds a gate or an outcome: it begins with the Form or Create dossiers."
+)
+
+
 def problems(stages: tuple[Stage, ...]) -> tuple[str, ...]:
     """What breaks the timeline's shape (ruling 15 as segment AD2Z recasts
     it, author 2026-11-29): a stage holds one item, the Form, Create
     dossiers or an outcome, or holds gates, one or more, running together.
-    At most one stage holds the form, anywhere in the timeline (a gate may
-    come first, its outcome deciding who may apply: author, 2026-11-13);
-    at most one holds Create dossiers (ruling 77), and it is the first
-    stage. (A stage left empty while it is set up is allowed.)"""
+    At most one stage holds the form; at most one holds Create dossiers
+    (ruling 77), and it is the first stage. The first stage holds no gate
+    and no outcome (rung 7h, author 2026-11-30): it begins with the Form or
+    Create dossiers (ruling 83). (A stage left empty while it is set up is
+    allowed, the first too: publishing waits on it, `timeline_checks`.)"""
     out: list[str] = []
+    if stages and stages[0].columns:
+        out.append(FIRST_HOLDS_COLUMNS)
     holding = [st for st in stages if st.form]
     if len(holding) > 1:
         out.append("More than one stage holds the form.")

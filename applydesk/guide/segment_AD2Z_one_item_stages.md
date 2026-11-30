@@ -43,7 +43,7 @@
   - A Gate stage holds one or more gates. Every other kind holds exactly one item.
 - **Order.**
   - An Outcome may follow anything, including another Outcome.
-  - A gate may come before the Form, its outcome deciding who may apply (author, 2026-11-13).
+  - A gate may come before the Form, its outcome deciding who may apply (author, 2026-11-13). *Amended at rung 7h: only after Create dossiers, which is first; a gate or an outcome never is.*
   - The warning "no outcome follows the last gate" stays.
 - **Dates.**
   - A span's end follows its start, as `StageDates.valid` checks.
@@ -146,6 +146,8 @@ Rung 7f (2026-11-30): ruling 84 amended. *Create dossiers* is refused only after
 
 Rung 7g (2026-11-30): the Outcome's *Values*, *Combined results* (hidden under two weighed results), *Rule* and *When released*, and the Form's *Emails*, are `details.gsec` sub-cards. Each shut one says what it holds (`itemLine`), and a new outcome opens its *Values* as a new gate opens *Method*.
 
+Rung 7h (2026-11-30, author): Save refuses a first stage holding a gate or an outcome (`stages.FIRST_HOLDS_COLUMNS`, in `stages.problems`). The page greys *Gate* and *Outcome* on the first stage and refuses a move that would put one first. A blank first stage still saves; publishing refuses it (`timeline_checks`).
+
 Rung 7b (2026-11-30):
 - The script draws a group's tab bar (`drawTabs`) from its gates on every redraw, with *+Gate alongside* as the last tab. The gate shown is the one open: `openOne` closes the rest, and a group with none open shows its first.
 - The shown gate keeps its head, with its state chips and the grip that reorders it by keyboard, but without its toggle.
@@ -180,6 +182,7 @@ Rung 7b (2026-11-30):
        - **7e, shown per gate.** A `gate.shown` column holds each gate's *Shown to candidates*. A group's stage is shown on the timeline so long as one of its gates is.
        - **7f, Create dossiers before the Form** (author's browser check, 2026-11-30). Ruling 84 amended: refused only after the Form.
        - **7g, sub-cards for the Outcome and the Form** (author, 2026-11-30). The Outcome card follows the Gate card: *Values*, *Combined results*, *Rule* and *When released* become sub-cards, and so do the Form's *Emails*.
+       - **7h, the first stage holds no gate or outcome, refused at Save** (author, 2026-11-30). A blank first stage is left to publishing.
      - **7b, gates as tabs.** A stage of several gates shows one tab per gate, named by the gate, with *+Gate alongside* as the last tab. A gate's name and own window are editable only in such a group. A gate left alone takes its stage's name again.
 8. **Close.**
 

@@ -137,7 +137,9 @@ the rulings it relied on but does not move them.
       and may hold an **outcome**: never the form and a gate together.
       Any stage may also hold a **Dossiers** item (ruling 25).
       Only one stage holds the form, anywhere in the timeline (a
-      gate stage may come first, its outcome deciding who may apply); an
+      gate stage may come first, its outcome deciding who may apply
+      *(superseded: the first stage holds the Form or Create dossiers,
+      rulings 83 and 84; refused at Save from AD2Z rung 7h)*); an
       exercise may have none, its candidates collected upstream and
       loaded as dossiers (ruling 25). A stage may hold only an
       outcome: an offline gate, as the model exercise's *Decision*,
@@ -320,8 +322,9 @@ the rulings it relied on but does not move them.
 
 25. **What a panel opens is the dossier, made by a Dossiers item**
     (author, 2026-11-15), since an exercise need not start with an
-    application: a nomination gate may come first, its outcome the
-    invitees, or candidates from an upstream process may go straight
+    application: a nomination gate may come first *(superseded: the
+    first stage holds the Form or Create dossiers, ruling 83; AD2Z rung
+    7h)*, its outcome the invitees, or candidates from an upstream process may go straight
     through gates with no form at all.
     - **The dossier** is the record a panel opens about one candidate
       or proposal (rulings 5, 6, 9 and 13's *application file*, renamed),

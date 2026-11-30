@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 
-from applydesk import db, exercises, operators, people, sample_data
+from applydesk import db, exercises, operators, people, sample_data, stages
 from applydesk.models import AuditEvent, Exercise
 from applydesk.tests._host import host_with
 from applydesk.web import MAX_BODY
@@ -390,6 +390,11 @@ def _stage(name: str = "", **over: object) -> dict[str, object]:
     return st
 
 
+# Create dossiers, first: a gate or an outcome never is (segment AD2Z
+# rung 7h). Tests of what follows lead with it.
+PEOPLE = _stage("People", candidates=True)
+
+
 def _gate(key: str, label: str, **over: object) -> dict[str, object]:
     g: dict[str, object] = {
         "key": key,
@@ -610,7 +615,7 @@ def test_a_refused_process_save_keeps_no_panel_it_made() -> None:
     client = _client()
     made_panel = {"new-1": {"name": "Readers", "members": [["Ada", "ada@example.edu"]]}}
     gate = _gate("gnew1", "Read", sources=[{"kind": "panel", "ref": "new-1", "min": 1, "max": 1}])
-    sent = {"stages": [_stage("Review", gates=[gate])], "pools": made_panel, "revision": 99}
+    sent = {"stages": [PEOPLE, _stage("Review", gates=[gate])], "pools": made_panel, "revision": 99}
     refused = client.post(f"{LOBBY}/wa9juxbc2t/process", json=sent)
     assert refused.status_code == 409, refused.text
     assert panels_store.revision("wa9juxbc2t") == 0
@@ -767,6 +772,7 @@ def test_a_rule_naming_a_removed_gate_is_refused() -> None:
     # still names g1.
     sent = {
         "stages": [
+            PEOPLE,
             _stage("Review", gates=[_gate("g2", "Second")]),
             _stage("Award", outcome=outcome),
         ]
@@ -779,7 +785,11 @@ def test_a_rule_naming_a_removed_gate_is_refused() -> None:
         "rule": {"when": [["res", "g2.r2", "ge", "3"]], "then": "Yes", "otherwise": "No"},
     }
     sent = {
-        "stages": [_stage("Review", gates=[_gate("g2", "Second")]), _stage("Award", outcome=two)]
+        "stages": [
+            PEOPLE,
+            _stage("Review", gates=[_gate("g2", "Second")]),
+            _stage("Award", outcome=two),
+        ]
     }
     refused = _post_process(client, made, sent)
     assert refused.status_code == 400 and "no longer" in refused.json()["error"], refused.text
@@ -787,6 +797,7 @@ def test_a_rule_naming_a_removed_gate_is_refused() -> None:
         weighed = {**outcome, "weights": {"g2.r1": bad, "g2.r2": "50"}}
         sent = {
             "stages": [
+                PEOPLE,
                 _stage("Review", gates=[_gate("g2", "Second")]),
                 _stage("Award", outcome=weighed),
             ]
@@ -812,7 +823,7 @@ def test_an_unfinished_result_saves_and_a_blank_count_is_refused() -> None:
         "ignore_zero": False,
     }
     gate = _gate("g1", "Read", fields=[], results=[loose])
-    reply = _post_process(client, made, {"stages": [_stage("R", gates=[gate])]})
+    reply = _post_process(client, made, {"stages": [PEOPLE, _stage("R", gates=[gate])]})
     assert reply.status_code == 200, reply.text
     process = client.get(f"{LOBBY}/{made}/process").text
     # No field made up in place of the ones removed (Codex on #4026).
@@ -821,7 +832,7 @@ def test_an_unfinished_result_saves_and_a_blank_count_is_refused() -> None:
     assert "No field chosen" in process and "data-rf=" not in saved
     # A gate with no source yet keeps its Total (Codex on #4026).
     bare = _gate("g1", "Read", sources=[], total={"min": 1, "max": 2})
-    reply = _post_process(client, made, {"stages": [_stage("R", gates=[bare])]})
+    reply = _post_process(client, made, {"stages": [PEOPLE, _stage("R", gates=[bare])]})
     assert reply.status_code == 200, reply.text
     process = client.get(f"{LOBBY}/{made}/process").text
     total = process[process.index('data-ps="total-min"') - 200 :][:600]
@@ -831,7 +842,7 @@ def test_an_unfinished_result_saves_and_a_blank_count_is_refused() -> None:
         ([{"kind": "panel", "ref": "", "min": 1, "max": 2}], {"min": 1, "max": None}),
     ):
         blank = _gate("g1", "Read", sources=sources, total=total)
-        refused = _post_process(client, made, {"stages": [_stage("R", gates=[blank])]})
+        refused = _post_process(client, made, {"stages": [PEOPLE, _stage("R", gates=[blank])]})
         assert refused.status_code == 400 and "whole numbers" in refused.json()["error"]
 
 
@@ -965,7 +976,7 @@ def test_a_panel_made_on_form_or_process_joins_the_panels() -> None:
     gate = _gate("gnew1", "Read", sources=[{"kind": "panel", "ref": "new-1", "min": 1, "max": 1}])
     process = {
         "pools": {"new-1": {"name": "Markers", "members": [["Di Mark", "di@example.edu"]]}},
-        "stages": [_stage("Review", gates=[gate])],
+        "stages": [PEOPLE, _stage("Review", gates=[gate])],
     }
     reply = _post_process(client, made, process)
     assert reply.status_code == 200, reply.text
@@ -1072,6 +1083,7 @@ def test_templates_keep_their_outcome_and_a_removed_ones_key_is_not_reused() -> 
 
     both = {
         "stages": [
+            PEOPLE,
             _stage("Shortlist", outcome=outcome("onew1", "Shortlist")),
             _stage("Award", outcome=outcome("onew2", "Award")),
         ]
@@ -1092,7 +1104,7 @@ def test_templates_keep_their_outcome_and_a_removed_ones_key_is_not_reused() -> 
         )
         assert reply.status_code == 200, reply.text
     # Shortlist's stage removed: Award's outcome keeps o2 and its template.
-    only = {"stages": [_stage("Award", outcome=outcome("o2", "Award"))]}
+    only = {"stages": [PEOPLE, _stage("Award", outcome=outcome("o2", "Award"))]}
     assert _post_process(client, made, only).status_code == 200
     page = client.get(f"{LOBBY}/{made}/emails").text
     card = page[page.index('data-em-item="o2"') :][:3000]
@@ -1100,6 +1112,7 @@ def test_templates_keep_their_outcome_and_a_removed_ones_key_is_not_reused() -> 
     # An outcome added now is o3, never the removed o1.
     again = {
         "stages": [
+            PEOPLE,
             _stage("Award", outcome=outcome("o2", "Award")),
             _stage("Appeal", outcome=outcome("onew1", "Appeal")),
         ]
@@ -1155,13 +1168,14 @@ def test_an_emails_page_older_than_process_s_last_save_is_refused() -> None:
 
     twins = {
         "stages": [
+            PEOPLE,
             _stage("Review", outcome=outcome("onew1")),
             _stage("Review", outcome=outcome("onew2")),
         ]
     }
     assert _post_process(client, made, twins).status_code == 200
     assert 'data-em-revision="1"' in client.get(f"{LOBBY}/{made}/emails").text
-    only = {"stages": [_stage("Review", outcome=outcome("o2"))]}
+    only = {"stages": [PEOPLE, _stage("Review", outcome=outcome("o2"))]}
     assert _post_process(client, made, only).status_code == 200
     # The first stage's card, opened at revision 1: refused by revision.
     stale = {
@@ -1248,14 +1262,24 @@ def test_gates_and_outcomes_wait_for_the_first_item() -> None:
     client = _client()
     made = _create(client)
     cards = _cards(client.get(f"{LOBBY}/{made}/process").text)
-    assert "Gate (begin with the Form or Create dossiers)" in cards
-    assert "Outcome (begin with the Form or Create dossiers)" in cards
-    sent = {"stages": [_stage("People", candidates=True), _stage("Review")]}
+    # The first stage never offers them (segment AD2Z rung 7h).
+    assert "Gate (the first stage holds the Form or Create dossiers)" in cards
+    assert "Outcome (the first stage holds the Form or Create dossiers)" in cards
+    sent = {"stages": [_stage("People", candidates=True), _stage("Review"), _stage("More")]}
     assert _post_process(client, made, sent).status_code == 200
     cards = _cards(client.get(f"{LOBBY}/{made}/process").text)
-    # The Review offers both; Create dossiers' own stage, holding the first
-    # item itself, still waits on another.
-    assert cards.count("(begin with the Form or Create dossiers)") == 2
+    # Later stages offer both; the first still refuses them.
+    assert "(begin with the Form or Create dossiers)" not in cards
+    assert cards.count("(the first stage holds the Form or Create dossiers)") == 2
+    # Saved, a gate first is refused (rung 7h); a blank first stage saves.
+    gate_first = {"stages": [_stage("Review", gates=[_gate("gnew1", "Panel")])]}
+    refused = _post_process(client, made, gate_first)
+    assert refused.status_code == 400
+    assert refused.json()["error"] == stages.FIRST_HOLDS_COLUMNS
+    assert (
+        _post_process(client, made, {"stages": [_stage("Blank"), _stage("Review")]}).status_code
+        == 200
+    )
 
 
 def test_who_may_apply_is_set_on_the_form() -> None:
