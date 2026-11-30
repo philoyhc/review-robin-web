@@ -81,9 +81,12 @@
     {{ people_list("invitees", invitee_list, url('/operator/exercises/' ~ exercise.public_id ~ '/invitees'), "invitee", "invitees", "A CSV has an <em>Email</em> column; each row is one person.", false, manage=("Invitees", url('/operator/exercises/' ~ exercise.public_id ~ '/invitees'), new or not invitees_tab)) }}
   </div>
   {{ lock_open(form_lock) }}
-  {# Which emails it sends (ruling 16); each one ticked is a template owed on Emails. #}
-  <div class="pc-release pi-sec" data-pc-release>
-    <span class="fc-l">Emails</span>
+  {# Which emails it sends (ruling 16); each one ticked is a template owed
+     on Emails. A sub-card, as a gate's (segment AD2Z rung 7g). #}
+  {% set mails = [] %}{% if new or sends('receipt', 'Applicants') %}{% set _ = mails.append("Receipt") %}{% endif %}{% if not new and sends('reminder', 'Applicants') %}{% set _ = mails.append("Reminder") %}{% endif %}
+  <details class="gsec" data-gsec="emails">
+    <summary><span class="gsec-t">Emails</span><span class="gsec-s" data-gsec-sum>{{ mails | join(" · ") if mails else "No email" }}</span></summary>
+  <div class="gsec-b pc-release" data-pc-release>
     <div class="pc-row pc-aud" role="group" aria-label="Applicants, from the form">
       <span class="pc-aud-h">Applicants</span>
       <label class="pc-check"><input type="checkbox" data-rel="receipt"{% if new or sends('receipt', 'Applicants') %} checked{% endif %}> Receipt on submitting</label>{% if not new and sends('receipt', 'Applicants') %} <a class="pc-tpl" href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}#{{ email_anchor('receipt', 'Applicants') }}">Template →</a>{% endif %}
@@ -91,6 +94,7 @@
     </div>
     <p class="pc-line muted pc-hint">Each email ticked is a template owed on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}">Emails</a>; <em>Template →</em> opens one once saved.</p>
   </div>
+  </details>
   </fieldset>
   </div>
 </div>
@@ -471,29 +475,40 @@
   </div>
   {# Its values, one row each (AD-57): a row keeps its key when renamed,
      and the rules naming it follow on the page. #}
-  <div class="fc-l pc-values" data-pc-values role="group" aria-label="Values">
-    <span>Values</span>
+  <details class="gsec" data-gsec="values">
+    <summary><span class="gsec-t">Values</span><span class="gsec-s" data-gsec-sum>{{ o.values | join(" · ") if o.values else "No values" }}</span></summary>
+  <div class="gsec-b pc-values" data-pc-values role="group" aria-label="Values">
     <ol class="pc-value-list" data-pc-value-list>
       {% for v in o.values %}<li data-value-key="{{ o.value_keys[loop.index0] if o.value_keys | length > loop.index0 else '' }}"><input class="fc-in" data-pc="value" maxlength="200" value="{{ v }}" data-was="{{ v }}" aria-label="Value {{ loop.index }}"><button type="button" class="btn btn-secondary btn-short" data-pc-act="remove-value" aria-label="Remove {{ v }}">Remove</button></li>{% endfor %}
     </ol>
     <button type="button" class="btn btn-secondary btn-short" data-pc-act="add-value">+Value</button>
   </div>
+  </details>
   {# Its combined result: weights over the gates in its scope, those since
      the previous outcome (ruling 13); redrawn by the script as gates move. #}
   {% set wrows = weight_rows(plan, o) if o.key else () %}
-  <div class="pc-row pc-weights pi-sec" data-pc-weights{% if o.key %} data-keys="{{ wrows | map(attribute=0) | join('|') }}"{% endif %}{% if wrows | length < 2 %} hidden{% endif %}>
-    <span class="fc-l pc-full">Combined result: a weighted average of the gates' numeric results before it</span>
+  <details class="gsec" data-gsec="combined"{% if wrows | length < 2 %} hidden{% endif %}>
+    <summary><span class="gsec-t">Combined results</span><span class="gsec-s" data-gsec-sum>{% for k, pct in wrows %}{{ result_label(k) }} {{ pct }}%{{ " · " if not loop.last }}{% endfor %}</span></summary>
+  <div class="gsec-b pc-row pc-weights" data-pc-weights{% if o.key %} data-keys="{{ wrows | map(attribute=0) | join('|') }}"{% endif %}{% if wrows | length < 2 %} hidden{% endif %}>
+    <p class="pc-line muted pc-hint pc-full">A weighted average of the gates' numeric results before it.</p>
     {% for k, pct in wrows %}
     <label class="fc-l pc-narrow"><span data-w-name>{{ result_label(k) }}</span><input class="fc-in" data-w-key="{{ k }}" value="{{ pct }}" inputmode="numeric" aria-label="{{ result_label(k) }}, percent"></label>
     {% endfor %}
   </div>
-  {{ rule_box(plan, o, rule_text) }}
+  </details>
+  {% set rt = rule_text(plan, o) %}
+  <details class="gsec" data-gsec="rule">
+    <summary><span class="gsec-t">Rule</span><span class="gsec-s" data-gsec-sum>{{ rt if rt else "Decided by hand" }}</span></summary>
+    <div class="gsec-b">{{ rule_box(plan, o, rule_text, sec=False) }}</div>
+  </details>
   {# What its release does, per audience (author, 2026-11-13): the timeline
      each sees on signing in to their participant page, and an email. Each
      email ticked is a template owed on Emails (ruling 16): no template is
      picked here. #}
-  <div class="pc-release pi-sec" data-pc-release>
-    <span class="fc-l">When released</span>
+  {% set rel = ["Applicants: timeline" ~ (", email" if o.key and sends(o.key, 'Applicants') else "")] %}{% if o.key and sends(o.key, 'Evaluators') %}{% set _ = rel.append("Evaluators: email") %}{% endif %}
+  <details class="gsec" data-gsec="release">
+    <summary><span class="gsec-t">When released</span><span class="gsec-s" data-gsec-sum>{{ rel | join(" · ") }}</span></summary>
+  <div class="gsec-b pc-release" data-pc-release>
     <p class="pc-line muted pc-hint">Update timeline: the timeline they see when they sign in. Send email: a template owed on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}">Emails</a>.</p>
     <div class="pc-row pc-aud" role="group" aria-label="Applicants, when released">
       <span class="pc-aud-h">Applicants</span>
@@ -506,6 +521,7 @@
       <label class="pc-check"><input type="checkbox" data-rel="evaluators-email"{% if o.key and sends(o.key, 'Evaluators') %} checked{% endif %}> Send email</label>{% if o.key and sends(o.key, 'Evaluators') %} <a class="pc-tpl" href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}#{{ email_anchor(o.key, 'Evaluators') }}">Template →</a>{% endif %}
     </div>
   </div>
+  </details>
   <p class="pc-line muted">{{ ("Released " ~ o.released) if o.released else "Not released yet: its Released checkbox is on Dossiers." }}</p>
   </fieldset>
   </div>

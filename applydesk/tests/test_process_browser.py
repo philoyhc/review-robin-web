@@ -557,7 +557,7 @@ def _open_item(item: Locator) -> None:
 
 def _open_cards(item: Locator) -> None:
     """A gate's Gate and Evaluators cards, open: shut on load (ruling 28)."""
-    cards = item.locator("details.gsec:not([open]) > summary")
+    cards = item.locator("details.gsec:not([open]):not([hidden]) > summary")
     while cards.count():
         cards.first.click()
 
@@ -724,6 +724,36 @@ def test_a_rule_left_reading_a_later_outcome_is_named(page: Page) -> None:
     page.keyboard.press("ArrowDown")
     _checked(page)
     assert not warn.is_visible() and not page.locator("[data-pc-issues]").is_visible()
+
+
+def test_an_outcome_and_the_form_hold_sub_cards_that_say_what_they_hold(page: Page) -> None:
+    """Segment AD2Z rung 7g (author, 2026-11-30): an Outcome's Values,
+    Combined results, Rule and When released, and the Form's Emails, are
+    sub-cards as a gate's are, each shut one saying what it holds."""
+    page.goto(PAGE)
+    o1 = _item(page, "o1")
+    secs = o1.locator("details.gsec").evaluate_all("els => els.map(e => e.dataset.gsec)")
+    assert secs == ["values", "combined", "rule", "release"]
+
+    def said(item: Locator, sec: str) -> str:
+        return item.locator(f'[data-gsec="{sec}"] [data-gsec-sum]').text_content() or ""
+
+    assert said(o1, "values") == "Shortlisted · Not shortlisted"
+    assert said(o1, "combined").endswith("%")
+    assert said(o1, "rule") == o1.locator("[data-rule-line]").text_content()
+    assert said(o1, "release").startswith("Applicants: timeline")
+    _open(o1.locator("xpath=ancestor::article[1]"))
+    _open_cards(o1)
+    o1.locator('[data-pc="value"]').first.fill("Long-listed")
+    assert said(o1, "values") == "Long-listed · Not shortlisted"
+    o1.locator('[data-rel="evaluators-email"]').check()
+    assert said(o1, "release").endswith("Evaluators: email")
+    form = page.locator('.pc-item[data-item="form"]')
+    _open(form.locator("xpath=ancestor::article[1]"))
+    form.locator('[data-gsec="emails"] > summary').click()
+    form.locator('[data-rel="receipt"]').uncheck()
+    form.locator('[data-rel="reminder"]').uncheck()
+    assert said(form, "emails") == "No email"
 
 
 def test_an_outcome_s_weights_follow_the_gates_before_it(page: Page) -> None:
