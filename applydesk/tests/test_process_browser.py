@@ -364,9 +364,14 @@ def test_gates_run_together_one_open_and_split_apart(page: Page) -> None:
     assert gates.nth(0).locator("[data-pc-dates]").is_visible()
     gates.nth(0).locator('[data-pc="item-from"]').fill("2026-11-12T09:00")
     gates.nth(0).locator('[data-pc="item-to"]').fill("2026-11-18T17:00")
+    # Each gate's own Shown to candidates goes to its stage (Codex on #4321).
+    interview.locator("[data-pc-tab]").nth(1).click()
+    gates.nth(1).locator('[data-pc="item-shown"]').uncheck()
     assert split.is_visible()
     split.click()
     assert _names(page)[3:5] == ["Interview", "References"]
+    assert interview.locator('[data-pc="shown"]').is_checked()
+    assert not _cards(page).nth(4).locator('[data-pc="shown"]').is_checked()
     # Each stage takes its gate's own window, else the group's (cold read).
     assert interview.locator('[data-pc="from"]').input_value() == "2026-11-12T09:00"
     assert interview.locator('[data-pc="to"]').input_value() == "2026-11-18T17:00"
@@ -379,6 +384,22 @@ def test_gates_run_together_one_open_and_split_apart(page: Page) -> None:
 
 
 # --- Rung 4: gates and the outcome, added and removed ---
+def test_a_gate_left_alone_gives_its_stage_its_own_shown(page: Page) -> None:
+    """Codex on #4321: removing a gate's sibling leaves its stage shown as
+    that gate was, not as the group was."""
+    page.goto(PAGE)
+    interview = _cards(page).nth(3)
+    _open(interview)
+    interview.locator("[data-pc-alongside]:visible").click()
+    interview.locator("[data-pc-tab]").nth(0).click()
+    g3 = interview.locator('.pc-item[data-key="g3"]')
+    g3.locator('[data-pc="item-shown"]').uncheck()
+    interview.locator("[data-pc-tab]").nth(1).click()
+    interview.locator('[data-pc-act="remove-gate"]:visible').click()
+    assert interview.locator('[data-pc="shown"]').is_visible()
+    assert not interview.locator('[data-pc="shown"]').is_checked()
+
+
 def test_gates_and_an_outcome_are_added_and_removed(page: Page) -> None:
     page.goto(PAGE)
     review = _cards(page).nth(1)

@@ -666,7 +666,12 @@
       // A gate left alone (a sibling removed, a split) takes its stage's
       // name again; a page as loaded is left as it was saved (cold read).
       var nGates = items(card, "gate").length;
-      if (Number(card.dataset.gates) > 1 && nGates < 2) syncName(card);
+      if (Number(card.dataset.gates) > 1 && nGates < 2) {
+        syncName(card);
+        // Its own Shown to candidates becomes its stage's (Codex on #4321).
+        var lone = items(card, "gate")[0], own = lone && lone.querySelector('[data-pc="item-shown"]');
+        if (own) card.querySelector('[data-pc="shown"]').checked = own.checked;
+      }
       card.dataset.gates = String(nGates);
       var name = card.querySelector('[data-pc="name"]');
       name.placeholder = "Stage " + (i + 1);
@@ -1338,7 +1343,7 @@
   // A stage of several gates split in two or more: each gate after the
   // first takes a stage of its own after it, named as the gate; each
   // stage, this one too, takes its gate's own window, else the group's
-  // dates (cold read; Codex), and whether applicants see it.
+  // dates (cold read; Codex), and its gate's own Shown to candidates.
   function split(card) {
     var after = card, shown = card.querySelector('[data-pc="shown"]').checked;
     var group = { from: field(card, "from"), to: field(card, "to") };
@@ -1347,6 +1352,8 @@
       var own = first.querySelector('[data-pc="item-' + f + '"]');
       if (own && own.value) card.querySelector('[data-pc="' + f + '"]').value = own.value;
     });
+    var firstShown = first.querySelector('[data-pc="item-shown"]');
+    if (firstShown) card.querySelector('[data-pc="shown"]').checked = firstShown.checked;
     items(card, "gate").slice(1).forEach(function (g) {
       var st = fresh("pc-new-stage");
       after.after(st);
@@ -1357,7 +1364,9 @@
         var own = g.querySelector('[data-pc="item-' + f + '"]');
         st.querySelector('[data-pc="' + f + '"]').value = (own && own.value) || group[f];
       });
-      st.querySelector('[data-pc="shown"]').checked = shown;
+      // Each stage takes its gate's own Shown to candidates (Codex on #4321).
+      var ownShown = g.querySelector('[data-pc="item-shown"]');
+      st.querySelector('[data-pc="shown"]').checked = ownShown ? ownShown.checked : shown;
       st.removeAttribute("data-open");
       after = st;
     });

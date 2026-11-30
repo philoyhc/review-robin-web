@@ -7,7 +7,7 @@ Create Date: 2026-11-30
 Segment AD2Z rung 7e (`applydesk/guide/segment_AD2Z_one_item_stages.md`,
 author, 2026-11-30): a gate among several says of itself whether it is on
 the candidates' timeline; its stage is shown while one of them is. Every
-gate starts shown, as its stage was.
+gate there already takes its stage's value.
 """
 
 from __future__ import annotations
@@ -28,6 +28,11 @@ def upgrade() -> None:
         batch_op.add_column(
             sa.Column("shown", sa.Boolean(), nullable=False, server_default=sa.true())
         )
+    # A gate there already takes its stage's, so a hidden stage's gates stay
+    # hidden (Codex on #4321); a new gate defaults to shown.
+    op.execute(
+        "UPDATE gate SET shown = (SELECT stage.shown FROM stage WHERE stage.id = gate.stage_id)"
+    )
 
 
 def downgrade() -> None:
