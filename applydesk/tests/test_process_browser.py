@@ -538,7 +538,7 @@ def _open_item(item: Locator) -> None:
 
 def _open_cards(item: Locator) -> None:
     """A gate's Gate and Evaluators cards, open: shut on load (ruling 28)."""
-    cards = item.locator("details.gsec:not([open]) > summary")
+    cards = item.locator("details.gsec:not([open]):not([hidden]) > summary")
     while cards.count():
         cards.first.click()
 

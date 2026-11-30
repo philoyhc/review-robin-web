@@ -609,6 +609,7 @@
         var n = item.querySelectorAll('input[data-rel="receipt"]:checked, input[data-rel="reminder"]:checked, input[data-rel$="-email"]:checked').length;
         chip.textContent = n === 0 ? "No email" : n + (n === 1 ? " email" : " emails");
       }
+      itemLine(item);
       itemOpen(item, item.hasAttribute("data-open"));
     });
   }
@@ -952,6 +953,9 @@
       });
     }
     box.hidden = scope.length < 2;
+    // Its sub-card goes with it (rung 7g).
+    var sec = box.closest("[data-gsec]");
+    if (sec) sec.hidden = box.hidden;
     if (box.hidden) return "";
     var total = 0, bad = false;
     box.querySelectorAll("[data-w-key]").forEach(function (i) { var v = Number(i.value); if (i.value.trim() === "" || isNaN(v)) bad = true; else total += v; });
@@ -992,6 +996,31 @@
     sum("method", [type.options[type.selectedIndex].text].concat(conf && conf.checked ? ["Confidential"] : []).join(" · "));
     sum("fields", names("[data-rf-name]", "No response fields"));
     sum("results", names("[data-pr-name]", "No results"));
+  }
+  // An Outcome's and the Form's shut sub-cards say what they hold, as a
+  // gate's do (segment AD2Z rung 7g).
+  function itemLine(item) {
+    function sum(sec, text) { var e = item.querySelector('[data-gsec="' + sec + '"] [data-gsec-sum]'); if (e) e.textContent = text; }
+    function ticked(rel) { var b = item.querySelector('input[data-rel="' + rel + '"]'); return !!(b && b.checked); }
+    if (item.dataset.item === "form") {
+      var mails = (ticked("receipt") ? ["Receipt"] : []).concat(ticked("reminder") ? ["Reminder"] : []);
+      sum("emails", mails.length ? mails.join(" · ") : "No email");
+      return;
+    }
+    if (item.dataset.item !== "outcome") return;
+    var vals = valueRows(item).map(function (li) { return li.querySelector("input").value.trim(); }).filter(Boolean);
+    sum("values", vals.length ? vals.join(" · ") : "No values");
+    var line = item.querySelector("[data-rule-line]").textContent;
+    sum("rule", line || "Decided by hand");
+    var w = Array.prototype.map.call(item.querySelectorAll("[data-w-key]"), function (i) {
+      return i.previousElementSibling.textContent + " " + i.value.trim() + "%";
+    });
+    sum("combined", w.join(" · "));
+    var rel = ["applicants", "evaluators"].map(function (aud) {
+      var got = (ticked(aud + "-timeline") ? ["timeline"] : []).concat(ticked(aud + "-email") ? ["email"] : []);
+      return got.length ? aud[0].toUpperCase() + aud.slice(1) + ": " + got.join(", ") : "";
+    }).filter(Boolean);
+    sum("release", rel.length ? rel.join(" · ") : "Nothing sent");
   }
   // What each rule reads amiss, by its column's key: the server's to say
   // (ruling 78, applydesk/rules.py's checks), asked after each edit and
@@ -1044,7 +1073,7 @@
       var rule = ruleOf(item), found = rule ? (problems[item.dataset.key] || []) : [];
       var weighed = item.dataset.item === "outcome" ? weights(item) : "";
       item.querySelector("[data-rule-line]").textContent = ruleText(rule);
-      if (item.dataset.item === "gate") gateLine(item);
+      if (item.dataset.item === "gate") gateLine(item); else itemLine(item);
       var warn = item.querySelector("[data-rule-warn]");
       warn.hidden = !found.length && !weighed;
       warn.textContent = ((found.length ? "This rule " + found.join("; ") + ". " : "") + (weighed ? "This outcome " + weighed + "." : "")).trim();
