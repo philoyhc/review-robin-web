@@ -956,14 +956,21 @@
     });
     return out;
   }
-  // The shut Gate card's line (ruling 28), as stages.gate_summary: drawn
-  // with the rule line it reads, so a rule edited or cleared shows at once.
+  // A gate's shut sub-cards' lines (segment AD2Z rung 7d, mock-up v6):
+  // its entry rule, its fields, its method and its results, each drawn as
+  // it is edited.
   function gateLine(item) {
     var line = item.querySelector("[data-rule-line]").textContent;
     var conf = item.querySelector('[data-pc="confidential"]'), type = item.querySelector('[data-pc="type"]');
-    item.querySelector('[data-gsec="gate"] [data-gsec-sum]').textContent = [type.options[type.selectedIndex].text]
-      .concat(conf && conf.checked ? ["Confidential"] : [])
-      .concat([line && line !== "Decided by hand" ? "Enters: " + line : "Entry decided by hand"]).join(" · ");
+    function sum(sec, text) { var e = item.querySelector('[data-gsec="' + sec + '"] [data-gsec-sum]'); if (e) e.textContent = text; }
+    function names(sel, none) {
+      var n = Array.prototype.map.call(item.querySelectorAll(sel), function (e) { return e.textContent.trim(); });
+      return n.length ? n.join(" · ") : none;
+    }
+    sum("rule", line && line !== "Decided by hand" ? "Enters: " + line : "Entry decided by hand");
+    sum("method", [type.options[type.selectedIndex].text].concat(conf && conf.checked ? ["Confidential"] : []).join(" · "));
+    sum("fields", names("[data-rf-name]", "No response fields"));
+    sum("results", names("[data-pr-name]", "No results"));
   }
   // What each rule reads amiss, by its column's key: the server's to say
   // (ruling 78, applydesk/rules.py's checks), asked after each edit and
@@ -1282,7 +1289,8 @@
     syncName(card);
     changed();
     openOne(added);
-    var own = added.querySelector('details[data-gsec="gate"]');
+    // A new gate's Method opens, its type and description first to set.
+    var own = added.querySelector('details[data-gsec="method"]');
     if (own) own.open = true;
     return added;
   }

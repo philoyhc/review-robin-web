@@ -74,7 +74,8 @@ def test_a_saved_gate_keeps_its_type() -> None:
     assert gate.via == "RRW-custom"
     page = client.get(f"{LOBBY}/{made}/process").text
     assert '<option value="RRW-custom" selected>' in page
-    assert "Review Robin Session (custom) · Entry decided by hand" in page
+    # Its Method sub-card says its type (segment AD2Z rung 7d).
+    assert "data-gsec-sum>Review Robin Session (custom)<" in page
 
 
 def test_a_gate_without_a_type_is_the_default() -> None:

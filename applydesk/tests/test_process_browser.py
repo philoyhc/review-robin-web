@@ -1502,6 +1502,7 @@ def test_a_rule_matches_a_list_result_and_names_one_it_cannot_read(page: Page) -
     review.locator("[data-pc-alongside]:visible").click()
     gate = review.locator('.pc-item[data-item="gate"]').nth(2)
     gate.locator('[data-pc="item-name"]').fill("Vote")
+    _open_cards(gate)
     row = gate.locator("[data-result]").first
     if row.locator("[data-pr-ed]").is_hidden():
         row.locator("[data-pr-toggle]").click()
@@ -1539,19 +1540,29 @@ def test_a_new_gate_s_first_result_is_numbered(page: Page) -> None:
 
 
 def test_a_gate_s_cards_start_shut_and_say_what_they_hold(page: Page) -> None:
+    """Segment AD2Z rung 7d (mock-up v6): a gate's five sub-cards, shut,
+    each saying what it holds; in a group its name stands above them."""
     page.goto(PAGE)
     g1 = page.locator('.pc-item[data-key="g1"]')
     _open(g1.locator("xpath=ancestor::article[1]"))
     assert g1.get_attribute("data-open") == ""  # its group's first tab (rung 7b)
     cards = g1.locator("details.gsec")
-    assert cards.evaluate_all("els => els.map(e => e.open)") == [False, False]
+    assert cards.evaluate_all("els => els.map(e => e.dataset.gsec)") == [
+        "rule",
+        "evaluators",
+        "fields",
+        "method",
+        "results",
+    ]
+    assert cards.evaluate_all("els => els.map(e => e.open)") == [False] * 5
     assert g1.locator('[data-gsec="evaluators"] [data-gsec-sum]').is_visible()
-    assert not g1.locator('[data-pc="item-name"]').is_visible()
-    g1.locator('[data-gsec="gate"] > summary').click()
-    assert g1.locator('[data-pc="item-name"]').is_visible()
-    assert not g1.locator('[data-gsec="gate"] [data-gsec-sum]').is_visible()
-    # Response fields and Results stand outside the cards, always shown.
-    assert g1.locator("[data-rf]").count() == 2 and g1.locator("[data-result]").count() == 2
+    assert g1.locator('[data-pc="item-name"]').is_visible()  # among several
+    assert g1.locator('[data-gsec="fields"] [data-gsec-sum]').text_content() == (
+        "Rating · Comments"
+    )
+    g1.locator('[data-gsec="method"] > summary').click()
+    assert g1.locator('[data-pc="type"]').is_visible()
+    assert not g1.locator('[data-gsec="method"] [data-gsec-sum]').is_visible()
 
 
 def test_a_new_gate_and_an_outline_jump_open_the_gate_card(page: Page) -> None:
@@ -1560,7 +1571,7 @@ def test_a_new_gate_and_an_outline_jump_open_the_gate_card(page: Page) -> None:
     _open(review)
     review.locator("[data-pc-alongside]:visible").click()
     new = review.locator('.pc-item[data-item="gate"]').nth(2)
-    assert new.locator('[data-gsec="gate"]').evaluate("e => e.open")
+    assert new.locator('[data-gsec="method"]').evaluate("e => e.open")
     assert new.locator('[data-pc="item-name"]').evaluate("e => e === document.activeElement")
 
 
@@ -1613,16 +1624,16 @@ def test_response_fields_are_added_edited_and_removed(page: Page) -> None:
 
 def test_the_shut_cards_lines_follow_edits(page: Page) -> None:
     gate = _draft_gate(page)
-    line = gate.locator('[data-gsec="gate"] [data-gsec-sum]')
-    # As the server's stages.gate_summary: the draft's gate has no rule yet.
-    assert line.text_content() == "Review Robin Session · Entry decided by hand"
+    rule = gate.locator('[data-gsec="rule"] [data-gsec-sum]')
+    method = gate.locator('[data-gsec="method"] [data-gsec-sum]')
+    # The draft's gate has no rule yet.
+    assert rule.text_content() == "Entry decided by hand"
+    assert method.text_content() == "Review Robin Session"
     gate.locator('[data-pc="confidential"]').check()
-    assert line.text_content() == "Review Robin Session · Confidential · Entry decided by hand"
+    assert method.text_content() == "Review Robin Session · Confidential"
     # Segment 23G: the type is the gate's to choose, and the line follows.
     gate.locator('[data-pc="type"]').select_option("RRW-custom")
-    assert line.text_content() == (
-        "Review Robin Session (custom) · Confidential · Entry decided by hand"
-    )
+    assert method.text_content() == "Review Robin Session (custom) · Confidential"
     who = gate.locator('[data-gsec="evaluators"] [data-gsec-sum]')
     assert who.text_content() == "No evaluators · Automatic"
     gate.locator('[data-ps="mode"]').select_option("assigned")
@@ -1633,13 +1644,12 @@ def test_the_shut_gate_line_follows_its_rule(page: Page) -> None:
     """The cold read on 4c-4d: a rule cleared shows on the shut card at
     once, not at the next unrelated edit."""
     gate = _peer_copy(page)
-    line = gate.locator('[data-gsec="gate"] [data-gsec-sum]')
-    kind = "Review Robin Session"  # the peer review, as copied
-    assert line.text_content() == kind + " · Enters: " + _line(gate)
+    line = gate.locator('[data-gsec="rule"] [data-gsec-sum]')
+    assert line.text_content() == "Enters: " + _line(gate)
     gate.locator('[data-pc-act="rule"]').click()
     gate.locator('[data-rule-part="clear"]').click()
     assert _line(gate) == "Decided by hand"
-    assert line.text_content() == kind + " · Entry decided by hand"
+    assert line.text_content() == "Entry decided by hand"
 
 
 def test_a_sent_gate_keeps_its_fields(page: Page) -> None:
@@ -1660,6 +1670,7 @@ def test_a_new_gate_s_field_shows_only_its_type_s_settings(page: Page) -> None:
     _open(review)
     review.locator("[data-pc-alongside]:visible").click()
     new = review.locator('.pc-item[data-item="gate"]').nth(2)
+    _open_cards(new)
     fld = _field(new, 0)
     assert fld.locator('[data-q-g="number"]').is_visible()
     assert not fld.locator('[data-q-g="string"]').is_visible()
