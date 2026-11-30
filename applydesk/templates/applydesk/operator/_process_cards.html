@@ -595,7 +595,7 @@
       {% set cand_st = plan.stages | selectattr("candidates") | first %}
       {% set other_form = plan.form_stage and not st.form %}
       {% set other_cand = cand_st and not st.candidates %}
-      {% set begin = "" if (other_form or other_cand) else "begin with the Form or Create dossiers" %}
+      {% set begin = "the first stage holds the Form or Create dossiers" if st.number == 1 else ("" if (other_form or other_cand) else "begin with the Form or Create dossiers") %}
       {% set why = {
         "form": "another stage holds the form" if other_form else "",
         "candidates": "another stage holds Create dossiers" if other_cand else ("Create dossiers is the first stage" if st.number > 1 else ""),

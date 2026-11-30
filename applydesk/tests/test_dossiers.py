@@ -172,7 +172,8 @@ def test_every_sample_s_stages_keep_ruling_15_s_shape() -> None:
 
 def test_a_stage_may_not_hold_the_application_and_a_gate() -> None:
     gate = stages.Gate("g1", 1, "Panel", "RRW")
-    both = (stages.Stage(1, "", None, (gate,), form=True),)
+    first = stages.Stage(0, "People", None, candidates=True)
+    both = (first, stages.Stage(1, "", None, (gate,), form=True))
     two = (
         stages.Stage(1, "A", None, form=True),
         stages.Stage(2, "", None, form=True),
@@ -183,8 +184,11 @@ def test_a_stage_may_not_hold_the_application_and_a_gate() -> None:
         "Create dossiers or an outcome, or holds gates.",
     )
     assert "More than one stage holds the form." in stages.problems(two)
-    assert stages.problems(late) == ()  # a gate may come first (author, 2026-11-13)
-    assert stages.problems((stages.Stage(1, "", None, (gate,)),)) == ()  # from elsewhere
+    # The first stage begins with the Form or Create dossiers (segment
+    # AD2Z rung 7h): a gate never comes first.
+    assert stages.problems(late) == (stages.FIRST_HOLDS_COLUMNS,)
+    assert stages.problems((first, stages.Stage(1, "", None, (gate,)))) == ()
+    assert stages.problems((stages.Stage(1, "", None), stages.Stage(2, "", None, (gate,)))) == ()
 
 
 # --- Rung 6: rules set on Setup (ruling 13) ---
@@ -354,16 +358,17 @@ def test_a_rule_reads_as_the_process_page_s_script_does_at_the_edges() -> None:
 
 def test_a_stage_holds_one_outcome_at_most() -> None:
     o = stages.Outcome("o1", 1, "A", ("Yes",), None, "")
-    two = (stages.Stage(1, "", None, (o, o)),)
+    first = stages.Stage(0, "People", None, candidates=True)
+    two = (first, stages.Stage(1, "", None, (o, o)))
     assert stages.problems(two) == ("Stage 1 holds more than one outcome.",)
     # An outcome is a stage of its own (segment AD2Z, author 2026-11-29).
-    with_application = (stages.Stage(1, "Applications", None, (o,), form=True),)
+    with_application = (first, stages.Stage(1, "Applications", None, (o,), form=True))
     assert stages.problems(with_application) == (
         "Applications holds more than one kind of item: a stage holds the Form, "
         "Create dossiers or an outcome, or holds gates.",
     )
     gate = stages.Gate("g1", 1, "Panel", "RRW")
-    with_gate = (stages.Stage(1, "Review", None, (gate, o)),)
+    with_gate = (first, stages.Stage(1, "Review", None, (gate, o)))
     assert len(stages.problems(with_gate)) == 1
     created = (stages.Stage(1, "", None, form=True), stages.Stage(2, "", None, candidates=True))
     assert "Create dossiers is the first stage." in stages.problems(created)

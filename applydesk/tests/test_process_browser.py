@@ -308,6 +308,31 @@ def test_the_form_s_own_stage_turned_to_create_dossiers_asks_once(page: Page) ->
     assert form.locator('.pc-item[data-item="candidates"]').count() == 1
 
 
+def test_a_gate_or_an_outcome_never_comes_first(page: Page) -> None:
+    """Segment AD2Z rung 7h (author, 2026-11-30): the first stage begins
+    with the Form or Create dossiers. Its Kind greys Gate and Outcome, and a
+    move that would put one first is refused; a blank first stage is left
+    for publishing to refuse."""
+    page.goto(PAGE)
+    form, review = _cards(page).nth(0), _cards(page).nth(1)
+    reason = "the first stage holds the Form or Create dossiers"
+    assert _option(form, "gate").inner_text() == f"Gate ({reason})"
+    assert _option(form, "outcome").inner_text() == f"Outcome ({reason})"
+    assert _option(review, "gate").evaluate("o => !o.disabled")
+    names = _names(page)
+    review.locator("[data-fc-grip]").focus()
+    page.keyboard.press("ArrowUp")
+    form.locator("[data-fc-grip]").focus()
+    page.keyboard.press("ArrowDown")
+    assert _names(page) == names
+    # A blank stage moved first is allowed: the issue shows until it is set.
+    _open(form)
+    blank = _add_stage(form)
+    blank.locator("[data-fc-grip]").focus()
+    page.keyboard.press("ArrowUp")
+    assert _cards(page).nth(0).locator('[data-pc="kind"]').evaluate("e => e.value") == ""
+
+
 def test_changing_a_filled_stage_s_kind_asks_first(page: Page) -> None:
     """Rung 7a: a stage holding something keeps it unless the operator
     says yes."""

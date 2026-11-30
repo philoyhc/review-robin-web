@@ -318,7 +318,9 @@
       sel.value = now;
       sel.dataset.was = now;
       var otherForm = holder && holder !== card, otherCand = candHolder && candHolder !== card;
-      var begin = otherForm || otherCand ? "" : "begin with the Form or Create dossiers";
+      // Rung 7h: the first stage never holds one (author, 2026-11-30).
+      var begin = all.indexOf(card) === 0 ? "the first stage holds the Form or Create dossiers"
+        : otherForm || otherCand ? "" : "begin with the Form or Create dossiers";
       kindGuard(sel, "form", otherForm ? "another stage holds the form" : "");
       kindGuard(sel, "candidates", otherCand ? "another stage holds Create dossiers" : all.indexOf(card) > 0 ? "Create dossiers is the first stage" : "");
       kindGuard(sel, "gate", begin);
@@ -508,6 +510,11 @@
   // A draft never goes before a published stage (AD1K cold read): the
   // published ones keep their order and their numbers.
   // The first stage, when it holds Create dossiers (0), else -1: pinned.
+  // Whether a stage holds a gate or an outcome, which never comes first
+  // (rung 7h).
+  function columnsIn(card) {
+    return !!card && items(card).some(function (i) { return i.dataset.item === "gate" || i.dataset.item === "outcome"; });
+  }
   function pinned() { var first = cards()[0]; return first && items(first, "candidates").length ? 0 : -1; }
   function lastLive() {
     var all = cards(), at = -1;
@@ -972,6 +979,9 @@
   }
   function stageProblems() {
     var out = [], all = cards();
+    // As stages.FIRST_HOLDS_COLUMNS (rung 7h).
+    if (columnsIn(all[0]))
+      out.push("The first stage holds a gate or an outcome: it begins with the Form or Create dossiers.");
     if (all.filter(function (c) { return items(c, "form").length; }).length > 1) out.push("More than one stage holds the form.");
     if (all.filter(function (c) { return items(c, "candidates").length; }).length > 1) out.push("More than one stage holds Create dossiers.");
     all.forEach(function (c, i) {
@@ -1564,6 +1574,9 @@
     var to = all.indexOf(over) + (before ? 0 : 1);
     if (to <= lastLive()) return;
     if (to <= pinned()) return;  // Create dossiers stays first (segment AD2Z)
+    // Nor a gate or an outcome first (rung 7h).
+    var rest = all.filter(function (c) { return c !== drag; });
+    if (columnsIn(to === 0 ? drag : rest[0])) return;
     if (before) over.before(drag); else over.after(drag);
   });
   function drop() {
@@ -1584,6 +1597,13 @@
     // Create dossiers is pinned first (segment AD2Z): it stays, and nothing
     // goes above it.
     if ((items(card, "candidates").length && !above) || (e.key === "ArrowUp" && above && items(above, "candidates").length)) return;
+    // Nor does a gate or an outcome come first (rung 7h).
+    var below = card.nextElementSibling;
+    if ((e.key === "ArrowUp" && above && !above.previousElementSibling && columnsIn(card))
+        || (e.key === "ArrowDown" && !above && below && columnsIn(below))) {
+      live.textContent = "The first stage holds the Form or Create dossiers, not a gate or an outcome.";
+      return;
+    }
     if (e.key === "ArrowUp" && card.previousElementSibling) card.previousElementSibling.before(card);
     else if (e.key === "ArrowDown" && card.nextElementSibling) card.nextElementSibling.after(card);
     grip.focus();

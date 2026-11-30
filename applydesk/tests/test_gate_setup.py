@@ -12,6 +12,13 @@ from applydesk.tests._host import host_with
 LOBBY = "/applydesk/operator/exercises"
 
 
+def _people() -> dict[str, object]:
+    """Create dossiers, first: a gate never is (segment AD2Z rung 7h)."""
+    from applydesk.tests.test_new_exercise import _stage
+
+    return _stage("People", candidates=True)
+
+
 def _client() -> TestClient:
     return TestClient(host_with(("applydesk",))[0], follow_redirects=False)
 
@@ -60,7 +67,9 @@ def test_a_draft_s_gate_says_why_it_has_no_link() -> None:
         "gates": [gate],
         "outcome": None,
     }
-    reply = client.post(f"{LOBBY}/{made}/process", json={"stages": [stage], "revision": 0})
+    reply = client.post(
+        f"{LOBBY}/{made}/process", json={"stages": [_people(), stage], "revision": 0}
+    )
     assert reply.status_code == 200, reply.text
     page = client.get(f"{LOBBY}/{made}/process").text
     saved = page[page.index('data-key="g1"') :]
@@ -174,7 +183,9 @@ def test_process_save_keeps_all() -> None:
         "gates": [gate],
         "outcome": None,
     }
-    reply = client.post(f"{LOBBY}/{made}/process", json={"stages": [stage], "revision": 0})
+    reply = client.post(
+        f"{LOBBY}/{made}/process", json={"stages": [_people(), stage], "revision": 0}
+    )
     assert reply.status_code == 200, reply.text
     saved = stages.plan_of(made).columns[0]
     assert isinstance(saved, stages.Gate)
