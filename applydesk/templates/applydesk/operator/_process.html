@@ -671,6 +671,14 @@
         // Its own Shown to candidates becomes its stage's (Codex on #4321).
         var lone = items(card, "gate")[0], own = lone && lone.querySelector('[data-pc="item-shown"]');
         if (own) card.querySelector('[data-pc="shown"]').checked = own.checked;
+      } else if (card.dataset.gates && Number(card.dataset.gates) < 2 && nGates > 1) {
+        // A gate joined by another: the stage's Shown to candidates, the
+        // one the operator could see, becomes each gate's (Codex on #4321).
+        var was = card.querySelector('[data-pc="shown"]').checked;
+        items(card, "gate").forEach(function (gate) {
+          var box = gate.querySelector('[data-pc="item-shown"]');
+          if (box) box.checked = was;
+        });
       }
       card.dataset.gates = String(nGates);
       var name = card.querySelector('[data-pc="name"]');

@@ -400,6 +400,18 @@ def test_a_gate_left_alone_gives_its_stage_its_own_shown(page: Page) -> None:
     assert not interview.locator('[data-pc="shown"]').is_checked()
 
 
+def test_a_hidden_stage_s_gate_stays_hidden_when_joined(page: Page) -> None:
+    """Codex on #4321: a lone gate's stage unchecked, then *+Gate
+    alongside*: each gate takes the stage's value, not a stale own one."""
+    page.goto(PAGE)
+    interview = _cards(page).nth(3)
+    _open(interview)
+    interview.locator('[data-pc="shown"]').uncheck()
+    interview.locator("[data-pc-alongside]:visible").click()
+    shown = interview.locator('.pc-item[data-item="gate"] [data-pc="item-shown"]')
+    assert shown.evaluate_all("els => els.map(e => e.checked)") == [False, False]
+
+
 def test_gates_and_an_outcome_are_added_and_removed(page: Page) -> None:
     page.goto(PAGE)
     review = _cards(page).nth(1)
