@@ -1794,7 +1794,8 @@ def test_an_outcome_s_and_the_form_s_sub_cards_say_what_they_hold(client: TestCl
 
     def subs(chunk: str) -> list[tuple[str, str, str]]:
         return re.findall(
-            r'<details class="gsec" data-gsec="(\w+)"( hidden)?>\s*<summary><span class="gsec-t">[^<]+</span>'
+            r'<details class="gsec" data-gsec="(\w+)"( hidden)?>\s*'
+            r'<summary><span class="gsec-t">[^<]+</span>'
             r'<span class="gsec-s" data-gsec-sum>([^<]*)</span>',
             chunk,
         )
