@@ -289,6 +289,25 @@ def test_create_dossiers_may_come_first_with_the_form_after_it(page: Page) -> No
     assert _option(_cards(page).nth(2), "candidates").evaluate("o => o.disabled")
 
 
+def test_the_form_s_own_stage_turned_to_create_dossiers_asks_once(page: Page) -> None:
+    """Cold read on rung 7f: the Form's own stage, its Form for invitees,
+    turned to Create dossiers asks only whether to remove the Form."""
+    page.goto(PAGE)
+    form = _cards(page).nth(0)
+    _open(form)
+    form.locator('[data-rel="who-may-apply"]').select_option("invitation")
+    asked: list[str] = []
+
+    def yes(dialog: Dialog) -> None:
+        asked.append(dialog.message)
+        dialog.accept()
+
+    page.on("dialog", yes)
+    form.locator('[data-pc="kind"]').select_option("candidates")
+    assert len(asked) == 1 and asked[0].startswith("Changing the kind removes")
+    assert form.locator('.pc-item[data-item="candidates"]').count() == 1
+
+
 def test_changing_a_filled_stage_s_kind_asks_first(page: Page) -> None:
     """Rung 7a: a stage holding something keeps it unless the operator
     says yes."""
