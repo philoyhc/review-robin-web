@@ -53,7 +53,7 @@
     {# Ruling 49: Return to draft per row, and for the ticked rows, until a
        gate holding the dossier completes; with or without gates yet
        (segment AD4D rung 5). Its prompt is the confirm and the reason. #}
-    <button class="btn btn-alert" type="button" data-ap-redraft="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/redraft') }}"{% if form_state != "Open" %} data-ap-form-closed{% endif %}>Return ticked to draft</button>
+    <button class="btn btn-alert" type="button" data-ap-redraft="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/redraft') }}"{% if not form_taking %} data-ap-form-closed{% endif %}>Return ticked to draft</button>
     {# Dossiers created by hand are removed here, kept at once; a minted
        one is retired (ruling 83). Not under the table's lock. #}
     {% if by_hand or hand_minted or hand_pending %}<button class="btn btn-destructive" type="button" data-ap-remove="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/candidates') }}">Remove ticked</button>{% endif %}

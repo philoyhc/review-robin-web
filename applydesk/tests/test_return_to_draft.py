@@ -144,3 +144,16 @@ def test_an_archived_exercise_returns_none(
     with pytest.raises(Refused) as why:
         submissions.return_many(session, open_form, [app.public_id], None, "")
     assert why.value.key == "archived"
+
+
+def test_the_prompt_warns_once_the_form_stops_taking_submissions(
+    open_form: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Codex on #4331: the warning follows the window submissions keep, a
+    scheduled close passed included, not only the operator's state."""
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    page = f"/applydesk/operator/exercises/{open_form}/dossiers"
+    flag = " data-ap-form-closed>Return ticked to draft"
+    assert flag not in client.get(page).text
+    monkeypatch.setattr(submissions, "is_open", lambda *_a, **_k: False)
+    assert flag in client.get(page).text

@@ -100,6 +100,18 @@ def _close_time(session: Session, exercise: Exercise) -> datetime | None:
     return at.astimezone(UTC).replace(tzinfo=None) if at.tzinfo else at
 
 
+def taking(exercise_id: str) -> bool:
+    """Whether the exercise's form takes submissions now (`is_open`), read
+    in a session of its own for a page: Dossiers' *Return to draft* warns
+    when it does not, its scheduled close passed included (Codex on #4331)."""
+    session = db.new_session()
+    try:
+        row = session.scalar(select(Exercise).where(Exercise.public_id == exercise_id))
+        return row is not None and is_open(session, row)
+    finally:
+        session.close()
+
+
 def is_open(session: Session, exercise: Exercise, now: datetime | None = None) -> bool:
     """Whether the form takes saves and submissions: *Open* on Home, and
     its set close time, if any, not passed in the exercise's zone."""
