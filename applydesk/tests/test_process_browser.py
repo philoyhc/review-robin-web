@@ -243,6 +243,9 @@ def test_a_stage_of_one_item_is_flat_and_named_by_its_stage(page: Page) -> None:
     _open(interview)
     g3 = interview.locator('.pc-item[data-key="g3"]')
     assert g3.locator(".pi-head").is_hidden()
+    # Alone, its Shown to candidates is its stage's (rung 7e).
+    assert interview.locator('[data-pc="shown"]').is_visible()
+    assert g3.locator('[data-pc="item-shown"]').is_hidden()
     assert g3.locator('[data-pc="item-name"]').is_hidden()
     assert g3.locator('[data-pc-act="remove-gate"]').is_hidden()
     assert g3.locator("[data-gsec]").first.is_visible()
@@ -361,9 +364,14 @@ def test_gates_run_together_one_open_and_split_apart(page: Page) -> None:
     assert gates.nth(0).locator("[data-pc-dates]").is_visible()
     gates.nth(0).locator('[data-pc="item-from"]').fill("2026-11-12T09:00")
     gates.nth(0).locator('[data-pc="item-to"]').fill("2026-11-18T17:00")
+    # Each gate's own Shown to candidates goes to its stage (Codex on #4321).
+    interview.locator("[data-pc-tab]").nth(1).click()
+    gates.nth(1).locator('[data-pc="item-shown"]').uncheck()
     assert split.is_visible()
     split.click()
     assert _names(page)[3:5] == ["Interview", "References"]
+    assert interview.locator('[data-pc="shown"]').is_checked()
+    assert not _cards(page).nth(4).locator('[data-pc="shown"]').is_checked()
     # Each stage takes its gate's own window, else the group's (cold read).
     assert interview.locator('[data-pc="from"]').input_value() == "2026-11-12T09:00"
     assert interview.locator('[data-pc="to"]').input_value() == "2026-11-18T17:00"
@@ -376,6 +384,34 @@ def test_gates_run_together_one_open_and_split_apart(page: Page) -> None:
 
 
 # --- Rung 4: gates and the outcome, added and removed ---
+def test_a_gate_left_alone_gives_its_stage_its_own_shown(page: Page) -> None:
+    """Codex on #4321: removing a gate's sibling leaves its stage shown as
+    that gate was, not as the group was."""
+    page.goto(PAGE)
+    interview = _cards(page).nth(3)
+    _open(interview)
+    interview.locator("[data-pc-alongside]:visible").click()
+    interview.locator("[data-pc-tab]").nth(0).click()
+    g3 = interview.locator('.pc-item[data-key="g3"]')
+    g3.locator('[data-pc="item-shown"]').uncheck()
+    interview.locator("[data-pc-tab]").nth(1).click()
+    interview.locator('[data-pc-act="remove-gate"]:visible').click()
+    assert interview.locator('[data-pc="shown"]').is_visible()
+    assert not interview.locator('[data-pc="shown"]').is_checked()
+
+
+def test_a_hidden_stage_s_gate_stays_hidden_when_joined(page: Page) -> None:
+    """Codex on #4321: a lone gate's stage unchecked, then *+Gate
+    alongside*: each gate takes the stage's value, not a stale own one."""
+    page.goto(PAGE)
+    interview = _cards(page).nth(3)
+    _open(interview)
+    interview.locator('[data-pc="shown"]').uncheck()
+    interview.locator("[data-pc-alongside]:visible").click()
+    shown = interview.locator('.pc-item[data-item="gate"] [data-pc="item-shown"]')
+    assert shown.evaluate_all("els => els.map(e => e.checked)") == [False, False]
+
+
 def test_gates_and_an_outcome_are_added_and_removed(page: Page) -> None:
     page.goto(PAGE)
     review = _cards(page).nth(1)
@@ -946,6 +982,10 @@ def test_a_group_s_gates_are_tabs_one_shown_at_a_time(page: Page) -> None:
     g1, g2 = review.locator('.pc-item[data-key="g1"]'), review.locator('.pc-item[data-key="g2"]')
     assert g1.locator(".chip").first.text_content() == "Results in"
     assert g1.is_visible() and g2.is_hidden()
+    # Each gate says whether candidates see it; the stage's box goes
+    # (segment AD2Z rung 7e).
+    assert g1.locator('[data-pc="item-shown"]').is_visible()
+    assert review.locator('[data-pc="shown"]').is_hidden()
     _open_cards(g1)
     assert g1.locator('[data-pc="item-name"]').is_disabled()  # opened: fixed (AD-01)
     tabs.nth(1).click()
@@ -1910,6 +1950,12 @@ def test_a_published_stage_says_its_status_and_fixes_what_it_holds(page: Page) -
     )
     assert interviews.locator('[data-pc="from"]').is_disabled()
     assert interviews.locator('[data-pc="shown"]').is_disabled()  # author, 2026-11-18
+    # A group's gates too, each its own (Codex on #4321).
+    review = _cards(page).nth(1)
+    _open(review)
+    assert review.locator('.pc-item [data-pc="item-shown"]').evaluate_all(
+        "els => els.map(e => e.disabled)"
+    ) == [True, True]
     assert interviews.locator('[data-pc="to"]').is_enabled()
     assert interviews.locator('[data-fc-act="delete"]').is_disabled()
     assert interviews.locator('[data-pc="kind"]').is_disabled()

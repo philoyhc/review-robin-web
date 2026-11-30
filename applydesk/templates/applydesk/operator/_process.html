@@ -340,7 +340,9 @@
         if (due) due.value = field(card, "to");
       });
       var shownBox = card.querySelector('[data-pc="shown"]');
-      if (shownBox) shownBox.closest("label").hidden = hasCand;
+      // A stage of several gates is shown while one of them is (author,
+      // 2026-11-30): each gate's own box, not the stage's (rung 7e).
+      if (shownBox) shownBox.closest("label").hidden = hasCand || items(card, "gate").length > 1;
       // Max dossiers per person on the item that creates them: the Form's box
       // only while no Create dossiers is on the timeline.
       items(card, "form").forEach(function (f) {
@@ -473,6 +475,11 @@
       var r = (lock && lock.dataset.opened) || why;
       i.disabled = !!r;
       if (r) i.title = r; else i.removeAttribute("title");
+    });
+    // Whether candidates see a gate is fixed with its stage (Codex on #4321).
+    card.querySelectorAll('.pc-item [data-pc="item-shown"]').forEach(function (i) {
+      i.disabled = !!why;
+      if (why) i.title = why; else i.removeAttribute("title");
     });
     card.querySelectorAll("[data-pc-lock]").forEach(function (f) {
       var r = f.dataset.opened || why;
@@ -664,7 +671,20 @@
       // A gate left alone (a sibling removed, a split) takes its stage's
       // name again; a page as loaded is left as it was saved (cold read).
       var nGates = items(card, "gate").length;
-      if (Number(card.dataset.gates) > 1 && nGates < 2) syncName(card);
+      if (Number(card.dataset.gates) > 1 && nGates < 2) {
+        syncName(card);
+        // Its own Shown to candidates becomes its stage's (Codex on #4321).
+        var lone = items(card, "gate")[0], own = lone && lone.querySelector('[data-pc="item-shown"]');
+        if (own) card.querySelector('[data-pc="shown"]').checked = own.checked;
+      } else if (card.dataset.gates && Number(card.dataset.gates) < 2 && nGates > 1) {
+        // A gate joined by another: the stage's Shown to candidates, the
+        // one the operator could see, becomes each gate's (Codex on #4321).
+        var was = card.querySelector('[data-pc="shown"]').checked;
+        items(card, "gate").forEach(function (gate) {
+          var box = gate.querySelector('[data-pc="item-shown"]');
+          if (box) box.checked = was;
+        });
+      }
       card.dataset.gates = String(nGates);
       var name = card.querySelector('[data-pc="name"]');
       name.placeholder = "Stage " + (i + 1);
@@ -1336,7 +1356,7 @@
   // A stage of several gates split in two or more: each gate after the
   // first takes a stage of its own after it, named as the gate; each
   // stage, this one too, takes its gate's own window, else the group's
-  // dates (cold read; Codex), and whether applicants see it.
+  // dates (cold read; Codex), and its gate's own Shown to candidates.
   function split(card) {
     var after = card, shown = card.querySelector('[data-pc="shown"]').checked;
     var group = { from: field(card, "from"), to: field(card, "to") };
@@ -1345,6 +1365,8 @@
       var own = first.querySelector('[data-pc="item-' + f + '"]');
       if (own && own.value) card.querySelector('[data-pc="' + f + '"]').value = own.value;
     });
+    var firstShown = first.querySelector('[data-pc="item-shown"]');
+    if (firstShown) card.querySelector('[data-pc="shown"]').checked = firstShown.checked;
     items(card, "gate").slice(1).forEach(function (g) {
       var st = fresh("pc-new-stage");
       after.after(st);
@@ -1355,7 +1377,9 @@
         var own = g.querySelector('[data-pc="item-' + f + '"]');
         st.querySelector('[data-pc="' + f + '"]').value = (own && own.value) || group[f];
       });
-      st.querySelector('[data-pc="shown"]').checked = shown;
+      // Each stage takes its gate's own Shown to candidates (Codex on #4321).
+      var ownShown = g.querySelector('[data-pc="item-shown"]');
+      st.querySelector('[data-pc="shown"]').checked = ownShown ? ownShown.checked : shown;
       st.removeAttribute("data-open");
       after = st;
     });
@@ -1977,6 +2001,7 @@
       from: field(item, "item-from"), to: field(item, "item-to"),
       description: field(item, "description"),
       confidential: !!(item.querySelector('[data-pc="confidential"]') || {}).checked,
+      shown: !!(item.querySelector('[data-pc="item-shown"]') || {}).checked,
       type: item.querySelector('[data-pc="type"]').value,
       rule: ruleOf(item), mode: item.querySelector('[data-ps="mode"]').value,
       sources: sourcesOf(item), total: totalOf(item),

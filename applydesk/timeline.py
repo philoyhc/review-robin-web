@@ -77,7 +77,7 @@ class Timeline:
         )
 
 
-def _items(st: stages.Stage, e: Exercise) -> tuple[Item, ...]:
+def _items(st: stages.Stage, e: Exercise, applicant: bool = False) -> tuple[Item, ...]:
     out: list[Item] = []
     if st.form:
         out.append(Item("applicants", "Applicants", "Apply online with the application form."))
@@ -88,6 +88,9 @@ def _items(st: stages.Stage, e: Exercise) -> tuple[Item, ...]:
             out.append(Item("milestone", "Milestone", close))
     for c in st.columns:
         if isinstance(c, stages.Gate):
+            # A gate not shown to candidates is not on theirs (AD2Z rung 7e).
+            if applicant and not c.shown:
+                continue
             out.append(Item("step", "Step", f"{c.label}." if c.label else "A step."))
         else:
             # Released to applicants: its values are theirs to read; one
@@ -133,7 +136,7 @@ def of(e: Exercise, today: date | None = None, applicant: bool = False) -> Timel
         # Counted in days, a stage's last day in it.
         progress = ((today - s).days + 0.5) / d if state == "Now" and s and d else 0.0
         when = clock.span(s, f) if s and f else "Dates not set"
-        items = _items(st, e)
+        items = _items(st, e, applicant)
         if state == "Now":
             items = _next_in(items)
         milestone = st.kind == "outcome"

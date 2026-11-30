@@ -25,11 +25,13 @@
 
 {# An item's own dates (author, 2026-11-18): date-time inputs inside its
    stage's; blank runs it on the stage's. #}
-{% macro item_dates(w, first="From", second="To") %}
+{% macro item_dates(w, first="From", second="To", shown=true) %}
+{# Blank, a gate's own dates are its stage's; its own Shown to candidates
+   (segment AD2Z rung 7e), a third each (rung 7c). #}
 <div class="pc-row pc-grid3 pc-dates" data-pc-dates>
-  <label class="fc-l">{{ first }}<input class="fc-in" type="datetime-local" data-pc="item-from" value="{{ local_value(w.start if w else none) }}"></label>
-  <label class="fc-l">{{ second }}<input class="fc-in" type="datetime-local" data-pc="item-to" value="{{ local_value(w.end if w else none) }}"></label>
-  <span class="pc-line muted pc-hint">Blank: the stage's dates.</span>
+  <label class="fc-l">{{ first }}<input class="fc-in" type="datetime-local" data-pc="item-from" value="{{ local_value(w.start if w else none) }}" title="Blank: the stage's start"></label>
+  <label class="fc-l">{{ second }}<input class="fc-in" type="datetime-local" data-pc="item-to" value="{{ local_value(w.end if w else none) }}" title="Blank: the stage's end"></label>
+  <label class="pc-check"><input type="checkbox" data-pc="item-shown"{% if shown %} checked{% endif %}> Shown to candidates</label>
 </div>
 {% endmacro %}
 
@@ -340,7 +342,7 @@
     <label class="fc-l pc-span2">Gate name<input class="fc-in" data-pc="item-name" maxlength="200" value="{{ g.label }}" placeholder="Untitled gate"></label>
   </div>
   </fieldset>
-  {{ item_dates(g.when, "Starts", "Ends") }}
+  {{ item_dates(g.when, "Starts", "Ends", g.shown) }}
   {{ lock_open(item_lock(g)) }}
   {% set rt = rule_text(plan, g) %}
   <details class="gsec" data-gsec="rule">

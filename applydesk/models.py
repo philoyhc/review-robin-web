@@ -285,6 +285,9 @@ class Gate(Base):
     via: Mapped[str] = mapped_column(String(16), nullable=False, default="RRW")
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
     confidential: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # On the candidates' timeline (segment AD2Z rung 7e): a gate among
+    # several says so of itself; its stage is shown while one of them is.
+    shown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     mode: Mapped[str] = mapped_column(String(16), nullable=False, default="automatic")
     total_min: Mapped[int | None] = mapped_column(Integer)
     total_max: Mapped[int | None] = mapped_column(Integer)

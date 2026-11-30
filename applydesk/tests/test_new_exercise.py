@@ -1283,3 +1283,52 @@ def test_who_may_apply_is_set_on_the_form() -> None:
     cards = _cards(client.get(f"{LOBBY}/{made}/process").text)
     assert '<option value="dossiers" selected>Dossiers</option>' in cards
     assert 'data-rel="who-may-apply" data-stored="invitation" disabled' in cards
+
+
+def test_a_group_s_stage_is_shown_while_one_gate_is() -> None:
+    """Segment AD2Z rung 7e (author, 2026-11-30): a gate among several says
+    of itself whether candidates see it, and its stage is shown while one
+    of them is; a gate alone is its stage's."""
+    from applydesk import stages, timeline
+
+    client = _client()
+    made = _create(client)
+    form = {"from": "", "to": "", "receipt": True, "reminder": False}
+    sent = {
+        "stages": [
+            _stage("Applications", form=form, published=True),
+            _stage(
+                "Interviews",
+                gates=[
+                    _gate("gnew1", "Panel", shown=False),
+                    _gate("gnew2", "Referees", shown=True),
+                ],
+                shown=False,
+            ),
+            _stage("Review", gates=[_gate("gnew3", "Read", shown=False)], shown=True),
+        ]
+    }
+    assert _post_process(client, made, sent).status_code == 200
+    plan = stages.plan_of(made).stages
+    assert plan[1].shown  # Referees is shown, so the stage is
+    assert [g.shown for g in plan[1].columns if isinstance(g, stages.Gate)] == [False, True]
+    assert [g.shown for g in plan[2].columns if isinstance(g, stages.Gate)] == [True]
+    e = sample_data.exercise(made)
+    assert e is not None
+    seen = timeline.of(e, applicant=True)
+    steps = [i.text for s in seen.stages if s.name == "Interviews" for i in s.items]
+    assert steps == ["Referees."]
+    hidden = {
+        "stages": [
+            _stage("Applications", form=form, published=True),
+            _stage(
+                "Interviews",
+                gates=[_gate("g1", "Panel", shown=False), _gate("g2", "Referees", shown=False)],
+                shown=True,
+            ),
+            _stage("Review", gates=[_gate("g3", "Read")], shown=True),
+        ]
+    }
+    keyed = [{**st, "key": s.key} for st, s in zip(hidden["stages"], plan, strict=True)]
+    assert _post_process(client, made, {"stages": keyed}).status_code == 200
+    assert not stages.plan_of(made).stages[1].shown

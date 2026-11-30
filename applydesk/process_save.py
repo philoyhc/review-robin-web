@@ -288,6 +288,8 @@ def _gate(v: Any, number: int, panels: frozenset[str], renamed: dict[str, str]) 
         confidential=_flag(got.get("confidential"), what),
         fields=fields,
         when=_span(got.get("from"), got.get("to"), what),
+        # Segment AD2Z rung 7e: absent reads as shown, as a page before it.
+        shown=_flag(got.get("shown", True), what),
         own_fields=True,
     )
 
@@ -489,6 +491,14 @@ def _build(
                 sends.add((outcome.key, workflow.EVALUATORS))
             columns.append(outcome)
         name = _text(st.get("name", ""), f"Stage {n}'s name", 200)
+        shown = _flag(st.get("shown"), f"Stage {n}")
+        gates = [c for c in columns if isinstance(c, Gate)]
+        # Segment AD2Z rung 7e (author, 2026-11-30): a stage of several
+        # gates is shown while one of them is; a gate alone is its stage's.
+        if len(gates) > 1:
+            shown = any(g.shown for g in gates)
+        elif gates:
+            columns = [replace(c, shown=shown) if isinstance(c, Gate) else c for c in columns]
         for c in columns:
             if c.key in seen:
                 raise Refused("Two gates or outcomes share a key.")
@@ -501,7 +511,7 @@ def _build(
                 tuple(columns),
                 form is not None,
                 "Published" if _flag(st.get("published"), f"Stage {n}") else "Draft",
-                _flag(st.get("shown"), f"Stage {n}"),
+                shown,
                 key=stage_key,
                 candidates=_flag(st.get("candidates", False), f"Stage {n}"),
                 revert_reason=_text(st.get("revert_reason", ""), f"Stage {n}'s reason", 500),
