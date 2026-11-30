@@ -478,6 +478,10 @@
     /* Outline-amber: serious but recoverable, as Return to draft. */
     .btn-alert { background: transparent; color: var(--amber); border-color: var(--amber); }
     .btn-alert:not([disabled]):hover { background: var(--btn-alert-bg-hover); }
+    /* A summary drawn as its button (AD4D: Withdraw opens its confirm). */
+    summary.btn { display: inline-flex; list-style: none; cursor: pointer; }
+    summary.btn::-webkit-details-marker { display: none; }
+    .ap-withdraw-card { margin-top: 10px; max-width: 560px; }
     .ap-redraft { display: block; margin-top: 4px; }
     /* Destructive (outline red): what cannot be undone, as deleting a card. */
     .btn-destructive { background: transparent; color: var(--danger); border-color: var(--danger); }

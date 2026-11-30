@@ -2237,14 +2237,14 @@ def test_withdrawal_closes_once_a_gate_holding_the_dossier_completes(
     says which."""
     page = _get_as_owner(client, "/applydesk/me/exercises/wa9juxbc2t/applications/m3qx8vkt2n").text
     assert workflow.withdrawal_closed_by("wa9juxbc2t", "m3qx8vkt2n") == "Peer review"
-    assert "your application has gone to Peer review" in page and ">Withdraw</button>" not in page
+    assert "your application has gone to Peer review" in page and ">Withdraw</summary>" not in page
     for state in ("Ready", "Sent"):
         monkeypatch.setattr(workflow, "gate_sent", lambda _e, _k, s=state: (s, ""))
         open_page = _get_as_owner(
             client, "/applydesk/me/exercises/wa9juxbc2t/applications/m3qx8vkt2n"
         ).text
-        withdraw = 'disabled title="Withdrawing is not built yet">Withdraw'
-        assert f'class="btn btn-alert" type="button" {withdraw}' in open_page, state
+        # Built (segment AD4D rung 4): Outline-amber, opening its confirm.
+        assert '<summary class="btn btn-alert">Withdraw</summary>' in open_page, state
 
 
 def test_extract_s_many_of_chips_are_pills(client: TestClient) -> None:

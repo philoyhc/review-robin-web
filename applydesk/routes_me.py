@@ -158,7 +158,7 @@ def _application_page(
 
 
 #: What the application page says after a save or a submit (AD4C).
-APPLICATION_SAID = {"saved": "Draft saved.", "submitted": "Submitted."}
+APPLICATION_SAID = {"saved": "Draft saved.", "submitted": "Submitted.", "withdrawn": "Withdrawn."}
 
 #: What *Start an application* says when it is refused, by `Refused.key`.
 START_SAID = {
@@ -276,6 +276,46 @@ def _save(request: Request, exercise_id: str, application_id: str, form: FormDat
         return _application_page(request, found, app, problems=problems, said=said)
     said = "submitted" if action == "submit" else "saved"
     path = f"/me/exercises/{exercise_id}/applications/{application_id}?said={said}"
+    return RedirectResponse(url_path(request, path), status_code=303)
+
+
+@router.post(
+    "/exercises/{exercise_id}/applications/{application_id}/withdraw",
+    name="applydesk_me_application_withdraw",
+)
+async def withdraw_application(request: Request, exercise_id: str, application_id: str) -> Response:
+    """*Withdraw* (segment AD4D rung 4; rulings 45 and 49): a submitted
+    application taken back, with an optional reason, until a gate holding
+    its dossier has *Results in*."""
+    same_site(request)
+    form = await request.form()
+    reason = str(form.get("reason", ""))
+    return await run_in_threadpool(_withdraw, request, exercise_id, application_id, reason)
+
+
+def _withdraw(request: Request, exercise_id: str, application_id: str, reason: str) -> Response:
+    found = exercise_or_404(exercise_id)
+    app = application_or_404(found, application_id)
+    if not participant.owns(_person(request), app.public_id):
+        raise HTTPException(status_code=404)
+    session = db.new_session()
+    try:
+        row = session.scalar(select(Application).where(Application.public_id == application_id))
+        if row is None:
+            raise HTTPException(status_code=404)
+        exercise = _row(session, exercise_id)
+        person = _viewer(session, request)
+        try:
+            submissions.withdraw(session, exercise, row, person, reason)
+        except submissions.Refused as refused:
+            session.rollback()
+            # Redrawn as it now stands, the refusal said (a stale page).
+            fresh = application_or_404(found, application_id)
+            return _application_page(request, found, fresh, said=str(refused), status_code=409)
+        session.commit()
+    finally:
+        session.close()
+    path = f"/me/exercises/{exercise_id}/applications/{application_id}?said=withdrawn"
     return RedirectResponse(url_path(request, path), status_code=303)
 
 
