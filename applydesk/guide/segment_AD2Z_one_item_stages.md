@@ -139,6 +139,9 @@ The `diff-reviewer` read of `549f753..3265d5f` (rungs 2a–5), 2026-11-30. It ra
 5. **The timelines:** an Outcome drawn as a milestone on Home and on the applicant's page. AD4H's *Current stage* reads a milestone as *On <day>*. This is the *last build rung*: `diff-reviewer` reads rungs 2–5 together.
 6. **The local seed's scenarios** rebuilt in the new shape: an open Form, then a gate and an outcome as their own stages.
 7. **Author iteration** after the browser check, if any.
+   - *Rung 7 as the author shaped it (2026-11-30, mock-ups v2 and v3, `applydesk/docs/process_stages/v3_process.png`):*
+     - **7a, flat stages.** A *Kind* dropdown on each stage replaces the item buttons (*+Form*, *+Gate*, *+Outcome*, *+Create dossiers*). Kinds the rules refuse are greyed with the reason, and changing a filled stage's kind asks first. A single-item stage has no card inside it: the item's settings are sections of the stage card, and the item is named by its stage, with no name field of its own. *+Stage* adds a blank stage. The Outline is a line per stage.
+     - **7b, gates as tabs.** A stage of several gates shows one tab per gate, named by the gate, with *+Gate alongside* as the last tab. A gate's name and own window are editable only in such a group. A gate left alone takes its stage's name again.
 8. **Close.**
 
 ## Definition of done
@@ -156,6 +159,8 @@ The `diff-reviewer` read of `549f753..3265d5f` (rungs 2a–5), 2026-11-30. It ra
 - `guide/todo_master.md` entries deleted; plan moved to `guide/archive/` + index row
 
 ## Open questions
+
+- Answered (author, 2026-11-30): a group of gates is drawn as tabs (mock-up v3, option B), not cards.
 
 - Answered (author, 2026-11-29): Create dossiers is undated, hidden from participants, and first when it exists.
 - **Gate kind in the Outline when a stage holds several:** the stage's name over its gates (mock-up v1), settled unless the author's browser check says otherwise.
