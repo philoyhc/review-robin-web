@@ -561,8 +561,8 @@ _G3 = Gate(
     (Source("panel", "residential-staff", 2, 2),),
     Total(2, 2),
     mode="suggested",
+    # Alone in its stage, it runs on the stage's dates (segment AD2Z).
     description="Two residential staff interview each applicant, the load spread.",
-    when=span(day(2026, 11, 9), day(2026, 12, 2)),
     fields=(
         ResponseField("score", "Score", _LIKERT, True, "1 weak, 5 outstanding"),
         ResponseField("comment", "Comment", _COMMENT, True),
@@ -643,7 +643,7 @@ _STAGES: dict[str, tuple[Stage, ...]] = {
         Stage(
             4,
             "Interviews",
-            span(day(2026, 11, 9), day(2026, 12, 4)),
+            span(day(2026, 11, 9), day(2026, 12, 2)),
             (_G3,),
             status="Published",
         ),

@@ -300,6 +300,11 @@
     if (why) b.title = why; else b.removeAttribute("title");
   }
   // Ruling 15, as the buttons say it: the form, a gate, an outcome.
+  function plusGuard(card, kind, why) {
+    var b = card.querySelector('[data-pc-plus-kind="' + kind + '"]');
+    b.disabled = !!why;
+    if (why) b.title = why; else b.removeAttribute("title");
+  }
   function guards() {
     var all = cards(), holder = all.filter(function (c) { return items(c, "form").length; })[0];
     var candHolder = all.filter(function (c) { return items(c, "candidates").length; })[0];
@@ -358,6 +363,25 @@
       var empty = card.querySelector("[data-pc-empty]");
       if (empty) empty.textContent = holder || candHolder ? "Nothing in this stage yet: add the form, a gate or an outcome." : "Nothing yet: begin with the Form or Create dossiers.";
       card.querySelector("[data-pc-alongside]").hidden = !hasGates;
+      card.querySelector("[data-pc-split]").hidden = items(card, "gate").length < 2;
+      // A gate alone in its stage runs on the stage's dates, entered once;
+      // its own window is for a gate among several (segment AD2Z).
+      var lone = items(card, "gate").length === 1;
+      items(card, "gate").forEach(function (g) {
+        var row = g.querySelector("[data-pc-dates]");
+        if (!row) return;
+        row.hidden = lone;
+        if (lone && card.dataset.status === "Draft") row.querySelectorAll("input").forEach(function (i) { i.value = ""; });
+      });
+      // An empty stage takes its item from its own buttons; a gate stage
+      // takes more gates from +Gate alongside (segment AD2Z).
+      card.querySelector(".pc-adds").hidden = !bare;
+      // +Stage by kind, greyed where the rules refuse (segment AD2Z).
+      var begin = holder || candHolder ? "" : "Begin with the Form or Create dossiers";
+      plusGuard(card, "form", holder ? "Another stage holds the form" : "");
+      plusGuard(card, "candidates", candHolder ? "Another stage holds Create dossiers" : holder ? "The Form creates the dossiers" : "Create dossiers is the first stage");
+      plusGuard(card, "gate", begin);
+      plusGuard(card, "outcome", begin);
       var del = card.querySelector('[data-fc-act="delete"]');
       del.disabled = all.length === 1;
       if (all.length === 1) del.title = "The last stage cannot be deleted"; else del.removeAttribute("title");
@@ -427,7 +451,7 @@
       if (why) c.title = why; else c.removeAttribute("title");
     });
     if (why) {
-      card.querySelectorAll('.pc-adds [data-pc-act], [data-fc-act="delete"]').forEach(function (b) { b.disabled = true; b.title = why; });
+      card.querySelectorAll('.pc-adds [data-pc-act], [data-fc-act="delete"], [data-pc-alongside], [data-pc-split]').forEach(function (b) { b.disabled = true; b.title = why; });
     }
     // An item's start is fixed with its stage, an opened gate's always;
     // its end stays editable, to extend it (Decision amended).
@@ -462,6 +486,8 @@
   }
   // A draft never goes before a published stage (AD1K cold read): the
   // published ones keep their order and their numbers.
+  // The first stage, when it holds Create dossiers (0), else -1: pinned.
+  function pinned() { var first = cards()[0]; return first && items(first, "candidates").length ? 0 : -1; }
   function lastLive() {
     var all = cards(), at = -1;
     all.forEach(function (c, i) { if (c.dataset.status !== "Draft") at = i; });
@@ -523,6 +549,16 @@
   // item within it, as Form's Outline goes to a question.
   // An item opens and shuts inside its stage (ruling 20); shut, its head
   // still names it and carries its chips.
+  // In a stage of several gates, one gate is open at a time (author,
+  // 2026-11-29): the open one at full width, the others side by side.
+  // Opening one by hand, or adding one, shuts the others.
+  function openOne(item) {
+    var stage = item.closest(".pc");
+    if (stage && item.dataset.item === "gate") {
+      items(stage, "gate").forEach(function (o) { if (o !== item && o.hasAttribute("data-open")) itemOpen(o, false); });
+    }
+    itemOpen(item, true);
+  }
   function itemOpen(item, open) {
     if (open) item.setAttribute("data-open", ""); else item.removeAttribute("data-open");
     var t = item.querySelector("[data-pi-toggle]");
@@ -556,7 +592,7 @@
   }
   function goTo(card, item) {
     setOpen(card, true);
-    if (item) itemOpen(item, true);
+    if (item) openOne(item);
     (item || card).scrollIntoView({ block: item ? "center" : "start" });
     var f = item ? item.querySelector('[data-pc="item-name"]') || item.querySelector("[data-pi-toggle]") : null;
     // A gate's name sits in its Gate card (ruling 28), shut until opened.
@@ -1164,10 +1200,67 @@
     return true;
   }
   function fresh(id) { return document.getElementById(id).content.firstElementChild.cloneNode(true); }
+  // An item added to a stage (segment AD2Z: one item, or gates). A gate
+  // or an outcome is a new column, with its own key. A new gate opens its
+  // Gate card, so its name can be typed at once.
+  function addItem(card, kind) {
+    var added = fresh("pc-new-" + kind);
+    if (kind === "gate" || kind === "outcome") added.dataset.key = kind[0] + "new" + (++keys);
+    card.querySelector("[data-pc-move-said]").before(added);
+    if (kind === "gate") drawFields(added);  // its first field and result, numbered and shaped (Codex)
+    changed();
+    openOne(added);
+    var own = added.querySelector('details[data-gsec="gate"]');
+    if (own) own.open = true;
+    return added;
+  }
+  // Where a stage ends, for the next to open there (author, 2026-11-29):
+  // its end, an Outcome's date; Create dossiers, undated, gives nothing.
+  function endOf(card) {
+    var out = items(card, "outcome")[0];
+    if (out) { var due = out.querySelector('[data-pc="due"]'); return due ? due.value : ""; }
+    if (items(card, "candidates").length) return "";
+    return field(card, "to");
+  }
+  // +Stage by kind: a new stage after this one (after the last published
+  // one, if this comes before it), holding its item, its start filled from
+  // the end of the stage before it. The operator may change it.
+  function addStage(card, kind) {
+    var added = fresh("pc-new-stage"), at = lastLive(), all = cards();
+    (all.indexOf(card) < at ? all[at] : card).after(added);
+    var menu = card.querySelector("[data-pc-plus]");
+    if (menu) menu.open = false;
+    var prev = added.previousElementSibling, from = added.querySelector('[data-pc="from"]');
+    if (prev && kind !== "outcome" && kind !== "candidates") from.value = endOf(prev);
+    addItem(added, kind);
+    added.querySelector('[data-pc="name"]').focus();
+  }
+  // A stage of several gates split in two or more: each gate after the
+  // first takes a stage of its own after it, named as the gate, with the
+  // stage's dates and whether applicants see it.
+  function split(card) {
+    var after = card, shown = card.querySelector('[data-pc="shown"]').checked;
+    items(card, "gate").slice(1).forEach(function (g) {
+      var st = fresh("pc-new-stage");
+      after.after(st);
+      st.querySelector("[data-pc-move-said]").before(g);
+      st.querySelector('[data-pc="name"]').value = itemName(g, "");
+      // Its gate's own window, else the group's (segment AD2Z).
+      ["from", "to"].forEach(function (f) {
+        var own = g.querySelector('[data-pc="item-' + f + '"]');
+        st.querySelector('[data-pc="' + f + '"]').value = (own && own.value) || field(card, f);
+      });
+      st.querySelector('[data-pc="shown"]').checked = shown;
+      st.removeAttribute("data-open");
+      after = st;
+    });
+    changed();
+    live.textContent = "Split " + labelOf(card) + " into one stage per gate.";
+    card.querySelector("[data-fc-toggle]").focus();
+  }
   function act(card, what) {
     var added = null;
-    if (what === "new") added = fresh("pc-new-stage");
-    else if (what === "replicate") {
+    if (what === "replicate") {
       added = card.cloneNode(true);
       // A copy is a new stage: the server gives it a key of its own.
       added.dataset.stageKey = "";
@@ -1283,6 +1376,7 @@
     if (!grip || grip.disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
     e.preventDefault();
     drag = grip.closest(".pc");
+    if (items(drag, "candidates").length) { drag = null; return; }  // pinned first (segment AD2Z)
     drag.classList.add("fc-dragging");
   });
   document.addEventListener("pointermove", function (e) {
@@ -1300,6 +1394,7 @@
     // Not above a published stage, nor the last of them (cold read).
     var to = all.indexOf(over) + (before ? 0 : 1);
     if (to <= lastLive()) return;
+    if (to <= pinned()) return;  // Create dossiers stays first (segment AD2Z)
     if (before) over.before(drag); else over.after(drag);
   });
   function drop() {
@@ -1317,6 +1412,9 @@
     var card = grip.closest(".pc");
     var above = card.previousElementSibling;
     if (e.key === "ArrowUp" && above && above.dataset.status !== "Draft") return;  // published stages keep their place
+    // Create dossiers is pinned first (segment AD2Z): it stays, and nothing
+    // goes above it.
+    if (items(card, "candidates").length || (e.key === "ArrowUp" && above && items(above, "candidates").length)) return;
     if (e.key === "ArrowUp" && card.previousElementSibling) card.previousElementSibling.before(card);
     else if (e.key === "ArrowDown" && card.nextElementSibling) card.nextElementSibling.after(card);
     grip.focus();
@@ -1416,18 +1514,23 @@
       return;
     }
     var pt = e.target.closest("[data-pi-toggle]");
-    if (pt) { var it = pt.closest(".pc-item"); itemOpen(it, !it.hasAttribute("data-open")); return; }
+    if (pt) { var it = pt.closest(".pc-item"); if (it.hasAttribute("data-open")) itemOpen(it, false); else openOne(it); return; }
     var card = e.target.closest(".pc");
     if (!card) return;
     var a = e.target.closest("[data-fc-act]");
     if (a) { if (!a.disabled) act(card, a.dataset.fcAct); return; }
+    // Segment AD2Z rung 4: +Stage by kind, +Gate alongside, and a stage of
+    // several gates split into one stage each.
+    var plus = e.target.closest("[data-pc-plus-kind]");
+    if (plus) { if (!plus.disabled) addStage(card, plus.dataset.pcPlusKind); return; }
+    var along = e.target.closest("[data-pc-alongside]");
+    if (along) { if (!along.disabled) addItem(card, "gate").querySelector('[data-pc="item-name"]').focus(); return; }
+    var sp = e.target.closest("[data-pc-split]");
+    if (sp) { if (!sp.disabled) split(card); return; }
     var p = e.target.closest("[data-pc-act]");
     if (p && !p.disabled) {
       if (p.dataset.pcAct === "form") {
-        // After Create dossiers, when the stage holds it (ruling 84).
-        var cand = items(card, "candidates")[0];
-        (cand || card.querySelector(".fc-body > .pc-row")).after(fresh("pc-new-form"));
-        changed();
+        addItem(card, "form");
         card.querySelector('[data-pc-act="remove-form"]').focus();
       } else if (p.dataset.pcAct === "add-value") {
         var vlist = p.closest("[data-pc-values]").querySelector("[data-pc-value-list]");
@@ -1445,9 +1548,7 @@
         changed();
         outc.querySelector('[data-pc-act="add-value"]').focus();
       } else if (p.dataset.pcAct === "candidates") {
-        // First in its stage: it comes before a Form or a gate (ruling 84).
-        (card.querySelector(".fc-body > .pc-item") || card.querySelector("[data-pc-move-said]")).before(fresh("pc-new-candidates"));
-        changed();
+        addItem(card, "candidates");
         card.querySelector('[data-pc-act="remove-candidates"]').focus();
       } else if (p.dataset.pcAct === "remove-candidates") {
         // The list stays kept on the exercise; only its place goes.
@@ -1459,19 +1560,7 @@
         changed();
         card.querySelector('[data-pc-act="form"]').focus();
       } else if (p.dataset.pcAct === "gate" || p.dataset.pcAct === "outcome") {
-        // A gate goes after the stage's last gate, before its outcome; an
-        // outcome after everything. Each is a new column, with its own key.
-        var kind = p.dataset.pcAct, added = fresh("pc-new-" + kind);
-        added.dataset.key = kind[0] + "new" + (++keys);
-        var outcome = card.querySelector('.pc-item[data-item="outcome"]');
-        var anchor = kind === "gate" && outcome ? outcome : card.querySelector("[data-pc-move-said]");
-        anchor.before(added);
-        if (kind === "gate") drawFields(added);  // its first field and result, numbered and shaped (Codex)
-        changed();
-        // A new gate opens its Gate card, so its name can be typed at once.
-        var own = added.querySelector('details[data-gsec="gate"]');
-        if (own) own.open = true;
-        added.querySelector('[data-pc="item-name"]').focus();
+        addItem(card, p.dataset.pcAct).querySelector('[data-pc="item-name"]').focus();
       } else if (p.dataset.pcAct === "rule") {
         var item = p.closest(".pc-item"), ed = item.querySelector("[data-rule-ed]"), open = ed.hidden;
         ed.hidden = !open;

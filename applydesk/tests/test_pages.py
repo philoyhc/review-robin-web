@@ -631,9 +631,9 @@ def test_process_is_a_stack_of_stage_cards(client: TestClient) -> None:
     # The buttons ruling 15 refuses say why; the rest work in the
     # browser. Cards load collapsed, as Form's.
     assert not re.findall(r"<article [^>]*data-open", text)
-    assert (
-        '<button type="button" class="btn btn-secondary" data-fc-act="new">+Stage</button>' in text
-    )
+    # +Stage below each card, by kind (segment AD2Z).
+    assert '<summary class="btn btn-secondary">+Stage</summary>' in text
+    assert 'data-fc-act="new"' not in text
     assert re.findall(r'data-pc-act="gate" disabled', text)
 
 

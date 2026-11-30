@@ -96,6 +96,14 @@ Found at 2a:
 - The stage under way no longer carries a *Next: Outcome* item: the outcome is its own stage after it. Rung 5's milestone takes this up.
 - Replicating a stage no longer copies an outcome with its gates, so a replica's rule renaming has nothing to rename. Its tests now check that an outcome reads the copied gates by its scope.
 
+Rungs 3 and 4 (2026-11-30):
+- *+Stage* sits in a bar below each card, inside it, so the cards stay siblings for moving. It replaces the card's own *+Stage*. Its *Create dossiers* is always greyed, since a stage added below another is never first.
+- A stage's item buttons (`pc-adds`) show only while it is empty. A gate stage takes more gates from *+Gate alongside*.
+- A gate alone in its stage has its own window hidden, and cleared while the stage is a draft. The RA model's Interviews stage now ends on 2 Dec, where its gate's own window did, and that gate has no window of its own.
+- One gate open at a time applies to opening by hand and to adding a gate. A page loaded with several open leaves them open.
+- Found: rung 2b's hidden Starts and Ends (an outcome's stage, Create dossiers) still showed, because `.fc-l`'s display beat `[hidden]`. This is fixed by `.pc-row > [hidden]`.
+- Deferred to the author's check: a single-item stage's name is still entered twice, once for the stage and once for its gate or outcome. Gate and outcome names feed Review Robin, rules and emails.
+
 ## PR ladder
 
 1. **This plan and mock-up v1** (prose and an image).

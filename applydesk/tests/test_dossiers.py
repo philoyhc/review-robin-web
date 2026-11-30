@@ -28,7 +28,7 @@ def test_the_columns_follow_the_setup(client: TestClient) -> None:
     groups = re.findall(r"<th class=\"ap-(?:first|r)\"[^>]*><b>([^<]+)</b>", text)
     # Ruling 15 as segment AD2Z recasts it: each outcome a stage of its own.
     assert groups == ["Applications", "Review", "Shortlisting", "Interviews", "Selection"]
-    for dates in ("1–30 Sep 2026", "1 Oct – 6 Nov 2026", "9 Nov – 4 Dec 2026"):
+    for dates in ("1–30 Sep 2026", "1 Oct – 6 Nov 2026", "9 Nov – 2 Dec 2026"):
         assert dates in text
     heads = re.findall(r'data-col="(\w+)" data-kind="(\w+)"', text)
     assert heads == [

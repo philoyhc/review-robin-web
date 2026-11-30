@@ -10,7 +10,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
-from playwright.sync_api import Error, Page, Route, sync_playwright
+from playwright.sync_api import Error, Locator, Page, Route, sync_playwright
 
 from applydesk.tests import _sample_directory
 from applydesk.tests._host import host_with
@@ -69,6 +69,12 @@ def page() -> Iterator[Page]:
         yield tab
         browser.close()
         assert errors == [], f"page errors: {errors}"
+
+
+def _add_stage(card: Locator, kind: str) -> None:
+    """*+Stage* below a card, by kind (segment AD2Z)."""
+    card.locator("[data-pc-plus] > summary").click()
+    card.locator(f'[data-pc-plus-kind="{kind}"]').click()
 
 
 def test_new_exercise_to_its_home_then_details_saved(page: Page) -> None:
@@ -161,20 +167,14 @@ def test_process_saved_into_a_new_exercise_survives_a_reload(page: Page) -> None
         first.locator("[data-fc-toggle]").click()
     first.locator('[data-pc="name"]').fill("Applications")
     first.locator('[data-pc-act="form"]').click()  # ruling 84: the first item before gates
-    first.locator('[data-fc-act="new"]').click()
+    _add_stage(first, "gate")
     second = page.locator("#pc-cards > .fc").nth(1)
-    if second.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
-        second.locator("[data-fc-toggle]").click()
     second.locator('[data-pc="name"]').fill("Review")
-    second.locator('[data-pc-act="gate"]').click()
     second.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').fill("Panel read")
     # The outcome a stage of its own (segment AD2Z).
-    second.locator('[data-fc-act="new"]').click()
+    _add_stage(second, "outcome")
     third = page.locator("#pc-cards > .fc").nth(2)
-    if third.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
-        third.locator("[data-fc-toggle]").click()
     third.locator('[data-pc="name"]').fill("Award")
-    third.locator('[data-pc-act="outcome"]').click()
     outcome = third.locator('.pc-item[data-item="outcome"]')
     outcome.locator('[data-pc="item-name"]').fill("Award")
     for v in ("Awarded", "Not awarded"):
@@ -280,7 +280,8 @@ def test_an_email_saved_into_a_new_exercise_survives_a_reload(page: Page) -> Non
 
 def test_gates_and_outcomes_appear_once_a_first_item_is_added(page: Page) -> None:
     """Ruling 84: a new exercise's stage offers only +Form and +Create
-    dossiers; adding either brings +Gate and +Outcome."""
+    dossiers; adding either brings +Gate and +Outcome, on *+Stage* since
+    segment AD2Z (a stage holds one item, or gates)."""
     page.goto(LOBBY)
     page.get_by_role("button", name="New exercise").click()
     page.locator("[data-nx-name]").fill("First Item Walkthrough")
@@ -290,9 +291,15 @@ def test_gates_and_outcomes_appear_once_a_first_item_is_added(page: Page) -> Non
     adds = page.locator("#pc-cards .pc-adds").first
     assert adds.locator('[data-pc-act="gate"]').is_hidden()
     assert adds.locator('[data-pc-act="outcome"]').is_hidden()
+    card = page.locator("#pc-cards > .fc").first
+    for kind in ("gate", "outcome"):
+        assert card.locator(f'[data-pc-plus-kind="{kind}"]').get_attribute("title") == (
+            "Begin with the Form or Create dossiers"
+        )
     adds.locator('[data-pc-act="candidates"]').click()
-    assert adds.locator('[data-pc-act="gate"]').is_visible()
-    assert adds.locator('[data-pc-act="outcome"]').is_visible()
+    assert adds.is_hidden()  # the stage holds its one item
+    for kind in ("gate", "outcome"):
+        assert card.locator(f'[data-pc-plus-kind="{kind}"]').is_enabled()
 
 
 def test_who_may_apply_follows_create_dossiers(page: Page) -> None:
@@ -307,11 +314,8 @@ def test_who_may_apply_follows_create_dossiers(page: Page) -> None:
     stage = page.locator("#pc-cards > .fc").first
     stage.locator('[data-pc-act="candidates"]').click()
     # The Form a stage of its own after it (segment AD2Z).
-    stage.locator('[data-fc-act="new"]').click()
+    _add_stage(stage, "form")
     second = page.locator("#pc-cards > .fc").nth(1)
-    if second.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
-        second.locator("[data-fc-toggle]").click()
-    second.locator('[data-pc-act="form"]').click()
     who = second.locator('[data-rel="who-may-apply"]')
     assert who.input_value() == "dossiers" and who.is_disabled()
     stage.locator('[data-pc-act="remove-candidates"]').click()
@@ -564,13 +568,11 @@ def test_a_stages_items_reorder_within_the_rules(page: Page) -> None:
     if first.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
         first.locator("[data-fc-toggle]").click()
     first.locator('[data-pc-act="candidates"]').click()
-    first.locator('[data-fc-act="new"]').click()
+    _add_stage(first, "gate")
     stage = page.locator("#pc-cards > .fc").nth(1)
-    if stage.locator("[data-fc-toggle]").get_attribute("aria-expanded") == "false":
-        stage.locator("[data-fc-toggle]").click()
-    for name in ("Screen", "Interview"):
-        stage.locator('[data-pc-act="gate"]').click()
-        stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').last.fill(name)
+    stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').last.fill("Screen")
+    stage.locator("[data-pc-alongside]").click()
+    stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').last.fill("Interview")
     gates = stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]')
     said = stage.locator("[data-pc-move-said]")
     stage.locator('.pc-item[data-item="gate"] [data-pi-grip]').nth(1).press("ArrowUp")
@@ -585,3 +587,28 @@ def test_a_stages_items_reorder_within_the_rules(page: Page) -> None:
     stage = page.locator("#pc-cards > .fc").nth(1)
     names = stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]')
     assert [names.nth(i).input_value() for i in range(2)] == ["Interview", "Screen"]
+
+
+def test_create_dossiers_stays_first(page: Page) -> None:
+    """Segment AD2Z rung 4: Create dossiers is pinned to the top: it does
+    not move, nothing moves above it, and *+Stage* offers it nowhere; the
+    stage after it, undated, takes no start from it."""
+    page.goto(LOBBY)
+    page.get_by_role("button", name="New exercise").click()
+    page.locator("[data-nx-name]").fill("Pinned Walkthrough")
+    page.get_by_role("button", name="Create").click()
+    page.wait_for_url(f"{LOBBY}/*")
+    page.goto(page.url + "/process")
+    first = page.locator("#pc-cards > .fc").first
+    first.locator('[data-pc-act="candidates"]').click()
+    assert first.locator('[data-pc-plus-kind="candidates"]').get_attribute("title") == (
+        "Another stage holds Create dossiers"
+    )
+    assert first.locator('[data-pc="from"]').is_hidden()
+    _add_stage(first, "form")
+    form = page.locator("#pc-cards > .fc").nth(1)
+    assert form.locator('[data-pc="from"]').input_value() == ""
+    form.locator("[data-fc-grip]").press("ArrowUp")
+    first.locator("[data-fc-grip]").press("ArrowDown")
+    kinds = page.locator("#pc-cards > .fc [data-pc-kind]").all_text_contents()
+    assert kinds == ["Create dossiers", "Form"]
