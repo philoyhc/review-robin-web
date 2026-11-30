@@ -412,3 +412,24 @@ def test_create_dossiers_is_on_no_timeline_and_leads_home_s_operator_part(
     # The stages' own rows still line up with the timeline's stages.
     assert re.findall(r'data-tl-stage="(\d)"', home) == ["2", "3", "4", "5", "6"]
     assert home.count("data-tl-status") == 5
+
+
+def test_a_draft_create_dossiers_owes_no_dates(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cold read on AD2Z: Create dossiers is undated, so a draft one
+    first owes no *Dates*; the stage after it is the dated one."""
+    plan = stages.plan_of(EX)
+    people = stages.Stage(1, "People", None, status="Draft", candidates=True)
+    moved = tuple(dataclasses.replace(st, number=st.number + 1) for st in plan.stages)
+    monkeypatch.setattr(
+        stages, "plan_of", lambda _i: dataclasses.replace(plan, stages=(people, *moved))
+    )
+    e = sample_data.exercise(EX)
+    assert e is not None
+    assert ("Dates", "process") not in sample_data.setup_missing(e)
+    undated = dataclasses.replace(moved[0], when=None)
+    monkeypatch.setattr(
+        stages,
+        "plan_of",
+        lambda _i: dataclasses.replace(plan, stages=(people, undated, *moved[1:])),
+    )
+    assert ("Dates", "process") in sample_data.setup_missing(e)

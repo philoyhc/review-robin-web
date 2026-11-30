@@ -13,7 +13,7 @@
 <script type="application/json" id="pc-form-lists">{{ form_lists | tojson }}</script>
 <div class="fb-split" data-process data-ex="{{ exercise.public_id }}" data-unsaved-root data-rr-by-code="{{ rr_by_code }}" data-now="{{ now_value }}" data-pc-problems="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process/problems') }}">
   <div class="fb-main">
-    <p class="muted pc-intro">The exercise's timeline, stage by stage. A stage holds the application form, or gates (which may run together), and may hold an outcome: a result that updates the timeline. Every rule is set here; Dossiers applies them.</p>
+    <p class="muted pc-intro">The exercise's timeline, stage by stage. A stage holds one thing: the application form, Create dossiers, an outcome (a result that updates the timeline), or gates, which may run together. Every rule is set here; Dossiers applies them.</p>
     <div class="fb-cards" id="pc-cards">
       {% for st in plan.stages %}{{ pc.stage(plan, st, rule_text, last=(plan.stages | length == 1), open=(plan.stages | length == 1)) }}{% endfor %}
     </div>
@@ -1236,10 +1236,17 @@
     added.querySelector('[data-pc="name"]').focus();
   }
   // A stage of several gates split in two or more: each gate after the
-  // first takes a stage of its own after it, named as the gate, with the
-  // stage's dates and whether applicants see it.
+  // first takes a stage of its own after it, named as the gate; each
+  // stage, this one too, takes its gate's own window, else the group's
+  // dates (cold read), and whether applicants see it.
   function split(card) {
     var after = card, shown = card.querySelector('[data-pc="shown"]').checked;
+    var group = { from: field(card, "from"), to: field(card, "to") };
+    var first = items(card, "gate")[0];
+    ["from", "to"].forEach(function (f) {
+      var own = first.querySelector('[data-pc="item-' + f + '"]');
+      if (own && own.value) card.querySelector('[data-pc="' + f + '"]').value = own.value;
+    });
     items(card, "gate").slice(1).forEach(function (g) {
       var st = fresh("pc-new-stage");
       after.after(st);
@@ -1248,7 +1255,7 @@
       // Its gate's own window, else the group's (segment AD2Z).
       ["from", "to"].forEach(function (f) {
         var own = g.querySelector('[data-pc="item-' + f + '"]');
-        st.querySelector('[data-pc="' + f + '"]').value = (own && own.value) || field(card, f);
+        st.querySelector('[data-pc="' + f + '"]').value = (own && own.value) || group[f];
       });
       st.querySelector('[data-pc="shown"]').checked = shown;
       st.removeAttribute("data-open");
@@ -1376,7 +1383,7 @@
     if (!grip || grip.disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
     e.preventDefault();
     drag = grip.closest(".pc");
-    if (items(drag, "candidates").length) { drag = null; return; }  // pinned first (segment AD2Z)
+    if (items(drag, "candidates").length && cards()[0] === drag) { drag = null; return; }  // pinned first (segment AD2Z)
     drag.classList.add("fc-dragging");
   });
   document.addEventListener("pointermove", function (e) {
@@ -1414,7 +1421,7 @@
     if (e.key === "ArrowUp" && above && above.dataset.status !== "Draft") return;  // published stages keep their place
     // Create dossiers is pinned first (segment AD2Z): it stays, and nothing
     // goes above it.
-    if (items(card, "candidates").length || (e.key === "ArrowUp" && above && items(above, "candidates").length)) return;
+    if ((items(card, "candidates").length && !above) || (e.key === "ArrowUp" && above && items(above, "candidates").length)) return;
     if (e.key === "ArrowUp" && card.previousElementSibling) card.previousElementSibling.before(card);
     else if (e.key === "ArrowDown" && card.nextElementSibling) card.nextElementSibling.after(card);
     grip.focus();

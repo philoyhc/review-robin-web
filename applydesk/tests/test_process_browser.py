@@ -313,14 +313,17 @@ def test_gates_run_together_one_open_and_split_apart(page: Page) -> None:
     assert [gates.nth(i).get_attribute("data-open") for i in range(2)] == ["", None]
     # Each gate's own window shows among several.
     assert gates.nth(0).locator("[data-pc-dates]").is_visible()
+    gates.nth(0).locator('[data-pc="item-from"]').fill("2026-11-12T09:00")
+    gates.nth(0).locator('[data-pc="item-to"]').fill("2026-11-18T17:00")
     assert split.is_visible()
     split.click()
     assert _names(page)[3:5] == ["Interview", "References"]
+    # Each stage takes its gate's own window, else the group's (cold read).
+    assert interview.locator('[data-pc="from"]').input_value() == "2026-11-12T09:00"
+    assert interview.locator('[data-pc="to"]').input_value() == "2026-11-18T17:00"
     after = _cards(page).nth(4)
     assert after.locator("[data-pc-kind]").text_content() == "Gate"
-    assert after.locator('[data-pc="from"]').input_value() == (
-        interview.locator('[data-pc="from"]').input_value()
-    )
+    assert after.locator('[data-pc="from"]').input_value() == "2026-11-11T00:00"
     assert "pc-group" not in (interview.get_attribute("class") or "")
     assert split.is_hidden()
     assert _counts(page) == "7 stages · 4 gates · 3 outcomes"

@@ -181,24 +181,6 @@ def test_after_the_last_it_says_when_it_closed(monkeypatch: pytest.MonkeyPatch) 
     assert me_lobby.current_stage(after) == ("Peer review", "Closed 10 Feb 2027")
 
 
-def test_the_form_s_stage_reads_the_form_s_own_window(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The form's open and close, inside its stage's dates."""
-    form = stages.StageDates(datetime(2026, 12, 3, 9, 0), datetime(2027, 1, 10, 17, 0))
-    ahead = _timeline(monkeypatch, date(2026, 11, 1), APPS, REVIEW, form=1, window=form)
-    assert me_lobby.current_stage(ahead) == ("Applications", "Opens 3 Dec 2026")
-    now = dataclasses.replace(APPS, state="Now")
-    under_way = _timeline(monkeypatch, date(2026, 12, 5), now, REVIEW, form=1, window=form)
-    assert me_lobby.current_stage(under_way) == ("Applications", "Closes 10 Jan 2027")
-    # The cold read: inside the stage but before the form opens, it opens;
-    # after the form closes, the next stage opens (no past *Closes*).
-    early = _timeline(monkeypatch, date(2026, 12, 2), now, REVIEW, form=1, window=form)
-    assert me_lobby.current_stage(early) == ("Applications", "Opens 3 Dec 2026")
-    late = _timeline(monkeypatch, date(2027, 1, 12), now, REVIEW, form=1, window=form)
-    assert me_lobby.current_stage(late) == ("Peer review", "Opens 20 Jan 2027")
-    alone = _timeline(monkeypatch, date(2027, 1, 12), now, form=1, window=form)
-    assert me_lobby.current_stage(alone) == ("Applications", "Closed 10 Jan 2027")
-
-
 def test_the_form_stage_is_known_by_number_not_name(monkeypatch: pytest.MonkeyPatch) -> None:
     """The cold read: two stages of one name, only one holding the form."""
     form = stages.StageDates(datetime(2026, 12, 3, 9, 0), datetime(2027, 1, 10, 17, 0))

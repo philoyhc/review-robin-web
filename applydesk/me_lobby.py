@@ -8,8 +8,8 @@ answer. The template draws them and decides nothing.
 - **Current stage**: the stage under way, with *Closes <day>*; before the
   first or between two, the next, with *Opens <day>* (author, 2026-11-29);
   after the last, the last, with *Closed <day>*; a Closed exercise, *Closed*.
-  The form's stage reads the form's own open and close. An Outcome, a
-  milestone, reads *On <day>* wherever it falls (segment AD2Z).
+  The Form's window is its stage's (segment AD2Z). An Outcome, a
+  milestone, reads *On <day>* wherever it falls.
 - **Pills**: each application, titled as the published form and numbered
   when there are several, its state after the label; then *Start* for the
   next one while the form takes it, the person holds no draft, and their
@@ -95,25 +95,17 @@ def current_stage(e: sample_data.Exercise, today: date | None = None) -> tuple[s
     """The row's *Current stage* and the line under it (author, 2026-11-29):
     the stage under way with *Closes <day>*; else, before the first or in a
     gap between two, the next with *Opens <day>*; after the last, the last
-    with *Closed <day>*. The form's stage reads the form's own open and
-    close. A Closed exercise reads *Closed*; an Outcome, *On <day>*."""
+    with *Closed <day>*. A Closed exercise reads *Closed*; an Outcome,
+    *On <day>*."""
     if e.state == "Closed":
         return "Closed", ""
     t = timeline.of(e, today, applicant=True)
     form = next((st.number for st in stages.plan_of(e.public_id).stages if st.form), None)
-    window = stages.form_window(e.public_id) if form is not None else None
-
-    def span(s: timeline.StageView) -> tuple[date | None, date | None]:
-        """A stage's days; the form's stage, the form's own open and
-        close (the cold read: a form may open after its stage starts)."""
-        if s.number == form and window is not None:
-            return window.start.date(), window.end.date()
-        return s.start, s.end
 
     def line(word: str, day: date | None, s: timeline.StageView) -> str:
         return f"{'On' if s.milestone else word} {_day(day)}" if day else ""
 
-    dated = [(s, *span(s)) for s in t.stages if s.start and s.end]
+    dated = [(s, s.start, s.end) for s in t.stages if s.start and s.end]
     if not dated:
         # No stage dated yet: the form's stage, if any, else not started.
         held = next((s for s in t.stages if s.number == form), None)
