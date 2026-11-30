@@ -287,7 +287,7 @@ def test_a_csv_proposes_then_applies(page: Page) -> None:
     page.goto(PAGE)
     _unlock(page)
     body = (
-        "Application ID,Gate 3: Staff interview,Selection,Mystery\n"
+        "Application ID,Gate 3: Interviews,Selection,Mystery\n"
         "kenji-not-an-id,Entered,,\n"
         "nzhhny6gaa,Entered,,x\n"
         "f2ps7nyh4k,Entered,,\n"
@@ -303,8 +303,8 @@ def test_a_csv_proposes_then_applies(page: Page) -> None:
     text = prop.inner_text()
     assert "Column not on this page, ignored: Mystery." in text
     assert "Not in this exercise, ignored: kenji-not-an-id." in text
-    assert 'm3qx8vkt2n: "Maybe" is not a value of Staff interview.' in text
-    assert "f2ps7nyh4k: Staff interview cannot be set (a draft, or never admitted)." in text
+    assert 'm3qx8vkt2n: "Maybe" is not a value of Interviews.' in text
+    assert "f2ps7nyh4k: Interviews cannot be set (a draft, or never admitted)." in text
     assert prop.locator("[data-ap-prop-rows] tr").count() == 2
     prop.locator("[data-ap-prop-apply]").click()
     assert (
@@ -326,7 +326,7 @@ def test_the_table_downloads_as_the_csv_an_upload_reads(page: Page) -> None:
     assert "—" not in text
     assert lines[0] == (
         "Application ID,Applicant,Email,Status,Peer review,Office checks,Shortlisting,"
-        "Staff interview,Selection"
+        "Interviews,Selection"
     )
     assert len(lines) == 105
     # Uploaded back, it changes nothing and leaves nothing out.
@@ -360,13 +360,13 @@ def test_the_csv_is_the_rows_in_view_named_for_the_exercise(page: Page) -> None:
     assert ",'=HYPERLINK(1)," in text
     # Uploaded back, the guarded value and a guarded header read as written.
     _unlock(page)
-    head = "Application ID,'-Staff interview"
+    head = "Application ID,'-Interviews"
     page.locator("[data-ap-csv]").set_input_files(
         files=[{"name": "x.csv", "mimeType": "text/csv", "buffer": (head + "\n").encode()}]
     )
     page.locator("[data-ap-proposal]").wait_for(state="visible")
     skipped = page.locator("[data-ap-prop-skip]").inner_text()
-    assert "Column not on this page, ignored: -Staff interview." in skipped
+    assert "Column not on this page, ignored: -Interviews." in skipped
 
 
 def test_apply_keeps_a_cell_changed_by_hand_since(page: Page) -> None:
@@ -378,7 +378,7 @@ def test_apply_keeps_a_cell_changed_by_hand_since(page: Page) -> None:
             {
                 "name": "x.csv",
                 "mimeType": "text/csv",
-                "buffer": f"Application ID,Staff interview\n{upper},Entered\n".encode(),
+                "buffer": f"Application ID,Interviews\n{upper},Entered\n".encode(),
             }
         ]
     )
@@ -400,7 +400,7 @@ def test_a_csv_giving_one_cell_two_values_leaves_it(page: Page) -> None:
     page.goto(PAGE)
     _unlock(page)
     body = (
-        "Application ID,Staff interview\n"
+        "Application ID,Interviews\n"
         "nzhhny6gaa,Entered\n"
         "nzhhny6gaa,-\n"
         "m3qx8vkt2n,Entered\n"
@@ -411,7 +411,7 @@ def test_a_csv_giving_one_cell_two_values_leaves_it(page: Page) -> None:
     )
     page.locator("[data-ap-proposal]").wait_for(state="visible")  # read async
     prop = page.locator("[data-ap-proposal]")
-    assert "nzhhny6gaa: Staff interview given more than one value (Entered, —), left as is." in (
+    assert "nzhhny6gaa: Interviews given more than one value (Entered, —), left as is." in (
         prop.inner_text()
     )
     rows = prop.locator("[data-ap-prop-rows] tr")
@@ -430,7 +430,7 @@ def test_a_csv_id_like_an_object_key_is_just_unknown(page: Page) -> None:
     # Codex: "__proto__" matched an inherited property and the upload threw.
     page.goto(PAGE)
     _unlock(page)
-    body = "Application ID,Staff interview\n__proto__,Entered\nconstructor,Entered\n"
+    body = "Application ID,Interviews\n__proto__,Entered\nconstructor,Entered\n"
     page.locator("[data-ap-csv]").set_input_files(
         files=[{"name": "odd.csv", "mimeType": "text/csv", "buffer": body.encode()}]
     )
@@ -749,11 +749,9 @@ def test_a_later_column_reads_what_an_earlier_one_proposes(page: Page) -> None:
         r for r in rows if r.endswith("\tShortlisting\tInterview\tNot shortlisted")
     )
     assert [
-        r
-        for r in rows
-        if r.startswith(who) and r.endswith("\tStaff interview\tEntered\tNot entered")
+        r for r in rows if r.startswith(who) and r.endswith("\tInterviews\tEntered\tNot entered")
     ]
-    assert "Staff interview: 1 dossier cannot be judged yet" in prop.inner_text()
+    assert "Interviews: 1 dossier cannot be judged yet" in prop.inner_text()
 
 
 def test_selection_reaches_one_sent_on_by_shortlisting_alone(page: Page) -> None:
@@ -869,7 +867,7 @@ def test_the_page_shows_each_outcome_s_combined_result_and_weights(page: Page) -
     _unlock(page)
     head = page.locator('th[data-col="o2"]').inner_text()
     # Each weight names a gate's result (ruling 21).
-    assert "Interview score at Staff interview 100%" in head
+    assert "Interview score at Interviews 100%" in head
     combs = page.locator('[data-cell="o2"] [data-ap-comb]')
     assert combs.count() > 0 and not "".join(combs.all_inner_texts())  # none interviewed yet
     # A result in, and the table redrawn by a change, shows it combined.

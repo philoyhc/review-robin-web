@@ -71,9 +71,9 @@ def test_the_form_s_box_shows_only_without_create_dossiers(page: Page) -> None:
     _open_all(_cards(page).nth(0))
     _open_all(_cards(page).nth(1))
     form = page.locator('#pc-cards .pc-item[data-item="form"]')
-    item = page.locator('#pc-cards .pc-item[data-item="candidates"]')
     assert form.locator("[data-per-person-row]").is_hidden()
-    item.locator('[data-pc-act="remove-candidates"]').click()
+    page.once("dialog", lambda d: d.accept())
+    _cards(page).nth(0).locator('[data-pc="kind"]').select_option("")
     assert form.locator("[data-per-person-row]").is_visible()
 
 

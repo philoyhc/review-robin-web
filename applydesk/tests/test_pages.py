@@ -624,17 +624,18 @@ def test_process_is_a_stack_of_stage_cards(client: TestClient) -> None:
     assert len(re.findall(r'data-rel="evaluators-email" checked', text)) == 1
     assert "5 stages · 3 gates · 2 outcomes" in full
     assert "announcement" not in text.lower()  # the exercise's own setup (author)
-    # Ruling 15's shape, as the inert buttons say it.
-    assert 'disabled title="A stage holding the form holds no gate">+Gate' in text
-    assert 'disabled title="A stage holding gates holds no form">+Form' in text
-    assert 'disabled title="A stage holds one outcome at most">+Outcome' in text
-    # The buttons ruling 15 refuses say why; the rest work in the
-    # browser. Cards load collapsed, as Form's.
+    # Segment AD2Z rung 7a: each stage's Kind, the kinds the rules refuse
+    # greyed with the reason; a gate or outcome waits for the Form.
+    kinds = re.findall(r'<option value="(\w+)" data-label="[^"]+" selected', text)
+    assert kinds == ["form", "gate", "outcome", "gate", "outcome"]
+    refused = '<option value="form" data-label="Form" disabled>Form (another stage holds the form)'
+    assert refused in text
+    assert "(the Form creates the dossiers)</option>" in text
+    assert 'data-pc-act="gate"' not in text and "+Form</button>" not in text
+    # Cards load collapsed, as Form's.
     assert not re.findall(r"<article [^>]*data-open", text)
-    # +Stage below each card, by kind (segment AD2Z).
-    assert '<summary class="btn btn-secondary">+Stage</summary>' in text
-    assert 'data-fc-act="new"' not in text
-    assert re.findall(r'data-pc-act="gate" disabled', text)
+    # +Stage below each card, a blank stage (mock-up v3).
+    assert ">+Stage</button>" in text and 'data-fc-act="new"' not in text
 
 
 def test_a_blank_exercise_s_process_is_one_stage_holding_the_form(client: TestClient) -> None:
@@ -840,7 +841,7 @@ def test_extract_s_files_follow_the_exercise(client: TestClient) -> None:
     assert [(g.name, g.pairs, g.sent) for g in x.gates] == [
         ("g1_peer_review.csv", 2980, True),
         ("g2_office_checks.csv", 500, True),
-        ("g3_staff_interview.csv", 80, False),
+        ("g3_interviews.csv", 80, False),
     ]
     assert x.outcome_columns[:5] == (
         "dossier_id",
@@ -850,7 +851,7 @@ def test_extract_s_files_follow_the_exercise(client: TestClient) -> None:
         "Peer review: Comments",
     )
     assert "Shortlisting released" in x.outcome_columns
-    assert extract.slug("Staff interview / Panel 2") == "staff_interview_panel_2"
+    assert extract.slug("Interviews / Panel 2") == "interviews_panel_2"
     draft = sample_data.exercise(DRAFT)
     assert draft is not None
     assert not any(g.sent for g in extract.of(draft).gates)  # a draft sent nothing
@@ -1225,7 +1226,7 @@ def test_the_timeline_steps_follow_the_stages() -> None:
         "Peer review",
         "Office checks",
         "Shortlisting",
-        "Staff interview",
+        "Interviews",
         "Selection",
         "Close and archive",
     ]
@@ -1233,7 +1234,7 @@ def test_the_timeline_steps_follow_the_stages() -> None:
     # approved, so derived Not ready (ruling 29; AD-33).
     now = workflow.next_step(all_steps)
     assert now is not None and (now.title, now.state, now.line, now.action) == (
-        "Staff interview",
+        "Interviews",
         "Not ready",
         "40 dossiers to approve",
         "Send…",
@@ -1433,7 +1434,7 @@ def test_panels_is_one_table_a_column_per_panel(client: TestClient) -> None:
     ticks = re.findall(r'data-pn-panel="([\w-]+)"( checked)?', row)
     assert [k for k, on in ticks if on] == ["current-ras"]
     # Used by, worked out from the gates.
-    assert "Gate 1 · Peer review" in text and "Gate 3 · Staff interview" in text
+    assert "Gate 1 · Peer review" in text and "Gate 3 · Interviews" in text
     assert "data-pn-people>48<" in text and "data-pn-inuse>· 3 in use<" in text
 
 
@@ -1537,7 +1538,7 @@ def test_what_uses_each_panel_and_what_was_sent_with_it() -> None:
     assert stages.panel_uses(EX) == {
         "current-ras": ("Gate 1 · Peer review",),
         "office": ("Gate 2 · Office checks",),
-        "residential-staff": ("Gate 3 · Staff interview",),
+        "residential-staff": ("Gate 3 · Interviews",),
     }
     assert workflow.panels_sent(EX) == {  # the staff interview not yet sent
         "current-ras": ("Gate 1",),
@@ -1742,7 +1743,7 @@ def test_a_combined_result_reads_named_results_and_skips_a_0_weight() -> None:
 def test_applications_carries_a_gate_s_other_results(client: TestClient) -> None:
     text = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
     assert re.search(r'data-result="[\d.]+" data-r2="\d+"', text)
-    assert "Interview score at Staff interview 100%" in text
+    assert "Interview score at Interviews 100%" in text
 
 
 def test_a_0_weight_on_an_unknown_result_leaves_the_combined_result_known() -> None:
@@ -1885,7 +1886,7 @@ def test_process_names_what_keeps_each_stage_from_publishing(client: TestClient)
     published one its status, Revert, and the lock's reason."""
     draft = client.get("/applydesk/operator/exercises/c4xh2ndv6s/process").text
     assert "Before it can be published:" in draft
-    assert "<li>Gate 1 · Placement interview has no evaluators.</li>" in draft
+    assert "<li>Gate 1 · Selection has no evaluators.</li>" in draft
     assert "<li data-pc-prev>Stage 1 is not published yet.</li>" in draft
     model = client.get("/applydesk/operator/exercises/wa9juxbc2t/process").text
     assert "data-pc-status>Published</span>" in model

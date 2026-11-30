@@ -550,7 +550,7 @@ _O1 = Outcome(
 _G3 = Gate(
     "g3",
     3,
-    "Staff interview",
+    "Interviews",
     "RRW",
     (
         GateResult("r1", "Interview score", _LIKERT, "mean", at_least=2, source="score"),
@@ -615,7 +615,7 @@ _STAGES: dict[str, tuple[Stage, ...]] = {
                 Gate(
                     "g1",
                     1,
-                    "Placement interview",
+                    "Selection",
                     "RRW",
                     (GateResult("r1", "Score", Field("decimal", "0", "10", "0.5"), "mean"),),
                 ),

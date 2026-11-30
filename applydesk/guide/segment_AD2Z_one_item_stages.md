@@ -117,6 +117,27 @@ The `diff-reviewer` read of `549f753..3265d5f` (rungs 2a–5), 2026-11-30. It ra
 - Not a defect: Replicate on a Form or Create dossiers stage, since the copy leaves that item behind.
 - The rung 2 sentence "the save payload takes a stage's kind" overclaims. The server derives the kind from the stage's items.
 
+Rung 7a (2026-11-30):
+- A stage's single item stays in the page, so the rules, emails and save code read it as before. It is drawn flat, with its head, its name and its Remove hidden.
+- A single gate or outcome takes its stage's name when the operator types the stage name, when the item is added, and when it is left alone. Loading the page renames nothing, and the server keeps whatever name it is sent (cold read).
+- The samples' and the fellowship fixture's single items were renamed to match their stages, for example the RA model's g3 *Interviews* and the draft's gate *Selection*.
+- *+Stage* adds a blank stage. Changing a filled stage's kind asks first, and warns when a gate is set up in Review Robin.
+- An outcome's date stays on its item (*Due*), not on the stage row as mock-up v3 shows. Left for the author's check.
+
+The `diff-reviewer` read of rungs 7a and 7b (`608ccdb..2102c2a`), 2026-11-30, found ten things:
+- Fixed:
+  - a gate whose Review Robin session has opened could be renamed or discarded through its stage. Its stage's Kind is now fixed, and its name is never synced;
+  - names were rewritten silently on load and on save. They now follow only typing;
+  - clearing a stage name left a stale item name;
+  - dead Remove buttons;
+  - a tab click lost keyboard focus (7b).
+- For the author's browser check:
+  - pointer dragging of a group's gates, which is keyboard-only now that hidden gates have no box;
+  - whether the Kind dropdown fires on arrow keys in some browsers;
+  - Split naming the first gate after its stage;
+  - the tabs' partial ARIA;
+  - *Choose…* not being guarded on the only Form stage.
+
 ## PR ladder
 
 1. **This plan and mock-up v1** (prose and an image).

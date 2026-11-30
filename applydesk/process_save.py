@@ -488,6 +488,7 @@ def _build(
             if _flag(o.get("evaluators_email"), f"Outcome {outcomes_n}"):
                 sends.add((outcome.key, workflow.EVALUATORS))
             columns.append(outcome)
+        name = _text(st.get("name", ""), f"Stage {n}'s name", 200)
         for c in columns:
             if c.key in seen:
                 raise Refused("Two gates or outcomes share a key.")
@@ -495,7 +496,7 @@ def _build(
         built.append(
             Stage(
                 n,
-                _text(st.get("name", ""), f"Stage {n}'s name", 200),
+                name,
                 _span(st.get("from"), st.get("to"), f"Stage {n}"),
                 tuple(columns),
                 form is not None,

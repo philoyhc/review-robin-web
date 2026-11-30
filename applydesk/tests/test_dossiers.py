@@ -38,7 +38,7 @@ def test_the_columns_follow_the_setup(client: TestClient) -> None:
         ("g3", "gate"),
         ("o2", "outcome"),
     ]
-    for label in ("Peer review", "Office checks", "Shortlisting", "Staff interview", "Selection"):
+    for label in ("Peer review", "Office checks", "Shortlisting", "Interviews", "Selection"):
         assert label in text
 
 
@@ -295,7 +295,7 @@ def test_a_rule_branches_and_reads_a_form_answer_and_the_best_n() -> None:
     )
     assert stages.rule_text(plan, by_key["o2"]) == (
         "Shortlisting is Re-appointment → Selected; else if Shortlisting is Interview and"
-        " the best 20 by Interview score at Staff interview → Selected, else Not selected"
+        " the best 20 by Interview score at Interviews → Selected, else Not selected"
     )
     o2 = by_key["o2"]
     assert o2.rule is not None and [then for _, then in o2.rule.branches] == ["Selected"] * 2

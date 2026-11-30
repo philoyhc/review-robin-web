@@ -108,8 +108,10 @@ def test_candidates_taken_off_and_added_back_shows_the_list_as_it_stands(page: P
     _pick(item, "zoe.cand", "zoe.candidate@example.edu")
     item.locator("[data-cand-add-all]").click()
     item.locator("[data-cand-sum]").filter(has_text="1 dossier for 1 person").wait_for()
-    first.locator('[data-pc-act="remove-candidates"]').click()
-    first.locator('[data-pc-act="candidates"]').click()
+    # Its Kind taken away and back (segment AD2Z rung 7a): the list stays.
+    first.page.once("dialog", lambda d: d.accept())
+    first.locator('[data-pc="kind"]').select_option("")
+    first.locator('[data-pc="kind"]').select_option("candidates")
     moved = first.locator('.pc-item[data-item="candidates"]')
     assert moved.locator("[data-cand-sum]").inner_text() == "1 dossier for 1 person"
     assert moved.locator("[data-cand-count]").text_content() == "1 dossier"
@@ -209,8 +211,10 @@ def test_an_answer_after_a_move_redraws_the_item_on_the_page(page: Page) -> None
     page.route("**/candidates", hold)
     item.locator("[data-cand-add-all]").click()
     page.wait_for_timeout(200)
-    first.locator('[data-pc-act="remove-candidates"]').click()
-    first.locator('[data-pc-act="candidates"]').click()
+    # Its Kind taken away and back (segment AD2Z rung 7a): the list stays.
+    first.page.once("dialog", lambda d: d.accept())
+    first.locator('[data-pc="kind"]').select_option("")
+    first.locator('[data-pc="kind"]').select_option("candidates")
     held.pop().fallback()
     moved = first.locator('.pc-item[data-item="candidates"]')
     moved.locator("[data-cand-sum]").filter(has_text="1 dossier for 1 person").wait_for()

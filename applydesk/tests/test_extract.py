@@ -113,7 +113,7 @@ def test_the_zips_carry_a_manifest_and_what_the_chips_say(client: TestClient) ->
         "outcomes.csv",
     ]
     manifest = _rows(z.read("manifest.csv"))
-    assert ["g3_staff_interview.csv", "", "Not sent"] in manifest
+    assert ["g3_interviews.csv", "", "Not sent"] in manifest
     assert ["g1_peer_review.csv", "2980", ""] in manifest
     # Applicants as Dossier IDs: no file names them but the applications'.
     z = zipfile.ZipFile(
