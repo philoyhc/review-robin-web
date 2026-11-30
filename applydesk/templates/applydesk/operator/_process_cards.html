@@ -437,7 +437,7 @@
   {{ head("Outcome " ~ o.number, o.label or "Untitled outcome", chips, open) }}
   <div class="pi-body">
   <div class="pc-row pc-dates" data-pc-dates>
-    <label class="fc-l">Due<input class="fc-in" type="datetime-local" data-pc="due" value="{{ local_value(o.due_at) }}"></label>
+    <label class="fc-l pc-due">Due<input class="fc-in" type="datetime-local" data-pc="due" value="{{ local_value(o.due_at) }}"></label>
     <span class="pc-line muted pc-hint">Blank: the stage's end.</span>
   </div>
   {{ lock_open(item_lock(o)) }}
@@ -564,9 +564,11 @@
       <label class="fc-l pc-wide">Stage name<input class="fc-in" data-pc="name" maxlength="200" value="{{ st.name }}" placeholder="Stage {{ st.number }}"></label>
       {# Segment AD2Z: an outcome's stage takes its one date from the
          outcome's Due; Create dossiers' is undated and never shown. #}
+      {# An outcome's one date sits on its stage's row, *On* (author,
+         2026-11-30): the stage's end field, its Due following it. #}
       {% set dateless = outs or st.candidates %}
       <label class="fc-l"{% if dateless %} hidden{% endif %}>Starts<input class="fc-in" type="datetime-local" data-pc="from" value="{{ local_value(st.when.start if st.when and not dateless else none) }}"></label>
-      <label class="fc-l"{% if dateless %} hidden{% endif %}>Ends<input class="fc-in" type="datetime-local" data-pc="to" value="{{ local_value(st.when.end if st.when and not dateless else none) }}"></label>
+      <label class="fc-l"{% if st.candidates %} hidden{% endif %}>{{ "On" if outs else "Ends" }}<input class="fc-in" type="datetime-local" data-pc="to" value="{{ local_value((outs[0].due_at if outs else (st.when.end if st.when else none)) if not st.candidates else none) }}"></label>
       <label class="pc-check"{% if st.candidates %} hidden{% endif %}><input type="checkbox" data-pc="shown"{% if st.shown %} checked{% endif %}> Shown to applicants</label>
     </div>
     {# An item alone in its stage opens; with others, each shows its head. #}

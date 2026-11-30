@@ -328,7 +328,12 @@ def test_a_new_stage_opens_where_the_one_before_ends(page: Page) -> None:
     out = _add_stage(new, "outcome")
     assert out.locator("[data-pc-kind]").text_content() == "Outcome"
     assert out.locator('[data-pc="from"]').is_hidden()
-    out.locator('[data-pc="due"]').fill("2026-11-20T17:00")
+    # Its one date on the stage's row, *On* (author, 2026-11-30); its Due
+    # follows it.
+    on = out.locator('[data-pc="to"]')
+    assert on.evaluate("e => e.closest('label').firstChild.nodeValue") == "On"
+    on.fill("2026-11-20T17:00")
+    assert out.locator('[data-pc="due"]').input_value() == "2026-11-20T17:00"
     after = _add_stage(out, "gate")
     assert after.locator('[data-pc="from"]').input_value() == "2026-11-20T17:00"
     assert _counts(page) == "9 stages · 5 gates · 4 outcomes"
@@ -2057,7 +2062,7 @@ def test_an_outcome_s_due_is_its_stage_s_date_as_it_stands(page: Page) -> None:
     _open_all(selection)
     publish = selection.locator('[data-pc-st="publish"]')
     assert publish.is_enabled()
-    due = selection.locator('[data-pc="due"]')
+    due = selection.locator('[data-pc="to"]')  # its *On*, on the stage's row (rung 7b)
     due.fill("")
     assert publish.is_disabled()
     assert "Selection has no date." in selection.locator("[data-pc-problems]").inner_text()
