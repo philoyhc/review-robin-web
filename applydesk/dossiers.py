@@ -2,9 +2,11 @@
 kept in the `dossier` table: each its own public ID and its source, an
 application or a Create dossiers entry.
 
-Until AD4 mints a form's dossiers at submit or at its close, the only
-application dossiers are the samples', which the localhost seed records
-with the IDs they carry (ruling 74). *Create dossiers* (`candidates` in
+A Form that is the first item mints an application's dossier at submit
+(segment AD4D, series ruling 2026-11-28: `for_application`); a submission
+returned to draft and submitted again keeps it. The samples' application
+dossiers are recorded by the localhost seed with the IDs they carry
+(ruling 74). *Create dossiers* (`candidates` in
 code) mints a dossier per entry where it is the first item, once the
 exercise is published and on each later add (rulings 81, 83,
 `sync_candidates`)."""
@@ -72,15 +74,53 @@ def feeds_gates(session: Session, exercise: Exercise) -> bool:
     stage or a later one, and writes to the dossiers it made; a Form first
     creates them itself, so the item is not offered after one. A timeline
     never saved has a blank first stage, so nothing is created yet."""
+    return _first_kind(session, exercise) == "candidates"
+
+
+def _first_kind(session: Session, exercise: Exercise) -> str:
+    """The stored timeline's first live stage's kind, "" before Process is
+    first saved."""
     if exercise.process_revision < 1:
-        return False
+        return ""
     first = session.scalars(
         select(StageRow)
         .where(StageRow.exercise_id == exercise.id, StageRow.retired_at.is_(None))
         .order_by(StageRow.position, StageRow.id)
         .limit(1)
     ).first()
-    return first is not None and first.kind == "candidates"
+    return first.kind if first is not None else ""
+
+
+def form_first(session: Session, exercise: Exercise) -> bool:
+    """Whether the exercise's Form is its first item, so a submission
+    creates its dossier (ruling 83; segment AD4D). A Form after Create
+    dossiers writes to the dossier made for the person instead (AD4F)."""
+    return _first_kind(session, exercise) == "form"
+
+
+def for_application(
+    session: Session, exercise: Exercise, application: Application, actor: Person | None
+) -> Dossier | None:
+    """The submitted ``application``'s dossier, minted now where the Form
+    is the first item (segment AD4D), else None. One already held (an
+    application returned to draft and submitted again) is kept, so its ID
+    and any pairs stand. Audited when minted. Flushes."""
+    held = session.scalar(select(Dossier).where(Dossier.application_id == application.id))
+    if held is not None or not form_first(session, exercise):
+        return held
+    dossier = Dossier(
+        public_id=_fresh_id(session), exercise_id=exercise.id, application_id=application.id
+    )
+    session.add(dossier)
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="dossier.created",
+        actor=actor,
+        exercise=exercise,
+        refs={"application_id": application.id, "dossier_id": dossier.id},
+    )
+    return dossier
 
 
 def published(session: Session, exercise: Exercise) -> bool:

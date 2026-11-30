@@ -60,6 +60,11 @@ Taken 2026-11-30 at `3b813d9`.
 | Test files calling `submissions` | 4 | `grep -rln "submissions\." applydesk/tests --include=*.py` |
 | Spec lines naming withdrawal | 16 (`applications.md`) | `grep -c -i "withdraw" applydesk/spec/applications.md` |
 
+## Status
+
+Open. Plan merged (#4327); the cumulative read's base is `f3d62cf`.
+- Rung 2 (2026-11-30): `dossiers.for_application` mints the dossier at submit where the Form is the first stage (`dossiers.form_first`), audited as `dossier.created`; one already held is kept for rung 5.
+
 ## PR ladder
 
 1. **Plan** (this file), its README row and the series' AD4D row. Prose only.
