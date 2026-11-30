@@ -1381,7 +1381,8 @@
     }
     // Create dossiers ahead of a Form for invitees turns the Form to invite
     // from its dossiers (ruling 84 as amended, 2026-11-30): say so first.
-    var who = to === "candidates" && document.querySelector('.pc-item[data-item="form"] [data-rel="who-may-apply"]');
+    // The Form's own stage changed takes the Form away instead (cold read).
+    var who = to === "candidates" && !items(card, "form").length && document.querySelector('.pc-item[data-item="form"] [data-rel="who-may-apply"]');
     if (who && who.value === "invitation" && !window.confirm(
       "With Create dossiers first, the Form's Who may apply becomes Dossiers: its invite list stops applying.")) {
       sel.value = sel.dataset.was || "";
