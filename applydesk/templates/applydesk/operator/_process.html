@@ -451,6 +451,10 @@
       c.disabled = !!why;
       if (why) c.title = why; else c.removeAttribute("title");
     });
+    // A gate whose session has opened stays (ruling 29): its stage's Kind,
+    // which would take it away, is fixed with it (cold read).
+    var opened = card.querySelector("[data-pc-lock][data-opened]"), kindSel = card.querySelector('[data-pc="kind"]');
+    if (!why && opened) { kindSel.disabled = true; kindSel.title = opened.dataset.opened; }
     if (why) {
       card.querySelectorAll('[data-fc-act="delete"], [data-pc-alongside], [data-pc-split]').forEach(function (b) { b.disabled = true; b.title = why; });
     }
@@ -608,8 +612,11 @@
   // tab shows. A stage of one item has none.
   function drawTabs(card) {
     var old = card.querySelector("[data-pc-tabs]"), gates = items(card, "gate");
+    // The tab holding focus keeps it, drawn again (cold read).
+    var focused = old && old.contains(document.activeElement) ? document.activeElement.getAttribute("data-pc-tab") : null;
     if (old) old.remove();
     if (gates.length < 2) return;
+    var refocus = null;
     if (!gates.some(function (g) { return g.hasAttribute("data-open"); })) itemOpen(gates[0], true);
     var bar = el("div", "pc-tabs");
     bar.setAttribute("data-pc-tabs", "");
@@ -624,6 +631,7 @@
       t.appendChild(el("small", "", g.querySelector("[data-pc-kicker]").textContent));
       t.addEventListener("click", function () { openOne(g); });
       bar.appendChild(t);
+      if (focused !== null && focused === (g.dataset.key || "")) refocus = t;
     });
     var add = el("button", "pc-tab pc-tab-add", "+Gate alongside");
     add.type = "button";
@@ -632,6 +640,7 @@
     if (foot.disabled) { add.disabled = true; add.title = foot.title; }
     bar.appendChild(add);
     gates[0].before(bar);
+    if (refocus) refocus.focus();
   }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -644,15 +653,11 @@
     outline.textContent = "";
     cards().forEach(function (card, i) {
       card.dataset.stage = String(i + 1);
-      // A single gate or outcome is named by its stage (author, 2026-11-30);
-      // only a gate among several has a name of its own.
-      // A stage not yet named leaves its item's name as it is.
-      if (items(card, "gate").length < 2 && field(card, "name")) {
-        items(card).forEach(function (it) {
-          var nm = it.querySelector('[data-pc="item-name"]');
-          if (nm) nm.value = field(card, "name");
-        });
-      }
+      // A gate left alone (a sibling removed, a split) takes its stage's
+      // name again; a page as loaded is left as it was saved (cold read).
+      var nGates = items(card, "gate").length;
+      if (Number(card.dataset.gates) > 1 && nGates < 2) syncName(card);
+      card.dataset.gates = String(nGates);
       var name = card.querySelector('[data-pc="name"]');
       name.placeholder = "Stage " + (i + 1);
       card.querySelector('[data-sum="name"]').textContent = labelOf(card);
@@ -1249,11 +1254,24 @@
   // An item added to a stage (segment AD2Z: one item, or gates). A gate
   // or an outcome is a new column, with its own key. A new gate opens its
   // Gate card, so its name can be typed at once.
+  // A single gate or outcome is named by its stage (author, 2026-11-30):
+  // its name follows the stage's as the operator types it, when it is
+  // added, and when it is left alone; only a gate among several has a
+  // name of its own. A gate whose session has opened keeps its name
+  // (ruling 29), whatever its stage (cold read).
+  function syncName(card) {
+    if (items(card, "gate").length > 1) return;
+    items(card).forEach(function (it) {
+      var nm = it.querySelector('[data-pc="item-name"]'), lock = it.querySelector("[data-pc-lock]");
+      if (nm && !(lock && lock.dataset.opened)) nm.value = field(card, "name");
+    });
+  }
   function addItem(card, kind) {
     var added = fresh("pc-new-" + kind);
     if (kind === "gate" || kind === "outcome") added.dataset.key = kind[0] + "new" + (++keys);
     card.querySelector("[data-pc-move-said]").before(added);
     if (kind === "gate") drawFields(added);  // its first field and result, numbered and shaped (Codex)
+    syncName(card);
     changed();
     openOne(added);
     var own = added.querySelector('details[data-gsec="gate"]');
@@ -1622,10 +1640,10 @@
         p.setAttribute("aria-expanded", open ? "true" : "false");
         p.textContent = open ? "Done" : (ruleOf(item) ? "Edit the rule" : "Add a rule");
         if (open) drawEditor(item);
-      } else if (p.dataset.pcAct === "remove-gate" || p.dataset.pcAct === "remove-outcome") {
+      } else if (p.dataset.pcAct === "remove-gate") {
         // A gate set up in Review Robin, its rosters not sent (segment 23J,
         // ruling 80), has an empty draft there: removing it discards that.
-        if (p.dataset.pcAct === "remove-gate" && setUpOnly(p.closest(".pc-item").dataset.key)
+        if (setUpOnly(p.closest(".pc-item").dataset.key)
             && !window.confirm("This gate is set up in Review Robin. Removing it discards its draft there once Process is saved, with any instrument built there.")) return;
         // Only a gate among several shows Remove (rung 7a); a stage's one
         // item goes by changing its Kind.
@@ -1650,6 +1668,7 @@
       changed();
       return;
     }
+    if (e.target.matches('[data-pc="name"]')) syncName(e.target.closest(".pc"));
     if (e.target.closest('[data-pc="name"], [data-pc="from"], [data-pc="to"], [data-pc="item-from"], [data-pc="item-to"], [data-pc="due"], [data-pc="item-name"], [data-pc="value"], [data-pc="confidential"], [data-pc="type"], [data-pc="description"]')) changed();
   });
   // --- A gate's results (rulings 21, 28): up to three, each the response

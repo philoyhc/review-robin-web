@@ -946,6 +946,8 @@ def test_a_group_s_gates_are_tabs_one_shown_at_a_time(page: Page) -> None:
     tabs.nth(1).click()
     assert g2.is_visible() and g1.is_hidden()
     assert tabs.nth(1).get_attribute("aria-selected") == "true"
+    # The tab clicked keeps focus, its bar drawn again (cold read).
+    assert tabs.nth(1).evaluate("e => e === document.activeElement")
     # The outcome's email chip follows its boxes (its own stage, AD2Z).
     o1 = _item(page, "o1")
     assert o1.locator("[data-pi-emails]").text_content() == "1 email"
@@ -1813,6 +1815,27 @@ def test_a_reverted_gate_stage_takes_gates_again(page: Page) -> None:
     assert along.is_disabled() and review.locator("[data-pc-split]").is_disabled()
     _revert(review)
     assert along.is_enabled() and review.locator("[data-pc-split]").is_enabled()
+    # Its gates' sessions have opened (ruling 29): its Kind, which would
+    # take them away, stays fixed (segment AD2Z rung 7a, cold read).
+    kind = review.locator('[data-pc="kind"]')
+    assert kind.is_disabled() and (kind.get_attribute("title") or "").startswith(
+        "Its Review Robin session has opened"
+    )
+
+
+def test_a_stage_s_item_keeps_its_saved_name_until_the_stage_s_is_typed(page: Page) -> None:
+    """Segment AD2Z rung 7a, cold read: loading the page renames nothing;
+    typing the stage's name names its one item, an empty name included."""
+    page.goto(f"{ORIGIN}/applydesk/operator/exercises/k7mfr3pq8z/process")
+    last = _cards(page).nth(2)  # unnamed, holding Final results
+    name = last.locator('[data-pc="item-name"]')
+    assert name.input_value() == "Final results"
+    assert not page.locator("[data-unsaved]").is_visible()
+    _revert(last)
+    last.locator('[data-pc="name"]').fill("Award")
+    assert name.input_value() == "Award"
+    last.locator('[data-pc="name"]').fill("")
+    assert name.input_value() == ""
 
 
 def test_dates_are_date_times_and_an_item_s_window_follows(page: Page) -> None:

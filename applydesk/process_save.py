@@ -488,11 +488,7 @@ def _build(
             if _flag(o.get("evaluators_email"), f"Outcome {outcomes_n}"):
                 sends.add((outcome.key, workflow.EVALUATORS))
             columns.append(outcome)
-        # A stage holding one gate or outcome is that item (segment AD2Z,
-        # author, 2026-11-30): the item takes the stage's name.
         name = _text(st.get("name", ""), f"Stage {n}'s name", 200)
-        if len(columns) == 1 and name.strip():
-            columns = [replace(columns[0], label=name.strip())]
         for c in columns:
             if c.key in seen:
                 raise Refused("Two gates or outcomes share a key.")
