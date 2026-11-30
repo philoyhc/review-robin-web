@@ -630,7 +630,7 @@ def test_process_is_a_stack_of_stage_cards(client: TestClient) -> None:
     assert kinds == ["form", "gate", "outcome", "gate", "outcome"]
     refused = '<option value="form" data-label="Form" disabled>Form (another stage holds the form)'
     assert refused in text
-    assert "(the Form creates the dossiers)</option>" in text
+    assert "(Create dossiers is the first stage)</option>" in text
     assert 'data-pc-act="gate"' not in text and "+Form</button>" not in text
     # Cards load collapsed, as Form's.
     assert not re.findall(r"<article [^>]*data-open", text)

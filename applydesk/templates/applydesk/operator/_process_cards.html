@@ -582,7 +582,7 @@
       {% set begin = "" if (other_form or other_cand) else "begin with the Form or Create dossiers" %}
       {% set why = {
         "form": "another stage holds the form" if other_form else "",
-        "candidates": "another stage holds Create dossiers" if other_cand else ("the Form creates the dossiers" if other_form else ("Create dossiers is the first stage" if st.number > 1 else "")),
+        "candidates": "another stage holds Create dossiers" if other_cand else ("Create dossiers is the first stage" if st.number > 1 else ""),
         "gate": begin, "outcome": begin} %}
       <label class="fc-l pc-kind-l">Kind<select class="fc-in" data-pc="kind" data-was="{{ kind_now }}">
         <option value=""{% if not kind_now %} selected{% endif %}>Choose…</option>

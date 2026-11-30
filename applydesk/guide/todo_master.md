@@ -828,7 +828,8 @@ the rulings it relied on but does not move them.
       submissions joining dossiers with AD4.
     - **Amended** (author, 2026-11-27): the item is *Create dossiers*.
       Once a Form exists, *+Create dossiers* is not offered: the Form
-      creates the dossiers. *Create dossiers* may be followed by a Form,
+      creates the dossiers *(superseded: refused only after the Form,
+      ruling 84 as amended 2026-11-30)*. *Create dossiers* may be followed by a Form,
       on its own stage or a later one, which writes to the dossiers it
       made; the Form follows its dossiers per person. A Form after it is
       no longer an error: its entry rule defaults to every dossier (AD4).
@@ -839,7 +840,8 @@ the rulings it relied on but does not move them.
       the dossiers made and invites from them. (2) A Form open to anyone
       signed in, creating dossiers as it receives submissions. (3) A Form
       with an invite list, creating dossiers only for invitees who submit.
-      In (2) and (3), *+Create dossiers* is not offered.
+      In (2) and (3), *+Create dossiers* is not offered *(as amended
+      below: not after the Form)*.
     - **The Form's *Who may apply*** is a dropdown: *Anyone signed in*,
       *Invitees*, *Dossiers*. *Dossiers* is greyed out without a Create
       dossiers earlier; with one, the box shows *Dossiers* and cannot be
@@ -856,6 +858,11 @@ the rulings it relied on but does not move them.
       Form).
     - **Built** in segment AD2I (closed 2026-11-27, `applydesk/guide/ad2_series.md`); a Form's
       submissions joining dossiers stay AD4's.
+    - **Amended** (author, 2026-11-30): *Create dossiers* is refused only
+      after the Form, never before it. A blank first stage ahead of an
+      existing Form may take it, turning that Form to way (1); a Form for
+      invitees asks first, since its invite list stops applying. Built in
+      segment AD2Z rung 7f.
 
 ## What a linked Review Robin gate needs (2026-11-16)
 
