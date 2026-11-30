@@ -362,8 +362,12 @@
       gate.hidden = out.hidden = !(holder || candHolder);
       var empty = card.querySelector("[data-pc-empty]");
       if (empty) empty.textContent = holder || candHolder ? "Nothing in this stage yet: add the form, a gate or an outcome." : "Nothing yet: begin with the Form or Create dossiers.";
-      card.querySelector("[data-pc-alongside]").hidden = !hasGates;
-      card.querySelector("[data-pc-split]").hidden = items(card, "gate").length < 2;
+      // Hidden by kind; enabled here and fixed again by locksOf while the
+      // stage is published, so a revert or a replica frees them (Codex).
+      var along = card.querySelector("[data-pc-alongside]"), splitBtn = card.querySelector("[data-pc-split]");
+      along.hidden = !hasGates;
+      splitBtn.hidden = items(card, "gate").length < 2;
+      [along, splitBtn].forEach(function (b) { b.disabled = false; b.removeAttribute("title"); });
       // A gate alone in its stage runs on the stage's dates, entered once;
       // its own window is for a gate among several (segment AD2Z).
       var lone = items(card, "gate").length === 1;
@@ -1236,10 +1240,17 @@
     added.querySelector('[data-pc="name"]').focus();
   }
   // A stage of several gates split in two or more: each gate after the
-  // first takes a stage of its own after it, named as the gate, with the
-  // stage's dates and whether applicants see it.
+  // first takes a stage of its own after it, named as the gate; each
+  // stage, this one too, takes its gate's own window, else the group's
+  // dates (cold read; Codex), and whether applicants see it.
   function split(card) {
     var after = card, shown = card.querySelector('[data-pc="shown"]').checked;
+    var group = { from: field(card, "from"), to: field(card, "to") };
+    var first = items(card, "gate")[0];
+    ["from", "to"].forEach(function (f) {
+      var own = first.querySelector('[data-pc="item-' + f + '"]');
+      if (own && own.value) card.querySelector('[data-pc="' + f + '"]').value = own.value;
+    });
     items(card, "gate").slice(1).forEach(function (g) {
       var st = fresh("pc-new-stage");
       after.after(st);
@@ -1248,7 +1259,7 @@
       // Its gate's own window, else the group's (segment AD2Z).
       ["from", "to"].forEach(function (f) {
         var own = g.querySelector('[data-pc="item-' + f + '"]');
-        st.querySelector('[data-pc="' + f + '"]').value = (own && own.value) || field(card, f);
+        st.querySelector('[data-pc="' + f + '"]').value = (own && own.value) || group[f];
       });
       st.querySelector('[data-pc="shown"]').checked = shown;
       st.removeAttribute("data-open");

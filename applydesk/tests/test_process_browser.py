@@ -313,14 +313,17 @@ def test_gates_run_together_one_open_and_split_apart(page: Page) -> None:
     assert [gates.nth(i).get_attribute("data-open") for i in range(2)] == ["", None]
     # Each gate's own window shows among several.
     assert gates.nth(0).locator("[data-pc-dates]").is_visible()
+    gates.nth(0).locator('[data-pc="item-from"]').fill("2026-11-12T09:00")
+    gates.nth(0).locator('[data-pc="item-to"]').fill("2026-11-18T17:00")
     assert split.is_visible()
     split.click()
     assert _names(page)[3:5] == ["Interview", "References"]
+    # Each stage takes its gate's own window, else the group's (cold read).
+    assert interview.locator('[data-pc="from"]').input_value() == "2026-11-12T09:00"
+    assert interview.locator('[data-pc="to"]').input_value() == "2026-11-18T17:00"
     after = _cards(page).nth(4)
     assert after.locator("[data-pc-kind]").text_content() == "Gate"
-    assert after.locator('[data-pc="from"]').input_value() == (
-        interview.locator('[data-pc="from"]').input_value()
-    )
+    assert after.locator('[data-pc="from"]').input_value() == "2026-11-11T00:00"
     assert "pc-group" not in (interview.get_attribute("class") or "")
     assert split.is_hidden()
     assert _counts(page) == "7 stages · 4 gates · 3 outcomes"
@@ -1749,6 +1752,18 @@ def test_a_replica_of_an_opened_gate_follows_its_own_settings(page: Page) -> Non
     _open_item(gate)
     gate.locator('[data-pc="item-from"]').fill("2026-10-02T00:00")
     assert "open 2–31 Oct 2026" in (send.text_content() or "")
+
+
+def test_a_reverted_gate_stage_takes_gates_again(page: Page) -> None:
+    """Codex on #4313: *+Gate alongside*, fixed while published, is free
+    once the stage is reverted to draft."""
+    page.goto(MODEL)
+    review = _cards(page).nth(1)
+    _open(review)
+    along = review.locator("[data-pc-alongside]")
+    assert along.is_disabled() and review.locator("[data-pc-split]").is_disabled()
+    _revert(review)
+    assert along.is_enabled() and review.locator("[data-pc-split]").is_enabled()
 
 
 def test_dates_are_date_times_and_an_item_s_window_follows(page: Page) -> None:
