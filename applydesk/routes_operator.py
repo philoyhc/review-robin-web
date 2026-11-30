@@ -42,6 +42,7 @@ from applydesk import (
     rules,
     sample_data,
     stages,
+    submissions,
     team,
     timeline,
     timeline_checks,
@@ -983,6 +984,43 @@ def _candidates_of(public_id: str) -> tuple[candidates.Listed, ...]:
 #: The largest table *Apply rules* sends, in bytes: every row's settable
 #: cells, a few dozen bytes each.
 _PROPOSAL_BODY = 4 * 1024 * 1024
+
+
+@router.post("/exercises/{exercise_id}/dossiers/redraft", name="applydesk_dossiers_redraft")
+async def dossiers_redraft(request: Request, exercise_id: str) -> Response:
+    """Dossiers' *Return to draft* (segment AD4D rung 5; rulings 45, 49):
+    the applications named, each returned on its own; those refused are
+    named with why, and the rest returned."""
+    sent = await _page_json(request)
+    return await run_in_threadpool(_redraft, request, exercise_id, sent)
+
+
+def _redraft(request: Request, exercise_id: str, sent: Any) -> Response:
+    exercise_or_404(exercise_id)
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
+    names = got.get("applications")
+    reason = got.get("reason", "")
+    if (
+        not isinstance(names, list)
+        or not names
+        or len(cast(list[Any], names)) > 2000
+        or not all(isinstance(n, str) for n in cast(list[Any], names))
+        or not isinstance(reason, str)
+    ):
+        return JSONResponse({"error": "Nothing to return to draft."}, status_code=400)
+    session = db.new_session()
+    try:
+        actor = people.resolve(session, identity)
+        returned, refused = submissions.return_many(
+            session, exercise_id, cast(list[str], names), actor, reason
+        )
+        session.commit()
+    finally:
+        session.close()
+    return JSONResponse({"returned": list(returned), "refused": refused})
 
 
 @router.post("/exercises/{exercise_id}/dossiers/proposal", name="applydesk_dossiers_proposal")

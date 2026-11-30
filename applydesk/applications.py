@@ -46,7 +46,9 @@ def from_row(
         title=row.title,
         state=_SAID[row.state],
         submitted=day(submitted or started),
-        dossier_id=dossier_id or "",
+        # A draft has none to show (ruling 32); one returned to draft keeps
+        # its row for its next submit (segment AD4D rung 5).
+        dossier_id=(dossier_id or "") if row.state != "draft" else "",
         started_at=started,
         submitted_at=submitted,
     )

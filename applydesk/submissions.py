@@ -19,7 +19,9 @@ dossiers per person* holds at start and at submit, counting the person's
 submitted applications that are not withdrawn, under a lock on their row
 (AD4D rung 3). ``withdraw`` takes back a submitted application until a
 gate holding its dossier has *Results in* (rulings 45 and 49), whatever
-the form's window; it frees its place (AD4D rung 4).
+the form's window; it frees its place (AD4D rung 4). ``return_to_draft``
+is the operator's: the same limit, its dossier kept for the next submit
+(AD4D rung 5).
 """
 
 from __future__ import annotations
@@ -312,6 +314,82 @@ def withdraw(
         reason=kept or None,
     )
     return application
+
+
+def return_to_draft(
+    session: Session,
+    exercise: Exercise,
+    application: Application,
+    actor: Person | None,
+    reason: str,
+) -> Application:
+    """The operator's *Return to draft* (rulings 45 and 49; segment AD4D
+    rung 5): a submitted application back to a draft its applicant may
+    edit and submit again while the form is open. Refused once a gate
+    holding its dossier has *Results in*, for one not submitted, and while
+    its applicant holds another draft here (one draft at a time, AD4C).
+    Its dossier is kept, so its ID stands when it is submitted again; as a
+    draft it no longer counts toward the maximum. Flushes."""
+    application = _locked(session, application)
+    if application.exercise_id != exercise.id:
+        raise Refused("This application is not in this exercise.", "not_yours")
+    if application.state != "submitted":
+        raise Refused("Only a submitted application returns to draft.", "not_submitted")
+    gone_to = workflow.withdrawal_closed_by(exercise.public_id, application.public_id)
+    if gone_to:
+        raise Refused(f"It has gone to {gone_to}, which has its results in.", "gone_to_gate")
+    other = session.scalar(
+        select(Application.id).where(
+            Application.exercise_id == exercise.id,
+            Application.person_id == application.person_id,
+            Application.state == "draft",
+            Application.id != application.id,
+        )
+    )
+    if other is not None:
+        raise Refused("Its applicant has another draft open here.", "has_draft")
+    kept = " ".join(reason.split())[:MAX_REASON]
+    application.state = "draft"
+    application.submitted_at = None
+    application.revision += 1  # an open page of it is stale
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="application.returned_to_draft",
+        actor=actor,
+        exercise=exercise,
+        refs={"application_id": application.id},
+        reason=kept or None,
+    )
+    return application
+
+
+def return_many(
+    session: Session, exercise_id: str, names: list[str], actor: Person | None, reason: str
+) -> tuple[tuple[str, ...], dict[str, str]]:
+    """Dossiers' *Return to draft* over the applications ``names`` (public
+    IDs), each on its own (segment AD4D rung 5): those returned, and those
+    refused with why. Each refused one changes nothing. Flushes."""
+    exercise = session.scalars(select(Exercise).where(Exercise.public_id == exercise_id)).one()
+    returned: list[str] = []
+    refused: dict[str, str] = {}
+    for name in dict.fromkeys(names):
+        row = session.scalar(
+            select(Application).where(
+                Application.public_id == name, Application.exercise_id == exercise.id
+            )
+        )
+        if row is None:
+            refused[name] = "Not in this exercise."
+            continue
+        try:
+            with session.begin_nested():
+                return_to_draft(session, exercise, row, actor, reason)
+        except Refused as no:
+            refused[name] = str(no)
+            continue
+        returned.append(name)
+    return tuple(returned), refused
 
 
 def save(
