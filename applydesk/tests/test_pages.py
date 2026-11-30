@@ -1785,6 +1785,34 @@ def test_count_is_any_field_s() -> None:
     assert stages.comparable(said) == "number"
 
 
+def test_an_outcome_s_and_the_form_s_sub_cards_say_what_they_hold(client: TestClient) -> None:
+    """Segment AD2Z rung 7g: the server draws each shut sub-card's line as
+    the page's script does (`itemLine`): the Form's Emails; an Outcome's
+    Values, Combined results (hidden under two weighed results), Rule and
+    When released."""
+    text = client.get(f"/applydesk/operator/exercises/{EX}/process").text
+
+    def subs(chunk: str) -> list[tuple[str, str, str]]:
+        return re.findall(
+            r'<details class="gsec" data-gsec="(\w+)"( hidden)?>\s*<summary><span class="gsec-t">[^<]+</span>'
+            r'<span class="gsec-s" data-gsec-sum>([^<]*)</span>',
+            chunk,
+        )
+
+    start = text.index('<div class="pc-item" data-item="form"')
+    form = text[start : text.index("</details>", start)]
+    assert subs(form) == [("emails", "", "Receipt · Reminder")]
+    start = text.index('<div class="pc-item" data-item="outcome" data-key="o1"')
+    o1 = subs(text[start : text.index("</fieldset>", start)])
+    assert [s[0] for s in o1] == ["values", "combined", "rule", "release"]
+    assert o1[0][2] == "Re-appointment · Interview · Not shortlisted"
+    assert o1[1][1] == "" and o1[1][2].count("%") == 3
+    assert o1[3][2] == "Applicants: timeline, email"
+    start = text.index('<div class="pc-item" data-item="outcome" data-key="o2"')
+    o2 = subs(text[start : text.index("</fieldset>", start)])
+    assert o2[1][1] == " hidden"  # one weighed result, or none: no combined result
+
+
 def test_a_gate_card_follows_ruling_28(client: TestClient) -> None:
     """Ruling 28 (AD1G rung 4c, scaffold): a gate's own fields and its
     evaluators sit in two cards, shut, each saying what it holds; Type is
