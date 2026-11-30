@@ -537,7 +537,7 @@ def test_a_stage_holding_the_form_waits_to_be_a_gate(page: Page) -> None:
     _open(first)
     gate = _option(first, "gate")
     assert gate.evaluate("o => o.disabled")
-    assert gate.inner_text() == "Gate (begin with the Form or Create dossiers)"
+    assert gate.inner_text() == "Gate (the first stage holds the Form or Create dossiers)"  # 7h
     assert _option(first, "outcome").evaluate("o => o.disabled")
 
 
