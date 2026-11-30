@@ -1339,8 +1339,9 @@
     syncName(card);
     changed();
     openOne(added);
-    // A new gate's Method opens, its type and description first to set.
-    var own = added.querySelector('details[data-gsec="method"]');
+    // A new gate's Method opens, its type and description first to set; a
+    // new outcome's Values, as theirs (rung 7g).
+    var own = added.querySelector('details[data-gsec="method"], details[data-gsec="values"]');
     if (own) own.open = true;
     return added;
   }

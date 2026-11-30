@@ -144,6 +144,8 @@ Rung 7e (2026-11-30): `gate.shown` (`ad2z2_gate_shown.py`, defaulting to true). 
 
 Rung 7f (2026-11-30): ruling 84 amended. *Create dossiers* is refused only after the Form, so a blank first stage ahead of an existing Form may take it (author's browser check). A Form for invitees asks first.
 
+Rung 7g (2026-11-30): the Outcome's *Values*, *Combined results* (hidden under two weighed results), *Rule* and *When released*, and the Form's *Emails*, are `details.gsec` sub-cards. Each shut one says what it holds (`itemLine`), and a new outcome opens its *Values* as a new gate opens *Method*.
+
 Rung 7b (2026-11-30):
 - The script draws a group's tab bar (`drawTabs`) from its gates on every redraw, with *+Gate alongside* as the last tab. The gate shown is the one open: `openOne` closes the rest, and a group with none open shows its first.
 - The shown gate keeps its head, with its state chips and the grip that reorders it by keyboard, but without its toggle.

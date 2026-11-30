@@ -193,6 +193,7 @@ def test_process_saved_into_a_new_exercise_survives_a_reload(page: Page) -> None
     for v in ("Awarded", "Not awarded"):
         outcome.locator('[data-pc-act="add-value"]').click()
         outcome.locator('[data-pc="value"]').last.fill(v)
+    outcome.locator('[data-gsec="release"] > summary').click()  # a sub-card (rung 7g)
     outcome.locator('[data-rel="applicants-email"]').check()
     # Gates are renumbered on saving, so the page reloads to hold the keys.
     with page.expect_navigation():

@@ -1791,7 +1791,8 @@ def test_a_gate_card_follows_ruling_28(client: TestClient) -> None:
     a Review Robin session, Gate 1 the custom one (segment 23G); then
     Response fields, then Results; no Runs as."""
     text = client.get(f"/applydesk/operator/exercises/{EX}/process").text
-    gate = text[text.index('data-item="gate"') : text.index('data-pc-act="remove-gate"')]
+    start = text.index('<div class="pc-item" data-item="gate"')
+    gate = text[start : text.index('data-pc-act="remove-gate"', start)]
     # Segment AD2Z rung 7d (mock-up v6): five sub-cards, in this order,
     # each shut, saying what it holds.
     assert re.findall(r'<details class="gsec" data-gsec="(\w+)"', gate) == [
