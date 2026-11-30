@@ -66,6 +66,16 @@ Open. Plan merged (#4327); the cumulative read's base is `f3d62cf`.
 - Rung 2 (2026-11-30): `dossiers.for_application` mints the dossier at submit where the Form is the first stage (`dossiers.form_first`), audited as `dossier.created`; one already held is kept for rung 5.
 - Rung 3 (2026-11-30): `submissions.held` counts the person's submitted applications. `start` refuses at the maximum unless a draft is there to continue (`start_refusal`'s `at_most`, worded on the exercise page). `submit` takes the person's row lock, then refuses past the maximum after the answers pass; the route commits the save, so the draft keeps them. As built, the one-draft rule already keeps a person from holding two drafts, so the maximum is crossed only when it is lowered or an application returns to draft (rung 5). The tests cover that path; the lock serializes a person's submits rather than a concurrency test proving it.
 - Rung 4 (2026-11-30): `submissions.withdraw`, under the application's row lock, refuses another's, a draft, one already withdrawn (`not_submitted`), and one whose dossier a gate holds with *Results in* (`gone_to_gate`, `workflow.withdrawal_closed_by`). It ignores the form's window. The reason is optional, its whitespace collapsed and kept to 500 characters, and audited as `application.withdrawn` in the `reason` slot. The page's confirm is a `<details>` whose summary is the Outline-amber *Withdraw*, opening an optional reason and *Withdraw application*, with no script. A stale send is refused with 409 and redrawn.
+- Rung 5 (2026-11-30): `submissions.return_to_draft` (and `return_many` for the ticked rows, each in its own savepoint) applies withdrawal's limit, refuses one not submitted, and refuses while the applicant holds another draft (`has_draft`). It clears `submitted_at`, raises the revision so an open page is stale, and is audited as `application.returned_to_draft`. The dossier row is kept and reused at the next submit, and `applications.from_row` shows a draft with no Dossier ID. Dossiers' row and ticked buttons post `/dossiers/redraft`. Their prompt is the confirm, takes the optional reason, and warns when applications are closed; the refused rows are named.
+- Cold read of rungs 2–5 (`f3d62cf..9bfecda`, 2026-11-30): nine findings, none blocking.
+  - Fixed:
+    - `return_to_draft` takes the applicant's row lock before the application's, as `submit` does;
+    - withdraw refuses an exercise off /me;
+    - `return_many` holds the exercise's lock and refuses an archived one inside the transaction;
+    - the route answers a lost race with 409;
+    - `closed_by` is worked out once for the ticked rows;
+    - Extract and the routes' refusals are tested.
+  - Left: no concurrency test (as rung 3 says); the lobby hides *Start* at the maximum without words of its own; a sample exercise whose Process was never saved mints no dossier; the spec lines, at the close.
 
 ## PR ladder
 
