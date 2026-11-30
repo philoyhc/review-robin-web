@@ -223,7 +223,7 @@ def test_the_form_is_one_stage_s_kind(page: Page) -> None:
     assert _option(first, "form").evaluate("o => !o.disabled")  # its own
     _kind(first, "")  # the form goes, asked first
     assert first.locator(".pc-item").count() == 0
-    assert first.locator('[data-sum="holds"]').inner_text().upper() == "NO GATES"
+    assert first.locator("[data-pc-kind]").is_hidden()  # no kind yet: no tag
     assert _option(last, "form").evaluate("o => !o.disabled")
     _add_stage(last, "form")
     last = _cards(page).nth(6)
@@ -364,7 +364,17 @@ def test_a_stage_card_shows_its_number_and_kind(page: Page) -> None:
     page.goto(PAGE)
     cards = _cards(page)
     kinds = cards.locator("[data-pc-kind]").all_text_contents()
-    assert kinds == ["Form", "Gates", "Outcome", "Gate", "Outcome", "Outcome"]
+    # A group says how many (rung 7i); no grey pill beside the status.
+    assert kinds == ["Form", "2 gates", "Outcome", "Gate", "Outcome", "Outcome"]
+    assert cards.locator(".fc-head > .fc-sum > .fc-chips > .chip").count() == cards.count()
+    # *+Stage*, short, as far from the card above as from the card below.
+    gaps = page.evaluate(
+        """() => { const c = [...document.querySelectorAll('#pc-cards > .pc')];
+          const b = c[0].querySelector('[data-pc-plus]').getBoundingClientRect();
+          return [b.top - c[0].getBoundingClientRect().bottom,
+                  c[1].getBoundingClientRect().top - b.bottom]; }"""
+    )
+    assert abs(gaps[0] - gaps[1]) <= 1 and gaps[0] >= 8, gaps
     assert cards.locator("[data-pc-n]").all_text_contents() == ["1", "2", "3", "4", "5", "6"]
     assert page.locator("[data-pc-outline] .pc-kind").all_text_contents() == kinds
     review, shortlist, interview = cards.nth(1), cards.nth(2), cards.nth(3)
@@ -432,7 +442,7 @@ def test_gates_run_together_one_open_and_split_apart(page: Page) -> None:
     new = interview.locator('.pc-item[data-item="gate"]').nth(1)
     new.locator('[data-pc="item-name"]').fill("References")
     assert "pc-group" in (interview.get_attribute("class") or "")
-    assert interview.locator("[data-pc-kind]").text_content() == "Gates"
+    assert interview.locator("[data-pc-kind]").text_content() == "2 gates"
     gates = interview.locator('.pc-item[data-item="gate"]')
     assert [gates.nth(i).get_attribute("data-open") for i in range(2)] == [None, ""]
     interview.locator("[data-pc-tab]").nth(0).click()  # its tab (rung 7b)
@@ -504,7 +514,7 @@ def test_gates_and_an_outcome_are_added_and_removed(page: Page) -> None:
     # A group lists its gates; a stage of one is one line (rung 7a).
     assert "Gate 3 · Community panel" in outline and "Gate 4 ·" not in outline
     assert _counts(page) == "6 stages · 4 gates · 3 outcomes"
-    assert review.locator('[data-sum="holds"]').text_content() == "3 gates"
+    assert review.locator("[data-pc-kind]").text_content() == "3 gates"
     # An outcome is a stage of its own (segment AD2Z): its Kind, picked.
     shortlist = _cards(page).nth(2)
     _open(shortlist)

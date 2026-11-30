@@ -148,6 +148,8 @@ Rung 7g (2026-11-30): the Outcome's *Values*, *Combined results* (hidden under t
 
 Rung 7h (2026-11-30, author): Save refuses a first stage holding a gate or an outcome (`stages.FIRST_HOLDS_COLUMNS`, in `stages.problems`). The page greys *Gate* and *Outcome* on the first stage and refuses a move that would put one first. A blank first stage still saves; publishing refuses it (`timeline_checks`).
 
+Rung 7i (2026-11-30, mock-up v7): a collapsed stage loses the grey pill that said what it held. A group's kind tag says how many (*2 gates*), on the card and the Outline. *+Stage* is a short button, centered in the gap between cards. The author kept *Values* as rows: a value is keyed, which one comma-separated box could not keep.
+
 Rung 7b (2026-11-30):
 - The script draws a group's tab bar (`drawTabs`) from its gates on every redraw, with *+Gate alongside* as the last tab. The gate shown is the one open: `openOne` closes the rest, and a group with none open shows its first.
 - The shown gate keeps its head, with its state chips and the grip that reorders it by keyboard, but without its toggle.
@@ -183,6 +185,7 @@ Rung 7b (2026-11-30):
        - **7f, Create dossiers before the Form** (author's browser check, 2026-11-30). Ruling 84 amended: refused only after the Form.
        - **7g, sub-cards for the Outcome and the Form** (author, 2026-11-30). The Outcome card follows the Gate card: *Values*, *Combined results*, *Rule* and *When released* become sub-cards, and so do the Form's *Emails*.
        - **7h, the first stage holds no gate or outcome, refused at Save** (author, 2026-11-30). A blank first stage is left to publishing.
+       - **7i, collapsed cards tidied** (author, mock-up v7): no grey pill; *N gates* as a group's tag; a short *+Stage*, centered.
      - **7b, gates as tabs.** A stage of several gates shows one tab per gate, named by the gate, with *+Gate alongside* as the last tab. A gate's name and own window are editable only in such a group. A gate left alone takes its stage's name again.
 8. **Close.**
 

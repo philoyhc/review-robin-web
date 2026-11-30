@@ -571,7 +571,7 @@
 {% set status = stage_status(st) %}
 {% set lk = stage_lock(st) %}
 {# Segment AD2Z rung 3: a stage's kind, as its tag reads. #}
-{% set kind = "Form" if st.form else ("Create dossiers" if st.candidates else ("Outcome" if outs else ("Gates" if gates | length > 1 else ("Gate" if gates else "")))) %}
+{% set kind = "Form" if st.form else ("Create dossiers" if st.candidates else ("Outcome" if outs else ((gates | length) ~ " gates" if gates | length > 1 else ("Gate" if gates else "")))) %}
 <article class="fc pc{% if gates | length > 1 %} pc-group{% endif %}" data-kind="stage" data-stage="{{ st.number }}" data-stage-key="{{ st.key }}" data-status="{{ status }}"{% if lk.fixed %} data-locked="{{ lk.reason }}"{% endif %}{% if open %} data-open{% endif %}>
   <div class="fc-head">
     {{ grip() }}
@@ -583,7 +583,7 @@
         <span class="fc-q" data-sum="name">{{ st.label }}</span>
         <span class="fc-h" data-sum="dates">{{ st.dates }}</span>
       </div>
-      <span class="fc-chips"><span class="chip chip-{{ STATUS_CHIP[status] }}" data-pc-status>{{ status }}</span><span class="chip chip-mute" data-sum="holds">{% if st.form %}Form{% elif gates %}{{ gates | length }} {{ "gate" if gates | length == 1 else "gates" }}{% elif outs %}Outcome: {{ outs[0].label }}{% else %}No gates{% endif %}</span></span>
+      <span class="fc-chips"><span class="chip chip-{{ STATUS_CHIP[status] }}" data-pc-status>{{ status }}</span></span>
     </div>
   </div>
   <div class="fc-body{% if not st.form and not st.columns %} pc-body-empty{% endif %}">
@@ -642,6 +642,6 @@
   {# *+Stage* after this stage: a blank stage, its kind picked from its
      own dropdown (segment AD2Z, mock-up v3). Inside the card, so the cards
      stay each other's siblings for moving. #}
-  <div class="pc-plus"><button type="button" class="btn btn-secondary" data-pc-plus aria-label="Add a stage after {{ st.label }}">+Stage</button></div>
+  <div class="pc-plus"><button type="button" class="btn btn-secondary btn-short" data-pc-plus aria-label="Add a stage after {{ st.label }}">+Stage</button></div>
 </article>
 {% endmacro %}

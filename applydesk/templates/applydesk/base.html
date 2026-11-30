@@ -789,8 +789,12 @@
     .pc-group > .fc-body > .pc-item > .pi-head > [data-pi-toggle] { display: none; }
     .pc-group [data-pc-alongside]:not(.pc-tab) { display: none; }
     /* *+Stage* sits in the gap below its card (mock-up v1). */
-    .fc.pc { position: relative; margin-bottom: 34px; }
-    .pc-plus { position: absolute; left: 0; right: 0; top: 100%; z-index: 1; display: flex; justify-content: center; padding-top: 4px; }
+    /* Short, centred in the gap: as far from the card below as from the
+       card above (rung 7i). */
+    .fc.pc { position: relative; margin-bottom: 36px; }
+    /* The whole gap: its margin and the list's 10px flex gap, below the
+       card's 2px border (top is measured inside it). */
+    .pc-plus { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 1; height: 46px; display: flex; align-items: center; justify-content: center; }
     .pc-rule-warn { margin: 6px 0 0; color: var(--amber); font-size: 13px; }
     .pc-rule-ed { margin-top: 10px; padding: 10px; border: 1px dashed var(--border-default); border-radius: 6px; background: var(--surface-card); }
     .pc-cond { margin-bottom: 8px; }
