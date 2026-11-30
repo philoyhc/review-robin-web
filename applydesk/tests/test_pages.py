@@ -634,6 +634,11 @@ def test_process_is_a_stack_of_stage_cards(client: TestClient) -> None:
     assert 'data-pc-act="gate"' not in text and "+Form</button>" not in text
     # Cards load collapsed, as Form's.
     assert not re.findall(r"<article [^>]*data-open", text)
+    # Rung 7c: what blocks publishing and Publish stage at the card's foot,
+    # in the one row of buttons; the boxes on thirds.
+    assert text.count('<div class="btnrow fc-foot pc-foot">') == 5
+    assert text.index('data-pc="kind"') < text.index('data-pc-st="publish"')
+    assert "> Shown to candidates</label>" in text and "Shown to applicants" not in text
     # +Stage below each card, a blank stage (mock-up v3).
     assert ">+Stage</button>" in text and 'data-fc-act="new"' not in text
 

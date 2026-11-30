@@ -569,13 +569,13 @@ def test_the_invitees_tab_adds_and_removes(page: Page) -> None:
     assert page.locator('[data-cand-tally="invitees"]').inner_text() == "0"
 
 
-def test_a_stages_items_reorder_within_the_rules(page: Page) -> None:
-    """Ruling 84: a stage's gates swap by their grips and save in that
-    order. Since AD2Z only gates share a stage, so any order of them
-    stands."""
+def test_a_group_s_gates_keep_the_order_they_were_added(page: Page) -> None:
+    """Segment AD2Z rung 7c (author, 2026-11-30): gates in one stage run
+    together, in no order: no grip, the tabs in the order the gates were
+    added, saved so."""
     page.goto(LOBBY)
     page.get_by_role("button", name="New exercise").click()
-    page.locator("[data-nx-name]").fill("Reorder Walkthrough")
+    page.locator("[data-nx-name]").fill("Parallel Walkthrough")
     page.get_by_role("button", name="Create").click()
     page.wait_for_url(f"{LOBBY}/*")
     page.goto(page.url + "/process")
@@ -585,26 +585,17 @@ def test_a_stages_items_reorder_within_the_rules(page: Page) -> None:
     _kind(first, "candidates")
     _add_stage(first, "gate")
     stage = page.locator("#pc-cards > .fc").nth(1)
-    # Gates have names of their own only in a group (rung 7a).
     stage.locator("[data-pc-alongside]:visible").click()
     stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').last.fill("Interview")
-    stage.locator("[data-pc-tab]").first.click()  # its tab (rung 7b)
+    stage.locator("[data-pc-tab]").first.click()
     stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]').first.fill("Screen")
-    gates = stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]')
-    said = stage.locator("[data-pc-move-said]")
-    stage.locator("[data-pc-tab]").nth(1).click()  # the gate shown moves (rung 7b)
-    stage.locator('.pc-item[data-item="gate"] [data-pi-grip]').nth(1).press("ArrowUp")
-    assert [gates.nth(i).input_value() for i in range(2)] == ["Interview", "Screen"]
-    assert (
-        stage.locator('.pc-item[data-item="gate"] [data-pc-kicker]').first.inner_text() == "Gate 1"
-    )
-    assert said.is_hidden()
+    assert stage.locator('.pc-item[data-item="gate"] [data-pi-grip]:visible').count() == 0
     with page.expect_navigation():
         page.locator("[data-fb-save]").click()
     page.locator("[data-fb-said]").filter(has_text="Saved").wait_for()
     stage = page.locator("#pc-cards > .fc").nth(1)
     names = stage.locator('.pc-item[data-item="gate"] [data-pc="item-name"]')
-    assert [names.nth(i).input_value() for i in range(2)] == ["Interview", "Screen"]
+    assert [names.nth(i).input_value() for i in range(2)] == ["Screen", "Interview"]
 
 
 def test_create_dossiers_stays_first(page: Page) -> None:

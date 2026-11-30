@@ -108,7 +108,7 @@ def _items(st: stages.Stage, e: Exercise) -> tuple[Item, ...]:
 def of(e: Exercise, today: date | None = None, applicant: bool = False) -> Timeline:
     """The exercise's timeline from Process's stages (Semantics, AD1I),
     against `today`, else the clock's in the exercise's timezone (AD-40);
-    for an ``applicant``, only the stages *Shown to applicants* (ruling 46).
+    for an ``applicant``, only the stages *Shown to candidates* (ruling 46).
     Create dossiers is on neither page's timeline: a setup stage, Home
     gives it the operator's lead row (segment AD2Z, `home_ops.lead`)."""
     today = today or clock.today(sample_data.timezone(e))

@@ -26,7 +26,7 @@
 {# An item's own dates (author, 2026-11-18): date-time inputs inside its
    stage's; blank runs it on the stage's. #}
 {% macro item_dates(w, first="From", second="To") %}
-<div class="pc-row pc-dates" data-pc-dates>
+<div class="pc-row pc-grid3 pc-dates" data-pc-dates>
   <label class="fc-l">{{ first }}<input class="fc-in" type="datetime-local" data-pc="item-from" value="{{ local_value(w.start if w else none) }}"></label>
   <label class="fc-l">{{ second }}<input class="fc-in" type="datetime-local" data-pc="item-to" value="{{ local_value(w.end if w else none) }}"></label>
   <span class="pc-line muted pc-hint">Blank: the stage's dates.</span>
@@ -438,7 +438,6 @@
   <div class="pi-body">
   <div class="pc-row pc-dates" data-pc-dates>
     <label class="fc-l pc-due">Due<input class="fc-in" type="datetime-local" data-pc="due" value="{{ local_value(o.due_at) }}"></label>
-    <span class="pc-line muted pc-hint">Blank: the stage's end.</span>
   </div>
   {{ lock_open(item_lock(o)) }}
   <div class="pc-row">
@@ -505,9 +504,12 @@
        was a problem when the page loaded (Codex). #}
     <ul class="pc-issues"><li data-pc-dates-problem hidden></li>{% for p in problems if not p.startswith(st.label ~ " has no start and end") and not p.startswith(st.label ~ " ends before it starts") and p != st.label ~ " has no date." %}{% set prev = p.endswith(" is not published yet.") %}{% if prev %}{% set ns.prev = true %}{% endif %}<li{% if prev %} data-pc-prev{% endif %}>{{ p }}</li>{% endfor %}{% if not ns.prev %}<li data-pc-prev hidden></li>{% endif %}</ul>
   </div>
-  <div class="btnrow">
+  {# Rung 7c (author, 2026-11-30): at the card's foot, Publish stage
+     first in the one row of buttons, the stage's own after it. #}
+  <div class="btnrow fc-foot pc-foot">
     <button type="button" class="btn btn-primary" data-pc-st="publish"{% if status != "Draft" %} hidden{% endif %}{% if not st.number %} data-pc-new disabled title="A new stage is checked for publishing once saved"{% elif problems %} disabled title="Put right what is listed first"{% endif %}>Publish stage</button>
     <button type="button" class="btn btn-alert" data-pc-st="revert" aria-expanded="false"{% if status == "Draft" %} hidden{% endif %}>Revert to draft</button>
+    {% if caller %}{{ caller() }}{% endif %}
   </div>
   <div class="pc-revert" data-pc-revert hidden>
     <p class="pc-line">Reverting unlocks what this stage holds on Apply Desk.</p>
@@ -543,8 +545,7 @@
     </div>
   </div>
   <div class="fc-body{% if not st.form and not st.columns %} pc-body-empty{% endif %}">
-    {{ status_box(st, status) }}
-    <div class="pc-row">
+    <div class="pc-row pc-grid3">
       {# Segment AD2Z rung 7a (author, 2026-11-30, mock-up v3): a stage's
          kind from its own dropdown, in place of the item buttons; the
          script greys the kinds the rules refuse, saying why. #}
@@ -561,7 +562,11 @@
         <option value=""{% if not kind_now %} selected{% endif %}>Choose…</option>
         {% for v, t in (("form", "Form"), ("candidates", "Create dossiers"), ("gate", "Gate"), ("outcome", "Outcome")) %}<option value="{{ v }}" data-label="{{ t }}"{% if kind_now == v %} selected{% endif %}{% if why[v] %} disabled{% endif %}>{{ t }}{% if why[v] %} ({{ why[v] }}){% endif %}</option>{% endfor %}
       </select></label>
-      <label class="fc-l pc-wide">Stage name<input class="fc-in" data-pc="name" maxlength="200" value="{{ st.name }}" placeholder="Stage {{ st.number }}"></label>
+      <label class="fc-l pc-span2">Stage name<input class="fc-in" data-pc="name" maxlength="200" value="{{ st.name }}" placeholder="Stage {{ st.number }}"></label>
+    </div>
+    {# Rung 7c (author, 2026-11-30): the shorter boxes a third of the card
+       each, the dates in one row on every card. #}
+    <div class="pc-row pc-grid3">
       {# Segment AD2Z: an outcome's stage takes its one date from the
          outcome's Due; Create dossiers' is undated and never shown. #}
       {# An outcome's one date sits on its stage's row, *On* (author,
@@ -569,7 +574,7 @@
       {% set dateless = outs or st.candidates %}
       <label class="fc-l"{% if dateless %} hidden{% endif %}>Starts<input class="fc-in" type="datetime-local" data-pc="from" value="{{ local_value(st.when.start if st.when and not dateless else none) }}"></label>
       <label class="fc-l"{% if st.candidates %} hidden{% endif %}>{{ "On" if outs else "Ends" }}<input class="fc-in" type="datetime-local" data-pc="to" value="{{ local_value((outs[0].due_at if outs else (st.when.end if st.when else none)) if not st.candidates else none) }}"></label>
-      <label class="pc-check"{% if st.candidates %} hidden{% endif %}><input type="checkbox" data-pc="shown"{% if st.shown %} checked{% endif %}> Shown to applicants</label>
+      <label class="pc-check"{% if st.candidates %} hidden{% endif %}><input type="checkbox" data-pc="shown"{% if st.shown %} checked{% endif %}> Shown to candidates</label>
     </div>
     {# An item alone in its stage opens; with others, each shows its head. #}
     {% set lone = ((1 if st.form else 0) + st.columns | length) == 1 %}
@@ -583,12 +588,14 @@
     <p class="pc-line pc-move-said" data-pc-move-said role="status" hidden></p>
     {# A stage takes its item from its Kind (segment AD2Z rung 7a). #}
     <p class="pc-line muted pc-empty" data-pc-empty>Choose its kind.</p>
-    <div class="fc-foot">
+    {# What blocks publishing, then the buttons, Publish stage first (rung 7c). #}
+    {% call status_box(st, status) %}
       <button type="button" class="btn btn-secondary" data-pc-split{% if gates | length < 2 %} hidden{% endif %}>Split into separate stages</button>
       <button type="button" class="btn btn-secondary" data-pc-alongside{% if not gates %} hidden{% endif %}>+Gate alongside</button>
+      <span class="pc-foot-gap"></span>
       <button type="button" class="btn btn-secondary" data-fc-act="replicate">Replicate</button>
       <button type="button" class="btn btn-destructive fc-del" data-fc-act="delete"{% if last %} disabled title="The last stage cannot be deleted"{% endif %}>Delete</button>
-    </div>
+    {% endcall %}
   </div>
   {# *+Stage* after this stage: a blank stage, its kind picked from its
      own dropdown (segment AD2Z, mock-up v3). Inside the card, so the cards
