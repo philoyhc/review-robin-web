@@ -1754,6 +1754,25 @@ def test_a_replica_of_an_opened_gate_follows_its_own_settings(page: Page) -> Non
     assert "open 2–31 Oct 2026" in (send.text_content() or "")
 
 
+def test_a_gate_left_alone_keeps_its_window_as_its_stage_s(page: Page) -> None:
+    """Codex on #4313: removing a gate's sibling leaves it alone in its
+    stage, its own window becoming the stage's dates, not lost."""
+    page.goto(PAGE)
+    interview = _cards(page).nth(3)
+    _open(interview)
+    interview.locator("[data-pc-alongside]").click()
+    second = interview.locator('.pc-item[data-item="gate"]').nth(1)
+    second.locator('[data-pc="item-from"]').fill("2026-11-15T09:00")
+    second.locator('[data-pc="item-to"]').fill("2026-11-20T17:00")
+    first = interview.locator('.pc-item[data-item="gate"]').nth(0)
+    _open_item(first)
+    first.locator('[data-pc-act="remove-gate"]').click()
+    assert interview.locator('[data-pc="from"]').input_value() == "2026-11-15T09:00"
+    assert interview.locator('[data-pc="to"]').input_value() == "2026-11-20T17:00"
+    left = interview.locator('.pc-item[data-item="gate"]')
+    assert left.count() == 1 and left.locator('[data-pc="item-from"]').input_value() == ""
+
+
 def test_a_reverted_gate_stage_takes_gates_again(page: Page) -> None:
     """Codex on #4313: *+Gate alongside*, fixed while published, is free
     once the stage is reverted to draft."""

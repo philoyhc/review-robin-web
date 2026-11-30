@@ -375,7 +375,15 @@
         var row = g.querySelector("[data-pc-dates]");
         if (!row) return;
         row.hidden = lone;
-        if (lone && card.dataset.status === "Draft") row.querySelectorAll("input").forEach(function (i) { i.value = ""; });
+        // Left alone (a sibling removed, a split), its own window becomes
+        // the stage's before it is cleared, so its schedule stands (Codex).
+        if (lone && card.dataset.status === "Draft") {
+          ["from", "to"].forEach(function (f) {
+            var own = row.querySelector('[data-pc="item-' + f + '"]');
+            if (own && own.value) card.querySelector('[data-pc="' + f + '"]').value = own.value;
+            if (own) own.value = "";
+          });
+        }
       });
       // An empty stage takes its item from its own buttons; a gate stage
       // takes more gates from +Gate alongside (segment AD2Z).
