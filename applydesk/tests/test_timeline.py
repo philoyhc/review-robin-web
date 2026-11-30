@@ -333,7 +333,7 @@ def test_a_gate_row_links_to_its_gate_whatever_its_key(
 def test_a_stage_not_shown_to_applicants_is_not_on_theirs(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Ruling 46, AD-09: Process's *Shown to applicants* is modelled: a
+    """Ruling 46, AD-09: Process's *Shown to candidates* (applicants before rung 7c) is modelled: a
     stage left unticked is hidden from the applicant's timeline only."""
     import dataclasses
 
@@ -347,7 +347,7 @@ def test_a_stage_not_shown_to_applicants_is_not_on_theirs(
     theirs = [v.number for v in timeline.of(e).stages]
     assert hidden.number not in mine and hidden.number in theirs
     process = client.get(f"/applydesk/operator/exercises/{EX}/process").text
-    assert 'data-pc="shown"> Shown to applicants' in process  # its tick unticked
+    assert 'data-pc="shown"> Shown to candidates' in process  # its tick unticked
 
 
 def test_the_timeline_names_its_audience_and_carries_now() -> None:

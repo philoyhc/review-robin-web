@@ -166,6 +166,10 @@ Rung 7b (2026-11-30):
 7. **Author iteration** after the browser check, if any.
    - *Rung 7 as the author shaped it (2026-11-30, mock-ups v2 and v3, `applydesk/docs/process_stages/v3_process.png`):*
      - **7a, flat stages.** A *Kind* dropdown on each stage replaces the item buttons (*+Form*, *+Gate*, *+Outcome*, *+Create dossiers*). Kinds the rules refuse are greyed with the reason, and changing a filled stage's kind asks first. A single-item stage has no card inside it: the item's settings are sections of the stage card, and the item is named by its stage, with no name field of its own. *+Stage* adds a blank stage. The Outline is a line per stage.
+     - *At the author's second browser check (2026-11-30, mock-ups v5 and v6):*
+       - **7c, thirds.** Every box sits on thirds of the card: Kind takes a third, Stage name two; the dates, *Shown to candidates* and the shorter boxes a third each. "Before it can be published" and *Publish stage* go to the card's foot, ahead of the other buttons. *Shown to applicants* becomes *Shown to candidates* on every card. A group's gates have no order.
+       - **7d, gate sub-cards.** A gate's settings are five sub-cards: *Entry rule*, *Evaluators*, *Response fields*, *Method* and *Results*. *Method* holds the session type, *Description*, *Confidential* and *Create Review Robin session*. In a group, each tab holds its gate's name, own dates and own *Shown to candidates*.
+       - **7e, shown per gate.** A `gate.shown` column holds each gate's *Shown to candidates*. A group's stage is shown on the timeline so long as one of its gates is.
      - **7b, gates as tabs.** A stage of several gates shows one tab per gate, named by the gate, with *+Gate alongside* as the last tab. A gate's name and own window are editable only in such a group. A gate left alone takes its stage's name again.
 8. **Close.**
 
@@ -186,6 +190,7 @@ Rung 7b (2026-11-30):
 ## Open questions
 
 - Answered (author, 2026-11-30): a group of gates is drawn as tabs (mock-up v3, option B), not cards.
+- Answered (author, 2026-11-30): *Description*, *Confidential* and *Create Review Robin session* belong under *Method*. A stage is shown while one of its gates is. "Candidates" names the checkbox on every card.
 
 - Answered (author, 2026-11-29): Create dossiers is undated, hidden from participants, and first when it exists.
 - **Gate kind in the Outline when a stage holds several:** the stage's name over its gates (mock-up v1), settled unless the author's browser check says otherwise.

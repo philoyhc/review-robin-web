@@ -307,15 +307,10 @@
     /* The Form's first row (author, 2026-11-27): Opens, Closes, then Who
        may apply and Max dossiers per person in the Form's lock; two rows
        on a phone. */
-    .pc-form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
-    .pc-form-row fieldset.pc-form-who { display: grid; grid-template-columns: 190px max-content; gap: 10px; align-items: end; }
-    .pc-form-who .fc-l { white-space: nowrap; }
-    .pc-form-row .fc-in { box-sizing: border-box; height: 40px; }
-    .pc-form-who [data-rel="per-person"] { width: 150px; }
-    @media (max-width: 639px) {
-      .pc-form-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-      .pc-form-row fieldset.pc-form-who { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) max-content; }
-    }
+    /* Rung 7c: Who may apply and Max dossiers per person a third each. */
+    .pc-form-row fieldset.pc-form-who { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; align-items: end; }
+    .pc-form-who .fc-l { white-space: nowrap; min-width: 0; }
+    .pc-form-row .fc-in { box-sizing: border-box; height: 40px; width: 100%; }
     .pc-cand-fold { margin-top: 8px; }
     .pc-cand-fold > summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text-body); }
     .pc-cand-add .tokens { margin-top: 4px; min-height: 40px; box-sizing: border-box; }
@@ -755,7 +750,19 @@
     /* Rung 7a (mock-up v3): a stage's Kind; a stage of one item is that
        item, flat in the card, named by its stage, its one item never shut
        and taken away by changing the Kind. */
-    .pc-row > .pc-kind-l { flex: 0 0 150px; }
+    /* Rung 7c (author, 2026-11-30): a stage card's boxes on thirds: Kind a
+       third, Stage name two; each date, and each shorter box, a third. */
+    .pc-row.pc-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; align-items: end; }
+    .pc-row.pc-grid3[hidden] { display: none; }
+    .pc-grid3 > .pc-span2 { grid-column: span 2; }
+    .pc-grid3 > .fc-l { min-width: 0; }
+    .pc-grid3 .fc-in { width: 100%; box-sizing: border-box; }
+    .pc-grid3 > .pc-hint { align-self: center; }
+    .pc-status { margin-top: 14px; }
+    .pc-foot-gap { flex: 1 1 auto; }
+    .fc-foot.pc-foot { justify-content: flex-start; }
+    /* A group's gates run together, in no order (author, 2026-11-30). */
+    .pc-group .pc-item[data-item="gate"] .pi-grip { display: none; }
     .pc:not(.pc-group) > .fc-body > .pc-item { margin-top: 6px; padding: 0; border: 0; background: none; }
     .pc:not(.pc-group) > .fc-body > .pc-item > .pi-head { display: none; }
     .pc:not(.pc-group) > .fc-body > .pc-item > .pi-body { display: block; }
