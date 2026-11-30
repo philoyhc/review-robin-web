@@ -500,9 +500,9 @@ def test_process_saves_into_a_new_exercise() -> None:
     reply = _post_process(client, made, _process())
     assert reply.status_code == 200, reply.text
     process = client.get(f"{LOBBY}/{made}/process").text
-    # A stage's one gate is named by its stage (segment AD2Z rung 7a).
-    assert 'value="Review"' in process and 'data-key="g1"' in process
-    assert stages.plan_of(made).columns[0].label == "Review"
+    # The page names a stage's one gate by its stage as it is edited; the
+    # server keeps the name it is sent (segment AD2Z rung 7a, cold read).
+    assert 'value="Panel read"' in process and 'data-key="g1"' in process
     assert 'data-key="o1"' in process and "gnew1" not in process and "onew2" not in process
     # The rule follows the gate's new key.
     assert "&#34;g1.r1&#34;" in process or '"g1.r1"' in process
@@ -545,8 +545,7 @@ def test_a_sample_exercise_s_process_saves_into_the_database() -> None:
     assert [c.key for c in stored.columns] == [gate_keys[0]]
     assert all(st.key for st in stored.stages)
     page = client.get(f"{LOBBY}/{model}/process").text
-    assert 'data-revision="1"' in page
-    assert stored.columns[0].label == "Review"  # named by its stage (rung 7a)
+    assert 'value="Kept read"' in page and 'data-revision="1"' in page
     assert f'data-stage-key="{stored.stages[0].key}"' in page
     # A gate added on the page: a key past all the sample's, never gnew1.
     top = max(int(k[1:]) for k in gate_keys)

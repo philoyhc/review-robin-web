@@ -89,7 +89,6 @@
     </div>
     <p class="pc-line muted pc-hint">Each email ticked is a template owed on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}">Emails</a>; <em>Template →</em> opens one once saved.</p>
   </div>
-  <div class="pc-item-foot"><button type="button" class="btn btn-destructive pc-rm-item" data-pc-act="remove-form">Remove the form</button></div>
   </fieldset>
   </div>
 </div>
@@ -168,7 +167,6 @@
   <div class="pi-body">
   <p class="pc-line">People added by hand, with the dossiers each holds, for the gates that follow. A Form after it writes to these dossiers.</p>
   {{ people_list("candidates", listed, url('/operator/exercises/' ~ exercise.public_id ~ '/candidates'), "dossier", "dossiers", "A CSV has an <em>Email</em> column and, if you like, a <em>Name</em> and a <em>Title</em>; each row is one dossier.", true, count=true, label="Add people", manage=("Dossiers", url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers'), not saved)) }}
-  <div class="pc-item-foot"><button type="button" class="btn btn-destructive pc-rm-item" data-pc-act="remove-candidates">Remove Create dossiers</button></div>
   </div>
 </div>
 {% endmacro %}
@@ -484,7 +482,6 @@
     </div>
   </div>
   <p class="pc-line muted">{{ ("Released " ~ o.released) if o.released else "Not released yet: its Released checkbox is on Dossiers." }}</p>
-  <div class="pc-item-foot"><button type="button" class="btn btn-destructive pc-rm-item" data-pc-act="remove-outcome">Remove the outcome</button></div>
   </fieldset>
   </div>
 </div>

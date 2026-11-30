@@ -1806,6 +1806,27 @@ def test_a_reverted_gate_stage_takes_gates_again(page: Page) -> None:
     assert along.is_disabled() and review.locator("[data-pc-split]").is_disabled()
     _revert(review)
     assert along.is_enabled() and review.locator("[data-pc-split]").is_enabled()
+    # Its gates' sessions have opened (ruling 29): its Kind, which would
+    # take them away, stays fixed (segment AD2Z rung 7a, cold read).
+    kind = review.locator('[data-pc="kind"]')
+    assert kind.is_disabled() and (kind.get_attribute("title") or "").startswith(
+        "Its Review Robin session has opened"
+    )
+
+
+def test_a_stage_s_item_keeps_its_saved_name_until_the_stage_s_is_typed(page: Page) -> None:
+    """Segment AD2Z rung 7a, cold read: loading the page renames nothing;
+    typing the stage's name names its one item, an empty name included."""
+    page.goto(f"{ORIGIN}/applydesk/operator/exercises/k7mfr3pq8z/process")
+    last = _cards(page).nth(2)  # unnamed, holding Final results
+    name = last.locator('[data-pc="item-name"]')
+    assert name.input_value() == "Final results"
+    assert not page.locator("[data-unsaved]").is_visible()
+    _revert(last)
+    last.locator('[data-pc="name"]').fill("Award")
+    assert name.input_value() == "Award"
+    last.locator('[data-pc="name"]').fill("")
+    assert name.input_value() == ""
 
 
 def test_dates_are_date_times_and_an_item_s_window_follows(page: Page) -> None:
