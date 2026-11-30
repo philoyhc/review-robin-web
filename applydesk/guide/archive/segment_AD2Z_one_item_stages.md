@@ -129,6 +129,11 @@ Taken 2026-11-29 at `4e158cd`.
 - 7h: none blocking; drag was made to match the keys.
 - Codex found further defects in rungs 4, 5, 7b and 7e; each was fixed in its PR.
 
+**`spec-writer` at close:** `applydesk/spec/applications.md` and `applydesk/spec/architecture.md` written to what shipped. Three flags were adjudicated:
+- The first-stage rule is split as the code has it: `stages.problems` refuses a gate or outcome first at Save, and `timeline_checks` requires the Form or Create dossiers at publish.
+- *Create dossiers* is refused anywhere but first, which covers "never after the Form".
+- The timeline's *Next:* item stays, since an Outcome's own stage can be the stage under way. A group's gates keep a saved `position`.
+
 **Left to the author's eye, not tested:** dragging a group's gates by pointer (keyboard-only), the Kind dropdown on arrow keys, and the tabs' partial ARIA.
 
 ## PR ladder

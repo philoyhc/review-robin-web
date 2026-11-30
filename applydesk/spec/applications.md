@@ -326,7 +326,7 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
 - **A gate** is named `Gate N · label` wherever it is listed or chosen (Home's
   timeline rows too), an outcome `Outcome N · label`.
 - **Controls.** *Required* and *Released* are checkboxes, not pills. An add
-  button reads `+Noun` in a builder (*+Panel*, *+Gate*, *+Question*),
+  button reads `+Noun` in a builder (*+Panel*, *+Question*),
   *Add new* in a table's toolbar. Creating a panel is *+Panel*, Secondary,
   wherever it is made. CSV files are *Upload CSV* and *Download CSV*, both
   Secondary. A cross-page link reads `Verb on Page →` (*Open Gate 2 →*,
@@ -573,7 +573,7 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   - **Current stage.** The stage under way, in bold, with *Closes <day>*.
     Before the first stage or in a gap between two, the next stage, with
     *Opens <day>*. After the last, the last, with *Closed <day>*. The form's
-    stage is judged on the form's own open and close, not its stage's. An
+    stage is judged on the form's window, its stage's dates. An
     exercise with no dated stage reads its form's stage, else *Not started*,
     with no line; a Closed exercise reads *Closed*, with no line. The day is
     the exercise page timeline's, so it follows `clock.FROZEN` until AD2G.
@@ -650,7 +650,7 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
     row is locked `FOR NO KEY UPDATE`).
   - **The window.** The form takes a save or a submit only while Home's *Open
     form* has opened it (`workflow.form_state`) and the stored close time, the
-    Form's `form_closes_at` else its stage's end, has not passed, to the
+    stage's end, has not passed, to the
     minute and in the exercise's timezone ("…, 23:59" holds all of 23:59). An
     open time does not open the form by itself. Before Process has saved a
     timeline there is no close time. The applicant's move is refused on the
@@ -907,13 +907,17 @@ include.
   line under the timeline says where today falls.
 - **Items**: the form as *Applicants* (items name their audience, never
   *you*), its close as a *Milestone* (*Applications close 30 Sep 2026, 23:59.*,
-  from the form's window, `stages.form_window`: the Form's own close, else
-  its stage's end; no Milestone while none is set), each gate as a
-  *Step* by name (*A step.* unnamed), each outcome by name with *released
+  from the form's window, `stages.form_window`: its stage's end; no
+  Milestone while none is set), each gate as a
+  *Step* by name (*A step.* unnamed; the applicant's page lists only the gates
+  *Shown to candidates*), each outcome by name with *released
   <date>* or *expected <the exercise's expected outcome>*. In the stage
   under way, its first outcome due replaces its place in the list as a
   *Next:* item, in the outcome's tint. Outcome values
-  appear only once released to applicants. Nothing operator-only (panels,
+  appear only once released to applicants. An Outcome's stage is a
+  *milestone*, one date: a dot on its day horizontally, its number in a square
+  vertically, its *Now* marker reading *Today*. Create dossiers is on neither
+  page's timeline. Nothing operator-only (panels,
   rules, pairs, modes) is in this shape.
 - **Layouts**: *Horizontal*, a bar of equal-width segments each heading its
   stage's column, the current one filled to today; *Vertical*, a date gutter
@@ -934,6 +938,11 @@ include.
     the problem that repeats it;
   - an Overdue stage says *Waiting on:* what is outstanding;
   - each row links to Process.
+
+  Create dossiers, being on no timeline, leads the operator's part as a row
+  before the first stage's (`home_ops.lead`): its status, its count (*N
+  dossiers* once published, *N people listed* before), what blocks its
+  publication and any warnings, and *Open Dossiers →*.
 
   Then the form's state with submitted and draft counts; each gate's state, mode,
   evaluators, pairs and progress, linking to its Evaluations gate page (no
@@ -956,8 +965,9 @@ include.
   page names the
   gate it has gone to (`workflow.closed_by`, rulings 45, 49).
   Closing and archiving themselves are not built (AD3).
-  A stage left unticked in Process's *Shown to applicants* is not on it
-  (`Stage.shown`, ruling 46); the operator's Home shows every stage.
+  A stage left unticked in Process's *Shown to candidates* is not on it
+  (`Stage.shown`, ruling 46), nor a gate unticked in a group (`Gate.shown`);
+  the operator's Home shows every stage.
 
 ### The form's state
 
@@ -1031,8 +1041,8 @@ The exercise's timeline as a stack of stage cards, on the Process tab,
 flow and every rule Dossiers applies; Form, Panels and Emails flesh out its
 nodes. Every move works in the browser, and *Save* keeps the timeline in the
 database for every exercise ("Saving Process"). A blank exercise shows one
-open card, *Stage 1*, holding nothing, with *+Form* and *+Create dossiers* offered
-(ruling 83); a sample's first stage holds its form. The cards are drawn from
+open card, *Stage 1*, holding nothing, its *Kind* unchosen (ruling 83); a
+sample's first stage holds its form. The cards are drawn from
 `stages.plan_of`, which reads the stored timeline once Process has saved the
 exercise and the sample before then, so Process, Dossiers and the status row
 agree on load. There is no Workflow card:
@@ -1054,53 +1064,118 @@ but the lobby's *Stage* column reads:
   `workflow.current_stage` is the stage holding it, else the last stage.
 
 - **Layout.** The cards in timeline order, the Outline beside them (as
-  Form's), *Save* at its foot.
-- **A stage card.** *Stage name* (an empty name reads *Stage N*, by position),
-  *Starts* and *Ends*, and *Shown to applicants*. Collapsed, it shows its
-  name, dates, status chip and a summary (`Form · Outcome: Shortlist`,
-  `2 gates`, `No gates`). Cards load collapsed; a lone card is open. At its
-  head, its status box ("Stage status"); below, its items in order: *Create dossiers*, the form,
-  gates, the outcome ("Items reorder within their stage").
+  Form's), *Save* at its foot. *+Stage* is a short button centered in the gap
+  below each card.
+- **A stage holds one item, or gates running together** (ruling 15 as
+  segment AD2Z recasts it). Its kind is *Form*, *Create dossiers*, *Outcome*
+  or *Gate* (one or more); only gates share a stage. The shape:
+  - at most one stage holds the form and at most one Create dossiers
+    (ruling 77); an outcome may follow anything, another outcome included;
+  - Create dossiers is the first stage when it exists: nothing comes before
+    it, so it is never after a Form, and a Form may follow it (ruling 84 as
+    amended, 2026-11-30);
+  - the first stage holds no gate and no outcome: it begins with the Form or
+    Create dossiers. An empty stage, the first included, is allowed while the
+    process is set up and saves; publishing refuses a first stage holding
+    neither (`timeline_checks.NO_FIRST_ITEM`), which a timeline saved
+    without one is still named by on the Outline.
+
+  `stages.problems` words these rules (`FIRST_HOLDS_COLUMNS` the first-stage
+  one) and the Outline names any breach; the server refuses a save that
+  breaks one ("Saving Process"). The kind is stored as `stage.kind` (`form`,
+  `candidates`, `outcome`, `gates`, or empty); the server derives it from the
+  items a snapshot carries, so the post names no kind.
+- **The Kind dropdown** gives a stage its item: *Choose…* (an empty stage),
+  *Form*, *Create dossiers*, *Gate*, *Outcome*. A kind the rules refuse is
+  greyed, its reason in the option's text:
+
+  | Kind | Greyed, saying |
+  |---|---|
+  | Form | *another stage holds the form* |
+  | Create dossiers | *another stage holds Create dossiers*; on any stage but the first, *Create dossiers is the first stage* |
+  | Gate, Outcome | on the first stage, *the first stage holds the Form or Create dossiers*; elsewhere, while no stage holds the Form or Create dossiers, *begin with the Form or Create dossiers* (ruling 84) |
+
+  Changing the kind of a stage that holds something asks first: what it holds
+  goes once Process is saved, and the confirm says when a gate set up in
+  Review Robin has its draft there discarded, with any instrument built
+  there. Choosing *Create dossiers* ahead of a Form for invitees asks again:
+  the Form's *Who may apply* becomes *Dossiers* and its invite list stops
+  applying. The dropdown is fixed while its stage is published, and while a
+  gate in it has its Review Robin session opened (ruling 29), the reason in
+  its title.
+- **A single item is flat and named by its stage.** Its settings are sections
+  of the stage card, with no head, no name and no *Remove* of its own. A lone
+  gate or outcome takes the stage's name as the operator types it, when the
+  item is added and when a gate is left alone (a sibling removed, *Split into
+  separate stages*); loading or saving renames nothing, and the server keeps
+  the name it is sent. A gate whose Review Robin session has opened is never
+  renamed through its stage.
+- **A group of gates** takes a name of its own (*Interviews and references*)
+  and dates spanning its gates. It is drawn as **tabs**, one per gate named
+  by the gate, with *+Gate alongside* as the last tab. One gate is open at a
+  time, the tab shown (the first when none is open); opening or adding one
+  closes the others. Each tab holds the gate's *Name*, its own window and its
+  own *Shown to candidates* above its sub-cards, which are editable only in a
+  group. The shown gate keeps its head, with its state chips and a grip that
+  reorders the group's gates with ↑ ↓ (saved as `gate.position`).
+  - *+Gate alongside* (the card's foot, on a gate stage) adds a gate to the
+    stage.
+  - *Split into separate stages* (two or more gates) gives each gate a stage
+    of its own, named as the gate and taking its gate's window, else the
+    group's, and its *Shown to candidates*.
+  - A group reduced to one gate is a one-gate stage and keeps the group's
+    name.
+- **A stage card.** Its head: the number, a kind tag (*Form*, *Create
+  dossiers*, *Gate*, *Outcome*; a group's reads *N gates*), the name (empty
+  reads *Stage N*), the dates and the status chip, which is the only chip a
+  collapsed card shows. Cards load collapsed; a lone card is open. The body
+  sits on thirds of the card's width: *Kind* takes one and *Stage name* two;
+  then *Starts*, *Ends* and *Shown to candidates*, one each, an Outcome's
+  stage showing *On* in place of *Ends* and no *Starts*, Create dossiers none
+  of the three. Below come the item's sections ("Sub-cards"). At the foot,
+  *Publish stage* first with what blocks it ("Stage status"), then the
+  buttons.
 - **Dates are typed** (author, 2026-11-18). A stage's *Starts* and *Ends* are
   date-time inputs (`stages.StageDates`, in the exercise's time zone; a bare
   day's end is its last minute, 23:59). An empty pair is unset: stored NULL,
   printed *Dates not set*. A pair with one end alone, or ending before it
-  starts, is refused at save.
-  Each item carries its own, inside its stage's: the form's *Opens* and
-  *Closes*, a gate's *From* and *To* (its review window), an outcome's *Due*.
-  Left blank, an item runs on its stage's dates and an outcome is due at its
-  end (`stages.window`; `Stage.form_when`, `Gate.when`, `Outcome.due_at`). An
-  outcome is due no sooner than the gates it reads close, those of an earlier
-  stage included. `stages.date_problems` words what breaks this: an item
-  outside its stage, reversed, or an outcome due before its gate closes. The
-  stage's end is what completes it, whatever its items' dates.
-- **Ruling 15, enforced as it is edited.** One stage holds the form, anywhere;
-  never the form and a gate together; one outcome at most per stage; an empty
-  stage is allowed. A button that would break it is disabled with the reason in
-  its title: *+Gate* on the form's stage, *+Form* on a stage with gates or
-  when another holds it, *+Outcome* on a stage with one. `stages.problems`
-  words the same rules and the Outline names any breach.
-- **The first item comes first** (ruling 84). Until a Form or a *Create
-  dossiers* is in the process, every stage offers only *+Form* and *+Create
-  dossiers*: *+Gate* and *+Outcome* are hidden, on the page and as items are
-  added or removed. Storage is not touched: a timeline saved without one is
-  still named by the Outline (`timeline_checks.NO_FIRST_ITEM`).
-- **Buttons.** Along a card's foot, flush right: *Replicate*, *+Stage*,
-  *Delete*. Each insert lands after the card and opens. *Delete* has no
-  confirmation and is disabled on the last stage. A replica leaves the form
-  behind; its gates and outcome take keys of their own, and its rules and
-  weights read them. Its gates' lines say their pages wait for the save (ruling 61), and its
-  ticked emails have no *Template →* until saved. Inside the card: *+Gate* (after the last gate, before the
-  outcome), *+Outcome*, *+Form*; each item has *Remove the form* / *the gate*
-  / *the outcome*.
-- **Items reorder within their stage** (ruling 84), by the grip on an item's
-  head, dragged or with ↑ ↓. The order is forced: *Create dossiers* first,
-  the outcome last, the Form never before *Create dossiers*; only the gates
-  between are free, and their order is saved as `gate.position`. No other item
-  order is stored. A move that breaks the order is put back, the reason shown
-  on the stage. A published stage keeps its items' order: the page refuses
-  the move, and the server refuses a save that reorders its gates
-  (`process_store.Refused`, key `published`). Items never move between stages
+  starts, is refused at save. Each kind's dates are entered once:
+  - the Form's window is its stage's (`stages.form_window` reads it);
+  - a lone gate's review window is its stage's; a gate in a group may carry
+    its own *From* and *To* inside the stage's, blank meaning the stage's
+    (`stages.window`, `Gate.when`);
+  - an Outcome has one date, a **milestone**: the stage row's *On*, stored as
+    the stage's `ends_at` with no start (`stages.on`; `StageDates.valid`
+    admits a start equal to its end);
+  - Create dossiers has none, and publishing it asks for none.
+
+  An outcome is due no sooner than the gates it reads close, those of an
+  earlier stage included. `stages.date_problems` words what breaks this: a
+  gate outside its stage, reversed, or an outcome due before its gate
+  closes. The stage's end is what completes it, whatever its gates' dates.
+- **Shown to candidates** (ruling 46; `stage.shown`, `gate.shown`) says
+  whether the candidates' timeline lists a stage. A lone gate takes its
+  stage's value. In a group each gate has its own, the stage's box is hidden,
+  and the stage is shown while one of its gates is; the candidates' timeline
+  lists only the gates shown, Home all. Save writes the stage's value from its
+  gates' (`process_save`); a gate left alone, or split out, gives its value
+  to its stage, and a gate joined by another takes its stage's. Create
+  dossiers carries none: it is never shown to participants.
+- **Buttons.** At a card's foot, after *Publish stage*: *Split into separate
+  stages* and *+Gate alongside* on a gate stage, then, flush right,
+  *Replicate* and *Delete*. *Delete* has no confirmation and is disabled on
+  the last stage. A replica leaves the Form and Create dossiers behind; its
+  gates and outcome take keys of their own, and its rules and weights read
+  them. Its gates' lines say their pages wait for the save (ruling 61), and
+  its ticked emails have no *Template →* until saved. *+Stage* adds a blank
+  stage, its *Kind* unchosen, after its card and opened (after the last
+  published stage when its card comes before it). Its *Starts* is the previous
+  stage's *Ends*, or that stage's date when it is an Outcome; after Create
+  dossiers, being undated, it fills nothing. The operator may change it.
+- **Gates reorder within their group** by the grip on the shown gate's head,
+  with ↑ ↓. A published stage keeps its gates' order: the page refuses the
+  move, and the server refuses a save that reorders them
+  (`process_store.Refused`, key `published`). Gates never move between stages
   (remove and re-add).
 - **Links in** (ruling 65). A hash names a card: `#form`, `#gate-<key>` or
   `#outcome-<key>`. Process opens and scrolls to it, on load and on a hash
@@ -1108,19 +1183,25 @@ but the lobby's *Stage* column reads:
 - **Reordering** by the card's handle, dragged or with ↑ ↓ (announcing the new
   position). A gate's or outcome's number is its place in the timeline, for display
   only, and follows as cards move; its key never changes, and the Outline and
-  Dossiers' headers follow.
-- **Items collapse.** A stage's items each have a head, always shown, with
-  its kicker, name and chips, and a toggle for the body: a gate's state,
-  results count and evaluators (*Nominated 0–2 · Panel A 1–3 · Total 3*, or
-  *No evaluators*; amber on a problem); an
-  outcome's release and emails; the form's state and emails. An open stage
-  shows its items collapsed; an item alone in its stage, or just added, is
-  open. The chips follow the edits.
-- **The form item.** *Opens*, *Closes*, *Who may apply* and *Max dossiers
-  per person* on one row (two on a phone; author, 2026-11-27), one line
-  under them (blank dates are the stage's; a link to Form), then its
-  *Emails* to applicants: *Receipt on submitting* and *Reminder to
-  drafts*. A new form ticks the receipt only.
+  Dossiers' headers follow. A published stage keeps its place, Create dossiers
+  stays first once it is, and the page refuses a move that would put a gate or
+  an outcome first, saying the first stage holds the Form or Create dossiers.
+- **Sub-cards.** An item's settings are `details` sub-cards. They start
+  shut, each saying what it holds on a summary line that follows the edits:
+  - a gate: *Entry rule* (*Enters: …*, else *Entry decided by hand*),
+    *Evaluators* (*Nominated 0–2 · Panel A 1–3 · Total 3*, or *No evaluators*;
+    amber on a problem; `stages.evaluators_summary`), *Response fields*,
+    *Method* (its type, *Confidential*) and *Results*, in that order;
+  - an outcome: *Values*, *Combined results*, *Rule* and *When released*;
+  - the Form: *Emails*.
+
+  A new gate opens its *Method*, a new outcome its *Values*; a lone item is
+  open.
+- **The form item.** *Who may apply* and *Max dossiers per person* on one
+  row (two on a phone; author, 2026-11-27), one line under them (it is open
+  for its stage's dates; a link to Form), then its *Emails* sub-card to
+  applicants: *Receipt on submitting* and *Reminder to drafts*. A new form
+  ticks the receipt only.
   - **Who may apply** (ruling 84) is a menu: *Anyone signed in*, *Invitees*
     or *Dossiers*. *Anyone signed in* and *Invitees* are stored in
     `exercise.eligibility` as `open` and `invitation`, saved with Process
@@ -1165,11 +1246,11 @@ but the lobby's *Stage* column reads:
   the directory's. A *Recheck the directory* button on the tab asks
   again for the pending people (*Recheck the directory* under Create
   dossiers' CSV; audited with `context.list` `invitees`).
-- **A gate** is one Review Robin run (ruling 28), in four parts, in this
-  order. The *Gate* and *Evaluators* cards are collapsible, start shut and
-  say what they hold on their summary line (`stages.gate_summary`,
-  `evaluators_summary`); a new gate, and an Outline jump to one, open the
-  *Gate* card for its name. Its window is its own dates, else the stage's.
+- **A gate** is one Review Robin run (ruling 28), in five sub-cards in this
+  order: *Entry rule*, *Evaluators*, *Response fields*, *Method* and
+  *Results* ("Sub-cards"), under its *Name*, which shows only in a group (a
+  lone gate is named by its stage). Its window is its own dates in a group,
+  else the stage's.
   The gate is *fixed* once its Review Robin session has opened
   (`workflow.gate_opened`: *Results in*, *Closed* in Review Robin and not
   yet pulled, *Detached* there, or *Sent* with its session under way): every control in it is disabled and a line says so, a revert of its
@@ -1189,19 +1270,19 @@ but the lobby's *Stage* column reads:
     (`…/evaluations/<key>`). In a draft exercise the line says instead
     that the page is there once the exercise is published, and a new gate
     otherwise that it is there once the gate is saved.
-  - **Gate**: *Name*; *Type* (`stages.GATE_TYPES`): *Review Robin Session*
+  - **Method**: *Type* (`stages.GATE_TYPES`): *Review Robin Session*
     (`RRW`, the instrument fixed whole) or *Review Robin Session (custom)*
     (`RRW-custom`), whose instrument Review Robin may extend around the
     gate's response fields, which it holds (`spec/linked_sessions.md`
     `instrument_structure`). The menu is live until the gate's session
     opens and as wide as its longest choice. Process's Save writes it
-    (`process_save` refuses any other value). It shows on a shut card's
+    (`process_save` refuses any other value). It shows on the sub-card's
     line, in Evaluations' *Type* column and in `process.csv`'s gate
     `detail` as `type=`; the handoff's `settings.csv` always carries
     `instruments[1].linked_mode`, `custom` or `locked`, so a gate switched
     back to the default sends the switch; *Description* (Review Robin's instrument description);
     *Confidential* (per gate: Review Robin shows each applicant as *Name
-    redacted* with their Dossier ID); the *Entry rule*. The exercise's *Help
+    redacted* with their Dossier ID). The exercise's *Help
     contact* and *Timezone* show read-only, linking to Home, where they are
     set: they are Review Robin's for every gate.
   - **Evaluators** (ruling 27): a row per ranked **source**, in order
@@ -1297,15 +1378,14 @@ but the lobby's *Stage* column reads:
     page's script redraws it on every edit of the gate's name, description or
     dates, or the stage's. Once the gate's session has opened it is frozen as
     sent (`data-fixed`), though the dates may still change.
-  - **Removing a gate set up in Review Robin** whose rosters are not sent
-    asks first: the draft there is discarded once Process is saved, with any
+  - **Removing a gate set up in Review Robin** (or changing its stage's
+    kind) whose rosters are not sent asks first: the draft there is discarded once Process is saved, with any
     instrument built in Review Robin. Review Robin's discard
     (`spec/handoffs.md` §6b) refuses anything else, so a gate with rosters
     sent or an opened session is never discarded. Simulated in the tab
     until AD6 makes the call.
-  - **Create Review Robin session** (*Secondary*) ends the gate's card, after
-    *Remove the gate* and outside the gate's lock, so a published stage's
-    locked gate is the one to set up. It is off, its reason in its
+  - **Create Review Robin session** (*Secondary*) sits in *Method*, outside
+    the gate's lock, so a published stage's locked gate is the one to set up. It is off, its reason in its
     title, until the exercise is published, the gate is saved and no field
     is one Review Robin would refuse (`stages.field_problems`); it is also
     off while the page holds unsaved changes, as the gate is set up as
@@ -1316,9 +1396,14 @@ but the lobby's *Stage* column reads:
     a gate already set up or sent. A replicated stage's gates start off until
     saved. Simulated in the tab, sharing the store the Review Robin card
     reads (`applydesk-rr-setup:<exercise>`), until AD6 makes real calls.
-- **The outcome.** *Name*, *Due* (a date-time, blank for the stage's end), *Values* (a row each, *+Value*, *Remove*; the list's order is the order of its values), *Rule*, and, when
-  more than one gate is in scope, the *Combined result*: a weight per gate's numeric result, as
-  percentages; weights that all sit at 0 are no combined result, flagged only when a rule reads one. Scope is the gates since the previous outcome (ruling 13); the
+- **The outcome** is named by its stage; its one date is the stage row's *On*
+  (a milestone, "Dates are typed"). Its sub-cards: *Values* (a row each,
+  *+Value*, *Remove*; the list's order is the order of its values; rows, not
+  one comma-separated box, because a value is keyed), *Combined results*,
+  *Rule*, and *When released*. *Combined results* is a weight per gate's
+  numeric result, as percentages, and is hidden under two weighed results;
+  weights that all sit at 0 are no combined result, flagged only when a rule
+  reads one. Scope is the gates since the previous outcome (ruling 13); the
   weights follow as gates are added, removed or moved, a new gate takes what is
   left of 100, and the item says when the gates changed. *When released*, per
   audience, *Applicants* and *Evaluators* each with *Update timeline*
@@ -1387,8 +1472,8 @@ but the lobby's *Stage* column reads:
   its chip carry it.
   - **Publish stage** takes a Draft to Published, and is disabled, saying why,
     while `locks.publish_problems` names anything, which the box lists: the
-    stage has no start and end, or ends before it starts; an item's dates
-    (above); the stage before it is not published (a stage is never published
+    stage has no start and end (an Outcome's, no date; Create dossiers asks
+    for none), or ends before it starts; an item's dates (above); the stage before it is not published (a stage is never published
     before the one before it); a form with no questions; a gate with no
     evaluators, a source with none to give, a
     Total outside its sources' bounds; an outcome with no values; any rule that
@@ -1413,18 +1498,19 @@ but the lobby's *Stage* column reads:
     stay `Exercise.state`'s (AD3).
   - **A published stage fixes**, each control disabled with its reason
     (`locks.stage_lock`, `item_lock`; one source, so no page disagrees): its
-    name, *Starts*, *Shown to applicants* and its place in the order; adding to
-    it and deleting it; and every setting of every item (the form's emails, a
-    gate's name, rule, sources, fields and results, an outcome's name, values,
-    rule and release emails, removing either), also an item's start date. Only
-    ends stay editable (the stage's *Ends*, each item's end: *Closes*, *To*,
-    *Due*), a stage's own fix being a revert. A gate whose session has opened is
+    name, *Kind*, *Starts*, *Shown to candidates* (each gate's too) and its
+    place in the order; adding to it and deleting it; and every setting of
+    every item (the form's emails, a gate's name, rule, sources, fields and
+    results, an outcome's values, rule and release emails), also a gate's
+    own start. Only ends stay editable (the stage's *Ends*, or an Outcome's
+    *On*, a group gate's own *To*), a stage's own fix being a revert. A gate whose session has opened is
     fixed whatever its stage's status. Draft stages stay fully editable.
   - **Elsewhere**, the same locks: Form is read-only ("The Form page"),
     Dossiers fixes an opened gate's cells and gates *Released* on owed emails
     ("The Dossiers page"), and Home fixes blind review ("Details").
-- **The Outline** lists each stage by name and dates with its items beneath,
-  the counts (stages, gates, outcomes) and every problem, among them a gate
+- **The Outline** lists a line per stage (number, kind tag, name, dates; a
+  lone gate adds its evaluators), a group's gates beneath it, the counts
+  (stages, gates, outcomes) and every problem, among them a gate
   with no evaluators. A stage or item is a button: it opens its card and goes to
   it. *Save* and the *Unsaved changes* marker sit at its foot, kept as Form's
   are (ruling 23): a warning on leaving with changes pending.
@@ -1444,7 +1530,7 @@ but the lobby's *Stage* column reads:
     refused as having no shape to be kept in: a date range with one end alone,
     a weight that is blank or not a whole percent, an evaluator count that is
     not a whole number, a result reading a field its gate lacks, a panel
-    source the exercise lacks), then ruling 15's shape (`stages.problems`),
+    source the exercise lacks), then ruling 15's shape (`stages.problems`, the first-stage rule included),
     dates that run backwards, two items sharing a key or an outcome two
     values of one label, and rules naming a removed target (above).
   - **Keys** (ruling 37). A stage, gate, outcome, gate field, result and
@@ -1460,12 +1546,13 @@ but the lobby's *Stage* column reads:
     Evaluator sources and outcome weights are replaced by each save.
   - **Published stages** (ruling 35). The server refuses what the page
     disables on a published stage: removing it, changing its name, start or
-    *Shown to applicants*, and adding a gate, outcome or form to it. Its end
+    *Shown to candidates* (a gate's too), and adding a gate, outcome or form to
+    it. Its end
     stays editable. Reverting a stage to draft goes with the save that
     records it, audited with its reason (`exercise.stage_reverted`). A
     rule or value edit on a published stage is not refused by the save.
-  - **The form's window and state** are on the stage holding the form
-    (`form_opens_at`, `form_closes_at`, `form_state`); that stage is their one
+  - **The form's window and state** are on the stage holding the form: its
+    `starts_at` and `ends_at`, and `form_state`; that stage is their one
     source. A form moved to another stage takes its state with it, and the
     state it is first stored with is the exercise's (a draft's `draft`,
     a published one's `open` or `closed`).
@@ -1488,10 +1575,11 @@ but the lobby's *Stage* column reads:
   on Dossiers →*. The entries are rows of the Dossiers page's one table
   (author, 2026-11-27), before and after publishing. A Form after it invites
   from its dossiers (the Form's *Who may apply*); feeding gates as dossiers
-  is not built. At most one stage holds it, with the form, with gates or
-  alone (`stages.problems`): *+Create dossiers* is disabled with its reason
-  once an exercise has one, and *Remove Create dossiers* removes the item,
-  not the list. Each add and removal is made at once, audited, not waiting
+  is not built. It is a stage of its own, the first, undated and never
+  shown to participants, on neither timeline; at most one stage holds it
+  (`stages.problems`). Its *Kind* option is greyed with its reason once an
+  exercise has one, and changing its stage's kind removes the item, not the
+  list. It still publishes, which is what creates its dossiers. Each add and removal is made at once, audited, not waiting
   for *Save*.
   - **No most per person** (author, 2026-11-27): *Max dossiers per person*
     is the Form's alone; a person holds as many dossiers as are added.
