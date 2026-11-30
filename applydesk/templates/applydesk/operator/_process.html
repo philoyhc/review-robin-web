@@ -362,8 +362,12 @@
       gate.hidden = out.hidden = !(holder || candHolder);
       var empty = card.querySelector("[data-pc-empty]");
       if (empty) empty.textContent = holder || candHolder ? "Nothing in this stage yet: add the form, a gate or an outcome." : "Nothing yet: begin with the Form or Create dossiers.";
-      card.querySelector("[data-pc-alongside]").hidden = !hasGates;
-      card.querySelector("[data-pc-split]").hidden = items(card, "gate").length < 2;
+      // Hidden by kind; enabled here and fixed again by locksOf while the
+      // stage is published, so a revert or a replica frees them (Codex).
+      var along = card.querySelector("[data-pc-alongside]"), splitBtn = card.querySelector("[data-pc-split]");
+      along.hidden = !hasGates;
+      splitBtn.hidden = items(card, "gate").length < 2;
+      [along, splitBtn].forEach(function (b) { b.disabled = false; b.removeAttribute("title"); });
       // A gate alone in its stage runs on the stage's dates, entered once;
       // its own window is for a gate among several (segment AD2Z).
       var lone = items(card, "gate").length === 1;
@@ -1238,7 +1242,7 @@
   // A stage of several gates split in two or more: each gate after the
   // first takes a stage of its own after it, named as the gate; each
   // stage, this one too, takes its gate's own window, else the group's
-  // dates (cold read), and whether applicants see it.
+  // dates (cold read; Codex), and whether applicants see it.
   function split(card) {
     var after = card, shown = card.querySelector('[data-pc="shown"]').checked;
     var group = { from: field(card, "from"), to: field(card, "to") };

@@ -1754,6 +1754,18 @@ def test_a_replica_of_an_opened_gate_follows_its_own_settings(page: Page) -> Non
     assert "open 2–31 Oct 2026" in (send.text_content() or "")
 
 
+def test_a_reverted_gate_stage_takes_gates_again(page: Page) -> None:
+    """Codex on #4313: *+Gate alongside*, fixed while published, is free
+    once the stage is reverted to draft."""
+    page.goto(MODEL)
+    review = _cards(page).nth(1)
+    _open(review)
+    along = review.locator("[data-pc-alongside]")
+    assert along.is_disabled() and review.locator("[data-pc-split]").is_disabled()
+    _revert(review)
+    assert along.is_enabled() and review.locator("[data-pc-split]").is_enabled()
+
+
 def test_dates_are_date_times_and_an_item_s_window_follows(page: Page) -> None:
     """Segment AD1K (author, 2026-11-18): a stage's and its items' dates
     are date-time inputs; a gate's send line reads its own window, or its
