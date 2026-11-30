@@ -14,7 +14,10 @@ an older page is refused by ``application.revision``.
 What a *Select people* answer may name is the caller's to say (``known``):
 a panel's members, or the directory's people, which only a request can
 ask. A submission writes its dossier as it is submitted, in the same
-transaction (segment AD4D: `dossiers.for_application`).
+transaction (segment AD4D: `dossiers.for_application`). The Form's *Max
+dossiers per person* holds at start and at submit, counting the person's
+submitted applications that are not withdrawn, under a lock on their row
+(AD4D rung 3).
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from applydesk import audit, db, dossiers, eligibility, form_store, ids, sample_data, workflow
@@ -105,6 +108,42 @@ def is_open(session: Session, exercise: Exercise, now: datetime | None = None) -
     return here <= close
 
 
+def _lock(session: Session, person: Person) -> None:
+    """One person's moves one at a time: FOR NO KEY UPDATE on their row,
+    as `exercises.make` does, so two clicks make one draft and two submits
+    cannot both pass the maximum (AD4C, AD4D)."""
+    session.scalar(select(Person.id).where(Person.id == person.id).with_for_update(key_share=True))
+
+
+def held(session: Session, exercise: Exercise, person: Person) -> int:
+    """How many of the person's applications count toward *Max dossiers
+    per person*: submitted and not withdrawn (segment AD4D). A draft does
+    not count, nor one withdrawn, which frees its place (G4)."""
+    return (
+        session.scalar(
+            select(func.count())
+            .select_from(Application)
+            .where(
+                Application.exercise_id == exercise.id,
+                Application.person_id == person.id,
+                Application.state == "submitted",
+            )
+        )
+        or 0
+    )
+
+
+def _at_most(session: Session, exercise: Exercise, person: Person) -> None:
+    most = exercise.dossiers_per_person or 1
+    if held(session, exercise, person) >= most:
+        allows = "one application" if most == 1 else f"{most} applications"
+        raise Refused(
+            f"You already hold {allows}, the most this exercise allows. "
+            "Withdrawing one frees a place.",
+            "at_most",
+        )
+
+
 def _allowed(session: Session, exercise: Exercise, person: Person) -> None:
     if eligibility.may_apply(session, exercise, person) is None:
         raise Refused("You are not among those who may apply to this exercise.", "not_admitted")
@@ -134,11 +173,12 @@ def start(session: Session, exercise: Exercise, person: Person) -> Application:
     one (one draft per applicant per exercise). Flushes."""
     _allowed(session, exercise, person)
     # One person's starts one at a time, so two clicks make one draft (the
-    # cold read): FOR NO KEY UPDATE on their row, as `exercises.make` does.
-    session.scalar(select(Person.id).where(Person.id == person.id).with_for_update(key_share=True))
-    held = open_draft(session, exercise, person)
-    if held is not None:
-        return held
+    # cold read).
+    _lock(session, person)
+    draft = open_draft(session, exercise, person)
+    if draft is not None:
+        return draft
+    _at_most(session, exercise, person)  # a draft continued is not a new one
     version = form_store.current_version(session, exercise)
     if version is None:
         raise Refused("This exercise's form is not published yet.", "no_form")
@@ -374,11 +414,15 @@ def submit(
 ) -> dict[str, str]:
     """Save, then check every answer against its version's rules: with
     none broken the draft is submitted; else it stays a draft, its answers
-    kept, and the problems are returned by key. Flushes."""
+    kept, and the problems are returned by key. Past *Max dossiers per
+    person* it is refused (``at_most``) after the save, which the caller
+    keeps. Flushes."""
+    _lock(session, person)  # two submits cannot both pass the maximum
     application = save(session, exercise, application, person, sent, opened)
     found = problems(cards(session, application), application.answers or {}, known)
     if found:
         return found
+    _at_most(session, exercise, person)
     application.state = "submitted"
     application.submitted_at = _now()
     application.form_revision = exercise.form_revision
@@ -474,7 +518,8 @@ def draft_of(public_id: str) -> Draft | None:
 
 def start_refusal(exercise_id: str, person_id: int | None) -> str:
     """Why *Start an application* is not offered, as a `Refused` key ("" when
-    it is): not admitted, closed, or no published form (the cold read)."""
+    it is): not admitted, closed, no published form (the cold read), or the
+    person at *Max dossiers per person* with no draft to continue (AD4D)."""
     if person_id is None:
         return "not_admitted"
     session = db.new_session()
@@ -485,9 +530,13 @@ def start_refusal(exercise_id: str, person_id: int | None) -> str:
             return "not_admitted"
         try:
             _allowed(session, exercise, person)
+            if form_store.current_version(session, exercise) is None:
+                return "no_form"
+            if open_draft(session, exercise, person) is None:
+                _at_most(session, exercise, person)
         except Refused as refused:
             return refused.key
-        return "" if form_store.current_version(session, exercise) is not None else "no_form"
+        return ""
     finally:
         session.close()
 

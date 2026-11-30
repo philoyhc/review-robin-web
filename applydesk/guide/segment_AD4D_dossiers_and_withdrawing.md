@@ -64,6 +64,7 @@ Taken 2026-11-30 at `3b813d9`.
 
 Open. Plan merged (#4327); the cumulative read's base is `f3d62cf`.
 - Rung 2 (2026-11-30): `dossiers.for_application` mints the dossier at submit where the Form is the first stage (`dossiers.form_first`), audited as `dossier.created`; one already held is kept for rung 5.
+- Rung 3 (2026-11-30): `submissions.held` counts the person's submitted applications. `start` refuses at the maximum unless a draft is there to continue (`start_refusal`'s `at_most`, worded on the exercise page). `submit` takes the person's row lock, then refuses past the maximum after the answers pass; the route commits the save, so the draft keeps them. As built, the one-draft rule already keeps a person from holding two drafts, so the maximum is crossed only when it is lowered or an application returns to draft (rung 5). The tests cover that path; the lock serializes a person's submits rather than a concurrency test proving it.
 
 ## PR ladder
 
