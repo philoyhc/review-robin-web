@@ -6,8 +6,8 @@ submit (AD4), so none is made in advance.
 
 A person is listed once per exercise (``uq_invitee_pair``). Removing
 someone sets ``removed_at``; adding them again clears it on the same row.
-A CSV saves its good rows and lists the rest back, as Create dossiers'
-does: each row is one address and, if given, a name. Each add and removal
+A CSV saves its good rows and lists the rest back (`candidates.read_csv`):
+each row is one address and, if given, a name. Each add and removal
 is audited. The list is kept as each change is made, not by Process's Save.
 """
 

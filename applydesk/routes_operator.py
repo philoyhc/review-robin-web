@@ -24,6 +24,7 @@ from applydesk import (
     directory,
     directory_check,
     dossier_fields,
+    dossier_upload,
     dossiers,
     email_store,
     extract,
@@ -897,6 +898,46 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
                 listed="candidates" if svc is candidates else "invitees",
             )
             said = recheck_line(counts, lookup.unchecked_reason)
+        elif action == "csv_preview" and svc is candidates and isinstance(got.get("text"), str):
+            # Segment AD4G: what Upsert and Replace would each do, or the
+            # file's bad rows; nothing written, the directory not asked.
+            seen = dossier_upload.preview(session, exercise.public_id, got["text"])
+            return JSONResponse(
+                {
+                    "preview": {
+                        "rows": seen.rows,
+                        "bad": list(seen.bad),
+                        "ignored": list(seen.ignored),
+                        "adds": seen.adds,
+                        "changes": seen.changes,
+                        "removes": seen.removes,
+                    }
+                }
+            )
+        elif action == "csv" and svc is candidates and isinstance(got.get("text"), str):
+            mode = got.get("mode", "upsert")
+            if mode not in dossier_upload.MODES:
+                raise candidates.Refused("That change is malformed.")
+            put_in = dossier_upload.apply(
+                session,
+                exercise.public_id,
+                got["text"],
+                mode,
+                actor,
+                lookup=lookup,
+                tenant_id=(identity.tenant_id or "").strip(),
+            )
+            said = (
+                ", ".join(
+                    [f"{put_in.added} added"]
+                    + ([f"{put_in.changed} changed"] if put_in.changed else [])
+                    + ([f"{put_in.unchanged} unchanged"] if put_in.unchanged else [])
+                    + ([f"{put_in.removed} removed"] if put_in.removed else [])
+                )
+                + ". "
+                + (f"Columns not read: {', '.join(put_in.ignored)}. " if put_in.ignored else "")
+                + directory_line(put_in.directory, put_in.unchecked_reason)
+            ).strip()
         elif action == "csv" and isinstance(got.get("text"), str):
             done = svc.import_csv(
                 session,
@@ -917,6 +958,9 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
             raise candidates.Refused("That change is malformed.")
         session.commit()
         listed = svc.listing(session, exercise.public_id)
+    except dossier_upload.BadRows as why:
+        session.rollback()
+        return JSONResponse({"error": str(why), "bad": list(why.rows)}, status_code=400)
     except candidates.Refused as why:
         session.rollback()
         return JSONResponse({"error": str(why)}, status_code=400)

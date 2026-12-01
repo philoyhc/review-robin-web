@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from applydesk import candidates, db, people, stages
+from applydesk import candidates, db, dossier_upload, people, stages
 from applydesk.models import AuditEvent, Candidate, Person
 from applydesk.tests._host import host_with
 
@@ -65,8 +66,8 @@ def test_a_csv_row_a_dossier_with_its_title() -> None:
         text = (
             "Email,Title\neve@example.edu,Project A\neve@example.edu,Project B\neve@example.edu,\n"
         )
-        done = candidates.import_csv(session, MODEL, text, None)
-        assert (done.added, done.already, done.bad) == (3, 0, ())
+        done = dossier_upload.apply(session, MODEL, text, "upsert", None)
+        assert (done.added, done.unchanged, done.removed) == (3, 0, 0)
         assert [c.title for c in candidates.listing(session, MODEL)] == [
             "Project A",
             "Project B",
@@ -77,22 +78,29 @@ def test_a_csv_row_a_dossier_with_its_title() -> None:
         session.close()
 
 
-def test_a_csv_saves_its_good_rows_and_lists_the_rest_back() -> None:
+def test_a_csv_with_a_bad_row_saves_nothing_and_a_good_one_matches() -> None:
+    """Segment AD4G: a bad row refuses the file whole, listed back; a row
+    without a title is *Dossier n* by its place among the person's rows,
+    so it matches the entry the search made."""
     session = db.new_session()
     try:
         bob = people.pending(session, "bob@example.edu", None)
         candidates.add(session, MODEL, bob, "search", None)
         text = (
-            "﻿Name,EMAIL\n"
+            "\ufeffName,EMAIL\n"
             "Ada Lovelace,ada@example.edu\n"
             ",bob@example.edu\n"
             "Not one,nobody\n"
             "Ada again,ADA@example.edu\n"
             "\n"
         )
-        done = candidates.import_csv(session, MODEL, text, None)
-        assert (done.added, done.already) == (3, 0)  # Ada twice is two dossiers
-        assert done.bad == ("Row 4: “nobody” is not an email address.",)
+        with pytest.raises(dossier_upload.BadRows) as refused:
+            dossier_upload.apply(session, MODEL, text, "upsert", None)
+        assert refused.value.rows == ("Row 4: “nobody” is not an email address.",)
+        assert len(candidates.listing(session, MODEL)) == 1
+        good = text.replace("Not one,nobody\n", "")
+        done = dossier_upload.apply(session, MODEL, good, "upsert", None)
+        assert (done.added, done.unchanged) == (2, 1)  # Ada twice is two dossiers
         ada = session.scalar(select(Person).where(Person.email_key == "ada@example.edu"))
         assert ada is not None and ada.display_name == "Ada Lovelace"
         session.commit()
@@ -102,28 +110,30 @@ def test_a_csv_saves_its_good_rows_and_lists_the_rest_back() -> None:
 
 def test_a_csv_address_too_long_to_store_is_a_bad_row() -> None:
     """Codex on #4161: an address longer than a person row holds is listed
-    back with the bad rows, and the good rows still save."""
+    back with the bad rows, refusing the file (segment AD4G)."""
     long = "a" * 315 + "@x.edu"  # 321 characters: matches the pattern, too long
     session = db.new_session()
     try:
-        done = candidates.import_csv(session, MODEL, f"Email\n{long}\nok@example.edu\n", None)
-        assert done.added == 1 and len(done.bad) == 1
-        assert done.bad[0].startswith("Row 2: “aaa") and "is not an email address" in done.bad[0]
-        assert [c.email for c in candidates.listing(session, MODEL)] == ["ok@example.edu"]
+        text = f"Email\n{long}\nok@example.edu\n"
+        with pytest.raises(dossier_upload.BadRows) as refused:
+            dossier_upload.apply(session, MODEL, text, "upsert", None)
+        (row,) = refused.value.rows
+        assert row.startswith("Row 2: “aaa") and "is not an email address" in row
+        assert candidates.listing(session, MODEL) == ()
     finally:
         session.close()
 
 
-def test_a_csv_field_past_the_parser_s_limit_stops_the_read_not_the_upload() -> None:
+def test_a_csv_field_past_the_parser_s_limit_refuses_the_file() -> None:
     """Codex on #4161: a field longer than ``csv``'s limit raises
-    ``csv.Error``; the rows before it save and the rest are listed back."""
+    ``csv.Error``; the file is refused, its rows unsaved (segment AD4G)."""
     huge = "x" * 140_000
     session = db.new_session()
     try:
         text = f"Email,Name\nok@example.edu,Ok\nlate@example.edu,{huge}\nafter@example.edu,\n"
-        done = candidates.import_csv(session, MODEL, text, None)
-        assert done.added == 1
-        assert done.bad == ("Row 3 could not be read; the rows after it were not read.",)
+        with pytest.raises(dossier_upload.BadRows) as refused:
+            dossier_upload.apply(session, MODEL, text, "upsert", None)
+        assert refused.value.rows == ("Row 3 could not be read; the rows after it were not read.",)
     finally:
         session.close()
 
@@ -131,12 +141,8 @@ def test_a_csv_field_past_the_parser_s_limit_stops_the_read_not_the_upload() -> 
 def test_a_csv_without_an_email_column_is_refused() -> None:
     session = db.new_session()
     try:
-        try:
-            candidates.import_csv(session, MODEL, "Name\nAda\n", None)
-        except candidates.Refused as why:
-            assert "Email column" in str(why)
-        else:
-            raise AssertionError("refused")
+        with pytest.raises(candidates.Refused, match="Email column"):
+            dossier_upload.apply(session, MODEL, "Name\nAda\n", "upsert", None)
     finally:
         session.close()
 
@@ -171,10 +177,11 @@ def test_the_routes_add_remove_and_upload() -> None:
     for count in (2.5, "2", True, 0, 21):
         odd = _post(client, {"action": "add", "person_id": cy_id, "count": count})
         assert odd.status_code == 400 and "1 to 20" in odd.json()["error"], count
-    upload = _post(client, {"action": "csv", "text": "Email\ndee@example.edu\nbad\n"})
+    refused = _post(client, {"action": "csv", "text": "Email\ndee@example.edu\nbad\n"})
+    assert refused.status_code == 400 and len(refused.json()["bad"]) == 1  # segment AD4G
+    upload = _post(client, {"action": "csv", "text": "Email\ndee@example.edu\n"})
     assert upload.status_code == 200
     assert upload.json()["said"].startswith("1 added. Directory: ")  # segment AD2Y
-    assert len(upload.json()["bad"]) == 1
     entry = added.json()["candidates"][0]
     assert entry["person_id"] == cy_id and entry["title"] == "Dossier 1"
     removed = _post(client, {"action": "remove", "entry_id": entry["id"]})

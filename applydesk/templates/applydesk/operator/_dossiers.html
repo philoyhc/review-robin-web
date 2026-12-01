@@ -61,7 +61,7 @@
   </div>
   {% if by_hand %}{% from "applydesk/operator/_process_cards.html" import people_list with context %}
   <div class="ap-hand-add" data-people-root>
-    {{ people_list("candidates", (), url('/operator/exercises/' ~ exercise.public_id ~ '/candidates'), "dossier", "dossiers", "A CSV has an <em>Email</em> column and, if you like, a <em>Name</em> and a <em>Title</em>; each row is one dossier.", true, count=true, label="Add people", strip=true, recheck=true) }}
+    {{ people_list("candidates", (), url('/operator/exercises/' ~ exercise.public_id ~ '/candidates'), "dossier", "dossiers", "A CSV has an <em>Email</em> column and, if you like, a <em>Name</em>, a <em>Title</em> and a column for each dossier field; each row is one dossier, matched to one listed by its address and title.", true, count=true, label="Add people", strip=true, recheck=true) }}
   </div>
   {% endif %}
   <p class="ap-said" data-ap-said aria-live="polite"></p>

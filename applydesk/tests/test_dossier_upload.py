@@ -1,0 +1,170 @@
+"""A *Create dossiers* CSV upload (segment AD4G rung 5,
+`applydesk/dossier_upload.py`): rows matched to entries by address and
+title; columns filling the dossier fields by label, each cell checked by
+its field's rules; *Upsert* and *Replace*; a bad row refusing the file;
+the preview's counts; Process's and Dossiers' upload asking first."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from applydesk import candidates, db, dossier_fields, dossier_upload, local_seed
+from applydesk.dossier_fields import Field
+from applydesk.models import AuditEvent, Candidate, Exercise
+from applydesk.models import Stage as StageRow
+from applydesk.tests._host import host_with
+
+pytestmark = pytest.mark.usefixtures("applydesk_db")
+
+DEPT = Field("", "Department", "list", options="Physics, Chemistry", exclusive=True)
+AREAS = Field("", "Areas", "list", options="Optics, Fluids, Ions", exclusive=False)
+YEAR = Field("", "Year", "integer", min="1", max="4", required=True)
+
+
+@pytest.fixture
+def session() -> Iterator[Session]:
+    s = db.new_session()
+    yield s
+    s.close()
+
+
+@pytest.fixture
+def exercise(session: Session) -> Exercise:
+    """The local seed's Create dossiers exercise with its entries removed
+    and three dossier fields."""
+    made = next(m for m in local_seed.seed_local() if m.name == local_seed.CREATE_DOSSIERS)
+    found = session.scalars(select(Exercise).where(Exercise.public_id == made.public_id)).one()
+    session.execute(
+        update(StageRow)
+        .where(StageRow.exercise_id == found.id, StageRow.kind == "candidates")
+        .values(status="draft")
+    )
+    for entry in candidates.listing(session, found.public_id):
+        candidates.remove(session, found.public_id, entry.id, None)
+    dossier_fields.save(session, found, [DEPT, AREAS, YEAR], None)
+    session.commit()
+    return found
+
+
+def _fields(session: Session, exercise: Exercise) -> dict[tuple[str, str], dict[str, object]]:
+    rows = session.scalars(
+        select(Candidate).where(
+            Candidate.exercise_id == exercise.id, Candidate.removed_at.is_(None)
+        )
+    )
+    listed = {c.id: c.email for c in candidates.listing(session, exercise.public_id)}
+    return {(listed[c.id], c.title): dict(c.fields or {}) for c in rows}
+
+
+FILE = (
+    "Email,Title,department,Areas,Year,Notes\n"
+    'ann@example.edu,Lens,Physics,"Optics, Ions",2,x\n'
+    "ann@example.edu,,Chemistry,,3,\n"
+    "bo@example.edu,Pump,,Fluids,1,\n"
+)
+
+
+def test_columns_fill_the_fields_by_label(session: Session, exercise: Exercise) -> None:
+    pid = exercise.public_id
+    seen = dossier_upload.preview(session, pid, FILE)
+    assert (seen.rows, seen.bad, seen.ignored) == (3, (), ("Notes",))
+    assert (seen.adds, seen.changes, seen.removes) == (3, 0, 0)
+    done = dossier_upload.apply(session, pid, FILE, "upsert", None)
+    assert (done.added, done.changed, done.removed, done.ignored) == (3, 0, 0, ("Notes",))
+    assert _fields(session, exercise) == {
+        ("ann@example.edu", "Lens"): {"d1": "Physics", "d2": ["Optics", "Ions"], "d3": "2"},
+        ("ann@example.edu", "Dossier 2"): {"d1": "Chemistry", "d3": "3"},
+        ("bo@example.edu", "Pump"): {"d2": ["Fluids"], "d3": "1"},
+    }
+
+
+def test_upsert_changes_and_adds_replace_also_removes(session: Session, exercise: Exercise) -> None:
+    pid = exercise.public_id
+    dossier_upload.apply(session, pid, FILE, "upsert", None)
+    # Ann's Lens changes (a blank cell clears it); Bo's Pump is not in the
+    # file; Cy is new. Case and spaces in the title still match.
+    second = (
+        "Email,Title,Department,Year\nANN@example.edu, lens ,,4\ncy@example.edu,Kiln,Physics,1\n"
+    )
+    seen = dossier_upload.preview(session, pid, second)
+    assert (seen.adds, seen.changes, seen.removes) == (1, 1, 2)
+    done = dossier_upload.apply(session, pid, second, "upsert", None)
+    assert (done.added, done.changed, done.unchanged, done.removed) == (1, 1, 0, 0)
+    now = _fields(session, exercise)
+    # The Areas column absent leaves Ann's areas as they were.
+    assert now[("ann@example.edu", "Lens")] == {"d2": ["Optics", "Ions"], "d3": "4"}
+    assert len(now) == 4
+    done = dossier_upload.apply(session, pid, second, "replace", None)
+    assert (done.added, done.changed, done.unchanged, done.removed) == (0, 0, 2, 2)
+    assert set(_fields(session, exercise)) == {
+        ("ann@example.edu", "Lens"),
+        ("cy@example.edu", "Kiln"),
+    }
+    event = session.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.event_type == "candidate.imported")
+        .order_by(AuditEvent.id.desc())
+    ).first()
+    assert event is not None and (event.detail or {})["context"] == {"mode": "replace"}
+    assert (event.detail or {})["counts"]["removed"] == 2
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("Email,Year\na@example.edu,5\n", "Row 2, Year: At most 4."),
+        ("Email,Year\na@example.edu,\n", "Row 2, Year: An answer is required."),
+        ("Email,Year,Department\na@example.edu,1,Biology\n", "Row 2, Department: Choose"),
+        (
+            'Email,Year,Department\na@example.edu,1,"Physics, Chemistry"\n',
+            "Row 2, Department: Choose one.",
+        ),
+        ("Email\na@example.edu\n", "The file has no Year column, and it is required."),
+        (
+            "Email,Title,Year\na@example.edu,X,1\nA@example.edu,x,2\n",
+            "Row 3: A@example.edu, x, is in the file twice.",
+        ),
+    ],
+)
+def test_a_bad_row_refuses_the_file(
+    session: Session, exercise: Exercise, text: str, said: str
+) -> None:
+    seen = dossier_upload.preview(session, exercise.public_id, text)
+    assert seen.bad and seen.bad[0].startswith(said)
+    with pytest.raises(dossier_upload.BadRows):
+        dossier_upload.apply(session, exercise.public_id, text, "replace", None)
+    assert candidates.listing(session, exercise.public_id) == ()
+
+
+def test_a_field_column_twice_is_refused(session: Session, exercise: Exercise) -> None:
+    with pytest.raises(candidates.Refused, match="Year column twice"):
+        dossier_upload.preview(session, exercise.public_id, "Email,Year,year\n")
+
+
+def test_the_route_previews_then_saves_as_the_mode_picked(exercise: Exercise) -> None:
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    url = f"/applydesk/operator/exercises/{exercise.public_id}/candidates"
+    seen = client.post(url, json={"action": "csv_preview", "text": FILE})
+    assert seen.status_code == 200
+    assert seen.json()["preview"] == {
+        "rows": 3,
+        "bad": [],
+        "ignored": ["Notes"],
+        "adds": 3,
+        "changes": 0,
+        "removes": 0,
+    }
+    odd = client.post(url, json={"action": "csv", "text": FILE, "mode": "merge"})
+    assert odd.status_code == 400 and "malformed" in odd.json()["error"]
+    saved = client.post(url, json={"action": "csv", "text": FILE, "mode": "upsert"})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["said"].startswith("3 added. Columns not read: Notes. Directory: ")
+    bad = client.post(url, json={"action": "csv", "text": "Email,Year\nx@example.edu,9\n"})
+    assert bad.status_code == 400 and bad.json()["bad"] == ["Row 2, Year: At most 4."]
+    page = client.get(f"/applydesk/operator/exercises/{exercise.public_id}/dossiers").text
+    assert 'data-cand-mode="replace">Replace' in page
