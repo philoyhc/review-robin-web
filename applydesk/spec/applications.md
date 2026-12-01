@@ -764,6 +764,21 @@ blank exercise shows the form's own card and one empty String card, open.
   keeps the question, help text, *Required* and visibility, and empties the
   new type's settings: a photo's ratio starts at 4:5, a list at *Choose
   one* and Select people at *Institution-wide*.
+- **From the dossier.** A question card gets a *From the dossier* menu where
+  Create dossiers defines fields ("The Process page"), and a card already
+  linked keeps it: *—* or one field, then *Pre-fill,
+  editable* (the answer box starts with the field's value, and what the
+  applicant submits is theirs to overwrite) or *Show only* (the value is
+  displayed, not an input, and the question takes no answer; it cannot be
+  *Required*). The menu enables only fields of the question's type and, for a
+  List, the same options in any order and the same choose one or any. The
+  link is the card's `prefill` (the field's key) and `prefill_mode` (`edit` or
+  `show`), kept on the card and frozen with the version; changing the card's
+  type drops it. *Save* refuses a link to a field of another type, one no
+  longer kept and a *Required* *Show only* question, naming it; publishing
+  the Form's stage names one still wrong. A link whose field has been removed
+  draws as *(removed)* for *Save* to name. Drawing the form from the link and
+  writing back at submit are not built (AD4F).
 - **Visibility** is per card: *Shown to evaluators* or *Not shown*; a new
   card is *Not shown*, the side that hides.
   *Ruled, not built (ruling 79, `applydesk/guide/todo_master.md`; segment
@@ -1424,7 +1439,14 @@ but the lobby's *Stage* column reads:
   | An outcome | A named gate result (`≥` / `<` a number, or *is* a list's option); entry at a gate; the combined result; an earlier outcome; a form answer; the best N |
 
   - **A form answer** is the application's answer, as submitted, to a
-    choose-one *List* question of Form, *is* one of its options.
+    choose-one *List* question of Form, *is* one of its options. It also
+    reads a Create dossiers dossier's choose-one *List* field, named by the
+    field's label, *is* one of its options (`sample_data.rule_lists`); the
+    value is read off the dossier itself (`dossier_fields.rule_values`), a
+    field once *Choose any* holding one pick read as that pick, and a retired
+    field's stored values never read. A condition naming a field no longer
+    kept as a choose-one *List* field is flagged on the Outline, and a save
+    that would leave it so is refused, as a removed question's is.
   - **The best N** (`top`, an outcome's) ranks, by a gate's numeric result,
     the dossiers its branch reaches and keeps the N highest; a tie at the cut
     takes every tied dossier, and Dossiers' proposal says so (*21 at the cut
@@ -1593,26 +1615,97 @@ but the lobby's *Stage* column reads:
     pill, added as `search` (`candidates.add_many`); an entry without a
     title is *Dossier n*, numbered after the ones the person holds. More
     than that is the CSV's or the Dossiers page's.
-  - **CSV** has an *Email* column and, if given, a *Name* and a *Title*
-    (any case, any order), one dossier a row, at most 2,000 rows; a person
-    may be in it as often as they are to hold dossiers, and a row without a
-    title is *Dossier n*. Before anything is written, each distinct address
-    is looked up in the directory (`applydesk/directory_check.py`; the
-    route, not the service, asks). One found, by mail or by UPN, is bound to
-    its account's person (`people.from_directory`; a pending person on that
-    address is bound in place). One not found, or matching several accounts,
-    is made a pending person (`people.pending`) and counted, never refused;
-    a name fills a pending person's blank name. Two addresses that resolve to
-    one account are one person. The reply's `said` carries one directory line (*Directory: n found, n not
-    found, n matching more than one account, n on an account already on
-    record under another address, n not checked (why)*; *Those not found are
-    kept, unverified.*), and the upload is audited as `candidate.imported`
-    with the counts. With no directory to ask (no token, a refused sign-in,
-    no tenant) the file saves with every address *not checked*; an expired
-    sign-in (`unauthorized`) saves nothing and asks the operator to sign in
-    again. The good rows are saved in one transaction and the rest reported
-    back by row number, not saved. A file with no *Email* column, an empty
-    file or one that cannot be read is refused whole. Added as `csv`.
+  - **CSV** (`applydesk/dossier_upload.py`) has an *Email* column and, if
+    given, a *Name*, a *Title* and a column for each dossier field (any case,
+    any order), one dossier a row, at most 2,000 rows. A column whose header is
+    a field's label (any case, trimmed) fills that field; any other column is
+    ignored, and the reply says which (*Columns not read: …*). A row without a
+    title is *Dossier n*, `n` its place among that person's rows in the
+    file, so the same file matches the same entries again; a person may be in
+    it as often as they are to hold dossiers, each with its own title. The
+    file is read whole before anything is written.
+    - ***Upsert* or *Replace*.** A row matches a live entry by its person
+      (named by address or sign-in name, so an alias matches; an address the
+      directory resolves names that account's person) and *Title* (case
+      ignored). *Upsert*: a matched entry's fields take the row's values, an
+      unmatched row adds an entry, nothing is removed. *Replace*: as *Upsert*,
+      and every live entry no row matches is removed as by hand (its dossier
+      retired, ruling 83). A column absent leaves a matched entry's value as it
+      was; a blank cell clears it, unless the field is *Required*, when it is a bad row.
+    - **Preview, then confirm.** Choosing a file asks first: the confirm says
+      how many rows the file holds and what *Upsert* would add and change and
+      what *Replace* would add, change and remove, with *Upsert*, *Replace* and
+      *Cancel*. Nothing is written until one is chosen. The preview is the
+      upload run as *Replace* and rolled back, so its counts and bad rows are
+      the upload's own.
+    - **A bad row refuses the whole file**, nothing changed, each listed back by
+      row number: an address that is not an email address, a title twice for one
+      person, a cell its field's rules refuse (naming the column; the Form's own
+      checks, `submissions.problem`), a quote left open (the file is read
+      strictly, and the rows after it are not read), more rows than allowed. A
+      *Required* field's column absent from the file is refused once, not row
+      by row. A field's column twice, a file with no *Email* column, an empty
+      file or one that cannot be read is refused whole likewise.
+    - A List cell separates its options with commas; a *Choose one* field
+      takes one.
+    - **The directory.** Before anything is written, each distinct address is
+      looked up in the directory (`applydesk/directory_check.py`; the route,
+      not the service, asks). One found, by mail or by UPN, is bound to its
+      account's person (`people.from_directory`; a pending person on that
+      address is bound in place). One not found, or matching several accounts,
+      is made a pending person (`people.pending`) and counted, never refused;
+      a name fills a pending person's blank name. Two addresses that resolve to
+      one account are one person. The reply's `said` is the counts (*n added, n
+      changed, n unchanged, n removed*) then one directory line (*Directory: n
+      found, n not found, n matching more than one account, n on an account
+      already on record under another address, n not checked (why)*; *Those not
+      found are kept, unverified.*), and the upload is audited as
+      `candidate.imported` with the counts and its mode. With no directory to
+      ask (no token, a refused sign-in, no tenant) the file saves with every
+      address *not checked*; an expired sign-in (`unauthorized`) saves nothing
+      and asks the operator to sign in again. Entries added are `csv`.
+  - **Dossier fields** (`applydesk/dossier_fields.py`), a sub-card of the
+    item, as a gate's *Response fields* are: what each dossier carries beyond
+    its person and title, field by field. Each field has a label, a type, the
+    type's bounds or options, *Required* and *Shown to evaluators*, and is
+    added with *+Field*, edited in its row and removed with *Remove*. The types
+    are the Form's that a CSV cell can carry:
+
+    | Type | Settings |
+    |---|---|
+    | String | Max length |
+    | Integer, Decimal | Min, Max, Step |
+    | List | Options (comma-separated), *Choose one* / *Choose any* |
+
+    Photo and Select people are not offered: a cell carries neither a picture
+    nor a resolved person. A String takes a maximum length alone.
+    - **Keys.** The server gives each field a key, `d<n>`, past every key the
+      exercise has held, and never reuses one; a rename keeps the key, so a
+      rule or a Form question naming it follows. A removed field is retired
+      (ruling 74), its stored values kept and never read. At most 40 fields.
+    - **Saved with Process's *Save***, with the page's revision and under the
+      exercise's lock, as the item's other settings are, not at once; audited
+      `dossier_field.saved`. A page sending none leaves them as they are.
+    - **Fixed while Create dossiers is published**, before and after a save:
+      every control is disabled with the reason, and a save changing a field
+      is refused. Reverting the stage to draft opens them.
+    - **A change that held values would break is refused,** naming one: a type
+      change, narrowed options, a tighter bound or length, once an entry's
+      value for the field is held. Widening stays open, and so does *Required*:
+      a blank is not a held value, since an entry added through the search
+      starts blank.
+    - **A save refuses** a field with no label, a label past 200 characters
+      or one of *Email*, *Name* and *Title* (the CSV's own columns, any case),
+      two fields of one label (any case: a CSV column names one), a List with
+      no options, a bound that is not a number or a minimum above its maximum.
+    - **Values come from the CSV alone.** None is edited by hand; a change is a
+      re-upload. An entry added through the search has every field blank until
+      an upload fills it (an *Upsert* row with its address and title). An
+      upload while the stage is published still fills fields and adds entries;
+      *Replace*'s removals follow removing by hand.
+    - **Readers.** Dossiers, a dossier's own page, Extract and a rule read them
+      ("The Dossiers page", "Extract data", the rule editor); a Form question
+      may draw on one ("The Form page").
   - **Recheck the directory** (`recheck` action on the same route) asks again
     for the entries' people still pending, those found are bound, and the
     reply names the counts in the same line, *Rechecked.* first. A person
@@ -1625,9 +1718,9 @@ but the lobby's *Stage* column reads:
     the first stage (`dossiers.feeds_gates`), its dossiers are minted with
     their own IDs once the exercise is published (`dossiers.sync_candidates`)
     and on each later add, a CSV minting once for the file; a timeline never
-    saved mints nothing. A dossier made this way has no page of its own yet
-    (AD2V): its ID is not a link on Dossiers, and `…/dossiers/<dossier>` and
-    its `/me` counterpart answer 404 for it.
+    saved mints nothing. A dossier made this way has an operator page of its
+    own ("The Dossiers page"), its ID a link on Dossiers; its `/me`
+    counterpart answers 404 for it (AD2V).
   - **Remove** retires the entry and its dossier; adding the person again
     makes a new entry and dossier (ruling 83).
   - A Form after it invites from these dossiers: a live entry admits
@@ -1801,6 +1894,16 @@ holds them) and what is *Shown to evaluators*. *View as evaluators see it
 ↗* opens the dossier's `/me` page, the one evaluators open, in a new tab,
 as Review Robin's *Open reviewer surface*. A draft has no dossier (ruling
 32): its page is a 404; a withdrawn application's still answers.
+
+**A Create dossiers dossier's own page** (same route, by its Dossier ID,
+linked from the ID on Dossiers): its *Created by hand* card (person, email,
+title; the person marked *Redacted to evaluators* in a blind exercise), its
+*Gates and outcomes* as a dossier's, and its dossier fields under *Shown to
+evaluators* and *Not shown* by each field's flag, a value read from the entry
+(*—* when blank). Read only: the fields change by uploading a CSV on Process's
+or Dossiers' *Add people* row. It has no *View as evaluators see it* link, and
+its `/me` counterpart answers 404.
+
 A control surface (ruling 23), worked down its columns. The whole table is
 locked until *Unlock*; then every cell, *Set ticked rows*, *Apply rules…*,
 *Upload CSV* and each outcome's *Released* are live, but for the fixed ones
@@ -1833,6 +1936,11 @@ the Form's link to Invitees does while the tab is not shown.
 An address bound to a directory account is a pill, as Panels shows a
 verified one (author, 2026-11-28).
 
+- **Dossier fields.** Where Create dossiers defines fields, each is a column
+  after *Status*, headed by its label with *Shown to evaluators* or *Not shown*
+  by its flag, sorted by its value like any column. A Create dossiers dossier's
+  cell holds the entry's value (a List's several options joined by `; `); an
+  application's row reads *—*.
 - **The first stage group.** The stage that makes the rows heads the
   identity columns with its name and dates when it is first: the form's,
   or Create dossiers' (author, 2026-11-28). Otherwise the group reads
@@ -2183,7 +2291,12 @@ from AD2.
   - **`applications.csv`**: a row per application, `application_id`,
     `dossier_id`, `applicant`, `email`, `state`, `submitted`, then a column
     per form question, headed by its label and read by its key, in the form's
-    order (a section, page break or text block no column). *Last applications* is each applicant's
+    order (a section, page break or text block no column), then a column per
+    Create dossiers dossier field, headed by its label (a List's options
+    joined by `; `). A Create dossiers dossier is a row too, always, whatever
+    the rows chosen: its `state` *By hand*, no `application_id`, its
+    `dossier_id`, applicant and email from its entry, no answers, and its field
+    values; an application's field columns are blank. *Last applications* is each applicant's
     last submitted one (Dossiers', ruling 13); *All applications* every
     submitted one; *Drafts* adds drafts, never a withdrawn application. It
     always names its applicants. A list answer is one cell, items joined by

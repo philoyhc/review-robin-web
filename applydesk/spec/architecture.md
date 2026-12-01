@@ -37,7 +37,9 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/stages.py` | Stages, gates, outcomes and their rules; each row's cells; evaluators, assignments and pairs. `plan_of` reads the stored timeline (`process_store.stored_stages`) once Process has saved the exercise, else the sample (a new exercise's one stage); `gate_keyed` and `gate_numbered` find a gate by its key or its old number; `form_window` is the form's open and close, the dates of the stage holding it; `problems` is the timeline's shape (a stage holds one item or gates running together; at most one Form and one Create dossiers stage, the latter first; the first stage holds no gate or outcome), and `opens_text` and `closes_text` word it (*Not set* when none), which Home's timeline, the `$closes` email field, the applicant's page and Admin's table read in place of any sample-only date; `rule_problems` is what a rule reads amiss |
 | `applydesk/process_store.py` | An exercise's timeline in the database ("Process"): `load` and `stored_stages` build the dataclasses the pages read, `save` keeps a page's snapshot whole (the revision guard, keys, the references check, the audit), `move_form` is Home's *Open form* and *Close form*; a save leaving the Form's stage *Published* calls `form_store.freeze`. Flushes, never commits; refuses with `Refused` and its `key` |
 | `applydesk/rules.py` | The rule engine, the only rule evaluator: `propose` answers what each rule would change in a table of dossiers (Dossiers' *Apply rules…*), over `Dossier`, `Column` and `Cell` rows built by `columns_of` and `rows_of`. Pure: reads no database |
-| `applydesk/candidates.py` | An exercise's entries, shown as *Create dossiers* (`Candidate` in code; "Candidates"): `listing`, `add`, `add_many`, `remove` and `import_csv`; `set_per_person`, the Form's *Max dossiers per person*; `csv_addresses`, a CSV's *Email* values for the route to look up before `import_csv`; `person_ids`, the people *Recheck* looks at. Flushes, never commits |
+| `applydesk/candidates.py` | An exercise's entries, shown as *Create dossiers* (`Candidate` in code; "Candidates"): `listing`, `add`, `add_many` and `remove`; `set_per_person`, the Form's *Max dossiers per person*; `read_csv`, the CSV reader the invitees' import shares, and `csv_addresses`, a CSV's *Email* values for the route to look up before an upload; `person_ids`, the people *Recheck* looks at. Create dossiers' own CSV is `dossier_upload`'s. Flushes, never commits |
+| `applydesk/dossier_fields.py` | A Create dossiers dossier's own fields (segment AD4G): `listing` and `of` (the live fields, in a caller's session or a session of their own), `save` and `save_for` (Process's *Save* calls it), `fixed` (the stage is published), `check` (a value under its field's rules, by `submissions.problem`), `fits` and `prefill_problems` (a Form question's link to a field), and the readers `by_dossier`, `rule_view` and `rule_values`. Refuses with `Refused` and its `key`. Flushes, never commits |
+| `applydesk/dossier_upload.py` | A Create dossiers CSV (segment AD4G): `preview` (what *Upsert* and *Replace* would each do, or the file's bad rows; writes nothing) and `apply` (the upload as one mode, refused whole with `BadRows` when any row is bad). Flushes; the route commits |
 | `applydesk/dossiers.py` | An exercise's dossiers ("Dossiers"): `record_samples` (the seed's), `feeds_gates`, `sync_candidates` (mints), `retire_for`, and the readers Process and Dossiers draw rows from (`candidate_rows`, `hand_rows`, `verified_emails`). Flushes, never commits |
 | `applydesk/invitees.py` | A Form's invite list ("Invitees"): `listing`, `full`, `add`, `remove` and `import_csv`, sharing `candidates.read_csv`; `person_ids`, the people *Recheck* looks at; `tab_shown`, whether the Setup row shows the Invitees tab. Flushes, never commits |
 | `applydesk/eligibility.py` | Who may apply (segment AD4A; ruling 84): `may_apply` answers why a person may apply to an exercise (`open`, `invited`, `dossier`) or None, by the Form's *Who may apply* as stored, Create dossiers' entries when it is on the timeline. Reads only |
@@ -139,7 +141,7 @@ Apply Desk has its own database, `applydesk`, laid out as Utilities'.
 | `gate_field` (`GateField`) | A response field: `gate_id`, `key` (`f<n>`), `position`, `label`, `type`, `min`, `max`, `step`, `options`, `scale` (boolean: a Review Robin scale on an Integer or Decimal) and `scale_labels` (`start\|middle\|end`, "" for none), `required`, `help`, `retired_at`. (gate, `key`) unique |
 | `gate_result` (`GateResult`) | A result: `gate_id`, `key` (`r<n>`), `position` (1 is the headline), `name`, `field_id` (the `gate_field` it collates, nullable), `derive`, `value`, `at_least`, `ignore_zero`, `retired_at`. (gate, `key`) unique |
 | `gate_source` (`GateSource`) | An evaluator source: `gate_id`, `rank`, `kind`, `ref` (a panel key or a Form question key), `min`, `max`, `all_members` |
-| `form_card` (`FormCard`) | One card of an exercise's form: `exercise_id`, `key` (`q<n>`, server-minted, never reused), `position`, `kind` (`field`, `section`, `pagebreak`), `type`, `label`, `help`, `min`, `max`, `step`, `options`, `exclusive`, `ratio_w`, `ratio_h`, `pool` (a panel key or `institution`), `required`, `shown`, `retired_at`. (exercise, `key`) unique. The exercise's `form_title`, `form_description` and `form_revision` (0 until Form is first saved) sit on `exercise`; migration `applydesk/alembic/versions/ad2d1_form.py`, revision `ad2d1form` after `ad2e1panels` |
+| `form_card` (`FormCard`) | One card of an exercise's form: `exercise_id`, `key` (`q<n>`, server-minted, never reused), `position`, `kind` (`field`, `section`, `pagebreak`), `type`, `label`, `help`, `min`, `max`, `step`, `options`, `exclusive`, `ratio_w`, `ratio_h`, `pool` (a panel key or `institution`), `required`, `shown`, `prefill` (a dossier field's key, `d<n>`, "" for none) and `prefill_mode` (`edit` or `show`, "" with no `prefill`), `retired_at`. (exercise, `key`) unique. `prefill` and `prefill_mode` are migration `applydesk/alembic/versions/ad4g2_form_card_prefill.py`, revision `ad4g2formcardprefill`, and travel with a card into `form_version.frozen`. The exercise's `form_title`, `form_description` and `form_revision` (0 until Form is first saved) sit on `exercise`; migration `applydesk/alembic/versions/ad2d1_form.py`, revision `ad2d1form` after `ad2e1panels` |
 | `panel` (`Panel`) | A panel: `exercise_id`, `key` (`panel-<n>`, server-minted, never reused), `name` and `name_key` (casefolded), `position`, `retired_at`. (exercise, `key`) unique; (exercise, `name_key`) unique among live panels (`uq_panel_live_name`) |
 | `roster_entry` (`RosterEntry`) | One person on an exercise's Panels table, on a panel or none: `exercise_id`, `person_id`, `name` (as typed; blank when it equals the address), `note` (one per person), `position`, `retired_at`. (exercise, person) unique, so removing and re-adding revives the row |
 | `panel_member` (`PanelMember`) | A roster entry on a panel: `panel_id`, `roster_entry_id`, `retired_at`; (panel, entry) unique, so unticking and ticking again revives the row |
@@ -150,7 +152,8 @@ Apply Desk has its own database, `applydesk`, laid out as Utilities'.
 | `email_send` (`EmailSend`) | An email Process ticks: `exercise_id`, `item` (`receipt`, `reminder` or an outcome's key), `audience` (`Applicants` or `Evaluators`), `retired_at` (an unticked pair is retired, never deleted, and revived if ticked again). (exercise, `item`, `audience`) unique (`uq_email_send_pair`). Recorded whole with each Process save; `exercise.sends_saved` is false until the first, and a sample keeps its own ticks until then |
 | `email_template` (`EmailTemplate`) | An email's template: `exercise_id`, `item`, `audience`, `subject` (at most 300 characters), `body`, `version` (how many times it was saved) and `saved_at`. (exercise, `item`, `audience`) unique (`uq_email_template_pair`). A card never saved has no row. The row of an email Process retires stays |
 | `invitee` (`Invitee`) | One person a Form invites: `exercise_id`, `person_id`, `via` (`search` or `csv`), `added_by_id`, `added_at`, `removed_at`. (exercise, `person_id`) unique (`uq_invitee_pair`), so removing sets `removed_at` and adding again clears it on the same row. Migration `applydesk/alembic/versions/ad2i1_invitees.py` |
-| `candidate` (`Candidate`) | One entry on an exercise's Create dossiers, one dossier each: `exercise_id`, `person_id`, `via` (`search` or `csv`), `title` (what tells a person's entries apart; *Dossier n* when none is given), `added_by_id`, `added_at`, `removed_at`. A person may hold several, so no pair is unique (`ix_candidate_person` is an index); removing sets `removed_at`, and adding the person again is a new row |
+| `candidate` (`Candidate`) | One entry on an exercise's Create dossiers, one dossier each: `exercise_id`, `person_id`, `via` (`search` or `csv`), `title` (what tells a person's entries apart; *Dossier n* when none is given), `added_by_id`, `added_at`, `removed_at`, `fields` (JSON, nullable: the dossier fields' values by key, `{"d1": "Physics"}`, a list for a choose-any List; written only by a CSV upload). A person may hold several, so no pair is unique (`ix_candidate_person` is an index); removing sets `removed_at`, and adding the person again is a new row |
+| `dossier_field` (`DossierField`) | One field a Create dossiers dossier carries: `exercise_id`, `key` (`d<n>`, server-minted past every key the exercise has held, never reused), `position`, `label` (at most 200 characters), `type` (`string`, `integer`, `decimal` or `list`), `min`, `max`, `step`, `options` (comma-separated), `exclusive` (a List's choose one), `required`, `shown` (*Shown to evaluators*), `retired_at`. (exercise, `key`) unique (`uq_dossier_field_key`). Removing sets `retired_at` and keeps the values stored on entries, unread. Migration `applydesk/alembic/versions/ad4g1_dossier_fields.py`, revision `ad4g1dossierfields` after `ad2z2gateshown`, which also adds `candidate.fields` |
 | `dossier` (`Dossier`) | A dossier as its own record (ruling 81): `public_id` (unique, never the application's), `exercise_id`, `application_id` and `candidate_id` (each FK, each unique, at least one set: `ck_dossier_a_source`; a candidate's dossier may later gain an application, none links them yet), `created_at`, `retired_at` (set when its entry is removed; nothing is deleted). Migrations `applydesk/alembic/versions/ad2f1_dossiers.py` and `applydesk/alembic/versions/ad2k1_entries.py` |
 
 The database enforces what a race could otherwise break, each as a partial
@@ -379,7 +382,7 @@ records and each card's template. Nothing is deleted.
 `invitation`, shown as *Invitees*). `add` and `remove` flush and audit
 (`invitee.added`, `invitee.removed`); a person is listed once
 (`uq_invitee_pair`), and removing then adding revives the same row. `import_csv`
-reads as Create dossiers' does, with the route's directory `lookup`. The list is kept as each change is made, not by
+reads with `candidates.read_csv`, with the route's directory `lookup`. The list is kept as each change is made, not by
 Process's save, through `GET …/invitees/search` and `POST …/invitees`. An
 archived or deleted exercise refuses every change. `timeline_checks` warns when
 the Form is for invitees and none is listed.
@@ -402,11 +405,68 @@ Form's alone). `add` titles an entry *Dossier n* after the ones the person
 holds unless a title is given; `add_many` adds a count of them (Add's
 *Dossiers per person*, 1 to 20). `add` and `remove` flush and audit; removing
 sets `removed_at` and retires the entry's dossier, and adding the person again
-is a new entry. `import_csv` adds each good row, matching an address to a
-person the route's directory `lookup` resolved (`directory_check.bind`), else
-on record, else making a pending one (`people.pending`), and returns the
-rows it could not read, not saved, with the directory's counts. An archived or deleted exercise refuses
-every change.
+is a new entry. `add` takes the entry's `fields` when a CSV gives them. An
+archived or deleted exercise refuses every change. Its CSV is
+`dossier_upload`'s, below.
+
+### Dossier fields
+
+`applydesk/dossier_fields.py` keeps the `dossier_field` table, and
+`applydesk/dossier_upload.py` reads the CSV that fills `candidate.fields`.
+Fields are saved by Process's *Save* (`process_save.dossier_field_list`,
+`dossier_fields.save_for`), in its transaction and under the exercise's lock,
+and by no other route.
+
+- **Keys.** `save` keeps the key a sent field carries when that key is live,
+  else mints `d<n>` past every key the exercise has held, retired ones
+  included, and never reuses one; a live field not sent is retired. A rename
+  keeps the key, so a rule or a Form question naming it follows. More than
+  `MAX_FIELDS` (40) is refused.
+- **Shape.** Refused with `Refused` and its `key`: no label; a label past
+  200 characters or one of *Email*, *Name* and *Title* (any case); two fields
+  of one label (any case); a type outside String, Integer, Decimal and List; a
+  List with no options; a bound that is not a number or a minimum above its
+  maximum. A String takes a maximum length alone.
+- **Fixed.** Once the *Create dossiers* stage is published (`fixed`) a save
+  that changes any field is refused. The fields are fixed only while the stage
+  is published both before and after the save: a save that reverts it to
+  draft may change them, so Process saves them before the stages while the
+  stage is unpublished, and after them otherwise, then checks the rules
+  again (`process_store.recheck_rules`) against the fields it left.
+- **In use.** A field whose live entries hold a value refuses a type change
+  and any change that would break a held value (narrowed options, a tighter
+  bound or length), naming one (`key` `in_use`). A blank is not held, so
+  widening and *Required* stay open.
+- **Values** are checked by the Form's own rules (`submissions.problem`,
+  through `check`).
+- **A Form question's link.** `fits` is the same type and, for a List, the
+  same options in any order and the same choose one or any;
+  `prefill_problems` names a link to a field no longer kept, one not of the
+  question's type and a *Show only* question that is *Required*.
+  `form_store.save` refuses the first of them (`key` `prefill`), and
+  `locks.publish_problems` names them when the Form's stage is published.
+- **The upload.** `dossier_upload.apply` locks the exercise, binds the
+  directory's people (`directory_check.bind`), then reads the whole file
+  against the live entries before writing anything. A row matches the live
+  entry of the person it names, by address or sign-in name, with its title
+  (case ignored); an address the directory resolves names that account's
+  person first. Of several live entries of one title, each row takes one in
+  turn. *Replace* removes each live entry no row took, through
+  `candidates.remove`. An unmatched row adds an entry as `csv`, to the person
+  the reader named, else a pending one (`people.pending`), and dossiers are
+  minted once for the file (`dossiers.sync_candidates`). `preview` runs
+  `apply` as *Replace* in a savepoint and rolls it back, so its counts and bad
+  rows are the upload's own. Any bad row refuses the file with `BadRows`,
+  nothing written.
+- **Readers.** `by_dossier` reads each live Create dossiers dossier's values
+  by Dossier ID; `rule_values` is `rule_view` of each over the live fields
+  alone (a retired field's values stay stored and unread), the values a rule's
+  form-answer condition reads. `sample_data.rule_lists(exercise_id, fields)`
+  is what that condition may read: the form's choose-one List questions
+  (`list_questions`), then the dossier's choose-one List fields, keyed `d<n>`;
+  `fields` are those a caller's own session holds, so a save checks the fields
+  it is saving. Extract's `application_header` and `applications` add a
+  column per field (`extract`).
 
 ### Dossiers
 
@@ -506,9 +566,10 @@ and `retired`; `context.revision`), `exercise.stage_reverted` (`reason`,
 `application.submitted` ("Applications"), `exercise.email_saved`
 (`context`: `item`, `audience`, `version`, `written`), `candidate.added` (`refs.person_id`, `refs.candidate_id`, `context.via`), `candidate.removed`
 (`refs.person_id`, `refs.candidate_id`), `exercise.dossiers_per_person_set` (a changes envelope), `invitee.added` (`refs.person_id`, `context.via`) and `invitee.removed`
-(`refs.person_id`), `candidate.imported` and `invitee.imported` (a counts
+(`refs.person_id`), `candidate.imported` (a counts envelope: `added`, `changed`, `already` (matched entries left as they were), `removed`, `bad` (always 0: a bad row refuses the
+file) and the directory's `directory_*` counts; `context.mode`, `upsert` or `replace`, and `context.directory_unchecked` when any address went unchecked), `invitee.imported` (a counts
 envelope: `added`, `already`, `bad` and the directory's `directory_*` counts;
-`context.directory_unchecked` when any address went unchecked) and
+`context.directory_unchecked` when any address went unchecked), `dossier_field.saved` (a counts envelope: `added`, `changed`, `retired`; written when a save changed anything) and
 `exercise.directory_rechecked` (the directory's counts, `directory_held`
 when any; `context.list`: `candidates`, `invitees` or `panels`). A directory find is audited to the searcher, not the
 person found.
