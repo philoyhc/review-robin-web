@@ -2259,7 +2259,9 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         cand_list=(_candidates_of(exercise.public_id) if section == "process" else ()),
         # Segment AD4G: the dossier's own fields, on Create dossiers.
         dfields=(
-            dossier_fields.of(exercise.public_id) if section in ("process", "dossiers") else ()
+            dossier_fields.of(exercise.public_id)
+            if section in ("process", "dossiers", "form")
+            else ()
         ),
         dfield_text=dossier_fields.text,
         rule_view=functools.partial(

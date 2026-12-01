@@ -89,6 +89,9 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
   - The Outline's live rule check, and the rule editor's choices, read the dossier fields as the page holds them (Codex on #4338).
   - Extract's page lists the file's own columns, the fields included (`extract.application_header`; Codex on #4338).
   - From the cold read: Process's *Save* checks a rule against the fields as the save leaves them, read in its own session (`rule_lists(fields=)`), and names a dossier field a rule reads that is gone. A save that reverts Create dossiers saves its fields after the stages, its rules read against the fields it keeps, then checked again once they are saved (`process_store.save(fields=)`, `recheck_rules`); a retired field's stored values are never read (Codex on #4338).
+- Rung 6 (2026-12-01): `form_card.prefill` and `prefill_mode` (`ad4g2_form_card_prefill.py`), kept in `sample_data.FormCard` and so frozen with the version. The Form builder's *From the dossier* offers only a field of the question's type (`dossier_fields.fits`; a List: the same options, any order, and the same choose one or any) and, once one is picked, *Pre-fill, editable* or *Show only*. `dossier_fields.prefill_problems` refuses a mismatched, retired or required *Show only* link at the Form's *Save*, and names one at publish (`locks.publish_problems`). A page sending no link saves none, and a mode with no field is dropped.
+  - A question's link still draws with every dossier field gone, "(removed)", for *Save* to name (Codex on #4339).
+  - From the cold read: only a new type drops a link on the page; an edit to the card, or options typed part-way, keeps it for *Save* to name.
 
 ## PR ladder
 

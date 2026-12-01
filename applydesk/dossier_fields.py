@@ -166,6 +166,41 @@ def rule_values(public_id: str) -> dict[str, dict[str, str]]:
     return {d: rule_view(values, live) for d, values in by_dossier(public_id).items()}
 
 
+def _options(text: str) -> frozenset[str]:
+    return frozenset(o.strip() for o in text.split(",") if o.strip())
+
+
+def fits(card: FormCard, field: Field) -> bool:
+    """Whether a Form question may draw on ``field`` (segment AD4G): the
+    same type and, for a List, the same options in any order and the same
+    choose one or any."""
+    if card.type != field.type:
+        return False
+    return card.type != "list" or (
+        _options(card.options) == _options(field.options) and card.exclusive == field.exclusive
+    )
+
+
+def prefill_problems(cards: Sequence[FormCard], fields: Sequence[Field]) -> tuple[str, ...]:
+    """What is wrong with the Form's questions' links to the dossier fields,
+    each a sentence: a field no longer kept (AD-62's naming), one not of
+    the question's type, a *Show only* question required."""
+    live = {f.key: f for f in fields}
+    found: list[str] = []
+    for c in cards:
+        if not c.prefill:
+            continue
+        name = f"“{c.label or 'Untitled question'}”"
+        field = live.get(c.prefill)
+        if field is None:
+            found.append(f"{name} draws on a dossier field no longer kept.")
+        elif not fits(c, field):
+            found.append(f"{name} draws on {field.label}, not a dossier field of its type.")
+        if c.prefill_mode == "show" and c.required:
+            found.append(f"{name} is shown only, so it cannot be required.")
+    return tuple(found)
+
+
 def as_card(field: Field) -> FormCard:
     """The field as a Form card, so a value takes the Form's own checks."""
     return FormCard(

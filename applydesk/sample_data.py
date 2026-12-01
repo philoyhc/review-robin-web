@@ -615,6 +615,10 @@ class FormCard:
     # Its handle (segment AD2D; AD-45): ``q<n>``, kept through a rename, so
     # a rule names the question by it. Blank on a card no save has keyed.
     key: str = ""
+    # Segment AD4G: the dossier field it draws on, ``d<n>``, and how:
+    # ``edit`` (pre-filled, editable) or ``show`` (displayed only).
+    prefill: str = ""
+    prefill_mode: str = ""
 
 
 SAMPLE_FORM: tuple[FormCard, ...] = (

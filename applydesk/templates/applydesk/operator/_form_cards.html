@@ -18,7 +18,7 @@
 
 {% import "applydesk/operator/_panel_pick.html" as pick %}
 
-{% macro field(c, summary, kept_size, card_types, pools, panels_url, open=False) %}
+{% macro field(c, summary, kept_size, card_types, pools, panels_url, open=False, dfields=()) %}
 {% set size = kept_size(c.ratio_w, c.ratio_h) %}
 <article class="fc" data-kind="field" data-type="{{ c.type }}"{% if open %} data-open{% endif %} data-key="{{ c.key }}">
   <div class="fc-head">
@@ -75,6 +75,22 @@
       <label class="fc-l fc-narrow">Ratio height<input class="fc-in" data-f="ratio_h" inputmode="numeric" value="{{ c.ratio_h }}"></label>
       <p class="muted fc-note" data-sum="kept">{% if size %}Kept as a {{ size[0] }} × {{ size[1] }} JPEG: 600 px on its longer side.{% else %}Enter the ratio as two whole numbers.{% endif %}</p>
     </div>
+    {# Segment AD4G: the dossier field a question draws on, of its own
+       type, and how; offered where Create dossiers defines fields. #}
+    {# A link kept with every field gone still draws, "(removed)", for Save
+       to name (Codex on #4339). #}
+    {% if dfields or c.prefill %}{% set keys = dfields | map(attribute="key") | list %}
+    <div class="fc-row g-prefill">
+      <label class="fc-l fc-wide">From the dossier<select class="fc-in" data-f="prefill">
+        <option value="">—</option>
+        {% for f in dfields %}<option value="{{ f.key }}" data-df-type="{{ f.type }}" data-df-options="{{ f.options }}" data-df-exclusive="{{ 'true' if f.exclusive else 'false' }}"{% if f.key == c.prefill %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
+        {% if c.prefill and c.prefill not in keys %}<option value="{{ c.prefill }}" selected>(removed)</option>{% endif %}
+      </select></label>
+      <span class="seg" role="group" aria-label="How it draws on the dossier">
+        <button type="button" data-f="prefill_mode" data-v="edit" aria-pressed="{{ 'false' if c.prefill_mode == 'show' else 'true' }}">Pre-fill, editable</button>
+        <button type="button" data-f="prefill_mode" data-v="show" aria-pressed="{{ 'true' if c.prefill_mode == 'show' else 'false' }}">Show only</button>
+      </span>
+    </div>{% endif %}
     <div class="fc-row fc-flags">
       {# A lone setting in a form: a checkbox (ruling 64, U5). #}
       <label class="dt-check g-req"><input type="checkbox" data-f="required"{% if c.required %} checked{% endif %}> Required</label>
