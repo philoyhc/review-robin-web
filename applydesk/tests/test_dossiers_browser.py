@@ -1207,3 +1207,24 @@ def test_a_value_put_back_is_saved_with_the_date_it_shows(page: Page) -> None:
         _row(page, "kenji.russo").locator('[data-cell="o1"] [data-ap-date]').inner_text()
         == "17 Nov"
     )
+
+
+def test_decided_follows_a_dossier_newly_reached(page: Page) -> None:
+    """Codex on #4346: Selection decided for every dossier it reaches; one
+    shortlisted since reaches it too, undecided, so Decided goes."""
+    page.goto(PAGE)
+    _unlock(page)
+    page.evaluate(
+        """() => document.querySelectorAll('[data-cell="o2"] [data-ap-oc]').forEach(s => {
+            if (s.value !== "Pending") return;
+            s.value = "Selected";
+            s.dispatchEvent(new Event("change", { bubbles: true }));
+        })"""
+    )
+    decided = page.locator('th[data-col="o2"] [data-ap-decided]')
+    assert decided.is_visible()
+    out = page.locator("[data-row]").filter(
+        has=page.locator('[data-cell="o1"] [data-ap-oc][data-v="Not shortlisted"]')
+    )
+    out.first.locator('[data-cell="o1"] select').select_option("Interview")
+    assert decided.is_hidden()
