@@ -69,10 +69,19 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
 - Rung 2 (2026-12-01): `dossier_field` and `candidate.fields` (`ad4g1_dossier_fields.py`); `applydesk/dossier_fields.py` (`listing`, `save`, `fixed`, `check`) with keys `d<n>`, the shape checks, the published lock and the type-change refusal; `submissions.problem` shared for a value's check; `dossier_field.saved` audited with counts.
 - Rung 3 (2026-12-01): the *Dossier fields* sub-card on Create dossiers, drawn from the saved fields (`dossier_fields.of`), its rows (`dfield_row`) and *+Field* inert, its own `data-df-*` hooks apart from a gate's response fields.
 - Rung 4 (2026-12-01): the fields travel with Process's *Save* (`process_save.dossier_field_list`, `dossier_fields.save_for`), saved before the stages so a save that publishes Create dossiers keeps the fields it defines; none sent leaves them. The sub-card's rows, *+Field* and *Remove* are live, each row's line and its type's boxes redrawn as it is edited, and the page marked unsaved; all fixed, with the reason, once Create dossiers is published.
+- Rung 4, Codex and the cold read (2026-12-01):
+  - The fields follow their stage on the page (`locksOf`), so a revert to draft opens them. They are fixed only while Create dossiers is published both before and after a save: saved before the stages while unpublished, after them otherwise.
+  - Stale and archived saves are refused first (`process_store.precheck`). More than 40 fields says so.
+  - A String takes a maximum length alone.
+  - Left for a ruling at close: narrowing a field's options or bounds, or making it *Required*, while entries hold values is not refused. Only a type change is.
 - Rung 5 cut in two at build (2026-12-01): **5a** the CSV, **5b** the readers, each a reviewable size.
 - Rung 5a (2026-12-01): `applydesk/dossier_upload.py` reads a Create dossiers file whole (`preview`), then saves it as *Upsert* or *Replace* (`apply`); a bad row refuses it (`BadRows`). The upload asks first, with each mode's counts (`data-cand-confirm`). `candidates.import_csv` retired; `read_csv` stays the invitees' own. Decided at build: a row without a title is *Dossier n*, `n` its place among that person's rows in the file, so the same file matches again; a column absent leaves a matched entry's value; a blank cell clears it; a List cell separates its options with commas; a field's column twice refuses the file.
+  - Diverged from Decision: a *Required* field's column absent refuses the file once, not row by row.
+  - From the cold read: a row names the person on record by address or sign-in name, so an alias matches their entries. The exercise is locked before the file is matched, and a cut title is stripped as stored.
 - Rung 5b (2026-12-01): Dossiers draws a column per field after *Status*, sortable, each saying *Shown to evaluators* or *Not shown*; Extract's applications file adds a column per field, and a row per Create dossiers dossier where the exercise has fields; a rule's ruling-30 condition offers the choose-one List fields (`sample_data.rule_lists`), names them, flags one gone, and reads each dossier's values (`dossier_fields.rule_values`). **Diverged:** a Create dossiers dossier has no operator dossier page (`operator_dossier` opens an application's), so the plan's *dossier page* reader waits for one; the Dossiers column's *Shown to evaluators* line stands in for it.
+  - From the cold read: Process's *Save* checks a rule against the fields as the save leaves them, read in its own session (`rule_lists(fields=)`), and names a dossier field a rule reads that is gone. A save that reverts Create dossiers saves its fields after the stages, so that one save is checked against the fields as they were.
 - Rung 6 (2026-12-01): `form_card.prefill` and `prefill_mode` (`ad4g2_form_card_prefill.py`), kept in `sample_data.FormCard` and so frozen with the version. The Form builder's *From the dossier* offers only a field of the question's type (`dossier_fields.fits`; a List: the same options, any order, and the same choose one or any) and, once one is picked, *Pre-fill, editable* or *Show only*. `dossier_fields.prefill_problems` refuses a mismatched, retired or required *Show only* link at the Form's *Save*, and names one at publish (`locks.publish_problems`). A page sending no link saves none, and a mode with no field is dropped.
+  - From the cold read: only a new type drops a link on the page; an edit to the card, or options typed part-way, keeps it for *Save* to name.
 
 ## PR ladder
 
@@ -112,6 +121,6 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
 ## Doc impact
 
 - `applydesk/spec/applications.md` — "The Process page": the *Dossier fields* sub-card; the Create dossiers CSV's field columns; "The Dossiers page" and the dossier page showing the fields; the CSV's *Upsert* and *Replace*; the Form builder's *From the dossier*.
-- `applydesk/spec/architecture.md` — `dossier_field`, `candidate.fields`, `form_card.prefill` and `prefill_mode`; the new audit events.
+- `applydesk/spec/architecture.md` — `dossier_field`, `candidate.fields`, `form_card.prefill` and `prefill_mode`; the new audit events; the module map's `dossier_fields` and `dossier_upload` rows, and `candidates.import_csv` retired; `sample_data.rule_lists`.
 - `applydesk/guide/ad4_series.md` — the AD4G row's plan pointer, then its archive pointer (at close).
 - `applydesk/README.md` — a row for this plan while open.

@@ -483,7 +483,14 @@
       f.disabled = !!r;
       if (r) f.title = r; else f.removeAttribute("title");
     });
+    // The dossier fields follow their stage (segment AD4G; Codex on
+    // #4336): fixed while it is published, open once reverted to draft.
+    card.querySelectorAll("[data-df-ed], [data-df-act=\"add\"]").forEach(function (f) {
+      f.disabled = !!why;
+      if (why) f.title = DF_FIXED; else f.removeAttribute("title");
+    });
   }
+  var DF_FIXED = "Create dossiers is published: its dossiers carry these fields. Revert it to draft to change them.";
   // The clock's now (clock.midday), against which a published stage's end
   // decides Published, Overdue or Completed.
   var NOW = root.dataset.now;

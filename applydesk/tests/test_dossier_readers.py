@@ -92,3 +92,38 @@ def test_a_rule_reads_a_choose_one_field() -> None:
     )
     rows = rules.rows_of(held, lambda _a: {}, {}, dossier_fields.rule_values(ex))
     assert sorted(r.answers.get("d1", "") for r in rows) == ["Chemistry", "Physics"]
+
+
+def test_process_s_save_checks_a_rule_against_the_fields_it_saves() -> None:
+    """Cold read: one Save that drops a choose-one field a rule reads is
+    refused, the check reading the fields as this save leaves them."""
+    from applydesk.tests.test_new_exercise import PEOPLE, _client, _create, _post_process, _stage
+
+    client = _client()
+    made = _create(client)
+    dept = {
+        "key": "",
+        "label": "Department",
+        "type": "list",
+        "options": "Physics, Chemistry",
+        "exclusive": True,
+    }
+    outcome = {
+        "key": "o1",
+        "label": "Physicist",
+        "due": "",
+        "values": ["Yes", "No"],
+        "weights": {},
+        "rule": {"when": [["form", "d1", "is", "Physics"]], "then": "Yes", "otherwise": "No"},
+        "applicants_email": False,
+        "evaluators_email": False,
+    }
+    stages_ = [PEOPLE, _stage("Award", outcome=outcome)]
+    first = _post_process(client, made, {"stages": stages_, "dossier_fields": [dept]})
+    assert first.status_code == 200, first.text
+    dropped = _post_process(client, made, {"stages": stages_, "dossier_fields": []})
+    assert dropped.status_code == 400, dropped.text
+    assert dropped.json()["error"] == (
+        "Physicist's rule reads a dossier field no longer kept as a choose-one List field."
+    )
+    assert [f.key for f in dossier_fields.of(made)] == ["d1"]

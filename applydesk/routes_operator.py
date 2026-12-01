@@ -576,9 +576,19 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
         # The dossier's own fields (segment AD4G), before the stages: a
         # save that publishes Create dossiers keeps the fields it defines.
         fields = process_save.dossier_field_list(sent)
-        if fields is not None:
+        # Cold read: archived or stale is said before anything the fields
+        # would refuse.
+        process_store.precheck(session, exercise.public_id, opened)
+        # Codex on #4336: fixed only if Create dossiers is published before
+        # this save and after it, so a save reverting it to draft may change
+        # them; fields first while it is not yet published, else after the
+        # stages, whose revert the lock then reads.
+        early = fields is not None and not dossier_fields.fixed_in(session, exercise.public_id)
+        if early and fields is not None:
             dossier_fields.save_for(session, exercise.public_id, fields, actor)
         process_store.save(session, exercise.public_id, built, opened, actor)
+        if not early and fields is not None:
+            dossier_fields.save_for(session, exercise.public_id, fields, actor)
         # How many dossiers one person may hold, one setting for the
         # exercise shown on each populating item (segment AD2K).
         most = process_save.per_person(sent)

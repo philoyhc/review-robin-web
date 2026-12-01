@@ -56,3 +56,20 @@ def test_a_question_draws_on_a_field_of_its_type(page: Page) -> None:
     # Made an Integer, the String field no longer fits: dropped.
     card.locator('[data-f="type"]').select_option("integer")
     assert pick.input_value() == "" and way.is_hidden()
+
+
+def test_a_link_is_kept_while_the_card_is_edited(page: Page) -> None:
+    """Cold read: an edit to the label, or options typed part-way, keeps
+    the link; Save names a misfit rather than dropping it."""
+    _fields()
+    page.goto(FORM)
+    card = _card(page, "Project title")
+    card.locator("[data-fc-toggle]").click()
+    card.locator('[data-f="type"]').select_option("list")
+    card.locator('[data-f="options"]').fill("Physics, Chemistry")
+    pick = card.locator('[data-f="prefill"]')
+    pick.select_option("d1")
+    held = pick.element_handle()
+    card.locator('[data-f="options"]').fill("Physics, Chem")
+    card.locator('[data-f="label"]').fill("Your department")
+    assert held.evaluate("s => s.value") == "d1"

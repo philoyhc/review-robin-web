@@ -306,10 +306,11 @@ def _on_record(session: Session, address: str) -> Person | None:
     )
 
 
-def exercise_row(session: Session, public_id: str) -> Exercise:
+def exercise_row(session: Session, public_id: str, *, lock: bool = False) -> Exercise:
     """The live, unarchived exercise a list belongs to, else Refused: for
-    the Form's invitees too (segment AD2I)."""
-    return _exercise(session, public_id)
+    the Form's invitees too (segment AD2I); with ``lock``, held as an add
+    holds it (`dossier_upload`)."""
+    return _exercise(session, public_id, lock=lock)
 
 
 def read_csv(

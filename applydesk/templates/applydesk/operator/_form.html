@@ -93,8 +93,8 @@
   }
   // Segment AD4G: the dossier field a question draws on, offered only
   // where it is of the question's type (a List: the same options and
-  // choose one or any); one no longer fitting is dropped, "(removed)"
-  // kept for the save to name.
+  // choose one or any). A new type drops it; any other misfit, as options
+  // typed part-way, is kept for Save to name (cold read).
   function prefillOf(card) {
     var sel = card.querySelector('[data-f="prefill"]');
     return sel ? sel.value : "";
@@ -114,7 +114,6 @@
     if (at && at.disabled && !keep) sel.value = "";
     card.querySelector(".g-prefill").classList.toggle("g-prefill-off", !sel.value);
   }
-  // On load, a saved link no longer fitting is kept for Save to name.
   list.querySelectorAll('.fc[data-kind="field"]').forEach(function (c) { fitPrefill(c, true); });
   function span(lo, hi, unit) {
     var u = unit ? " " + unit : "";
@@ -160,7 +159,7 @@
       return;
     }
     if (card.dataset.kind !== "field") return;
-    fitPrefill(card);
+    fitPrefill(card, true);
     var text = card.dataset.type === "text";
     card.querySelector('[data-sum="label"]').textContent = val(card, "label") || (text ? "Untitled text" : "Untitled question");
     card.querySelector('[data-sum="help"]').textContent = val(card, "help");
@@ -369,6 +368,7 @@
     pool.value = pool.dataset.prev = "institution";  // the picker goes back to this
     if (window.applydeskPickRefresh) window.applydeskPickRefresh(pool);  // and its Edit link hides
     card.querySelectorAll('[data-f="exclusive"]').forEach(function (x) { x.setAttribute("aria-pressed", x.dataset.v === "true" ? "true" : "false"); });
+    fitPrefill(card);
     refresh(card); drawOutline();
   });
   // --- The form's own card: collapses like the others ---

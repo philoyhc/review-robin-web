@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 import random
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, TypedDict
@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from applydesk import clock
 
 if TYPE_CHECKING:
+    from applydesk.dossier_fields import Field as DossierField
     from applydesk.form_store import Form
 
 
@@ -1002,14 +1003,18 @@ def list_questions(
     return out
 
 
-def rule_lists(exercise_id: str) -> dict[str, ListQuestion]:
+def rule_lists(
+    exercise_id: str, fields: Sequence[DossierField] | None = None
+) -> dict[str, ListQuestion]:
     """What a rule's ruling-30 condition may read, by key: the form's
     choose-one *List* questions, then the dossier's choose-one *List*
-    fields (segment AD4G, keyed ``d<n>``, read off each dossier)."""
+    fields (segment AD4G, keyed ``d<n>``, read off each dossier).
+    ``fields`` are those a caller's own session holds, so a save checks
+    the fields it is saving (cold read); else they are read anew."""
     from applydesk import dossier_fields  # it builds on this module
 
     out = list_questions(exercise_id)
-    for f in dossier_fields.of(exercise_id):
+    for f in dossier_fields.of(exercise_id) if fields is None else fields:
         if f.type == "list" and f.exclusive:
             options = tuple(o.strip() for o in f.options.split(",") if o.strip())
             out[f.key] = ListQuestion(f.key, f.label, options)
