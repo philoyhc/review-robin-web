@@ -230,3 +230,13 @@ def test_a_save_reverting_create_dossiers_checks_rules_against_its_fields() -> N
     assert "dossier field no longer kept" in dropped.json()["error"]
     assert [f.key for f in dossier_fields.of(made)] == ["d1"]
     assert dossier_fields.rule_view({"d1": "Physics", "d9": "x"}, {"d1"}) == {"d1": "Physics"}
+
+
+def test_extract_s_preview_lists_the_fields_the_file_carries() -> None:
+    """Codex on #4338: the Extract page's column list is the file's own."""
+    ex = _filled(published=True)
+    found = sample_data.exercise(ex)
+    assert found is not None
+    header, _ = extract.applications(found)
+    assert extract.of(found).application_columns == header
+    assert header[-2:] == ("Department", "Areas")
