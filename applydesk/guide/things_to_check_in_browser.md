@@ -67,6 +67,21 @@ when they are all ticked.
 - [ ] **Panels and Exercises Diagnostics at 390px.** The page does not
   scroll sideways; the table scrolls inside its card.
 
+## Dossiers saves (AD2H: #4343–#4346)
+
+Reseed first (`python -m applydesk.seed --reset`): a database seeded before
+rung 3 holds no gate-note text.
+
+- [ ] **The model's grid.** On `wa9juxbc2t`'s Dossiers, the cells read as
+  before AD2H: Shortlisting's dates (*6 Nov*), the one *Set by hand: panel
+  request*, each gate's result line; no placeholder line.
+- [ ] **Lock saves.** Unlock, change a gate chip and an outcome, *Lock*:
+  "2 cells saved"; reload and they hold, the outcome dated today. A second
+  tab's *Lock* from before is refused, asking for a reload.
+- [ ] **Release and Decided.** Shortlisting shows *Decided*; set one of its
+  cells to *Pending* and it goes. Untick its *Released*, *Lock*, reload:
+  *Not yet*. Tick it again: today's date.
+
 ## Process: Candidates, the form's moves, published stages and outcome values (AD2C: #4158, #4161)
 
 - [x] **The form's move on Home.** A draft exercise's *Open form* is
