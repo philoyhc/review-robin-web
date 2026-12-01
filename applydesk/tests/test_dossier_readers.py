@@ -181,3 +181,52 @@ def test_a_rule_reads_one_pick_kept_as_a_list() -> None:
         "d1": "Physics",
         "d3": "x",
     }
+
+
+def test_a_save_reverting_create_dossiers_checks_rules_against_its_fields() -> None:
+    """Codex on #4338: one Save that reverts Create dossiers and drops a
+    field a rule reads is refused, the rules read against the fields it
+    leaves; a retired field's stored values are never read."""
+    from applydesk.tests.test_new_exercise import _client, _create, _post_process, _stage
+
+    client = _client()
+    made = _create(client)
+    dept = {
+        "key": "",
+        "label": "Department",
+        "type": "list",
+        "options": "Physics, Chemistry",
+        "exclusive": True,
+    }
+    outcome = {
+        "key": "o1",
+        "label": "Physicist",
+        "due": "",
+        "values": ["Yes", "No"],
+        "weights": {},
+        "rule": {"when": [["form", "d1", "is", "Physics"]], "then": "Yes", "otherwise": "No"},
+        "applicants_email": False,
+        "evaluators_email": False,
+    }
+    people = _stage("People", candidates=True, published=True)
+    sent = {"stages": [people, _stage("Award", outcome=outcome)], "dossier_fields": [dept]}
+    assert _post_process(client, made, sent).status_code == 200
+    session = db.new_session()
+    try:
+        keys = list(
+            session.scalars(
+                select(StageRow.key)
+                .join(Exercise, Exercise.id == StageRow.exercise_id)
+                .where(Exercise.public_id == made, StageRow.retired_at.is_(None))
+                .order_by(StageRow.position)
+            )
+        )
+    finally:
+        session.close()
+    draft = {**people, "key": keys[0], "published": False}
+    award = _stage("Award", outcome=outcome, key=keys[1])
+    dropped = _post_process(client, made, {"stages": [draft, award], "dossier_fields": []})
+    assert dropped.status_code == 400, dropped.text
+    assert "dossier field no longer kept" in dropped.json()["error"]
+    assert [f.key for f in dossier_fields.of(made)] == ["d1"]
+    assert dossier_fields.rule_view({"d1": "Physics", "d9": "x"}, {"d1"}) == {"d1": "Physics"}
