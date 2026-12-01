@@ -111,7 +111,7 @@ def test_a_rule_stored_by_label_is_saved_by_key(session: Session) -> None:
         )
         for st in built
     )
-    process_store.save(session, MODEL, labelled, 0, None)
+    process_store.save(session, MODEL, labelled, process_store.revision(MODEL), None)
     session.commit()
     stored = process_store.stored_stages(MODEL)
     assert stored is not None
@@ -128,7 +128,7 @@ def test_a_rule_naming_a_dropped_question_is_refused(session: Session) -> None:
     assert "reads a question the form no longer asks as a choose-one List question" in problems
     assert "(removed) is Yes" in stages.rule_text(plan, o1)
     with pytest.raises(process_store.Refused, match="no longer asks") as why:
-        process_store.save(session, MODEL, plan.stages, 0, None)
+        process_store.save(session, MODEL, plan.stages, process_store.revision(MODEL), None)
     assert why.value.key == "rule_target"
 
 

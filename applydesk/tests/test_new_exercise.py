@@ -524,17 +524,18 @@ def test_process_saves_into_a_new_exercise() -> None:
 
 
 def test_a_sample_exercise_s_process_saves_into_the_database() -> None:
-    """AD2C rung 5: Save is offered on every exercise. A sample's first save
-    records its timeline, which its pages read from then on; a stage keeps
-    its key; a gate the page adds takes a key past every one the exercise
-    has held, and a removed gate's key is never given again."""
+    """AD2C rung 5: Save is offered on every exercise. A sample's timeline
+    is stored by the seed (segment AD2H), its pages reading it; a save
+    keeps a stage's key; a gate the page adds takes a key past every one
+    the exercise has held, and a removed gate's key is never given again.
+    The draft sample, so its stages may be reshaped."""
     from applydesk import stages
 
     client = _client()
-    model = "wa9juxbc2t"
+    model = "c4xh2ndv6s"
     page = client.get(f"{LOBBY}/{model}/process").text
     assert "Saving comes with the database" not in page
-    assert 'data-fb-save="' in page and 'data-revision="0"' in page
+    assert 'data-fb-save="' in page and 'data-revision="1"' in page
     before = stages.plan_of(model)
     gate_keys = [c.key for c in before.columns if isinstance(c, stages.Gate)]
     two = {
@@ -550,12 +551,14 @@ def test_a_sample_exercise_s_process_saves_into_the_database() -> None:
     assert [c.key for c in stored.columns] == [gate_keys[0]]
     assert all(st.key for st in stored.stages)
     page = client.get(f"{LOBBY}/{model}/process").text
-    assert 'value="Kept read"' in page and 'data-revision="1"' in page
+    assert 'value="Kept read"' in page and 'data-revision="2"' in page
     assert f'data-stage-key="{stored.stages[0].key}"' in page
     # A gate added on the page: a key past all the sample's, never gnew1.
     top = max(int(k[1:]) for k in gate_keys)
     keyed = [{**st, "key": s.key} for st, s in zip(two["stages"], stored.stages, strict=True)]  # pyright: ignore[reportGeneralTypeIssues, reportUnknownVariableType]  -- a test's dict
     keyed[1]["gates"] = [_gate("gnew1", "Second read")]  # the first gate removed
+    for st in keyed:  # published now, so the new gate's page opens
+        st["published"] = True
     assert _post_process(client, model, {"stages": keyed}).status_code == 200
     again = stages.plan_of(model)
     new_key = f"g{top + 1}"
@@ -574,7 +577,7 @@ def test_a_sample_exercise_s_process_saves_into_the_database() -> None:
     extract = client.get(f"{LOBBY}/{model}/extract")
     assert extract.status_code == 200
     files = set(re.findall(r"/extract/([\w.-]+\.(?:csv|zip))", extract.text))
-    assert "all.zip" in files, files  # every gate's file is in it
+    assert files, files  # the draft sample has no applications: its setup alone
     for name in sorted(files):
         assert client.get(f"{LOBBY}/{model}/extract/{name}").status_code == 200, name
     session = db.new_session()
@@ -582,7 +585,7 @@ def test_a_sample_exercise_s_process_saves_into_the_database() -> None:
         saves = session.query(AuditEvent).filter_by(event_type="exercise.process_saved").count()
     finally:
         session.close()
-    assert saves == 2
+    assert saves == 2 + 3  # this test's two, after the seed's one per sample
 
 
 def test_a_sample_exercise_adopts_a_panel_made_on_process() -> None:
@@ -600,11 +603,12 @@ def test_a_sample_exercise_adopts_a_panel_made_on_process() -> None:
         ],
         "pools": made_panel,
     }
-    kept = _post_process(client, "wa9juxbc2t", sent)
+    # The draft sample, whose stages may be reshaped (segment AD2H: the
+    # model's are stored published).
+    kept = _post_process(client, "c4xh2ndv6s", sent)
     assert kept.status_code == 200, kept.text
-    panels = client.get(f"{LOBBY}/wa9juxbc2t/panels").text
+    panels = client.get(f"{LOBBY}/c4xh2ndv6s/panels").text
     assert "Readers" in panels and "ada@example.edu" in panels
-    assert "Current RAs" in panels  # the sample's own, recorded with it
 
 
 def test_a_refused_process_save_keeps_no_panel_it_made() -> None:
@@ -747,8 +751,9 @@ def test_process_save_is_checked() -> None:
             bad,
             refused.text,
         )
-    # A sample exercise saves too since AD2C, at the revision its page opened.
-    saved = _post_process(client, "wa9juxbc2t", _process())
+    # A sample exercise saves too since AD2C, at the revision its page
+    # opened: the draft one, whose stages may be reshaped (segment AD2H).
+    saved = _post_process(client, "c4xh2ndv6s", _process())
     assert saved.status_code == 200, saved.text
 
 

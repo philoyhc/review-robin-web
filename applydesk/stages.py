@@ -821,6 +821,21 @@ def _blank_cells(rows: tuple[Row, ...], saved: tuple[Stage, ...]) -> tuple[Row, 
     )
 
 
+def sample_timeline(exercise_id: str) -> tuple[Stage, ...] | None:
+    """A sample's own timeline as its code holds it, keyed as Process keys
+    it (``form_keyed``); None for an exercise that is not a sample with
+    one. The seed stores it (segment AD2H)."""
+    if exercise_id not in _STAGES:
+        return None
+    return form_keyed(_STAGES[exercise_id], exercise_id)
+
+
+def sample_cells(exercise_id: str, apps: tuple[Application, ...]) -> tuple[Row, ...]:
+    """A sample's rows with their cells as its code draws them: what the
+    seed records (segment AD2H)."""
+    return _model_rows(apps) if exercise_id == "wa9juxbc2t" else _small_rows(apps)
+
+
 def sample_keys(exercise_id: str) -> frozenset[str]:
     """The gate and outcome keys of a sample exercise's own timeline (none
     for another): its cells are keyed by them."""

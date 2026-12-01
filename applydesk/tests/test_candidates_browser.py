@@ -27,7 +27,7 @@ def _with_candidates() -> None:
     held = _first(built)
     session = db.new_session()
     try:
-        process_store.save(session, MODEL, held, 0, None)
+        process_store.save(session, MODEL, held, process_store.revision(MODEL), None)
         people.pending(session, "zoe.candidate@example.edu", None)
         session.commit()
     finally:
@@ -111,7 +111,7 @@ def test_candidates_taken_off_and_added_back_shows_the_list_as_it_stands(page: P
     )
     session = db.new_session()
     try:
-        process_store.save(session, MODEL, drafts, 0, None)
+        process_store.save(session, MODEL, drafts, process_store.revision(MODEL), None)
         people.pending(session, "zoe.candidate@example.edu", None)
         session.commit()
     finally:
@@ -142,7 +142,7 @@ def test_changes_are_sent_one_at_a_time(page: Page) -> None:
     built = stages.plan_of(MODEL).stages
     session = db.new_session()
     try:
-        process_store.save(session, MODEL, _first(built), 0, None)
+        process_store.save(session, MODEL, _first(built), process_store.revision(MODEL), None)
         for address in ("one@example.edu", "two@example.edu"):
             candidates.add(session, MODEL, people.pending(session, address, None), "csv", None)
         session.commit()
@@ -182,7 +182,7 @@ def _drafts_holding_candidates() -> None:
     )
     session = db.new_session()
     try:
-        process_store.save(session, MODEL, drafts, 0, None)
+        process_store.save(session, MODEL, drafts, process_store.revision(MODEL), None)
         people.pending(session, "zoe.candidate@example.edu", None)
         session.commit()
     finally:

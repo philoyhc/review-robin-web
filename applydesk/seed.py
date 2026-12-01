@@ -31,7 +31,16 @@ from pathlib import Path
 from sqlalchemy import make_url, select, text
 from sqlalchemy.orm import Session
 
-from applydesk import applications, db, dossiers, exercises, operators, people, sample_data
+from applydesk import (
+    applications,
+    cells,
+    db,
+    dossiers,
+    exercises,
+    operators,
+    people,
+    sample_data,
+)
 from applydesk.models import Exercise, Person
 from cordware.identity import Identity, is_local
 from cordware.settings import IdentitySettings, identity_settings
@@ -51,6 +60,7 @@ class SeedResult:
     grants_added: int
     applications_added: int = 0
     dossiers_added: int = 0
+    cells_added: int = 0
 
 
 def _fake_identity(settings: IdentitySettings) -> Identity:
@@ -92,7 +102,7 @@ def seed(
         owner = found
     if not operators.may_operate(owner):
         operators.admit(session, _PLATFORM, owner)
-    exercises_added = grants_added = applications_added = dossiers_added = 0
+    exercises_added = grants_added = applications_added = dossiers_added = cells_added = 0
     for sample in sample_data.EXERCISES:  # the samples only, never an ordinary row (AD2G)
         exercise = session.scalar(select(Exercise).where(Exercise.public_id == sample.public_id))
         if exercise is None:
@@ -108,6 +118,10 @@ def seed(
         )
         # And their dossiers (segment AD2F), by the IDs the samples carry.
         dossiers_added += dossiers.record_samples(session, exercise, owner)
+        # Segment AD2H: its timeline stored as Process stores one, then its
+        # cells against it, each once.
+        cells.store_sample_timeline(session, exercise, owner)
+        cells_added += cells.record_samples(session, exercise, owner)
     session.commit()
     return SeedResult(
         owner_id=owner.id,
@@ -115,6 +129,7 @@ def seed(
         grants_added=grants_added,
         applications_added=applications_added,
         dossiers_added=dossiers_added,
+        cells_added=cells_added,
     )
 
 

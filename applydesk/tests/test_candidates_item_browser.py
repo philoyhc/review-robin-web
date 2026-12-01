@@ -21,7 +21,9 @@ def _held(exercise_id: str = MODEL) -> None:
     first = stages.Stage(1, "People", None, status="Draft", candidates=True)
     session = db.new_session()
     try:
-        process_store.save(session, exercise_id, (first, *built), 0, None)
+        process_store.save(
+            session, exercise_id, (first, *built), process_store.revision(exercise_id), None
+        )
         session.commit()
     finally:
         session.close()

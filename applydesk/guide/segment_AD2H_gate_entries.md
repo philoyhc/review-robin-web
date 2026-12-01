@@ -54,6 +54,14 @@ Taken 2026-11-28 at `f38a6a7c2`.
 | Test files on the grid's cells | 22 | `grep -rln "data-ap-adm\|data-ap-oc\|\.cells\|data-ap-lock" applydesk/tests` |
 | Specs naming Lock, release or *Decided* | 4 | `grep -rln "Lock\b\|Unlock\|outcome_release\|Decided" applydesk/spec applydesk/docs` |
 
+## Status
+
+Open; the cumulative read's base is `b1dacab` (main before rung 2).
+- Author, 2026-12-01: each cell names its gate, result or outcome by FK, so **the seed stores each sample's timeline first**, as Process would (`cells.store_sample_timeline`), its outcomes' releases with it; a reason for a hand change stays **optional** (the open question, answered).
+- Rung 2 (2026-12-01): `gate_entry`, `gate_result_value`, `outcome_decision` keyed on the dossier (`dossier.id`, not an application, since AD2F made the dossier its own row), `outcome_release.withdrawn_at`, `exercise.dossiers_revision` (`ad2h1_cells.py`); `cells.record_samples` records each sample's draw once, audited `cell.seeded`.
+  - Diverged from "must not touch any reader": a stored timeline reads its outcome's live releases (`process_store._released`), so the model keeps "6 Nov · to applicants" now its timeline is stored; and the samples' pages read the stored timeline, whose cells and stages match the code's (measured on all three samples).
+  - The tests that reshaped a sample through `stages._STAGES` patch the stored timeline too (`applydesk/tests/_timeline.py`); those that took a sample's first save count from its stored revision, or move to the draft sample or a new exercise, the model's published stages now kept.
+
 ## PR ladder
 
 1. **Plan** (this file), the series row. Prose only.
@@ -79,7 +87,7 @@ Taken 2026-11-28 at `f38a6a7c2`.
 ## Open questions
 
 - ~~Results entered by hand~~: none in AD2H; results arrive with AD6's pull (author, 2026-11-28).
-- **A reason for every hand change**, or optional? Today it is optional. The author decides.
+- ~~A reason for every hand change~~: optional (author, 2026-12-01).
 
 ## Out of scope
 

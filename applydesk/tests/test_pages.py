@@ -20,6 +20,7 @@ from applydesk import extract, gate, locks, paging, sample_data, stages, workflo
 from applydesk.ids import PUBLIC_ID_ALPHABET, PUBLIC_ID_LENGTH, generate_public_id, is_public_id
 from applydesk.main import create_app
 from applydesk.tests._host import host_with
+from applydesk.tests._timeline import patch_sample_timeline
 from cordware.identity import SWITCH_PATH, Identity
 
 EX = "wa9juxbc2t"  # the model exercise: not blind, its Interview stage under way
@@ -1330,7 +1331,7 @@ def test_an_exercise_whose_applications_came_from_elsewhere(
     """Ruling 15: no stage holds the application; the table is loaded
     upstream, so the timeline starts at its first gate."""
     upstream = stages._STAGES[EX][1:]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    monkeypatch.setitem(stages._STAGES, EX, upstream)  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, EX, upstream)
     e = sample_data.exercise(EX)
     assert e is not None
     assert [s.title for s in workflow.steps(e)][0] == "Peer review"
@@ -1354,7 +1355,7 @@ def test_a_gate_stage_may_come_before_the_application(
 ) -> None:
     """Author, 2026-11-13: a gate first, its outcome deciding who may apply."""
     model = stages._STAGES[EX]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
-    monkeypatch.setitem(stages._STAGES, EX, (model[1], model[0], *model[2:]))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, EX, (model[1], model[0], *model[2:]))
     e = sample_data.exercise(EX)
     assert e is not None
     titles = [s.title for s in workflow.steps(e)]
@@ -1378,7 +1379,7 @@ def test_an_application_stage_later_in_the_timeline_keeps_the_headers_aligned(
     when = stages.span(stages.day(2026, 9, 1), stages.day(2026, 10, 15))
     apply = stages.Stage(9, "Apply", when, form=True)
     later = stages.Stage(10, "Later", None, selection.columns)
-    monkeypatch.setitem(stages._STAGES, EX, (review, interview, apply, later))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, EX, (review, interview, apply, later))
     text = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
     start = text.index('<tr class="ap-groups">')
     head = text[start : text.index("</thead>", start)]
@@ -2534,7 +2535,7 @@ def test_create_dossiers_first_heads_the_rows_with_its_stage(
 
     upstream = stages._STAGES[EX][1:]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
     held = (replace(upstream[0], candidates=True), *upstream[1:])
-    monkeypatch.setitem(stages._STAGES, EX, held)  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, EX, held)
     text = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
     assert _first_group(text) == (held[0].label, held[0].dates)
     assert "From elsewhere" not in text
@@ -2549,7 +2550,7 @@ def test_create_dossiers_later_leaves_the_group_dossiers_not_from_elsewhere(
 
     upstream = stages._STAGES[EX][1:]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
     held = (upstream[0], replace(upstream[1], candidates=True), *upstream[2:])
-    monkeypatch.setitem(stages._STAGES, EX, held)  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, EX, held)
     text = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
     assert _first_group(text) == ("Dossiers", "")
     assert "From elsewhere" not in text
@@ -2562,6 +2563,6 @@ def test_a_form_stage_also_holding_create_dossiers_heads_the_rows(
 
     model = stages._STAGES[EX]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
     held = (replace(model[0], candidates=True), *model[1:])
-    monkeypatch.setitem(stages._STAGES, EX, held)  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, EX, held)
     text = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
     assert _first_group(text) == (held[0].label, held[0].dates)

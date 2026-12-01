@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 
-from applydesk import stages, workflow
+from applydesk import workflow
 from applydesk.stages import (
     Field,
     Gate,
@@ -31,6 +31,7 @@ from applydesk.stages import (
     day,
     span,
 )
+from applydesk.tests._timeline import patch_sample_timeline
 
 EX = "r6tm4kq9wz"
 
@@ -160,7 +161,7 @@ WRITTEN = frozenset(
 
 def install(monkeypatch: pytest.MonkeyPatch) -> str:
     """The fellowship's process on ``EX``, for one test; its ID."""
-    monkeypatch.setitem(stages._STAGES, EX, STAGES)  # pyright: ignore[reportPrivateUsage]  -- a test's sample
+    patch_sample_timeline(monkeypatch, EX, STAGES)
     monkeypatch.setitem(workflow._GATES, EX, GATES)  # pyright: ignore[reportPrivateUsage]  -- as above
     monkeypatch.setitem(workflow._SENDS, EX, SENDS)  # pyright: ignore[reportPrivateUsage]  -- as above
     monkeypatch.setitem(workflow._WRITTEN, EX, WRITTEN)  # pyright: ignore[reportPrivateUsage]  -- as above

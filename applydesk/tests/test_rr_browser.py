@@ -10,6 +10,7 @@ import pytest
 from playwright.sync_api import Locator, Page
 
 from applydesk import stages
+from applydesk.tests._timeline import patch_sample_timeline
 from applydesk.tests.test_form_browser import ORIGIN
 from applydesk.tests.test_form_browser import page as page  # the fixture, re-exported
 
@@ -237,7 +238,7 @@ def test_a_scale_review_robin_would_refuse_is_never_sent(
     bad = stages.Field("integer", "1", "5", "", scale=True)
     field = replace(g3.fields[0], field=bad)
     broken = replace(interviews, columns=(replace(g3, fields=(field, *g3.fields[1:])),))
-    monkeypatch.setitem(stages._STAGES, EX, (*model[:3], broken, model[4]))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, EX, (*model[:3], broken, model[4]))
     page.on("dialog", lambda d: d.accept())
     page.goto(INTERVIEW)
     _approve_all(page)

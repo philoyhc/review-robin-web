@@ -37,6 +37,10 @@ TABLES = {
     "outcome_value",
     "outcome_weight",
     "outcome_release",
+    # AD2H: the Dossiers grid's cells.
+    "gate_entry",
+    "gate_result_value",
+    "outcome_decision",
     "candidate",
     # AD2J: applications.
     "application",

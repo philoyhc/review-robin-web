@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING, Any, cast
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, dossiers, form_store, sample_data, stages
+from applydesk import audit, clock, db, dossiers, form_store, sample_data, stages
 
 if TYPE_CHECKING:
     from applydesk.dossier_fields import Field as DossierField
@@ -44,6 +44,7 @@ from applydesk.models import (
     GateResult,
     GateSource,
     Outcome,
+    OutcomeRelease,
     OutcomeValue,
     OutcomeWeight,
     Person,
@@ -292,6 +293,7 @@ def load(session: Session, public_id: str) -> Stored | None:
     weights = list(
         session.scalars(select(OutcomeWeight).where(OutcomeWeight.outcome_id.in_(outcome_ids)))
     )
+    released = _released(session, outcome_ids)
     gate_key = {g.id: g.key for g in gates}
     value_labels: dict[int, dict[str, str]] = {}
     for v in values:
@@ -359,7 +361,7 @@ def load(session: Session, public_id: str) -> Stored | None:
             tuple(own.values()),
             # Its one date is its stage's (segment AD2Z).
             _naive(on),
-            "",
+            released.get(o.id, ""),
             tuple(
                 (gate_key[w.gate_id] + (f".{w.result_key}" if w.result_key else ""), w.weight)
                 for w in weights
@@ -631,6 +633,30 @@ def _retire_missing[R: (StageRow, GateRow, Outcome, GateField, GateResult, Outco
             row.retired_at = at
             gone += 1
     return gone
+
+
+#: The audiences a release names, in the order a line says them.
+_AUDIENCES = ("applicants", "reviewers")
+
+
+def _released(session: Session, outcome_ids: list[int]) -> dict[int, str]:
+    """Each released outcome's line, "6 Nov · to applicants", from its live
+    releases (segment AD2H): the first day, then each audience; one
+    withdrawn is not read."""
+    rows = session.scalars(
+        select(OutcomeRelease)
+        .where(OutcomeRelease.outcome_id.in_(outcome_ids), OutcomeRelease.withdrawn_at.is_(None))
+        .order_by(OutcomeRelease.released_at)
+    )
+    first: dict[int, datetime] = {}
+    to: dict[int, set[str]] = {}
+    for r in rows:
+        first.setdefault(r.outcome_id, r.released_at)
+        to.setdefault(r.outcome_id, set()).add(r.audience)
+    return {
+        o: f"{clock.short(when)} · to {' and '.join(a for a in _AUDIENCES if a in to[o])}"
+        for o, when in first.items()
+    }
 
 
 def recheck_rules(session: Session, public_id: str, built: tuple[stages.Stage, ...]) -> None:

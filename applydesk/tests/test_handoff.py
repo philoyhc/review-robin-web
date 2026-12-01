@@ -120,8 +120,8 @@ def test_a_gate_listing_no_fields_sends_one_per_result() -> None:
     """Codex on #4018: the blind exercise's Gate 1 lists no response
     fields and reads one per result, as Process shows; its instrument
     must carry that Score field, not none."""
-    _, gate = _gate("k7mfr3pq8z", 1)
-    assert not gate.fields
+    # Its stored timeline (segment AD2H) records the one per result as its
+    # own field; the instrument carries it either way.
     sent = _bundle("k7mfr3pq8z", 1)
     settings = {r["field"]: r["value"] for r in _rows(sent.files["settings"])}
     assert settings["instruments[1].response_fields[1].label"] == "Score"

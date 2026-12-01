@@ -9,6 +9,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Locator, Page
 
+from applydesk.tests._timeline import patch_sample_timeline
 from applydesk.tests.test_form_browser import page as page
 
 ORIGIN = "http://applydesk.test"
@@ -54,7 +55,7 @@ def _as(monkeypatch: pytest.MonkeyPatch, key: str, **changes: object) -> None:
         replace(st, columns=tuple(replace(c, **changes) if c.key == key else c for c in st.columns))
         for st in model
     )
-    monkeypatch.setitem(stages._STAGES, "wa9juxbc2t", staged)  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, "wa9juxbc2t", staged)
     # Not sent: whether it is Ready is derived (AD-33).
     monkeypatch.delitem(workflow._GATES["wa9juxbc2t"], key, raising=False)  # pyright: ignore[reportPrivateUsage]  -- as above
 

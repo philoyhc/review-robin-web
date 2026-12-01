@@ -9,6 +9,7 @@ from datetime import datetime
 import pytest
 
 from applydesk import locks, sample_data, stages, timeline, workflow
+from applydesk.tests._timeline import patch_sample_timeline
 
 RA = "wa9juxbc2t"  # stages 1–3 done, stage 4 under way (segment AD2Z: each outcome its own stage)
 DRAFT = "c4xh2ndv6s"  # nothing published, a gate with no evaluators
@@ -137,7 +138,7 @@ def test_publishing_reads_the_outline_s_checks(monkeypatch: pytest.MonkeyPatch) 
     bad_rule = replace(o2.rule, when=(("out", "o9", "is", "Interview"),), then="Hired")
     broken = replace(interviews, columns=(bad_gate,))
     decides = replace(selection, columns=(replace(o2, rule=bad_rule),))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, decides))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, RA, (*model[:3], broken, decides))
     problems = locks.publish_problems(e, broken) + locks.publish_problems(e, decides)
     assert any(p.startswith("Gate 3 · Interviews: the Total's") for p in problems)
     assert "Selection's rule reads an outcome no longer in the process." in problems
@@ -156,7 +157,7 @@ def test_publishing_reads_each_source(monkeypatch: pytest.MonkeyPatch) -> None:
         g3, sources=(stages.Source("panel", "missing-panel", 2, 2),), total=stages.Total(2, 2)
     )
     broken = replace(interviews, columns=(gone,))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, model[4]))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, RA, (*model[:3], broken, model[4]))
     assert locks.publish_problems(e, broken) == ("Gate 3 · Interviews: source 1's panel is gone.",)
 
 
@@ -168,7 +169,7 @@ def test_a_reversed_range_is_no_dates(monkeypatch: pytest.MonkeyPatch) -> None:
     interviews = model[3]
     assert interviews.when is not None
     back = replace(interviews, when=stages.StageDates(interviews.when.end, interviews.when.start))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], back, model[4]))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, RA, (*model[:3], back, model[4]))
     assert "Interviews ends before it starts." in locks.publish_problems(e, back)
     assert locks.stage_status(e, back, datetime(2027, 1, 1)) == "Published"
     assert timeline.of(e).stages[3].when == "Dates not set"
@@ -187,7 +188,7 @@ def test_publishing_reads_how_a_rule_compares(monkeypatch: pytest.MonkeyPatch) -
         when=(("res", "g3.r1", "ge", "not-a-number"), ("comb", "", "ge", "x")),
     )
     broken = replace(selection, columns=(replace(o2, rule=bad),))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:4], broken))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, RA, (*model[:4], broken))
     problems = locks.publish_problems(e, broken)
     assert "Selection's rule compares with \u201cnot-a-number\u201d, not a number." in problems
     assert "Selection's rule compares with \u201cx\u201d, not a number." in problems
@@ -218,7 +219,7 @@ def test_items_fall_inside_their_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(g3, stages.Gate) and isinstance(o2, stages.Outcome)
     late = replace(g3, when=stages.span(stages.day(2026, 11, 9), stages.day(2026, 12, 9)))
     broken = replace(interviews, columns=(late,))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, selection))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, RA, (*model[:3], broken, selection))
     assert locks.publish_problems(e, broken) == (
         "Gate 3 · Interviews runs outside the dates of Interviews.",
     )
@@ -227,7 +228,7 @@ def test_items_fall_inside_their_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     broken = replace(interviews, columns=(backwards,))
     after = replace(selection, columns=(replace(o2, due_at=stages.day(2026, 12, 10)),))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, after))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, RA, (*model[:3], broken, after))
     assert locks.publish_problems(e, broken) == ("Gate 3 · Interviews ends before it starts.",)
     assert locks.publish_problems(e, after) == ("Selection is due outside the dates of Selection.",)
 
@@ -246,7 +247,7 @@ def test_an_outcome_reads_its_gates_wherever_they_sit(monkeypatch: pytest.Monkey
     )
     on = stages.span(stages.day(2026, 11, 20), stages.day(2026, 11, 20))
     early = replace(selection, when=on, columns=(replace(o2, due_at=stages.day(2026, 11, 20, 17)),))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], late, early))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, RA, (*model[:3], late, early))
     assert "Selection is due before Interviews closes." in locks.publish_problems(e, early)
 
 
