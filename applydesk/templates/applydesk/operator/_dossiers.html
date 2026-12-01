@@ -347,6 +347,10 @@
     if (!sent.length && !rels.length) { loaded = state(); lockUp(); return; }
     saving = true;
     lockBtn.disabled = true;
+    // The grid is still while it saves: what Lock sent is what it marks
+    // saved, so nothing may change under it (Codex on #4345).
+    root.querySelectorAll("[data-ap-locks]").forEach(function (el) { el.disabled = true; });
+    undoBtn.disabled = true;
     said.textContent = "Saving…";
     fetch(root.dataset.apCellsUrl, {
       method: "POST",
@@ -357,7 +361,7 @@
       .then(function (got) {
         saving = false;
         lockBtn.disabled = false;
-        if (!got[0]) { said.textContent = (got[1] && got[1].error) || "Not saved: try again."; return; }
+        if (!got[0]) { setLocked(false); said.textContent = (got[1] && got[1].error) || "Not saved: try again."; return; }
         root.dataset.apRev = got[1].revision;
         // What Lock saved is the page as loaded now.
         loaded = state();
@@ -365,6 +369,7 @@
       }, function () {
         saving = false;
         lockBtn.disabled = false;
+        setLocked(false);
         said.textContent = "Not saved: the server could not be reached. Try again.";
       });
   });
@@ -388,6 +393,7 @@
     lockBtn.focus();
   }
   undoBtn.addEventListener("click", function () {
+    if (saving) return;
     base.cells.forEach(function (c) {
       var el = c.td.querySelector("[data-v]");
       if (el && c.v !== null) { if (el.matches("[data-ap-adm]")) setAdm(el, c.v); else setOutcome(el, c.v); }
@@ -694,7 +700,7 @@
   if (proposal) {
     // A cell changed by hand since the proposal keeps the hand's value.
     proposal.querySelector("[data-ap-prop-apply]").addEventListener("click", function () {
-      if (!unlocked) { close(); return; }
+      if (!unlocked || saving) { close(); return; }
       if (proposedAt !== null && proposedAt !== tableState()) {
         close();
         window.alert("The table changed since this proposal, and a rule may read what changed. Nothing was applied: propose again.");
