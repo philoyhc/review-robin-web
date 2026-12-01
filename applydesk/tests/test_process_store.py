@@ -66,6 +66,15 @@ def _as_read(public_id: str, built: tuple[stages.Stage, ...]) -> list[object]:
     return out
 
 
+def _rev(session: Session, public_id: str) -> int:
+    """The revision a page opening now would send: a sample's timeline is
+    stored by the seed (segment AD2H), so it is past 0 already."""
+    return (
+        session.scalar(select(Exercise.process_revision).where(Exercise.public_id == public_id))
+        or 0
+    )
+
+
 def _save(session: Session, public_id: str, built: tuple[stages.Stage, ...]) -> int:
     revision = session.scalar(
         select(Exercise.process_revision).where(Exercise.public_id == public_id)
@@ -78,8 +87,7 @@ def _save(session: Session, public_id: str, built: tuple[stages.Stage, ...]) -> 
 @pytest.mark.parametrize("public_id", SAMPLES)
 def test_every_sample_timeline_round_trips(session: Session, public_id: str) -> None:
     built = _built(public_id)
-    assert process_store.load(session, public_id) is None  # never saved
-    assert _save(session, public_id, built) == 1
+    # The seed stores each sample's timeline once (segment AD2H).
     stored = process_store.load(session, public_id)
     assert stored is not None and stored.revision == 1
     assert _as_read(public_id, stored.stages) == _as_read(public_id, built)
@@ -95,7 +103,7 @@ def test_a_stale_save_is_refused(session: Session) -> None:
     built = _built(MODEL)
     _save(session, MODEL, built)
     with pytest.raises(Refused) as stale:
-        process_store.save(session, MODEL, built, 0, None)  # opened before the first save
+        process_store.save(session, MODEL, built, 0, None)  # opened before any save
     assert stale.value.key == "stale"
 
 
@@ -117,7 +125,7 @@ def test_a_removed_gate_is_retired_and_its_key_never_reused(session: Session) ->
     # Bringing it back under its old key is refused: a link to it must not
     # reach something new.
     with pytest.raises(Refused) as reused:
-        process_store.save(session, MODEL, stored.stages, 2, None)
+        process_store.save(session, MODEL, stored.stages, _rev(session, MODEL), None)
     assert reused.value.key == "keys"
 
 
@@ -161,7 +169,7 @@ def test_a_rule_naming_a_dropped_gate_is_refused(session: Session) -> None:
         replace(st, columns=tuple(c for c in st.columns if c.key != read)) for st in built
     )
     with pytest.raises(Refused) as gone:
-        process_store.save(session, MODEL, dropped, 0, None)
+        process_store.save(session, MODEL, dropped, _rev(session, MODEL), None)
     assert gone.value.key == "rule_target"
     assert "no longer" in str(gone.value)
 
@@ -177,7 +185,7 @@ def test_a_gates_rule_reading_a_gate_is_refused(session: Session) -> None:
         for st in built
     )
     with pytest.raises(Refused) as scope:
-        process_store.save(session, MODEL, changed, 0, None)
+        process_store.save(session, MODEL, changed, _rev(session, MODEL), None)
     assert scope.value.key == "rule_scope"
 
 
@@ -186,7 +194,7 @@ def test_reversed_dates_are_refused(session: Session) -> None:
     backwards = stages.StageDates(datetime(2026, 9, 30), datetime(2026, 9, 1))
     changed = (replace(built[0], when=backwards), *built[1:])
     with pytest.raises(Refused) as dates:
-        process_store.save(session, MODEL, changed, 0, None)
+        process_store.save(session, MODEL, changed, _rev(session, MODEL), None)
     assert dates.value.key == "dates"
 
 
@@ -201,7 +209,7 @@ def test_a_published_stage_is_not_removed_by_a_save(session: Session) -> None:
         st for st in stored.stages if st.key != last.key
     )  # the outcome's stage may be read by none: drop the last
     with pytest.raises(Refused) as published_gone:
-        process_store.save(session, MODEL, _drop_reads(keep, last), 1, None)
+        process_store.save(session, MODEL, _drop_reads(keep, last), _rev(session, MODEL), None)
     assert published_gone.value.key == "published"
 
 
@@ -216,13 +224,16 @@ def _drop_reads(built: tuple[stages.Stage, ...], gone: stages.Stage) -> tuple[st
 def test_each_save_is_audited_with_its_counts(session: Session) -> None:
     _save(session, MODEL, _built(MODEL))
     event = session.scalars(
-        select(AuditEvent).where(AuditEvent.event_type == "exercise.process_saved")
-    ).one()
+        select(AuditEvent)
+        .where(AuditEvent.event_type == "exercise.process_saved")
+        .order_by(AuditEvent.id.desc())
+    ).first()
+    assert event is not None
     counts = event.detail["counts"]
     built = _built(MODEL)
     assert counts["stages"] == len(built)
     assert counts["gates"] == sum(isinstance(c, stages.Gate) for st in built for c in st.columns)
-    assert event.detail["context"]["revision"] == 1
+    assert event.detail["context"]["revision"] == _rev(session, MODEL)
 
 
 def test_outcome_values_keep_their_keys_by_label(session: Session) -> None:
@@ -251,9 +262,9 @@ def test_a_stale_save_is_refused_though_the_session_holds_the_exercise(
     """Codex on #4154: a session that loaded the exercise before another
     saved reads the committed revision under the lock, not its own copy."""
     built = _built(MODEL)
-    _save(session, MODEL, built)  # revision 1, the exercise now in this session
+    now = _save(session, MODEL, built)  # the exercise now in this session
     held = session.scalar(select(Exercise).where(Exercise.public_id == MODEL))
-    assert held is not None and held.process_revision == 1  # kept, as a caller would
+    assert held is not None and held.process_revision == now  # kept, as a caller would
     stored = process_store.load(session, MODEL)
     assert stored is not None
     # Its copy of the exercise kept past the commit (SQLite allows one
@@ -262,13 +273,13 @@ def test_a_stale_save_is_refused_though_the_session_holds_the_exercise(
     session.commit()
     other = db.new_session()
     try:
-        process_store.save(other, MODEL, stored.stages, 1, None)
-        other.commit()  # revision 2
+        process_store.save(other, MODEL, stored.stages, now, None)
+        other.commit()  # one past it
     finally:
         other.close()
     with pytest.raises(Refused) as stale:
-        process_store.save(session, MODEL, stored.stages, 1, None)
-    assert stale.value.key == "stale" and held.process_revision == 2
+        process_store.save(session, MODEL, stored.stages, now, None)
+    assert stale.value.key == "stale" and held.process_revision == now + 1
 
 
 def test_a_weight_on_a_gate_dropped_is_refused_without_a_rule(session: Session) -> None:
@@ -303,7 +314,7 @@ def test_a_weight_on_a_gate_dropped_is_refused_without_a_rule(session: Session) 
         for st in changed
     )
     with pytest.raises(Refused) as dangling:
-        process_store.save(session, MODEL, changed, 0, None)
+        process_store.save(session, MODEL, changed, _rev(session, MODEL), None)
     assert dangling.value.key == "rule_target" and "weighs" in str(dangling.value)
 
 
@@ -350,7 +361,7 @@ def test_an_outcome_with_a_value_twice_is_refused(session: Session) -> None:
         for st in built
     )
     with pytest.raises(Refused) as refused:
-        process_store.save(session, MODEL, twice, 0, None)
+        process_store.save(session, MODEL, twice, _rev(session, MODEL), None)
     assert refused.value.key == "values" and "Yes" in str(refused.value)
 
 

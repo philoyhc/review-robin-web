@@ -195,9 +195,12 @@ def test_the_routes_add_remove_and_upload() -> None:
 def test_process_places_candidates_on_one_stage() -> None:
     """The item's place is saved with Process; two stages holding it is
     ruling 77 broken, refused."""
-    from applydesk.tests.test_new_exercise import _post_process, _stage
+    from applydesk.tests.test_new_exercise import _create, _post_process, _stage
 
     client = _client()
+    # An exercise of its own: the samples' timelines are stored with
+    # published stages (segment AD2H), which a save may not remove.
+    made = _create(client)
     form = {"from": "", "to": "", "receipt": False, "reminder": False}
     # Create dossiers is a stage of its own, the first (segment AD2Z).
     sent = {
@@ -207,10 +210,10 @@ def test_process_places_candidates_on_one_stage() -> None:
             _stage("Review"),
         ]
     }
-    saved = _post_process(client, MODEL, sent)
+    saved = _post_process(client, made, sent)
     assert saved.status_code == 200, saved.text
-    assert [st.candidates for st in stages.plan_of(MODEL).stages] == [True, False, False]
-    page = client.get(f"{LOBBY}/{MODEL}/process").text
+    assert [st.candidates for st in stages.plan_of(made).stages] == [True, False, False]
+    page = client.get(f"{LOBBY}/{made}/process").text
     assert (
         page.count('class="pc-item" data-item="candidates"') == 2
     )  # the stage's, and the template
@@ -221,7 +224,7 @@ def test_process_places_candidates_on_one_stage() -> None:
             _stage("Review", candidates=True),
         ]
     }
-    refused = _post_process(client, MODEL, both)
+    refused = _post_process(client, made, both)
     assert (
         refused.status_code == 400
         and "More than one stage holds Create dossiers" in refused.json()["error"]
@@ -231,36 +234,39 @@ def test_process_places_candidates_on_one_stage() -> None:
 def test_dossiers_per_person_is_saved_with_process_and_refused_below_what_is_held() -> None:
     """Segment AD2K: set on the first stage's populating item, saved with
     Process, audited; lowering it below what someone holds names them."""
-    from applydesk.tests.test_new_exercise import _post_process, _stage
+    from applydesk.tests.test_new_exercise import _create, _post_process, _stage
 
     client = _client()
-    page = client.get(f"{LOBBY}/{MODEL}/process").text
+    # An exercise of its own: the samples' timelines are stored with
+    # published stages (segment AD2H), which a save may not remove.
+    made = _create(client)
+    page = client.get(f"{LOBBY}/{made}/process").text
     assert 'data-rel="per-person" value="1"' in page
     sent = {"stages": [_stage("People", candidates=True)], "per_person": 2}
-    saved = _post_process(client, MODEL, sent)
+    saved = _post_process(client, made, sent)
     assert saved.status_code == 200, saved.text
     session = db.new_session()
     try:
-        assert candidates.per_person(session, MODEL) == 2
+        assert candidates.per_person(session, made) == 2
         ann = people.pending(session, "ann@example.edu", None)
         ann.display_name = "Ann Lee"
-        assert candidates.add(session, MODEL, ann, "search", None)
-        assert candidates.add(session, MODEL, ann, "search", None)
+        assert candidates.add(session, made, ann, "search", None)
+        assert candidates.add(session, made, ann, "search", None)
         session.commit()
         kinds = list(session.scalars(select(AuditEvent.event_type)))
         assert "exercise.dossiers_per_person_set" in kinds
     finally:
         session.close()
-    assert 'data-rel="per-person" value="2"' in client.get(f"{LOBBY}/{MODEL}/process").text
+    assert 'data-rel="per-person" value="2"' in client.get(f"{LOBBY}/{made}/process").text
     # Codex on #4265: Create dossiers' entries do not hold the Form's
     # maximum up, so lowering it below what someone was added is saved.
-    lowered = _post_process(client, MODEL, {**sent, "per_person": 1})
+    lowered = _post_process(client, made, {**sent, "per_person": 1})
     assert lowered.status_code == 200, lowered.text
     for bad in (0, 21):
-        refused = _post_process(client, MODEL, {**sent, "per_person": bad})
+        refused = _post_process(client, made, {**sent, "per_person": bad})
         assert refused.status_code == 400 and "1 to 20" in refused.json()["error"]
     # Left out, it is unchanged.
-    assert _post_process(client, MODEL, {"stages": sent["stages"]}).status_code == 200
+    assert _post_process(client, made, {"stages": sent["stages"]}).status_code == 200
 
 
 def test_the_search_names_a_directory_match_s_sign_in_too(monkeypatch: Any) -> None:

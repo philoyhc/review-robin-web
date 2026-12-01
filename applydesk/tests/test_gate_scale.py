@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from applydesk import db, locks, process_save, process_store, sample_data, stages
 from applydesk.models import Exercise
+from applydesk.tests._timeline import patch_sample_timeline
 
 RA = "wa9juxbc2t"
 
@@ -138,7 +139,7 @@ def test_a_scale_review_robin_would_refuse_blocks_publishing(
     assert isinstance(g3, stages.Gate) and g3.fields
     bad = replace(g3.fields[0], field=_scale(max="6", step="2"))
     broken = replace(interviews, columns=(replace(g3, fields=(bad, *g3.fields[1:])),))
-    monkeypatch.setitem(stages._STAGES, RA, (*model[:3], broken, model[4]))  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, RA, (*model[:3], broken, model[4]))
     assert locks.publish_problems(e, broken) == (
         f"Gate 3 · Interviews: field 1 ({bad.label}) is a scale whose Max is not"
         " Min plus a whole number of Steps.",

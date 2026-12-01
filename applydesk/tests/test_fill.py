@@ -8,6 +8,7 @@ import pytest
 
 from applydesk import sample_data, stages
 from applydesk.stages import Gate, Source, Total, fill, total_problem
+from applydesk.tests._timeline import patch_sample_timeline
 
 NOMINATED = Source("nominated", "q-referees", 0, 2)
 PANEL_A = Source("panel", "panel-a", 1, 3)
@@ -197,7 +198,7 @@ def _g3(monkeypatch: pytest.MonkeyPatch, *, stage: object = None, **changes: obj
         )
         for st in model
     )
-    monkeypatch.setitem(stages._STAGES, RA, staged)  # pyright: ignore[reportPrivateUsage]  -- as above
+    patch_sample_timeline(monkeypatch, RA, staged)
 
 
 @pytest.mark.parametrize(

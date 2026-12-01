@@ -170,6 +170,11 @@ class Exercise(Base):
     form_revision: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # The Dossiers grid's own revision (segment AD2H): a *Lock* sends the
+    # one its page opened at, and one from an older page is refused.
+    dossiers_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     # Whether Process has recorded its email ticks (segment AD2L): until
     # then a sample keeps its own.
     sends_saved: Mapped[bool] = mapped_column(
@@ -446,6 +451,84 @@ class OutcomeRelease(Base):
     released_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("person.id", name="fk_outcome_release_by")
     )
+    # A release withdrawn (unticked) deletes nothing (segment AD2H).
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+#: How a cell was set (segment AD2H): by its column's rule, by hand, by a
+#: CSV, or recorded by the seed from a sample.
+CELL_HOW = ("rule", "hand", "csv", "seed")
+
+
+class GateEntry(Base):
+    """A dossier at a gate (segment AD2H; AD-58): *Entered* or *Not
+    entered*, how it was set, by whom and when. No row is *—*."""
+
+    __tablename__ = "gate_entry"
+    __table_args__ = (UniqueConstraint("dossier_id", "gate_id", name="uq_gate_entry_pair"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    dossier_id: Mapped[int] = mapped_column(
+        ForeignKey("dossier.id", name="fk_gate_entry_dossier"), nullable=False, index=True
+    )
+    gate_id: Mapped[int] = mapped_column(
+        ForeignKey("gate.id", name="fk_gate_entry_gate"), nullable=False, index=True
+    )
+    entered: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    how: Mapped[str] = mapped_column(String(8), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    set_by_id: Mapped[int | None] = mapped_column(ForeignKey("person.id", name="fk_gate_entry_by"))
+    set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class GateResultValue(Base):
+    """A gate's finished result for a dossier, one row per result (segment
+    AD2H; ruling 21): a number for a mean or a share, text for a list's
+    value or joined comments. Results arrive (the seed, AD6's pull); the
+    grid never writes them."""
+
+    __tablename__ = "gate_result_value"
+    __table_args__ = (
+        UniqueConstraint("dossier_id", "gate_result_id", name="uq_gate_result_value_pair"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    dossier_id: Mapped[int] = mapped_column(
+        ForeignKey("dossier.id", name="fk_gate_result_value_dossier"), nullable=False, index=True
+    )
+    gate_result_id: Mapped[int] = mapped_column(
+        ForeignKey("gate_result.id", name="fk_gate_result_value_result"), nullable=False, index=True
+    )
+    number: Mapped[float | None] = mapped_column(Float)
+    text: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class OutcomeDecision(Base):
+    """A dossier's value at an outcome (segment AD2H; AD-58), one of its
+    values by FK, how it was set, by whom and when. No row is *Pending*."""
+
+    __tablename__ = "outcome_decision"
+    __table_args__ = (
+        UniqueConstraint("dossier_id", "outcome_id", name="uq_outcome_decision_pair"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    dossier_id: Mapped[int] = mapped_column(
+        ForeignKey("dossier.id", name="fk_outcome_decision_dossier"), nullable=False, index=True
+    )
+    outcome_id: Mapped[int] = mapped_column(
+        ForeignKey("outcome.id", name="fk_outcome_decision_outcome"), nullable=False, index=True
+    )
+    value_id: Mapped[int] = mapped_column(
+        ForeignKey("outcome_value.id", name="fk_outcome_decision_value"), nullable=False
+    )
+    how: Mapped[str] = mapped_column(String(8), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    set_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id", name="fk_outcome_decision_by")
+    )
+    set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class Invitee(Base):

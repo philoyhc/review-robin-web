@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from applydesk import db, extract, handoff, process_store, sample_data, stages, workflow
 from applydesk.lookups import exercise_or_404
-from applydesk.models import AuditEvent
+from applydesk.models import AuditEvent, Exercise
 from applydesk.models import Stage as StageRow
 from applydesk.process_store import Refused
 from applydesk.tests._host import host_with
@@ -81,13 +81,13 @@ def test_a_published_stage_keeps_its_name_and_dates_until_reverted() -> None:
     built = tuple(replace(st, status="Published") for st in stages.plan_of(DONE).stages)
     session = db.new_session()
     try:
-        process_store.save(session, DONE, built, 0, None)
+        process_store.save(session, DONE, built, process_store.revision(DONE), None)
         session.commit()
         stored = process_store.load(session, DONE)
         assert stored is not None
         renamed = (replace(stored.stages[0], name="Renamed"), *stored.stages[1:])
         with pytest.raises(Refused) as locked:
-            process_store.save(session, DONE, renamed, 1, None)
+            process_store.save(session, DONE, renamed, process_store.revision(DONE), None)
         assert locked.value.key == "published" and "revert it to draft" in str(locked.value)
         session.rollback()
         # Reverted to draft, the same change saves, and the revert is audited.
@@ -95,7 +95,7 @@ def test_a_published_stage_keeps_its_name_and_dates_until_reverted() -> None:
             replace(stored.stages[0], name="Renamed", status="Draft", revert_reason="Wrong name"),
             *stored.stages[1:],
         )
-        process_store.save(session, DONE, reverted, 1, None)
+        process_store.save(session, DONE, reverted, process_store.revision(DONE), None)
         session.commit()
     finally:
         session.close()
@@ -114,7 +114,7 @@ def _published() -> tuple[stages.Stage, ...]:
     built = tuple(replace(st, status="Published") for st in stages.plan_of(DONE).stages)
     session = db.new_session()
     try:
-        process_store.save(session, DONE, built, 0, None)
+        process_store.save(session, DONE, built, process_store.revision(DONE), None)
         session.commit()
         stored = process_store.load(session, DONE)
         assert stored is not None
@@ -132,14 +132,22 @@ def test_a_published_stage_s_end_is_extended() -> None:
     later = replace(first.when, end=first.when.end + timedelta(days=7))
     session = db.new_session()
     try:
-        process_store.save(session, DONE, (replace(first, when=later), *stored[1:]), 1, None)
+        process_store.save(
+            session,
+            DONE,
+            (replace(first, when=later), *stored[1:]),
+            process_store.revision(DONE),
+            None,
+        )
         session.commit()
         for change in (
             replace(first, when=replace(later, start=later.start - timedelta(days=1))),
             replace(first, when=later, shown=not first.shown),
         ):
             with pytest.raises(Refused) as locked:
-                process_store.save(session, DONE, (change, *stored[1:]), 2, None)
+                process_store.save(
+                    session, DONE, (change, *stored[1:]), process_store.revision(DONE), None
+                )
             assert locked.value.key == "published"
             session.rollback()
     finally:
@@ -158,7 +166,7 @@ def test_a_published_group_s_gates_keep_who_sees_them() -> None:
     session = db.new_session()
     try:
         with pytest.raises(Refused) as locked:
-            process_store.save(session, DONE, tuple(changed), 1, None)
+            process_store.save(session, DONE, tuple(changed), process_store.revision(DONE), None)
         assert locked.value.key == "published"
     finally:
         session.close()
@@ -178,7 +186,7 @@ def test_nothing_is_added_to_a_published_stage() -> None:
     session = db.new_session()
     try:
         with pytest.raises(Refused) as locked:
-            process_store.save(session, DONE, tuple(changed), 1, None)
+            process_store.save(session, DONE, tuple(changed), process_store.revision(DONE), None)
         assert locked.value.key == "published" and "add to it" in str(locked.value)
     finally:
         session.close()
@@ -200,8 +208,15 @@ def test_the_form_keeps_its_state_when_it_moves_stage() -> None:
         process_store.save(session, OPEN, moved, stored.revision, None)
         session.commit()
         assert process_store.form_state(session, OPEN) == "closed"
+        # Its own form stage: each sample's timeline is stored (segment AD2H).
         holder = session.scalar(
-            select(StageRow).where(StageRow.kind == "form", StageRow.retired_at.is_(None))
+            select(StageRow)
+            .join(Exercise, Exercise.id == StageRow.exercise_id)
+            .where(
+                Exercise.public_id == OPEN,
+                StageRow.kind == "form",
+                StageRow.retired_at.is_(None),
+            )
         )
         assert holder is not None and holder.form_closed_at is not None  # moved with it
     finally:
@@ -225,7 +240,7 @@ def test_a_draft_made_published_by_its_stages_opens_its_form() -> None:
     session = db.new_session()
     try:
         published = (replace(built[0], status="Published"), *built[1:])
-        process_store.save(session, DRAFT, published, 0, None)
+        process_store.save(session, DRAFT, published, process_store.revision(DRAFT), None)
         session.commit()
     finally:
         session.close()
@@ -273,7 +288,7 @@ def test_a_draft_published_by_its_stages_opens_its_gate_pages() -> None:
     session = db.new_session()
     try:
         published = tuple(replace(st, status="Published") for st in plan.stages)
-        process_store.save(session, DRAFT, published, 0, None)
+        process_store.save(session, DRAFT, published, process_store.revision(DRAFT), None)
         session.commit()
     finally:
         session.close()
@@ -329,7 +344,7 @@ def test_a_draft_published_by_its_stages_fixes_its_code() -> None:
     session = db.new_session()
     try:
         published = tuple(replace(st, status="Published") for st in plan.stages)
-        process_store.save(session, DRAFT, published, 0, None)
+        process_store.save(session, DRAFT, published, process_store.revision(DRAFT), None)
         session.commit()
     finally:
         session.close()
@@ -372,7 +387,7 @@ def test_a_published_stage_keeps_its_gates_order() -> None:
     session = db.new_session()
     try:
         with pytest.raises(Refused) as locked:
-            process_store.save(session, DONE, tuple(changed), 1, None)
+            process_store.save(session, DONE, tuple(changed), process_store.revision(DONE), None)
         assert locked.value.key == "published" and "reorder its gates" in str(locked.value)
     finally:
         session.close()
