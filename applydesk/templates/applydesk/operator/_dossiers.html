@@ -148,7 +148,7 @@
       {# A draft has no dossier yet (ruling 32: minted at submit): it is
          named by its Application ID. A candidate's dossier (AD2F) has no
          application, so no state, date or answers. #}
-      {% set rid = d.key if d.state == "Draft" else d.public_id %}{% set h = hand_minted.get(d.public_id) if not a else none %}
+      {% set rid = d.key if d.state == "Draft" or not d.public_id else d.public_id %}{% set h = hand_minted.get(d.public_id) if not a else none %}
       <tr{% if h %} data-entry="{{ h.entry_id }}"{% endif %} data-row data-ap-i="{{ loop.index0 }}" data-ap-app="{{ d.key }}" data-ap-name="{{ rid }}" data-status="{{ d.state }}" data-search="{{ (('' if d.state == 'Draft' else d.public_id ~ ' ') ~ (d.key ~ ' ' if a else '') ~ d.name ~ ' ' ~ d.email) | lower }}"{% if d.key in last %} data-last{% endif %}{% if d.key in rank %} data-rank="{{ rank[d.key] }}"{% endif %} data-answers="{{ (answers(a) if a else rule_view(h.fields if h else {})) | tojson | forceescape }}">
         {# A row per dossier, named by its Dossier ID, its application's ID
            under it (ruling 25; AD-89): the CSV still keys rows by

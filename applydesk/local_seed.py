@@ -478,7 +478,7 @@ def _applications(public_id: str, owner: Person, settings: IdentitySettings) -> 
             # Each submitted one holds its dossier, as a submit gives it
             # (segment AD4D), so Dossiers names and links it.
             if mine.state == "submitted":
-                dossiers.for_application(session, exercise, mine, actor)
+                dossiers.for_application(session, exercise, mine, person or actor)
         session.commit()
         return added
     finally:
