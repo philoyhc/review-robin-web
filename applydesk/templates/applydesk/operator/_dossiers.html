@@ -318,13 +318,15 @@
     lockBtn.title = lock ? "Unlock the table to change it" : "Keep the changes and lock the table";
     showChanges();
   }
-  // The cells Lock saves: each whose value or hand mark moved since
-  // Unlock, by its row and column, with how it was set.
+  // The cells Lock saves: each whose value, hand mark, how or date moved
+  // since Unlock, by its row and column, with how it was set.
   function cellChanges() {
     var now = state().cells, out = [];
     now.forEach(function (c, i) {
       var b = base.cells[i];
-      if (c.v === null || (c.v === b.v && c.hand === b.hand && c.how === b.how)) return;
+      // A date moved alone too (a value put back, dated today): the store
+      // then holds the day the page shows (Codex on #4345).
+      if (c.v === null || (c.v === b.v && c.hand === b.hand && c.how === b.how && c.date === b.date)) return;
       out.push({ row: c.td.closest("tr").dataset.apApp, key: c.td.dataset.cell, value: c.v, how: c.how || (c.hand ? "hand" : "rule") });
     });
     return out;

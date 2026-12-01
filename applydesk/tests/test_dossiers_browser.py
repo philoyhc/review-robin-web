@@ -1182,3 +1182,23 @@ def test_the_grid_is_still_while_lock_saves(page: Page) -> None:
     # Refused, the grid opens again with the change still on it.
     assert page.locator("[data-ap-lock]").inner_text() == "Lock"
     assert not page.locator("[data-ap-undo]").is_disabled()
+
+
+def test_a_value_put_back_is_saved_with_the_date_it_shows(page: Page) -> None:
+    """Codex on #4345: an outcome changed and put back carries today's
+    date; Lock saves it, so the reload shows the date the page did."""
+    page.goto(PAGE)
+    _unlock(page)
+    row = _row(page, "kenji.russo")
+    pick = row.locator('[data-cell="o1"] select')
+    assert row.locator('[data-cell="o1"] [data-ap-date]').inner_text() == "6 Nov"
+    pick.select_option("Not shortlisted")
+    pick.select_option("Interview")
+    assert row.locator('[data-cell="o1"] [data-ap-date]').inner_text() == "17 Nov"
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
+    page.reload()
+    assert (
+        _row(page, "kenji.russo").locator('[data-cell="o1"] [data-ap-date]').inner_text()
+        == "17 Nov"
+    )
