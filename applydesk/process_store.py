@@ -26,14 +26,18 @@ rows of their own.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from applydesk import audit, db, dossiers, form_store, sample_data, stages
+
+if TYPE_CHECKING:
+    from applydesk.dossier_fields import Field as DossierField
 from applydesk.models import (
     Exercise,
     GateField,
@@ -661,17 +665,24 @@ def save(
     built: tuple[stages.Stage, ...],
     opened: int,
     actor: Person | None,
+    *,
+    fields: Sequence[DossierField] | None = None,
 ) -> int:
     """Keep ``built`` as the exercise's timeline, replacing the draft, if
     no save came between (``opened``, the revision the page loaded); the
     new revision. Flushed, not committed: the caller's transaction holds
-    the change and its audit."""
+    the change and its audit. ``fields`` are the dossier fields the same
+    save will keep after the stages, its rules read against those (Codex
+    on #4338); else against the fields as they stand."""
     exercise = precheck(session, public_id, opened)
     # A form condition is stored by its question's key (segment AD2D): a
     # page opened before keys names a label, kept as the key it maps to.
     from applydesk import dossier_fields  # it reads the form through `submissions`
 
-    questions = sample_data.rule_lists(public_id, dossier_fields.listing(session, exercise))
+    proposed = None if fields is None else [f for f in fields if f.key]
+    questions = sample_data.rule_lists(
+        public_id, dossier_fields.listing(session, exercise) if proposed is None else proposed
+    )
     built = stages.form_keyed(built, public_id)
     _check(built, questions)
     at = _now()

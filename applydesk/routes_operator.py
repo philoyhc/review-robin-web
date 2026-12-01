@@ -586,7 +586,16 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
         early = fields is not None and not dossier_fields.fixed_in(session, exercise.public_id)
         if early and fields is not None:
             dossier_fields.save_for(session, exercise.public_id, fields, actor)
-        process_store.save(session, exercise.public_id, built, opened, actor)
+        process_store.save(
+            session,
+            exercise.public_id,
+            built,
+            opened,
+            actor,
+            # Saved after the stages, the fields this save keeps are what
+            # its rules read (Codex on #4338); `recheck_rules` confirms.
+            fields=None if early else fields,
+        )
         if not early and fields is not None:
             dossier_fields.save_for(session, exercise.public_id, fields, actor)
             # The rules read against the fields this save left (Codex on #4338).
