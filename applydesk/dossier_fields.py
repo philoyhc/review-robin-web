@@ -1,0 +1,273 @@
+"""A *Create dossiers* dossier's own fields (segment AD4G): defined on the
+item, each of a Form field type a CSV cell can carry (String, Integer,
+Decimal, List), with *Required* and *Shown to evaluators*; filled only by a
+CSV upload, onto ``candidate.fields`` by key.
+
+Keys are ``d<n>``, minted here past every key the exercise has held, so a
+key is never given twice and a rename keeps it (a rule or a Form question
+naming it follows). A removed field is retired (ruling 74). ``save``
+replaces the exercise's fields with those sent, refused once the *Create
+dossiers* stage is published (its dossiers carry them), and a field's type
+change is refused while an entry holds a value for it. A value is checked
+by the Form's own rules (`submissions.problem`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from applydesk import audit, submissions
+from applydesk.models import Candidate, DossierField, Exercise, Person
+from applydesk.models import Stage as StageRow
+from applydesk.sample_data import FormCard
+
+#: The types a dossier field takes: the Form's that a CSV cell can carry.
+TYPES = ("string", "integer", "decimal", "list")
+#: The CSV's own columns, which no field may take as its label.
+RESERVED = ("email", "name", "title")
+#: The most fields an exercise's dossiers carry, and a label's length.
+MAX_FIELDS = 40
+MAX_LABEL = 200
+#: The longest bound and options a field keeps (the columns' widths).
+MAX_BOUND = 40
+MAX_OPTIONS = 5000
+
+
+class Refused(Exception):
+    """A save of the fields that cannot be made, said to the operator;
+    ``key`` names the kind."""
+
+    def __init__(self, message: str, key: str) -> None:
+        super().__init__(message)
+        self.key = key
+
+
+@dataclass(frozen=True)
+class Field:
+    """One field as the pages and the CSV read it; ``key`` "" for one not
+    yet saved."""
+
+    key: str
+    label: str
+    type: str = "string"
+    min: str = ""
+    max: str = ""
+    step: str = ""
+    options: str = ""
+    exclusive: bool = True
+    required: bool = False
+    shown: bool = False
+
+
+def _field(row: DossierField) -> Field:
+    return Field(
+        row.key,
+        row.label,
+        row.type,
+        row.min,
+        row.max,
+        row.step,
+        row.options,
+        row.exclusive,
+        row.required,
+        row.shown,
+    )
+
+
+def _rows(session: Session, exercise: Exercise) -> list[DossierField]:
+    return list(
+        session.scalars(
+            select(DossierField)
+            .where(DossierField.exercise_id == exercise.id)
+            .order_by(DossierField.position, DossierField.id)
+        )
+    )
+
+
+def listing(session: Session, exercise: Exercise) -> tuple[Field, ...]:
+    """The exercise's live fields, in order."""
+    return tuple(_field(r) for r in _rows(session, exercise) if r.retired_at is None)
+
+
+def as_card(field: Field) -> FormCard:
+    """The field as a Form card, so a value takes the Form's own checks."""
+    return FormCard(
+        "field",
+        field.type,
+        field.label,
+        min=field.min,
+        max=field.max,
+        step=field.step,
+        options=field.options,
+        exclusive=field.exclusive,
+        required=field.required,
+        shown=field.shown,
+        key=field.key,
+    )
+
+
+def check(field: Field, value: submissions.Value | None) -> str:
+    """What is wrong with one value under its field's rules, "" if
+    nothing is (`submissions.problem`)."""
+    return submissions.problem(as_card(field), value, lambda _pool, _address: False)
+
+
+def fixed(session: Session, exercise: Exercise) -> bool:
+    """Whether the fields are fixed: the *Create dossiers* stage is
+    published, so its dossiers carry them (segment AD4G)."""
+    found = session.scalar(
+        select(StageRow.id).where(
+            StageRow.exercise_id == exercise.id,
+            StageRow.retired_at.is_(None),
+            StageRow.kind == "candidates",
+            StageRow.status == "published",
+        )
+    )
+    return found is not None
+
+
+def _number(text: str) -> Decimal | None:
+    try:
+        n = Decimal(text)
+    except InvalidOperation:
+        return None
+    return n if n.is_finite() else None
+
+
+def _shape(f: Field, n: int) -> None:
+    """A field's own shape, refused with what is wrong, numbered as the
+    operator sees it."""
+    what = f"Field {n}"
+    if not f.label.strip():
+        raise Refused(f"{what} has no label.", "label")
+    if len(f.label) > MAX_LABEL:
+        raise Refused(f"{what}'s label is longer than {MAX_LABEL} characters.", "label")
+    if f.label.strip().casefold() in RESERVED:
+        raise Refused(
+            f"{what} cannot be labeled “{f.label.strip()}”: the CSV's own column.", "reserved"
+        )
+    if f.type not in TYPES:
+        raise Refused(f"{what}'s type is not one a dossier field takes.", "type")
+    for bound in (f.min, f.max, f.step):
+        if len(bound) > MAX_BOUND:
+            raise Refused(f"{what}'s bounds are too long.", "bounds")
+    if len(f.options) > MAX_OPTIONS:
+        raise Refused(f"{what}'s options are too long.", "options")
+    if f.type == "list" and not [o for o in f.options.split(",") if o.strip()]:
+        raise Refused(f"{what} is a list with no options.", "options")
+    if f.type in ("integer", "decimal", "string"):
+        for name, bound in (("minimum", f.min), ("maximum", f.max), ("step", f.step)):
+            if bound.strip() and _number(bound.strip()) is None:
+                raise Refused(f"{what}'s {name} is not a number.", "bounds")
+        low, high = _number(f.min.strip()), _number(f.max.strip())
+        if low is not None and high is not None and low > high:
+            raise Refused(f"{what}'s minimum is above its maximum.", "bounds")
+
+
+def _held(session: Session, exercise: Exercise, key: str) -> bool:
+    """Whether any live entry holds a value for the field ``key``."""
+    for values in session.scalars(
+        select(Candidate.fields).where(
+            Candidate.exercise_id == exercise.id, Candidate.removed_at.is_(None)
+        )
+    ):
+        if values and values.get(key) not in (None, "", []):
+            return True
+    return False
+
+
+def save(
+    session: Session, exercise: Exercise, sent: Sequence[Field], actor: Person | None
+) -> tuple[Field, ...]:
+    """Replace the exercise's fields with ``sent``, in its order: a field
+    keeps the key it came with when that key is live, else is given a fresh
+    one; a live field not sent is retired. Refused once the fields are
+    fixed (unless nothing changes), on a bad shape, on two fields of one
+    label, and on a type change while an entry holds a value. Audited when
+    anything changed. Flushes."""
+    if len(sent) > MAX_FIELDS:
+        raise Refused(f"At most {MAX_FIELDS} fields.", "too_many")
+    sent = [
+        replace(
+            f,
+            label=f.label.strip(),
+            min=f.min.strip(),
+            max=f.max.strip(),
+            step=f.step.strip(),
+            options=f.options.strip(),
+        )
+        for f in sent
+    ]
+    for n, f in enumerate(sent, 1):
+        _shape(f, n)
+    labels = [f.label.strip().casefold() for f in sent]
+    twice = next(
+        (f.label.strip() for f in sent if labels.count(f.label.strip().casefold()) > 1), ""
+    )
+    if twice:
+        raise Refused(f"Two fields are labeled “{twice}”: a CSV column names one.", "twice")
+    rows = _rows(session, exercise)
+    live = {r.key: r for r in rows if r.retired_at is None}
+    taken = {r.key for r in rows}
+    wanted = [(live.get(f.key), f.key if f.key in live else "", f) for f in sent]
+    kept = {k for _, k, _ in wanted if k}
+    unchanged = (
+        len(sent) == len(live)
+        and all(row is not None and _field(row) == f for row, _, f in wanted)
+        and [r.key for r in rows if r.retired_at is None] == [k for _, k, _ in wanted]
+    )
+    if unchanged:
+        return listing(session, exercise)
+    if fixed(session, exercise):
+        raise Refused(
+            "Create dossiers is published: its dossiers carry these fields. "
+            "Revert it to draft to change them.",
+            "fixed",
+        )
+    for row, _, f in wanted:
+        if row is not None and row.type != f.type and _held(session, exercise, row.key):
+            raise Refused(
+                f"“{row.label}” holds values from an upload: its type cannot change.", "in_use"
+            )
+    added = changed = retired = 0
+    now = datetime.now(UTC)
+    for key, row in live.items():
+        if key not in kept:
+            row.retired_at = now
+            retired += 1
+    n = 0
+    for position, (row, key, f) in enumerate(wanted, 1):
+        if row is None:
+            n += 1
+            while f"d{n}" in taken:
+                n += 1
+            key = f"d{n}"
+            taken.add(key)
+            row = DossierField(exercise_id=exercise.id, key=key, position=position)
+            session.add(row)
+            added += 1
+        elif _field(row) != replace(f, key=row.key) or row.position != position:
+            changed += 1
+        row.position = position
+        row.label = f.label
+        row.type = f.type
+        row.min, row.max, row.step = f.min, f.max, f.step
+        row.options = f.options
+        row.exclusive = f.exclusive
+        row.required = f.required
+        row.shown = f.shown
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="dossier_field.saved",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(added=added, changed=changed, retired=retired),
+    )
+    return listing(session, exercise)

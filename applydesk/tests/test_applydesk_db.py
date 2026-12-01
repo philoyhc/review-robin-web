@@ -52,6 +52,8 @@ TABLES = {
     "form_card",
     # AD4B: the form as published.
     "form_version",
+    # AD4G: a Create dossiers dossier's own fields.
+    "dossier_field",
     # AD2L: email ticks and templates.
     "email_send",
     "email_template",

@@ -543,6 +543,12 @@ def _problem(card: FormCard, value: Value | None, known: Known) -> str:
     return ""
 
 
+def problem(card: FormCard, value: Value | None, known: Known) -> str:
+    """One value's problem under a card's rules, "" if none: the check an
+    answer takes, shared with a dossier field's CSV cell (segment AD4G)."""
+    return _problem(card, value, known)
+
+
 def problems(
     asked: tuple[FormCard, ...], answers: Mapping[str, Value], known: Known
 ) -> dict[str, str]:

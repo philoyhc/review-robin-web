@@ -63,6 +63,11 @@ Taken 2026-12-01 at `60e4ee6`.
 | Test files naming a candidate | 27 | `grep -rln "candidate" applydesk/tests --include=*.py \| wc -l` |
 | Spec lines naming *Create dossiers* | 33 (`applications.md`) | `grep -c -i "create dossiers" applydesk/spec/applications.md` |
 
+## Status
+
+Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
+- Rung 2 (2026-12-01): `dossier_field` and `candidate.fields` (`ad4g1_dossier_fields.py`); `applydesk/dossier_fields.py` (`listing`, `save`, `fixed`, `check`) with keys `d<n>`, the shape checks, the published lock and the type-change refusal; `submissions.problem` shared for a value's check; `dossier_field.saved` audited with counts.
+
 ## PR ladder
 
 1. **Plan** (this file), its README row and the series' AD4G row. Prose only.
