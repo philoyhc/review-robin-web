@@ -131,7 +131,9 @@ def _read(
     """The file read against the exercise's live entries; ``resolved``
     gives the person the directory names for an address's match key, if it
     names one on record (Codex on #4337), before any stored address."""
-    reader = csv.reader(io.StringIO(text.lstrip("﻿")))
+    # Strict, so a quote left open is a bad row, not the rows after it read
+    # into one cell (Codex on #4337).
+    reader = csv.reader(io.StringIO(text.lstrip("﻿")), strict=True)
     try:
         header = next(reader, None)
     except csv.Error as error:
