@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 
-from applydesk import applications, db, ids, operators, people, sample_data
+from applydesk import applications, db, dossiers, ids, operators, people, sample_data
 from applydesk.local_directory import PEOPLE
 from applydesk.models import Application, Candidate, Exercise, Person
 from cordware.identity import Identity, alternate_identity, is_local
@@ -475,6 +475,10 @@ def _applications(public_id: str, owner: Person, settings: IdentitySettings) -> 
             ).one()
             if person is not None and mine.person_id != person.id:
                 mine.person_id = person.id
+            # Each submitted one holds its dossier, as a submit gives it
+            # (segment AD4D), so Dossiers names and links it.
+            if mine.state == "submitted":
+                dossiers.for_application(session, exercise, mine, actor)
         session.commit()
         return added
     finally:
