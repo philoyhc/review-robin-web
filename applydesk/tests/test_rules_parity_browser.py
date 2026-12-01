@@ -196,7 +196,7 @@ def test_parity_holds_for_entry_combined_and_last_submitted(page: Page) -> None:
     )
     session = db.new_session()
     try:
-        process_store.save(session, MODEL, changed, 0, None)
+        process_store.save(session, MODEL, changed, process_store.revision(MODEL), None)
         session.commit()
     finally:
         session.close()
