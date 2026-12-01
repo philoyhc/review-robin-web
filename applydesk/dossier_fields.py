@@ -232,9 +232,13 @@ def _shape(f: Field, n: int) -> None:
     if f.type == "string":
         # A length, read as the value's check reads it (`submissions._count`):
         # whole characters, digits only (Codex on #4334).
-        for name, bound in (("minimum length", f.min), ("maximum length", f.max)):
-            if bound.strip() and not (bound.strip().isascii() and bound.strip().isdigit()):
-                raise Refused(f"{what}'s {name} is not a whole number of characters.", "bounds")
+        # The sub-card sets a maximum alone (cold read: a minimum it could not
+        # show would wedge every later save once fixed).
+        bound = f.max.strip()
+        if bound and not (bound.isascii() and bound.isdigit()):
+            raise Refused(f"{what}'s maximum length is not a whole number of characters.", "bounds")
+        if f.min.strip():
+            raise Refused(f"{what} is a String: it takes a maximum length alone.", "bounds")
         if f.step.strip():
             raise Refused(f"{what} is a String: it takes no step.", "bounds")
     if f.type in ("integer", "decimal", "string"):
@@ -256,6 +260,12 @@ def _held(session: Session, exercise: Exercise, key: str) -> bool:
         if values and values.get(key) not in (None, "", []):
             return True
     return False
+
+
+def fixed_in(session: Session, public_id: str) -> bool:
+    """`fixed` for the exercise ``public_id``, in the caller's session."""
+    exercise = session.scalars(select(Exercise).where(Exercise.public_id == public_id)).one()
+    return fixed(session, exercise)
 
 
 def save_for(

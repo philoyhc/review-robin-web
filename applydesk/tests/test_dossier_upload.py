@@ -168,3 +168,37 @@ def test_the_route_previews_then_saves_as_the_mode_picked(exercise: Exercise) ->
     assert bad.status_code == 400 and bad.json()["bad"] == ["Row 2, Year: At most 4."]
     page = client.get(f"/applydesk/operator/exercises/{exercise.public_id}/dossiers").text
     assert 'data-cand-mode="replace">Replace' in page
+
+
+def test_a_person_named_by_their_sign_in_name_matches_their_entry(
+    session: Session, exercise: Exercise
+) -> None:
+    """Cold read: a directory-bound person's address on record is their
+    mail; a file naming them by their sign-in name still matches the
+    entries they hold, and naming them both ways at once is a repeat."""
+    from applydesk import people
+    from cordware.graph import DirectoryUser
+
+    jane = people.from_directory(
+        session,
+        DirectoryUser("oid-jane", "Jane Doe", "jane.doe@example.edu", "jdoe@example.edu"),
+        "tenant",
+        None,
+    )
+    candidates.add(session, exercise.public_id, jane, "search", None, title="Lens")
+    session.commit()
+    text = "Email,Title,Year\njdoe@example.edu,Lens,2\n"
+    seen = dossier_upload.preview(session, exercise.public_id, text)
+    assert (seen.adds, seen.changes, seen.removes) == (0, 1, 0)
+    twice = text + "JANE.DOE@example.edu,lens,3\n"
+    assert dossier_upload.preview(session, exercise.public_id, twice).bad == (
+        "Row 3: JANE.DOE@example.edu, lens, is in the file twice.",
+    )
+
+
+def test_a_title_cut_to_its_most_matches_again(session: Session, exercise: Exercise) -> None:
+    """Cold read: cut at the most a title holds and stripped, as stored."""
+    title = "x" * (candidates.MAX_TITLE - 1) + " y"
+    text = f"Email,Title,Year\nann@example.edu,{title},1\n"
+    dossier_upload.apply(session, exercise.public_id, text, "upsert", None)
+    assert dossier_upload.preview(session, exercise.public_id, text).adds == 0

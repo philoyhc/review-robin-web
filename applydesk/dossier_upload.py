@@ -29,7 +29,7 @@ import io
 from dataclasses import dataclass, field
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from applydesk import audit, candidates, directory_check, dossier_fields, dossiers, people
@@ -62,6 +62,8 @@ class _Row:
     title: str
     #: Each field with a column, by key: its value, "" for a blank cell.
     values: dict[str, Value]
+    #: Whom it names: ``p<person id>`` on record, else ``a<address>``.
+    who: str = ""
 
 
 @dataclass(frozen=True)
@@ -153,6 +155,22 @@ def _read(session: Session, exercise: Exercise, text: str) -> _Read:
     rows: list[_Row] = []
     seen: dict[str, int] = {}
     titles: set[tuple[str, str]] = set()
+    found: dict[str, str] = {}
+
+    def who(key: str) -> str:
+        """Whom an address names: the person on record by their address or
+        their sign-in name, so a file naming someone by an alias matches the
+        entries they hold (cold read), else the address itself."""
+        if key not in found:
+            person = session.scalar(
+                select(Person.id)
+                .where(or_(Person.email_key == key, func.lower(Person.upn) == key))
+                .order_by(Person.object_id.is_(None), Person.id)
+                .limit(1)
+            )
+            found[key] = f"p{person}" if person is not None else f"a{key}"
+        return found[key]
+
     n = 1
     while True:
         n += 1
@@ -166,7 +184,7 @@ def _read(session: Session, exercise: Exercise, text: str) -> _Read:
         if not any(cell.strip() for cell in row):
             continue
         if n - 1 > candidates.MAX_ROWS:
-            bad.append(f"Rows past {candidates.MAX_ROWS} were not read.")
+            bad.append(f"The file has more than {candidates.MAX_ROWS} rows.")
             break
 
         def cell(at: int | None, row: list[str] = row) -> str:
@@ -178,12 +196,15 @@ def _read(session: Session, exercise: Exercise, text: str) -> _Read:
             bad.append(f"Row {n}: “{shown}” is not an email address.")
             continue
         key = people.email_key(address) or ""
-        seen[key] = seen.get(key, 0) + 1
-        title = cell(at_title)[: candidates.MAX_TITLE] or f"Dossier {seen[key]}"
-        if (key, title.casefold()) in titles:
+        person = who(key)
+        seen[person] = seen.get(person, 0) + 1
+        # Stripped after the cut, as `candidates.add` stores it, so the same
+        # file matches again (cold read).
+        title = cell(at_title)[: candidates.MAX_TITLE].strip() or f"Dossier {seen[person]}"
+        if (person, title.casefold()) in titles:
             bad.append(f"Row {n}: {address}, {title}, is in the file twice.")
             continue
-        titles.add((key, title.casefold()))
+        titles.add((person, title.casefold()))
         values: dict[str, Value] = {}
         wrong = False
         for f in fields:
@@ -196,20 +217,19 @@ def _read(session: Session, exercise: Exercise, text: str) -> _Read:
                 wrong = True
             values[f.key] = value
         if not wrong:
-            rows.append(_Row(n, address, key, cell(at_name), title, values))
-    live = session.execute(
-        select(Candidate, Person.email_key)
-        .join(Person, Person.id == Candidate.person_id)
+            rows.append(_Row(n, address, key, cell(at_name), title, values, person))
+    live = session.scalars(
+        select(Candidate)
         .where(Candidate.exercise_id == exercise.id, Candidate.removed_at.is_(None))
         .order_by(Candidate.id)
     )
     entries: dict[tuple[str, str], Candidate] = {}
-    for entry, email_key in live:
-        entries.setdefault(((email_key or ""), entry.title.casefold()), entry)
+    for entry in live:
+        entries.setdefault((f"p{entry.person_id}", entry.title.casefold()), entry)
     matched: dict[int, Candidate] = {}
     merged: dict[int, dict[str, Value]] = {}
     for i, r in enumerate(rows):
-        entry = entries.pop((r.key, r.title.casefold()), None)
+        entry = entries.pop((r.who, r.title.casefold()), None)
         if entry is None:
             continue
         matched[i] = entry
@@ -249,7 +269,9 @@ def apply(
     Flushes; the caller commits."""
     if mode not in MODES:
         raise candidates.Refused("Choose Upsert or Replace.")
-    exercise = candidates.exercise_row(session, public_id)
+    # Locked before the file is matched, so a hand add or another upload
+    # landing meanwhile is not missed (cold read).
+    exercise = candidates.exercise_row(session, public_id, lock=True)
     got = _read(session, exercise, text)
     if got.bad:
         raise BadRows(got.bad)

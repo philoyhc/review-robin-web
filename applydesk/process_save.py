@@ -421,8 +421,10 @@ def dossier_field_list(sent: Any) -> list[dossier_fields.Field] | None:
     got = cast(dict[str, Any], sent).get("dossier_fields") if isinstance(sent, dict) else None
     if got is None:
         return None
-    if not isinstance(got, list) or len(cast(list[Any], got)) > dossier_fields.MAX_FIELDS:
+    if not isinstance(got, list):
         raise Refused("The dossier fields are malformed.")
+    if len(cast(list[Any], got)) > dossier_fields.MAX_FIELDS:  # cold read: say what to fix
+        raise Refused(f"At most {dossier_fields.MAX_FIELDS} dossier fields.")
     out: list[dossier_fields.Field] = []
     for n, raw in enumerate(cast(list[Any], got), 1):
         if not isinstance(raw, dict):

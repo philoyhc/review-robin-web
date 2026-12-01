@@ -166,6 +166,12 @@ def check_references(
                     raise Refused(
                         f"{name}'s rule reads a gate: a gate's rule may not.", key="rule_scope"
                     )
+                if kind == "form" and key not in questions and key.startswith("d"):
+                    raise Refused(
+                        f"{name}'s rule reads a dossier field no longer kept as a"
+                        " choose-one List field.",
+                        key="rule_target",
+                    )
                 if kind == "form" and key not in questions:
                     raise Refused(
                         f"{name}'s rule reads a question the form no longer asks as a"
@@ -623,6 +629,21 @@ def _retire_missing[R: (StageRow, GateRow, Outcome, GateField, GateResult, Outco
     return gone
 
 
+def precheck(session: Session, public_id: str, opened: int) -> Exercise:
+    """The exercise, locked, unless archived or saved since ``opened``:
+    `save`'s first refusals, which a caller writing before it (the dossier
+    fields, segment AD4G) takes first so they are the ones said."""
+    exercise = _exercise(session, public_id, lock=True)
+    if exercise.archived_at is not None:
+        raise Refused("Archived: restore it to change it.", key="archived")
+    if opened != exercise.process_revision:
+        raise Refused(
+            "Not saved: Process was saved since this page opened. Reload to see it.",
+            key="stale",
+        )
+    return exercise
+
+
 def save(
     session: Session,
     public_id: str,
@@ -634,17 +655,12 @@ def save(
     no save came between (``opened``, the revision the page loaded); the
     new revision. Flushed, not committed: the caller's transaction holds
     the change and its audit."""
-    exercise = _exercise(session, public_id, lock=True)
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", key="archived")
-    if opened != exercise.process_revision:
-        raise Refused(
-            "Not saved: Process was saved since this page opened. Reload to see it.",
-            key="stale",
-        )
+    exercise = precheck(session, public_id, opened)
     # A form condition is stored by its question's key (segment AD2D): a
     # page opened before keys names a label, kept as the key it maps to.
-    questions = sample_data.rule_lists(public_id)
+    from applydesk import dossier_fields  # it reads the form through `submissions`
+
+    questions = sample_data.rule_lists(public_id, dossier_fields.listing(session, exercise))
     built = stages.form_keyed(built, public_id)
     _check(built, questions)
     at = _now()
