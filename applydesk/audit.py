@@ -178,8 +178,9 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # Segment AD2F: Create dossiers' dossiers minted, and retired (AD2K: one per entry).
     "dossier.minted": EventSchema(_EXERCISE | {"counts"}),
     "dossier.created": EventSchema(_EXERCISE | {"refs"}),
-    "dossier_field.saved": EventSchema(_EXERCISE | {"counts"}),
     "dossier.retired": EventSchema(_EXERCISE | {"refs"}),
+    # Segment AD4G: a Create dossiers item's dossier fields saved with Process.
+    "dossier_field.saved": EventSchema(_EXERCISE | {"counts"}),
     "candidate.removed": EventSchema(_EXERCISE | {"refs"}),
     "exercise.archived": EventSchema(_EXERCISE),
     "exercise.restored": EventSchema(_EXERCISE),
