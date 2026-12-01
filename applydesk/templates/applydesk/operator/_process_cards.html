@@ -137,9 +137,12 @@
     <button type="button" class="btn btn-secondary" data-cand-csv>Upload CSV…</button><input type="file" accept=".csv,text/csv" data-cand-file hidden aria-label="CSV of people to add">
     {% if recheck %}<button type="button" class="btn btn-secondary" data-cand-recheck title="Ask the directory again for the people not yet matched to an account">Recheck the directory</button>{% endif %}
   </div>
-  <p class="pc-line muted pc-hint">{{ hint | safe }} Rows that do not read are listed back, not saved.</p>
+  <p class="pc-line muted pc-hint">{{ hint | safe }} {% if count %}A file with a row that does not read is refused whole, its rows listed back.{% else %}Rows that do not read are listed back, not saved.{% endif %}</p>
   <p class="muted fb-said" data-cand-said role="status"></p>
   <ul class="pc-issues" data-cand-bad hidden></ul>
+  {# Create dossiers' upload (segment AD4G): the file read first, then
+     saved as Upsert or Replace once the operator has seen what each does. #}
+  {% if count %}<div class="pc-cand-confirm" data-cand-confirm hidden><p class="pc-line" data-cand-confirm-say></p><button type="button" class="btn btn-primary btn-short" data-cand-mode="upsert">Upsert</button> <button type="button" class="btn btn-destructive btn-short" data-cand-mode="replace">Replace</button> <button type="button" class="btn btn-secondary btn-short" data-cand-cancel>Cancel</button></div>{% endif %}
   {% if tally %}</div></div>{% endif %}
   {# The list folds under its count, open up to ten (author, 2026-11-27). #}
   {% if strip %}
@@ -204,7 +207,7 @@
   {{ head("Create dossiers", "Create dossiers", chips, open) }}
   <div class="pi-body">
   <p class="pc-line">People added by hand, with the dossiers each holds, for the gates that follow. A Form after it writes to these dossiers.</p>
-  {{ people_list("candidates", listed, url('/operator/exercises/' ~ exercise.public_id ~ '/candidates'), "dossier", "dossiers", "A CSV has an <em>Email</em> column and, if you like, a <em>Name</em> and a <em>Title</em>; each row is one dossier.", true, count=true, label="Add people", manage=("Dossiers", url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers'), not saved)) }}
+  {{ people_list("candidates", listed, url('/operator/exercises/' ~ exercise.public_id ~ '/candidates'), "dossier", "dossiers", "A CSV has an <em>Email</em> column and, if you like, a <em>Name</em>, a <em>Title</em> and a column for each dossier field; each row is one dossier, matched to one listed by its address and title.", true, count=true, label="Add people", manage=("Dossiers", url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers'), not saved)) }}
   {# Segment AD4G: the dossier's own fields, filled by the CSV alone, a
      column each by its label (author, 2026-12-01); saved with Process,
      fixed once Create dossiers is published. #}

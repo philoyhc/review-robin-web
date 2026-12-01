@@ -10,12 +10,14 @@ added (author, 2026-11-27: *Max dossiers per person* is the Form's alone);
 an entry added without a title is *Dossier n*, numbered after the ones the
 person holds. Removing an
 entry sets ``removed_at``; adding the person again is a new entry, never
-the old one back (ruling 83). A CSV saves its good rows and lists the rest
-back, as the Panels roster import does: each row is one address and, if
-given, a name and a title. A row's address the directory resolves is its
-account's person (`directory_check`, segment AD2Y); any other is matched to
-a person on record, else stored as a pending person (``people.pending``).
-Each add and removal is audited, and each upload with its directory counts.
+the old one back (ruling 83). A CSV upload is `dossier_upload`'s (segment
+AD4G): *Upsert* or *Replace*, matched by address and title, refused whole
+for a bad row. `read_csv` is the Form's invitees' reader, which saves its
+good rows and lists the rest back. A row's address the directory resolves
+is its account's person (`directory_check`, segment AD2Y); any other is
+matched to a person on record, else stored as a pending person
+(``people.pending``). Each add and removal is audited, and each upload with
+its directory counts.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -198,6 +201,7 @@ def add(
     *,
     mint: bool = True,
     title: str = "",
+    fields: dict[str, Any] | None = None,
 ) -> bool:
     """Add an entry for ``person``, titled *Dossier n* after the ones they
     hold when no title is given; True. Flushes. With ``mint``, its dossier
@@ -212,6 +216,7 @@ def add(
         person_id=person.id,
         via=via,
         title=title[:MAX_TITLE],
+        fields=fields or None,
         added_by_id=_id(actor),
         added_at=datetime.now(UTC),
     )
@@ -278,6 +283,16 @@ def _id(person: Person | None) -> int | None:
     return person.id if person is not None else None
 
 
+def is_address(text: str) -> bool:
+    """Whether ``text`` reads as an email address (`dossier_upload`)."""
+    return _EMAIL.fullmatch(text) is not None
+
+
+def on_record(session: Session, address: str) -> Person | None:
+    """The person on record with this address (`dossier_upload`)."""
+    return _on_record(session, address)
+
+
 def _on_record(session: Session, address: str) -> Person | None:
     """The person on record with this address: a bound one by its address
     snapshot, else a pending one."""
@@ -291,43 +306,11 @@ def _on_record(session: Session, address: str) -> Person | None:
     )
 
 
-def import_csv(
-    session: Session,
-    public_id: str,
-    text: str,
-    actor: Person | None,
-    *,
-    lookup: directory_check.Lookup | None = None,
-    tenant_id: str = "",
-) -> Imported:
-    """Add each good row of a CSV with an *Email* column and, if given,
-    *Name* and *Title* ones (any case, any order), one entry a row; the rest
-    are listed back by row number. A person may be in the file as often as
-    they are to hold dossiers; a row without a title is *Dossier n*. Each
-    address ``lookup`` resolved is its directory account's person (segment
-    AD2Y); the rest are on record or pending. Flushes; the caller commits."""
-    done = read_csv(
-        session,
-        public_id,
-        text,
-        actor,
-        most=MAX_ROWS,
-        add=lambda person, title: add(
-            session, public_id, person, "csv", actor, mint=False, title=title
-        ),
-        lookup=lookup,
-        tenant_id=tenant_id,
-        event_type="candidate.imported",
-    )
-    if done.added:  # once for the file (ruling 81), not per row
-        dossiers.sync_candidates(session, _exercise(session, public_id), actor)
-    return done
-
-
-def exercise_row(session: Session, public_id: str) -> Exercise:
+def exercise_row(session: Session, public_id: str, *, lock: bool = False) -> Exercise:
     """The live, unarchived exercise a list belongs to, else Refused: for
-    the Form's invitees too (segment AD2I)."""
-    return _exercise(session, public_id)
+    the Form's invitees too (segment AD2I); with ``lock``, held as an add
+    holds it (`dossier_upload`)."""
+    return _exercise(session, public_id, lock=lock)
 
 
 def read_csv(
@@ -345,10 +328,11 @@ def read_csv(
     """A people CSV read and added row by row through ``add(person,
     title)``: an *Email* column and, if given, *Name* and *Title* ones (any
     case, any order); a person at most ``most`` times; each bad row listed
-    back by number. Shared by Create dossiers and a Form's invitees (segment
-    AD2I). An address ``lookup`` resolved is bound to its account's person
-    first (`directory_check.bind`, segment AD2Y), and ``event_type`` records
-    the file's counts with the directory's. Flushes."""
+    back by number. A Form's invitees' (segment AD2I); Create dossiers'
+    upload is `dossier_upload`'s (segment AD4G). An address ``lookup``
+    resolved is bound to its account's person first
+    (`directory_check.bind`, segment AD2Y), and ``event_type`` records the
+    file's counts with the directory's. Flushes."""
     exercise = _exercise(session, public_id)
     lookup = lookup or directory_check.Lookup()
     bound = directory_check.bind(session, lookup, tenant_id, actor)

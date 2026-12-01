@@ -65,19 +65,38 @@ def test_the_list_is_kept_as_it_is_changed(page: Page) -> None:
     sum_ = item.locator("[data-cand-sum]")
     sum_.filter(has_text="1 dossier for 1 person").wait_for()
     assert item.locator("[data-cand-count]").text_content() == "1 dossier"
-    item.locator("[data-cand-file]").set_input_files(
-        files=[
-            {
-                "name": "c.csv",
-                "mimeType": "text/csv",
-                "buffer": b"Email,Name\nyan@example.edu,Yan\nnope\n",
-            }
-        ]
-    )
-    sum_.filter(has_text="2 dossiers for 2 people").wait_for()
+
+    def upload(text: bytes) -> None:
+        item.locator("[data-cand-file]").set_input_files(
+            files=[{"name": "c.csv", "mimeType": "text/csv", "buffer": text}]
+        )
+
+    # Segment AD4G: a file with a bad row is read, listed back, not saved.
+    upload(b"Email,Name\nyan@example.edu,Yan\nnope\nwen@example.edu,\n")
+    item.locator("[data-cand-bad] li").first.wait_for()
     assert "is not an email address" in item.locator("[data-cand-bad]").inner_text()
+    assert item.locator("[data-cand-said]").inner_text().startswith("Nothing saved")
+    assert item.locator("[data-cand-confirm]").is_hidden()
+    # A good one asks first: Upsert or Replace, with what each does.
+    upload(b"Email,Name\nyan@example.edu,Yan\n")
+    confirm = item.locator("[data-cand-confirm]")
+    confirm.wait_for()
+    assert confirm.inner_text().startswith(
+        "The file has 1 row. Upsert adds 1 and changes 0. Replace adds 1, changes 0"
+        " and removes 1 dossier."
+    )
+    assert item.locator("[data-cand-bad]").is_hidden()
+    confirm.locator('[data-cand-mode="upsert"]').click()
+    sum_.filter(has_text="2 dossiers for 2 people").wait_for()
+    assert confirm.is_hidden()
     # Segment AD2Y: the upload names what the directory said.
     assert item.locator("[data-cand-said]").inner_text().startswith("1 added. Directory: ")
+    # Cancel saves nothing.
+    upload(b"Email\nxu@example.edu\n")
+    confirm.wait_for()
+    confirm.locator("[data-cand-cancel]").click()
+    assert item.locator("[data-cand-said]").inner_text() == "Not uploaded."
+    assert sum_.inner_text() == "2 dossiers for 2 people"
     # Kept as made: Process's own Save has nothing unsaved.
     assert page.locator("[data-unsaved]").is_hidden()
 

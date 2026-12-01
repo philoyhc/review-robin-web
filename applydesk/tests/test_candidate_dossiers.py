@@ -10,7 +10,7 @@ import dataclasses
 import pytest
 from sqlalchemy import select
 
-from applydesk import candidates, db, dossiers, exercises, operators, people, stages
+from applydesk import candidates, db, dossier_upload, dossiers, exercises, operators, people, stages
 from applydesk.models import AuditEvent, Dossier, Exercise, Person
 from applydesk.models import Stage as StageRow
 
@@ -204,7 +204,9 @@ def test_a_form_placed_first_later_keeps_the_dossiers_and_mints_no_more() -> Non
 def test_a_csv_mints_once_for_the_file() -> None:
     ex = _exercise(form=False, published=True)
     session = db.new_session()
-    done = candidates.import_csv(session, ex, "Email\na@example.edu\nb@example.edu\n", None)
+    done = dossier_upload.apply(
+        session, ex, "Email\na@example.edu\nb@example.edu\n", "upsert", None
+    )
     session.commit()
     kinds = list(session.scalars(select(AuditEvent.event_type)))
     session.close()

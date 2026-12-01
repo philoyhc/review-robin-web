@@ -12,6 +12,12 @@
   var root = document.querySelector("[data-process], [data-people-root]");
   if (!root) return;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function drawBad(item, rows) {
+    var bad = item.querySelector("[data-cand-bad]");
+    bad.textContent = "";
+    (rows || []).forEach(function (t) { bad.appendChild(el("li", "", t)); });
+    bad.hidden = !(rows || []).length;
+  }
   function draw(item, got) {
     var body = item.querySelector("[data-cand-list] tbody"), titles = item.dataset.candTitles === "true";
     var via = item.dataset.candVia === "true";
@@ -54,10 +60,7 @@
     if (tally && document.contains(item)) tally.textContent = String(n);
     var fold = item.querySelector("[data-cand-fold-n]");
     if (fold) fold.textContent = units[1].charAt(0).toUpperCase() + units[1].slice(1) + " (" + n + ")";
-    var bad = item.querySelector("[data-cand-bad]");
-    bad.textContent = "";
-    (got.bad || []).forEach(function (t) { bad.appendChild(el("li", "", t)); });
-    bad.hidden = !(got.bad || []).length;
+    drawBad(item, got.bad);
     item.querySelector("[data-cand-said]").textContent = got.said || "";
     // The item +Create dossiers or +Form adds is drawn from a template: it
     // keeps the list as it now stands, so moving the item to another stage
@@ -91,6 +94,8 @@
           if (!got[0]) {
             var why = (got[1] && (got[1].error || got[1].detail)) || "Not saved: try again.";
             nowSaid.textContent = why;
+            // A file refused whole lists its bad rows (segment AD4G).
+            if (got[1] && got[1].bad) drawBad(now, got[1].bad);
             return why;
           }
           draw(now, got[1]);
@@ -370,6 +375,18 @@
     var rm = e.target.closest("[data-cand-remove]");
     if (rm) { change(item, { action: "remove", entry_id: Number(rm.dataset.candRemove) }); return; }
     if (e.target.closest("[data-cand-csv]")) item.querySelector("[data-cand-file]").click();
+    // Create dossiers' upload, read (segment AD4G): saved as the mode
+    // picked, or not at all.
+    var mode = e.target.closest("[data-cand-mode]");
+    if (mode || e.target.closest("[data-cand-cancel]")) {
+      var text = csvHeld[item.dataset.candKind];
+      delete csvHeld[item.dataset.candKind];
+      item.querySelector("[data-cand-confirm]").hidden = true;
+      if (!mode || text === undefined) { item.querySelector("[data-cand-said]").textContent = "Not uploaded."; return; }
+      change(item, { action: "csv", text: text, mode: mode.dataset.candMode }).then(function (why) {
+        if (!why) reloadIfStrip(item);
+      });
+    }
     // Recheck (segment AD2Y): the list's people not yet matched to an
     // account asked of the directory again.
     if (e.target.closest("[data-cand-recheck]")) {
@@ -395,18 +412,41 @@
       });
     });
   });
+  // Create dossiers' upload is read before it is saved (segment AD4G): its
+  // bad rows listed back, or what Upsert and Replace would each do, the
+  // file kept here until one is picked.
+  var csvHeld = {};
+  function csvCount(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function csvPreview(item, text) {
+    var said = item.querySelector("[data-cand-said]"), box = item.querySelector("[data-cand-confirm]");
+    said.textContent = "Reading…";
+    box.hidden = true;
+    fetch(item.dataset.candUrl, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "csv_preview", text: text }) })
+      .then(function (r) { return r.json().then(function (got) { return [r.ok, got]; }); })
+      .then(function (got) {
+        if (!got[0]) { said.textContent = (got[1] && got[1].error) || "Not read: try again."; drawBad(item, []); return; }
+        var p = got[1].preview, ignored = p.ignored.length ? " Columns not read: " + p.ignored.join(", ") + "." : "";
+        drawBad(item, p.bad);
+        if (p.bad.length) { said.textContent = "Nothing saved: fix the rows below and upload the file again." + ignored; return; }
+        said.textContent = "";
+        csvHeld[item.dataset.candKind] = text;
+        box.querySelector("[data-cand-confirm-say]").textContent = "The file has " + csvCount(p.rows, "row", "rows") + ". Upsert adds " + p.adds + " and changes " + p.changes + ". Replace adds " + p.adds + ", changes " + p.changes + " and removes " + csvCount(p.removes, "dossier", "dossiers") + "." + ignored;
+        box.hidden = false;
+      }, function () { said.textContent = "Not read: try again."; });
+  }
   root.querySelectorAll("[data-cand-reload]").forEach(restoreStrip);
   root.addEventListener("change", function (e) {
     if (!e.target.matches("[data-cand-file]")) return;
     var item = e.target.closest("[data-cand-live]"), file = e.target.files[0];
     if (!file) return;
     file.text().then(function (text) {
+      e.target.value = "";
+      if (item.querySelector("[data-cand-confirm]")) { csvPreview(item, text); return; }
       change(item, { action: "csv", text: text }).then(function (why) {
         // The rows added show in the table; those that did not read come
         // back listed under the box (Codex on #4267).
         if (!why) reloadIfStrip(item);
       });
-      e.target.value = "";
     });
   });
 })();
