@@ -589,6 +589,8 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
         process_store.save(session, exercise.public_id, built, opened, actor)
         if not early and fields is not None:
             dossier_fields.save_for(session, exercise.public_id, fields, actor)
+            # The rules read against the fields this save left (Codex on #4338).
+            process_store.recheck_rules(session, exercise.public_id, built)
         # How many dossiers one person may hold, one setting for the
         # exercise shown on each populating item (segment AD2K).
         most = process_save.per_person(sent)
@@ -2248,7 +2250,10 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
             else ()
         ),
         dfield_text=dossier_fields.text,
-        rule_view=dossier_fields.rule_view,
+        rule_view=functools.partial(
+            dossier_fields.rule_view,
+            live=frozenset(f.key for f in dossier_fields.of(exercise.public_id)),
+        ),
         dfields_fixed=(_dfields_fixed(exercise.public_id) if section == "process" else False),
         dfield_types=dossier_fields.TYPE_NAMES,
         # The Dossiers page's one table (author, 2026-11-27): Create

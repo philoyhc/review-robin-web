@@ -14,7 +14,7 @@ by the Form's own rules (`submissions.problem`).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -142,11 +142,13 @@ def by_dossier(public_id: str) -> dict[str, dict[str, submissions.Value]]:
     return {d: dict(f or {}) for d, f in rows}
 
 
-def rule_view(values: dict[str, Any]) -> dict[str, str]:
+def rule_view(values: dict[str, Any], live: Collection[str] | None = None) -> dict[str, str]:
     """What a rule reads off one dossier's fields: the single values, its
     choose-one List fields' among them (ruling 30's condition, AD4G)."""
     out: dict[str, str] = {}
     for k, v in values.items():
+        if live is not None and k not in live:
+            continue  # a retired field's value, kept and unread (Codex on #4338)
         if isinstance(v, str):
             out[k] = v
         elif isinstance(v, list) and len(cast(list[Any], v)) == 1:
@@ -157,8 +159,11 @@ def rule_view(values: dict[str, Any]) -> dict[str, str]:
 
 
 def rule_values(public_id: str) -> dict[str, dict[str, str]]:
-    """`rule_view` of each Create dossiers dossier, by Dossier ID."""
-    return {d: rule_view(values) for d, values in by_dossier(public_id).items()}
+    """`rule_view` of each Create dossiers dossier, by Dossier ID, its live
+    fields' alone: a retired field's values stay stored, unread (Codex on
+    #4338)."""
+    live = {f.key for f in of(public_id)}
+    return {d: rule_view(values, live) for d, values in by_dossier(public_id).items()}
 
 
 def _options(text: str) -> frozenset[str]:

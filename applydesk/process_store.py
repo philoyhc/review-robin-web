@@ -629,6 +629,17 @@ def _retire_missing[R: (StageRow, GateRow, Outcome, GateField, GateResult, Outco
     return gone
 
 
+def recheck_rules(session: Session, public_id: str, built: tuple[stages.Stage, ...]) -> None:
+    """``built``'s rules checked again against the dossier fields as they
+    now stand in ``session``: for a save whose fields were saved after the
+    stages (segment AD4G; Codex on #4338). Refused as `save` refuses."""
+    from applydesk import dossier_fields  # it reads the form through `submissions`
+
+    exercise = _exercise(session, public_id)
+    questions = sample_data.rule_lists(public_id, dossier_fields.listing(session, exercise))
+    check_references(stages.form_keyed(built, public_id), questions)
+
+
 def precheck(session: Session, public_id: str, opened: int) -> Exercise:
     """The exercise, locked, unless archived or saved since ``opened``:
     `save`'s first refusals, which a caller writing before it (the dossier
