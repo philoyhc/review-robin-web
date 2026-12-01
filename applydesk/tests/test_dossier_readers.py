@@ -240,3 +240,47 @@ def test_extract_s_preview_lists_the_fields_the_file_carries() -> None:
     header, _ = extract.applications(found)
     assert extract.of(found).application_columns == header
     assert header[-2:] == ("Department", "Areas")
+
+
+def test_a_reverting_save_may_add_a_rule_on_a_field_it_makes_choose_one() -> None:
+    """Codex on #4338: one Save that reverts Create dossiers, makes a
+    choose-any field choose-one and adds a rule reading it is kept, its
+    rules read against the fields it keeps."""
+    from applydesk.tests.test_new_exercise import _client, _create, _post_process, _stage
+
+    client = _client()
+    made = _create(client)
+    areas = {"key": "", "label": "Area", "type": "list", "options": "Ions, Optics"}
+    people = _stage("People", candidates=True, published=True)
+    first = {"stages": [people, _stage("Award")], "dossier_fields": [{**areas, "exclusive": False}]}
+    assert _post_process(client, made, first).status_code == 200
+    session = db.new_session()
+    try:
+        keys = list(
+            session.scalars(
+                select(StageRow.key)
+                .join(Exercise, Exercise.id == StageRow.exercise_id)
+                .where(Exercise.public_id == made, StageRow.retired_at.is_(None))
+                .order_by(StageRow.position)
+            )
+        )
+    finally:
+        session.close()
+    outcome = {
+        "key": "o1",
+        "label": "Ionic",
+        "due": "",
+        "values": ["Yes", "No"],
+        "weights": {},
+        "rule": {"when": [["form", "d1", "is", "Ions"]], "then": "Yes", "otherwise": "No"},
+        "applicants_email": False,
+        "evaluators_email": False,
+    }
+    stages_ = [
+        {**people, "key": keys[0], "published": False},
+        _stage("Award", outcome=outcome, key=keys[1]),
+    ]
+    one = {**areas, "key": "d1", "exclusive": True}
+    kept = _post_process(client, made, {"stages": stages_, "dossier_fields": [one]})
+    assert kept.status_code == 200, kept.text
+    assert [(f.key, f.exclusive) for f in dossier_fields.of(made)] == [("d1", True)]
