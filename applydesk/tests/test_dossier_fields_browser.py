@@ -88,6 +88,11 @@ def test_reverting_create_dossiers_opens_its_fields(page: Page) -> None:
     if sub.get_attribute("open") is None:
         sub.locator("> summary").click()
     sub.locator('[data-df="d1"] [data-df-q="label"]').fill("School")
+    # A field added after the revert is open too (Codex on #4336).
+    add.click()
+    added = sub.locator("[data-df]").last
+    assert not added.locator("[data-df-ed]").evaluate("e => e.disabled")
+    added.locator('[data-df-q="label"]').fill("Year")
     with page.expect_navigation():
         page.locator("[data-fb-save]").click()
-    assert [f.label for f in dossier_fields.of(public_id)] == ["School"]
+    assert [f.label for f in dossier_fields.of(public_id)] == ["School", "Year"]
