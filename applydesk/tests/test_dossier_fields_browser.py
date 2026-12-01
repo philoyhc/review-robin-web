@@ -56,3 +56,38 @@ def test_a_field_is_added_and_saved_with_process(page: Page) -> None:
         ("d1", "Department", "list")
     ]
     assert page.locator('#pc-cards [data-df="d1"]').count() == 1
+
+
+def test_reverting_create_dossiers_opens_its_fields(page: Page) -> None:
+    """Codex on #4336: the fields follow their stage on the page, fixed
+    while it is published and open once it is reverted to draft; the save
+    that reverts it may change them."""
+    from applydesk.tests.test_process_browser import _revert
+
+    public_id = _draft_create_dossiers()
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == public_id)).one()
+        dossier_fields.save(session, ex, [dossier_fields.Field("", "Department")], None)
+        session.execute(
+            update(StageRow)
+            .where(StageRow.exercise_id == ex.id, StageRow.kind == "candidates")
+            .values(status="published")
+        )
+        session.commit()
+    finally:
+        session.close()
+    page.goto(f"{ORIGIN}/applydesk/operator/exercises/{public_id}/process")
+    card = page.locator("#pc-cards > .pc").first
+    add = card.locator('[data-df-act="add"]')
+    fixed = card.locator("[data-df-ed]").first
+    assert add.is_disabled() and fixed.evaluate("e => e.disabled")
+    _revert(card)
+    assert add.is_enabled() and not fixed.evaluate("e => e.disabled")
+    sub = card.locator('[data-gsec="dfields"]')
+    if sub.get_attribute("open") is None:
+        sub.locator("> summary").click()
+    sub.locator('[data-df="d1"] [data-df-q="label"]').fill("School")
+    with page.expect_navigation():
+        page.locator("[data-fb-save]").click()
+    assert [f.label for f in dossier_fields.of(public_id)] == ["School"]
