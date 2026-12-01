@@ -45,13 +45,16 @@ _OWN = ("email", "name", "title")
 class BadRows(candidates.Refused):
     """A file refused whole for its bad rows, each listed back."""
 
-    def __init__(self, rows: tuple[str, ...]) -> None:
+    def __init__(self, rows: tuple[str, ...], ignored: tuple[str, ...] = (), read: int = 0) -> None:
         n = len(rows)
         super().__init__(
             f"Nothing saved: {n} {'row does' if n == 1 else 'rows do'} not read. "
             "Fix the file and upload it again."
         )
         self.rows = rows
+        #: The columns not read, and the rows read well, for the preview.
+        self.ignored = ignored
+        self.read = read
 
 
 @dataclass(frozen=True)
@@ -274,16 +277,17 @@ def preview(
     as *Replace* in a savepoint and rolled back, so the counts are its own,
     the directory's binding included (Codex on #4337); *Upsert* adds and
     changes the same, and removes nothing."""
-    exercise = candidates.exercise_row(session, public_id)
-    got = _read(session, exercise, text)
-    if got.bad:
-        return Preview(len(got.rows), got.bad, got.ignored)
+    # Every check the upload's own, its bad rows included, read with the
+    # directory's people as it reads them (Codex on #4337).
     trial = session.begin_nested()
     try:
         done = apply(session, public_id, text, "replace", actor, lookup=lookup, tenant_id=tenant_id)
+    except BadRows as why:
+        return Preview(why.read, why.rows, why.ignored)
     finally:
         trial.rollback()
-    return Preview(len(got.rows), (), got.ignored, done.added, done.changed, done.removed)
+    rows = done.added + done.changed + done.unchanged
+    return Preview(rows, (), done.ignored, done.added, done.changed, done.removed)
 
 
 def apply(
@@ -312,7 +316,7 @@ def apply(
     bound = directory_check.bind(session, lookup, tenant_id, actor)
     got = _read(session, exercise, text, lambda key: bound[key].id if key in bound else None)
     if got.bad:
-        raise BadRows(got.bad)
+        raise BadRows(got.bad, got.ignored, len(got.rows))
     added = changed = 0
     for i, r in enumerate(got.rows):
         entry = got.matched.get(i)
