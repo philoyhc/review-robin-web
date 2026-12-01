@@ -220,7 +220,9 @@ def test_a_row_the_directory_names_matches_its_person_s_entry(
     renamed = DirectoryUser("oid-jo", "Jo Lim", "jo.lim@example.edu", "jo.new@example.edu")
     lookup = directory_check.Lookup({"jo.new@example.edu": Outcome("OK", "upn", renamed)})
     text = "Email,Title,Year\njo.new@example.edu,Lens,2\n"
-    seen = dossier_upload.preview(session, exercise.public_id, text, lookup)
+    seen = dossier_upload.preview(
+        session, exercise.public_id, text, None, lookup=lookup, tenant_id="tenant"
+    )
     assert (seen.adds, seen.changes, seen.removes) == (0, 1, 0)
     done = dossier_upload.apply(
         session, exercise.public_id, text, "replace", None, lookup=lookup, tenant_id="tenant"
@@ -243,3 +245,34 @@ def test_replace_removes_every_entry_the_file_lacks(session: Session, exercise: 
     assert (seen.adds, seen.removes) == (0, 1)
     done = dossier_upload.apply(session, exercise.public_id, "Email,Year\n", "replace", None)
     assert done.removed == 2 and candidates.listing(session, exercise.public_id) == ()
+
+
+def test_a_row_naming_someone_by_sign_in_name_adds_to_them(
+    session: Session, exercise: Exercise
+) -> None:
+    """Codex on #4337: with no directory, a row naming a bound person by
+    their sign-in name adds its entry to them, so the next upload of the
+    same file matches it rather than adding again."""
+    from applydesk import people
+    from cordware.graph import DirectoryUser
+
+    kim = people.from_directory(
+        session,
+        DirectoryUser("oid-kim", "Kim", "kim@example.edu", "kim.upn@example.edu"),
+        "tenant",
+        None,
+    )
+    session.commit()
+    text = "Email,Title,Year\nkim.upn@example.edu,Lens,1\n"
+    dossier_upload.apply(session, exercise.public_id, text, "upsert", None)
+    (entry,) = candidates.listing(session, exercise.public_id)
+    assert entry.person_id == kim.id
+    seen = dossier_upload.preview(session, exercise.public_id, text)
+    assert (seen.adds, seen.changes, seen.removes) == (0, 0, 0)
+
+
+def test_the_preview_writes_nothing(session: Session, exercise: Exercise) -> None:
+    """The preview runs the upload in a savepoint and rolls it back."""
+    seen = dossier_upload.preview(session, exercise.public_id, FILE)
+    assert seen.adds == 3
+    assert candidates.listing(session, exercise.public_id) == ()
