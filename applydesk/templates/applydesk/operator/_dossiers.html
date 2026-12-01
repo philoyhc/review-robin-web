@@ -159,7 +159,7 @@
         <td class="ap-stat">{% if a %}{% with value = d.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% else %}<span class="chip chip-info">By hand</span>{% endif %}<span class="ap-note">{{ a.submitted if a else "" }}</span>{% if d.state == "Submitted" and d.key not in redraft_closed %}<button class="btn btn-alert btn-short ap-redraft" type="button" data-ap-redraft-one aria-label="Return {{ rid }} to draft">Return to draft</button>{% endif %}</td>
         {{ dfield_cells(h) }}
         {% for r in plan.stages %}{% for c in r.columns %}{% set cell = row.cells[c.key] %}
-          <td class="{{ 'ap-out' if c.via is not defined }} {{ 'ap-r' if loop.first }}" data-cell="{{ c.key }}"{% if cell.by_hand %} data-hand{% endif %}{% if not cell.value %} data-unreached{% endif %}>
+          <td class="{{ 'ap-out' if c.via is not defined }} {{ 'ap-r' if loop.first }}" data-cell="{{ c.key }}"{% if cell.by_hand %} data-hand{% endif %}>
           {# A submitted application's outcomes are always settable, "—"
              until decided, so a hand change can advance it (Codex). #}
           {% if not cell.value and (c.via is defined or not d.enterable) %}<span class="muted">—</span>
@@ -231,16 +231,16 @@
       onValues(h).forEach(function (v) { if (tally[v]) parts.push(tally[v] + " " + v.toLowerCase()); });
       if (tally[open]) parts.push(tally[open] + (gate ? " to decide" : " pending"));
       h.querySelector("[data-ap-count]").textContent = parts.join(" · ") || "none yet";
-      // Decided (ruling 38): every reached cell holds a value, none Pending.
-      // A cell loaded blank was not reached; one cleared to — since is
-      // undecided, as the store saves it Pending (Codex on #4346).
+      // Decided (ruling 38): every dossier the outcome reaches, as the
+      // page stands, holds a value there; one reached but blank or Pending
+      // is undecided (Codex on #4346), as the store reads it.
       var mark = h.querySelector("[data-ap-decided]");
       if (mark) {
-        var cleared = rows.some(function (r) {
-          var td = r.querySelector('[data-cell="' + key + '"]'), el = td && td.querySelector("[data-v]");
-          return el && el.dataset.v === "" && !td.hasAttribute("data-unreached");
+        var reached = rows.filter(function (r) { return reaches(r, key); });
+        mark.hidden = !reached.length || reached.some(function (r) {
+          var v = cellOf(r, key).dataset.v;
+          return !v || v === "Pending";
         });
-        mark.hidden = cleared || !!tally.Pending || !Object.keys(tally).some(function (v) { return v; });
       }
     });
     var s = {}, hand = 0;
@@ -248,6 +248,19 @@
     root.querySelector('[data-ap-count="status"]').textContent = ["Submitted", "Draft", "Withdrawn"]
       .filter(function (k) { return s[k]; }).map(function (k) { return s[k] + " " + k.toLowerCase() + (k === "Draft" && s[k] !== 1 ? "s" : ""); })
       .concat(hand ? [hand + " by hand"] : []).join(" · ");  // "3 drafts" (AD-41)
+  }
+  // Whether a row reaches an outcome's column as the page stands, as
+  // `cells.rows_of` reads it: an enterable dossier taken on by every outcome
+  // before it (stages.going_on, the header's data-on).
+  function reaches(r, key) {
+    if (r.dataset.status !== "Submitted" && r.dataset.status !== "Candidate") return false;
+    if (!r.querySelector('[data-cell="' + key + '"] [data-ap-oc]')) return false;
+    for (var i = 0; i < heads.length && heads[i].dataset.col !== key; i++) {
+      if (heads[i].dataset.kind !== "outcome") continue;
+      var el = r.querySelector('[data-cell="' + heads[i].dataset.col + '"] [data-v]');
+      if (!el || heads[i].dataset.on.split("|").indexOf(el.dataset.v) < 0) return false;
+    }
+    return true;
   }
   function setAdm(btn, v) {
     btn.dataset.v = v;
