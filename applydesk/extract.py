@@ -23,7 +23,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
-from applydesk import clock, locks, sample_data, stages, workflow
+from applydesk import clock, dossier_fields, locks, sample_data, stages, workflow
 from applydesk.applications import stored_answers
 from applydesk.sample_data import Exercise
 
@@ -220,19 +220,36 @@ def _shown(plan: stages.Plan, rows: str, drafts: bool = False) -> list[stages.Ro
 
 def applications(e: Exercise, rows: str = "last", drafts: bool = False) -> Table:
     """A row per application: who and when, then each form question's
-    answer, in the form's order."""
+    answer, in the form's order. Where Create dossiers defines fields
+    (segment AD4G), a column each after the answers, and a row per Create
+    dossiers dossier too, its state *By hand*, no application ID and no
+    answers."""
     plan = stages.plan_of(e.public_id)
     questions = _questions(e.public_id)
+    fields = dossier_fields.of(e.public_id)
+    values = dossier_fields.by_dossier(e.public_id) if fields else {}
     out: list[list[str]] = []
     for r in _shown(plan, rows, drafts):
         a = r.application
         if a is None:
-            continue  # a candidate's dossier has no application (AD2F)
+            # A candidate's dossier has no application (AD2F): a row of its
+            # own only for its fields.
+            if fields:
+                own = values.get(r.dossier.public_id, {})
+                out.append(
+                    ["", r.dossier.public_id, r.dossier.name, r.dossier.email, "By hand", ""]
+                    + [""] * len(questions)
+                    + [dossier_fields.text(own.get(f.key)) for f in fields]
+                )
+            continue
         out.append(
             [a.public_id, a.dossier_id, a.applicant, a.email, a.state, a.submitted]
             + _answers(e, a, questions)
+            + [""] * len(fields)
         )
-    return APPLICATION_KEYS + tuple(c.label for c in questions), out
+    return APPLICATION_KEYS + tuple(c.label for c in questions) + tuple(
+        f.label for f in fields
+    ), out
 
 
 _TEXT = (

@@ -369,6 +369,7 @@ def rows_of(
     plan: stages.Plan,
     answers: Callable[[Application], Mapping[str, str]],
     sent: Sent,
+    fields: Mapping[str, Mapping[str, str]] | None = None,
 ) -> tuple[Dossier, ...]:
     """Each application's row: the server's results, ranks and answers,
     and the page's own values and hand marks for the cells the page can
@@ -389,6 +390,12 @@ def rows_of(
             value, hand = own.get(c.key, (cell.value, cell.by_hand))
             cells[c.key] = Cell(value, _results(cell) if gate else {}, hand)
         name = d.key if d.state == "Draft" else d.public_id
-        said: Mapping[str, str] = answers(d.application) if d.application is not None else {}
+        # A dossier made by Create dossiers has no answers; a rule reads its
+        # own fields instead (segment AD4G), by dossier ID.
+        said: Mapping[str, str] = (
+            answers(d.application)
+            if d.application is not None
+            else (fields or {}).get(d.public_id, {})
+        )
         out.append(Dossier(d.key, name, d.state, rank.get(d.key), said, cells))
     return tuple(out)

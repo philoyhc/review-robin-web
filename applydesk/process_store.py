@@ -644,7 +644,7 @@ def save(
         )
     # A form condition is stored by its question's key (segment AD2D): a
     # page opened before keys names a label, kept as the key it maps to.
-    questions = sample_data.list_questions(public_id)
+    questions = sample_data.rule_lists(public_id)
     built = stages.form_keyed(built, public_id)
     _check(built, questions)
     at = _now()

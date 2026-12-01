@@ -124,7 +124,7 @@ def publish_problems(e: Exercise, st: stages.Stage) -> tuple[str, ...]:
         out += timeline_checks.check(plan, timeline_checks.entries_of(e.public_id)).errors
     if st.form and sample_data.form_is_empty(e.public_id):
         out.append("The application form has no questions.")
-    forms = sample_data.list_questions(e.public_id)
+    forms = sample_data.rule_lists(e.public_id)
     pools = sample_data.panel_pools(e.public_id)
     people_keys = frozenset(k for k, _ in stages.nominee_questions(e.public_id))
     for c in st.columns:

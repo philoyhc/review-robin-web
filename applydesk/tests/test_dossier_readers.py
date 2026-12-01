@@ -1,0 +1,94 @@
+"""Where a dossier field is read (segment AD4G rung 5b): a column each on
+Dossiers, saying whether evaluators see it; Extract's applications file;
+and a rule's ruling-30 condition, offered, named and evaluated off a
+Create dossiers dossier's own fields."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select, update
+
+from applydesk import db, dossier_fields, dossier_upload, extract, rules, sample_data, stages
+from applydesk.dossier_fields import Field
+from applydesk.models import Exercise
+from applydesk.models import Stage as StageRow
+from applydesk.tests._host import host_with
+from applydesk.tests.test_candidate_dossiers import _exercise
+
+pytestmark = pytest.mark.usefixtures("applydesk_db")
+
+DEPT = Field("", "Department", "list", options="Physics, Chemistry", exclusive=True, shown=True)
+AREAS = Field("", "Areas", "list", options="Optics, Ions", exclusive=False, shown=False)
+
+
+def _filled(*, published: bool) -> str:
+    """A Create dossiers exercise with two fields and two entries filled
+    by a CSV; published, so each has its dossier."""
+    ex = _exercise(form=False, published=False)
+    session = db.new_session()
+    try:
+        exercise = session.scalars(select(Exercise).where(Exercise.public_id == ex)).one()
+        dossier_fields.save(session, exercise, [DEPT, AREAS], None)
+        if published:
+            session.execute(
+                update(StageRow)
+                .where(StageRow.exercise_id == exercise.id)
+                .values(status="published")
+            )
+        text = (
+            "Email,Department,Areas\n"
+            'ann@example.edu,Physics,"Optics, Ions"\n'
+            "bob@example.edu,Chemistry,\n"
+        )
+        dossier_upload.apply(session, ex, text, "upsert", None)
+        session.commit()
+    finally:
+        session.close()
+    return ex
+
+
+@pytest.mark.parametrize("published", [True, False])
+def test_dossiers_shows_a_column_per_field(published: bool) -> None:
+    ex = _filled(published=published)
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    page = client.get(f"/applydesk/operator/exercises/{ex}/dossiers").text
+    assert 'data-ap-sort="df:d1">Department' in page and 'data-ap-sort="df:d2">Areas' in page
+    assert "Shown to evaluators</span>" in page and "Not shown</span>" in page
+    assert 'data-df-cell="d2" data-v="Optics; Ions">Optics; Ions<' in page
+    assert 'data-df-cell="d2" data-v="">—<' in page
+    if published:  # a rule reads the single values off each dossier's row
+        assert 'data-answers="{&#34;d1&#34;: &#34;Physics&#34;}"' in page
+
+
+def test_extract_s_applications_file_carries_the_fields() -> None:
+    ex = _filled(published=True)
+    found = sample_data.exercise(ex)
+    assert found is not None
+    header, rows = extract.applications(found)
+    assert header[-2:] == ("Department", "Areas")
+    assert [r[0] for r in rows] == ["", ""]  # no application ID
+    assert [(r[2], r[4], r[-2], r[-1]) for r in rows] == [
+        ("ann@example.edu", "By hand", "Physics", "Optics; Ions"),
+        ("bob@example.edu", "By hand", "Chemistry", ""),
+    ]
+
+
+def test_a_rule_reads_a_choose_one_field() -> None:
+    ex = _filled(published=True)
+    lists = sample_data.rule_lists(ex)
+    assert lists["d1"].options == ("Physics", "Chemistry")
+    assert "d2" not in lists  # choose any: not a ruling-30 condition
+    rule = stages.Rule((("form", "d1", "is", "Physics"),), "Yes", "No")
+    out = stages.Outcome("o1", 1, "Physicist", ("Yes", "No"), None, "", rule=rule)
+    plan = stages.plan_of(ex)
+    held = stages.Plan((stages.Stage(1, "Decide", None, columns=(out,)),), plan.rows, ex)
+    assert stages.rule_text(held, out).startswith("Department is Physics → Yes")
+    assert stages.rule_problems(held, out, lists) == ()
+    gone = dict(lists)
+    del gone["d1"]
+    assert stages.rule_problems(held, out, gone) == (
+        "reads a dossier field no longer kept as a choose-one List field",
+    )
+    rows = rules.rows_of(held, lambda _a: {}, {}, dossier_fields.rule_values(ex))
+    assert sorted(r.answers.get("d1", "") for r in rows) == ["Chemistry", "Physics"]

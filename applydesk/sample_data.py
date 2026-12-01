@@ -998,6 +998,20 @@ def list_questions(
     return out
 
 
+def rule_lists(exercise_id: str) -> dict[str, ListQuestion]:
+    """What a rule's ruling-30 condition may read, by key: the form's
+    choose-one *List* questions, then the dossier's choose-one *List*
+    fields (segment AD4G, keyed ``d<n>``, read off each dossier)."""
+    from applydesk import dossier_fields  # it builds on this module
+
+    out = list_questions(exercise_id)
+    for f in dossier_fields.of(exercise_id):
+        if f.type == "list" and f.exclusive:
+            options = tuple(o.strip() for o in f.options.split(",") if o.strip())
+            out[f.key] = ListQuestion(f.key, f.label, options)
+    return out
+
+
 def answers(
     exercise_id: str, application: Application, asked: tuple[FormCard, ...] | None = None
 ) -> dict[str, str]:

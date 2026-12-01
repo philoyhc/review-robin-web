@@ -637,7 +637,7 @@ def _check_process(exercise_id: str, sent: Any) -> Response:
     except process_save.Refused as why:
         return JSONResponse({"error": str(why)}, status_code=400)
     plan = stages.Plan(stages.form_keyed(built, exercise.public_id), (), exercise.public_id)
-    forms = sample_data.list_questions(exercise.public_id)
+    forms = sample_data.rule_lists(exercise.public_id)
     return JSONResponse(
         {"problems": {c.key: list(stages.rule_problems(plan, c, forms)) for c in plan.columns}}
     )
@@ -1142,7 +1142,12 @@ def _propose(exercise_id: str, sent: Any) -> Response:
         return JSONResponse({"error": "The table sent is malformed."}, status_code=400)
     plan = stages.plan_of(exercise.public_id)
     columns = rules.columns_of(plan, lambda gate: locks.cells_lock(exercise, gate).fixed)
-    rows = rules.rows_of(plan, functools.partial(sample_data.answers, exercise.public_id), table)
+    rows = rules.rows_of(
+        plan,
+        functools.partial(sample_data.answers, exercise.public_id),
+        table,
+        dossier_fields.rule_values(exercise.public_id),
+    )
     proposal = rules.propose(columns, rows, only_pending=only, replace_hand=hand)
     return JSONResponse(
         {
@@ -2182,15 +2187,20 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         submitted_rank=stages.submitted_rank,
         answers=functools.partial(sample_data.answers, exercise.public_id),
         # The form's List questions by key, each its label and options
-        # (segment AD2D), for Process's rule editor.
+        # (segment AD2D), and the dossier's List fields (segment AD4G), for
+        # Process's rule editor.
         form_lists={
             key: {"label": q.label, "options": list(q.options)}
-            for key, q in sample_data.list_questions(exercise.public_id).items()
+            for key, q in sample_data.rule_lists(exercise.public_id).items()
         },
         # Ruling 77: Create dossiers' list, read where Process draws it.
         cand_list=(_candidates_of(exercise.public_id) if section == "process" else ()),
         # Segment AD4G: the dossier's own fields, on Create dossiers.
-        dfields=(dossier_fields.of(exercise.public_id) if section == "process" else ()),
+        dfields=(
+            dossier_fields.of(exercise.public_id) if section in ("process", "dossiers") else ()
+        ),
+        dfield_text=dossier_fields.text,
+        rule_view=dossier_fields.rule_view,
         dfields_fixed=(_dfields_fixed(exercise.public_id) if section == "process" else False),
         dfield_types=dossier_fields.TYPE_NAMES,
         # The Dossiers page's one table (author, 2026-11-27): Create

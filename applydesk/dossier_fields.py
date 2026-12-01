@@ -18,12 +18,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from applydesk import audit, db, submissions
-from applydesk.models import Candidate, DossierField, Exercise, Person
+from applydesk.models import Candidate, Dossier, DossierField, Exercise, Person
 from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
 
@@ -111,6 +112,45 @@ def of(public_id: str) -> tuple[Field, ...]:
         return listing(session, exercise) if exercise is not None else ()
     finally:
         session.close()
+
+
+def text(value: object) -> str:
+    """A field's value as a cell shows it: a List's several options joined
+    by "; " (as Extract joins a choose-any answer), none ""."""
+    if isinstance(value, list):
+        return "; ".join(str(v) for v in value)  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]  -- JSON
+    return value if isinstance(value, str) else ""
+
+
+def by_dossier(public_id: str) -> dict[str, dict[str, submissions.Value]]:
+    """Each live Create dossiers dossier's field values, by Dossier ID,
+    read in a session of their own (segment AD4G)."""
+    session = db.new_session()
+    try:
+        rows = session.execute(
+            select(Dossier.public_id, Candidate.fields)
+            .join(Candidate, Candidate.id == Dossier.candidate_id)
+            .join(Exercise, Exercise.id == Dossier.exercise_id)
+            .where(
+                Exercise.public_id == public_id,
+                Dossier.retired_at.is_(None),
+                Candidate.removed_at.is_(None),
+            )
+        ).all()
+    finally:
+        session.close()
+    return {d: dict(f or {}) for d, f in rows}
+
+
+def rule_view(values: dict[str, Any]) -> dict[str, str]:
+    """What a rule reads off one dossier's fields: the single values, its
+    choose-one List fields' among them (ruling 30's condition, AD4G)."""
+    return {k: v for k, v in values.items() if isinstance(v, str)}
+
+
+def rule_values(public_id: str) -> dict[str, dict[str, str]]:
+    """`rule_view` of each Create dossiers dossier, by Dossier ID."""
+    return {d: rule_view(values) for d, values in by_dossier(public_id).items()}
 
 
 def as_card(field: Field) -> FormCard:
