@@ -497,6 +497,35 @@ class Candidate(Base):
         DateTime(timezone=True), nullable=False, default=_now
     )
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Its dossier fields' values by key (segment AD4G): ``{"d1": "Physics"}``,
+    # a list for a choose-any; filled only by a CSV upload.
+    fields: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+
+class DossierField(Base):
+    """One field a *Create dossiers* dossier carries (segment AD4G): a label,
+    a type of the Form's (String, Integer, Decimal, List), its bounds or
+    options, *Required* and *Shown to evaluators*. ``key`` is ``d<n>``,
+    minted by the server and never reused; removing one sets
+    ``retired_at`` (ruling 74)."""
+
+    __tablename__ = "dossier_field"
+    __table_args__ = (UniqueConstraint("exercise_id", "key", name="uq_dossier_field_key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exercise_id: Mapped[int] = _exercise_fk("dossier_field")
+    key: Mapped[str] = mapped_column(String(16), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    label: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    type: Mapped[str] = mapped_column(String(16), nullable=False, default="string")
+    min: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    max: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    step: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    options: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    exclusive: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    shown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Application(Base):
