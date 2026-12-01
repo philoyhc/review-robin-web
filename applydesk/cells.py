@@ -82,15 +82,14 @@ def record_samples(session: Session, exercise: Exercise, actor: Person | None) -
     holding any cell already is left alone. Flushes."""
     if stages.sample_timeline(exercise.public_id) is None:
         return 0
-    dossier_ids = dict(
-        session.execute(
+    dossier_ids = {
+        public_id: dossier_id
+        for public_id, dossier_id in session.execute(
             select(Application.public_id, Dossier.id)
             .join(Dossier, Dossier.application_id == Application.id)
             .where(Application.exercise_id == exercise.id, Dossier.retired_at.is_(None))
         )
-        .tuples()
-        .all()
-    )
+    }
     held = session.scalar(
         select(GateEntry.id).where(GateEntry.dossier_id.in_(set(dossier_ids.values()))).limit(1)
     ) or session.scalar(
@@ -228,15 +227,14 @@ def rows_of(
     gate and *Pending* at an outcome, due on the outcome's day."""
     session = db.new_session()
     try:
-        ids = dict(
-            session.execute(
+        ids = {
+            public_id: dossier_id
+            for public_id, dossier_id in session.execute(
                 select(Dossier.public_id, Dossier.id)
                 .join(Exercise, Exercise.id == Dossier.exercise_id)
                 .where(Exercise.public_id == exercise_id)
             )
-            .tuples()
-            .all()
-        )
+        }
         mine = Exercise.public_id == exercise_id
         entries = {
             (dossier_id, key): (entered, how, reason)
