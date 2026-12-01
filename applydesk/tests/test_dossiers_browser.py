@@ -948,10 +948,10 @@ def test_the_table_is_locked_until_unlocked_and_undo_puts_it_back(page: Page) ->
     chip.click()
     after = chip.text_content()
     lock.click()
+    # Lock saves the cell (segment AD2H rung 4), then locks.
+    page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
     assert chip.is_disabled() and chip.text_content() == after
-    assert page.locator("[data-ap-said]").inner_text() == (
-        "1 change kept on this page; the table is locked."
-    )
+    assert page.locator("[data-ap-said]").inner_text() == "1 cell saved; the table is locked."
 
 
 def test_the_lock_guards_rules_csv_and_open_proposals(page: Page) -> None:
@@ -1108,3 +1108,32 @@ def test_a_row_takes_the_muted_hover_its_sticky_cell_too(page: Page) -> None:
         " d.style.color = 'var(--border-default)'; document.body.appendChild(d);"
         " const c = getComputedStyle(d).color; d.remove(); return c; }"
     )
+
+
+def test_lock_saves_the_changed_cells(page: Page) -> None:
+    """Segment AD2H rung 4: *Lock* sends the cells changed since *Unlock*;
+    a reload shows them, dated by the one clock."""
+    page.goto(PAGE)
+    _unlock(page)
+    _row(page, "kenji.russo").locator('[data-cell="o2"] select').select_option("Selected")
+    page.locator("[data-ap-lock]").click()
+    said = page.locator("[data-ap-said]")
+    said.filter(has_text="1 cell saved").wait_for()
+    assert page.locator("[data-ap-lock]").inner_text() == "Unlock"
+    assert page.locator("[data-ap-changes]").is_hidden()  # nothing left unsaved
+    page.reload()
+    row = _row(page, "kenji.russo")
+    assert row.locator('[data-cell="o2"] select').input_value() == "Selected"
+    assert row.locator('[data-cell="o2"] [data-ap-date]').inner_text() == "Set by hand"
+
+
+def test_a_lock_from_a_stale_page_is_refused_and_stays_unlocked(page: Page) -> None:
+    page.goto(PAGE)
+    _unlock(page)
+    page.evaluate("document.querySelector('[data-applications]').dataset.apRev = '99'")
+    _row(page, "kenji.russo").locator('[data-cell="o2"] select').select_option("Selected")
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="saved since this page opened").wait_for()
+    assert page.locator("[data-ap-lock]").inner_text() == "Lock"
+    page.reload()
+    assert _row(page, "kenji.russo").locator('[data-cell="o2"] select').input_value() == "Pending"

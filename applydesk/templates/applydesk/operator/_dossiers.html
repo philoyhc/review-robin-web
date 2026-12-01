@@ -3,10 +3,11 @@
    Dossiers item is (ruling 25); its identity columns (named for the
    application stage when that stage comes first), then each stage's gates
    and outcomes, in timeline order, as Process sets them.
-   Every move works on screen; nothing is saved until AD2. A control
-   surface (ruling 23): the table is locked until *Unlock*, then every
-   cell, the rules, the CSV and the releases are live; *Lock* keeps what
-   changed and *Discard changes* puts it back. Ticks only choose rows. #}
+   A control surface (ruling 23): the table is locked until *Unlock*, then
+   every cell, the rules, the CSV and the releases are live; *Lock* saves
+   the changed cells in one go (segment AD2H rung 4) and *Discard changes*
+   puts them back. Releases stay on screen until rung 5. Ticks only choose
+   rows. #}
 {% set last = last_submitted(plan.rows) %}
 {% set rank = submitted_rank(plan.rows) %}
 {% set cols = plan.columns %}
@@ -16,7 +17,7 @@
 {% set by_hand = plan.stages | selectattr("candidates") | list %}
 {% set any_rows = plan.rows or hand_pending %}
 <p class="muted pc-intro">A row per dossier: its application{% if by_hand or hand_minted or hand_pending %}, or who it was created for by hand{% endif %}, then each stage's gates and outcomes in timeline order. <em>Unlock</em> to set cells, apply rules, upload a CSV or release an outcome; stages, gates, outcomes, dates and rules come from <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>.</p>
-<div class="ap" data-applications data-ap-ex="{{ exercise.public_id }}" data-ap-csv-name="{{ dossiers_csv }}">
+<div class="ap" data-applications data-ap-ex="{{ exercise.public_id }}" data-ap-csv-name="{{ dossiers_csv }}" data-ap-cells-url="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/cells') }}" data-ap-rev="{{ dossiers_revision }}">
   <div class="ap-tool">
     {# Filters together, each labelled, as Review Robin's (ruling 64, U17). #}
     <label class="ap-f">Search<input type="search" class="ap-search" data-ap-search placeholder="ID, name or email"></label>
@@ -191,9 +192,9 @@
   <p class="muted ap-help"><em>Rows</em>: <em>Last applications</em> keeps each applicant's last submitted application. A gate's chip says whether the dossier is sent through it, cycling <em>—</em> (no status yet), <em>Entered</em>, <em>Not entered</em>; under it, its result from Review Robin, or why it was set. An outcome's value carries the date it was decided, or when it is due; its <em>Released</em> checkbox does what Process sets.</p>
 </div>
 <script>
-// Segment AD1C: the Dossiers page's moves, on screen only; a reload
-// restores the sample. Chips cycle, outcomes are picked and dated, the
-// counts follow, releases confirm, rows filter and are set in bulk.
+// Segment AD1C: the Dossiers page's moves. Chips cycle, outcomes are
+// picked and dated, the counts follow, releases confirm, rows filter and
+// are set in bulk; *Lock* saves the changed cells (segment AD2H rung 4).
 (function () {
   var root = document.querySelector("[data-applications]");
   if (!root) return;
@@ -244,10 +245,12 @@
     btn.setAttribute("aria-label", btn.getAttribute("aria-label").replace(/: [^:]*$/, ": " + (v === "—" ? "no status yet" : v)));
     tone(btn);
   }
-  // A cell set by hand overrides its column's rule, and says so.
-  function byHand(el, on) {
+  // A cell set by hand overrides its column's rule, and says so; a CSV's
+  // too. ``how`` is what Lock saves: hand, rule or csv (segment AD2H).
+  function byHand(el, on, how) {
     var td = el.closest("td");
     if (on) td.setAttribute("data-hand", ""); else td.removeAttribute("data-hand");
+    td.dataset.how = how || (on ? "hand" : "rule");
   }
   function setOutcome(sel, v) {
     sel.value = v;
@@ -272,7 +275,7 @@
     ownOrder().forEach(function (r) {
       r.querySelectorAll("[data-cell]").forEach(function (td) {
         var el = td.querySelector("[data-v]"), date = td.querySelector("[data-ap-date]");
-        cells.push({ td: td, v: el ? el.dataset.v : null, hand: td.hasAttribute("data-hand"), date: date ? date.textContent : null });
+        cells.push({ td: td, v: el ? el.dataset.v : null, hand: td.hasAttribute("data-hand"), how: td.dataset.how || "", date: date ? date.textContent : null });
       });
     });
     var rels = Array.prototype.map.call(root.querySelectorAll("[data-ap-release]"), function (c) {
@@ -313,8 +316,48 @@
     lockBtn.title = lock ? "Unlock the table to change it" : "Keep the changes and lock the table";
     showChanges();
   }
+  // The cells Lock saves: each whose value or hand mark moved since
+  // Unlock, by its row and column, with how it was set.
+  function cellChanges() {
+    var now = state().cells, out = [];
+    now.forEach(function (c, i) {
+      var b = base.cells[i];
+      if (c.v === null || (c.v === b.v && c.hand === b.hand)) return;
+      out.push({ row: c.td.closest("tr").dataset.apApp, key: c.td.dataset.cell, value: c.v, how: c.how || (c.hand ? "hand" : "rule") });
+    });
+    return out;
+  }
+  var saving = false;
   lockBtn.addEventListener("click", function () {
+    if (saving) return;
     if (!unlocked) { base = state(); setLocked(false); said.textContent = "Unlocked: the table can be changed."; return; }
+    var sent = cellChanges();
+    if (!sent.length) { lockUp(); return; }
+    saving = true;
+    lockBtn.disabled = true;
+    said.textContent = "Saving…";
+    fetch(root.dataset.apCellsUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent })
+    }).then(function (r) { return r.json().then(function (got) { return [r.ok, got]; }, function () { return [false, {}]; }); })
+      .then(function (got) {
+        saving = false;
+        lockBtn.disabled = false;
+        if (!got[0]) { said.textContent = (got[1] && got[1].error) || "Not saved: try again."; return; }
+        root.dataset.apRev = got[1].revision;
+        // What Lock saved is the page as loaded now; a release stays on
+        // this page until rung 5.
+        loaded = { cells: state().cells, rels: loaded.rels };
+        lockUp(sent.length);
+      }, function () {
+        saving = false;
+        lockBtn.disabled = false;
+        said.textContent = "Not saved: the server could not be reached. Try again.";
+      });
+  });
+  function lockUp(saved) {
     var n = changes(), dropped = !!(proposal && !proposal.hidden);
     if (dropped) close();
     var rulePanel = root.querySelector("[data-ap-rule]");
@@ -326,10 +369,12 @@
     // Net of the page as loaded, so a change put back is not counted (cold read).
     keptN = changes(loaded);
     setLocked(true);
-    said.textContent = (n ? n + (n === 1 ? " change kept" : " changes kept") + " on this page; the table is locked." : "Locked.") +
+    var kept = n - (saved || 0);
+    said.textContent = (saved ? saved + (saved === 1 ? " cell saved" : " cells saved") + "; " : "") +
+      (kept > 0 ? kept + (kept === 1 ? " change kept" : " changes kept") + " on this page; the table is locked." : saved ? "the table is locked." : "Locked.") +
       (dropped ? " The open proposal was not applied." : "");
     lockBtn.focus();
-  });
+  }
   undoBtn.addEventListener("click", function () {
     base.cells.forEach(function (c) {
       var el = c.td.querySelector("[data-v]");
@@ -337,6 +382,7 @@
       var date = c.td.querySelector("[data-ap-date]");
       if (date && c.date !== null) date.textContent = c.date;
       if (c.hand) c.td.setAttribute("data-hand", ""); else c.td.removeAttribute("data-hand");
+      if (c.how) c.td.dataset.how = c.how; else delete c.td.dataset.how;
     });
     base.rels.forEach(function (c) {
       c.box.checked = c.on;
@@ -647,7 +693,7 @@
         var el = cellOf(c.row, c.key);
         if (!el || el.dataset.v !== c.from || el.hasAttribute("data-ap-fixed")) { kept += 1; return; }
         if (el.matches("[data-ap-adm]")) setAdm(el, c.to); else setOutcome(el, c.to);
-        byHand(el, !c.byRule);
+        byHand(el, !c.byRule, c.how);
       });
       close();
       recount();
@@ -834,7 +880,7 @@
         skipped.push(idOf(w.row) + ": " + head[w.key].dataset.label + " given more than one value (" + w.vals.join(", ") + "), left as is.");
         return;
       }
-      if (el.dataset.v !== w.vals[0]) changes.push({ row: w.row, key: w.key, from: el.dataset.v, to: w.vals[0] });
+      if (el.dataset.v !== w.vals[0]) changes.push({ row: w.row, key: w.key, from: el.dataset.v, to: w.vals[0], how: "csv" });
     });
     if (unknown.length) skipped.unshift("Not in this exercise, ignored: " + unknown.join(", ") + ".");
     propose("Upload CSV: " + name, changes, skipped, csvOpen);

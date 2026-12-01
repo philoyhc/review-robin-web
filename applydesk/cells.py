@@ -14,9 +14,12 @@ result's text (author, 2026-12-01).
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import CursorResult, select, update
 from sqlalchemy.orm import Session
 
 from applydesk import audit, clock, db, process_store, sample_data, stages
@@ -37,6 +40,9 @@ from applydesk.models import (
 
 #: A hand-set cell's note, as the samples write it: its reason follows.
 _HAND = "Set by hand: "
+#: How a cell overrides its column's rule, which a rule run leaves be
+#: unless told to replace them: by hand, or by a CSV, as the page marks it.
+_OVERRIDES = frozenset({"hand", "csv"})
 
 
 def _number(text: str) -> float | None:
@@ -308,7 +314,7 @@ def rows_of(
                     "Entered" if entered else "Not entered",
                     note,
                     head[0] if head else None,
-                    by_hand=how == "hand",
+                    by_hand=how in _OVERRIDES,
                     extra=tuple((k, _shown(n, t)) for k, n, t in held if k != "r1"),
                 )
                 continue
@@ -320,7 +326,209 @@ def rows_of(
                 continue
             label, how, reason, set_at = decision
             note = _hand(reason) if how == "hand" else clock.short(set_at)
-            cells[column.key] = stages.Cell(label, note, by_hand=how == "hand")
+            cells[column.key] = stages.Cell(label, note, by_hand=how in _OVERRIDES)
             going = going and label in stages.going_on(column)
         rows.append(stages.Row(d, cells))
     return tuple(rows)
+
+
+#: How a Lock may say a cell was set (``models.CELL_HOW`` less the seed's).
+SAVED_HOW = frozenset({"rule", "hand", "csv"})
+
+
+class Refused(Exception):
+    """A Lock that cannot be kept, said to the operator."""
+
+
+@dataclass(frozen=True)
+class Change:
+    """One cell a Lock sends: its row (`stages.Dossier.key`), its column's
+    key, its value as the grid shows it (*—* or *Pending* for none), and
+    how it was set."""
+
+    row: str
+    key: str
+    value: str
+    how: str
+
+
+def revision(public_id: str) -> int:
+    """How many times the Dossiers grid has been saved: a page sends the
+    one it opened at, and a Lock from an older one is refused (`save`)."""
+    session = db.new_session()
+    try:
+        held = session.scalar(
+            select(Exercise.dossiers_revision).where(Exercise.public_id == public_id)
+        )
+    finally:
+        session.close()
+    return held or 0
+
+
+def _reached(
+    columns: tuple[stages.Gate | stages.Outcome, ...], cells: dict[str, stages.Cell]
+) -> frozenset[str]:
+    """The columns an enterable dossier reaches with these cells: every
+    one up to and including the first outcome that does not take it on."""
+    out: set[str] = set()
+    for column in columns:
+        out.add(column.key)
+        if isinstance(column, stages.Outcome):
+            value = cells.get(column.key, stages.Cell("")).value
+            if value not in stages.going_on(column):
+                break
+    return frozenset(out)
+
+
+def save(
+    session: Session,
+    public_id: str,
+    sent: int,
+    changes: tuple[Change, ...],
+    actor: Person | None,
+    fixed: Callable[[stages.Gate], bool],
+    at: datetime,
+) -> int:
+    """A Lock's changed cells, kept in one go (segment AD2H rung 4): each
+    refused, and nothing written, for a page opened before the grid's last
+    save, a row or column the grid does not hold, a value its column does
+    not offer, a gate ``fixed`` says is fixed, or a cell its dossier does
+    not reach once the changes are made. *—* and *Pending* clear a cell.
+    Each cell is dated ``at``, the one clock's day (AD-40), as the page
+    dates it. Audited as one ``cell.saved``; the new revision. Flushes."""
+    exercise = session.scalars(select(Exercise).where(Exercise.public_id == public_id)).one()
+    plan = stages.plan_of(public_id)
+    rows = {r.dossier.key: r for r in plan.rows}
+    columns = {c.key: c for c in plan.columns}
+    order = tuple(plan.columns)
+    after = {key: dict(r.cells) for key, r in rows.items()}
+    for change in changes:
+        row, column = rows.get(change.row), columns.get(change.key)
+        if row is None or column is None or change.how not in SAVED_HOW:
+            raise Refused("Not saved: the table has moved on. Reload to see it.")
+        if not row.dossier.enterable or not row.dossier.public_id:
+            raise Refused(f"Not saved: {change.row} cannot be set.")
+        if isinstance(column, stages.Gate):
+            if change.value not in stages.ADMITTANCE:
+                raise Refused(f"Not saved: “{change.value}” is not a value of {column.label}.")
+            if fixed(column):
+                raise Refused(
+                    f"Not saved: {column.label} is fixed, its Review Robin session has opened."
+                )
+        elif change.value != "Pending" and change.value not in column.values:
+            raise Refused(f"Not saved: “{change.value}” is not a value of {column.label}.")
+        was = after[change.row].get(change.key, stages.Cell(""))
+        after[change.row][change.key] = stages.Cell(change.value, was.note, was.result)
+    for change in changes:
+        if change.value in (stages.NO_STATUS, "Pending"):
+            continue  # clearing never needs reaching
+        if change.key not in _reached(order, after[change.row]):
+            raise Refused(f"Not saved: {change.row} does not reach {columns[change.key].label}.")
+    moved: CursorResult[Any] = session.execute(  # pyright: ignore[reportAssignmentType]  -- a DML result
+        update(Exercise)
+        .where(Exercise.id == exercise.id, Exercise.dossiers_revision == sent)
+        .values(dossiers_revision=Exercise.dossiers_revision + 1)
+    )
+    if moved.rowcount != 1:
+        raise Refused("Not saved: the table was saved since this page opened. Reload to see it.")
+    gates = {
+        g.key: g
+        for g in session.scalars(
+            select(Gate).where(Gate.exercise_id == exercise.id, Gate.retired_at.is_(None))
+        )
+    }
+    outcomes = {
+        o.key: o
+        for o in session.scalars(
+            select(Outcome).where(Outcome.exercise_id == exercise.id, Outcome.retired_at.is_(None))
+        )
+    }
+    dossier_ids = {
+        public_id: dossier_id
+        for public_id, dossier_id in session.execute(
+            select(Dossier.public_id, Dossier.id).where(Dossier.exercise_id == exercise.id)
+        )
+    }
+    now = at if at.tzinfo else at.replace(tzinfo=UTC)
+    by = actor.id if actor else None
+    gate_n = outcome_n = 0
+    for change in changes:
+        dossier_id = dossier_ids[rows[change.row].dossier.public_id]
+        if change.key in gates:
+            gate_row = gates[change.key]
+            entry = session.scalar(
+                select(GateEntry).where(
+                    GateEntry.dossier_id == dossier_id, GateEntry.gate_id == gate_row.id
+                )
+            )
+            if change.value == stages.NO_STATUS:
+                if entry is not None:
+                    session.delete(entry)
+            elif entry is None:
+                session.add(
+                    GateEntry(
+                        dossier_id=dossier_id,
+                        gate_id=gate_row.id,
+                        entered=change.value == "Entered",
+                        how=change.how,
+                        reason="",
+                        set_by_id=by,
+                        set_at=now,
+                    )
+                )
+            else:
+                entry.entered = change.value == "Entered"
+                entry.how, entry.reason, entry.set_by_id, entry.set_at = change.how, "", by, now
+            gate_n += 1
+            continue
+        outcome_row = outcomes[change.key]
+        decision = session.scalar(
+            select(OutcomeDecision).where(
+                OutcomeDecision.dossier_id == dossier_id,
+                OutcomeDecision.outcome_id == outcome_row.id,
+            )
+        )
+        if change.value == "Pending":
+            if decision is not None:
+                session.delete(decision)
+            outcome_n += 1
+            continue
+        value_id = session.scalar(
+            select(OutcomeValue.id).where(
+                OutcomeValue.outcome_id == outcome_row.id,
+                OutcomeValue.label == change.value,
+                OutcomeValue.retired_at.is_(None),
+            )
+        )
+        if value_id is None:
+            raise Refused(f"Not saved: “{change.value}” is not a value of {outcome_row.label}.")
+        if decision is None:
+            session.add(
+                OutcomeDecision(
+                    dossier_id=dossier_id,
+                    outcome_id=outcome_row.id,
+                    value_id=value_id,
+                    how=change.how,
+                    reason="",
+                    set_by_id=by,
+                    set_at=now,
+                )
+            )
+        else:
+            decision.value_id = value_id
+            decision.how, decision.reason, decision.set_by_id, decision.set_at = (
+                change.how,
+                "",
+                by,
+                now,
+            )
+        outcome_n += 1
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="cell.saved",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(gates=gate_n, outcomes=outcome_n),
+    )
+    return sent + 1
