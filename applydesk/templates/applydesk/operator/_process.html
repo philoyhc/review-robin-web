@@ -2135,6 +2135,11 @@
     var dfroot = a.closest("[data-df-root]");
     if (a.dataset.dfAct === "add") {
       var row = fresh("pc-new-dfield");
+      // The template was drawn with the page's lock; +Field is live only
+      // while the stage is unlocked, so its new row is too (Codex on #4336).
+      var ed = row.querySelector("[data-df-ed]");
+      ed.disabled = false;
+      ed.removeAttribute("title");
       dfroot.querySelector("[data-df-list]").appendChild(row);
       dfieldLine(row);
       dq(row, "label").focus();
