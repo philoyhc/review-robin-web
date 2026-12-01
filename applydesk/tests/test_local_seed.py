@@ -294,3 +294,46 @@ def test_every_seeded_applicant_signed_in_so_each_address_is_a_pill() -> None:
     )
     pills = re.findall(r'<span class="pl-addr" data-verified[^>]*>([^<]+)</span>', text)
     assert len(pills) == 6 and identity_settings.fake_auth_alt_email in pills
+
+
+def test_each_submitted_application_holds_its_dossier_and_dossiers_links_it() -> None:
+    """Each seeded submitted application holds its dossier, as a submit
+    gives it (segment AD4D), so Dossiers names and links it; a draft shows
+    none, never an empty link."""
+    from applydesk import applications
+
+    made = _open_form()
+    apps = applications.of(made.public_id)
+    submitted = [a for a in apps if a.state == "Submitted"]
+    assert len(submitted) == 4 and all(a.dossier_id for a in submitted)
+    assert all(not a.dossier_id for a in apps if a.state == "Draft")
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    page = client.get(f"/applydesk/operator/exercises/{made.public_id}/dossiers").text
+    for a in submitted:
+        url = f"/applydesk/operator/exercises/{made.public_id}/dossiers/{a.dossier_id}"
+        assert f'<a href="{url}"><code>{a.dossier_id}</code></a>' in page
+    assert "<code></code></a>" not in page
+
+
+def test_a_submitted_row_without_a_dossier_reads_no_dossier_yet() -> None:
+    """Cold read: a submission holding no dossier reads "No dossier yet",
+    named by its application ID, never an empty link."""
+    from sqlalchemy import delete
+
+    from applydesk import applications
+    from applydesk.models import Dossier
+
+    made = _open_form()
+    first = next(a for a in applications.of(made.public_id) if a.state == "Submitted")
+    session = db.new_session()
+    try:
+        session.execute(delete(Dossier).where(Dossier.public_id == first.dossier_id))
+        session.commit()
+    finally:
+        session.close()
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    page = client.get(f"/applydesk/operator/exercises/{made.public_id}/dossiers").text
+    row = page[page.index(f'data-ap-app="{first.public_id}"') :]
+    row = row[: row.index("</tr>")]
+    assert "No dossier yet" in row and f'data-ap-name="{first.public_id}"' in row
+    assert "<code></code>" not in row

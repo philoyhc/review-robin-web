@@ -1820,7 +1820,8 @@ CSV* undoes the guard. The grid has no *Save*; nothing in it is kept until AD2.
 A minted one is its dossier's row, *Created by hand · <title>* under its ID
 and a *By hand* chip; one with no dossier yet (before publishing) is drawn
 as a draft application is, *No dossier yet*, every cell *—*, left out of
-the CSV download. While Create dossiers is in the process (as saved), Add
+the CSV download. Any row without a dossier reads *No dossier yet*, never
+an empty link: a draft, or a submission that has none. While Create dossiers is in the process (as saved), Add
 people's row (as Process's) sits above the table, the page drawn again
 after an add or a CSV, what the box still held (pills not added, entries not
 found, a CSV's unread rows) kept across it (Codex on #4267); *Remove ticked* removes the ticked rows created by hand, each

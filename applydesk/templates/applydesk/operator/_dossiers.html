@@ -148,13 +148,13 @@
       {# A draft has no dossier yet (ruling 32: minted at submit): it is
          named by its Application ID. A candidate's dossier (AD2F) has no
          application, so no state, date or answers. #}
-      {% set rid = d.key if d.state == "Draft" else d.public_id %}{% set h = hand_minted.get(d.public_id) if not a else none %}
+      {% set rid = d.key if d.state == "Draft" or not d.public_id else d.public_id %}{% set h = hand_minted.get(d.public_id) if not a else none %}
       <tr{% if h %} data-entry="{{ h.entry_id }}"{% endif %} data-row data-ap-i="{{ loop.index0 }}" data-ap-app="{{ d.key }}" data-ap-name="{{ rid }}" data-status="{{ d.state }}" data-search="{{ (('' if d.state == 'Draft' else d.public_id ~ ' ') ~ (d.key ~ ' ' if a else '') ~ d.name ~ ' ' ~ d.email) | lower }}"{% if d.key in last %} data-last{% endif %}{% if d.key in rank %} data-rank="{{ rank[d.key] }}"{% endif %} data-answers="{{ (answers(a) if a else rule_view(h.fields if h else {})) | tojson | forceescape }}">
         {# A row per dossier, named by its Dossier ID, its application's ID
            under it (ruling 25; AD-89): the CSV still keys rows by
            Application ID. #}
         <td class="ap-first ap-id"><input type="checkbox" data-ap-tick aria-label="Tick {{ rid }}">
-          {% if d.state == "Submitted" or (h and d.public_id) %}<a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}"><code>{{ d.public_id }}</code></a>{% elif d.state == "Draft" %}<span class="muted">No dossier yet</span>{% else %}<code>{{ d.public_id }}</code>{% endif %}{% if a %}<span class="ap-app">Application <code>{{ d.key }}</code></span>{% else %}<span class="ap-app">Created by hand{% if h and h.title %} · {{ h.title }}{% endif %}</span>{% endif %}</td>
+          {% if not d.public_id %}<span class="muted">No dossier yet</span>{% elif d.state == "Submitted" or h %}<a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}"><code>{{ d.public_id }}</code></a>{% else %}<code>{{ d.public_id }}</code>{% endif %}{% if a %}<span class="ap-app">Application <code>{{ d.key }}</code></span>{% else %}<span class="ap-app">Created by hand{% if h and h.title %} · {{ h.title }}{% endif %}</span>{% endif %}</td>
         <td class="ap-who"><strong>{{ d.name }}</strong><span class="ap-mail">{% if verified_email(d.email) %}<span class="pl-addr" data-verified title="Matched to a directory account">{{ d.email }}</span>{% else %}{{ d.email }}{% endif %}</span></td>
         <td class="ap-stat">{% if a %}{% with value = d.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% else %}<span class="chip chip-info">By hand</span>{% endif %}<span class="ap-note">{{ a.submitted if a else "" }}</span>{% if d.state == "Submitted" and d.key not in redraft_closed %}<button class="btn btn-alert btn-short ap-redraft" type="button" data-ap-redraft-one aria-label="Return {{ rid }} to draft">Return to draft</button>{% endif %}</td>
         {{ dfield_cells(h) }}

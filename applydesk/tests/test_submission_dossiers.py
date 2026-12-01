@@ -60,7 +60,12 @@ def test_a_submit_mints_its_dossier_and_a_draft_has_none(session: Session, open_
     assert found == {} and _count(session, draft.id) == 1
     dossier = session.scalars(select(Dossier).where(Dossier.application_id == draft.id)).one()
     assert dossier.public_id != draft.public_id and dossier.exercise_id == exercise.id
-    event = session.scalar(select(AuditEvent).where(AuditEvent.event_type == "dossier.created"))
+    # The latest: the seed's submitted applications hold dossiers of their own.
+    event = session.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.event_type == "dossier.created")
+        .order_by(AuditEvent.id.desc())
+    ).first()
     assert event is not None
     assert (event.detail or {})["refs"] == {"application_id": draft.id, "dossier_id": dossier.id}
     # The readers see it: the application carries its Dossier ID, and
