@@ -80,6 +80,7 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
   - From the cold read: a row names the person on record by address or sign-in name, so an alias matches their entries. The exercise is locked before the file is matched, and a cut title is stripped as stored.
   - From Codex on #4337: an address the directory resolves matches the person it names before any stored address, in the preview as in the upload. Two live entries of one title are both kept, so *Replace* removes each the file lacks.
   - Codex's second pass: an unmatched row adds its entry to the person the reader named, so the next upload matches it. The preview runs the upload itself as *Replace* in a savepoint and rolls it back, so its counts are the upload's own.
+  - The file is read strictly: a quote left open is a bad row, not the rows after it read into one cell (Codex on #4337).
 
 ## PR ladder
 
