@@ -121,7 +121,7 @@
           {% if c.via is defined %}{% set cl = cells_lock(c) %}
           <th class="{{ 'ap-r' if loop.first }}" data-col="{{ c.key }}" data-kind="gate"{% if cl.fixed %} data-ap-fixed="{{ cl.reason }}"{% endif %} data-rule="{{ rule_json(c) | tojson | forceescape }}" data-label="{{ c.label }}" data-number="Gate {{ c.number }}"><span class="ap-kind">Gate {{ c.number }} · Review Robin</span><span class="ap-count" data-ap-count="{{ c.key }}">{{ counts(plan, c) }}</span>{% set rt = rule_text(plan, c) %}<span class="ap-rule-line" tabindex="0" title="{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}">{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}</span>{% if cl.fixed %}<span class="ap-rule-line ap-fixed">Fixed: its Review Robin session has opened</span>{% endif %}</th>
           {% else %}
-          <th class="ap-out {{ 'ap-r' if loop.first }}" data-col="{{ c.key }}" data-kind="outcome" data-rule="{{ rule_json(c) | tojson | forceescape }}" data-label="{{ c.label }}" data-scope="{{ scope(plan, c) | map(attribute='key') | join('|') }}" data-weights="{% for k, w in c.weights %}{{ k }}:{{ w }}{{ '|' if not loop.last }}{% endfor %}" data-number="Outcome {{ c.number }}" data-first="{{ c.values[0] }}" data-on="{{ going_on(c) | join('|') }}" data-values="{{ c.values | join('|') }}"><span class="ap-kind ap-kind-o">Outcome {{ c.number }}</span><span class="ap-count" data-ap-count="{{ c.key }}">{{ counts(plan, c) }}</span>
+          <th class="ap-out {{ 'ap-r' if loop.first }}" data-col="{{ c.key }}" data-kind="outcome" data-rule="{{ rule_json(c) | tojson | forceescape }}" data-label="{{ c.label }}" data-scope="{{ scope(plan, c) | map(attribute='key') | join('|') }}" data-weights="{% for k, w in c.weights %}{{ k }}:{{ w }}{{ '|' if not loop.last }}{% endfor %}" data-number="Outcome {{ c.number }}" data-first="{{ c.values[0] }}" data-on="{{ going_on(c) | join('|') }}" data-values="{{ c.values | join('|') }}"><span class="ap-kind ap-kind-o">Outcome {{ c.number }}</span><span class="ap-count" data-ap-count="{{ c.key }}">{{ counts(plan, c) }}</span><span class="chip chip-ok ap-decided" data-ap-decided{% if not decided(plan, c) %} hidden{% endif %}>Decided</span>
             {% if c.weights %}<span class="ap-weights">{% for k, w in c.weights if w %}{{ result_label(k) }} {{ (w * 100) | round | int }}%{{ " · " if not loop.last }}{% endfor %}</span>{% endif %}
             {% set rt = rule_text(plan, c) %}<span class="ap-rule-line" tabindex="0" title="{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}">{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}</span>
             {% set rl = release_lock(c) %}
@@ -232,6 +232,9 @@
       onValues(h).forEach(function (v) { if (tally[v]) parts.push(tally[v] + " " + v.toLowerCase()); });
       if (tally[open]) parts.push(tally[open] + (gate ? " to decide" : " pending"));
       h.querySelector("[data-ap-count]").textContent = parts.join(" · ") || "none yet";
+      // Decided (ruling 38): every reached cell holds a value, none Pending.
+      var mark = h.querySelector("[data-ap-decided]");
+      if (mark) mark.hidden = !!tally.Pending || !Object.keys(tally).some(function (v) { return v; });
     });
     var s = {}, hand = 0;
     rows.forEach(function (r) { s[r.dataset.status] = (s[r.dataset.status] || 0) + 1; if (r.hasAttribute("data-entry")) hand += 1; });
@@ -327,12 +330,20 @@
     });
     return out;
   }
+  // The releases Lock saves (rung 5): each switched since Unlock.
+  function relChanges() {
+    var out = [];
+    state().rels.forEach(function (c, i) {
+      if (c.on !== base.rels[i].on) out.push({ key: c.box.closest("th").dataset.col, on: c.on });
+    });
+    return out;
+  }
   var saving = false;
   lockBtn.addEventListener("click", function () {
     if (saving) return;
     if (!unlocked) { base = state(); setLocked(false); said.textContent = "Unlocked: the table can be changed."; return; }
-    var sent = cellChanges();
-    if (!sent.length) { lockUp(); return; }
+    var sent = cellChanges(), rels = relChanges();
+    if (!sent.length && !rels.length) { lockUp(); return; }
     saving = true;
     lockBtn.disabled = true;
     said.textContent = "Saving…";
@@ -340,25 +351,24 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent })
+      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent, releases: rels })
     }).then(function (r) { return r.json().then(function (got) { return [r.ok, got]; }, function () { return [false, {}]; }); })
       .then(function (got) {
         saving = false;
         lockBtn.disabled = false;
         if (!got[0]) { said.textContent = (got[1] && got[1].error) || "Not saved: try again."; return; }
         root.dataset.apRev = got[1].revision;
-        // What Lock saved is the page as loaded now; a release stays on
-        // this page until rung 5.
-        loaded = { cells: state().cells, rels: loaded.rels };
-        lockUp(sent.length);
+        // What Lock saved is the page as loaded now.
+        loaded = state();
+        lockUp(sent.length, rels.length);
       }, function () {
         saving = false;
         lockBtn.disabled = false;
         said.textContent = "Not saved: the server could not be reached. Try again.";
       });
   });
-  function lockUp(saved) {
-    var n = changes(), dropped = !!(proposal && !proposal.hidden);
+  function lockUp(saved, released) {
+    var dropped = !!(proposal && !proposal.hidden);
     if (dropped) close();
     var rulePanel = root.querySelector("[data-ap-rule]");
     if (rulePanel && !rulePanel.hidden) {
@@ -369,9 +379,10 @@
     // Net of the page as loaded, so a change put back is not counted (cold read).
     keptN = changes(loaded);
     setLocked(true);
-    var kept = n - (saved || 0);
-    said.textContent = (saved ? saved + (saved === 1 ? " cell saved" : " cells saved") + "; " : "") +
-      (kept > 0 ? kept + (kept === 1 ? " change kept" : " changes kept") + " on this page; the table is locked." : saved ? "the table is locked." : "Locked.") +
+    var done = [];
+    if (saved) done.push(saved + (saved === 1 ? " cell" : " cells"));
+    if (released) done.push(released + (released === 1 ? " release" : " releases"));
+    said.textContent = (done.length ? done.join(" and ") + " saved; the table is locked." : "Locked.") +
       (dropped ? " The open proposal was not applied." : "");
     lockBtn.focus();
   }
@@ -445,7 +456,7 @@
       }
       var warn = open ? open + (open === 1 ? " dossier is" : " dossiers are") + " still undecided or Pending here. " : "";
       var ok = window.confirm(rel.checked
-        ? warn + "Release " + name + "? What a release does (to applicants, to evaluators, by email) is set on Process. Nothing is sent from this mock-up."
+        ? warn + "Release " + name + "? What a release does (to applicants, to evaluators, by email) is set on Process. Lock saves it; no email is sent yet."
         : "Withdraw the release of " + name + "?");
       if (!ok) { rel.checked = !rel.checked; return; }
       var note = rel.closest("th").querySelector("[data-ap-relnote]");

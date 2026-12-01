@@ -1229,6 +1229,29 @@ def _changes_sent(v: Any) -> tuple[cells.Change, ...] | None:
     return tuple(out)
 
 
+def _releases_sent(v: Any) -> tuple[cells.Release, ...] | None:
+    """The page's changed releases, ``[{key, on}]``, else None."""
+    if v is None:
+        return ()
+    if not isinstance(v, list) or len(cast(list[Any], v)) > 1000:
+        return None
+    out: list[cells.Release] = []
+    for item in cast(list[Any], v):
+        if not isinstance(item, dict):
+            return None
+        key, on = cast(dict[str, Any], item).get("key"), cast(dict[str, Any], item).get("on")
+        if not isinstance(key, str) or len(key) > 500 or not isinstance(on, bool):
+            return None
+        out.append(cells.Release(key, on))
+    return tuple(out)
+
+
+def _release_owed(exercise: sample_data.Exercise, outcome: stages.Outcome) -> str:
+    """Why an outcome cannot be released now: its emails owed (AD-21)."""
+    lock = locks.release_lock(exercise, outcome)
+    return lock.reason or lock.owed
+
+
 def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
     exercise = exercise_or_404(exercise_id)
     identity = current_identity(request)
@@ -1236,7 +1259,13 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
         raise HTTPException(status_code=404)
     got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
     changes, revision = _changes_sent(got.get("cells")), got.get("revision")
-    if changes is None or not isinstance(revision, int) or isinstance(revision, bool):
+    releases = _releases_sent(got.get("releases"))
+    if (
+        changes is None
+        or releases is None
+        or not isinstance(revision, int)
+        or isinstance(revision, bool)
+    ):
         return JSONResponse({"error": "The table sent is malformed."}, status_code=400)
     session = db.new_session()
     try:
@@ -1249,6 +1278,13 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
             actor,
             lambda g: locks.cells_lock(exercise, g).fixed,
             clock.midday(sample_data.timezone(exercise)),
+            releases,
+            lambda o: tuple(
+                cells.RELEASE_AUDIENCE[m.audience]
+                for m in workflow.outcome_emails(exercise.public_id, o.key)
+                if m.audience in cells.RELEASE_AUDIENCE
+            ),
+            functools.partial(_release_owed, exercise),
         )
         session.commit()
     except cells.Refused as why:
@@ -2321,6 +2357,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         blank_section=sample_data.FormCard("section"),
         plan=stages.plan_of(exercise.public_id),
         counts=stages.counts,
+        decided=stages.decided,
         going_on=stages.going_on,
         last_submitted=stages.last_submitted,
         scope=stages.scope,

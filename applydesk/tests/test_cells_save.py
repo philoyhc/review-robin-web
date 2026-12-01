@@ -10,7 +10,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from applydesk import cells, db, locks, stages
-from applydesk.models import AuditEvent, GateEntry, OutcomeDecision
+from applydesk.models import (
+    AuditEvent,
+    Exercise,
+    GateEntry,
+    Outcome,
+    OutcomeDecision,
+    OutcomeRelease,
+)
 from applydesk.tests._host import host_with
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
@@ -59,7 +66,7 @@ def test_a_lock_saves_its_cells_and_moves_the_revision() -> None:
         event = session.scalars(
             select(AuditEvent).where(AuditEvent.event_type == "cell.saved")
         ).one()
-        assert event.detail["counts"] == {"gates": 0, "outcomes": 1}
+        assert event.detail["counts"] == {"gates": 0, "outcomes": 1, "released": 0, "withdrawn": 0}
     finally:
         session.close()
     # Pending clears it again, by a rule this time.
@@ -159,3 +166,82 @@ def test_the_page_carries_its_revision_and_no_placeholder() -> None:
     assert f'data-ap-rev="{cells.revision(MODEL)}"' in page.text
     assert "data-ap-cells-url=" in page.text
     assert "are not saved, and a reload restores the sample" not in page.text
+
+
+def _releases(key: str) -> list[tuple[str, bool]]:
+    session = db.new_session()
+    try:
+        return sorted(
+            (r.audience, r.withdrawn_at is None)
+            for r in session.scalars(
+                select(OutcomeRelease)
+                .join(Outcome, Outcome.id == OutcomeRelease.outcome_id)
+                .join(Exercise, Exercise.id == Outcome.exercise_id)
+                .where(Exercise.public_id == MODEL, Outcome.key == key)
+            )
+        )
+    finally:
+        session.close()
+
+
+def _released(key: str) -> str:
+    column = next(c for c in stages.plan_of(MODEL).columns if c.key == key)
+    assert isinstance(column, stages.Outcome)
+    return column.released
+
+
+def test_a_release_is_withdrawn_and_released_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rung 5: *Released* off marks the release withdrawn, deleting nothing;
+    on again, it is live, to the audiences Process emails."""
+    monkeypatch.setattr(locks, "release_lock", lambda e, o: locks.OPEN)
+    client = _client()
+    assert _released("o1") == "6 Nov · to applicants"
+    off = client.post(
+        URL,
+        json={
+            "revision": cells.revision(MODEL),
+            "cells": [],
+            "releases": [{"key": "o1", "on": False}],
+        },
+    )
+    assert off.status_code == 200, off.text
+    assert _releases("o1") == [("applicants", False)] and _released("o1") == ""
+    on = client.post(
+        URL,
+        json={
+            "revision": cells.revision(MODEL),
+            "cells": [],
+            "releases": [{"key": "o1", "on": True}],
+        },
+    )
+    assert on.status_code == 200, on.text
+    assert ("applicants", True) in _releases("o1")
+    assert _released("o1").startswith("17 Nov · to ")  # dated by the one clock
+
+
+def test_a_release_owing_its_emails_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        locks, "release_lock", lambda e, o: locks.Lock(True, "Write its emails on Emails first: X")
+    )
+    reply = _client().post(
+        URL,
+        json={
+            "revision": cells.revision(MODEL),
+            "cells": [],
+            "releases": [{"key": "o2", "on": True}],
+        },
+    )
+    assert reply.status_code == 409
+    assert "cannot be released yet" in reply.json()["error"]
+    assert _releases("o2") == []
+
+
+def test_an_outcome_is_decided_once_every_reached_cell_holds_a_value() -> None:
+    """Ruling 38: derived, never stored. The model's Shortlisting is
+    decided for every submitted dossier; Selection waits on its interviews."""
+    plan = stages.plan_of(MODEL)
+    o1, o2 = (next(c for c in plan.columns if c.key == k) for k in ("o1", "o2"))
+    assert isinstance(o1, stages.Outcome) and isinstance(o2, stages.Outcome)
+    assert stages.decided(plan, o1) and not stages.decided(plan, o2)
+    page = _client().get(f"/applydesk/operator/exercises/{MODEL}/dossiers")
+    assert page.text.count("data-ap-decided>Decided") == 1

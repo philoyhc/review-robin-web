@@ -1137,3 +1137,26 @@ def test_a_lock_from_a_stale_page_is_refused_and_stays_unlocked(page: Page) -> N
     assert page.locator("[data-ap-lock]").inner_text() == "Lock"
     page.reload()
     assert _row(page, "kenji.russo").locator('[data-cell="o2"] select').input_value() == "Pending"
+
+
+def test_lock_saves_a_release_and_decided_follows(page: Page) -> None:
+    """Segment AD2H rung 5: *Released* is saved at *Lock*; *Decided*
+    (ruling 38) shows while every reached cell holds a value."""
+    page.goto(PAGE)
+    decided = page.locator('th[data-col="o1"] [data-ap-decided]')
+    assert decided.is_visible()
+    assert page.locator('th[data-col="o2"] [data-ap-decided]').is_hidden()
+    _unlock(page)
+    # One Shortlisting put back to Pending: no longer decided.
+    pick = _row(page, "kenji.russo").locator('[data-cell="o1"] select')
+    pick.select_option("Pending")
+    assert decided.is_hidden()
+    pick.select_option("Interview")
+    assert decided.is_visible()
+    page.once("dialog", lambda d: d.accept())
+    page.locator('[data-ap-release="Shortlisting"]').click()  # withdrawn
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="1 release saved").wait_for()
+    page.reload()
+    assert not page.locator('[data-ap-release="Shortlisting"]').is_checked()
+    assert page.locator('th[data-col="o1"] [data-ap-relnote]').inner_text() == "Not yet"
