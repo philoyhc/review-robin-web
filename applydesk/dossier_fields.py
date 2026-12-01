@@ -22,13 +22,20 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, submissions
+from applydesk import audit, db, submissions
 from applydesk.models import Candidate, DossierField, Exercise, Person
 from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
 
-#: The types a dossier field takes: the Form's that a CSV cell can carry.
+#: The types a dossier field takes: the Form's that a CSV cell can carry,
+#: with the Form's own names for them.
 TYPES = ("string", "integer", "decimal", "list")
+TYPE_NAMES = (
+    ("string", "String"),
+    ("integer", "Integer"),
+    ("decimal", "Decimal"),
+    ("list", "List"),
+)
 #: The CSV's own columns, which no field may take as its label.
 RESERVED = ("email", "name", "title")
 #: The most fields an exercise's dossiers carry, and a label's length.
@@ -93,6 +100,17 @@ def _rows(session: Session, exercise: Exercise) -> list[DossierField]:
 def listing(session: Session, exercise: Exercise) -> tuple[Field, ...]:
     """The exercise's live fields, in order."""
     return tuple(_field(r) for r in _rows(session, exercise) if r.retired_at is None)
+
+
+def of(public_id: str) -> tuple[Field, ...]:
+    """The exercise's live fields, read in a session of their own for a
+    page; none for an exercise not on record."""
+    session = db.new_session()
+    try:
+        exercise = session.scalar(select(Exercise).where(Exercise.public_id == public_id))
+        return listing(session, exercise) if exercise is not None else ()
+    finally:
+        session.close()
 
 
 def as_card(field: Field) -> FormCard:
