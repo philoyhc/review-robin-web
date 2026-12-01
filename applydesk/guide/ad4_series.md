@@ -15,7 +15,7 @@ AD4 is a series of segments, as AD2 is (author, 2026-11-28), taken before AD2H. 
 
 - **Order: the Form's submit first, then Create dossiers.** AD4B to AD4D come first. AD4G and AD4F follow.
 - **Create dossiers may carry dossier fields beyond the Form.** It comes first, so the fields it fills are the dossier's own, and its CSV fills them as a Form's answers would be filled. Each field takes one of the Form's field types.
-- **A pre-filled answer stays editable** by the applicant when a later Form shows it.
+- **A pre-filled answer stays editable** by the applicant when a later Form shows it. *Amended (author, 2026-12-01): a question either pre-fills an editable box, whose submitted answer overwrites the dossier field, or shows the field only, not editable (AD4G).*
 - **A person with several dossiers picks** which one a submission writes to.
 
 ## What every AD4 segment holds to
