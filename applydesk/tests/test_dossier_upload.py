@@ -276,3 +276,14 @@ def test_the_preview_writes_nothing(session: Session, exercise: Exercise) -> Non
     seen = dossier_upload.preview(session, exercise.public_id, FILE)
     assert seen.adds == 3
     assert candidates.listing(session, exercise.public_id) == ()
+
+
+def test_a_quote_left_open_refuses_the_file(session: Session, exercise: Exercise) -> None:
+    """Codex on #4337: an unterminated quote is a bad row, so Replace never
+    removes an entry the file holds past it."""
+    dossier_upload.apply(session, exercise.public_id, FILE, "upsert", None)
+    text = 'Email,Title,Year,Notes\nann@example.edu,Lens,2,"unfinished\nbo@example.edu,Pump,1,x\n'
+    seen = dossier_upload.preview(session, exercise.public_id, text)
+    assert seen.bad and "could not be read" in seen.bad[0]
+    with pytest.raises(dossier_upload.BadRows):
+        dossier_upload.apply(session, exercise.public_id, text, "replace", None)
