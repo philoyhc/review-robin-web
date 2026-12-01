@@ -26,14 +26,18 @@ rows of their own.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from applydesk import audit, db, dossiers, form_store, sample_data, stages
+
+if TYPE_CHECKING:
+    from applydesk.dossier_fields import Field as DossierField
 from applydesk.models import (
     Exercise,
     GateField,
@@ -165,6 +169,12 @@ def check_references(
                 if kind in GATE_READS and isinstance(column, stages.Gate):
                     raise Refused(
                         f"{name}'s rule reads a gate: a gate's rule may not.", key="rule_scope"
+                    )
+                if kind == "form" and key not in questions and key.startswith("d"):
+                    raise Refused(
+                        f"{name}'s rule reads a dossier field no longer kept as a"
+                        " choose-one List field.",
+                        key="rule_target",
                     )
                 if kind == "form" and key not in questions:
                     raise Refused(
@@ -623,6 +633,17 @@ def _retire_missing[R: (StageRow, GateRow, Outcome, GateField, GateResult, Outco
     return gone
 
 
+def recheck_rules(session: Session, public_id: str, built: tuple[stages.Stage, ...]) -> None:
+    """``built``'s rules checked again against the dossier fields as they
+    now stand in ``session``: for a save whose fields were saved after the
+    stages (segment AD4G; Codex on #4338). Refused as `save` refuses."""
+    from applydesk import dossier_fields  # it reads the form through `submissions`
+
+    exercise = _exercise(session, public_id)
+    questions = sample_data.rule_lists(public_id, dossier_fields.listing(session, exercise))
+    check_references(stages.form_keyed(built, public_id), questions)
+
+
 def precheck(session: Session, public_id: str, opened: int) -> Exercise:
     """The exercise, locked, unless archived or saved since ``opened``:
     `save`'s first refusals, which a caller writing before it (the dossier
@@ -644,15 +665,24 @@ def save(
     built: tuple[stages.Stage, ...],
     opened: int,
     actor: Person | None,
+    *,
+    fields: Sequence[DossierField] | None = None,
 ) -> int:
     """Keep ``built`` as the exercise's timeline, replacing the draft, if
     no save came between (``opened``, the revision the page loaded); the
     new revision. Flushed, not committed: the caller's transaction holds
-    the change and its audit."""
+    the change and its audit. ``fields`` are the dossier fields the same
+    save will keep after the stages, its rules read against those (Codex
+    on #4338); else against the fields as they stand."""
     exercise = precheck(session, public_id, opened)
     # A form condition is stored by its question's key (segment AD2D): a
     # page opened before keys names a label, kept as the key it maps to.
-    questions = sample_data.list_questions(public_id)
+    from applydesk import dossier_fields  # it reads the form through `submissions`
+
+    proposed = None if fields is None else [f for f in fields if f.key]
+    questions = sample_data.rule_lists(
+        public_id, dossier_fields.listing(session, exercise) if proposed is None else proposed
+    )
     built = stages.form_keyed(built, public_id)
     _check(built, questions)
     at = _now()

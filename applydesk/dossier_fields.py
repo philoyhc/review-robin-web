@@ -14,16 +14,17 @@ by the Form's own rules (`submissions.problem`).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from typing import Any, cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from applydesk import audit, db, submissions
-from applydesk.models import Candidate, DossierField, Exercise, Person
+from applydesk.models import Candidate, Dossier, DossierField, Exercise, Person
 from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
 
@@ -111,6 +112,58 @@ def of(public_id: str) -> tuple[Field, ...]:
         return listing(session, exercise) if exercise is not None else ()
     finally:
         session.close()
+
+
+def text(value: object) -> str:
+    """A field's value as a cell shows it: a List's several options joined
+    by "; " (as Extract joins a choose-any answer), none ""."""
+    if isinstance(value, list):
+        return "; ".join(str(v) for v in value)  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]  -- JSON
+    return value if isinstance(value, str) else ""
+
+
+def by_dossier(public_id: str) -> dict[str, dict[str, submissions.Value]]:
+    """Each live Create dossiers dossier's field values, by Dossier ID,
+    read in a session of their own (segment AD4G)."""
+    session = db.new_session()
+    try:
+        rows = session.execute(
+            select(Dossier.public_id, Candidate.fields)
+            .join(Candidate, Candidate.id == Dossier.candidate_id)
+            .join(Exercise, Exercise.id == Dossier.exercise_id)
+            .where(
+                Exercise.public_id == public_id,
+                Dossier.retired_at.is_(None),
+                Candidate.removed_at.is_(None),
+            )
+        ).all()
+    finally:
+        session.close()
+    return {d: dict(f or {}) for d, f in rows}
+
+
+def rule_view(values: dict[str, Any], live: Collection[str] | None = None) -> dict[str, str]:
+    """What a rule reads off one dossier's fields: the single values, its
+    choose-one List fields' among them (ruling 30's condition, AD4G)."""
+    out: dict[str, str] = {}
+    for k, v in values.items():
+        if live is not None and k not in live:
+            continue  # a retired field's value, kept and unread (Codex on #4338)
+        if isinstance(v, str):
+            out[k] = v
+        elif isinstance(v, list) and len(cast(list[Any], v)) == 1:
+            # A choose-any field's one pick, kept as a list, read as its value
+            # once the field is made choose-one (Codex on #4338).
+            out[k] = str(cast(list[Any], v)[0])
+    return out
+
+
+def rule_values(public_id: str) -> dict[str, dict[str, str]]:
+    """`rule_view` of each Create dossiers dossier, by Dossier ID, its live
+    fields' alone: a retired field's values stay stored, unread (Codex on
+    #4338)."""
+    live = {f.key for f in of(public_id)}
+    return {d: rule_view(values, live) for d, values in by_dossier(public_id).items()}
 
 
 def as_card(field: Field) -> FormCard:
@@ -210,16 +263,18 @@ def _shape(f: Field, n: int) -> None:
             raise Refused(f"{what}'s minimum is above its maximum.", "bounds")
 
 
-def _held(session: Session, exercise: Exercise, key: str) -> bool:
-    """Whether any live entry holds a value for the field ``key``."""
+def _held(session: Session, exercise: Exercise, key: str) -> list[submissions.Value]:
+    """The values live entries hold for the field ``key``, blanks left out."""
+    out: list[submissions.Value] = []
     for values in session.scalars(
         select(Candidate.fields).where(
             Candidate.exercise_id == exercise.id, Candidate.removed_at.is_(None)
         )
     ):
-        if values and values.get(key) not in (None, "", []):
-            return True
-    return False
+        value = (values or {}).get(key)
+        if value not in (None, "", []):
+            out.append(cast(submissions.Value, value))
+    return out
 
 
 def fixed_in(session: Session, public_id: str) -> bool:
@@ -293,10 +348,24 @@ def save(
             "Revert it to draft to change them.",
             "fixed",
         )
+    # A field whose entries hold values keeps its type, and takes no change
+    # those values would break (author, 2026-12-01: narrowed options, a
+    # tighter bound or length); widening it stays open. A blank is not held:
+    # an entry added through the search has every field blank by design.
     for row, _, f in wanted:
-        if row is not None and row.type != f.type and _held(session, exercise, row.key):
+        if row is None or _field(row) == f:
+            continue
+        held = _held(session, exercise, row.key)
+        if held and row.type != f.type:
             raise Refused(
                 f"“{row.label}” holds values from an upload: its type cannot change.", "in_use"
+            )
+        broken = next((v for v in held if check(replace(f, required=False), v)), None)
+        if broken is not None:
+            raise Refused(
+                f"“{row.label}” holds values from an upload this change would no longer take, "
+                f"such as “{text(broken)}”: {check(replace(f, required=False), broken)}",
+                "in_use",
             )
     added = changed = retired = 0
     now = datetime.now(UTC)

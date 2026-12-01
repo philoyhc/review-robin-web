@@ -96,3 +96,51 @@ def test_reverting_create_dossiers_opens_its_fields(page: Page) -> None:
     with page.expect_navigation():
         page.locator("[data-fb-save]").click()
     assert [f.label for f in dossier_fields.of(public_id)] == ["School", "Year"]
+
+
+def test_the_rule_editor_offers_a_field_made_choose_one(page: Page) -> None:
+    """Codex on #4338: a field made choose-one on the page is offered to a
+    rule's form-answer condition at once, without a save and reload."""
+    from applydesk.tests.test_new_exercise import _client, _create, _post_process, _stage
+    from applydesk.tests.test_process_browser import _item
+
+    client = _client()
+    made = _create(client)
+    area = {
+        "key": "",
+        "label": "Area",
+        "type": "list",
+        "options": "Ions, Optics",
+        "exclusive": False,
+    }
+    outcome = {
+        "key": "o1",
+        "label": "Ionic",
+        "due": "",
+        "values": ["Yes", "No"],
+        "weights": {},
+        "rule": None,
+        "applicants_email": False,
+        "evaluators_email": False,
+    }
+    sent = {
+        "stages": [_stage("People", candidates=True), _stage("Award", outcome=outcome)],
+        "dossier_fields": [area],
+    }
+    assert _post_process(client, made, sent).status_code == 200
+    page.goto(f"{ORIGIN}/applydesk/operator/exercises/{made}/process")
+    card = page.locator("#pc-cards > .pc").first
+    if card.get_attribute("data-open") is None:
+        card.locator("[data-fc-toggle]").click()
+    sub = card.locator('[data-gsec="dfields"]')
+    sub.locator("> summary").click()
+    sub.locator('[data-df="d1"] [data-df-q="exclusive"]').check()
+    o1 = _item(page, "o1")
+    o1.locator('[data-pc-act="rule"]').click()
+    if not o1.locator(".pc-cond").count():
+        o1.locator('[data-rule-part="add"]').first.click()
+    o1.locator(".pc-cond select").first.select_option("form")
+    question = o1.locator('.pc-cond select[aria-label^="Question"]')
+    assert "d1" in question.evaluate("e => [...e.options].map(o => o.value)")
+    answer = o1.locator('.pc-cond select[aria-label^="Answer"]')
+    assert answer.evaluate("e => [...e.options].map(o => o.value)") == ["Ions", "Optics"]

@@ -889,7 +889,7 @@ def form_keyed(built: tuple[Stage, ...], exercise_id: str) -> tuple[Stage, ...]:
     sample = {c.label: c.key for c in sample_data.sample_form(exercise_id) if c.kind == "field"}
 
     def ref(name: str, of_type: str) -> str:
-        if re.fullmatch(r"q[0-9]+", name):
+        if re.fullmatch(r"[qd][0-9]+", name):  # a question's key, or a dossier field's
             return name
         return sample_data.field_key(exercise_id, name, of_type) or sample.get(name) or name
 
@@ -1214,7 +1214,9 @@ def rule_problems(
                 found.append(f"takes the best \u201c{value}\u201d, not a whole number")
             if kind == "form":
                 question = forms.get(key)
-                if question is None and re.fullmatch(r"q[0-9]+", key):
+                if question is None and re.fullmatch(r"d[0-9]+", key):
+                    found.append("reads a dossier field no longer kept as a choose-one List field")
+                elif question is None and re.fullmatch(r"q[0-9]+", key):
                     found.append(
                         "reads a question the form no longer asks as a choose-one List question"
                     )
@@ -1320,7 +1322,7 @@ def rule_text(plan: Plan, column: Gate | Outcome) -> str:
         if found is None:
             # The List questions' labels, as Process's editor names them:
             # a question gone or made another type reads "(removed)".
-            questions = sample_data.list_questions(plan.exercise_id) if plan.exercise_id else {}
+            questions = sample_data.rule_lists(plan.exercise_id) if plan.exercise_id else {}
             found = {k: q.label for k, q in questions.items()}
         return found
 

@@ -73,7 +73,7 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
   - The fields follow their stage on the page (`locksOf`), so a revert to draft opens them. They are fixed only while Create dossiers is published both before and after a save: saved before the stages while unpublished, after them otherwise.
   - Stale and archived saves are refused first (`process_store.precheck`). More than 40 fields says so.
   - A String takes a maximum length alone.
-  - Left for a ruling at close: narrowing a field's options or bounds, or making it *Required*, while entries hold values is not refused. Only a type change is.
+  - A change that held values would break is refused (author, 2026-12-01; built in 5b, below).
 - Rung 5 cut in two at build (2026-12-01): **5a** the CSV, **5b** the readers, each a reviewable size.
 - Rung 5a (2026-12-01): `applydesk/dossier_upload.py` reads a Create dossiers file whole (`preview`), then saves it as *Upsert* or *Replace* (`apply`); a bad row refuses it (`BadRows`). The upload asks first, with each mode's counts (`data-cand-confirm`). `candidates.import_csv` retired; `read_csv` stays the invitees' own. Decided at build: a row without a title is *Dossier n*, `n` its place among that person's rows in the file, so the same file matches again; a column absent leaves a matched entry's value; a blank cell clears it; a List cell separates its options with commas; a field's column twice refuses the file.
   - Diverged from Decision: a *Required* field's column absent refuses the file once, not row by row.
@@ -82,6 +82,13 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
   - Codex's second pass: an unmatched row adds its entry to the person the reader named, so the next upload matches it. The preview runs the upload itself as *Replace* in a savepoint and rolls it back, so its counts are the upload's own.
   - The file is read strictly: a quote left open is a bad row, not the rows after it read into one cell (Codex on #4337).
   - The preview's bad rows are the upload's own too, read with the directory's people (Codex on #4337).
+- Rung 5b (2026-12-01): Dossiers draws a column per field after *Status*, sortable, each saying *Shown to evaluators* or *Not shown*; Extract's applications file adds a column per field, and a row per Create dossiers dossier always (author, 2026-12-01); a rule's ruling-30 condition offers the choose-one List fields (`sample_data.rule_lists`), names them, flags one gone, and reads each dossier's values (`dossier_fields.rule_values`). Its dossier page: see the author's ruling below.
+  - Author, 2026-12-01: a Create dossiers dossier has its own dossier page, linked from its Dossier ID on Dossiers. It shows its entry, its gates and outcomes, and its fields under *Shown to evaluators* and *Not shown*.
+  - Author, 2026-12-01: a field whose entries hold values refuses any change those values would break (narrowed options, a tighter bound or length), naming one, as well as a type change. Widening stays open, and so does *Required*: a blank is not a held value, since an entry added through the search starts blank.
+  - A rule reads a one-pick list, kept from when the field was choose-any, as its value (Codex on #4338).
+  - The Outline's live rule check, and the rule editor's choices, read the dossier fields as the page holds them (Codex on #4338).
+  - Extract's page lists the file's own columns, the fields included (`extract.application_header`; Codex on #4338).
+  - From the cold read: Process's *Save* checks a rule against the fields as the save leaves them, read in its own session (`rule_lists(fields=)`), and names a dossier field a rule reads that is gone. A save that reverts Create dossiers saves its fields after the stages, its rules read against the fields it keeps, then checked again once they are saved (`process_store.save(fields=)`, `recheck_rules`); a retired field's stored values are never read (Codex on #4338).
 
 ## PR ladder
 
@@ -115,12 +122,13 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
 ## Out of scope
 
 - Drawing the form from the link, writing back at submit, and the applicant picking which dossier: AD4F.
+- The evaluators' own dossier view showing the fields marked *Shown to evaluators*: AD4F (author, 2026-12-01).
 - Editing a field by hand (author, 2026-12-01: CSV only).
 - Photo and Select people fields on a dossier (judgment call above).
 
 ## Doc impact
 
 - `applydesk/spec/applications.md` — "The Process page": the *Dossier fields* sub-card; the Create dossiers CSV's field columns; "The Dossiers page" and the dossier page showing the fields; the CSV's *Upsert* and *Replace*; the Form builder's *From the dossier*.
-- `applydesk/spec/architecture.md` — `dossier_field`, `candidate.fields`, `form_card.prefill` and `prefill_mode`; the new audit events.
+- `applydesk/spec/architecture.md` — `dossier_field`, `candidate.fields`, `form_card.prefill` and `prefill_mode`; the new audit events; the module map's `dossier_fields` and `dossier_upload` rows, and `candidates.import_csv` retired; `sample_data.rule_lists`.
 - `applydesk/guide/ad4_series.md` — the AD4G row's plan pointer, then its archive pointer (at close).
 - `applydesk/README.md` — a row for this plan while open.

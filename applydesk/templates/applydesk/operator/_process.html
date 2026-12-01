@@ -2121,7 +2121,21 @@
       g.hidden = !(want === type || (want === "number" && (type === "integer" || type === "decimal")));
     });
   }
+  // The rule editor's dossier fields follow the rows as edited (Codex on
+  // #4338): each keyed choose-one List field, its options as typed. A new
+  // field has no key until Save, so no rule can name it yet.
+  function dfieldRuleLists() {
+    Object.keys(FORM_LISTS).forEach(function (k) { if (/^d[0-9]+$/.test(k)) delete FORM_LISTS[k]; });
+    root.querySelectorAll("#pc-cards [data-df]").forEach(function (row) {
+      if (!row.dataset.df || dq(row, "type").value !== "list" || !dq(row, "exclusive").checked) return;
+      FORM_LISTS[row.dataset.df] = {
+        label: dq(row, "label").value.trim() || "Untitled field",
+        options: dq(row, "options").value.split(",").map(function (o) { return o.trim(); }).filter(Boolean)
+      };
+    });
+  }
   function dfieldsDrawn(root_) {
+    dfieldRuleLists();
     var list = root_.querySelector("[data-df-list]");
     if (!list) return;
     var labels = Array.prototype.map.call(list.querySelectorAll('[data-df-q="label"]'), function (i) { return i.value.trim(); }).filter(Boolean);

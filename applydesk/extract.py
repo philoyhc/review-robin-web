@@ -23,7 +23,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
-from applydesk import clock, locks, sample_data, stages, workflow
+from applydesk import clock, dossier_fields, locks, sample_data, stages, workflow
 from applydesk.applications import stored_answers
 from applydesk.sample_data import Exercise
 
@@ -159,7 +159,7 @@ def of(e: Exercise) -> Extract:
         # on #4246): a candidates-only exercise has data to extract.
         sum(r.dossier.enterable for r in plan.rows),
         locks.is_draft(e),
-        APPLICATION_KEYS + tuple(c.label for c in _questions(e.public_id)),
+        application_header(e.public_id),
         gates,
         _outcome_columns(plan, names_by_default(e, "outcomes.csv")),
     )
@@ -218,21 +218,45 @@ def _shown(plan: stages.Plan, rows: str, drafts: bool = False) -> list[stages.Ro
     ]
 
 
+def application_header(exercise_id: str) -> tuple[str, ...]:
+    """The applications file's columns: who and when, each form question,
+    then each of Create dossiers' fields (segment AD4G). The page's preview
+    and the file read it alike (Codex on #4338)."""
+    return (
+        APPLICATION_KEYS
+        + tuple(c.label for c in _questions(exercise_id))
+        + tuple(f.label for f in dossier_fields.of(exercise_id))
+    )
+
+
 def applications(e: Exercise, rows: str = "last", drafts: bool = False) -> Table:
     """A row per application: who and when, then each form question's
-    answer, in the form's order."""
+    answer, in the form's order; then each of Create dossiers' fields
+    (segment AD4G), a column each. A Create dossiers dossier is a row too
+    (author, 2026-12-01: always), its state *By hand*, no application ID
+    and no answers."""
     plan = stages.plan_of(e.public_id)
     questions = _questions(e.public_id)
+    fields = dossier_fields.of(e.public_id)
+    values = dossier_fields.by_dossier(e.public_id)
     out: list[list[str]] = []
     for r in _shown(plan, rows, drafts):
         a = r.application
         if a is None:
-            continue  # a candidate's dossier has no application (AD2F)
+            # A candidate's dossier has no application (AD2F): a row of its own.
+            own = values.get(r.dossier.public_id, {})
+            out.append(
+                ["", r.dossier.public_id, r.dossier.name, r.dossier.email, "By hand", ""]
+                + [""] * len(questions)
+                + [dossier_fields.text(own.get(f.key)) for f in fields]
+            )
+            continue
         out.append(
             [a.public_id, a.dossier_id, a.applicant, a.email, a.state, a.submitted]
             + _answers(e, a, questions)
+            + [""] * len(fields)
         )
-    return APPLICATION_KEYS + tuple(c.label for c in questions), out
+    return application_header(e.public_id), out
 
 
 _TEXT = (

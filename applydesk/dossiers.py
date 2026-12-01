@@ -13,8 +13,9 @@ exercise is published and on each later add (rulings 81, 83,
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
@@ -253,6 +254,8 @@ class HandRow:
     name: str
     email: str
     title: str
+    #: Its dossier fields' values by key (segment AD4G).
+    fields: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())
 
 
 def hand_rows(exercise_id: str) -> tuple[HandRow, ...]:
@@ -262,7 +265,12 @@ def hand_rows(exercise_id: str) -> tuple[HandRow, ...]:
     try:
         rows = session.execute(
             select(
-                Candidate.id, Dossier.public_id, Person.display_name, Person.email, Candidate.title
+                Candidate.id,
+                Dossier.public_id,
+                Person.display_name,
+                Person.email,
+                Candidate.title,
+                Candidate.fields,
             )
             .join(Person, Person.id == Candidate.person_id)
             .join(Exercise, Exercise.id == Candidate.exercise_id)
@@ -276,8 +284,8 @@ def hand_rows(exercise_id: str) -> tuple[HandRow, ...]:
     finally:
         session.close()
     return tuple(
-        HandRow(entry, dossier or "", name or email or "", email or "", title or "")
-        for entry, dossier, name, email, title in rows
+        HandRow(entry, dossier or "", name or email or "", email or "", title or "", dict(f or {}))
+        for entry, dossier, name, email, title, f in rows
     )
 
 

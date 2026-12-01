@@ -586,9 +586,20 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
         early = fields is not None and not dossier_fields.fixed_in(session, exercise.public_id)
         if early and fields is not None:
             dossier_fields.save_for(session, exercise.public_id, fields, actor)
-        process_store.save(session, exercise.public_id, built, opened, actor)
+        process_store.save(
+            session,
+            exercise.public_id,
+            built,
+            opened,
+            actor,
+            # Saved after the stages, the fields this save keeps are what
+            # its rules read (Codex on #4338); `recheck_rules` confirms.
+            fields=None if early else fields,
+        )
         if not early and fields is not None:
             dossier_fields.save_for(session, exercise.public_id, fields, actor)
+            # The rules read against the fields this save left (Codex on #4338).
+            process_store.recheck_rules(session, exercise.public_id, built)
         # How many dossiers one person may hold, one setting for the
         # exercise shown on each populating item (segment AD2K).
         most = process_save.per_person(sent)
@@ -644,10 +655,15 @@ def _check_process(exercise_id: str, sent: Any) -> Response:
     made = process_save.made_panels(sent, exercise.public_id)
     try:
         built, _ = process_save.build(sent, exercise.public_id, {k: k for k in made}, checking=True)
+        # The dossier fields the page holds, as its Save would keep them
+        # (Codex on #4338); none sent leaves the stored ones.
+        proposed = process_save.dossier_field_list(sent)
     except process_save.Refused as why:
         return JSONResponse({"error": str(why)}, status_code=400)
     plan = stages.Plan(stages.form_keyed(built, exercise.public_id), (), exercise.public_id)
-    forms = sample_data.list_questions(exercise.public_id)
+    forms = sample_data.rule_lists(
+        exercise.public_id, None if proposed is None else [f for f in proposed if f.key]
+    )
     return JSONResponse(
         {"problems": {c.key: list(stages.rule_problems(plan, c, forms)) for c in plan.columns}}
     )
@@ -1160,7 +1176,12 @@ def _propose(exercise_id: str, sent: Any) -> Response:
         return JSONResponse({"error": "The table sent is malformed."}, status_code=400)
     plan = stages.plan_of(exercise.public_id)
     columns = rules.columns_of(plan, lambda gate: locks.cells_lock(exercise, gate).fixed)
-    rows = rules.rows_of(plan, functools.partial(sample_data.answers, exercise.public_id), table)
+    rows = rules.rows_of(
+        plan,
+        functools.partial(sample_data.answers, exercise.public_id),
+        table,
+        dossier_fields.rule_values(exercise.public_id),
+    )
     proposal = rules.propose(columns, rows, only_pending=only, replace_hand=hand)
     return JSONResponse(
         {
@@ -2039,10 +2060,37 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
     page, the one evaluators open, in a new tab, as Review Robin's *Open
     reviewer surface*. A draft has no dossier (ruling 32): a 404."""
     exercise = exercise_or_404(exercise_id)
+    plan = stages.plan_of(exercise.public_id)
+    # Segment AD4G (author, 2026-12-01): a Create dossiers dossier has a page
+    # too, its entry and its fields where an application's would be.
+    if is_public_id(dossier_id):
+        entry = next(
+            (h for h in dossiers.hand_rows(exercise.public_id) if h.dossier_id == dossier_id),
+            None,
+        )
+        if entry is not None:
+            held = next((r for r in plan.rows if r.dossier.public_id == dossier_id), None)
+            return render(
+                request,
+                "applydesk/operator/dossier.html",
+                area=OPERATOR_LOBBY,
+                crumb_child=f"Dossier {dossier_id}",
+                nav=exercise_nav(exercise.public_id, "dossiers"),
+                status=workflow.status_row(exercise),
+                exercise=exercise,
+                application=None,
+                dossier_id=dossier_id,
+                entry=entry,
+                dfields=dossier_fields.of(exercise.public_id),
+                dfield_text=dossier_fields.text,
+                columns=plan.columns,
+                cells=held.cells if held else {},
+                going_on=stages.going_on,
+                shown=(),
+            )
     app = dossier_or_404(exercise, dossier_id)
     if app.state == "Draft":  # no dossier until it is submitted (ruling 32)
         raise HTTPException(status_code=404)
-    plan = stages.plan_of(exercise.public_id)
     row = next((r for r in plan.rows if r.dossier.key == app.public_id), None)
     return render(
         request,
@@ -2053,6 +2101,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
         status=workflow.status_row(exercise),
         exercise=exercise,
         application=app,
+        dossier_id=dossier_id,
         columns=plan.columns,
         cells=row.cells if row else {},
         going_on=stages.going_on,
@@ -2200,15 +2249,23 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         submitted_rank=stages.submitted_rank,
         answers=functools.partial(sample_data.answers, exercise.public_id),
         # The form's List questions by key, each its label and options
-        # (segment AD2D), for Process's rule editor.
+        # (segment AD2D), and the dossier's List fields (segment AD4G), for
+        # Process's rule editor.
         form_lists={
             key: {"label": q.label, "options": list(q.options)}
-            for key, q in sample_data.list_questions(exercise.public_id).items()
+            for key, q in sample_data.rule_lists(exercise.public_id).items()
         },
         # Ruling 77: Create dossiers' list, read where Process draws it.
         cand_list=(_candidates_of(exercise.public_id) if section == "process" else ()),
         # Segment AD4G: the dossier's own fields, on Create dossiers.
-        dfields=(dossier_fields.of(exercise.public_id) if section == "process" else ()),
+        dfields=(
+            dossier_fields.of(exercise.public_id) if section in ("process", "dossiers") else ()
+        ),
+        dfield_text=dossier_fields.text,
+        rule_view=functools.partial(
+            dossier_fields.rule_view,
+            live=frozenset(f.key for f in dossier_fields.of(exercise.public_id)),
+        ),
         dfields_fixed=(_dfields_fixed(exercise.public_id) if section == "process" else False),
         dfield_types=dossier_fields.TYPE_NAMES,
         # The Dossiers page's one table (author, 2026-11-27): Create

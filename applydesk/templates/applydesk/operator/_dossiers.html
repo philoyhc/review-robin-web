@@ -103,7 +103,7 @@
            the identity columns only when first; "From elsewhere" only
            when neither stage is there (ruling 15). #}
         {% set ast = plan.stages[0] if plan.stages and (plan.stages[0].form or plan.stages[0].candidates) else none %}
-        <th class="ap-first" colspan="{{ 3 + (ast.columns | length if ast else 0) }}"><b>{{ ast.label if ast else "Dossiers" }}</b>{% if ast %}<span class="ap-when">{{ ast.dates }}</span>{% elif not plan.form_stage and not plan.stages | selectattr("candidates") | list %}<span class="ap-when">From elsewhere</span>{% endif %}</th>
+        <th class="ap-first" colspan="{{ 3 + (dfields | length) + (ast.columns | length if ast else 0) }}"><b>{{ ast.label if ast else "Dossiers" }}</b>{% if ast %}<span class="ap-when">{{ ast.dates }}</span>{% elif not plan.form_stage and not plan.stages | selectattr("candidates") | list %}<span class="ap-when">From elsewhere</span>{% endif %}</th>
         {% for r in plan.stages if r.columns and r is not sameas ast %}<th class="ap-r" colspan="{{ r.columns | length }}"><b>{{ r.label }}</b><span class="ap-when">{{ r.dates }}</span></th>{% endfor %}
       </tr>
       {# Ruling 52: under the stages, an information row (kind, counts,
@@ -113,6 +113,9 @@
         <th class="ap-first"></th>
         <th></th>
         <th><span class="ap-count" data-ap-count="status"></span></th>
+        {# Segment AD4G: Create dossiers' own fields, each saying whether
+           evaluators see it. #}
+        {% for f in dfields %}<th class="ap-df" data-df-col="{{ f.key }}"><span class="ap-kind">Dossier field</span><span class="ap-rule-line">{{ "Shown to evaluators" if f.shown else "Not shown" }}</span></th>{% endfor %}
         {% for r in plan.stages %}{% for c in r.columns %}
           {% if c.via is defined %}{% set cl = cells_lock(c) %}
           <th class="{{ 'ap-r' if loop.first }}" data-col="{{ c.key }}" data-kind="gate"{% if cl.fixed %} data-ap-fixed="{{ cl.reason }}"{% endif %} data-rule="{{ rule_json(c) | tojson | forceescape }}" data-label="{{ c.label }}" data-number="Gate {{ c.number }}"><span class="ap-kind">Gate {{ c.number }} · Review Robin</span><span class="ap-count" data-ap-count="{{ c.key }}">{{ counts(plan, c) }}</span>{% set rt = rule_text(plan, c) %}<span class="ap-rule-line" tabindex="0" title="{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}">{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}</span>{% if cl.fixed %}<span class="ap-rule-line ap-fixed">Fixed: its Review Robin session has opened</span>{% endif %}</th>
@@ -127,11 +130,14 @@
           {% endif %}
         {% endfor %}{% endfor %}
       </tr>
+      {# A row's dossier fields (segment AD4G): an application's are "—". #}
+      {% macro dfield_cells(h) %}{% for f in dfields %}{% set v = dfield_text(h.fields.get(f.key)) if h else "" %}<td class="ap-df" data-df-cell="{{ f.key }}" data-v="{{ v }}">{{ v or "—" }}</td>{% endfor %}{% endmacro %}
       {% macro sorter(key, label) %}<button type="button" class="ap-sort" data-ap-sort="{{ key }}">{{ label }}<span class="ap-sort-h" aria-hidden="true">↕</span></button>{% endmacro %}
       <tr class="ap-heads">
         <th class="ap-first ap-id" aria-sort="none"><input type="checkbox" data-ap-tick-all aria-label="Tick every row in view">{{ sorter("dossier", "Dossier") }}</th>
         <th aria-sort="none">{{ sorter("applicant", "Applicant") }}</th>
         <th aria-sort="none">{{ sorter("status", "Status") }}</th>
+        {% for f in dfields %}<th class="ap-df" aria-sort="none">{{ sorter("df:" ~ f.key, f.label) }}</th>{% endfor %}
         {% for r in plan.stages %}{% for c in r.columns %}
           <th class="{{ 'ap-out' if c.via is not defined }} {{ 'ap-r' if loop.first }}" aria-sort="none">{{ sorter(c.key, c.label) }}</th>
         {% endfor %}{% endfor %}
@@ -143,14 +149,15 @@
          named by its Application ID. A candidate's dossier (AD2F) has no
          application, so no state, date or answers. #}
       {% set rid = d.key if d.state == "Draft" else d.public_id %}{% set h = hand_minted.get(d.public_id) if not a else none %}
-      <tr{% if h %} data-entry="{{ h.entry_id }}"{% endif %} data-row data-ap-i="{{ loop.index0 }}" data-ap-app="{{ d.key }}" data-ap-name="{{ rid }}" data-status="{{ d.state }}" data-search="{{ (('' if d.state == 'Draft' else d.public_id ~ ' ') ~ (d.key ~ ' ' if a else '') ~ d.name ~ ' ' ~ d.email) | lower }}"{% if d.key in last %} data-last{% endif %}{% if d.key in rank %} data-rank="{{ rank[d.key] }}"{% endif %} data-answers="{{ (answers(a) if a else {}) | tojson | forceescape }}">
+      <tr{% if h %} data-entry="{{ h.entry_id }}"{% endif %} data-row data-ap-i="{{ loop.index0 }}" data-ap-app="{{ d.key }}" data-ap-name="{{ rid }}" data-status="{{ d.state }}" data-search="{{ (('' if d.state == 'Draft' else d.public_id ~ ' ') ~ (d.key ~ ' ' if a else '') ~ d.name ~ ' ' ~ d.email) | lower }}"{% if d.key in last %} data-last{% endif %}{% if d.key in rank %} data-rank="{{ rank[d.key] }}"{% endif %} data-answers="{{ (answers(a) if a else rule_view(h.fields if h else {})) | tojson | forceescape }}">
         {# A row per dossier, named by its Dossier ID, its application's ID
            under it (ruling 25; AD-89): the CSV still keys rows by
            Application ID. #}
         <td class="ap-first ap-id"><input type="checkbox" data-ap-tick aria-label="Tick {{ rid }}">
-          {% if d.state == "Submitted" %}<a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}"><code>{{ d.public_id }}</code></a>{% elif d.state == "Draft" %}<span class="muted">No dossier yet</span>{% else %}<code>{{ d.public_id }}</code>{% endif %}{% if a %}<span class="ap-app">Application <code>{{ d.key }}</code></span>{% else %}<span class="ap-app">Created by hand{% if h and h.title %} · {{ h.title }}{% endif %}</span>{% endif %}</td>
+          {% if d.state == "Submitted" or (h and d.public_id) %}<a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}"><code>{{ d.public_id }}</code></a>{% elif d.state == "Draft" %}<span class="muted">No dossier yet</span>{% else %}<code>{{ d.public_id }}</code>{% endif %}{% if a %}<span class="ap-app">Application <code>{{ d.key }}</code></span>{% else %}<span class="ap-app">Created by hand{% if h and h.title %} · {{ h.title }}{% endif %}</span>{% endif %}</td>
         <td class="ap-who"><strong>{{ d.name }}</strong><span class="ap-mail">{% if verified_email(d.email) %}<span class="pl-addr" data-verified title="Matched to a directory account">{{ d.email }}</span>{% else %}{{ d.email }}{% endif %}</span></td>
         <td class="ap-stat">{% if a %}{% with value = d.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% else %}<span class="chip chip-info">By hand</span>{% endif %}<span class="ap-note">{{ a.submitted if a else "" }}</span>{% if d.state == "Submitted" and d.key not in redraft_closed %}<button class="btn btn-alert btn-short ap-redraft" type="button" data-ap-redraft-one aria-label="Return {{ rid }} to draft">Return to draft</button>{% endif %}</td>
+        {{ dfield_cells(h) }}
         {% for r in plan.stages %}{% for c in r.columns %}{% set cell = row.cells[c.key] %}
           <td class="{{ 'ap-out' if c.via is not defined }} {{ 'ap-r' if loop.first }}" data-cell="{{ c.key }}"{% if cell.by_hand %} data-hand{% endif %}>
           {# A submitted application's outcomes are always settable, "—"
@@ -173,6 +180,7 @@
         <td class="ap-first ap-id"><input type="checkbox" data-ap-tick aria-label="Tick {{ h.name }}{% if h.title %} ({{ h.title }}){% endif %}"><span class="muted">No dossier yet</span><span class="ap-app">Created by hand{% if h.title %} · {{ h.title }}{% endif %}</span></td>
         <td class="ap-who"><strong>{{ h.name }}</strong><span class="ap-mail">{% if verified_email(h.email) %}<span class="pl-addr" data-verified title="Matched to a directory account">{{ h.email }}</span>{% else %}{{ h.email }}{% endif %}</span></td>
         <td class="ap-stat"><span class="chip chip-info">By hand</span><span class="ap-note"></span></td>
+        {{ dfield_cells(h) }}
         {% for r in plan.stages %}{% for c in r.columns %}<td class="{{ 'ap-out' if c.via is not defined }} {{ 'ap-r' if loop.first }}" data-cell="{{ c.key }}"><span class="muted">—</span></td>{% endfor %}{% endfor %}
       </tr>
     {% endfor %}
@@ -433,6 +441,10 @@
     if (col === "dossier") return [r.dataset.status === "Draft" || r.dataset.status === "Entry" ? 1 : 0, r.dataset.apName];
     if (col === "applicant") return [r.querySelector(".ap-who strong").textContent.toLowerCase()];
     if (col === "status") return [STATES[r.dataset.status], when(r.querySelector(".ap-stat .ap-note").textContent)];
+    if (col.indexOf("df:") === 0) {  // a dossier field (AD4G): blanks last, numbers as numbers
+      var f = r.querySelector('[data-df-cell="' + col.slice(3) + '"]'), t = f ? f.dataset.v : "";
+      return t === "" ? [1, 0, ""] : isFinite(t) ? [0, +t, ""] : [0, 0, t.toLowerCase()];
+    }
     var el = cellOf(r, col), h = head[col];
     if (!el) return [9, 0];
     var v = el.dataset.v || "";
