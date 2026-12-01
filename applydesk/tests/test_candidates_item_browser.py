@@ -142,24 +142,29 @@ def test_a_partly_failed_add_keeps_what_failed_across_the_redraw(page: Page) -> 
     assert "Not now." in strip.locator("[data-cand-said]").inner_text()
 
 
-def test_a_csv_with_bad_rows_shows_its_good_rows_and_keeps_the_bad(page: Page) -> None:
-    """Codex on #4267: a CSV with good and bad rows draws the table with the
-    good ones and still lists the bad ones under the box."""
+def test_a_csv_with_a_bad_row_saves_nothing_then_a_good_one_asks_first(page: Page) -> None:
+    """Segment AD4G: a CSV with a bad row is refused whole, its bad rows
+    listed under the box and the table as it was (once Codex on #4267: the
+    good rows drawn); a good one asks Upsert or Replace, then the table is
+    drawn with its rows."""
     _held()
     page.goto(f"{ORIGIN}/applydesk/operator/exercises/{MODEL}/dossiers")
     strip = page.locator('.ap-hand-add [data-cand-live][data-cand-kind="candidates"]')
-    with page.expect_navigation():
+
+    def upload(text: bytes) -> None:
         strip.locator("[data-cand-file]").set_input_files(
-            files=[
-                {
-                    "name": "c.csv",
-                    "mimeType": "text/csv",
-                    "buffer": b"Email\nyan@example.edu\nnope\n",
-                }
-            ]
+            files=[{"name": "c.csv", "mimeType": "text/csv", "buffer": text}]
         )
+
+    upload(b"Email\nyan@example.edu\nnope\n")
+    strip.locator("[data-cand-bad] li").first.wait_for()
+    assert "is not an email address" in strip.locator("[data-cand-bad]").inner_text()
+    assert page.locator("tr[data-entry]", has_text="yan@example.edu").count() == 0
+    upload(b"Email\nyan@example.edu\n")
+    strip.locator("[data-cand-confirm]").wait_for()
+    with page.expect_navigation():
+        strip.locator('[data-cand-mode="upsert"]').click()
     page.locator("tr[data-entry]", has_text="yan@example.edu").wait_for()
     strip = page.locator('.ap-hand-add [data-cand-live][data-cand-kind="candidates"]')
-    assert "is not an email address" in strip.locator("[data-cand-bad]").inner_text()
     # Segment AD2Y: the upload names what the directory said.
     assert strip.locator("[data-cand-said]").inner_text().startswith("1 added. Directory: ")
