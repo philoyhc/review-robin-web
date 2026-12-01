@@ -166,10 +166,8 @@ def _saves(path: str) -> bool:
     if re.fullmatch(r"/applydesk/me/exercises/[a-z0-9]{10}(/applications/[a-z0-9]{10})?", path):
         return True
     tail = path.removeprefix("/applydesk/operator/exercises")
-    return (
-        tail == ""
-        or re.fullmatch(r"/[a-z0-9]{10}(/form|/process|/panels|/emails|/dossiers)?", tail) is not None
-    )
+    saving = r"/[a-z0-9]{10}(/form|/process|/panels|/emails|/dossiers)?"
+    return tail == "" or re.fullmatch(saving, tail) is not None
 
 
 _SAVES = frozenset(p for p in PAGES if _saves(p))
