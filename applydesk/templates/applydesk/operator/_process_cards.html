@@ -171,8 +171,8 @@
    (``data-df-*``), apart from a gate's response fields'. #}
 {% macro dfield_row(f) %}
 <div class="pr-row" data-df="{{ f.key }}">
-  <div class="pr-head"><span class="pr-texts"><span class="pr-name">{{ f.label or "Untitled field" }}</span><span class="pr-sum">{{ (dfield_types | selectattr(0, "equalto", f.type) | map(attribute=1) | first) or f.type }}{{ " · Required" if f.required }}{{ " · Shown to evaluators" if f.shown }}</span></span></div>
-  <fieldset class="pr-ed" data-df-ed disabled title="Not saved yet: the fields are wired next">
+  <div class="pr-head"><span class="pr-texts"><span class="pr-name" data-df-name>{{ f.label or "Untitled field" }}</span><span class="pr-sum" data-df-sum>{{ (dfield_types | selectattr(0, "equalto", f.type) | map(attribute=1) | first) or f.type }}{{ " · Required" if f.required }}{{ " · Shown to evaluators" if f.shown }}</span></span></div>
+  <fieldset class="pr-ed" data-df-ed{% if dfields_fixed %} disabled title="Create dossiers is published: its dossiers carry these fields. Revert it to draft to change them."{% endif %}>
     <legend class="visually-hidden">{{ f.label or "Untitled field" }}</legend>
     <div class="pc-row">
       <label class="fc-l pc-wide">Label<input class="fc-in" data-df-q="label" maxlength="200" value="{{ f.label }}" placeholder="e.g. Department"></label>
@@ -206,15 +206,15 @@
   <p class="pc-line">People added by hand, with the dossiers each holds, for the gates that follow. A Form after it writes to these dossiers.</p>
   {{ people_list("candidates", listed, url('/operator/exercises/' ~ exercise.public_id ~ '/candidates'), "dossier", "dossiers", "A CSV has an <em>Email</em> column and, if you like, a <em>Name</em> and a <em>Title</em>; each row is one dossier.", true, count=true, label="Add people", manage=("Dossiers", url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers'), not saved)) }}
   {# Segment AD4G: the dossier's own fields, filled by the CSV alone, a
-     column each by its label (author, 2026-12-01). Scaffold: drawn, not
-     yet saved. #}
+     column each by its label (author, 2026-12-01); saved with Process,
+     fixed once Create dossiers is published. #}
   <details class="gsec" data-gsec="dfields">
     <summary><span class="gsec-t">Dossier fields</span><span class="gsec-s" data-gsec-sum>{{ dfields | map(attribute="label") | join(" · ") if dfields else "No dossier fields" }}</span></summary>
     <div class="gsec-b" data-df-root>
       <p class="pc-line muted pc-hint">What each dossier carries beyond its person and title, field by field. A CSV fills them, a column each by its label; a later Form's question may draw on one.</p>
       <div class="pr-list" data-df-list>{% for f in dfields %}{{ dfield_row(f) }}{% endfor %}</div>
       <p class="pc-line muted" data-df-none{% if dfields %} hidden{% endif %}>No dossier fields yet.</p>
-      <div class="pc-item-foot pr-foot"><button type="button" class="btn btn-secondary" data-df-act="add" disabled title="Not saved yet: the fields are wired next">+Field</button></div>
+      <div class="pc-item-foot pr-foot"><button type="button" class="btn btn-secondary" data-df-act="add"{% if dfields_fixed %} disabled title="Create dossiers is published: its dossiers carry these fields. Revert it to draft to change them."{% endif %}>+Field</button></div>
     </div>
   </details>
   </div>

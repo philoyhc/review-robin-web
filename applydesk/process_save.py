@@ -25,7 +25,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Any, cast
 
-from applydesk import sample_data, stages, workflow
+from applydesk import dossier_fields, sample_data, stages, workflow
 from applydesk.stages import (
     Field,
     Gate,
@@ -412,6 +412,40 @@ def per_person(sent: Any) -> int | None:
     if got is None:
         return None
     return _whole(got, "Dossiers per person")
+
+
+def dossier_field_list(sent: Any) -> list[dossier_fields.Field] | None:
+    """The dossier fields Create dossiers sends (segment AD4G), in order,
+    else None: no Create dossiers on the page, unchanged. Their shape is
+    `dossier_fields.save`'s to check."""
+    got = cast(dict[str, Any], sent).get("dossier_fields") if isinstance(sent, dict) else None
+    if got is None:
+        return None
+    if not isinstance(got, list):
+        raise Refused("The dossier fields are malformed.")
+    if len(cast(list[Any], got)) > dossier_fields.MAX_FIELDS:  # cold read: say what to fix
+        raise Refused(f"At most {dossier_fields.MAX_FIELDS} dossier fields.")
+    out: list[dossier_fields.Field] = []
+    for n, raw in enumerate(cast(list[Any], got), 1):
+        if not isinstance(raw, dict):
+            raise Refused("The dossier fields are malformed.")
+        f = cast(dict[str, Any], raw)
+        what = f"Dossier field {n}"
+        out.append(
+            dossier_fields.Field(
+                _text(f.get("key", ""), what, 16),
+                _text(f.get("label", ""), what, dossier_fields.MAX_LABEL),
+                _text(f.get("type", "string"), what, 16),
+                _text(f.get("min", ""), what, dossier_fields.MAX_BOUND),
+                _text(f.get("max", ""), what, dossier_fields.MAX_BOUND),
+                _text(f.get("step", ""), what, dossier_fields.MAX_BOUND),
+                _text(f.get("options", ""), what, dossier_fields.MAX_OPTIONS),
+                _flag(f.get("exclusive", True), what),
+                _flag(f.get("required", False), what),
+                _flag(f.get("shown", False), what),
+            )
+        )
+    return out
 
 
 def made_panels(sent: Any, exercise_id: str) -> set[str]:

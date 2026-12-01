@@ -26,6 +26,7 @@
     <template id="pc-new-source">{{ pc.source_row(blank_source, 0, False) }}</template>
     <template id="pc-new-result">{{ pc.result_row(blank_result) }}</template>
     <template id="pc-new-field">{{ pc.field_row(blank_field) }}</template>
+    <template id="pc-new-dfield">{{ pc.dfield_row(blank_dfield) }}</template>
     <script type="application/json" id="pc-derivations">{{ {"labels": derivations, "allowed": allowed} | tojson }}</script>
   </div>
   <aside class="fb-side">
@@ -482,7 +483,14 @@
       f.disabled = !!r;
       if (r) f.title = r; else f.removeAttribute("title");
     });
+    // The dossier fields follow their stage (segment AD4G; Codex on
+    // #4336): fixed while it is published, open once reverted to draft.
+    card.querySelectorAll("[data-df-ed], [data-df-act=\"add\"]").forEach(function (f) {
+      f.disabled = !!why;
+      if (why) f.title = DF_FIXED; else f.removeAttribute("title");
+    });
   }
+  var DF_FIXED = "Create dossiers is published: its dossiers carry these fields. Revert it to draft to change them.";
   // The clock's now (clock.midday), against which a published stage's end
   // decides Published, Overdue or Completed.
   var NOW = root.dataset.now;
@@ -2081,6 +2089,75 @@
       applicants_email: checked(item, "applicants-email"), evaluators_email: checked(item, "evaluators-email")
     };
   }
+  // --- A Create dossiers dossier's own fields (segment AD4G) ---
+  // Each row as the save reads it; the type's own boxes alone sent, a
+  // String's Max length as its max.
+  var DF_TYPES = { string: "String", integer: "Integer", decimal: "Decimal", list: "List" };
+  function dq(row, name) { return row.querySelector('[data-df-q="' + name + '"]'); }
+  function dfieldsOf(list) {
+    return Array.prototype.map.call(list.querySelectorAll("[data-df]"), function (row) {
+      var type = dq(row, "type").value, num = type === "integer" || type === "decimal";
+      return {
+        key: row.dataset.df || "",
+        label: dq(row, "label").value,
+        type: type,
+        min: num ? dq(row, "min").value : "",
+        max: num ? dq(row, "max").value : type === "string" ? dq(row, "maxlen").value : "",
+        step: num ? dq(row, "step").value : "",
+        options: type === "list" ? dq(row, "options").value : "",
+        exclusive: dq(row, "exclusive").checked,
+        required: dq(row, "required").checked,
+        shown: dq(row, "shown").checked
+      };
+    });
+  }
+  function dfieldLine(row) {
+    var type = dq(row, "type").value;
+    row.querySelector("[data-df-name]").textContent = dq(row, "label").value.trim() || "Untitled field";
+    row.querySelector("[data-df-sum]").textContent = DF_TYPES[type]
+      + (dq(row, "required").checked ? " · Required" : "") + (dq(row, "shown").checked ? " · Shown to evaluators" : "");
+    row.querySelectorAll("[data-df-g]").forEach(function (g) {
+      var want = g.dataset.dfG;
+      g.hidden = !(want === type || (want === "number" && (type === "integer" || type === "decimal")));
+    });
+  }
+  function dfieldsDrawn(root_) {
+    var list = root_.querySelector("[data-df-list]");
+    if (!list) return;
+    var labels = Array.prototype.map.call(list.querySelectorAll('[data-df-q="label"]'), function (i) { return i.value.trim(); }).filter(Boolean);
+    root_.querySelector("[data-df-none]").hidden = list.children.length > 0;
+    var sum = root_.closest("[data-gsec]").querySelector("[data-gsec-sum]");
+    sum.textContent = labels.length ? labels.join(" · ") : "No dossier fields";
+  }
+  list.addEventListener("click", function (e) {
+    var a = e.target.closest("[data-df-act]");
+    if (!a || a.disabled) return;
+    var dfroot = a.closest("[data-df-root]");
+    if (a.dataset.dfAct === "add") {
+      var row = fresh("pc-new-dfield");
+      // The template was drawn with the page's lock; +Field is live only
+      // while the stage is unlocked, so its new row is too (Codex on #4336).
+      var ed = row.querySelector("[data-df-ed]");
+      ed.disabled = false;
+      ed.removeAttribute("title");
+      dfroot.querySelector("[data-df-list]").appendChild(row);
+      dfieldLine(row);
+      dq(row, "label").focus();
+    } else if (a.dataset.dfAct === "remove") {
+      a.closest("[data-df]").remove();
+      dfroot.querySelector('[data-df-act="add"]').focus();
+    }
+    dfieldsDrawn(dfroot);
+  });
+  ["input", "change"].forEach(function (ev) {
+    list.addEventListener(ev, function (e) {
+      var row = e.target.closest("[data-df]");
+      if (!row) return;
+      dfieldLine(row);
+      dfieldsDrawn(row.closest("[data-df-root]"));
+    });
+  });
+
   window.applydeskProcessSnapshot = function () {
     return {
       // Panels made here with +New panel…, kept with the gates naming them.
@@ -2093,6 +2170,12 @@
       who_may_apply: (function () {
         var who = root.querySelector('#pc-cards [data-rel="who-may-apply"]');
         return who && who.value !== "dossiers" ? who.value : null;
+      })(),
+      // The dossier's own fields (segment AD4G), from Create dossiers'
+      // sub-card; null, unchanged, where no stage holds Create dossiers.
+      dossier_fields: (function () {
+        var list = root.querySelector("#pc-cards [data-df-list]");
+        return list ? dfieldsOf(list) : null;
       })(),
       // Dossiers per person (segment AD2K): one setting, every box kept
       // the same (below); null, unchanged, where no item shows it.

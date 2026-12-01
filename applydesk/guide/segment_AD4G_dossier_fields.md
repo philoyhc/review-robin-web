@@ -68,6 +68,12 @@ Taken 2026-12-01 at `60e4ee6`.
 Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
 - Rung 2 (2026-12-01): `dossier_field` and `candidate.fields` (`ad4g1_dossier_fields.py`); `applydesk/dossier_fields.py` (`listing`, `save`, `fixed`, `check`) with keys `d<n>`, the shape checks, the published lock and the type-change refusal; `submissions.problem` shared for a value's check; `dossier_field.saved` audited with counts.
 - Rung 3 (2026-12-01): the *Dossier fields* sub-card on Create dossiers, drawn from the saved fields (`dossier_fields.of`), its rows (`dfield_row`) and *+Field* inert, its own `data-df-*` hooks apart from a gate's response fields.
+- Rung 4 (2026-12-01): the fields travel with Process's *Save* (`process_save.dossier_field_list`, `dossier_fields.save_for`), saved before the stages so a save that publishes Create dossiers keeps the fields it defines; none sent leaves them. The sub-card's rows, *+Field* and *Remove* are live, each row's line and its type's boxes redrawn as it is edited, and the page marked unsaved; all fixed, with the reason, once Create dossiers is published.
+- Rung 4, Codex and the cold read (2026-12-01):
+  - The fields follow their stage on the page (`locksOf`), so a revert to draft opens them. They are fixed only while Create dossiers is published both before and after a save: saved before the stages while unpublished, after them otherwise.
+  - Stale and archived saves are refused first (`process_store.precheck`). More than 40 fields says so.
+  - A String takes a maximum length alone.
+  - Left for a ruling at close: narrowing a field's options or bounds, or making it *Required*, while entries hold values is not refused. Only a type change is.
 
 ## PR ladder
 

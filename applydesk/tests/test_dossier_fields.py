@@ -145,12 +145,13 @@ def test_create_dossiers_shows_its_fields_sub_card(session: Session, exercise: E
 
     from applydesk.tests._host import host_with
 
+    session.commit()  # the stage back to draft, as the page reads it
     client = TestClient(host_with(("applydesk",))[0])
     url = f"/applydesk/operator/exercises/{exercise.public_id}/process"
     page = client.get(url).text
     assert '<span class="gsec-t">Dossier fields</span>' in page
     assert "No dossier fields yet." in page
-    assert 'data-df-act="add" disabled' in page
+    assert 'data-df-act="add">+Field' in page  # live on a draft (rung 4)
     dossier_fields.save(session, exercise, [DEPT, YEAR], None)
     session.commit()
     page = client.get(url).text
@@ -161,6 +162,42 @@ def test_create_dossiers_shows_its_fields_sub_card(session: Session, exercise: E
     assert "Integer · Required" in cards
 
 
+def test_process_s_save_keeps_the_fields_and_refuses_a_bad_one() -> None:
+    """Rung 4: the fields travel with Process's *Save*; none sent (no
+    Create dossiers on the page) leaves them; a bad one refuses the save."""
+    from applydesk.tests.test_new_exercise import _client, _create, _post_process, _stage
+
+    client = _client()
+    made = _create(client)
+    sent = {
+        "stages": [_stage("People", candidates=True), _stage("Review")],
+        "dossier_fields": [
+            {
+                "key": "",
+                "label": "Department",
+                "type": "list",
+                "options": "Physics, Chemistry",
+                "exclusive": True,
+                "required": True,
+                "shown": True,
+            },
+            {"key": "", "label": "Year", "type": "integer", "min": "1", "max": "4"},
+        ],
+    }
+    assert _post_process(client, made, sent).status_code == 200
+    assert [(f.key, f.label) for f in dossier_fields.of(made)] == [
+        ("d1", "Department"),
+        ("d2", "Year"),
+    ]
+    # Left alone when the page sends none.
+    assert _post_process(client, made, {"stages": sent["stages"]}).status_code == 200
+    assert len(dossier_fields.of(made)) == 2
+    bad = {**sent, "dossier_fields": [{"key": "", "label": "Email", "type": "string"}]}
+    refused = _post_process(client, made, bad)
+    assert refused.status_code == 400 and "the CSV's own column" in refused.json()["error"]
+    assert len(dossier_fields.of(made)) == 2
+
+
 def test_a_key_sent_twice_is_not_one_row_twice(session: Session, exercise: Exercise) -> None:
     """Codex on #4334: the second field sent with a live key is a new one,
     so no field sent is lost."""
@@ -169,3 +206,52 @@ def test_a_key_sent_twice_is_not_one_row_twice(session: Session, exercise: Exerc
         session, exercise, [Field(first.key, "First"), Field(first.key, "Second")], None
     )
     assert [(f.key, f.label) for f in saved] == [("d1", "First"), ("d2", "Second")]
+
+
+def test_a_save_reverting_create_dossiers_may_change_its_fields() -> None:
+    """Codex on #4336: fixed only while Create dossiers is published before
+    the save and after it; one save may revert it and change the fields,
+    and one keeping it published may not."""
+    from applydesk.tests.test_new_exercise import _client, _create, _post_process, _stage
+
+    client = _client()
+    made = _create(client)
+    dept = {"key": "", "label": "Department", "type": "string"}
+    published = _stage("People", candidates=True, published=True)
+    review = _stage("Review")
+    # Published by the save that defines its fields: kept.
+    sent = {"stages": [published, review], "dossier_fields": [dept]}
+    assert _post_process(client, made, sent).status_code == 200, "publish"
+    assert [f.label for f in dossier_fields.of(made)] == ["Department"]
+    session = db.new_session()
+    try:
+        keys = list(
+            session.scalars(
+                select(StageRow.key)
+                .join(Exercise, Exercise.id == StageRow.exercise_id)
+                .where(Exercise.public_id == made, StageRow.retired_at.is_(None))
+                .order_by(StageRow.position)
+            )
+        )
+    finally:
+        session.close()
+    published, review = {**published, "key": keys[0]}, {**review, "key": keys[1]}
+    sent = {"stages": [published, review]}
+    renamed = {"key": "d1", "label": "School", "type": "string"}
+    kept = _post_process(client, made, {**sent, "dossier_fields": [renamed]})
+    assert kept.status_code == 400 and "Revert it to draft" in kept.json()["error"]
+    # A stale page is told so first, not that the fields are fixed (cold read).
+    stale = _post_process(client, made, {**sent, "dossier_fields": [renamed], "revision": 0})
+    assert stale.status_code == 409 and "Reload" in stale.json()["error"]
+    # An unchanged save from the published page keeps them.
+    same = {"key": "d1", "label": "Department", "type": "string"}
+    again = _post_process(client, made, {**sent, "dossier_fields": [same]})
+    assert again.status_code == 200, again.text
+    # More than the most says so (cold read).
+    many = [{"key": "", "label": f"F{i}", "type": "string"} for i in range(41)]
+    over = _post_process(client, made, {**sent, "dossier_fields": many})
+    assert over.status_code == 400 and over.json()["error"] == "At most 40 dossier fields."
+    draft = {**published, "published": False}
+    reverted = _post_process(client, made, {"stages": [draft, review], "dossier_fields": [renamed]})
+    assert reverted.status_code == 200, reverted.text
+    assert [f.label for f in dossier_fields.of(made)] == ["School"]
