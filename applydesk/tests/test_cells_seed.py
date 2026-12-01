@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import func, select
 
-from applydesk import cells, db, process_store, seed, stages
+from applydesk import cells, db, process_store, sample_data, seed, stages
 from applydesk.models import (
     AuditEvent,
     Dossier,
@@ -100,3 +100,35 @@ def test_the_timeline_is_stored_with_its_release() -> None:
     shortlisting = next(c for c in stages.plan_of(MODEL).columns if c.key == "o1")
     assert isinstance(shortlisting, stages.Outcome)
     assert shortlisting.released == "6 Nov · to applicants"
+
+
+@pytest.mark.parametrize("exercise_id", [MODEL, "k7mfr3pq8z"])
+def test_a_sample_s_grid_read_from_the_store_is_its_draw(exercise_id: str) -> None:
+    """Rung 3's promise: the grid reads the store, and each dossier's cells
+    are the ones its code draws, the value, result, results and hand flag
+    alike. An outcome's note is derived as the draw writes it; a gate's is
+    its headline result's text, so a gate cell with no result has none
+    (author, 2026-12-01)."""
+    plan = stages.plan_of(exercise_id)
+    drawn = {
+        r.dossier.key: r.cells
+        for r in stages.sample_cells(exercise_id, sample_data.sample_applications(exercise_id))
+    }
+    gates = {c.key for c in plan.columns if isinstance(c, stages.Gate)}
+    compared = 0
+    for row in plan.rows:
+        if not row.dossier.enterable:
+            assert all(not c.value for c in row.cells.values())  # a draft has no cells
+            continue
+        for key, cell in row.cells.items():
+            was = drawn[row.dossier.key].get(key, stages.Cell(""))
+            assert (cell.value, cell.result, cell.extra, cell.by_hand) == (
+                was.value,
+                was.result,
+                was.extra,
+                was.by_hand,
+            ), (row.dossier.key, key)
+            note = was.note if key not in gates or was.result is not None else ""
+            assert cell.note == note, (row.dossier.key, key)
+            compared += 1
+    assert compared
