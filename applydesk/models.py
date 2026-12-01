@@ -693,6 +693,13 @@ class FormCard(Base):
     pool: Mapped[str] = mapped_column(String(80), nullable=False, default="institution")
     required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     shown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Segment AD4G: the dossier field it draws on (its ``d<n>`` key) and
+    # how, ``edit`` (pre-filled, editable) or ``show`` (displayed only);
+    # both "" for none.
+    prefill: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
+    prefill_mode: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="", server_default=""
+    )
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

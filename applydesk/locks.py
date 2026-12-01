@@ -124,6 +124,13 @@ def publish_problems(e: Exercise, st: stages.Stage) -> tuple[str, ...]:
         out += timeline_checks.check(plan, timeline_checks.entries_of(e.public_id)).errors
     if st.form and sample_data.form_is_empty(e.public_id):
         out.append("The application form has no questions.")
+    if st.form:
+        # Segment AD4G: a question's dossier field gone or changed since.
+        from applydesk import dossier_fields  # it reads the form through `submissions`
+
+        out += dossier_fields.prefill_problems(
+            sample_data.form_cards(e.public_id), dossier_fields.of(e.public_id)
+        )
     forms = sample_data.rule_lists(e.public_id)
     pools = sample_data.panel_pools(e.public_id)
     people_keys = frozenset(k for k, _ in stages.nominee_questions(e.public_id))

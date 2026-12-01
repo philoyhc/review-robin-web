@@ -23,12 +23,12 @@
       {% for c in cards %}
         {% if c.kind == "section" %}{{ fc.section(c) }}
         {% elif c.kind == "pagebreak" %}{{ fc.pagebreak(c.key) }}
-        {% else %}{{ fc.field(c, summary, kept_size, card_types, people, url('/operator/exercises/' ~ exercise.public_id ~ '/panels'), open=single) }}{% endif %}
+        {% else %}{{ fc.field(c, summary, kept_size, card_types, people, url('/operator/exercises/' ~ exercise.public_id ~ '/panels'), open=single, dfields=dfields) }}{% endif %}
       {% endfor %}
     </div>
     {# What +Question, +Section and +Page break add: the same macros as the
        server's own cards. #}
-    <template id="fb-new-field">{{ fc.field(blank, summary, kept_size, card_types, people, url('/operator/exercises/' ~ exercise.public_id ~ '/panels'), open=True) }}</template>
+    <template id="fb-new-field">{{ fc.field(blank, summary, kept_size, card_types, people, url('/operator/exercises/' ~ exercise.public_id ~ '/panels'), open=True, dfields=dfields) }}</template>
     <template id="fb-new-section">{{ fc.section(blank_section, open=True) }}</template>
     <template id="fb-new-pagebreak">{{ fc.pagebreak() }}</template>
   </div>
@@ -87,6 +87,35 @@
     var on = card.querySelector('[data-f="' + f + '"][aria-pressed="true"]');
     return on ? (on.dataset.v ? on.dataset.v === "true" : true) : false;
   }
+  function pressedV(card, f) {
+    var on = card.querySelector('[data-f="' + f + '"][aria-pressed="true"]');
+    return on ? on.dataset.v : "";
+  }
+  // Segment AD4G: the dossier field a question draws on, offered only
+  // where it is of the question's type (a List: the same options and
+  // choose one or any); one no longer fitting is dropped, "(removed)"
+  // kept for the save to name.
+  function prefillOf(card) {
+    var sel = card.querySelector('[data-f="prefill"]');
+    return sel ? sel.value : "";
+  }
+  function optionSet(text) {
+    return text.split(",").map(function (o) { return o.trim(); }).filter(Boolean).sort().join("\n");
+  }
+  function fitPrefill(card, keep) {
+    var sel = card.querySelector('[data-f="prefill"]');
+    if (!sel) return;
+    var t = card.dataset.type;
+    Array.prototype.forEach.call(sel.options, function (o) {
+      if (!o.dataset.dfType) return;
+      o.disabled = o.dataset.dfType !== t || (t === "list" && (optionSet(o.dataset.dfOptions) !== optionSet(val(card, "options")) || (o.dataset.dfExclusive === "true") !== pressed(card, "exclusive")));
+    });
+    var at = sel.options[sel.selectedIndex];
+    if (at && at.disabled && !keep) sel.value = "";
+    card.querySelector(".g-prefill").classList.toggle("g-prefill-off", !sel.value);
+  }
+  // On load, a saved link no longer fitting is kept for Save to name.
+  list.querySelectorAll('.fc[data-kind="field"]').forEach(function (c) { fitPrefill(c, true); });
   function span(lo, hi, unit) {
     var u = unit ? " " + unit : "";
     if (lo && hi) return lo === hi ? "exactly " + lo + u : lo + " to " + hi + u;
@@ -131,6 +160,7 @@
       return;
     }
     if (card.dataset.kind !== "field") return;
+    fitPrefill(card);
     var text = card.dataset.type === "text";
     card.querySelector('[data-sum="label"]').textContent = val(card, "label") || (text ? "Untitled text" : "Untitled question");
     card.querySelector('[data-sum="help"]').textContent = val(card, "help");
@@ -240,6 +270,8 @@
       // A clone keeps typed values, but not a select's current choice.
       added.querySelector('[data-f="type"]').value = item.querySelector('[data-f="type"]').value;
       added.querySelector('[data-f="pool"]').value = item.querySelector('[data-f="pool"]').value;
+      var df = added.querySelector('[data-f="prefill"]');
+      if (df) df.value = prefillOf(item);
       setOpen(added, true);
     } else if (what === "delete") {
       var next = item.nextElementSibling || item.previousElementSibling;
@@ -326,7 +358,7 @@
   // A new type shows its own fields empty; the question, help text,
   // visibility and Required are kept.
   list.addEventListener("change", function (e) {
-    if (e.target.matches('input[type="checkbox"][data-f]')) { refresh(e.target.closest(".fc")); drawOutline(); return; }
+    if (e.target.matches('input[type="checkbox"][data-f], [data-f="prefill"]')) { refresh(e.target.closest(".fc")); drawOutline(); return; }
     if (!e.target.matches('[data-f="type"]')) return;
     var card = e.target.closest(".fc");
     card.dataset.type = e.target.value;
@@ -366,6 +398,7 @@
           min: val(card, "min"), max: val(card, "max"), step: val(card, "step"), options: val(card, "options"),
           exclusive: pressed(card, "exclusive"), required: pressed(card, "required"), shown: pressed(card, "shown"),
           pool: card.querySelector('[data-f="pool"]').value,
+          prefill: prefillOf(card), prefill_mode: prefillOf(card) ? (pressedV(card, "prefill_mode") || "edit") : "",
           ratio_w: val(card, "ratio_w"), ratio_h: val(card, "ratio_h"), kept: kept(val(card, "ratio_w"), val(card, "ratio_h"))
         };
       }),

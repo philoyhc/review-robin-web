@@ -22,6 +22,7 @@ naming it is refused, not re-pointed.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -53,6 +54,9 @@ _TEXT = {
     "pool": 80,
 }
 _FLAGS = ("exclusive", "required", "shown")
+#: How a question draws on a dossier field (segment AD4G): pre-filled and
+#: editable, or shown only; "" for none.
+PREFILL_MODES = ("", "edit", "show")
 
 
 @dataclass(frozen=True)
@@ -97,6 +101,8 @@ def _card(row: CardRow) -> FormCard:
         required=row.required,
         shown=row.shown,
         key=row.key,
+        prefill=row.prefill,
+        prefill_mode=row.prefill_mode,
     )
 
 
@@ -236,6 +242,16 @@ def parse(sent: Any, pools: Collection[str], renamed: Mapping[str, str]) -> dict
             raise Refused(f"Card {n} chooses from no panel this exercise has.")
         out["ratio_w"] = out["ratio_w"] or "4"
         out["ratio_h"] = out["ratio_h"] or "5"
+        # Segment AD4G: the dossier field it draws on, and how; optional,
+        # so a page from before sends none.
+        prefill, mode = card.get("prefill", ""), card.get("prefill_mode", "")
+        if not isinstance(prefill, str) or not isinstance(mode, str):
+            raise Refused(f"Card {n} is malformed.")
+        if prefill and not re.fullmatch(r"d[0-9]{1,8}", prefill):
+            raise Refused(f"Card {n} draws on no dossier field.")
+        if mode not in PREFILL_MODES:
+            raise Refused(f"Card {n} is malformed.")
+        out["prefill"], out["prefill_mode"] = (prefill, mode or "edit") if prefill else ("", "")
         kept.append(out)
     return {"title": title.strip(), "description": description.strip(), "cards": kept}
 
@@ -280,7 +296,19 @@ def _write(session: Session, exercise: Exercise, cards: list[dict[str, Any]]) ->
         blank = FormCard(card["kind"])
         row.position, row.kind, row.retired_at = position, card["kind"], None
         row.label = card.get("label", "")
-        for name in ("type", "help", "min", "max", "step", "options", "ratio_w", "ratio_h", "pool"):
+        for name in (
+            "type",
+            "help",
+            "min",
+            "max",
+            "step",
+            "options",
+            "ratio_w",
+            "ratio_h",
+            "pool",
+            "prefill",
+            "prefill_mode",
+        ):
             setattr(row, name, card.get(name, getattr(blank, name)))
         for name in _FLAGS:
             setattr(row, name, card.get(name, getattr(blank, name)))
@@ -354,6 +382,14 @@ def save(
                 " Change it on Process first.",
                 key="in_use",
             )
+    from applydesk import dossier_fields  # it reads the form through `submissions`
+
+    wrong = dossier_fields.prefill_problems(
+        tuple(sample_data.FormCard(**c) for c in cards if c["kind"] == "field"),
+        dossier_fields.listing(session, exercise),
+    )
+    if wrong:
+        raise Refused(f"Not saved: {wrong[0]}", key="prefill")
     counts = _write(session, exercise, cards)
     exercise.form_title = form["title"] or None
     exercise.form_description = form["description"] or None
