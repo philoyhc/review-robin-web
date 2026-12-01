@@ -1137,3 +1137,23 @@ def test_a_lock_from_a_stale_page_is_refused_and_stays_unlocked(page: Page) -> N
     assert page.locator("[data-ap-lock]").inner_text() == "Lock"
     page.reload()
     assert _row(page, "kenji.russo").locator('[data-cell="o2"] select').input_value() == "Pending"
+
+
+def test_the_grid_is_still_while_lock_saves(page: Page) -> None:
+    """Codex on #4345: a cell changed while Lock's request is out would be
+    marked saved though never sent, so the grid's controls wait on it."""
+    held: list[Route] = []
+    page.goto(PAGE)
+    page.route("**/dossiers/cells", lambda route: held.append(route))
+    _unlock(page)
+    _row(page, "kenji.russo").locator('[data-cell="o2"] select').select_option("Selected")
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="Saving").wait_for()
+    assert _row(page, "aisha").locator('[data-cell="o2"] select').is_disabled()
+    assert page.locator("[data-ap-undo]").is_disabled()
+    assert page.locator("[data-ap-set]").is_disabled()
+    held[0].fulfill(status=409, content_type="application/json", body='{"error": "Not saved: x."}')
+    page.locator("[data-ap-said]").filter(has_text="Not saved: x.").wait_for()
+    # Refused, the grid opens again with the change still on it.
+    assert page.locator("[data-ap-lock]").inner_text() == "Lock"
+    assert not page.locator("[data-ap-undo]").is_disabled()

@@ -402,6 +402,14 @@ def save(
     columns = {c.key: c for c in plan.columns}
     order = tuple(plan.columns)
     after = {key: dict(r.cells) for key, r in rows.items()}
+    # An outcome's *—* on the page (no value) clears it, as *Pending* does
+    # (cold read): the store keeps one "nothing".
+    changes = tuple(
+        Change(c.row, c.key, "Pending", c.how)
+        if c.value == "" and isinstance(columns.get(c.key), stages.Outcome)
+        else c
+        for c in changes
+    )
     for change in changes:
         row, column = rows.get(change.row), columns.get(change.key)
         if row is None or column is None or change.how not in SAVED_HOW:

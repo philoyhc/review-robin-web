@@ -159,3 +159,20 @@ def test_the_page_carries_its_revision_and_no_placeholder() -> None:
     assert f'data-ap-rev="{cells.revision(MODEL)}"' in page.text
     assert "data-ap-cells-url=" in page.text
     assert "are not saved, and a reload restores the sample" not in page.text
+
+
+def test_an_outcome_s_blank_clears_it_as_pending_does() -> None:
+    """The page's *—* on an outcome sends no value: it clears the cell
+    rather than refusing the Lock (Codex on #4345)."""
+    client = _client()
+    row = _row("Interview")
+    reply = client.post(
+        URL,
+        json={
+            "revision": cells.revision(MODEL),
+            "cells": [{"row": row.dossier.key, "key": "o1", "value": "", "how": "hand"}],
+        },
+    )
+    assert reply.status_code == 200, reply.text
+    after = next(r for r in stages.plan_of(MODEL).rows if r.dossier.key == row.dossier.key)
+    assert after.cells["o1"].value == "Pending"
