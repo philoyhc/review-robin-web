@@ -202,3 +202,44 @@ def test_a_title_cut_to_its_most_matches_again(session: Session, exercise: Exerc
     text = f"Email,Title,Year\nann@example.edu,{title},1\n"
     dossier_upload.apply(session, exercise.public_id, text, "upsert", None)
     assert dossier_upload.preview(session, exercise.public_id, text).adds == 0
+
+
+def test_a_row_the_directory_names_matches_its_person_s_entry(
+    session: Session, exercise: Exercise
+) -> None:
+    """Codex on #4337: an address the directory resolves to someone already
+    on record matches the entries they hold, whatever address or sign-in
+    name is stored for them; preview and apply agree."""
+    from applydesk import directory_check, people
+    from cordware.graph import DirectoryUser, Outcome
+
+    old = DirectoryUser("oid-jo", "Jo Lim", "jo.lim@example.edu", "jlim@example.edu")
+    jo = people.from_directory(session, old, "tenant", None)
+    candidates.add(session, exercise.public_id, jo, "search", None, title="Lens")
+    session.commit()
+    renamed = DirectoryUser("oid-jo", "Jo Lim", "jo.lim@example.edu", "jo.new@example.edu")
+    lookup = directory_check.Lookup({"jo.new@example.edu": Outcome("OK", "upn", renamed)})
+    text = "Email,Title,Year\njo.new@example.edu,Lens,2\n"
+    seen = dossier_upload.preview(session, exercise.public_id, text, lookup)
+    assert (seen.adds, seen.changes, seen.removes) == (0, 1, 0)
+    done = dossier_upload.apply(
+        session, exercise.public_id, text, "replace", None, lookup=lookup, tenant_id="tenant"
+    )
+    assert (done.added, done.changed, done.removed) == (0, 1, 0)
+    assert [c.title for c in candidates.listing(session, exercise.public_id)] == ["Lens"]
+
+
+def test_replace_removes_every_entry_the_file_lacks(session: Session, exercise: Exercise) -> None:
+    """Codex on #4337: two live entries of one title are both counted, one
+    matched and the other removed by Replace."""
+    from applydesk import people
+
+    ann = people.pending(session, "ann@example.edu", None)
+    for _ in range(2):
+        candidates.add(session, exercise.public_id, ann, "search", None, title="Lens")
+    session.commit()
+    text = "Email,Title,Year\nann@example.edu,Lens,1\n"
+    seen = dossier_upload.preview(session, exercise.public_id, text)
+    assert (seen.adds, seen.removes) == (0, 1)
+    done = dossier_upload.apply(session, exercise.public_id, "Email,Year\n", "replace", None)
+    assert done.removed == 2 and candidates.listing(session, exercise.public_id) == ()
