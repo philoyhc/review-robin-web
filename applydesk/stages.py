@@ -978,6 +978,14 @@ def going_on(outcome: Outcome) -> tuple[str, ...]:
     return outcome.values[:-1] if len(outcome.values) > 1 else outcome.values
 
 
+def decided(plan: Plan, outcome: Outcome) -> bool:
+    """*Decided* (ruling 38), derived, never stored: every dossier the
+    outcome reaches holds a value there, none Pending, and one does."""
+    values = [r.cells[outcome.key].value for r in plan.rows if r.cells.get(outcome.key)]
+    reached = [v for v in values if v]
+    return bool(reached) and "Pending" not in reached
+
+
 def counts(plan: Plan, column: Gate | Outcome) -> str:
     """A column header's tally across every application, e.g.
     "86 entered · 2 to decide"; an outcome's, "24 shortlisted · 2 pending",

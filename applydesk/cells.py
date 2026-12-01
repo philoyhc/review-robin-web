@@ -103,6 +103,13 @@ def record_samples(session: Session, exercise: Exercise, actor: Person | None) -
         .where(OutcomeDecision.dossier_id.in_(set(dossier_ids.values())))
         .limit(1)
     )
+    # Results too: a Lock never writes them, so one whose cells were all
+    # cleared still holds them, and is not seeded again (cold read).
+    held = held or session.scalar(
+        select(GateResultValue.id)
+        .where(GateResultValue.dossier_id.in_(set(dossier_ids.values())))
+        .limit(1)
+    )
     if held is not None or not dossier_ids:
         return 0
     gates = {g.key: g for g in session.scalars(select(Gate).where(Gate.exercise_id == exercise.id))}
@@ -309,7 +316,8 @@ def rows_of(
                 entered, how, reason = entry
                 held = results.get((dossier_id, column.key), [])
                 head = next(((n, t) for k, n, t in held if k == "r1"), None)
-                note = _hand(reason) if how == "hand" else (head[1] if head else "")
+                # A hand change's reason, else its headline result's text.
+                note = _hand(reason) if how == "hand" and reason else (head[1] if head else "")
                 cells[column.key] = stages.Cell(
                     "Entered" if entered else "Not entered",
                     note,
@@ -325,7 +333,8 @@ def rows_of(
                 going = False
                 continue
             label, how, reason, set_at = decision
-            note = _hand(reason) if how == "hand" else clock.short(set_at)
+            # A hand change's reason, else the day it was decided.
+            note = _hand(reason) if how == "hand" and reason else clock.short(set_at)
             cells[column.key] = stages.Cell(label, note, by_hand=how in _OVERRIDES)
             going = going and label in stages.going_on(column)
         rows.append(stages.Row(d, cells))
@@ -350,6 +359,19 @@ class Change:
     key: str
     value: str
     how: str
+
+
+@dataclass(frozen=True)
+class Release:
+    """An outcome's *Released* as a Lock sends it: on, or withdrawn."""
+
+    key: str
+    on: bool
+
+
+#: Process's audiences (``workflow.APPLICANTS`` / ``EVALUATORS``) as a
+#: release row names them (`process_store._AUDIENCES`).
+RELEASE_AUDIENCE = {"Applicants": "applicants", "Evaluators": "reviewers"}
 
 
 def revision(public_id: str) -> int:
@@ -388,6 +410,9 @@ def save(
     actor: Person | None,
     fixed: Callable[[stages.Gate], bool],
     at: datetime,
+    releases: tuple[Release, ...] = (),
+    audiences: Callable[[stages.Outcome], tuple[str, ...]] = lambda o: ("applicants",),
+    release_fixed: Callable[[stages.Outcome], str] = lambda o: "",
 ) -> int:
     """A Lock's changed cells, kept in one go (segment AD2H rung 4): each
     refused, and nothing written, for a page opened before the grid's last
@@ -395,7 +420,13 @@ def save(
     not offer, a gate ``fixed`` says is fixed, or a cell its dossier does
     not reach once the changes are made. *—* and *Pending* clear a cell.
     Each cell is dated ``at``, the one clock's day (AD-40), as the page
-    dates it. Audited as one ``cell.saved``; the new revision. Flushes."""
+    dates it.
+
+    Its ``releases`` too (rung 5): one on records a release to each of
+    the outcome's ``audiences`` (applicants alone when Process emails no
+    one), refused while ``release_fixed`` gives a reason; one off marks
+    them withdrawn, deleting nothing. Audited as one ``cell.saved``; the
+    new revision. Flushes."""
     exercise = session.scalars(select(Exercise).where(Exercise.public_id == public_id)).one()
     plan = stages.plan_of(public_id)
     rows = {r.dossier.key: r for r in plan.rows}
@@ -427,6 +458,13 @@ def save(
             raise Refused(f"Not saved: “{change.value}” is not a value of {column.label}.")
         was = after[change.row].get(change.key, stages.Cell(""))
         after[change.row][change.key] = stages.Cell(change.value, was.note, was.result)
+    for release in releases:
+        outcome = columns.get(release.key)
+        if not isinstance(outcome, stages.Outcome):
+            raise Refused("Not saved: the table has moved on. Reload to see it.")
+        why = release_fixed(outcome) if release.on else ""
+        if why:
+            raise Refused(f"Not saved: {outcome.label} cannot be released yet. {why}.")
     for change in changes:
         if change.value in (stages.NO_STATUS, "Pending"):
             continue  # clearing never needs reaching
@@ -462,6 +500,9 @@ def save(
     gate_n = outcome_n = 0
     for change in changes:
         dossier_id = dossier_ids[rows[change.row].dossier.public_id]
+        if change.key not in gates and change.key not in outcomes:
+            # Retired on Process since the grid was read (cold read).
+            raise Refused("Not saved: the table has moved on. Reload to see it.")
         if change.key in gates:
             gate_row = gates[change.key]
             entry = session.scalar(
@@ -531,12 +572,49 @@ def save(
                 now,
             )
         outcome_n += 1
+    released = withdrawn = 0
+    for release in releases:
+        outcome_row = outcomes.get(release.key)
+        if outcome_row is None:
+            raise Refused("Not saved: the table has moved on. Reload to see it.")
+        held = {
+            r.audience: r
+            for r in session.scalars(
+                select(OutcomeRelease).where(OutcomeRelease.outcome_id == outcome_row.id)
+            )
+        }
+        if not release.on:
+            live = [r for r in held.values() if r.withdrawn_at is None]
+            for r in live:
+                r.withdrawn_at = now
+            withdrawn += bool(live)
+            continue
+        column = columns[release.key]
+        assert isinstance(column, stages.Outcome)
+        opened = False
+        for audience in audiences(column) or ("applicants",):
+            r = held.get(audience)
+            opened = opened or r is None or r.withdrawn_at is not None
+            if r is None:
+                session.add(
+                    OutcomeRelease(
+                        outcome_id=outcome_row.id,
+                        audience=audience,
+                        released_at=now,
+                        released_by_id=by,
+                    )
+                )
+            elif r.withdrawn_at is not None:
+                r.withdrawn_at, r.released_at, r.released_by_id = None, now, by
+        released += opened
     session.flush()
     audit.write_event(
         session,
         event_type="cell.saved",
         actor=actor,
         exercise=exercise,
-        payload=audit.counts(gates=gate_n, outcomes=outcome_n),
+        payload=audit.counts(
+            gates=gate_n, outcomes=outcome_n, released=released, withdrawn=withdrawn
+        ),
     )
     return sent + 1

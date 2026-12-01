@@ -1124,7 +1124,9 @@ def test_lock_saves_the_changed_cells(page: Page) -> None:
     page.reload()
     row = _row(page, "kenji.russo")
     assert row.locator('[data-cell="o2"] select').input_value() == "Selected"
-    assert row.locator('[data-cell="o2"] [data-ap-date]').inner_text() == "Set by hand"
+    assert (
+        row.locator('[data-cell="o2"] [data-ap-date]').inner_text() == "17 Nov"
+    )  # a hand change with no reason keeps its date
 
 
 def test_a_lock_from_a_stale_page_is_refused_and_stays_unlocked(page: Page) -> None:
@@ -1137,6 +1139,34 @@ def test_a_lock_from_a_stale_page_is_refused_and_stays_unlocked(page: Page) -> N
     assert page.locator("[data-ap-lock]").inner_text() == "Lock"
     page.reload()
     assert _row(page, "kenji.russo").locator('[data-cell="o2"] select').input_value() == "Pending"
+
+
+def test_lock_saves_a_release_and_decided_follows(page: Page) -> None:
+    """Segment AD2H rung 5: *Released* is saved at *Lock*; *Decided*
+    (ruling 38) shows while every reached cell holds a value."""
+    page.goto(PAGE)
+    decided = page.locator('th[data-col="o1"] [data-ap-decided]')
+    assert decided.is_visible()
+    assert page.locator('th[data-col="o2"] [data-ap-decided]').is_hidden()
+    _unlock(page)
+    # One Shortlisting put back to Pending: no longer decided.
+    pick = _row(page, "kenji.russo").locator('[data-cell="o1"] select')
+    pick.select_option("Pending")
+    assert decided.is_hidden()
+    pick.select_option("Interview")
+    assert decided.is_visible()
+    # Cleared to — it is undecided too, as the store saves it (Codex on #4346).
+    pick.select_option("")
+    assert decided.is_hidden()
+    pick.select_option("Interview")
+    assert decided.is_visible()
+    page.once("dialog", lambda d: d.accept())
+    page.locator('[data-ap-release="Shortlisting"]').click()  # withdrawn
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="1 release saved").wait_for()
+    page.reload()
+    assert not page.locator('[data-ap-release="Shortlisting"]').is_checked()
+    assert page.locator('th[data-col="o1"] [data-ap-relnote]').inner_text() == "Not yet"
 
 
 def test_the_grid_is_still_while_lock_saves(page: Page) -> None:
@@ -1173,7 +1203,28 @@ def test_a_value_put_back_is_saved_with_the_date_it_shows(page: Page) -> None:
     page.locator("[data-ap-lock]").click()
     page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
     page.reload()
-    assert _row(page, "kenji.russo").locator('[data-cell="o1"] [data-ap-date]').inner_text() in (
-        "17 Nov",
-        "Set by hand",  # rung 4 notes a hand change so; rung 5 keeps its date
+    assert (
+        _row(page, "kenji.russo").locator('[data-cell="o1"] [data-ap-date]').inner_text()
+        == "17 Nov"
     )
+
+
+def test_decided_follows_a_dossier_newly_reached(page: Page) -> None:
+    """Codex on #4346: Selection decided for every dossier it reaches; one
+    shortlisted since reaches it too, undecided, so Decided goes."""
+    page.goto(PAGE)
+    _unlock(page)
+    page.evaluate(
+        """() => document.querySelectorAll('[data-cell="o2"] [data-ap-oc]').forEach(s => {
+            if (s.value !== "Pending") return;
+            s.value = "Selected";
+            s.dispatchEvent(new Event("change", { bubbles: true }));
+        })"""
+    )
+    decided = page.locator('th[data-col="o2"] [data-ap-decided]')
+    assert decided.is_visible()
+    out = page.locator("[data-row]").filter(
+        has=page.locator('[data-cell="o1"] [data-ap-oc][data-v="Not shortlisted"]')
+    )
+    out.first.locator('[data-cell="o1"] select').select_option("Interview")
+    assert decided.is_hidden()
