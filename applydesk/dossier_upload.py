@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -121,7 +122,15 @@ def _value(f: dossier_fields.Field, cell: str) -> Value:
     return parts[0] if f.exclusive and len(parts) == 1 else parts
 
 
-def _read(session: Session, exercise: Exercise, text: str) -> _Read:
+def _read(
+    session: Session,
+    exercise: Exercise,
+    text: str,
+    resolved: Callable[[str], int | None] = lambda _key: None,
+) -> _Read:
+    """The file read against the exercise's live entries; ``resolved``
+    gives the person the directory names for an address's match key, if it
+    names one on record (Codex on #4337), before any stored address."""
     reader = csv.reader(io.StringIO(text.lstrip("﻿")))
     try:
         header = next(reader, None)
@@ -161,6 +170,8 @@ def _read(session: Session, exercise: Exercise, text: str) -> _Read:
         """Whom an address names: the person on record by their address or
         their sign-in name, so a file naming someone by an alias matches the
         entries they hold (cold read), else the address itself."""
+        if key not in found and (named := resolved(key)) is not None:
+            found[key] = f"p{named}"
         if key not in found:
             person = session.scalar(
                 select(Person.id)
@@ -223,15 +234,18 @@ def _read(session: Session, exercise: Exercise, text: str) -> _Read:
         .where(Candidate.exercise_id == exercise.id, Candidate.removed_at.is_(None))
         .order_by(Candidate.id)
     )
-    entries: dict[tuple[str, str], Candidate] = {}
+    # Every live entry under its key, two of one title kept apart, so each
+    # the file lacks is one Replace removes (Codex on #4337).
+    entries: dict[tuple[str, str], list[Candidate]] = {}
     for entry in live:
-        entries.setdefault((f"p{entry.person_id}", entry.title.casefold()), entry)
+        entries.setdefault((f"p{entry.person_id}", entry.title.casefold()), []).append(entry)
     matched: dict[int, Candidate] = {}
     merged: dict[int, dict[str, Value]] = {}
     for i, r in enumerate(rows):
-        entry = entries.pop((r.who, r.title.casefold()), None)
-        if entry is None:
+        held = entries.get((r.who, r.title.casefold()))
+        if not held:
             continue
+        entry = held.pop(0)
         matched[i] = entry
         after = dict(entry.fields or {})
         for k, v in r.values.items():
@@ -240,14 +254,44 @@ def _read(session: Session, exercise: Exercise, text: str) -> _Read:
             else:
                 after[k] = v
         merged[i] = after
-    return _Read(tuple(rows), tuple(bad), tuple(ignored), matched, merged, tuple(entries.values()))
+    stale = tuple(sorted((e for held in entries.values() for e in held), key=lambda e: e.id))
+    return _Read(tuple(rows), tuple(bad), tuple(ignored), matched, merged, stale)
 
 
-def preview(session: Session, public_id: str, text: str) -> Preview:
+def _on_record(session: Session, lookup: directory_check.Lookup) -> Callable[[str], int | None]:
+    """Each match key's person as the directory names them, among those
+    already on record by their account (`people.from_directory` reuses
+    that row), read without binding anyone (Codex on #4337)."""
+    ids = {
+        key: o.user.id
+        for key, o in lookup.outcomes.items()
+        if o.status in directory_check.RESOLVED and o.user is not None
+    }
+    found = (
+        dict(
+            session.execute(
+                select(Person.object_id, Person.id).where(Person.object_id.in_(set(ids.values())))
+            )
+            .tuples()
+            .all()
+        )
+        if ids
+        else {}
+    )
+    return lambda key: found.get(ids[key]) if key in ids else None
+
+
+def preview(
+    session: Session,
+    public_id: str,
+    text: str,
+    lookup: directory_check.Lookup | None = None,
+) -> Preview:
     """What the file would do as *Upsert* (adds, changes) and *Replace*
-    (removes too), or its bad rows; writes nothing."""
+    (removes too), or its bad rows; writes nothing. ``lookup`` is what the
+    directory said of its addresses, so a row matches as *apply* will."""
     exercise = candidates.exercise_row(session, public_id)
-    got = _read(session, exercise, text)
+    got = _read(session, exercise, text, _on_record(session, lookup or directory_check.Lookup()))
     if got.bad:
         return Preview(len(got.rows), got.bad, got.ignored)
     return Preview(len(got.rows), (), got.ignored, got.adds, got.changes, len(got.stale))
@@ -272,11 +316,14 @@ def apply(
     # Locked before the file is matched, so a hand add or another upload
     # landing meanwhile is not missed (cold read).
     exercise = candidates.exercise_row(session, public_id, lock=True)
-    got = _read(session, exercise, text)
-    if got.bad:
-        raise BadRows(got.bad)
+    # The directory's people first, so a row naming one matches the entries
+    # they hold whatever address is on record (Codex on #4337); a refusal
+    # below rolls the binding back with the rest.
     lookup = lookup or directory_check.Lookup()
     bound = directory_check.bind(session, lookup, tenant_id, actor)
+    got = _read(session, exercise, text, lambda key: bound[key].id if key in bound else None)
+    if got.bad:
+        raise BadRows(got.bad)
     added = changed = 0
     for i, r in enumerate(got.rows):
         entry = got.matched.get(i)

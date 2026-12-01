@@ -822,9 +822,10 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
     got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
     action = got.get("action")
     lookup = directory_check.Lookup()
-    if action == "csv" and isinstance(got.get("text"), str):
+    if action in ("csv", "csv_preview") and isinstance(got.get("text"), str):
         # Segment AD2Y: the file's addresses asked of the directory before
-        # anything is written; an expired sign-in saves nothing.
+        # anything is written; an expired sign-in saves nothing. A preview
+        # asks too, so it matches rows as the upload will (Codex on #4337).
         lookup = directory_check.look_up(
             _directory_or_none(request), candidates.csv_addresses(got["text"])
         )
@@ -910,8 +911,8 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
             said = recheck_line(counts, lookup.unchecked_reason)
         elif action == "csv_preview" and svc is candidates and isinstance(got.get("text"), str):
             # Segment AD4G: what Upsert and Replace would each do, or the
-            # file's bad rows; nothing written, the directory not asked.
-            seen = dossier_upload.preview(session, exercise.public_id, got["text"])
+            # file's bad rows; nothing written.
+            seen = dossier_upload.preview(session, exercise.public_id, got["text"], lookup)
             return JSONResponse(
                 {
                     "preview": {
