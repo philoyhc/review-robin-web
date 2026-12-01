@@ -9,7 +9,16 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from applydesk import db, dossier_fields, dossier_upload, extract, rules, sample_data, stages
+from applydesk import (
+    db,
+    dossier_fields,
+    dossier_upload,
+    dossiers,
+    extract,
+    rules,
+    sample_data,
+    stages,
+)
 from applydesk.dossier_fields import Field
 from applydesk.models import Exercise
 from applydesk.models import Stage as StageRow
@@ -127,3 +136,25 @@ def test_process_s_save_checks_a_rule_against_the_fields_it_saves() -> None:
         "Physicist's rule reads a dossier field no longer kept as a choose-one List field."
     )
     assert [f.key for f in dossier_fields.of(made)] == ["d1"]
+
+
+def test_a_create_dossiers_dossier_has_its_page() -> None:
+    """Author, 2026-12-01: a Create dossiers dossier opens its own page from
+    Dossiers: its entry, its gates and outcomes, and its fields under
+    Shown to evaluators or Not shown."""
+    ex = _filled(published=True)
+    (ann,) = [h for h in dossiers.hand_rows(ex) if h.email.startswith("ann")]
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    table = client.get(f"/applydesk/operator/exercises/{ex}/dossiers").text
+    url = f"/applydesk/operator/exercises/{ex}/dossiers/{ann.dossier_id}"
+    assert f'href="{url}"' in table
+    page = client.get(url)
+    assert page.status_code == 200
+    text = page.text
+    assert f"<h1>Dossier {ann.dossier_id}</h1>" in text and "Created by hand" in text
+    shown = text[text.index('data-od-card="shown"') : text.index('data-od-card="not-shown"')]
+    hidden = text[text.index('data-od-card="not-shown"') :]
+    assert "<dt>Department</dt><dd>Physics</dd>" in shown and "Areas" not in shown
+    assert "<dt>Areas</dt><dd>Optics; Ions</dd>" in hidden
+    assert "View as evaluators see it" not in text
+    assert client.get(f"/applydesk/operator/exercises/{ex}/dossiers/zzzzzzzzzz").status_code == 404

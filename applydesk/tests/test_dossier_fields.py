@@ -7,6 +7,7 @@ value; a value checked by the Form's own rules; the save audited."""
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 
 import pytest
 from sqlalchemy import func, select, update
@@ -255,3 +256,29 @@ def test_a_save_reverting_create_dossiers_may_change_its_fields() -> None:
     reverted = _post_process(client, made, {"stages": [draft, review], "dossier_fields": [renamed]})
     assert reverted.status_code == 200, reverted.text
     assert [f.label for f in dossier_fields.of(made)] == ["School"]
+
+
+def test_a_change_its_held_values_would_break_is_refused(
+    session: Session, exercise: Exercise
+) -> None:
+    """Author, 2026-12-01: a field whose entries hold values takes no change
+    those values would break; widening it, or making it Required, is open
+    (a blank is not held: an entry added through the search has none)."""
+    (dept,) = dossier_fields.save(session, exercise, [DEPT], None)
+    entry = session.scalars(select(Candidate).where(Candidate.exercise_id == exercise.id)).first()
+    assert entry is not None
+    entry.fields = {dept.key: "Chemistry"}
+    session.flush()
+    narrowed = Field(dept.key, "Department", "list", options="Physics", exclusive=True)
+    with pytest.raises(Refused) as refused:
+        dossier_fields.save(session, exercise, [narrowed], None)
+    assert refused.value.key == "in_use" and "“Chemistry”" in str(refused.value)
+    wider = Field(dept.key, "Department", "list", options="Physics, Chemistry, Biology")
+    assert dossier_fields.save(session, exercise, [replace(wider, required=True)], None)
+    year = Field("", "Year", "integer", max="9")
+    (_, y) = dossier_fields.save(session, exercise, [wider, year], None)
+    entry.fields = {dept.key: "Physics", y.key: "7"}
+    session.flush()
+    with pytest.raises(Refused):
+        dossier_fields.save(session, exercise, [wider, replace(y, max="5")], None)
+    assert dossier_fields.save(session, exercise, [wider, replace(y, max="8")], None)

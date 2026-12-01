@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -250,16 +250,18 @@ def _shape(f: Field, n: int) -> None:
             raise Refused(f"{what}'s minimum is above its maximum.", "bounds")
 
 
-def _held(session: Session, exercise: Exercise, key: str) -> bool:
-    """Whether any live entry holds a value for the field ``key``."""
+def _held(session: Session, exercise: Exercise, key: str) -> list[submissions.Value]:
+    """The values live entries hold for the field ``key``, blanks left out."""
+    out: list[submissions.Value] = []
     for values in session.scalars(
         select(Candidate.fields).where(
             Candidate.exercise_id == exercise.id, Candidate.removed_at.is_(None)
         )
     ):
-        if values and values.get(key) not in (None, "", []):
-            return True
-    return False
+        value = (values or {}).get(key)
+        if value not in (None, "", []):
+            out.append(cast(submissions.Value, value))
+    return out
 
 
 def fixed_in(session: Session, public_id: str) -> bool:
@@ -333,10 +335,24 @@ def save(
             "Revert it to draft to change them.",
             "fixed",
         )
+    # A field whose entries hold values keeps its type, and takes no change
+    # those values would break (author, 2026-12-01: narrowed options, a
+    # tighter bound or length); widening it stays open. A blank is not held:
+    # an entry added through the search has every field blank by design.
     for row, _, f in wanted:
-        if row is not None and row.type != f.type and _held(session, exercise, row.key):
+        if row is None or _field(row) == f:
+            continue
+        held = _held(session, exercise, row.key)
+        if held and row.type != f.type:
             raise Refused(
                 f"“{row.label}” holds values from an upload: its type cannot change.", "in_use"
+            )
+        broken = next((v for v in held if check(replace(f, required=False), v)), None)
+        if broken is not None:
+            raise Refused(
+                f"“{row.label}” holds values from an upload this change would no longer take, "
+                f"such as “{text(broken)}”: {check(replace(f, required=False), broken)}",
+                "in_use",
             )
     added = changed = retired = 0
     now = datetime.now(UTC)
