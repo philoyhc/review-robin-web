@@ -258,43 +258,30 @@ def _read(
     return _Read(tuple(rows), tuple(bad), tuple(ignored), matched, merged, stale)
 
 
-def _on_record(session: Session, lookup: directory_check.Lookup) -> Callable[[str], int | None]:
-    """Each match key's person as the directory names them, among those
-    already on record by their account (`people.from_directory` reuses
-    that row), read without binding anyone (Codex on #4337)."""
-    ids = {
-        key: o.user.id
-        for key, o in lookup.outcomes.items()
-        if o.status in directory_check.RESOLVED and o.user is not None
-    }
-    found = (
-        dict(
-            session.execute(
-                select(Person.object_id, Person.id).where(Person.object_id.in_(set(ids.values())))
-            )
-            .tuples()
-            .all()
-        )
-        if ids
-        else {}
-    )
-    return lambda key: found.get(ids[key]) if key in ids else None
-
-
 def preview(
     session: Session,
     public_id: str,
     text: str,
+    actor: Person | None = None,
+    *,
     lookup: directory_check.Lookup | None = None,
+    tenant_id: str = "",
 ) -> Preview:
     """What the file would do as *Upsert* (adds, changes) and *Replace*
-    (removes too), or its bad rows; writes nothing. ``lookup`` is what the
-    directory said of its addresses, so a row matches as *apply* will."""
+    (removes too), or its bad rows; writes nothing. The upload itself is run
+    as *Replace* in a savepoint and rolled back, so the counts are its own,
+    the directory's binding included (Codex on #4337); *Upsert* adds and
+    changes the same, and removes nothing."""
     exercise = candidates.exercise_row(session, public_id)
-    got = _read(session, exercise, text, _on_record(session, lookup or directory_check.Lookup()))
+    got = _read(session, exercise, text)
     if got.bad:
         return Preview(len(got.rows), got.bad, got.ignored)
-    return Preview(len(got.rows), (), got.ignored, got.adds, got.changes, len(got.stale))
+    trial = session.begin_nested()
+    try:
+        done = apply(session, public_id, text, "replace", actor, lookup=lookup, tenant_id=tenant_id)
+    finally:
+        trial.rollback()
+    return Preview(len(got.rows), (), got.ignored, done.added, done.changed, done.removed)
 
 
 def apply(
@@ -332,11 +319,11 @@ def apply(
                 entry.fields = got.merged[i] or None
                 changed += 1
             continue
-        person = (
-            bound.get(r.key)
-            or candidates.on_record(session, r.address)
-            or people.pending(session, r.address, actor)
-        )
+        # The person the reader named, by the directory or on record by
+        # address or sign-in name, so the next upload matches the entry this
+        # one adds (Codex on #4337); else a pending one.
+        named = session.get(Person, int(r.who[1:])) if r.who.startswith("p") else None
+        person = named or people.pending(session, r.address, actor)
         if r.name and not person.display_name and person.object_id is None:
             person.display_name = r.name[:200]  # a pending person's name, from the file
         kept = {k: v for k, v in r.values.items() if v not in ("", [])}

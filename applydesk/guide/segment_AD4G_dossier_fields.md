@@ -79,7 +79,8 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
   - Diverged from Decision: a *Required* field's column absent refuses the file once, not row by row.
   - From the cold read: a row names the person on record by address or sign-in name, so an alias matches their entries. The exercise is locked before the file is matched, and a cut title is stripped as stored.
   - From Codex on #4337: an address the directory resolves matches the person it names before any stored address, in the preview as in the upload. Two live entries of one title are both kept, so *Replace* removes each the file lacks.
-- Rung 5b (2026-12-01): Dossiers draws a column per field after *Status*, sortable, each saying *Shown to evaluators* or *Not shown*; Extract's applications file adds a column per field, and a row per Create dossiers dossier where the exercise has fields; a rule's ruling-30 condition offers the choose-one List fields (`sample_data.rule_lists`), names them, flags one gone, and reads each dossier's values (`dossier_fields.rule_values`). Its dossier page: see the author's ruling below.
+  - Codex's second pass: an unmatched row adds its entry to the person the reader named, so the next upload matches it. The preview runs the upload itself as *Replace* in a savepoint and rolls it back, so its counts are the upload's own.
+- Rung 5b (2026-12-01): Dossiers draws a column per field after *Status*, sortable, each saying *Shown to evaluators* or *Not shown*; Extract's applications file adds a column per field, and a row per Create dossiers dossier always (author, 2026-12-01); a rule's ruling-30 condition offers the choose-one List fields (`sample_data.rule_lists`), names them, flags one gone, and reads each dossier's values (`dossier_fields.rule_values`). Its dossier page: see the author's ruling below.
   - Author, 2026-12-01: a Create dossiers dossier has its own dossier page, linked from its Dossier ID on Dossiers. It shows its entry, its gates and outcomes, and its fields under *Shown to evaluators* and *Not shown*.
   - Author, 2026-12-01: a field whose entries hold values refuses any change those values would break (narrowed options, a tighter bound or length), naming one, as well as a type change. Widening stays open, and so does *Required*: a blank is not a held value, since an entry added through the search starts blank.
   - From the cold read: Process's *Save* checks a rule against the fields as the save leaves them, read in its own session (`rule_lists(fields=)`), and names a dossier field a rule reads that is gone. A save that reverts Create dossiers saves its fields after the stages, so that one save is checked against the fields as they were.
@@ -116,6 +117,7 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
 ## Out of scope
 
 - Drawing the form from the link, writing back at submit, and the applicant picking which dossier: AD4F.
+- The evaluators' own dossier view showing the fields marked *Shown to evaluators*: AD4F (author, 2026-12-01).
 - Editing a field by hand (author, 2026-12-01: CSV only).
 - Photo and Select people fields on a dossier (judgment call above).
 
