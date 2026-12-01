@@ -116,7 +116,11 @@ def test_a_removed_gate_is_retired_and_its_key_never_reused(session: Session) ->
     # Drop the first gate and every rule or weight naming it.
     trimmed = _without(stored.stages, first.key)
     _save(session, MODEL, trimmed)
-    row = session.scalar(select(GateRow).where(GateRow.key == first.key))
+    row = session.scalar(
+        select(GateRow)
+        .join(Exercise, Exercise.id == GateRow.exercise_id)
+        .where(Exercise.public_id == MODEL, GateRow.key == first.key)
+    )  # each seeded sample has a gate of this key
     assert row is not None and row.retired_at is not None
     assert first.key in process_store.taken_keys(session, MODEL)
     reloaded = process_store.load(session, MODEL)
