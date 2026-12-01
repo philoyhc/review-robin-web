@@ -5,9 +5,8 @@
    and outcomes, in timeline order, as Process sets them.
    A control surface (ruling 23): the table is locked until *Unlock*, then
    every cell, the rules, the CSV and the releases are live; *Lock* saves
-   the changed cells in one go (segment AD2H rung 4) and *Discard changes*
-   puts them back. Releases stay on screen until rung 5. Ticks only choose
-   rows. #}
+   the changed cells and releases in one go (segment AD2H rungs 4 and 5)
+   and *Discard changes* puts them back. Ticks only choose rows. #}
 {% set last = last_submitted(plan.rows) %}
 {% set rank = submitted_rank(plan.rows) %}
 {% set cols = plan.columns %}
@@ -325,7 +324,7 @@
     var now = state().cells, out = [];
     now.forEach(function (c, i) {
       var b = base.cells[i];
-      if (c.v === null || (c.v === b.v && c.hand === b.hand)) return;
+      if (c.v === null || (c.v === b.v && c.hand === b.hand && c.how === b.how)) return;
       out.push({ row: c.td.closest("tr").dataset.apApp, key: c.td.dataset.cell, value: c.v, how: c.how || (c.hand ? "hand" : "rule") });
     });
     return out;
@@ -343,7 +342,9 @@
     if (saving) return;
     if (!unlocked) { base = state(); setLocked(false); said.textContent = "Unlocked: the table can be changed."; return; }
     var sent = cellChanges(), rels = relChanges();
-    if (!sent.length && !rels.length) { lockUp(); return; }
+    // Nothing to save: a date Apply moved alone is not a change the store
+    // holds, so the page as it stands is the page as saved (cold read).
+    if (!sent.length && !rels.length) { loaded = state(); lockUp(); return; }
     saving = true;
     lockBtn.disabled = true;
     said.textContent = "Saving…";

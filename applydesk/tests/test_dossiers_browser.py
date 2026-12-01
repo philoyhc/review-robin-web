@@ -1124,7 +1124,9 @@ def test_lock_saves_the_changed_cells(page: Page) -> None:
     page.reload()
     row = _row(page, "kenji.russo")
     assert row.locator('[data-cell="o2"] select').input_value() == "Selected"
-    assert row.locator('[data-cell="o2"] [data-ap-date]').inner_text() == "Set by hand"
+    assert (
+        row.locator('[data-cell="o2"] [data-ap-date]').inner_text() == "17 Nov"
+    )  # a hand change with no reason keeps its date
 
 
 def test_a_lock_from_a_stale_page_is_refused_and_stays_unlocked(page: Page) -> None:

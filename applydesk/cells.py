@@ -103,6 +103,13 @@ def record_samples(session: Session, exercise: Exercise, actor: Person | None) -
         .where(OutcomeDecision.dossier_id.in_(set(dossier_ids.values())))
         .limit(1)
     )
+    # Results too: a Lock never writes them, so one whose cells were all
+    # cleared still holds them, and is not seeded again (cold read).
+    held = held or session.scalar(
+        select(GateResultValue.id)
+        .where(GateResultValue.dossier_id.in_(set(dossier_ids.values())))
+        .limit(1)
+    )
     if held is not None or not dossier_ids:
         return 0
     gates = {g.key: g for g in session.scalars(select(Gate).where(Gate.exercise_id == exercise.id))}
@@ -309,7 +316,8 @@ def rows_of(
                 entered, how, reason = entry
                 held = results.get((dossier_id, column.key), [])
                 head = next(((n, t) for k, n, t in held if k == "r1"), None)
-                note = _hand(reason) if how == "hand" else (head[1] if head else "")
+                # A hand change's reason, else its headline result's text.
+                note = _hand(reason) if how == "hand" and reason else (head[1] if head else "")
                 cells[column.key] = stages.Cell(
                     "Entered" if entered else "Not entered",
                     note,
@@ -325,7 +333,8 @@ def rows_of(
                 going = False
                 continue
             label, how, reason, set_at = decision
-            note = _hand(reason) if how == "hand" else clock.short(set_at)
+            # A hand change's reason, else the day it was decided.
+            note = _hand(reason) if how == "hand" and reason else clock.short(set_at)
             cells[column.key] = stages.Cell(label, note, by_hand=how in _OVERRIDES)
             going = going and label in stages.going_on(column)
         rows.append(stages.Row(d, cells))
@@ -424,6 +433,14 @@ def save(
     columns = {c.key: c for c in plan.columns}
     order = tuple(plan.columns)
     after = {key: dict(r.cells) for key, r in rows.items()}
+    # An outcome's *—* on the page (no value) clears it, as *Pending* does
+    # (cold read): the store keeps one "nothing".
+    changes = tuple(
+        Change(c.row, c.key, "Pending", c.how)
+        if c.value == "" and isinstance(columns.get(c.key), stages.Outcome)
+        else c
+        for c in changes
+    )
     for change in changes:
         row, column = rows.get(change.row), columns.get(change.key)
         if row is None or column is None or change.how not in SAVED_HOW:
@@ -483,6 +500,9 @@ def save(
     gate_n = outcome_n = 0
     for change in changes:
         dossier_id = dossier_ids[rows[change.row].dossier.public_id]
+        if change.key not in gates and change.key not in outcomes:
+            # Retired on Process since the grid was read (cold read).
+            raise Refused("Not saved: the table has moved on. Reload to see it.")
         if change.key in gates:
             gate_row = gates[change.key]
             entry = session.scalar(
@@ -554,7 +574,9 @@ def save(
         outcome_n += 1
     released = withdrawn = 0
     for release in releases:
-        outcome_row = outcomes[release.key]
+        outcome_row = outcomes.get(release.key)
+        if outcome_row is None:
+            raise Refused("Not saved: the table has moved on. Reload to see it.")
         held = {
             r.audience: r
             for r in session.scalars(
@@ -562,15 +584,17 @@ def save(
             )
         }
         if not release.on:
-            for r in held.values():
-                if r.withdrawn_at is None:
-                    r.withdrawn_at = now
-            withdrawn += 1
+            live = [r for r in held.values() if r.withdrawn_at is None]
+            for r in live:
+                r.withdrawn_at = now
+            withdrawn += bool(live)
             continue
         column = columns[release.key]
         assert isinstance(column, stages.Outcome)
+        opened = False
         for audience in audiences(column) or ("applicants",):
             r = held.get(audience)
+            opened = opened or r is None or r.withdrawn_at is not None
             if r is None:
                 session.add(
                     OutcomeRelease(
@@ -582,7 +606,7 @@ def save(
                 )
             elif r.withdrawn_at is not None:
                 r.withdrawn_at, r.released_at, r.released_by_id = None, now, by
-        released += 1
+        released += opened
     session.flush()
     audit.write_event(
         session,
