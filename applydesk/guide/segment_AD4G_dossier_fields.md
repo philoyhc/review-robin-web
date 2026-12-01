@@ -76,6 +76,8 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
   - Left for a ruling at close: narrowing a field's options or bounds, or making it *Required*, while entries hold values is not refused. Only a type change is.
 - Rung 5 cut in two at build (2026-12-01): **5a** the CSV, **5b** the readers, each a reviewable size.
 - Rung 5a (2026-12-01): `applydesk/dossier_upload.py` reads a Create dossiers file whole (`preview`), then saves it as *Upsert* or *Replace* (`apply`); a bad row refuses it (`BadRows`). The upload asks first, with each mode's counts (`data-cand-confirm`). `candidates.import_csv` retired; `read_csv` stays the invitees' own. Decided at build: a row without a title is *Dossier n*, `n` its place among that person's rows in the file, so the same file matches again; a column absent leaves a matched entry's value; a blank cell clears it; a List cell separates its options with commas; a field's column twice refuses the file.
+  - Diverged from Decision: a *Required* field's column absent refuses the file once, not row by row.
+  - From the cold read: a row names the person on record by address or sign-in name, so an alias matches their entries. The exercise is locked before the file is matched, and a cut title is stripped as stored.
 
 ## PR ladder
 
