@@ -144,3 +144,14 @@ def test_the_builder_offers_the_fields(exercise: Exercise) -> None:
     assert "From the dossier" in page
     assert 'value="d1" data-df-type="list" data-df-options="Physics, Chemistry"' in page
     assert 'data-v="show"' in page and ">Pre-fill, editable<" in page
+
+
+def test_a_link_kept_with_its_fields_gone_still_draws(session: Session, exercise: Exercise) -> None:
+    """Codex on #4339: with every dossier field removed, a question's link
+    still draws, "(removed)", so a Save names it rather than dropping it."""
+    _save(session, exercise, _card(prefill="d1", prefill_mode="edit"))
+    dossier_fields.save(session, exercise, [], None)
+    session.commit()
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    page = client.get(f"/applydesk/operator/exercises/{exercise.public_id}/form").text
+    assert '<option value="d1" selected>(removed)</option>' in page

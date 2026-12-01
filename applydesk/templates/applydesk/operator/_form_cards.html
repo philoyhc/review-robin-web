@@ -77,7 +77,9 @@
     </div>
     {# Segment AD4G: the dossier field a question draws on, of its own
        type, and how; offered where Create dossiers defines fields. #}
-    {% if dfields %}{% set keys = dfields | map(attribute="key") | list %}
+    {# A link kept with every field gone still draws, "(removed)", for Save
+       to name (Codex on #4339). #}
+    {% if dfields or c.prefill %}{% set keys = dfields | map(attribute="key") | list %}
     <div class="fc-row g-prefill">
       <label class="fc-l fc-wide">From the dossier<select class="fc-in" data-f="prefill">
         <option value="">—</option>
