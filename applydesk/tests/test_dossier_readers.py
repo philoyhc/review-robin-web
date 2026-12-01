@@ -172,3 +172,12 @@ def test_extract_carries_a_create_dossiers_dossier_with_no_fields() -> None:
     header, rows = extract.applications(found)
     assert header == extract.APPLICATION_KEYS + tuple(c.label for c in extract._questions(ex))  # pyright: ignore[reportPrivateUsage]  -- the form's own
     assert [(r[0], r[3], r[4]) for r in rows] == [("", "cy@example.edu", "By hand")]
+
+
+def test_a_rule_reads_one_pick_kept_as_a_list() -> None:
+    """Codex on #4338: a value uploaded while the field was choose-any is a
+    one-item list; made choose-one, a rule still reads it."""
+    assert dossier_fields.rule_view({"d1": ["Physics"], "d2": ["A", "B"], "d3": "x"}) == {
+        "d1": "Physics",
+        "d3": "x",
+    }

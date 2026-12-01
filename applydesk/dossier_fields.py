@@ -145,7 +145,15 @@ def by_dossier(public_id: str) -> dict[str, dict[str, submissions.Value]]:
 def rule_view(values: dict[str, Any]) -> dict[str, str]:
     """What a rule reads off one dossier's fields: the single values, its
     choose-one List fields' among them (ruling 30's condition, AD4G)."""
-    return {k: v for k, v in values.items() if isinstance(v, str)}
+    out: dict[str, str] = {}
+    for k, v in values.items():
+        if isinstance(v, str):
+            out[k] = v
+        elif isinstance(v, list) and len(cast(list[Any], v)) == 1:
+            # A choose-any field's one pick, kept as a list, read as its value
+            # once the field is made choose-one (Codex on #4338).
+            out[k] = str(cast(list[Any], v)[0])
+    return out
 
 
 def rule_values(public_id: str) -> dict[str, dict[str, str]]:
