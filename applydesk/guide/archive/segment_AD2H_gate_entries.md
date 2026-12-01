@@ -56,18 +56,29 @@ Taken 2026-11-28 at `f38a6a7c2`.
 
 ## Status
 
-Open; the cumulative read's base is `b1dacab` (main before rung 2).
-- Author, 2026-12-01: each cell names its gate, result or outcome by FK, so **the seed stores each sample's timeline first**, as Process would (`cells.store_sample_timeline`), its outcomes' releases with it; a reason for a hand change stays **optional** (the open question, answered).
-- Rung 2 (2026-12-01): `gate_entry`, `gate_result_value`, `outcome_decision` keyed on the dossier (`dossier.id`, not an application, since AD2F made the dossier its own row), `outcome_release.withdrawn_at`, `exercise.dossiers_revision` (`ad2h1_cells.py`); `cells.record_samples` records each sample's draw once, audited `cell.seeded`.
-  - Diverged from "must not touch any reader": a stored timeline reads its outcome's live releases (`process_store._released`), so the model keeps "6 Nov · to applicants" now its timeline is stored; and the samples' pages read the stored timeline, whose cells and stages match the code's (measured on all three samples).
-  - The tests that reshaped a sample through `stages._STAGES` patch the stored timeline too (`applydesk/tests/_timeline.py`); those that took a sample's first save count from its stored revision, or move to the draft sample or a new exercise, the model's published stages now kept.
-- Author, 2026-12-01: **a gate's note is its headline result's text** (`gate_result_value.text`, beside the number), as Review Robin's pull would send it with its counts; a note on a gate's session state ("Not yet sent") goes until AD2T stores that state.
-- Rung 3 (2026-12-01): `plan_of` reads every saved exercise's cells from the store (`cells.rows_of`); `_model_rows` / `_small_rows` are the seed's alone (`stages.sample_cells`), and a sample never seeded reads blank. A stored cell shows as it is; one with no row is *—* or *Pending* where its dossier reaches the column (`going_on`), else blank. `Cell` keeps its shape: *how* shows as `by_hand`, who and when wait for rung 4's readers.
-  - Diverged: the samples' pages change where the ruling says (session-state notes gone), and the third sample's drafts read blank rather than *Entered*, since a draft has no dossier (ruling 32). `applydesk/tests/test_cells_seed.py` compares the rest with the draw.
-- Rung 4 (2026-12-01): *Lock* posts the cells changed since *Unlock* to `POST …/dossiers/cells` (`cells.save`), guarded by `exercise.dossiers_revision` and audited `cell.saved`; a stale page, a fixed gate, an unknown value or a cell its dossier would not reach is refused, nothing written. *—* and *Pending* clear a cell. Each saved cell is dated by the one clock's day (AD-40), as the page dates it. The placeholder line leaves Dossiers; a release stays on the page until rung 5.
-  - Decided at build: a CSV's cell is saved as `csv` and reads back as overriding its rule, as the page always marked it, so a rule run leaves it unless told to replace hand changes.
-- Rung 5 (2026-12-01): *Released* is saved at *Lock* in the same transaction (`cells.save`'s `releases`): on records a release to each audience Process emails (applicants alone when it emails no one), refused while its emails are owed (AD-21); off sets `withdrawn_at`. *Decided* (ruling 38) is `stages.decided`, shown on the outcome's header and followed live on the page. Last build rung: the cumulative `diff-reviewer` read from `b1dacab`.
-- Cumulative read (2026-12-01, `b1dacab..` rung 5, about 2,200 lines: one read past the ~1,500 guide, the unit being one segment). Fixed: a hand change with no reason lost its date or result to "Set by hand"; an outcome's *—* refused the Lock, now a clear; the seed's record-once guard missed a sample whose cells were all cleared (its results stay); a gate or outcome retired mid-Lock was a 500, now a refusal; release counts, a `how`-only change and a date-only Lock. Kept: a bulk set reaching a row its outcomes stopped is refused at Lock, naming the row, as the reach rule says.
+**Closed 2026-12-01** (#4343–#4346; the close #4347). The ladder held, rungs 2–5 as planned.
+
+- **Rulings at build (author, 2026-12-01):** the seed stores each sample's timeline first, as Process would, so each cell names its gate, result or outcome by FK; a hand change's reason is optional; a gate's note is its headline result's text (`gate_result_value.text`), so a note on a gate's session state ("Not yet sent") waits for AD2T.
+- **Diverged:**
+  - Rung 2 touched a reader: a stored timeline reads its outcomes' live releases (`process_store._released`).
+  - The samples' pages changed where the rulings say. The session-state notes went, and the third sample's drafts read blank rather than *Entered*, since a draft has no dossier (ruling 32). `applydesk/tests/test_cells_seed.py` checks the rest against the draw.
+- **Decided at build:**
+  - Cells are keyed on `dossier.id` (AD2F made the dossier its own row).
+  - A cell with no row is *—* or *Pending* only where its dossier reaches the column (`going_on`); a stored cell shows as it is.
+  - Saved cells are dated by the one clock's day (AD-40).
+  - A CSV's cell overrides its rule as a hand change does.
+  - An outcome's *—* clears it, as *Pending* does.
+  - A release goes to the audiences Process emails (applicants alone when none), refused while its emails are owed (AD-21).
+  - The grid is still while *Lock* saves.
+  - A bulk set reaching a row its outcomes stopped is refused at *Lock*, naming the row, by the reach rule.
+- **Left for later:** who set a cell and when are stored but no page shows them yet (a hand mark does); the page's "not saved" counter can no longer show, since *Lock* saves every change, and is left in place.
+- **Test churn:** tests that reshaped a sample through `stages._STAGES` patch the stored timeline too (`applydesk/tests/_timeline.py`); those that took a sample's first save count from its stored revision, or move to the draft sample or a new exercise.
+- **Reads:** one `diff-reviewer` read, cumulative from `b1dacab` at rung 5 (about 2,200 lines, past the ~1,500 guide, kept as one unit). It found three defects and five lesser issues, all fixed but the bulk-set refusal, which was kept:
+  - a hand change with no reason lost its date or result;
+  - an outcome's blank refused the *Lock*;
+  - the seed's record-once guard missed a sample whose cells were all cleared;
+  - the lesser five were a 500 on a column retired mid-*Lock*, the release counts, a `how`-only change, a date-only *Lock*, and a stale comment.
+  Codex found three more on #4345, all fixed: the grid editable while saving, the blank outcome option, and a date moved alone.
 
 ## PR ladder
 

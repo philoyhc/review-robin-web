@@ -4,7 +4,7 @@
 > a real check of who may reach it. Every move works on screen. An
 > exercise's own settings (Details, the Lobby's name, code and tags, its
 > archive), its Process (stages, gates, outcomes, rules, the form's state),
-> its Form, its Panels, its Emails, its Create dossiers entries and its applications are
+> its Form, its Panels, its Emails, its Create dossiers entries, its applications and its Dossiers cells are
 > stored in the database; the rest of a sample exercise saves nothing until a later AD2
 > segment, and nothing is sent to Review Robin until AD6. A made exercise
 > ("Ordinary exercises") is a row in the database like any other.
@@ -1563,8 +1563,9 @@ but the lobby's *Stage* column reads:
     exercise: what a save drops is retired, not deleted, so an old link
     404s rather than reaching a new gate. A field, result or value a save
     drops may be added back and takes its row again. A sample exercise's
-    own keys count as held, and its timeline is recorded at its first
-    save, its cells staying the sample's until Dossiers stores them.
+    own keys count as held, and its timeline is recorded by the seed
+    (`cells.store_sample_timeline`) so the cells it records name their gates
+    and outcomes.
     Evaluator sources and outcome weights are replaced by each save.
   - **Published stages** (ruling 35). The server refuses what the page
     disables on a published stage: removing it, changing its name, start or
@@ -1908,9 +1909,8 @@ A control surface (ruling 23), worked down its columns. The whole table is
 locked until *Unlock*; then every cell, *Set ticked rows*, *Apply rules…*,
 *Upload CSV* and each outcome's *Released* are live, but for the fixed ones
 below. *Discard changes* puts the table back as it was when unlocked, then
-*Lock* keeps what changed; meanwhile a count of the changes shows. Locked, what differs from the page as loaded
-stays marked (*N changes on this page, not saved*), and leaving the page with any pending or
-kept asks first. *Return to draft* is a submitted row's own (Outline-amber)
+*Lock* saves what changed (below); meanwhile a count of the changes shows, and
+leaving the page with changes pending asks first. *Return to draft* is a submitted row's own (Outline-amber)
 until a gate holding its dossier completes, as withdrawal is, and *Return
 ticked to draft* the ticked rows', gates or none (rulings 45, 49; both disabled until AD4). Ticks
 only choose rows; the *Dossier* header's tick ticks every
@@ -1918,7 +1918,50 @@ row in view, or clears them, and *Set ticked rows* with none ticked says *No
 rows ticked*. *Download CSV* writes the rows in view in the shape *Upload
 CSV* reads, a cell a spreadsheet would run as a formula guarded with `'` (a
 lone `-`, no status, is not), named `<code>_dossiers_<date>.csv`; *Upload
-CSV* undoes the guard. The grid has no *Save*; nothing in it is kept until AD2.
+CSV* undoes the guard.
+
+**Lock saves.** *Lock* posts the cells changed since *Unlock* and the
+outcomes' *Released* switches changed with them, one JSON post to
+`…/dossiers/cells` (`routes_operator.dossiers_cells`, `cells.save`), saved in
+one transaction or not at all. The grid is still while it saves; a refused
+save says why (409 for a refusal, 400 for a malformed post) and leaves the
+table unlocked with the changes kept. Nothing is saved per cell as it changes.
+- **The guard.** The post carries the revision the page opened at; it is
+  refused as *the table was saved since this page opened* unless it equals
+  `exercise.dossiers_revision`, which each save raises by one (one counter for
+  the grid, as Process and Panels each keep theirs). Two Locks racing: the
+  second is refused, nothing partial written.
+- **Refused, nothing written:** a stale page; a row or column the table no
+  longer holds, including a gate or outcome retired meanwhile; a gate fixed by
+  its Review Robin session (the server checks, not only the page); a value the
+  column does not offer; a cell its dossier does not reach once the changes
+  are made (a draft, a withdrawn application, *No dossier yet*, or a column
+  past an outcome that does not take the dossier on); a release while its
+  emails are owed. *—* (gate) and *Pending* (outcome) clear a cell and need no
+  reaching; an outcome's *—* is a clear too.
+- **What is kept.** A gate's cell is *Entered* or *Not entered*, an outcome's
+  one of its values, each recorded with how it was set (`rule`, `hand` or
+  `csv`), who and when, the day being the one clock's (`clock.midday`), as the
+  page dates it. A cell with no row is *—* at a gate and *Pending* at an
+  outcome; absence is the one "nothing". A CSV's cell, like a hand change,
+  overrides its column's rule, so *Apply rules…* leaves it unless *Also replace
+  cells set by hand* is ticked. A gate's results are never written here: they
+  come from the seed now and Review Robin's pull later (AD6).
+- **Notes are derived on read**, never stored. An outcome's: the day it was
+  decided, or *Set by hand: <reason>* when a hand change has a reason (a
+  reason is optional). A gate's: its headline result's text, or the same hand
+  note. Notes on a gate's session state (*Not yet sent*) are not shown until
+  AD2T stores that state.
+- **Retired** dossiers leave the grid and keep their rows; so do the cells of
+  a gate or outcome removed on Process.
+- **Release per audience.** *Released* is saved by the same Lock: on records a
+  release to each audience Process emails for that outcome (applicants alone
+  when it emails no one); off keeps the rows and sets `withdrawn_at`, and on
+  again clears it. What a release opens, and to whom, is AD2V's.
+- **Decided** (ruling 38) is derived, never stored: an outcome's header shows
+  it when at least one dossier is at the outcome and none reached is *Pending*
+  (`stages.decided`); the page follows it live as cells change.
+
 **One table** (author, 2026-11-27): Create dossiers' entries are its rows too.
 A minted one is its dossier's row, *Created by hand · <title>* under its ID
 and a *By hand* chip; one with no dossier yet (before publishing) is drawn
@@ -1929,8 +1972,7 @@ people's row (as Process's) sits above the table, the page drawn again
 after an add or a CSV, what the box still held (pills not added, entries not
 found, a CSV's unread rows) kept across it (Codex on #4267); *Remove ticked* removes the ticked rows created by hand, each
 kept at once (a minted dossier retired, ruling 83), not under the lock. The
-Status filter's *By hand* shows them alone. The placeholder line says the
-cells are not saved and adding and removing these rows is. Process's
+Status filter's *By hand* shows them alone. Process's
 link to it reads *Save, then manage on Dossiers* on an item not yet saved, as
 the Form's link to Invitees does while the tab is not shown.
 An address bound to a directory account is a pill, as Panels shows a
@@ -1989,11 +2031,7 @@ verified one (author, 2026-11-28).
   Process sets what a release does and nothing is sent; turning it off asks
   *Withdraw the release of <outcome>?*. Cancelled, the checkbox goes back;
   confirmed, the note under it reads today's date *· as Process sets*, or
-  *Not yet*. *Ruled, not built (2026-11-18, ruling 38):* release is to be
-  recorded per audience (applicants, evaluators), each with its own time,
-  and an outcome's *Decided* derived from every reached cell having a
-  value, never stored; today one checkbox releases to every audience
-  Process sets.
+  *Not yet*; *Lock* saves it (above), and no email is sent.
 
 *Apply rules…* proposes each outcome and gate cell from the rule Process
 holds (branches in order, a form answer from the application's answers, the

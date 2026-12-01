@@ -40,8 +40,9 @@ Every value is kept, whatever is shown of it.
   - A gate's responses become final when the operator pulls them after the session closes (ruling 57).
   - A gate is keyed by a stable per-exercise key, not its number (ruling 37).
 - **Derived values**:
-  - **A gate's results:** up to three per gate, each derived from one response field. The derivation sets the result's type (ruling 21).
-  - **An outcome's value and combined result:** *Decided* is derived, not stored. Release is recorded per audience, each with its own time (ruling 38).
+  - **A gate's results:** up to three per gate, each derived from one response field. The derivation sets the result's type (ruling 21). As built (AD2H), `gate_result_value` holds one row per dossier and result: a number, or text for a list's value or joined comments. The headline result's text doubles as the gate's note on Dossiers. Today the seed writes them; Review Robin's pull will (AD6). Dossiers never does.
+  - **A dossier's entry at a gate and its value at an outcome:** `gate_entry` (*Entered* or *Not entered*) and `outcome_decision`, one row each per dossier and gate or outcome, keyed on the dossier. Each records how it was set (`rule`, `hand`, `csv` or `seed`), an optional reason, who and when. No row is *—* at a gate, *Pending* at an outcome. Dossiers' *Lock* writes them, guarded by `exercise.dossiers_revision`.
+  - **An outcome's value and combined result:** *Decided* is derived, not stored (`stages.decided`: some dossier holds a value and none reached is *Pending*). Release is recorded per audience, each with its own time (ruling 38), in `outcome_release`; withdrawing sets `withdrawn_at` and deletes nothing. A notes column is never stored: Dossiers derives each cell's note on read.
 - **Operator entries:** values set by hand on Dossiers, the panels and their people (ruling 4), and the setup on Process and Form. An operator entry is either a dossier item, with grants like the rest, or store-only. Both kinds exist (ruling 70).
 
 ## 3. The dossier
