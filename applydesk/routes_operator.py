@@ -655,10 +655,15 @@ def _check_process(exercise_id: str, sent: Any) -> Response:
     made = process_save.made_panels(sent, exercise.public_id)
     try:
         built, _ = process_save.build(sent, exercise.public_id, {k: k for k in made}, checking=True)
+        # The dossier fields the page holds, as its Save would keep them
+        # (Codex on #4338); none sent leaves the stored ones.
+        proposed = process_save.dossier_field_list(sent)
     except process_save.Refused as why:
         return JSONResponse({"error": str(why)}, status_code=400)
     plan = stages.Plan(stages.form_keyed(built, exercise.public_id), (), exercise.public_id)
-    forms = sample_data.rule_lists(exercise.public_id)
+    forms = sample_data.rule_lists(
+        exercise.public_id, None if proposed is None else [f for f in proposed if f.key]
+    )
     return JSONResponse(
         {"problems": {c.key: list(stages.rule_problems(plan, c, forms)) for c in plan.columns}}
     )

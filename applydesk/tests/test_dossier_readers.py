@@ -284,3 +284,41 @@ def test_a_reverting_save_may_add_a_rule_on_a_field_it_makes_choose_one() -> Non
     kept = _post_process(client, made, {"stages": stages_, "dossier_fields": [one]})
     assert kept.status_code == 200, kept.text
     assert [(f.key, f.exclusive) for f in dossier_fields.of(made)] == [("d1", True)]
+
+
+def test_the_outline_s_check_reads_the_fields_on_the_page() -> None:
+    """Codex on #4338: the live rule check reads the dossier fields the page
+    sends, so a rule on a field the page removes is flagged before Save."""
+    from applydesk.tests.test_new_exercise import PEOPLE, _client, _create, _post_process, _stage
+
+    client = _client()
+    made = _create(client)
+    dept = {
+        "key": "",
+        "label": "Department",
+        "type": "list",
+        "options": "Physics, Chemistry",
+        "exclusive": True,
+    }
+    outcome = {
+        "key": "o1",
+        "label": "Physicist",
+        "due": "",
+        "values": ["Yes", "No"],
+        "weights": {},
+        "rule": {"when": [["form", "d1", "is", "Physics"]], "then": "Yes", "otherwise": "No"},
+        "applicants_email": False,
+        "evaluators_email": False,
+    }
+    stages_ = [PEOPLE, _stage("Award", outcome=outcome)]
+    assert (
+        _post_process(client, made, {"stages": stages_, "dossier_fields": [dept]}).status_code
+        == 200
+    )
+    url = f"/applydesk/operator/exercises/{made}/process/problems"
+    kept = client.post(url, json={"stages": stages_})
+    assert kept.json()["problems"]["o1"] == []
+    dropped = client.post(url, json={"stages": stages_, "dossier_fields": []})
+    assert dropped.json()["problems"]["o1"] == [
+        "reads a dossier field no longer kept as a choose-one List field"
+    ]

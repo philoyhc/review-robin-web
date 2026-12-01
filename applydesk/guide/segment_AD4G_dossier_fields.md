@@ -86,6 +86,7 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
   - Author, 2026-12-01: a Create dossiers dossier has its own dossier page, linked from its Dossier ID on Dossiers. It shows its entry, its gates and outcomes, and its fields under *Shown to evaluators* and *Not shown*.
   - Author, 2026-12-01: a field whose entries hold values refuses any change those values would break (narrowed options, a tighter bound or length), naming one, as well as a type change. Widening stays open, and so does *Required*: a blank is not a held value, since an entry added through the search starts blank.
   - A rule reads a one-pick list, kept from when the field was choose-any, as its value (Codex on #4338).
+  - The Outline's live rule check reads the dossier fields the page sends (Codex on #4338).
   - Extract's page lists the file's own columns, the fields included (`extract.application_header`; Codex on #4338).
   - From the cold read: Process's *Save* checks a rule against the fields as the save leaves them, read in its own session (`rule_lists(fields=)`), and names a dossier field a rule reads that is gone. A save that reverts Create dossiers saves its fields after the stages, its rules read against the fields it keeps, then checked again once they are saved (`process_store.save(fields=)`, `recheck_rules`); a retired field's stored values are never read (Codex on #4338).
 
