@@ -6,12 +6,28 @@
    opens the dossier's /me page, the one evaluators open, in a new tab,
    as Review Robin's *Open reviewer surface*. Read only: Dossiers is
    where a cell changes. #}
-{% block title %}Dossier {{ application.dossier_id }} · {{ exercise.name }}{% endblock %}
+{% block title %}Dossier {{ dossier_id }} · {{ exercise.name }}{% endblock %}
 {% block content %}
-<div class="ptitle"><h1>Dossier {{ application.dossier_id }}</h1>
-  {% if participant_pages %}<span class="ev-head"><a class="btn btn-secondary" href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ application.dossier_id) }}" target="_blank" rel="noopener" data-od-as-evaluators>View as evaluators see it ↗<span class="visually-hidden"> (opens in a new tab)</span></a></span>{% endif %}</div>
+<div class="ptitle"><h1>Dossier {{ dossier_id }}</h1>
+  {% if participant_pages and application %}<span class="ev-head"><a class="btn btn-secondary" href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ application.dossier_id) }}" target="_blank" rel="noopener" data-od-as-evaluators>View as evaluators see it ↗<span class="visually-hidden"> (opens in a new tab)</span></a></span>{% endif %}</div>
 {% with read_only = true %}{% include "applydesk/_placeholder.html" %}{% endwith %}
+{% if application %}
 <p class="muted pc-intro">One dossier, as Dossiers holds it: its application, where it stands at each gate and outcome, and what evaluators read. Its cells change on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers') }}">Dossiers</a>.</p>
+{% else %}
+{# Segment AD4G: a dossier Create dossiers made, by hand or a CSV: its
+   entry, where it stands, and its dossier fields by whether evaluators
+   see them. #}
+<p class="muted pc-intro">One dossier, as Dossiers holds it: who it was created for, where it stands at each gate and outcome, and its dossier fields. Its cells change on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers') }}">Dossiers</a>; its fields, by uploading a CSV there.</p>
+<section class="card" data-od-card="entry">
+  <h2>Created by hand</h2>
+  <dl class="facts">
+    <dt>Person</dt><dd>{{ entry.name }}{% if exercise.blind %} <span class="chip chip-mute">Redacted to evaluators</span>{% endif %}</dd>
+    <dt>Email</dt><dd>{{ entry.email }}</dd>
+    <dt>Title</dt><dd>{{ entry.title or "—" }}</dd>
+  </dl>
+</section>
+{% endif %}
+{% if application %}
 <section class="card" data-od-card="application">
   <h2>Application</h2>
   <dl class="facts">
@@ -21,6 +37,7 @@
     <dt>Application ID</dt><dd><code>{{ application.public_id }}</code></dd>
   </dl>
 </section>
+{% endif %}
 <section class="card" data-od-card="progress">
   <h2>Gates and outcomes</h2>
   {% if columns %}
@@ -36,9 +53,19 @@
   </dl>
   {% else %}<p class="muted">No gates or outcomes yet: they are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>.</p>{% endif %}
 </section>
+{% if application %}
 <section class="card" data-od-card="shown">
   <h2>Shown to evaluators</h2>
   <p class="muted em-help">The answers evaluators read{% if exercise.blind %}, the applicant's name redacted{% endif %}.</p>
   <dl class="facts">{% for label, value in shown %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{{ value }}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl>
 </section>
+{% else %}
+{% for heading, flag, help in (("Shown to evaluators", true, "The dossier fields evaluators read."), ("Not shown", false, "The dossier fields kept from evaluators.")) %}
+<section class="card" data-od-card="{{ 'shown' if flag else 'not-shown' }}">
+  <h2>{{ heading }}</h2>
+  <p class="muted em-help">{{ help }}</p>
+  <dl class="facts">{% for f in dfields if f.shown == flag %}{% set v = dfield_text(entry.fields.get(f.key)) %}<dt>{{ f.label }}</dt><dd{% if not v %} class="muted"{% endif %}>{{ v or "—" }}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl>
+</section>
+{% endfor %}
+{% endif %}
 {% endblock %}

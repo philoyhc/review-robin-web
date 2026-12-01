@@ -2037,10 +2037,37 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
     page, the one evaluators open, in a new tab, as Review Robin's *Open
     reviewer surface*. A draft has no dossier (ruling 32): a 404."""
     exercise = exercise_or_404(exercise_id)
+    plan = stages.plan_of(exercise.public_id)
+    # Segment AD4G (author, 2026-12-01): a Create dossiers dossier has a page
+    # too, its entry and its fields where an application's would be.
+    if is_public_id(dossier_id):
+        entry = next(
+            (h for h in dossiers.hand_rows(exercise.public_id) if h.dossier_id == dossier_id),
+            None,
+        )
+        if entry is not None:
+            held = next((r for r in plan.rows if r.dossier.public_id == dossier_id), None)
+            return render(
+                request,
+                "applydesk/operator/dossier.html",
+                area=OPERATOR_LOBBY,
+                crumb_child=f"Dossier {dossier_id}",
+                nav=exercise_nav(exercise.public_id, "dossiers"),
+                status=workflow.status_row(exercise),
+                exercise=exercise,
+                application=None,
+                dossier_id=dossier_id,
+                entry=entry,
+                dfields=dossier_fields.of(exercise.public_id),
+                dfield_text=dossier_fields.text,
+                columns=plan.columns,
+                cells=held.cells if held else {},
+                going_on=stages.going_on,
+                shown=(),
+            )
     app = dossier_or_404(exercise, dossier_id)
     if app.state == "Draft":  # no dossier until it is submitted (ruling 32)
         raise HTTPException(status_code=404)
-    plan = stages.plan_of(exercise.public_id)
     row = next((r for r in plan.rows if r.dossier.key == app.public_id), None)
     return render(
         request,
@@ -2051,6 +2078,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
         status=workflow.status_row(exercise),
         exercise=exercise,
         application=app,
+        dossier_id=dossier_id,
         columns=plan.columns,
         cells=row.cells if row else {},
         going_on=stages.going_on,
