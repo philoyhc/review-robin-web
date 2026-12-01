@@ -83,6 +83,8 @@ Closed 2026-12-01. Built as planned in #4334 to #4339 (rungs 2 to 6), rung 5 cut
 
 **Reads:** `diff-reviewer` twice, the cumulative diff from `583d0ae` split at the rung 4 boundary past ~1,500 lines. Rungs 2 to 4: nothing significant, four low findings, all fixed (stale and archived first, the 40-field message, a String's minimum, the held-values ruling asked). Rungs 5a to 6: two medium (an alias duplicating or retiring a dossier; Process's rule check reading pre-save fields) and six low, all fixed or recorded. Codex: two findings on rung 4, six on 5a, seven on 5b and one on 6, all real and fixed, each with a test.
 
+**Spec:** `spec-writer` wrote `applications.md` and `architecture.md` at the close. Its four flags were settled without changing a decision: the *Required* column (above), fixed before and after a save, the Form menu enabling only fits, and the preview's row count left unspecced.
+
 **Out of AD4G, shipped beside it:** the local seed's submitted applications hold their dossiers, and a row without one reads *No dossier yet* (#4340).
 
 ## PR ladder
