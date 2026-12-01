@@ -138,6 +138,29 @@ def test_a_value_takes_the_form_s_rules() -> None:
     assert dossier_fields.check(DEPT, "Physics") == ""
 
 
+def test_create_dossiers_shows_its_fields_sub_card(session: Session, exercise: Exercise) -> None:
+    """Rung 3, scaffold: a *Dossier fields* sub-card on Create dossiers, its
+    rows drawn from the saved fields, its controls not yet wired."""
+    from fastapi.testclient import TestClient
+
+    from applydesk.tests._host import host_with
+
+    client = TestClient(host_with(("applydesk",))[0])
+    url = f"/applydesk/operator/exercises/{exercise.public_id}/process"
+    page = client.get(url).text
+    assert '<span class="gsec-t">Dossier fields</span>' in page
+    assert "No dossier fields yet." in page
+    assert 'data-df-act="add" disabled' in page
+    dossier_fields.save(session, exercise, [DEPT, YEAR], None)
+    session.commit()
+    page = client.get(url).text
+    # The cards alone, not the new items' templates after them.
+    cards = page[page.index('id="pc-cards"') : page.index('<template id="pc-new-stage">')]
+    assert cards.count('class="pr-row" data-df="') == 2
+    assert "data-gsec-sum>Department · Year<" in cards
+    assert "Integer · Required" in cards
+
+
 def test_a_key_sent_twice_is_not_one_row_twice(session: Session, exercise: Exercise) -> None:
     """Codex on #4334: the second field sent with a live key is a new one,
     so no field sent is lost."""

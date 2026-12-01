@@ -23,6 +23,7 @@ from applydesk import (
     db,
     directory,
     directory_check,
+    dossier_fields,
     dossiers,
     email_store,
     extract,
@@ -2133,6 +2134,9 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         },
         # Ruling 77: Create dossiers' list, read where Process draws it.
         cand_list=(_candidates_of(exercise.public_id) if section == "process" else ()),
+        # Segment AD4G: the dossier's own fields, on Create dossiers.
+        dfields=(dossier_fields.of(exercise.public_id) if section == "process" else ()),
+        dfield_types=dossier_fields.TYPE_NAMES,
         # The Dossiers page's one table (author, 2026-11-27): Create
         # dossiers' entries, by their dossier once minted, else as rows of
         # their own until publishing mints them.
