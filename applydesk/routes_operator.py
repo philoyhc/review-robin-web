@@ -572,6 +572,11 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
         renamed = panels_store.adopt(session, exercise.public_id, got.get("pools"), wanted, actor)
         taken = process_store.taken_keys(session, exercise.public_id)
         built, ticks = process_save.build(sent, exercise.public_id, renamed, taken)
+        # The dossier's own fields (segment AD4G), before the stages: a
+        # save that publishes Create dossiers keeps the fields it defines.
+        fields = process_save.dossier_field_list(sent)
+        if fields is not None:
+            dossier_fields.save_for(session, exercise.public_id, fields, actor)
         process_store.save(session, exercise.public_id, built, opened, actor)
         # How many dossiers one person may hold, one setting for the
         # exercise shown on each populating item (segment AD2K).
@@ -590,6 +595,7 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
         panels_store.Refused,
         candidates.Refused,
         exercise_store.Refused,
+        dossier_fields.Refused,
     ) as why:
         session.rollback()
         return JSONResponse({"error": str(why)}, status_code=400)
@@ -972,6 +978,11 @@ def _invitees_of(public_id: str) -> tuple[candidates.Listed, ...]:
         return invitees.listing(session, public_id)
     finally:
         session.close()
+
+
+def _dfields_fixed(public_id: str) -> bool:
+    """Whether the dossier fields are fixed: Create dossiers published."""
+    return dossier_fields.fixed_of(public_id)
 
 
 def _candidates_of(public_id: str) -> tuple[candidates.Listed, ...]:
@@ -2136,6 +2147,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         cand_list=(_candidates_of(exercise.public_id) if section == "process" else ()),
         # Segment AD4G: the dossier's own fields, on Create dossiers.
         dfields=(dossier_fields.of(exercise.public_id) if section == "process" else ()),
+        dfields_fixed=(_dfields_fixed(exercise.public_id) if section == "process" else False),
         dfield_types=dossier_fields.TYPE_NAMES,
         # The Dossiers page's one table (author, 2026-11-27): Create
         # dossiers' entries, by their dossier once minted, else as rows of
@@ -2218,6 +2230,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         collated=stages.collated,
         derivation_text=stages.derivation_text,
         blank_field=stages.ResponseField("", "", stages.Field()),
+        blank_dfield=dossier_fields.Field("", ""),
         assignments=functools.partial(stages.assignments, exercise.public_id),
         assignment_state=stages.assignment_state,
         assignment_counts=stages.assignment_counts,

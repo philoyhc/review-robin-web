@@ -1,0 +1,58 @@
+"""The Dossier fields sub-card in a real Chromium (segment AD4G rung 4): a
+field added, its type's own boxes shown, saved with Process and drawn
+again with its key. Without a Chromium build the test skips, saying why;
+``RRW_REQUIRE_BROWSER=1`` (set by CI) turns that skip into a failure."""
+
+from __future__ import annotations
+
+from playwright.sync_api import Page
+from sqlalchemy import select, update
+
+from applydesk import db, dossier_fields, local_seed
+from applydesk.models import Exercise
+from applydesk.models import Stage as StageRow
+from applydesk.tests.test_form_browser import ORIGIN
+from applydesk.tests.test_form_browser import page as page  # the fixture, re-exported
+
+
+def _draft_create_dossiers() -> str:
+    made = next(m for m in local_seed.seed_local() if m.name == local_seed.CREATE_DOSSIERS)
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == made.public_id)).one()
+        session.execute(
+            update(StageRow)
+            .where(StageRow.exercise_id == ex.id, StageRow.kind == "candidates")
+            .values(status="draft")
+        )
+        session.commit()
+    finally:
+        session.close()
+    return made.public_id
+
+
+def test_a_field_is_added_and_saved_with_process(page: Page) -> None:
+    public_id = _draft_create_dossiers()
+    page.goto(f"{ORIGIN}/applydesk/operator/exercises/{public_id}/process")
+    card = page.locator("#pc-cards > .pc").first
+    if card.get_attribute("data-open") is None:
+        card.locator("[data-fc-toggle]").click()
+    sub = card.locator('[data-gsec="dfields"]')
+    sub.locator("> summary").click()
+    sub.locator('[data-df-act="add"]').click()
+    row = sub.locator("[data-df]").last
+    row.locator('[data-df-q="label"]').fill("Department")
+    row.locator('[data-df-q="type"]').select_option("list")
+    assert row.locator('[data-df-g="list"]').is_visible()
+    assert row.locator('[data-df-g="number"]').is_hidden()
+    row.locator('[data-df-q="options"]').fill("Physics, Chemistry")
+    row.locator('[data-df-q="required"]').check()
+    assert row.locator("[data-df-sum]").text_content() == "List · Required"
+    assert sub.locator("[data-gsec-sum]").text_content() == "Department"
+    assert page.locator("[data-unsaved]").is_visible()
+    with page.expect_navigation():
+        page.locator("[data-fb-save]").click()
+    assert [(f.key, f.label, f.type) for f in dossier_fields.of(public_id)] == [
+        ("d1", "Department", "list")
+    ]
+    assert page.locator('#pc-cards [data-df="d1"]').count() == 1

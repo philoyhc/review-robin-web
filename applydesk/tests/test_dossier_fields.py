@@ -143,12 +143,13 @@ def test_create_dossiers_shows_its_fields_sub_card(session: Session, exercise: E
 
     from applydesk.tests._host import host_with
 
+    session.commit()  # the stage back to draft, as the page reads it
     client = TestClient(host_with(("applydesk",))[0])
     url = f"/applydesk/operator/exercises/{exercise.public_id}/process"
     page = client.get(url).text
     assert '<span class="gsec-t">Dossier fields</span>' in page
     assert "No dossier fields yet." in page
-    assert 'data-df-act="add" disabled' in page
+    assert 'data-df-act="add">+Field' in page  # live on a draft (rung 4)
     dossier_fields.save(session, exercise, [DEPT, YEAR], None)
     session.commit()
     page = client.get(url).text
@@ -157,3 +158,39 @@ def test_create_dossiers_shows_its_fields_sub_card(session: Session, exercise: E
     assert cards.count('class="pr-row" data-df="') == 2
     assert "data-gsec-sum>Department · Year<" in cards
     assert "Integer · Required" in cards
+
+
+def test_process_s_save_keeps_the_fields_and_refuses_a_bad_one() -> None:
+    """Rung 4: the fields travel with Process's *Save*; none sent (no
+    Create dossiers on the page) leaves them; a bad one refuses the save."""
+    from applydesk.tests.test_new_exercise import _client, _create, _post_process, _stage
+
+    client = _client()
+    made = _create(client)
+    sent = {
+        "stages": [_stage("People", candidates=True), _stage("Review")],
+        "dossier_fields": [
+            {
+                "key": "",
+                "label": "Department",
+                "type": "list",
+                "options": "Physics, Chemistry",
+                "exclusive": True,
+                "required": True,
+                "shown": True,
+            },
+            {"key": "", "label": "Year", "type": "integer", "min": "1", "max": "4"},
+        ],
+    }
+    assert _post_process(client, made, sent).status_code == 200
+    assert [(f.key, f.label) for f in dossier_fields.of(made)] == [
+        ("d1", "Department"),
+        ("d2", "Year"),
+    ]
+    # Left alone when the page sends none.
+    assert _post_process(client, made, {"stages": sent["stages"]}).status_code == 200
+    assert len(dossier_fields.of(made)) == 2
+    bad = {**sent, "dossier_fields": [{"key": "", "label": "Email", "type": "string"}]}
+    refused = _post_process(client, made, bad)
+    assert refused.status_code == 400 and "the CSV's own column" in refused.json()["error"]
+    assert len(dossier_fields.of(made)) == 2

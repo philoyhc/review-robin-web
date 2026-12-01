@@ -150,6 +150,16 @@ def fixed(session: Session, exercise: Exercise) -> bool:
     return found is not None
 
 
+def fixed_of(public_id: str) -> bool:
+    """`fixed`, read in a session of its own for a page."""
+    session = db.new_session()
+    try:
+        exercise = session.scalar(select(Exercise).where(Exercise.public_id == public_id))
+        return exercise is not None and fixed(session, exercise)
+    finally:
+        session.close()
+
+
 def _number(text: str) -> Decimal | None:
     try:
         n = Decimal(text)
@@ -198,6 +208,14 @@ def _held(session: Session, exercise: Exercise, key: str) -> bool:
         if values and values.get(key) not in (None, "", []):
             return True
     return False
+
+
+def save_for(
+    session: Session, public_id: str, sent: Sequence[Field], actor: Person | None
+) -> tuple[Field, ...]:
+    """`save` for the exercise ``public_id``, as Process's *Save* calls it."""
+    exercise = session.scalars(select(Exercise).where(Exercise.public_id == public_id)).one()
+    return save(session, exercise, sent, actor)
 
 
 def save(
