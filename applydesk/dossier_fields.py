@@ -161,6 +161,14 @@ def _shape(f: Field, n: int) -> None:
         raise Refused(f"{what}'s options are too long.", "options")
     if f.type == "list" and not [o for o in f.options.split(",") if o.strip()]:
         raise Refused(f"{what} is a list with no options.", "options")
+    if f.type == "string":
+        # A length, read as the value's check reads it (`submissions._count`):
+        # whole characters, digits only (Codex on #4334).
+        for name, bound in (("minimum length", f.min), ("maximum length", f.max)):
+            if bound.strip() and not (bound.strip().isascii() and bound.strip().isdigit()):
+                raise Refused(f"{what}'s {name} is not a whole number of characters.", "bounds")
+        if f.step.strip():
+            raise Refused(f"{what} is a String: it takes no step.", "bounds")
     if f.type in ("integer", "decimal", "string"):
         for name, bound in (("minimum", f.min), ("maximum", f.max), ("step", f.step)):
             if bound.strip() and _number(bound.strip()) is None:
@@ -215,7 +223,16 @@ def save(
     rows = _rows(session, exercise)
     live = {r.key: r for r in rows if r.retired_at is None}
     taken = {r.key for r in rows}
-    wanted = [(live.get(f.key), f.key if f.key in live else "", f) for f in sent]
+    # A live key goes to the first field sent with it; a second sent with
+    # the same key is a new field, never the same row twice (Codex on #4334).
+    wanted: list[tuple[DossierField | None, str, Field]] = []
+    used: set[str] = set()
+    for f in sent:
+        if f.key in live and f.key not in used:
+            used.add(f.key)
+            wanted.append((live[f.key], f.key, f))
+        else:
+            wanted.append((None, "", f))
     kept = {k for _, k, _ in wanted if k}
     unchanged = (
         len(sent) == len(live)

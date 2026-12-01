@@ -87,6 +87,8 @@ def test_keys_are_minted_kept_through_a_rename_and_never_reused(
         ([Field("", "Weeks", "integer", min="x")], "bounds"),
         ([Field("", "Weeks", "integer", min="5", max="2")], "bounds"),
         ([Field("", "Area"), Field("", " area ")], "twice"),
+        ([Field("", "Notes", "string", max="10.0")], "bounds"),
+        ([Field("", "Notes", "string", min="1e1")], "bounds"),
     ],
 )
 def test_a_bad_shape_is_refused(
@@ -134,3 +136,13 @@ def test_a_value_takes_the_form_s_rules() -> None:
     assert dossier_fields.check(YEAR, "3") == ""
     assert dossier_fields.check(DEPT, "Biology") == "Choose from the options given."
     assert dossier_fields.check(DEPT, "Physics") == ""
+
+
+def test_a_key_sent_twice_is_not_one_row_twice(session: Session, exercise: Exercise) -> None:
+    """Codex on #4334: the second field sent with a live key is a new one,
+    so no field sent is lost."""
+    (first,) = dossier_fields.save(session, exercise, [Field("", "First")], None)
+    saved = dossier_fields.save(
+        session, exercise, [Field(first.key, "First"), Field(first.key, "Second")], None
+    )
+    assert [(f.key, f.label) for f in saved] == [("d1", "First"), ("d2", "Second")]
