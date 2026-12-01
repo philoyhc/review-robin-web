@@ -4,6 +4,8 @@
 
 Two items, each closing on its own, in the order the series file gives. **Item 1** is the first part: the scratch store removed, with *New exercise* and *Duplicate* making ordinary exercises and test exercises seeded instead. **Item 2** is request-scoped loading, SQL paging and the sample-data path off production. Item 2 is planned here when Item 1 closes, and absorbs the read costs noted at the AD2D and AD2L closes.
 
+**Retired 2026-12-01** (author): Item 1 closed 2026-11-23; Item 2 was never planned here and is not built. Its work, request-scoped loading, SQL paging and the sample data off production, is a follow-up in `applydesk/guide/todo_master.md` ("Follow-ups from closed plans"), to be planned when it is taken.
+
 ## Item 1 — Ordinary exercises, seeded
 
 ### Opportunity
