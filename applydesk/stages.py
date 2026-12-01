@@ -812,13 +812,11 @@ def _stored_stages(exercise_id: str) -> tuple[Stage, ...] | None:
     return process_store.stored_stages(exercise_id)
 
 
-def _blank_cells(rows: tuple[Row, ...], saved: tuple[Stage, ...]) -> tuple[Row, ...]:
-    """A sample's rows under its saved timeline: a column the sample never
-    had (added on Process) is blank for each, until AD2F stores cells."""
-    keys = [c.key for st in saved for c in st.columns]
-    return tuple(
-        Row(r.dossier, {**{k: Cell("") for k in keys if k not in r.cells}, **r.cells}) for r in rows
-    )
+def _blank(rows: tuple[Row, ...], timeline: tuple[Stage, ...]) -> tuple[Row, ...]:
+    """Each row blank in every column: a sample never seeded (a database
+    migrated but not seeded), whose cells are not in the store."""
+    keys = [c.key for st in timeline for c in st.columns]
+    return tuple(Row(r.dossier, {k: Cell("") for k in keys}) for r in rows)
 
 
 def sample_timeline(exercise_id: str) -> tuple[Stage, ...] | None:
@@ -843,31 +841,27 @@ def sample_keys(exercise_id: str) -> frozenset[str]:
 
 
 def plan_of(exercise_id: str) -> Plan:
-    """The stages and every application's cells for one exercise. An
-    exercise not yet set up has one stage: a sample's holds the form, an
-    ordinary one's nothing, as a new exercise starts (ruling 83). Once
-    Process has saved it, its stored stages; a sample's cells stay the
-    sample's until AD2F stores them. A rule's form condition names its
-    question by key (``form_keyed``)."""
+    """The stages and every dossier's cells for one exercise. An exercise
+    not yet set up has one stage: a sample's holds the form, an ordinary
+    one's nothing, as a new exercise starts (ruling 83). Once Process has
+    saved it, its stored stages and its stored cells (segment AD2H,
+    `cells.rows_of`), a sample's as any other's: the seed stores both. A
+    rule's form condition names its question by key (``form_keyed``)."""
     apps = sample_data.applications_of(exercise_id)
     saved = _stored_stages(exercise_id)
     if saved is not None:
-        from applydesk import dossiers  # it reads the store this module builds on
+        from applydesk import cells, dossiers  # they read the store this module builds on
 
         saved = form_keyed(saved, exercise_id)
         # Create dossiers' dossiers (AD2F), after the applications, on a sample's
         # saved timeline as on any other (Codex on #4246).
         theirs = tuple(
-            Row(Dossier(public_id, public_id, name, email), {})
+            Dossier(public_id, public_id, name, email)
             for public_id, name, email in dossiers.candidate_rows(exercise_id)
         )
-        if exercise_id in _STAGES:
-            rows = _model_rows(apps) if exercise_id == "wa9juxbc2t" else _small_rows(apps)
-        else:
-            rows = tuple(Row(dossier_of(a), {}) for a in apps)
-        # Every column blank where a row has none, until AD2H stores cells:
-        # the grid reads each row's cell for every column (cold read).
-        return Plan(saved, _blank_cells(rows + theirs, saved), exercise_id)
+        columns = tuple(c for st in saved for c in st.columns)
+        of = tuple(dossier_of(a) for a in apps) + theirs
+        return Plan(saved, cells.rows_of(exercise_id, columns, of), exercise_id)
     if exercise_id not in _STAGES:
         e = sample_data.sample(exercise_id)  # an ordinary one: Draft, no dates
         when = _exercise_span(e) if e else None
@@ -876,8 +870,9 @@ def plan_of(exercise_id: str) -> Plan:
         # adds a Form or Create dossiers as its first item. A sample keeps its form.
         only = Stage(1, "", when, form=e is not None, status=status)
         return Plan((only,), tuple(Row(dossier_of(a), {}) for a in apps), exercise_id)
-    rows = _model_rows(apps) if exercise_id == "wa9juxbc2t" else _small_rows(apps)
-    return Plan(form_keyed(_STAGES[exercise_id], exercise_id), rows, exercise_id)
+    timeline = form_keyed(_STAGES[exercise_id], exercise_id)
+    rows = tuple(Row(dossier_of(a), {}) for a in apps)
+    return Plan(timeline, _blank(rows, timeline), exercise_id)
 
 
 def form_keyed(built: tuple[Stage, ...], exercise_id: str) -> tuple[Stage, ...]:
