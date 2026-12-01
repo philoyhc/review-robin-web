@@ -66,6 +66,7 @@ Open; the cumulative read's base is `b1dacab` (main before rung 2).
   - Diverged: the samples' pages change where the ruling says (session-state notes gone), and the third sample's drafts read blank rather than *Entered*, since a draft has no dossier (ruling 32). `applydesk/tests/test_cells_seed.py` compares the rest with the draw.
 - Rung 4 (2026-12-01): *Lock* posts the cells changed since *Unlock* to `POST …/dossiers/cells` (`cells.save`), guarded by `exercise.dossiers_revision` and audited `cell.saved`; a stale page, a fixed gate, an unknown value or a cell its dossier would not reach is refused, nothing written. *—* and *Pending* clear a cell. Each saved cell is dated by the one clock's day (AD-40), as the page dates it. The placeholder line leaves Dossiers; a release stays on the page until rung 5.
   - Decided at build: a CSV's cell is saved as `csv` and reads back as overriding its rule, as the page always marked it, so a rule run leaves it unless told to replace hand changes.
+- Rung 5 (2026-12-01): *Released* is saved at *Lock* in the same transaction (`cells.save`'s `releases`): on records a release to each audience Process emails (applicants alone when it emails no one), refused while its emails are owed (AD-21); off sets `withdrawn_at`. *Decided* (ruling 38) is `stages.decided`, shown on the outcome's header and followed live on the page. Last build rung: the cumulative `diff-reviewer` read from `b1dacab`.
 
 ## PR ladder
 
