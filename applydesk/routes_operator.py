@@ -19,6 +19,7 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 from applydesk import (
     allowlist,
     candidates,
+    cells,
     clock,
     db,
     directory,
@@ -1148,11 +1149,11 @@ def _table_sent(v: Any) -> dict[str, dict[str, tuple[str, bool]]] | None:
     if not isinstance(v, dict):
         return None
     out: dict[str, dict[str, tuple[str, bool]]] = {}
-    for app, cells in cast(dict[Any, Any], v).items():
-        if not isinstance(app, str) or not isinstance(cells, dict):
+    for app, held in cast(dict[Any, Any], v).items():
+        if not isinstance(app, str) or not isinstance(held, dict):
             return None
         own: dict[str, tuple[str, bool]] = {}
-        for key, cell in cast(dict[Any, Any], cells).items():
+        for key, cell in cast(dict[Any, Any], held).items():
             if not (
                 isinstance(key, str) and isinstance(cell, list) and len(cast(list[Any], cell)) == 2
             ):
@@ -1191,6 +1192,80 @@ def _propose(exercise_id: str, sent: Any) -> Response:
             "skipped": list(proposal.skipped),
         }
     )
+
+
+@router.post("/exercises/{exercise_id}/dossiers/cells", name="applydesk_dossiers_cells")
+async def dossiers_cells(request: Request, exercise_id: str) -> Response:
+    """Dossiers' *Lock* (segment AD2H rung 4): the cells changed since
+    *Unlock*, kept in one transaction, guarded by the revision the page
+    opened at (`cells.save`)."""
+    gate.same_site(request)
+    if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+        raise HTTPException(status_code=415)
+    body = await request.body()
+    if len(body) > _PROPOSAL_BODY:
+        raise HTTPException(status_code=413)
+    try:
+        sent = json.loads(body)
+    except (ValueError, RecursionError):  # too deep a body reads as malformed
+        raise HTTPException(status_code=400) from None
+    return await run_in_threadpool(_save_cells, request, exercise_id, sent)
+
+
+def _changes_sent(v: Any) -> tuple[cells.Change, ...] | None:
+    """The page's changed cells, ``[{row, key, value, how}]``, else None."""
+    if not isinstance(v, list) or len(cast(list[Any], v)) > 100_000:
+        return None
+    out: list[cells.Change] = []
+    for item in cast(list[Any], v):
+        if not isinstance(item, dict):
+            return None
+        got = cast(dict[str, Any], item)
+        fields = [got.get(k) for k in ("row", "key", "value", "how")]
+        if not all(isinstance(f, str) and len(f) <= 500 for f in fields):
+            return None
+        row, key, value, how = cast(list[str], fields)
+        out.append(cells.Change(row, key, value, how))
+    return tuple(out)
+
+
+def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
+    exercise = exercise_or_404(exercise_id)
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
+    changes, revision = _changes_sent(got.get("cells")), got.get("revision")
+    if changes is None or not isinstance(revision, int) or isinstance(revision, bool):
+        return JSONResponse({"error": "The table sent is malformed."}, status_code=400)
+    session = db.new_session()
+    try:
+        actor = people.resolve(session, identity)
+        saved = cells.save(
+            session,
+            exercise.public_id,
+            revision,
+            changes,
+            actor,
+            lambda g: locks.cells_lock(exercise, g).fixed,
+            clock.midday(sample_data.timezone(exercise)),
+        )
+        session.commit()
+    except cells.Refused as why:
+        session.rollback()
+        return JSONResponse({"error": str(why)}, status_code=409)
+    except (IntegrityError, OperationalError) as error:
+        # Another Lock won the race: reload and try again (cold read).
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        return JSONResponse(
+            {"error": "Not saved: the table was saved since this page opened. Reload to see it."},
+            status_code=409,
+        )
+    finally:
+        session.close()
+    return JSONResponse({"revision": saved})
 
 
 @router.get("/exercises/{exercise_id}/panels/search", name="applydesk_panels_search")
@@ -2196,6 +2271,8 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
     # read after, a save between would pair the old timeline with the new
     # revision, and the page's next save would overwrite it unrefused.
     process_revision = workflow.process_revision(exercise.public_id)
+    # The grid's, before its cells are read, likewise (segment AD2H).
+    dossiers_revision = cells.revision(exercise.public_id) if section == "dossiers" else 0
     return render(
         request,
         "applydesk/operator/section.html",
@@ -2211,6 +2288,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         interviewers=sample_data.interviewers_of(exercise.public_id),
         extract=extract.of(exercise) if section == "extract" else None,
         dossiers_csv=extract.zip_name(exercise, "dossiers", ext="csv"),
+        dossiers_revision=dossiers_revision,
         redraft_closed=workflow.closed_by(exercise.public_id) if section == "dossiers" else {},
         form_taking=submissions.taking(exercise.public_id) if section == "dossiers" else False,
         today=clock.short(clock.today(sample_data.timezone(exercise))),

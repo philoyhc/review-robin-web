@@ -64,6 +64,8 @@ Open; the cumulative read's base is `b1dacab` (main before rung 2).
 - Author, 2026-12-01: **a gate's note is its headline result's text** (`gate_result_value.text`, beside the number), as Review Robin's pull would send it with its counts; a note on a gate's session state ("Not yet sent") goes until AD2T stores that state.
 - Rung 3 (2026-12-01): `plan_of` reads every saved exercise's cells from the store (`cells.rows_of`); `_model_rows` / `_small_rows` are the seed's alone (`stages.sample_cells`), and a sample never seeded reads blank. A stored cell shows as it is; one with no row is *—* or *Pending* where its dossier reaches the column (`going_on`), else blank. `Cell` keeps its shape: *how* shows as `by_hand`, who and when wait for rung 4's readers.
   - Diverged: the samples' pages change where the ruling says (session-state notes gone), and the third sample's drafts read blank rather than *Entered*, since a draft has no dossier (ruling 32). `applydesk/tests/test_cells_seed.py` compares the rest with the draw.
+- Rung 4 (2026-12-01): *Lock* posts the cells changed since *Unlock* to `POST …/dossiers/cells` (`cells.save`), guarded by `exercise.dossiers_revision` and audited `cell.saved`; a stale page, a fixed gate, an unknown value or a cell its dossier would not reach is refused, nothing written. *—* and *Pending* clear a cell. Each saved cell is dated by the one clock's day (AD-40), as the page dates it. The placeholder line leaves Dossiers; a release stays on the page until rung 5.
+  - Decided at build: a CSV's cell is saved as `csv` and reads back as overriding its rule, as the page always marked it, so a rule run leaves it unless told to replace hand changes.
 
 ## PR ladder
 

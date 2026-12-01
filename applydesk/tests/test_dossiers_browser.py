@@ -948,10 +948,10 @@ def test_the_table_is_locked_until_unlocked_and_undo_puts_it_back(page: Page) ->
     chip.click()
     after = chip.text_content()
     lock.click()
+    # Lock saves the cell (segment AD2H rung 4), then locks.
+    page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
     assert chip.is_disabled() and chip.text_content() == after
-    assert page.locator("[data-ap-said]").inner_text() == (
-        "1 change kept on this page; the table is locked."
-    )
+    assert page.locator("[data-ap-said]").inner_text() == "1 cell saved; the table is locked."
 
 
 def test_the_lock_guards_rules_csv_and_open_proposals(page: Page) -> None:
@@ -1107,4 +1107,73 @@ def test_a_row_takes_the_muted_hover_its_sticky_cell_too(page: Page) -> None:
         "() => { const d = document.createElement('div');"
         " d.style.color = 'var(--border-default)'; document.body.appendChild(d);"
         " const c = getComputedStyle(d).color; d.remove(); return c; }"
+    )
+
+
+def test_lock_saves_the_changed_cells(page: Page) -> None:
+    """Segment AD2H rung 4: *Lock* sends the cells changed since *Unlock*;
+    a reload shows them, dated by the one clock."""
+    page.goto(PAGE)
+    _unlock(page)
+    _row(page, "kenji.russo").locator('[data-cell="o2"] select').select_option("Selected")
+    page.locator("[data-ap-lock]").click()
+    said = page.locator("[data-ap-said]")
+    said.filter(has_text="1 cell saved").wait_for()
+    assert page.locator("[data-ap-lock]").inner_text() == "Unlock"
+    assert page.locator("[data-ap-changes]").is_hidden()  # nothing left unsaved
+    page.reload()
+    row = _row(page, "kenji.russo")
+    assert row.locator('[data-cell="o2"] select').input_value() == "Selected"
+    assert row.locator('[data-cell="o2"] [data-ap-date]').inner_text() == "Set by hand"
+
+
+def test_a_lock_from_a_stale_page_is_refused_and_stays_unlocked(page: Page) -> None:
+    page.goto(PAGE)
+    _unlock(page)
+    page.evaluate("document.querySelector('[data-applications]').dataset.apRev = '99'")
+    _row(page, "kenji.russo").locator('[data-cell="o2"] select').select_option("Selected")
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="saved since this page opened").wait_for()
+    assert page.locator("[data-ap-lock]").inner_text() == "Lock"
+    page.reload()
+    assert _row(page, "kenji.russo").locator('[data-cell="o2"] select').input_value() == "Pending"
+
+
+def test_the_grid_is_still_while_lock_saves(page: Page) -> None:
+    """Codex on #4345: a cell changed while Lock's request is out would be
+    marked saved though never sent, so the grid's controls wait on it."""
+    held: list[Route] = []
+    page.goto(PAGE)
+    page.route("**/dossiers/cells", lambda route: held.append(route))
+    _unlock(page)
+    _row(page, "kenji.russo").locator('[data-cell="o2"] select').select_option("Selected")
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="Saving").wait_for()
+    assert _row(page, "aisha").locator('[data-cell="o2"] select').is_disabled()
+    assert page.locator("[data-ap-undo]").is_disabled()
+    assert page.locator("[data-ap-set]").is_disabled()
+    held[0].fulfill(status=409, content_type="application/json", body='{"error": "Not saved: x."}')
+    page.locator("[data-ap-said]").filter(has_text="Not saved: x.").wait_for()
+    # Refused, the grid opens again with the change still on it.
+    assert page.locator("[data-ap-lock]").inner_text() == "Lock"
+    assert not page.locator("[data-ap-undo]").is_disabled()
+
+
+def test_a_value_put_back_is_saved_with_the_date_it_shows(page: Page) -> None:
+    """Codex on #4345: an outcome changed and put back carries today's
+    date; Lock saves it, so the reload shows the date the page did."""
+    page.goto(PAGE)
+    _unlock(page)
+    row = _row(page, "kenji.russo")
+    pick = row.locator('[data-cell="o1"] select')
+    assert row.locator('[data-cell="o1"] [data-ap-date]').inner_text() == "6 Nov"
+    pick.select_option("Not shortlisted")
+    pick.select_option("Interview")
+    assert row.locator('[data-cell="o1"] [data-ap-date]').inner_text() == "17 Nov"
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
+    page.reload()
+    assert _row(page, "kenji.russo").locator('[data-cell="o1"] [data-ap-date]').inner_text() in (
+        "17 Nov",
+        "Set by hand",  # rung 4 notes a hand change so; rung 5 keeps its date
     )

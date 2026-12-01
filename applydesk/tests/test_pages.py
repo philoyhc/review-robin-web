@@ -158,7 +158,7 @@ def test_every_page_of_the_map_answers_locally(client: TestClient, path: str) ->
 def _saves(path: str) -> bool:
     """The pages that save (AD2B, AD2C, AD2E, AD2D) carry no placeholder
     line (AD1U Item 3): the Lobby, an exercise's Home, Form, Process,
-    Panels and Emails."""
+    Panels and Emails, and Dossiers once Lock saves (AD2H rung 4)."""
     if path in ("/applydesk/", "/applydesk/operator"):
         return True  # both land on the Lobby
     # An applicant's exercise and application pages are real (AD4C); the
@@ -166,10 +166,8 @@ def _saves(path: str) -> bool:
     if re.fullmatch(r"/applydesk/me/exercises/[a-z0-9]{10}(/applications/[a-z0-9]{10})?", path):
         return True
     tail = path.removeprefix("/applydesk/operator/exercises")
-    return (
-        tail == ""
-        or re.fullmatch(r"/[a-z0-9]{10}(/form|/process|/panels|/emails)?", tail) is not None
-    )
+    saving = r"/[a-z0-9]{10}(/form|/process|/panels|/emails|/dossiers)?"
+    return tail == "" or re.fullmatch(saving, tail) is not None
 
 
 _SAVES = frozenset(p for p in PAGES if _saves(p))

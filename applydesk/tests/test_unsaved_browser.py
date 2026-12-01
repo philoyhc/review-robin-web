@@ -110,28 +110,19 @@ def test_what_is_not_a_change_leaves_no_mark(page: Page) -> None:
 MODEL = f"{ORIGIN}/applydesk/operator/exercises/wa9juxbc2t"
 
 
-def test_dossiers_marks_what_lock_kept_and_asks_before_leaving(page: Page) -> None:
-    """AD-07: Lock keeps changes on the page only; the count stays
-    marked after Lock, and leaving asks."""
+def test_dossiers_saves_what_lock_kept_and_leaves_without_asking(page: Page) -> None:
+    """AD-07, then segment AD2H rung 4: Lock saves the changed cells, so
+    nothing stays marked after it and leaving does not ask; with a change
+    since Unlock, it does."""
     page.goto(f"{MODEL}/dossiers")
     page.locator("[data-ap-lock]").click()
     assert not page.evaluate(LEAVES)
     page.locator("[data-row] [data-ap-adm]:not([disabled])").first.click()
-    page.locator("[data-ap-lock]").click()
-    marker = page.locator("[data-ap-changes]")
-    assert marker.is_visible()
-    # The one unsaved marker, as Form's and Process's (AD-70).
-    assert marker.get_attribute("class") == "fb-unsaved"
-    assert marker.evaluate("e => getComputedStyle(e).fontWeight") == "600"
-    assert marker.inner_text() == "1 change on this page, not saved"
-    assert "kept on this page" in page.locator("[data-ap-said]").inner_text()
     assert page.evaluate(LEAVES)
-    # The same cell changed again over a second Lock counts once: the count
-    # is of what differs from the page as loaded (cold read).
     page.locator("[data-ap-lock]").click()
-    page.locator("[data-row] [data-ap-adm]:not([disabled])").first.click()
-    page.locator("[data-ap-lock]").click()
-    assert marker.inner_text() == "1 change on this page, not saved"
+    page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
+    assert page.locator("[data-ap-changes]").is_hidden()
+    assert not page.evaluate(LEAVES)
 
 
 @pytest.fixture
