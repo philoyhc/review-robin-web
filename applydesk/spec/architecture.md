@@ -29,13 +29,14 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/audit.py` | `write_event` in Review Robin's envelope, copied, and `EVENT_SCHEMAS` ("Audit") |
 | `applydesk/local_directory.py` | The directory a local run searches (segment AD2X): `PEOPLE`, the RA exercise's panels' 48 people as (name, email) pairs, written out as data, never derived from `sample_data` |
 | `applydesk/local_seed.py` | Localhost's scenario exercises (segment AD2X): `seed_local()` builds each of `SCENARIOS` by posting what the pages post to Apply Desk's own routes, in process, signed in as Cordware's fake identity, so each runs the pages' checks and leaves their audit trail. A scenario is found by name among the exercises its owner made and skipped; a half-built one is refused (`Refused`), pointing at `--reset`. Refused unless `APP_ENV=local` with fake auth on |
-| `applydesk/seed.py` | `python -m applydesk.seed`: by default `local_seed.seed_local()`; `--samples` (and `seed()`, which the tests use) the sample exercises' rows, their settings, their applications and their Owner; refused unless `APP_ENV=local`. `--reset` first runs Apply Desk's own Alembic chain down to base and up to head, and only on SQLite or a localhost URL; `--blank N` (at most 50) adds N drafts named *Blank exercise n*, Owned by the seed's person, through `exercises.make` |
+| `applydesk/seed.py` | `python -m applydesk.seed`: by default `local_seed.seed_local()`; `--samples` (and `seed()`, which the tests use) the sample exercises' rows, their settings, their applications, their stored timelines and cells (`cells.store_sample_timeline`, then `cells.record_samples`) and their Owner; refused unless `APP_ENV=local`. `--reset` first runs Apply Desk's own Alembic chain down to base and up to head, and only on SQLite or a localhost URL; `--blank N` (at most 50) adds N drafts named *Blank exercise n*, Owned by the seed's person, through `exercises.make` |
 | `applydesk/ids.py` | Public IDs: generation and the shape check; `row_id` and `RowId` for a database row ID in a form or path |
 | `applydesk/web.py` | Templates, mount-aware URLs (`url()`, `is_here()`, `host_url()`), the page chrome and `MAX_BODY`, the largest post an operator page takes (256 KiB) |
 | `applydesk/applications.py` | An exercise's applications in the database: `of` (an exercise's, in the order they came in) and `with_ids` read them as `sample_data.Application`, built by `from_row`, in a session of their own; `day` words a stored time as the pages show it, in UTC; `record_samples` is the seed's (each application naming the form's current version), and `sample_day` turns a sample's day into noon UTC. `stored_answers` reads an application's saved answers by question key (None for one holding none: a sample's, derived by `sample_data.answers`), and `answered_form` the form its `form_version_id` names, as published (None for one naming none). Flushes, never commits |
 | `applydesk/sample_data.py` | The sample exercises, the samples' applications as written (`sample_applications`, which the seed records, each carrying its dossier ID, which `dossiers.record_samples` stores), form cards and panels (`Panel`: key, name, members; ruling 19). `applications_of`, `application` and `by_dossier` read the stored applications. The signed-in person's are `participant`'s, never `sample_data`'s. `setup_missing` is what a draft still lacks before publishing (its dates, a form with questions: no code or description; a blank code shows as the exercise's ID). `SAMPLE_IDS` and `is_sample` tell a sample from an ordinary exercise; `sample` reads one with no database read; `exercise` and `exercises()` return a sample, else an ordinary exercise's row (`exercises()`: ordinary ones newest first, then the samples) |
 | `applydesk/stages.py` | Stages, gates, outcomes and their rules; each row's cells; evaluators, assignments and pairs. `plan_of` reads the stored timeline (`process_store.stored_stages`) once Process has saved the exercise, else the sample (a new exercise's one stage); `gate_keyed` and `gate_numbered` find a gate by its key or its old number; `form_window` is the form's open and close, the dates of the stage holding it; `problems` is the timeline's shape (a stage holds one item or gates running together; at most one Form and one Create dossiers stage, the latter first; the first stage holds no gate or outcome), and `opens_text` and `closes_text` word it (*Not set* when none), which Home's timeline, the `$closes` email field, the applicant's page and Admin's table read in place of any sample-only date; `rule_problems` is what a rule reads amiss |
 | `applydesk/process_store.py` | An exercise's timeline in the database ("Process"): `load` and `stored_stages` build the dataclasses the pages read, `save` keeps a page's snapshot whole (the revision guard, keys, the references check, the audit), `move_form` is Home's *Open form* and *Close form*; a save leaving the Form's stage *Published* calls `form_store.freeze`. Flushes, never commits; refuses with `Refused` and its `key` |
+| `applydesk/cells.py` | The Dossiers grid's cells in the database ("Cells"): `store_sample_timeline` and `record_samples` are the seed's, `rows_of` the reader (`stages.plan_of` calls it), `save` the writer (a Lock's changed cells and releases, guarded by `revision`), `Change` and `Release` what a Lock sends, `Refused` what it cannot keep. Flushes, never commits |
 | `applydesk/rules.py` | The rule engine, the only rule evaluator: `propose` answers what each rule would change in a table of dossiers (Dossiers' *Apply rules…*), over `Dossier`, `Column` and `Cell` rows built by `columns_of` and `rows_of`. Pure: reads no database |
 | `applydesk/candidates.py` | An exercise's entries, shown as *Create dossiers* (`Candidate` in code; "Candidates"): `listing`, `add`, `add_many` and `remove`; `set_per_person`, the Form's *Max dossiers per person*; `read_csv`, the CSV reader the invitees' import shares, and `csv_addresses`, a CSV's *Email* values for the route to look up before an upload; `person_ids`, the people *Recheck* looks at. Create dossiers' own CSV is `dossier_upload`'s. Flushes, never commits |
 | `applydesk/dossier_fields.py` | A Create dossiers dossier's own fields (segment AD4G): `listing` and `of` (the live fields, in a caller's session or a session of their own), `save` and `save_for` (Process's *Save* calls it), `fixed` (the stage is published), `check` (a value under its field's rules, by `submissions.problem`), `fits` and `prefill_problems` (a Form question's link to a field), and the readers `by_dossier`, `rule_view` and `rule_values`. Refuses with `Refused` and its `key`. Flushes, never commits |
@@ -125,12 +126,15 @@ Apply Desk has its own database, `applydesk`, laid out as Utilities'.
   `ad4b1formversions` after `ad2i1invitees`: `form_version` and
   `application.form_version_id`) and `ad4c1_answers.py` (revision
   `ad4c1answers` after `ad4b1formversions`: `application.answers` and
-  `application.revision`).
+  `application.revision`) and `ad2h1_cells.py` (revision `ad2h1cells` after
+  `ad4g2formcardprefill`: `gate_entry`, `gate_result_value`,
+  `outcome_decision`, `outcome_release.withdrawn_at` and
+  `exercise.dossiers_revision`; existing exercises hold no cells).
 
 | Table (model) | Holds |
 |---|---|
 | `person` (`Person`) | Tenant ID and object ID, null while pending; email, `email_key` (the casefolded address), UPN and display name as snapshots, `display_name_key` (the name casefolded, kept in step by the model; three times the name's width, as casefolding can lengthen a name, and searched by the directory and the allowlist in place of `lower(display_name)`, which folds ASCII only on SQLite); `bound_at`; `first_signed_in_at` (the first sign-in, set once; a directory pick is bound without one); `created_at`. The allowlist is on it: `may_operate`, `admitted_by_id`, `admitted_at`, `revoked_at`, `is_admin` (an Admin, always also listed) |
-| `exercise` (`Exercise`) | `public_id`, unique, and `created_at`; `name`, `code` and `code_key` (the code casefolded), `description`, `eligibility` (`open`, `invitation` or NULL), `blind`, `help_contact` and `timezone` (NULL takes the operator settings' default), `created_by_id` (the person who made it), `archived_at`, `deleted_at`, `revision` ("Exercises") and `process_revision` ("Process") and `panels_revision` ("Panels"; 0 until Panels is first saved) and `sends_saved` ("Emails"; false until Process first records its ticks), and `dossiers_per_person` (the Form's *Max dossiers per person*, 1 to 20, 1 by default), and the form's `form_title`, `form_description` and `form_revision` ("Form") |
+| `exercise` (`Exercise`) | `public_id`, unique, and `created_at`; `name`, `code` and `code_key` (the code casefolded), `description`, `eligibility` (`open`, `invitation` or NULL), `blind`, `help_contact` and `timezone` (NULL takes the operator settings' default), `created_by_id` (the person who made it), `archived_at`, `deleted_at`, `revision` ("Exercises") and `process_revision` ("Process") and `panels_revision` ("Panels"; 0 until Panels is first saved) and `dossiers_revision` ("Cells"; 0 until Dossiers is first saved) and `sends_saved` ("Emails"; false until Process first records its ticks), and `dossiers_per_person` (the Form's *Max dossiers per person*, 1 to 20, 1 by default), and the form's `form_title`, `form_description` and `form_revision` ("Form") |
 | `application` (`Application`) | One application: `public_id` (unique), `exercise_id`, `person_id` (the applicant; a pending person until they sign in), `name` (as the applicant gave it; a pending person has none), `title`, `state` (`draft`, `submitted` or `withdrawn`), `started_at`, `submitted_at` (kept when withdrawn), `withdrawn_at`, `withdraw_reason`, `form_revision` (the exercise's when it was submitted; NULL for a draft), `form_version_id` (the `form_version` it answers; NULL for one from before versions), `answers` (JSON: question key to text, or a list for a *Choose any* or *Select people* answer; NULL for a seeded one, whose answers are derived) and `revision` (0 at start, raised by every save: the guard against a save from an older page). Rows are in the order applications came in (`id`); none is deleted. Migration `applydesk/alembic/versions/ad2j1_applications.py`, revision `ad2j1applications` after `ad2s1gatescale` |
 | `form_version` (`FormVersion`) | A form as published: `exercise_id`, `number` (1, 2, … per exercise; (exercise, `number`) unique, `uq_form_version_number`), `form_revision` (the exercise's it froze), `frozen` (JSON: `title`, `description` and `cards`, each card's `FormCard` fields in order, keys included), `frozen_at`, `frozen_by_id`. Written once by `form_store.freeze`, never changed or deleted; an application answers one (`application.form_version_id`). Migration `applydesk/alembic/versions/ad4b1_form_versions.py` |
 | `exercise_tag` (`ExerciseTag`) | One tag on an exercise: `exercise_id`, `label` (the case first typed) and `label_key` (casefolded); (exercise, `label_key`) unique |
@@ -148,7 +152,10 @@ Apply Desk has its own database, `applydesk`, laid out as Utilities'.
 | `outcome` (`Outcome`) | `stage_id`, `key` (`o<n>`), `label`, `rule` (JSON), `retired_at`. (exercise, `key`) unique. Its date is its stage's `ends_at` (`stages.Outcome.due_at` reads it) |
 | `outcome_value` (`OutcomeValue`) | A value of an outcome: `outcome_id`, `key` (`v<n>`), `position`, `label`, `advances`, `retired_at`. (outcome, `key`) unique |
 | `outcome_weight` (`OutcomeWeight`) | A weight in an outcome's combined result: `outcome_id`, `gate_id`, `result_key`, `weight`. (outcome, gate, result) unique |
-| `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience`, `released_at`, `released_by_id`; (outcome, `audience`) unique. Written only by a release, which is not built; the table is empty |
+| `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `withdrawn_at` (set when the release is withdrawn, cleared when it is made again; the row stays); (outcome, `audience`) unique. Written by Dossiers' Lock (`cells.save`) and the seed |
+| `gate_entry` (`GateEntry`) | A dossier at a gate: `dossier_id`, `gate_id`, `entered` (*Entered* or *Not entered*; no row is *—*), `how` (`rule`, `hand`, `csv` or `seed`; `models.CELL_HOW`), `reason` (text, "" when none), `set_by_id` (nullable), `set_at`. (dossier, gate) unique (`uq_gate_entry_pair`) |
+| `gate_result_value` (`GateResultValue`) | A gate's finished result for a dossier, one row per result: `dossier_id`, `gate_result_id`, `number` (nullable), `text` ("" when none), `set_at`. (dossier, result) unique (`uq_gate_result_value_pair`). The headline result's `text` is its note on Dossiers. Written by the seed; Review Robin's pull will write them (AD6), no Lock does |
+| `outcome_decision` (`OutcomeDecision`) | A dossier's value at an outcome: `dossier_id`, `outcome_id`, `value_id` (an `outcome_value`), `how`, `reason`, `set_by_id`, `set_at` as `gate_entry`; no row is *Pending*. (dossier, outcome) unique (`uq_outcome_decision_pair`) |
 | `email_send` (`EmailSend`) | An email Process ticks: `exercise_id`, `item` (`receipt`, `reminder` or an outcome's key), `audience` (`Applicants` or `Evaluators`), `retired_at` (an unticked pair is retired, never deleted, and revived if ticked again). (exercise, `item`, `audience`) unique (`uq_email_send_pair`). Recorded whole with each Process save; `exercise.sends_saved` is false until the first, and a sample keeps its own ticks until then |
 | `email_template` (`EmailTemplate`) | An email's template: `exercise_id`, `item`, `audience`, `subject` (at most 300 characters), `body`, `version` (how many times it was saved) and `saved_at`. (exercise, `item`, `audience`) unique (`uq_email_template_pair`). A card never saved has no row. The row of an email Process retires stays |
 | `invitee` (`Invitee`) | One person a Form invites: `exercise_id`, `person_id`, `via` (`search` or `csv`), `added_by_id`, `added_at`, `removed_at`. (exercise, `person_id`) unique (`uq_invitee_pair`), so removing sets `removed_at` and adding again clears it on the same row. Migration `applydesk/alembic/versions/ad2i1_invitees.py` |
@@ -207,7 +214,7 @@ or the first change, records them (`exercise.settings_recorded`).
 `stages`' dataclasses, which `load` builds; `stages.plan_of` reads the stored
 timeline once the exercise has one (`process_revision` of 1 or more) and
 otherwise the sample's (or, for an ordinary exercise not yet saved, a new
-one's). Dossiers' cells stay the sample's.
+one's). Dossiers' cells are read from the store (`cells.rows_of`, "Cells").
 
 - **One save replaces the draft.** `save` takes the exercise's row lock,
   refuses an archived exercise, refuses a snapshot built on an older
@@ -237,6 +244,36 @@ one's). Dossiers' cells stay the sample's.
   a rule. A Process snapshot posted to `…/process/problems` is answered by
   `stages.rule_problems` for the page's flags, and a Dossiers table posted to
   `…/dossiers/proposal` by `rules.propose`; neither writes.
+
+### Cells
+
+`applydesk/cells.py` keeps the Dossiers grid's cells in `gate_entry`,
+`gate_result_value` and `outcome_decision`, each keyed on `dossier.id` (never
+the application). One shape per kind of cell, so a gate's entry, a result's
+number or text and an outcome's value never share a column. Absence is the one
+"nothing": no row is *—* at a gate and *Pending* at an outcome.
+
+- **The seed** stores each sample's timeline first, as Process would
+  (`cells.store_sample_timeline`, with each outcome's releases), then records
+  its cells once (`cells.record_samples`, `how` `seed`, or `hand` for a
+  hand-set sample cell), audited `cell.seeded` with counts. An exercise already
+  holding any cell or result is not seeded again. A draft has no dossier, so
+  no cells.
+- **The reader** is `cells.rows_of`, called by `stages.plan_of` for every
+  exercise whose timeline is stored. A stored cell shows as it is; a cell with
+  no row is blank unless its dossier reaches the column (enterable, and taken
+  on by every outcome before it, `stages.going_on`), then *—* or *Pending*.
+  Rows of a retired gate or outcome are not read. `how` `hand` and `csv` show as
+  by hand. A note is derived: a hand change's reason (*Set by hand: …*), else a
+  gate's headline result's text or an outcome's decision day.
+- **The writer** is `cells.save`, in the route's transaction
+  (`routes_operator.dossiers_cells`), audited `cell.saved` with counts (gates,
+  outcomes, released, withdrawn). It checks everything before it writes:
+  `exercise.dossiers_revision` is raised by a conditional update that must
+  match the page's revision, so a concurrent Lock fails whole (`Refused`, 409;
+  a database race is reported the same way). A cell cleared deletes its row;
+  a release off sets `withdrawn_at`, never deleting. Results are never written
+  by it. Both audit events are registered in `audit.EVENT_SCHEMAS`.
 
 ### Panels
 

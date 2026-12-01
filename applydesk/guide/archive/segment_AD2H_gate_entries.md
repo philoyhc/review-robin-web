@@ -71,6 +71,7 @@ Taken 2026-11-28 at `f38a6a7c2`.
   - A release goes to the audiences Process emails (applicants alone when none), refused while its emails are owed (AD-21).
   - The grid is still while *Lock* saves.
   - A bulk set reaching a row its outcomes stopped is refused at *Lock*, naming the row, by the reach rule.
+- **Left for later:** who set a cell and when are stored but no page shows them yet (a hand mark does); the page's "not saved" counter can no longer show, since *Lock* saves every change, and is left in place.
 - **Test churn:** tests that reshaped a sample through `stages._STAGES` patch the stored timeline too (`applydesk/tests/_timeline.py`); those that took a sample's first save count from its stored revision, or move to the draft sample or a new exercise.
 - **Reads:** one `diff-reviewer` read, cumulative from `b1dacab` at rung 5 (about 2,200 lines, past the ~1,500 guide, kept as one unit). It found three defects and five lesser issues, all fixed but the bulk-set refusal, which was kept:
   - a hand change with no reason lost its date or result;
