@@ -287,3 +287,33 @@ def test_a_quote_left_open_refuses_the_file(session: Session, exercise: Exercise
     assert seen.bad and "could not be read" in seen.bad[0]
     with pytest.raises(dossier_upload.BadRows):
         dossier_upload.apply(session, exercise.public_id, text, "replace", None)
+
+
+def test_the_preview_reads_people_as_the_upload_does(session: Session, exercise: Exercise) -> None:
+    """Codex on #4337: when a stored person's mail and sign-in name now name
+    two directory accounts, a file holding both with one title is two
+    people's dossiers, in the preview as in the upload."""
+    from applydesk import directory_check, people
+    from cordware.graph import DirectoryUser, Outcome
+
+    people.from_directory(
+        session,
+        DirectoryUser("oid-a", "Al", "al@example.edu", "al.upn@example.edu"),
+        "tenant",
+        None,
+    )
+    session.commit()
+    other = DirectoryUser("oid-b", "Bea", "bea@example.edu", "al.upn@example.edu")
+    al = DirectoryUser("oid-a", "Al", "al@example.edu", "al.new@example.edu")
+    lookup = directory_check.Lookup(
+        {
+            "al@example.edu": Outcome("OK", "mail", al),
+            "al.upn@example.edu": Outcome("OK", "upn", other),
+        }
+    )
+    text = "Email,Title,Year\nal@example.edu,Lens,1\nal.upn@example.edu,Lens,2\n"
+    seen = dossier_upload.preview(
+        session, exercise.public_id, text, None, lookup=lookup, tenant_id="tenant"
+    )
+    assert (seen.rows, seen.bad, seen.adds) == (2, (), 2)
+    assert candidates.listing(session, exercise.public_id) == ()

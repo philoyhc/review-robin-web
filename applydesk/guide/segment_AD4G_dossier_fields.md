@@ -81,6 +81,7 @@ Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
   - From Codex on #4337: an address the directory resolves matches the person it names before any stored address, in the preview as in the upload. Two live entries of one title are both kept, so *Replace* removes each the file lacks.
   - Codex's second pass: an unmatched row adds its entry to the person the reader named, so the next upload matches it. The preview runs the upload itself as *Replace* in a savepoint and rolls it back, so its counts are the upload's own.
   - The file is read strictly: a quote left open is a bad row, not the rows after it read into one cell (Codex on #4337).
+  - The preview's bad rows are the upload's own too, read with the directory's people (Codex on #4337).
 
 ## PR ladder
 
