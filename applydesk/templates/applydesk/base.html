@@ -799,6 +799,13 @@
     /* The whole gap: its margin and the list's 10px flex gap, below the
        card's 2px border (top is measured inside it). */
     .pc-plus { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 1; height: 46px; display: flex; align-items: center; justify-content: center; }
+    /* Its label centered by its capitals, whatever the font's own spacing
+       (author, 2026-12-01): trimmed to cap height and baseline, the padding
+       equal; without text-box, a pixel higher. */
+    .pc-plus .btn.btn-short { padding: 1px 10px 3px; }
+    @supports (text-box: trim-both cap alphabetic) {
+      .pc-plus .btn.btn-short { text-box: trim-both cap alphabetic; line-height: 1; padding: 6px 10px; }
+    }
     .pc-rule-warn { margin: 6px 0 0; color: var(--amber); font-size: 13px; }
     .pc-rule-ed { margin-top: 10px; padding: 10px; border: 1px dashed var(--border-default); border-radius: 6px; background: var(--surface-card); }
     .pc-cond { margin-bottom: 8px; }
