@@ -87,7 +87,7 @@ Open; the cumulative read's base is `b1dacab` (main before rung 2).
 ## Open questions
 
 - ~~Results entered by hand~~: none in AD2H; results arrive with AD6's pull (author, 2026-11-28).
-- **A reason for every hand change**, or optional? Today it is optional. The author decides.
+- ~~A reason for every hand change~~: optional (author, 2026-12-01).
 
 ## Out of scope
 
