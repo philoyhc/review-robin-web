@@ -65,33 +65,25 @@ Taken 2026-12-01 at `60e4ee6`.
 
 ## Status
 
-Open. Plan merged (#4333); the cumulative read's base is `583d0ae`.
-- Rung 2 (2026-12-01): `dossier_field` and `candidate.fields` (`ad4g1_dossier_fields.py`); `applydesk/dossier_fields.py` (`listing`, `save`, `fixed`, `check`) with keys `d<n>`, the shape checks, the published lock and the type-change refusal; `submissions.problem` shared for a value's check; `dossier_field.saved` audited with counts.
-- Rung 3 (2026-12-01): the *Dossier fields* sub-card on Create dossiers, drawn from the saved fields (`dossier_fields.of`), its rows (`dfield_row`) and *+Field* inert, its own `data-df-*` hooks apart from a gate's response fields.
-- Rung 4 (2026-12-01): the fields travel with Process's *Save* (`process_save.dossier_field_list`, `dossier_fields.save_for`), saved before the stages so a save that publishes Create dossiers keeps the fields it defines; none sent leaves them. The sub-card's rows, *+Field* and *Remove* are live, each row's line and its type's boxes redrawn as it is edited, and the page marked unsaved; all fixed, with the reason, once Create dossiers is published.
-- Rung 4, Codex and the cold read (2026-12-01):
-  - The fields follow their stage on the page (`locksOf`), so a revert to draft opens them. They are fixed only while Create dossiers is published both before and after a save: saved before the stages while unpublished, after them otherwise.
-  - Stale and archived saves are refused first (`process_store.precheck`). More than 40 fields says so.
-  - A String takes a maximum length alone.
-  - A change that held values would break is refused (author, 2026-12-01; built in 5b, below).
-- Rung 5 cut in two at build (2026-12-01): **5a** the CSV, **5b** the readers, each a reviewable size.
-- Rung 5a (2026-12-01): `applydesk/dossier_upload.py` reads a Create dossiers file whole (`preview`), then saves it as *Upsert* or *Replace* (`apply`); a bad row refuses it (`BadRows`). The upload asks first, with each mode's counts (`data-cand-confirm`). `candidates.import_csv` retired; `read_csv` stays the invitees' own. Decided at build: a row without a title is *Dossier n*, `n` its place among that person's rows in the file, so the same file matches again; a column absent leaves a matched entry's value; a blank cell clears it; a List cell separates its options with commas; a field's column twice refuses the file.
-  - Diverged from Decision: a *Required* field's column absent refuses the file once, not row by row.
-  - From the cold read: a row names the person on record by address or sign-in name, so an alias matches their entries. The exercise is locked before the file is matched, and a cut title is stripped as stored.
-  - From Codex on #4337: an address the directory resolves matches the person it names before any stored address, in the preview as in the upload. Two live entries of one title are both kept, so *Replace* removes each the file lacks.
-  - Codex's second pass: an unmatched row adds its entry to the person the reader named, so the next upload matches it. The preview runs the upload itself as *Replace* in a savepoint and rolls it back, so its counts are the upload's own.
-  - The file is read strictly: a quote left open is a bad row, not the rows after it read into one cell (Codex on #4337).
-  - The preview's bad rows are the upload's own too, read with the directory's people (Codex on #4337).
-- Rung 5b (2026-12-01): Dossiers draws a column per field after *Status*, sortable, each saying *Shown to evaluators* or *Not shown*; Extract's applications file adds a column per field, and a row per Create dossiers dossier always (author, 2026-12-01); a rule's ruling-30 condition offers the choose-one List fields (`sample_data.rule_lists`), names them, flags one gone, and reads each dossier's values (`dossier_fields.rule_values`). Its dossier page: see the author's ruling below.
-  - Author, 2026-12-01: a Create dossiers dossier has its own dossier page, linked from its Dossier ID on Dossiers. It shows its entry, its gates and outcomes, and its fields under *Shown to evaluators* and *Not shown*.
-  - Author, 2026-12-01: a field whose entries hold values refuses any change those values would break (narrowed options, a tighter bound or length), naming one, as well as a type change. Widening stays open, and so does *Required*: a blank is not a held value, since an entry added through the search starts blank.
-  - A rule reads a one-pick list, kept from when the field was choose-any, as its value (Codex on #4338).
-  - The Outline's live rule check, and the rule editor's choices, read the dossier fields as the page holds them (Codex on #4338).
-  - Extract's page lists the file's own columns, the fields included (`extract.application_header`; Codex on #4338).
-  - From the cold read: Process's *Save* checks a rule against the fields as the save leaves them, read in its own session (`rule_lists(fields=)`), and names a dossier field a rule reads that is gone. A save that reverts Create dossiers saves its fields after the stages, its rules read against the fields it keeps, then checked again once they are saved (`process_store.save(fields=)`, `recheck_rules`); a retired field's stored values are never read (Codex on #4338).
-- Rung 6 (2026-12-01): `form_card.prefill` and `prefill_mode` (`ad4g2_form_card_prefill.py`), kept in `sample_data.FormCard` and so frozen with the version. The Form builder's *From the dossier* offers only a field of the question's type (`dossier_fields.fits`; a List: the same options, any order, and the same choose one or any) and, once one is picked, *Pre-fill, editable* or *Show only*. `dossier_fields.prefill_problems` refuses a mismatched, retired or required *Show only* link at the Form's *Save*, and names one at publish (`locks.publish_problems`). A page sending no link saves none, and a mode with no field is dropped.
-  - A question's link still draws with every dossier field gone, "(removed)", for *Save* to name (Codex on #4339).
-  - From the cold read: only a new type drops a link on the page; an edit to the card, or options typed part-way, keeps it for *Save* to name.
+Closed 2026-12-01. Built as planned in #4334 to #4339 (rungs 2 to 6), rung 5 cut in two at build, 5a the CSV (#4337) and 5b the readers (#4338), each a reviewable size. Rung 7 closes.
+
+**Diverged from Decision, deliberately:**
+- *Required*: a field's column absent from the file refuses it once, not row by row. A blank is not a held value: an entry added through the search starts blank, so *Required* stays open with entries held.
+- Dossier page (author): a Create dossiers dossier has its own, linked from its Dossier ID on Dossiers: entry, gates and outcomes, and fields under *Shown to evaluators* and *Not shown*.
+- Extract (author): a row per Create dossiers dossier always, its fields or none.
+- Held values (author): a field whose entries hold values refuses any change they would break (type, narrowed options, tighter bounds), naming one; widening stays open.
+
+**Decisions confirmed at build:**
+- A row without a title is *Dossier n*, its place among that person's rows in the file, so the same file matches again; a column absent leaves a value, a blank cell clears it; a List cell separates options with commas.
+- Rows match by person, not address: on record by address or sign-in name, or as the directory names them, so an alias matches and a new entry goes to that person.
+- The preview runs the upload itself as *Replace* in a savepoint and rolls it back, so its counts and refusals are the upload's own. The file is read strictly; the exercise is locked before it is matched.
+- Fields are fixed only while Create dossiers is published before and after a save: saved before the stages while unpublished, after them otherwise, a reverting save's rules read against the fields it keeps and checked again once saved (`process_store.save(fields=)`, `recheck_rules`). The page follows the stage's lock (`locksOf`).
+- Rules read only live fields, a one-pick list as its value; the Outline's check and the rule editor read the fields as the page holds them. Extract's page lists the file's own columns.
+- A *From the dossier* link is dropped on the page only by a new type, and still draws "(removed)" with every field gone, for *Save* to name.
+
+**Reads:** `diff-reviewer` twice, the cumulative diff from `583d0ae` split at the rung 4 boundary past ~1,500 lines. Rungs 2 to 4: nothing significant, four low findings, all fixed (stale and archived first, the 40-field message, a String's minimum, the held-values ruling asked). Rungs 5a to 6: two medium (an alias duplicating or retiring a dossier; Process's rule check reading pre-save fields) and six low, all fixed or recorded. Codex: two findings on rung 4, six on 5a, seven on 5b and one on 6, all real and fixed, each with a test.
+
+**Out of AD4G, shipped beside it:** the local seed's submitted applications hold their dossiers, and a row without one reads *No dossier yet* (#4340).
 
 ## PR ladder
 
