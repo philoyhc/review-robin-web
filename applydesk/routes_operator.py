@@ -912,7 +912,14 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
         elif action == "csv_preview" and svc is candidates and isinstance(got.get("text"), str):
             # Segment AD4G: what Upsert and Replace would each do, or the
             # file's bad rows; nothing written.
-            seen = dossier_upload.preview(session, exercise.public_id, got["text"], lookup)
+            seen = dossier_upload.preview(
+                session,
+                exercise.public_id,
+                got["text"],
+                actor,
+                lookup=lookup,
+                tenant_id=(identity.tenant_id or "").strip(),
+            )
             return JSONResponse(
                 {
                     "preview": {

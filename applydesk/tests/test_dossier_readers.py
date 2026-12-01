@@ -158,3 +158,17 @@ def test_a_create_dossiers_dossier_has_its_page() -> None:
     assert "<dt>Areas</dt><dd>Optics; Ions</dd>" in hidden
     assert "View as evaluators see it" not in text
     assert client.get(f"/applydesk/operator/exercises/{ex}/dossiers/zzzzzzzzzz").status_code == 404
+
+
+def test_extract_carries_a_create_dossiers_dossier_with_no_fields() -> None:
+    """Author, 2026-12-01: a row per Create dossiers dossier always, its
+    fields or none."""
+    from applydesk.tests.test_candidate_dossiers import _add
+
+    ex = _exercise(form=False, published=True)
+    _add(ex, "cy@example.edu")
+    found = sample_data.exercise(ex)
+    assert found is not None
+    header, rows = extract.applications(found)
+    assert header == extract.APPLICATION_KEYS + tuple(c.label for c in extract._questions(ex))  # pyright: ignore[reportPrivateUsage]  -- the form's own
+    assert [(r[0], r[3], r[4]) for r in rows] == [("", "cy@example.edu", "By hand")]

@@ -220,27 +220,25 @@ def _shown(plan: stages.Plan, rows: str, drafts: bool = False) -> list[stages.Ro
 
 def applications(e: Exercise, rows: str = "last", drafts: bool = False) -> Table:
     """A row per application: who and when, then each form question's
-    answer, in the form's order. Where Create dossiers defines fields
-    (segment AD4G), a column each after the answers, and a row per Create
-    dossiers dossier too, its state *By hand*, no application ID and no
-    answers."""
+    answer, in the form's order; then each of Create dossiers' fields
+    (segment AD4G), a column each. A Create dossiers dossier is a row too
+    (author, 2026-12-01: always), its state *By hand*, no application ID
+    and no answers."""
     plan = stages.plan_of(e.public_id)
     questions = _questions(e.public_id)
     fields = dossier_fields.of(e.public_id)
-    values = dossier_fields.by_dossier(e.public_id) if fields else {}
+    values = dossier_fields.by_dossier(e.public_id)
     out: list[list[str]] = []
     for r in _shown(plan, rows, drafts):
         a = r.application
         if a is None:
-            # A candidate's dossier has no application (AD2F): a row of its
-            # own only for its fields.
-            if fields:
-                own = values.get(r.dossier.public_id, {})
-                out.append(
-                    ["", r.dossier.public_id, r.dossier.name, r.dossier.email, "By hand", ""]
-                    + [""] * len(questions)
-                    + [dossier_fields.text(own.get(f.key)) for f in fields]
-                )
+            # A candidate's dossier has no application (AD2F): a row of its own.
+            own = values.get(r.dossier.public_id, {})
+            out.append(
+                ["", r.dossier.public_id, r.dossier.name, r.dossier.email, "By hand", ""]
+                + [""] * len(questions)
+                + [dossier_fields.text(own.get(f.key)) for f in fields]
+            )
             continue
         out.append(
             [a.public_id, a.dossier_id, a.applicant, a.email, a.state, a.submitted]
