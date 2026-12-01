@@ -1155,6 +1155,11 @@ def test_lock_saves_a_release_and_decided_follows(page: Page) -> None:
     assert decided.is_hidden()
     pick.select_option("Interview")
     assert decided.is_visible()
+    # Cleared to — it is undecided too, as the store saves it (Codex on #4346).
+    pick.select_option("")
+    assert decided.is_hidden()
+    pick.select_option("Interview")
+    assert decided.is_visible()
     page.once("dialog", lambda d: d.accept())
     page.locator('[data-ap-release="Shortlisting"]').click()  # withdrawn
     page.locator("[data-ap-lock]").click()
