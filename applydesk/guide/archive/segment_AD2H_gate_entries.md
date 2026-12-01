@@ -56,7 +56,7 @@ Taken 2026-11-28 at `f38a6a7c2`.
 
 ## Status
 
-**Closed 2026-12-01** (#4343–#4346, the close). The ladder held, rungs 2–5 as planned.
+**Closed 2026-12-01** (#4343–#4346; the close #4347). The ladder held, rungs 2–5 as planned.
 
 - **Rulings at build (author, 2026-12-01):** the seed stores each sample's timeline first, as Process would, so each cell names its gate, result or outcome by FK; a hand change's reason is optional; a gate's note is its headline result's text (`gate_result_value.text`), so a note on a gate's session state ("Not yet sent") waits for AD2T.
 - **Diverged:**
