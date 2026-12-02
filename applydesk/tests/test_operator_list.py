@@ -338,6 +338,15 @@ def test_chips_and_exercise_role_filter_workspace_users() -> None:
     people.pending(session, "pat@example.edu", None)
     session.commit()
     ids = {"ana": ana.id, "ben": ben.id, "cat": cat.id}
+    # The evaluators the samples' pairs name (segment AD2P), read before the
+    # session closes: a read after would leave a transaction open, which
+    # Postgres holds against the next test's TRUNCATE.
+    evaluators = {
+        (e or "").casefold()
+        for e in session.scalars(
+            select(Person.email).join(Pair, Pair.person_id == Person.id).distinct()
+        )
+    }
     session.close()
 
     admin = TestClient(host_with(("applydesk",))[0])
@@ -353,12 +362,6 @@ def test_chips_and_exercise_role_filter_workspace_users() -> None:
     # Unused: pat, the samples' applicants (segment AD2J) and the evaluators
     # their gates' pairs name (segment AD2P), pending by address.
     applicants = {a.email.casefold() for a in sample_data.APPLICATIONS}
-    evaluators = {
-        (e or "").casefold()
-        for e in session.scalars(
-            select(Person.email).join(Pair, Pair.person_id == Person.id).distinct()
-        )
-    }
     unused = f"Unused ({1 + len(applicants | evaluators)})"
     for chip in ("Operators (2)", "Admins (1)", "No role (1)", unused):
         assert chip in page, chip
