@@ -472,7 +472,8 @@ PAIR_MADE_BY = ("fill", "hand")
 class Pair(Base):
     """One evaluator on one dossier at one gate (segment AD2P; ruling 27):
     the source that gave them (``source_kind`` ``panel`` with the panel's
-    key, or ``nominated`` with the question's), their place among the
+    key, or ``nominated`` with the question's, and ``source_rank`` its row
+    among the gate's sources), their place among the
     dossier's evaluators, and how and when the pair was made. Proposed
     once by the fill (`pairs.reconcile`), then kept: a change recomputes
     only the dossiers it touches (ruling 82)."""
@@ -494,6 +495,9 @@ class Pair(Base):
     )
     source_kind: Mapped[str] = mapped_column(String(16), nullable=False)
     source_ref: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    # The source row's place among the gate's sources (Codex on #4354): a
+    # panel named on two rows is two sources, each with its own min and max.
+    source_rank: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     made_by: Mapped[str] = mapped_column(String(8), nullable=False)
     made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
