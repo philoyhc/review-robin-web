@@ -154,26 +154,24 @@ def _why_wrong(
             return "Its candidate is one of its evaluators"
         if (kind, ref) not in by_source or email.casefold() not in by_source[(kind, ref)]:
             return f"{email} is no longer offered by its source"
-    # Short counts only where a refill could give more: a source with
-    # someone it offers not yet held, below its max. Otherwise the fill
-    # already took what there was, and refilling would change nothing.
+    # Short counts only where a refill could give more (Codex on #4354): a
+    # source short of its floor that can itself give another, or a Total
+    # short while some source can. Otherwise the fill already took what
+    # there was, and refilling would change nothing, run after run.
     taken = {e.casefold() for e, _, _ in held}
-    fillable = any(
-        sum(1 for _, k, r in held if (k, r) == (s.kind, s.ref)) < s.max
-        and bool({e.casefold() for e in offer} - taken - {own})
-        for s, offer in zip(sources, offers)
-    )
-    if not fillable:
-        return ""
     whole = any(s.all_members and s.kind == "panel" for s in sources)
     needed = 0
+    spare = False
     for s, offer in zip(sources, offers):
         available = {e.casefold() for e in offer} - {own}
         floor = min(s.min, len(available)) if s.all_members else s.min
         needed += floor
-        if sum(1 for _, k, r in held if (k, r) == (s.kind, s.ref)) < floor:
+        mine = sum(1 for _, k, r in held if (k, r) == (s.kind, s.ref))
+        can = mine < s.max and bool(available - taken)
+        spare = spare or can
+        if mine < floor and can:
             return "Short of a source's minimum"
-    if len(held) < (needed if whole else total.min):
+    if spare and len(held) < (needed if whole else total.min):
         return "Short of the Total's minimum"
     return ""
 
@@ -201,8 +199,8 @@ def _person_ids(session: Session, emails: set[str]) -> dict[str, int]:
 
 def _pools(session: Session, exercise: Exercise) -> dict[str, sample_data.Pool]:
     """The exercise's panels as a gate picks from them, read in ``session``
-    (Panels' save reconciles what it has not yet committed); a sample's own
-    while Panels has never saved it."""
+    (Panels' save reconciles what it has not yet committed; Codex on #4354);
+    a sample's own while Panels has never saved it."""
     state = panels_store.load(session, exercise.public_id)
     panels = (
         state.panels
