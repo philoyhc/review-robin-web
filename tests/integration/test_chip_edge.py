@@ -257,6 +257,25 @@ def test_a_linked_role_pill_wears_the_edge_and_a_span_does_not(
     assert hover is not None and "text-decoration: underline" in hover
 
 
+def test_a_linked_status_pill_wears_the_chip_edge(client: TestClient, db: Session) -> None:
+    """Segment 20R: the Invitations table's Progress pill is an anchor to
+    the reviewer's surface, so it carries the chip edge, as a linked role
+    pill does. The rule names ``a.pill.pill-link`` and leaves the fill to
+    the state class. That the table renders the anchor is pinned by
+    ``test_invitations.py``; either alone is worthless."""
+    review_session = _make_session(client, db, code="20r-link-edge")
+    css = client.get(f"/operator/sessions/{review_session.public_id}/instruments").text
+
+    block = _rule(css, "body.ui-v2 a.pill.pill-link")
+    assert block is not None, "the linked status-pill edge rule is gone"
+    assert f"border-color: {EDGE}" in block
+    assert f"box-shadow: inset 0 0 0 1px {EDGE}" in block
+    assert "background" not in block
+    assert "text-decoration: none" in block
+    hover = _rule(css, "body.ui-v2 a.pill.pill-link:hover")
+    assert hover is not None and "text-decoration: underline" in hover
+
+
 def test_a_locked_instrument_cards_chips_read_as_display_pills(
     client: TestClient, db: Session
 ) -> None:

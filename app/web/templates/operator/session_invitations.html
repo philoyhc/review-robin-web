@@ -359,8 +359,17 @@
               {% if row.review_progress_total == 0 %}
                 <span class="pill pill-empty">—</span>
               {% else %}
+                {# Segment 20R — the pill opens the reviewer's own surface in
+                   a new tab: the drill-in's `Open reviewer surface`, one
+                   click from the table. A linked pill wears the chip edge
+                   (`.pill-link`, `spec/ui_elements.md` §9); its name keeps
+                   the visible count and says where it goes. #}
                 {% set p = progress_pill(row.review_progress_state) %}
-                <span class="pill {{ p.css }}">{{ p.label }} ({{ row.review_progress_done }}/{{ row.review_progress_total }})</span>
+                {% set p_text = p.label ~ " (" ~ row.review_progress_done ~ "/" ~ row.review_progress_total ~ ")" %}
+                <a class="pill pill-link {{ p.css }}" target="_blank" rel="noopener"
+                   href="{{ url('/operator/sessions/' ~ session.public_id ~ '/preview-surface/1') }}?reviewer_email={{ row.reviewer.email | urlencode }}"
+                   aria-label="{{ p_text }}: open {{ row.reviewer.name }}&rsquo;s reviewer surface (new tab)"
+                   title="Open reviewer surface (new tab)">{{ p_text }} ↗</a>
               {% endif %}
             </td>
             <td data-sort-value="{{ (row.required_fields_done * 100 // row.required_fields_total) if row.required_fields_total else '' }}">
