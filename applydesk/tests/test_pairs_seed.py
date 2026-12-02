@@ -173,3 +173,17 @@ def test_a_cleared_flag_is_a_change() -> None:
     finally:
         session.rollback()
         session.close()
+
+
+def test_a_total_the_fill_cannot_meet_is_not_refilled_again() -> None:
+    """Codex on #4354: room kept for a lower source's min means spare people
+    above cannot meet the Total; the dossier stays as the fill left it."""
+    a = stages.Source("panel", "a", 0, 2)
+    b = stages.Source("panel", "b", 2, 2)
+    total = stages.Total(3, 3)
+    offers = (("one@x.co", "two@x.co", "three@x.co"), ("four@x.co",))
+    got = stages.fill((a, b), total, offers)
+    held = [(e, (a, b)[r].kind, (a, b)[r].ref) for e, r in got.evaluators]
+    assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    # One evaluator fewer than the fill gives is short, and refilled.
+    assert pairs._why_wrong((a, b), total, offers, "", held[:-1])  # pyright: ignore[reportPrivateUsage]  -- the rule itself

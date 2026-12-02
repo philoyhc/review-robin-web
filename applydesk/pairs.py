@@ -157,25 +157,19 @@ def _why_wrong(
             return "Its candidate is one of its evaluators"
         if (kind, ref) not in by_source or email.casefold() not in by_source[(kind, ref)]:
             return f"{email} is no longer offered by its source"
-    # Short counts only where a refill could give more (Codex on #4354): a
-    # source short of its floor that can itself give another, or a Total
-    # short while some source can. Otherwise the fill already took what
-    # there was, and refilling would change nothing, run after run.
-    taken = {e.casefold() for e, _, _ in held}
-    whole = any(s.all_members and s.kind == "panel" for s in sources)
-    needed = 0
-    spare = False
+    # Short counts only where a refill could do better (Codex on #4354): a
+    # fresh fill of the same offers gives more evaluators, or leaves fewer
+    # sources short. Asked of `fill` itself, whose room-keeping for lower
+    # sources' mins decides it; ``load`` only orders a panel, never counts.
+    trial = stages.fill(sources, total, offers, candidate=candidate)
+    unmet = 0
     for s, offer in zip(sources, offers):
         available = {e.casefold() for e in offer} - {own}
         floor = min(s.min, len(available)) if s.all_members else s.min
-        needed += floor
-        mine = sum(1 for _, k, r in held if (k, r) == (s.kind, s.ref))
-        can = mine < s.max and bool(available - taken)
-        spare = spare or can
-        if mine < floor and can:
-            return "Short of a source's minimum"
-    if spare and len(held) < (needed if whole else total.min):
-        return "Short of the Total's minimum"
+        if sum(1 for _, k, r in held if (k, r) == (s.kind, s.ref)) < floor:
+            unmet += 1
+    if len(trial.evaluators) > len(held) or len(trial.unmet) < unmet:
+        return "Short of a source's minimum" if unmet else "Short of the Total's minimum"
     return ""
 
 
