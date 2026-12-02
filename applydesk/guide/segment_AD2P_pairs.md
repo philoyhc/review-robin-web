@@ -109,7 +109,7 @@ Open; the cumulative read's base is `c561c83` (main before rung 2).
 - Each of ruling 82's touches recomputes only the touched dossier; an approved or hand-edited dossier is flagged, never changed; an opened gate is never reconciled (tests).
 - A gate page's edits survive a reload and another tab; a stale one is refused (tests, browser).
 - `grep -rn "sessionStorage" applydesk/templates/applydesk/operator/_gate_ops_js.html` finds nothing. (Amended 2026-12-02: `_evaluations.html`'s store is the Review Robin simulation's, which AD2T replaces.)
-- `Assessor`, `Evaluator`, `assessors_of`, `pool_of` and `interviewers_of` are gone from `applydesk/`.
+- The classes `Assessor` and `Evaluator`, and `assessors_of`, `pool_of` and `interviewers_of`, are gone from `applydesk/` (the word *Evaluator* stays as a UI label).
 - `## Doc impact` section present and current
 - `python3 tools/close_check.py AD2P` exits 0; any warning adjudicated
 - `spec-writer` run against the doc-impact specs; flags adjudicated
