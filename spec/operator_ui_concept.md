@@ -102,7 +102,7 @@ The **sort affordance** is the shared rrw-sort primitive. Any operator table tha
 
 Read-only renderings spun off from one or other Setup Page, showing what the configured setup will look like to its audience (reviewers today; future reviewees or other audiences once they exist).
 
-The reviewer-surface render lives at the satellite route `GET /operator/sessions/{id}/preview-surface/{page_n}`, reached from **Open reviewer surface** on the Invitations per-reviewer drill-in. It renders the same `reviewer/review_surface.html` template through the same `_surface_context` plumbing the live reviewer route uses. `GET /operator/sessions/{id}/preview` (singular) is a permanent (308) redirect to `/preview-surface/1`, kept for stale bookmarks. The preview surface bypasses session-status / deadline / acceptance gates. There is no Previews hub: `GET /operator/sessions/{id}/previews` is a permanent (308) redirect to Invitations.
+The reviewer-surface render lives at the satellite route `GET /operator/sessions/{id}/preview-surface/{page_n}`, reached from a reviewer's Progress pill on the Invitations table and from **Open reviewer surface** on the per-reviewer drill-in. It renders the same `reviewer/review_surface.html` template through the same `_surface_context` plumbing the live reviewer route uses. `GET /operator/sessions/{id}/preview` (singular) is a permanent (308) redirect to `/preview-surface/1`, kept for stale bookmarks. The preview surface bypasses session-status / deadline / acceptance gates. There is no Previews hub: `GET /operator/sessions/{id}/previews` is a permanent (308) redirect to Invitations.
 
 The grouping name stays plural because additional Preview surfaces are anticipated (e.g. per-instrument preview integration is open per `spec/instruments.md` Section D).
 
@@ -214,7 +214,7 @@ Below the chrome, a **status row** renders the at-a-glance session status, ident
 ### Sub-pages and Preview
 
 - **A page outside the two phase rows** renders the chrome normally with no tab active, and identifies itself via H1 in the page body. **Home is the exception: it has no H1** (`visual_style_rrw.md` "Page header conventions").
-- **Operator-side preview-surface route** (`/preview-surface/{page_n}`): renders the reviewer surface for the Invitations drill-in's reviewer in a new tab, reusing the live ``_surface_context`` plumbing. `/preview` (singular) is a permanent (308) redirect to `/preview-surface/1`.
+- **Operator-side preview-surface route** (`/preview-surface/{page_n}`): renders the reviewer surface for one reviewer (`?reviewer_email=`) in a new tab, opened from their Invitations Progress pill or their drill-in, reusing the live ``_surface_context`` plumbing. `/preview` (singular) is a permanent (308) redirect to `/preview-surface/1`.
 
 ### What the chrome does not do
 
@@ -378,7 +378,7 @@ Operations row tab. **Detailed spec: `spec/validate_page.md`.** The find-and-fix
 
 Not an Operations tab. Permanently redirects to Invitations; the drill-in owns email previews and the door to the operator-side reviewer surface. `spec/operations_pages.md` "Page identity" lists the redirects.
 
-The reviewer-surface render lives at the satellite route `/operator/sessions/{id}/preview-surface/{page_n}`, reachable from **Open reviewer surface** on the Invitations per-reviewer drill-in. `/operator/sessions/{id}/preview` (singular) is a permanent (308) redirect to `/preview-surface/1`.
+The reviewer-surface render lives at the satellite route `/operator/sessions/{id}/preview-surface/{page_n}`, reachable from the Progress pill on the Invitations table and from **Open reviewer surface** on the per-reviewer drill-in. `/operator/sessions/{id}/preview` (singular) is a permanent (308) redirect to `/preview-surface/1`.
 
 ### `/operator/sessions/{id}/invitations` — Invitations (reviewer-centric)
 

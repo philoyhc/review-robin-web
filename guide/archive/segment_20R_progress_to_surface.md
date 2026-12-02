@@ -77,6 +77,7 @@ Closed 2026-12-02. Plan #4349; build #4350 (rung 2, the only build rung); the au
   - the Guide's Invitations screencaps, which still show the plain pill (left to the author).
 
   Codex: clean on all three PRs.
+- **`spec-writer` at the close** found four older lines naming the drill-in as the preview's only door, in `operations_pages.md`, `operator_button_audit.md`, `operator_ui_concept.md` and `reviewer-surface.md`. All are corrected; the last two are added to Doc impact.
 
 ## PR ladder
 
@@ -117,3 +118,5 @@ Closed 2026-12-02. Plan #4349; build #4350 (rung 2, the only build rung); the au
 - `spec/operator_button_audit.md` — a row beside 87b for the Progress pill's link, and its role (a linked pill, not a `.btn`).
 - `spec/ui_elements.md` — §9 "Label or control" lists `.pill-link` among the pills that wear the chip edge.
 - `app/web/templates/guide.html` — its two *Open reviewer surface* lines also name the Progress pill.
+- `spec/operator_ui_concept.md` — the preview-surface route is reached from the Progress pill as well as the drill-in (found at the close).
+- `spec/reviewer-surface.md` — the operator preview's doors are the Progress pill and the drill-in (found at the close).
