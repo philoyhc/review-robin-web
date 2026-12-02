@@ -74,6 +74,7 @@ Taken 2026-12-02 at `70ebe84`.
 Open; the cumulative read's base is `c561c83` (main before rung 2).
 - Rung 2 (2026-12-02): `pair`, `gate_dossier`, `gate.pairs_revision` (`ad2p1_pairs.py`); `pairs.reconcile`, the seed calling it once per sample (`pair.seeded`). `applydesk/tests/test_pairs_seed.py` holds every sample gate's stored pairs to today's `assignments`, and a second reconcile to no change.
   - Decided at build: reconcile reads the exercise through the caller's session (`applications.in_session`), since `plan_of` reads committed rows only; a short dossier counts as touched only where a refill could give more, so a dossier the fill left short stays put. The evaluators the pairs name become pending people, so the seed adds them to Workspace users' *Unused*.
+- Rung 3 (2026-12-02): \`stages.assignments\` reads a gate's stored pairs (\`pairs.stored\`), short and unmet read from them as the fill counts (\`stages.standing\`); its seven readers follow. A gate never reconciled (\`pairs_revision\` 0) still fills, until rung 4's writers reconcile every gate; rung 4 removes that. Tests that reshape a sample through \`applydesk/tests/_timeline.py\` read the fill's pairs for it, since no write reconciled the stored ones.
 
 ## PR ladder
 
