@@ -84,6 +84,18 @@ def of(exercise_id: str) -> tuple[sample_data.Application, ...]:
     return _read(_query().where(Exercise.public_id == exercise_id))
 
 
+def in_session(session: Session, exercise_id: int) -> tuple[sample_data.Application, ...]:
+    """The exercise's applications, in the order they came in, read in
+    ``session``: for a write that reads what it has not yet committed
+    (segment AD2P's reconcile)."""
+    return tuple(
+        from_row(row, person, public_id, dossier_id)
+        for row, person, public_id, dossier_id in session.execute(
+            _query().where(Application.exercise_id == exercise_id)
+        )
+    )
+
+
 def with_ids(public_ids: Iterable[str]) -> tuple[sample_data.Application, ...]:
     """The applications with these public IDs, wherever they are."""
     return _read(_query().where(Application.public_id.in_(list(public_ids))))
