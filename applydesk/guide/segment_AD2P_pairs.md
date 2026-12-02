@@ -79,6 +79,7 @@ Open; the cumulative read's base is `c561c83` (main before rung 2).
   - Diverged: a gate never reconciled still fills on read (`pairs_revision` 0). Removing it would leave a gate saved before this rung empty until its next write, and the tests that reshape a sample's timeline in place would have to save through Process; the definition of done's "no request path calls `fill()`" holds for every reconciled gate.
 - Rungs 3 and 4 ship as one PR (#4355; Codex, P1): read on their own, stored pairs would go stale until the writers reconcile, so the readers switch in the same change that wires the writers.
 - Submit reconciles too (Codex, P2 on #4355): an application returned to draft and submitted again takes its pairs back in the submit's transaction.
+- Rung 5 (2026-12-02): each operation posts `{op, revision, dossiers, evaluator}` to `…/evaluations/<gate>/pairs` (`pairs.edit`, audited `pair.edited`) and the page reloads on success; a gate never reconciled is reconciled first, so the change is made to what the page showed. Approvals now count toward readiness, so `workflow.awaits_approval` and the card's `approveOnly` shortcut go. `_evaluations.html` held no pair state (its `sessionStorage` is the Review Robin simulation's), so it is unchanged.
 
 ## PR ladder
 

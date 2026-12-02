@@ -31,7 +31,9 @@ def _said(page: Page) -> str:
 
 
 def _approve_all(page: Page) -> None:
-    page.locator('[data-ev-act="approve-all"]').click()
+    """Saved (segment AD2P rung 5): the page reloads."""
+    with page.expect_navigation():
+        page.locator('[data-ev-act="approve-all"]').click()
 
 
 def test_send_waits_for_approvals_then_keeps_the_send_in_the_tab(page: Page) -> None:
@@ -43,12 +45,15 @@ def test_send_waits_for_approvals_then_keeps_the_send_in_the_tab(page: Page) -> 
     send.click()  # the approvals are owed
     assert _said(page) == "Not sent (invalid_setup): 40 dossiers to approve."
     _approve_all(page)
+    card = _card(page)
+    send = card.locator('[data-rr-act="send"]')
+    assert page.locator(".ev-head [data-gate-state]").text_content() == "Ready"
     send.click()
     assert _said(page).startswith("Sent (simulated): Review Robin would now hold a draft session")
     assert page.locator(".ev-head [data-gate-state]").text_content() == "Sent"
     assert card.locator("[data-rr-link]").inner_text() == "Linked; sent, its session not yet open"
     assert card.locator("[data-rr-last]").inner_text().endswith("in this tab")
-    assert send.is_disabled() and resend.is_disabled()
+    assert send.is_disabled() and card.locator('[data-rr-act="resend"]').is_disabled()
     assert card.locator("[data-rr-changed]").is_hidden()
     page.reload()  # kept in the tab
     card = _card(page)
@@ -87,7 +92,7 @@ def test_a_change_since_sent_is_re_sent(page: Page) -> None:
     assert card.locator("[data-rr-name]").input_value() == "RA interviews 2026"
 
 
-def test_a_taken_code_and_an_edited_pair_are_refused(page: Page) -> None:
+def test_a_taken_code_is_refused(page: Page) -> None:
     page.on("dialog", lambda d: d.accept())
     page.goto(INTERVIEW)
     _approve_all(page)
@@ -101,10 +106,6 @@ def test_a_taken_code_and_an_edited_pair_are_refused(page: Page) -> None:
     card.locator("[data-rr-code]").fill("")
     card.locator('[data-rr-act="send"]').click()
     assert "the session code must be 1 to 64 characters" in _said(page)
-    card.locator("[data-rr-code]").fill(f"{EX}-g3")
-    page.locator("#ev-table-card tbody tr").first.get_by_role("button", name="Remove").click()
-    card.locator('[data-rr-act="send"]').click()
-    assert "this tab's changes to the pairs are not saved; discard them" in _said(page)
 
 
 def test_an_opened_closed_or_detached_gate_sends_nothing(page: Page) -> None:
@@ -203,20 +204,21 @@ def test_invite_and_remind_show_the_email_first(page: Page) -> None:
     assert remind.is_disabled() and remind.get_attribute("title") == "Its session has not opened"
 
 
-def test_re_send_is_refused_too_after_the_pairs_change_in_the_tab(page: Page) -> None:
-    """The cold read: the files are the pairs as saved, for a re-send as
-    for a send."""
+def test_a_pair_saved_since_sent_marks_it_changed(page: Page) -> None:
+    """The files are the pairs as saved (segment AD2P rung 5): a pair
+    removed after the send changes them, so the card says so and
+    Re-send sends them."""
     page.on("dialog", lambda d: d.accept())
     page.goto(INTERVIEW)
     _approve_all(page)
     card = _card(page)
     card.locator('[data-rr-act="send"]').click()
-    page.locator("#ev-table-card tbody tr").first.get_by_role("button", name="Remove").click()
-    card.locator("[data-rr-name]").fill("Renamed")
-    card.locator('[data-rr-act="resend"]').click()
-    assert _said(page).startswith(
-        "Not re-sent (invalid_setup): this tab's changes to the pairs are not saved;"
-    )
+    assert card.locator("[data-rr-changed]").is_hidden()
+    with page.expect_navigation():
+        page.locator("#ev-table-card tbody tr").first.get_by_role("button", name="Remove").click()
+    card = _card(page)
+    assert card.locator("[data-rr-changed]").is_visible()
+    assert card.locator('[data-rr-act="resend"]').is_enabled()
 
 
 def test_a_detached_gate_keeps_what_was_last_reported(page: Page) -> None:

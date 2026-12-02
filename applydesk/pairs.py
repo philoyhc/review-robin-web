@@ -424,12 +424,25 @@ def _holds_pairs(session: Session, gate_id: int) -> bool:
     return session.scalar(select(Pair.id).where(Pair.gate_id == gate_id).limit(1)) is not None
 
 
-def stored(public_id: str, gate_key: str) -> dict[str, list[tuple[str, str, str, int]]] | None:
-    """A gate's stored pairs by Dossier ID, each (email, source kind, source
-    ref) in order, read in a session of its own (`stages.assignments`, which
-    no route hands a session); None for a gate never reconciled (its
-    ``pairs_revision`` 0), which `assignments` still fills (rung 3). Each
-    also carries its source row's rank (``source_rank``)."""
+@dataclass(frozen=True)
+class Stored:
+    """A gate's stored pairs (segment AD2P) as its readers take them:
+    ``pairs`` by Dossier ID, each (email, source kind, source ref, source
+    rank) in order; the Dossier IDs approved there (ruling 34); each
+    flagged one's reason (ruling 82); and the gate's revision, which the
+    gate page's saves carry (rung 5)."""
+
+    pairs: dict[str, list[tuple[str, str, str, int]]]
+    approved: frozenset[str]
+    flagged: dict[str, str]
+    revision: int
+
+
+def stored(public_id: str, gate_key: str) -> Stored | None:
+    """A gate's stored pairs, read in a session of its own
+    (`stages.assignments`, which no route hands a session); None for a gate
+    never reconciled (its ``pairs_revision`` 0), which `assignments` still
+    fills (rung 3)."""
     from applydesk import db  # a reader's own session
 
     session = db.new_session()
@@ -452,6 +465,227 @@ def stored(public_id: str, gate_key: str) -> dict[str, list[tuple[str, str, str,
             .order_by(Pair.dossier_id, Pair.position)
         ):
             out.setdefault(dossier_key, []).append((email or "", kind, ref, rank))
-        return out
+        approved: set[str] = set()
+        flagged: dict[str, str] = {}
+        for dossier_key, at, why in session.execute(
+            select(Dossier.public_id, GateDossier.approved_at, GateDossier.flagged)
+            .join(Dossier, Dossier.id == GateDossier.dossier_id)
+            .where(GateDossier.gate_id == gate.id)
+        ):
+            if at is not None:
+                approved.add(dossier_key)
+            if why:
+                flagged[dossier_key] = why
+        return Stored(out, frozenset(approved), flagged, gate.pairs_revision)
     finally:
         session.close()
+
+
+def revision(public_id: str, gate_key: str) -> int:
+    """The gate's pairs revision, 0 for one never reconciled: what the gate
+    page's saves carry (rung 5)."""
+    kept = stored(public_id, gate_key)
+    return kept.revision if kept is not None else 0
+
+
+# --- The gate page's saves (rung 5) ----------------------------------------
+
+
+class Refused(Exception):
+    """A gate page's change refused, with why and a stable key."""
+
+    def __init__(self, message: str, key: str) -> None:
+        super().__init__(message)
+        self.key = key
+
+
+#: The gate page's operations: *+Pair*, *Remove*, and *Approve* clicked on
+#: or off (ruling 34; *Approve all* approves the dossiers it names, else
+#: every one entered).
+OPS = ("add", "remove", "approve", "unapprove")
+
+
+def edit(
+    session: Session,
+    exercise_id: str,
+    gate_key: str,
+    revision: int,
+    op: str,
+    actor: Person | None,
+    *,
+    dossiers: tuple[str, ...] = (),
+    evaluator: str = "",
+) -> int:
+    """One of the gate page's operations (rung 5), saved at once: ``op``
+    over ``dossiers`` (their keys on the page), its evaluator by address
+    for *+Pair* and *Remove*. Refused once the gate's session has opened,
+    when the page's ``revision`` is not the gate's (another change won),
+    and for a change the gate's rules forbid. A dossier acted on is hand
+    decided from then on, its flag cleared (ruling 82). The gate's new
+    revision; audited as ``pair.edited``. Under the exercise's lock,
+    refused whole when it is archived or gone, as Dossiers' writes. Flushes."""
+    if op not in OPS:
+        raise Refused("That is not something the gate page does.", "bad_op")
+    exercise = session.scalar(
+        select(Exercise)
+        .where(Exercise.public_id == exercise_id, Exercise.deleted_at.is_(None))
+        .with_for_update()
+    )
+    if exercise is None:
+        raise Refused("That exercise is no longer on record.", "gone")
+    if exercise.archived_at is not None:
+        raise Refused("Archived: restore it to change it.", "archived")
+    row = session.scalar(
+        select(Gate)
+        .where(Gate.exercise_id == exercise.id, Gate.key == gate_key, Gate.retired_at.is_(None))
+        .with_for_update()
+    )
+    timeline = process_store.load(session, exercise.public_id)
+    gate = next(
+        (
+            c
+            for st in (timeline.stages if timeline is not None else ())
+            for c in st.columns
+            if isinstance(c, stages.Gate) and c.key == gate_key
+        ),
+        None,
+    )
+    if row is None or gate is None:
+        raise Refused("That gate is no longer on record.", "gone")
+    if workflow.gate_opened(*workflow.gate_sent(exercise.public_id, gate_key)):
+        raise Refused("Its session has opened: its pairs are Review Robin's to change.", "opened")
+    if revision != row.pairs_revision:
+        raise Refused(
+            "Not saved: the pairs have changed since the page opened. Reload to see them.",
+            "stale",
+        )
+    if row.pairs_revision == 0:
+        # Never reconciled, so the page showed the fill: stored first, so
+        # the change is made to what the page showed.
+        reconcile(session, exercise, actor)
+    if op in ("approve", "unapprove") and gate.mode != "suggested":
+        raise Refused("Only a *Suggested, then approved* gate has approvals.", "no_approvals")
+    entered = {d.key: d for d in _entered(session, exercise, row.id)}
+    if op in ("add", "remove") and len(dossiers) != 1:
+        raise Refused("Choose one dossier.", "one_dossier")
+    wanted = dossiers or (tuple(entered) if op == "approve" else ())
+    if not wanted:
+        raise Refused("Choose a dossier.", "one_dossier")
+    missing = [k for k in wanted if k not in entered]
+    if missing:
+        raise Refused("Not saved: a dossier is no longer entered here. Reload.", "not_entered")
+    targets = [entered[k] for k in dict.fromkeys(wanted)]
+    now = datetime.now(UTC)
+    added = removed = approved = unapproved = 0
+    if op == "add":
+        added = _add(session, exercise, gate, row, targets[0], evaluator, now)
+    elif op == "remove":
+        removed = _remove(session, row, targets[0], evaluator)
+    standing = {
+        g.dossier_id: g
+        for g in session.scalars(
+            select(GateDossier).where(
+                GateDossier.gate_id == row.id,
+                GateDossier.dossier_id.in_([d.id for d in targets]),
+            )
+        )
+    }
+    for d in targets:
+        g = standing.get(d.id)
+        if g is None:
+            g = GateDossier(gate_id=row.id, dossier_id=d.id)
+            session.add(g)
+        g.flagged = ""
+        if op in ("add", "remove"):
+            g.edited_at = now
+        elif op == "approve" and g.approved_at is None:
+            g.approved_at, g.approved_by_id = now, actor.id if actor else None
+            approved += 1
+        elif op == "unapprove" and g.approved_at is not None:
+            g.approved_at, g.approved_by_id = None, None
+            unapproved += 1
+    row.pairs_revision += 1
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="pair.edited",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(
+            added=added, removed=removed, approved=approved, unapproved=unapproved
+        ),
+        refs={"gate_id": row.id},
+        context={"op": op, "revision": row.pairs_revision},
+    )
+    return row.pairs_revision
+
+
+def _add(
+    session: Session,
+    exercise: Exercise,
+    gate: stages.Gate,
+    row: Gate,
+    d: _Entered,
+    evaluator: str,
+    now: datetime,
+) -> int:
+    """*+Pair*: an evaluator one of the gate's sources offers the dossier,
+    from the first that does, never its candidate, within the Total's max
+    and that source's."""
+    panels = _pools(session, exercise)
+    sources, total = stages.sources_of(exercise.public_id, gate, panels)
+    offers = _offers(exercise.public_id, sources, panels, d)
+    wanted = evaluator.strip().casefold()
+    rank, email = next(
+        ((r, e) for r, people_ in enumerate(offers) for e in people_ if e.casefold() == wanted),
+        (-1, ""),
+    )
+    if rank < 0:
+        raise Refused("Not added: no source of this gate offers that evaluator.", "not_offered")
+    if wanted == d.email.casefold():
+        raise Refused("Not added: no one evaluates their own dossier.", "own_dossier")
+    held = list(
+        session.execute(
+            select(Pair.position, Pair.source_rank, Person.email)
+            .join(Person, Person.id == Pair.person_id)
+            .where(Pair.gate_id == row.id, Pair.dossier_id == d.id)
+        )
+    )
+    if any((e or "").casefold() == wanted for _, _, e in held):
+        raise Refused("Not added: they are already on this dossier.", "already_on")
+    if len(held) >= total.max:
+        raise Refused(f"Not added: it already has {total.max} evaluators, the most.", "max")
+    if sum(1 for _, r, _ in held if r == rank) >= sources[rank].max:
+        raise Refused(
+            f"Not added: the dossier already has the most from that source, {sources[rank].max}.",
+            "source_max",
+        )
+    source = sources[rank]
+    session.add(
+        Pair(
+            gate_id=row.id,
+            dossier_id=d.id,
+            person_id=_person_ids(session, exercise, {email})[email.casefold()],
+            source_kind=source.kind,
+            source_ref=source.ref,
+            source_rank=rank,
+            position=max((p for p, _, _ in held), default=-1) + 1,
+            made_by="hand",
+            made_at=now,
+        )
+    )
+    return 1
+
+
+def _remove(session: Session, row: Gate, d: _Entered, evaluator: str) -> int:
+    """*Remove*: the dossier's pair with that evaluator."""
+    wanted = evaluator.strip().casefold()
+    for p, email in session.execute(
+        select(Pair, Person.email)
+        .join(Person, Person.id == Pair.person_id)
+        .where(Pair.gate_id == row.id, Pair.dossier_id == d.id)
+    ):
+        if (email or "").casefold() == wanted:
+            session.delete(p)
+            return 1
+    raise Refused("Not removed: that pair is no longer there. Reload.", "no_pair")

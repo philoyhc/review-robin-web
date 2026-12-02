@@ -182,6 +182,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # Segment AD2P: a gate's pairs recorded by the seed, and reconciled.
     "pair.seeded": EventSchema(_EXERCISE | {"counts"}),
     "pair.reconciled": EventSchema(_EXERCISE | {"counts"}),
+    # Rung 5: one of a gate page's operations, saved at once.
+    "pair.edited": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
     # Segment AD2F: Create dossiers' dossiers minted, and retired (AD2K: one per entry).
     "dossier.minted": EventSchema(_EXERCISE | {"counts"}),
     "dossier.created": EventSchema(_EXERCISE | {"refs"}),
