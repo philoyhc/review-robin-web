@@ -160,6 +160,13 @@ def _why_wrong(
             return "Its candidate is one of its evaluators"
         if (kind, ref) not in by_source or email.casefold() not in by_source[(kind, ref)]:
             return f"{email} is no longer offered by its source"
+    # Over a maximum the gate has since lowered (Codex on #4354): a source's,
+    # or the Total's.
+    for s in sources:
+        if sum(1 for _, k, r in held if (k, r) == (s.kind, s.ref)) > s.max:
+            return "Over a source's maximum"
+    if len(held) > total.max:
+        return "Over the Total's maximum"
     # Short counts only where a refill could do better (Codex on #4354): a
     # fresh fill of the same offers, under the load a refill would see,
     # gives more evaluators or leaves fewer sources short. Asked of `fill`
