@@ -605,6 +605,11 @@ def submit(
     # Its dossier, written at submit (series ruling, 2026-11-28).
     dossiers.for_application(session, exercise, application, person)
     session.flush()
+    # Segment AD2P (ruling 82): a dossier submitted again, after a return
+    # to draft, takes its gates' pairs back (Codex on #4355).
+    from applydesk import pairs  # it reads this module's applications
+
+    pairs.reconcile(session, exercise, person)
     return {}
 
 

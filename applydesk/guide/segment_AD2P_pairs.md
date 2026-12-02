@@ -78,6 +78,7 @@ Open; the cumulative read's base is `c561c83` (main before rung 2).
 - Rung 4 (2026-12-02): Lock (when a gate cell moved), Panels' and Process's saves, withdraw, *Return to draft* and a retired dossier each call `pairs.reconcile` in their own transaction; it reads panels through that session too (`panels_store.load`, `stages.sources_of(…, pools)`), and a withdrawn or drafted application is no longer at its gates. `applydesk/tests/test_pairs_reconcile.py` covers a touched dossier refilled alone, an approved or edited one flagged, an opened gate left, and a Lock's own transaction.
   - Diverged: a gate never reconciled still fills on read (`pairs_revision` 0). Removing it would leave a gate saved before this rung empty until its next write, and the tests that reshape a sample's timeline in place would have to save through Process; the definition of done's "no request path calls `fill()`" holds for every reconciled gate.
 - Rungs 3 and 4 ship as one PR (#4355; Codex, P1): read on their own, stored pairs would go stale until the writers reconcile, so the readers switch in the same change that wires the writers.
+- Submit reconciles too (Codex, P2 on #4355): an application returned to draft and submitted again takes its pairs back in the submit's transaction.
 
 ## PR ladder
 

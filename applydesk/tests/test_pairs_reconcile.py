@@ -150,3 +150,47 @@ def test_a_lock_taking_a_dossier_off_a_gate_lets_its_pairs_go(
         session.commit()
     finally:
         session.close()
+
+
+def test_a_returned_dossier_submitted_again_takes_its_pairs_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex on #4355: returned to draft its pairs go; submitted again,
+    in the submit's own transaction, they come back."""
+    from applydesk import submissions
+    from applydesk.models import Application, Person
+
+    row = next(
+        r
+        for r in stages.plan_of(MODEL).rows
+        if r.cells.get("g3", stages.Cell("")).value == "Entered"
+    )
+    session = db.new_session()
+    try:
+        dossier = session.scalars(
+            select(Dossier).where(Dossier.public_id == row.dossier.public_id)
+        ).one()
+        app = session.get(Application, dossier.application_id)
+        assert app is not None
+        person = session.get(Person, app.person_id)
+        assert person is not None
+        before = _held(session, "g3")[dossier.id]
+        # Its earlier gates' results are in; this one's are not.
+        monkeypatch.setattr(submissions.workflow, "closed_by", lambda _e: {})
+        returned, why = submissions.return_many(session, MODEL, [app.public_id], None, "")
+        assert returned == (app.public_id,), why
+        assert dossier.id not in _held(session, "g3")
+        # Its answers stand as they were: the save and checks are not what
+        # this tests.
+        monkeypatch.setattr(submissions, "save", lambda _s, _e, a, *_r: a)
+        monkeypatch.setattr(submissions, "problems", lambda *_a: {})
+        monkeypatch.setattr(submissions, "_at_most", lambda *_a: None)
+        assert submissions.submit(session, _model(session), app, person, {}, 0, _known) == {}
+        assert sorted(_held(session, "g3")[dossier.id]) == sorted(before)
+    finally:
+        session.rollback()
+        session.close()
+
+
+def _known(_pool: str, _address: str) -> bool:
+    return True
