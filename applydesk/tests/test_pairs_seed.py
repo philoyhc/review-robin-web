@@ -134,7 +134,7 @@ def test_a_source_that_cannot_give_more_is_not_refilled_again() -> None:
     total = stages.Total(2, 4)
     offers = (("one@x.co",), ("two@x.co", "three@x.co"))
     got = stages.fill((a, b), total, offers)
-    held = [(e, (a, b)[r].kind, (a, b)[r].ref) for e, r in got.evaluators]
+    held = list(got.evaluators)
     assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
 
 
@@ -183,7 +183,7 @@ def test_a_total_the_fill_cannot_meet_is_not_refilled_again() -> None:
     total = stages.Total(3, 3)
     offers = (("one@x.co", "two@x.co", "three@x.co"), ("four@x.co",))
     got = stages.fill((a, b), total, offers)
-    held = [(e, (a, b)[r].kind, (a, b)[r].ref) for e, r in got.evaluators]
+    held = list(got.evaluators)
     assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
     # One evaluator fewer than the fill gives is short, and refilled.
     assert pairs._why_wrong((a, b), total, offers, "", held[:-1])  # pyright: ignore[reportPrivateUsage]  -- the rule itself
@@ -266,7 +266,7 @@ def test_two_all_panels_sharing_a_member_are_not_refilled_again() -> None:
     total = stages.Total(2, 2)
     offers = (("x@example.com",), ("x@example.com",))
     got = stages.fill((a, b), total, offers)
-    held = [(e, (a, b)[r].kind, (a, b)[r].ref) for e, r in got.evaluators]
+    held = list(got.evaluators)
     assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
 
 
@@ -279,8 +279,8 @@ def test_a_refill_is_judged_under_the_load_it_would_see() -> None:
     offers = (("y@x.co", "x@x.co"), ("x@x.co",))
     load = {"y@x.co": 1}  # a protected dossier holds y
     got = stages.fill((a, b), total, offers, load=dict(load))
-    held = [(e, (a, b)[r].kind, (a, b)[r].ref) for e, r in got.evaluators]
-    assert [e for e, _, _ in held] == ["x@x.co"]  # the load moved A to x, leaving B none
+    held = list(got.evaluators)
+    assert [e for e, _ in held] == ["x@x.co"]  # the load moved A to x, leaving B none
     assert pairs._why_wrong((a, b), total, offers, "", held, load) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
 
 
@@ -298,10 +298,22 @@ def test_pairs_over_a_lowered_maximum_are_refilled() -> None:
     dossier holds makes its pairs wrong, refilled or flagged."""
     a = stages.Source("panel", "a", 1, 1)
     offers = (("y@x.co", "x@x.co"),)
-    held = [("y@x.co", "panel", "a"), ("x@x.co", "panel", "a")]
+    held = [("y@x.co", 0), ("x@x.co", 0)]
     assert pairs._why_wrong((a,), stages.Total(1, 1), offers, "", held) == "Over a source's maximum"  # pyright: ignore[reportPrivateUsage]  -- the rule itself
     wide = stages.Source("panel", "a", 0, 2)
     assert (
         pairs._why_wrong((wide,), stages.Total(1, 1), offers, "", held)
         == "Over the Total's maximum"
     )  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+
+
+def test_a_panel_named_on_two_rows_is_two_sources() -> None:
+    """Codex on #4354: each row keeps its own min and max, so the fill's
+    allocation over two rows of one panel stands."""
+    a = stages.Source("panel", "a", 1, 1)
+    again = stages.Source("panel", "a", 1, 1)
+    total = stages.Total(2, 2)
+    offers = (("x@x.co", "y@x.co"), ("x@x.co", "y@x.co"))
+    got = stages.fill((a, again), total, offers)
+    assert len(got.evaluators) == 2
+    assert pairs._why_wrong((a, again), total, offers, "", list(got.evaluators)) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself

@@ -32,6 +32,7 @@ def upgrade() -> None:
         sa.Column("person_id", sa.Integer(), nullable=False),
         sa.Column("source_kind", sa.String(16), nullable=False),
         sa.Column("source_ref", sa.String(40), nullable=False),
+        sa.Column("source_rank", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("position", sa.Integer(), nullable=False),
         sa.Column("made_by", sa.String(8), nullable=False),
         sa.Column("made_at", sa.DateTime(timezone=True), nullable=False),
