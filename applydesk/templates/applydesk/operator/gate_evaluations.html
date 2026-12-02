@@ -111,6 +111,8 @@
   {% for panel, members in spread %}<p class="muted ev-load" data-ev-load>{{ panel }}: {% for name, n in members %}{{ name }} {{ n }}{{ " · " if not loop.last }}{% endfor %}</p>{% endfor %}
   {% if not all_rows %}
   <p class="muted">No dossiers entered at this gate yet.</p>
+  {# The status line a Release below speaks through (Codex on #4356). #}
+  <p class="muted" data-ev-said role="status"></p>
   {% else %}
   <div class="btnrow ev-ops">
     {# Ruling 48: a fill is never re-made once made, only edited by hand,

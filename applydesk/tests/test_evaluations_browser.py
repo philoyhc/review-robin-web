@@ -8,7 +8,7 @@ Chromium build the test skips, saying why; ``RRW_REQUIRE_BROWSER=1``
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import Locator, Page, Route, expect
 
 from applydesk.tests.test_form_browser import page as page
 
@@ -361,3 +361,29 @@ def test_what_a_save_did_is_said_after_its_reload(page: Page) -> None:
     assert "#" not in page.url
     page.goto(f"{GATE3}?offset=0#ev-done=anything:<b>x</b>")
     assert page.locator("[data-ev-said]").inner_text() == ""
+
+
+def test_release_works_once_no_dossier_is_entered(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Codex on #4356: with every dossier gone from the gate, the kept
+    ones' Release still posts, and the page says why when it is refused."""
+    from applydesk import routes_operator
+
+    monkeypatch.setattr(routes_operator.stages, "assignments", lambda _e, _g: ([], []))
+    monkeypatch.setattr(
+        routes_operator.pairs_store,
+        "departed",
+        lambda _e, _g: (("AD-0001", "No longer entered at this gate", 2),),
+    )
+    posted: list[str] = []
+
+    def refuse(route: Route) -> None:
+        posted.append(route.request.post_data or "")
+        route.fulfill(status=409, json={"error": "Not released.", "key": "stale"})
+
+    page.route("**/evaluations/g3/pairs", refuse)
+    page.goto(GATE3)
+    page.get_by_role("button", name="Release AD-0001's pairs").click()
+    expect(page.locator("[data-ev-said]")).to_have_text("Not released.")
+    assert '"op": "release"' in posted[0].replace('":"', '": "')
