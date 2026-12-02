@@ -268,3 +268,26 @@ def test_two_all_panels_sharing_a_member_are_not_refilled_again() -> None:
     got = stages.fill((a, b), total, offers)
     held = [(e, (a, b)[r].kind, (a, b)[r].ref) for e, r in got.evaluators]
     assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+
+
+def test_a_refill_is_judged_under_the_load_it_would_see() -> None:
+    """Codex on #4354: with overlapping panels the load changes the count,
+    so the trial fill runs under the other kept pairs' load."""
+    a = stages.Source("panel", "a", 1, 1)
+    b = stages.Source("panel", "b", 1, 1)
+    total = stages.Total(2, 2)
+    offers = (("y@x.co", "x@x.co"), ("x@x.co",))
+    load = {"y@x.co": 1}  # a protected dossier holds y
+    got = stages.fill((a, b), total, offers, load=dict(load))
+    held = [(e, (a, b)[r].kind, (a, b)[r].ref) for e, r in got.evaluators]
+    assert [e for e, _, _ in held] == ["x@x.co"]  # the load moved A to x, leaving B none
+    assert pairs._why_wrong((a, b), total, offers, "", held, load) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+
+
+def test_a_departed_hand_decision_still_counts_toward_the_load() -> None:
+    """Codex on #4354: a dossier a hand decided keeps its pairs on leaving
+    the gate, so they count toward the load a refill spreads by; a departed
+    dossier no hand decided lets its pairs go, and they do not."""
+    stored = {1: ["a@x.co"], 2: ["b@x.co"], 3: ["c@x.co"]}  # 1 entered, 2 and 3 departed
+    got = pairs._kept_load(stored, still={1}, fixed={2})  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    assert got == {"a@x.co": 1, "b@x.co": 1}
