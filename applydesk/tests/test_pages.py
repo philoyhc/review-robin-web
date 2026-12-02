@@ -1019,7 +1019,9 @@ def test_a_sent_suggested_gate_s_pairs_are_approved_and_fixed(
     Approved and its operations are Review Robin's."""
     monkeypatch.setitem(workflow._GATES[EX], "g3", ("Sent", "12 of 80 reviewed"))  # pyright: ignore[reportPrivateUsage]  -- a sample's state
     page = client.get(f"/applydesk/operator/exercises/{EX}/evaluations/g3").text
-    assert page.count(">Approved<") == 80 and ">Suggested<" not in page
+    assert page.count("data-ev-state>Approved<") == 80 and ">Suggested<" not in page
+    # Its toggles read as its chips (the cumulative read).
+    assert page.count('data-ev-act="approve" aria-pressed="true"') == 80
     assert 'data-ev-act="approve-all" disabled title="Its session has opened' in page
     assert "Its session has opened: its pairs are Review Robin's to change." in page
 

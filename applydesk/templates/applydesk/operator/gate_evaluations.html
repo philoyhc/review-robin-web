@@ -3,9 +3,8 @@
    one gate may pair 30 evaluators with 100 dossiers, so each pair is a
    row (author, 2026-11-17), 200 at a time, filtered by candidate or
    evaluator; Evaluations keeps a
-   short card per gate linking here. Its mode's operations work in the
-   browser (AD1G rung 6b), kept in this tab across its pages and sorts
-   until discarded; nothing is saved until AD2. #}
+   short card per gate linking here. Its mode's operations (AD1G rung 6b)
+   are each saved at once (segment AD2P rung 5). #}
 {% set base = '/operator/exercises/' ~ exercise.public_id ~ '/evaluations' %}
 {% set here = base ~ '/' ~ gate.key %}
 {# Off once its session has opened; off until the operations' script
@@ -15,8 +14,8 @@
 {% block content %}
 {# The breadcrumb names this gate under Evaluations (AD-100). #}
 <div class="ptitle"><h1>Gate {{ gate.number }} · {{ gate.label or "Untitled gate" }}</h1>
-  <span class="ev-head">{% import "applydesk/operator/_gate_state.html" as gs %}{{ gs.chip(state) }}{% if state[0] == "Not ready" and state[1] %} <span class="muted" data-gate-why title="As saved: this tab's changes do not count here">{{ state[1] }}</span>{% endif %} <span class="chip chip-mute" data-ev-mode>{{ mode_label }}</span> <span class="muted" data-ev-counts>{{ assignment_counts(all_rows) }}</span> <a class="btn btn-secondary" href="#ev-rr">Review Robin ↓</a></span></div>
-<p class="placeholder"><strong>Placeholder.</strong> Sample data: what you do here works on screen and is kept in this tab across its pages, but nothing is saved.</p>
+  <span class="ev-head">{% import "applydesk/operator/_gate_state.html" as gs %}{{ gs.chip(state) }}{% if state[0] == "Not ready" and state[1] %} <span class="muted" data-gate-why>{{ state[1] }}</span>{% endif %} <span class="chip chip-mute" data-ev-mode>{{ mode_label }}</span> <span class="muted" data-ev-counts>{{ assignment_counts(all_rows) }}</span> <a class="btn btn-secondary" href="#ev-rr">Review Robin ↓</a></span></div>
+<p class="placeholder"><strong>Placeholder.</strong> Sample data: the pairs are saved; Review Robin is simulated.</p>
 {# Back to its card on Process (ruling 65), which opens on the hash. #}
 <p class="muted pc-intro" data-ev-process>Its name, dates, evaluators and rules are set on its card on Process. <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}#gate-{{ gate.key }}">Set on Process →</a></p>
 {# The gate's link to Review Robin (segment AD1M): its session's name and
@@ -59,7 +58,6 @@
     <div class="rr-file"><h4>Relationships</h4><p>{{ "{:,}".format(n_pairs) }} {{ "pair" if n_pairs == 1 else "pairs" }}, each tagged with its source</p>{{ dl("relationships") }}</div>
     <div class="rr-file"><h4>Settings</h4><p>The description, help contact, timezone, dates and one instrument with {{ bundle.fields }} response {{ "field" if bundle.fields == 1 else "fields" }}</p>{{ dl("settings") }}</div>
   </div>
-  <p class="muted">As saved: this tab's changes to the pairs are not in the files.</p>
   {# Progress, a panel of its own (ruling 65): the actions above the table,
      so they are not under 30 rows. Inside the card, which _rr_js.html reads. #}
   <div class="rr-progress">
@@ -108,20 +106,20 @@
   </div>
   </details>
 </section>
-<section class="card" id="ev-table-card" data-ev-gate="{{ gate.key }}" data-mode="{{ gate.mode }}" aria-labelledby="ev-pairs-h">
+<section class="card" id="ev-table-card" data-ev-gate="{{ gate.key }}" data-mode="{{ gate.mode }}" data-ev-save="{{ url(here ~ '/pairs') }}" aria-labelledby="ev-pairs-h">
   <h2 id="ev-pairs-h">Pairs</h2>
   {% for panel, members in spread %}<p class="muted ev-load" data-ev-load>{{ panel }}: {% for name, n in members %}{{ name }} {{ n }}{{ " · " if not loop.last }}{% endfor %}</p>{% endfor %}
   {% if not all_rows %}
   <p class="muted">No dossiers entered at this gate yet.</p>
+  {# The status line a Release below speaks through (Codex on #4356). #}
+  <p class="muted" data-ev-said role="status"></p>
   {% else %}
   <div class="btnrow ev-ops">
     {# Ruling 48: a fill is never re-made once made, only edited by hand,
        so an Automatic gate takes +Pair and Remove, as the others do. #}
     {% if gate.mode == "suggested" %}<button type="button" class="btn btn-primary" data-ev-act="approve-all"{{ off }}>Approve all</button>{% endif %}
     <button type="button" class="btn btn-secondary" data-ev-act="add" {% if ev_data %} aria-expanded="false" aria-controls="ev-add"{% endif %}{{ off }}>+Pair</button>
-    {% if sent %}<span class="muted">Its session has opened: its pairs are Review Robin's to change.</span>
-    {% else %}<span class="fb-unsaved" data-ev-unsaved hidden>Changes in this tab, not saved</span>
-    <button type="button" class="btn btn-secondary" data-ev-act="discard" hidden>Discard changes</button>{% endif %}
+    {% if sent %}<span class="muted">Its session has opened: its pairs are Review Robin's to change.</span>{% endif %}
     <span class="muted" data-ev-said role="status"></span>
   </div>
   {% if ev_data %}
@@ -169,8 +167,8 @@
        a new order starts at the first page. #}
     {% macro sorter(key, label, tick=false) %}{% set p = sort_text(plain_click(order, key)) %}{% set s = sort_text(shift_click(order, key)) %}<th class="ev-sortable" data-sort-key="{{ key }}"{% if order and order[0][0] == key %} aria-sort="{{ 'descending' if order[0][1] else 'ascending' }}"{% endif %}>{% if tick %}<input type="checkbox" class="ev-tick" data-ev-tick-all aria-label="Tick every pair on this page"{{ off }}>{% endif %}{{ label }}<a class="ev-sort-btn" href="{{ url(sorted_to(p)) }}#ev-table-card" data-shift-href="{{ url(sorted_to(s)) }}#ev-table-card" aria-label="Sort by {{ label }}"><span class="ev-sort-badge" aria-hidden="true">{{ sort_badge(order, key) }}</span></a></th>{% endmacro %}
     {% macro sorted_to(text) %}{% set tail = (qf ~ (('sort=' ~ (text | urlencode)) if text else '')).rstrip('&') %}{{ here ~ (('?' ~ tail) if tail else '') }}{% endmacro %}
-    {# Ticks choose pairs: Approve and Discard then act on the ticked rows
-       alone, their labels saying so (ruling 51). In the first cell, as
+    {# Ticks choose pairs: Approve then acts on the ticked rows' dossiers
+       alone, its label saying so (ruling 51). In the first cell, as
        on Dossiers, so the columns keep their places. #}
     <thead><tr>{{ sorter("candidate", "Dossier" if ids_only else "Applicant", tick=true) }}{{ sorter("evaluator", "Evaluator") }}{{ sorter("source", "Source") }}{{ sorter("state", "State") }}<th class="ev-acts"></th></tr></thead>
     <tbody>
@@ -178,11 +176,11 @@
       {% set a = p.of %}
       {% set st = assignment_state(gate, sent, a) %}
       <tr data-ev-row="{{ a.dossier.key }}"{% if p.email %} data-ev-pair="{{ p.email | lower }}"{% endif %}>
-        <td>{% if p.email %}<input type="checkbox" class="ev-tick" data-ev-tick aria-label="Tick {{ p.name }} for {{ a.dossier.public_id if ids_only else a.dossier.name }}"{{ off }}>{% endif %}{% if ids_only %}<code>{{ a.dossier.public_id }}</code>{% else %}{{ a.dossier.name }}{% endif %}</td>
+        <td>{% if p.email %}<input type="checkbox" class="ev-tick" data-ev-tick aria-label="Tick {{ p.name }} for {{ a.dossier.public_id if ids_only else a.dossier.name }}"{{ off }}>{% endif %}{% if ids_only %}<code>{{ a.dossier.public_id }}</code>{% else %}{{ a.dossier.name }}{% endif %}{% if a.flagged %}<span class="ev-flag" data-ev-flag>{{ a.flagged }}</span>{% endif %}</td>
         <td>{% if p.email %}<span title="{{ p.email }}">{{ p.name }}</span>{% else %}<span class="muted">None yet</span>{% endif %}</td>
         <td><span class="ev-src" data-ev-source="{{ p.source }}">{{ p.source or "—" }}</span></td>
         <td><span class="chip chip-{{ 'warn' if st.startswith('Short') or st == 'Not assigned' else ('info' if st == 'Suggested' else 'ok') }}" data-ev-state>{{ st }}</span></td>
-        <td class="ev-acts">{% if p.email %}<button type="button" class="btn btn-secondary" data-ev-act="remove" aria-label="Remove {{ p.name }} from {{ a.dossier.public_id if ids_only else a.dossier.name }}"{{ off }}>Remove</button>{% endif %}{% if gate.mode == "suggested" and p.email %} <button type="button" class="btn btn-toggle" data-ev-act="approve" aria-pressed="false"{{ off }}>Approve</button>{% endif %}</td>
+        <td class="ev-acts">{% if p.email %}<button type="button" class="btn btn-secondary" data-ev-act="remove" aria-label="Remove {{ p.name }} from {{ a.dossier.public_id if ids_only else a.dossier.name }}"{{ off }}>Remove</button>{% endif %}{% if gate.mode == "suggested" and p.email %} <button type="button" class="btn btn-toggle" data-ev-act="approve" {% set done = a.approved or sent %}aria-pressed="{{ 'true' if done else 'false' }}" {% set who = a.dossier.public_id if ids_only else a.dossier.name %}{% if not sent %}title="{{ ('Click to take back the approval of ' ~ who ~ '’s evaluators') if done else ('Approve ' ~ who ~ '’s evaluators together') }}"{% endif %}{{ off }}>{{ "Approved" if done else "Approve" }}</button>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -190,6 +188,15 @@
   </div>
   {# The pager again below a long table (AD-108). #}
   {% if where.total > where.size %}{{ pager(foot=true) }}{% endif %}
+  {% endif %}
+  {# Ruling 82: a dossier no longer entered that a hand approved or edited
+     keeps its pairs, flagged, until Release lets them go. #}
+  {% if departed %}
+  <div class="ev-departed" data-ev-departed>
+    <h3>No longer entered</h3>
+    <p class="muted">Approved or edited by hand, so their pairs were kept. Release one to let its pairs go.</p>
+    <ul>{% for public_id, why, n in departed %}<li data-ev-gone="{{ public_id }}"><code>{{ public_id }}</code> · {{ n }} {{ "pair" if n == 1 else "pairs" }}{% if why %} <span class="ev-flag">{{ why }}</span>{% endif %} <button type="button" class="btn btn-destructive btn-short" data-ev-act="release" aria-label="Release {{ public_id }}'s pairs"{{ off }}>Release</button></li>{% endfor %}</ul>
+  </div>
   {% endif %}
 </section>
 {% if ev_data %}<script type="application/json" id="ev-data">{{ ev_data | tojson }}</script>

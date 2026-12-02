@@ -315,9 +315,8 @@ def gate_readiness(exercise_id: str, gate: stages.Gate) -> str:
     the first reason in this order: its stage published; a result; its
     evaluators; every submitted row's entry decided, at least one entered;
     every dossier entered assigned, none short; and, under *Suggested,
-    then approved*, every dossier's evaluators approved. Approvals made on
-    the gate page are the tab's until AD2, so the sample's Suggested pairs
-    count as not yet approved."""
+    then approved*, every dossier's evaluators approved (saved on the gate
+    page, segment AD2P rung 5)."""
     plan = stages.plan_of(exercise_id)
     stage = next((s for s in plan.stages if gate in s.columns), None)
     if stage is None or stage.status != "Published":
@@ -343,8 +342,9 @@ def gate_readiness(exercise_id: str, gate: stages.Gate) -> str:
     short = sum(1 for a in rows if a.short or a.unmet or not a.evaluators)
     if short:
         return f"{short} {'dossier' if short == 1 else 'dossiers'} short of evaluators"
-    if gate.mode == "suggested":
-        return f"{len(rows)} {'dossier' if len(rows) == 1 else 'dossiers'} to approve"
+    waiting = sum(1 for a in rows if not a.approved)
+    if gate.mode == "suggested" and waiting:
+        return f"{waiting} {'dossier' if waiting == 1 else 'dossiers'} to approve"
     return ""
 
 
@@ -364,13 +364,6 @@ def progress_of(
     else:
         share = 0.0
     return tuple((name, email, n, round(n * share)) for name, email, n in people)
-
-
-def awaits_approval(exercise_id: str, gate: stages.Gate) -> bool:
-    """Whether all a Suggested gate owes before it is *Ready* is its
-    approvals, which the gate page makes in the tab until AD2 (segment
-    AD1M: the card may then send it once the tab has approved them)."""
-    return gate.mode == "suggested" and gate_readiness(exercise_id, gate).endswith(" to approve")
 
 
 def sends(exercise_id: str, item: str, audience: str) -> bool:

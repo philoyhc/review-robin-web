@@ -52,6 +52,7 @@ from applydesk import (
     workflow,
 )
 from applydesk import exercises as exercise_store
+from applydesk import pairs as pairs_store
 from applydesk.ids import RowId, is_public_id, row_id
 from applydesk.lookups import dossier_or_404, exercise_or_404
 from applydesk.models import Person
@@ -2022,7 +2023,6 @@ def _rr_data(
         # re-send included, which publishing does not guard (the
         # cumulative read).
         "fieldProblems": list(stages.field_problems(gate)),
-        "approveOnly": workflow.awaits_approval(exercise.public_id, gate),
         "name": sent_with.name,
         "code": sent_with.code,
         "digest": sent_with.digest(),
@@ -2084,6 +2084,10 @@ def gate_evaluations(
         return old
     found = _gate_or_404(exercise, gate)
     sent_with = _bundle(request, exercise, found)
+    # Read before the pairs (the cold read): a save landing between the
+    # two leaves the page a step behind, so its next save is refused as
+    # stale rather than made over pairs it never showed.
+    revision = pairs_store.revision(exercise.public_id, found.key)
     rows, spread = stages.assignments(exercise.public_id, found)
     pairs = stages.pairs_of(rows)
     people = _people(pairs)
@@ -2123,7 +2127,15 @@ def gate_evaluations(
         # operator's to change.
         ev_data=None
         if sent
-        else stages.page_data(exercise.public_id, found, rows, ids_only, q, where.offset == 0),
+        else stages.page_data(
+            exercise.public_id,
+            found,
+            rows,
+            ids_only,
+            revision,
+        ),
+        # Ruling 82: those no longer entered that a hand decision kept.
+        departed=pairs_store.departed(exercise.public_id, found.key),
         all_rows=rows,
         all_pairs=pairs,
         rows=shown[where.offset : where.end],
@@ -2140,6 +2152,64 @@ def gate_evaluations(
             exercise, found, state, sent, sent_with, people, _rr_me(request), _rr_by_code(request)
         ),
     )
+
+
+@router.post("/exercises/{exercise_id}/evaluations/{gate}/pairs", name="applydesk_gate_pairs")
+async def gate_pairs(request: Request, exercise_id: str, gate: str) -> Response:
+    """A gate page's operation saved at once (segment AD2P rung 5): *+Pair*,
+    *Remove*, or *Approve* on or off, guarded by the gate's pairs revision;
+    the gate's new revision, or why it was refused."""
+    sent = await _page_json(request)
+    return await run_in_threadpool(_gate_pairs, request, exercise_id, gate, sent)
+
+
+def _gate_pairs(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Response:
+    exercise_or_404(exercise_id)
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
+    op, revision = got.get("op"), got.get("revision")
+    dossiers, evaluator = got.get("dossiers", []), got.get("evaluator", "")
+    if (
+        not isinstance(op, str)
+        or not isinstance(revision, int)
+        or isinstance(revision, bool)
+        or not isinstance(dossiers, list)
+        or len(cast(list[Any], dossiers)) > 5000
+        or not all(isinstance(d, str) for d in cast(list[Any], dossiers))
+        or not isinstance(evaluator, str)
+    ):
+        return JSONResponse({"error": "Not saved: the page sent nothing to save."}, status_code=400)
+    session = db.new_session()
+    try:
+        actor = people.resolve(session, identity)
+        now = pairs_store.edit(
+            session,
+            exercise_id,
+            gate_key,
+            revision,
+            op,
+            actor,
+            dossiers=tuple(cast(list[str], dossiers)),
+            evaluator=evaluator,
+        )
+        session.commit()
+    except pairs_store.Refused as why:
+        session.rollback()
+        return JSONResponse({"error": str(why), "key": why.key}, status_code=409)
+    except (IntegrityError, OperationalError) as error:
+        # Another change won: reload and try again, as the other writes say.
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        return JSONResponse(
+            {"error": "Not saved: the pairs have moved on. Reload and try again."},
+            status_code=409,
+        )
+    finally:
+        session.close()
+    return JSONResponse({"revision": now})
 
 
 def _download(name: str, body: bytes, media_type: str) -> Response:

@@ -1783,13 +1783,17 @@ def standing(
 @dataclass(frozen=True)
 class Assignment:
     """One dossier's row on Evaluations (AD1G): its dossier, its
-    evaluators as (name, email, the source's label) and how ``fill``
-    left it."""
+    evaluators as (name, email, the source's label), how ``fill``
+    left it, and its standing at the gate."""
 
     dossier: Dossier
     evaluators: tuple[tuple[str, str, str], ...]
     short: int
     unmet: tuple[int, ...]
+    # Segment AD2P rung 5: approved at the gate (ruling 34), and why a
+    # change left it alone (ruling 82), "" when nothing did.
+    approved: bool = False
+    flagged: str = ""
 
 
 def source_label(source: Source, pools: dict[str, sample_data.Pool]) -> str:
@@ -1831,11 +1835,12 @@ def assignments(
             # longer has its kind and ref is no longer one of the gate's.
             held = tuple(
                 (e, n)
-                for e, k, r, n in kept.get(d.public_id, ())
+                for e, k, r, n in kept.pairs.get(d.public_id, ())
                 if 0 <= n < len(sources) and (sources[n].kind, sources[n].ref) == (k, r)
             )
+            mark = (d.public_id in kept.approved, kept.flagged.get(d.public_id, ""))
             if gate.mode == "assigned" and not held:
-                rows.append(Assignment(d, (), total.min, ()))
+                rows.append(Assignment(d, (), total.min, (), *mark))
                 continue
             for e, _ in held:
                 load[e.casefold()] = load.get(e.casefold(), 0) + 1
@@ -1849,7 +1854,7 @@ def assignments(
             pills = tuple(
                 (names.get(e.casefold(), e), e, source_label(sources[r], panels)) for e, r in held
             )
-            rows.append(Assignment(d, pills, got.short, got.unmet))
+            rows.append(Assignment(d, pills, got.short, got.unmet, *mark))
         return tuple(rows), _spread(sources, panels, load)
     for row in plan_of(exercise_id).rows:
         if row.cells.get(gate.key, Cell("")).value != "Entered":
@@ -1994,20 +1999,18 @@ def page_data(
     gate: Gate,
     rows: tuple[Assignment, ...],
     blind: bool = False,
-    query: str = "",
-    first: bool = True,
+    revision: int = 0,
 ) -> dict[str, object]:
-    """What a gate page's script needs to work its mode's operations in
-    the browser (AD1G rung 6b): the Total, every dossier and pair (not
-    only the page's), and each panel source's members, so a change shows
-    in the states, the counts and the load line whatever page is open. A
-    blind exercise or a confidential gate sends no applicant's name or
-    email; each dossier's fourth field is the one evaluator +Pair must
-    leave out, the applicant when they sit on its panels, else "" (author,
-    2026-11-18), so no one is paired with themself.
-    ``query`` and ``first`` are the page's search and whether it is the
-    first page, where pairs added in the tab show. Emails are lowercased
-    as the rows' ``data-ev-pair``. Nothing is saved until AD2."""
+    """What a gate page's script needs for its mode's operations (AD1G
+    rung 6b), each saved at once (segment AD2P rung 5): the Total, every
+    dossier and pair (not only the page's), each panel source's members
+    for *+Pair*'s menu, the dossiers approved, and the gate's pairs
+    ``revision``, which every save carries. A blind exercise or a
+    confidential gate sends no applicant's name or email; each dossier's
+    fourth field is the one evaluator +Pair must leave out, the applicant
+    when they sit on its panels, else "" (author, 2026-11-18), so no one
+    is paired with themself. Emails are lowercased as the rows'
+    ``data-ev-pair``."""
     sources, total = sources_of(exercise_id, gate)
     panels = sample_data.panel_pools(exercise_id)
     on_panels = {
@@ -2022,8 +2025,7 @@ def page_data(
         "min": total.min,
         "max": total.max,
         "sources": [[source_label(s, panels), s.min, s.max] for s in sources],
-        "q": query.strip(),
-        "first": first,
+        "revision": revision,
         "blind": blind,
         "dossiers": [
             [
@@ -2035,6 +2037,7 @@ def page_data(
             for a in rows
         ],
         "pairs": [[a.dossier.key, e.lower(), n, src] for a in rows for n, e, src in a.evaluators],
+        "approved": [a.dossier.key for a in rows if a.approved],
         "panels": [
             [panels[s.ref]["name"], [[n, e.lower()] for n, e in panels[s.ref]["members"]]]
             for s in sources
@@ -2046,14 +2049,14 @@ def page_data(
 def assignment_state(gate: Gate, sent: bool, a: Assignment) -> str:
     """A row's state on Evaluations, by the gate's mode: *Short by n*
     when the Total's min is not met; else *Filled* (Automatic),
-    *Suggested* or, once sent, *Approved* (Suggested), and *Not assigned*
-    or *Assigned* (by the operator)."""
+    *Suggested* or, once approved or sent, *Approved* (Suggested), and
+    *Not assigned* or *Assigned* (by the operator)."""
     if gate.mode == "assigned" and not a.evaluators:
         return "Not assigned"
     if a.short or a.unmet:
         return f"Short by {a.short}" if a.short else "Short"
     if gate.mode == "suggested":
-        return "Approved" if sent else "Suggested"
+        return "Approved" if sent or a.approved else "Suggested"
     return "Assigned" if gate.mode == "assigned" else "Filled"
 
 

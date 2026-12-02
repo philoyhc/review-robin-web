@@ -26,9 +26,7 @@ def patch_sample_timeline(
     monkeypatch.setattr(stages, "_stored_stages", stored)
     kept = pairs.stored
 
-    def stored_pairs(
-        public_id: str, gate_key: str
-    ) -> dict[str, list[tuple[str, str, str, int]]] | None:
+    def stored_pairs(public_id: str, gate_key: str) -> pairs.Stored | None:
         return None if public_id == exercise_id else kept(public_id, gate_key)
 
     monkeypatch.setattr(pairs, "stored", stored_pairs)

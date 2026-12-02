@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from applydesk import cells, db, locks, pairs, people, stages
-from applydesk.models import Dossier, Exercise, Gate, GateDossier, Pair
+from applydesk.models import Dossier, Exercise, Gate, GateDossier, Pair, Person
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
 
@@ -194,3 +194,118 @@ def test_a_returned_dossier_submitted_again_takes_its_pairs_back(
 
 def _known(_pool: str, _address: str) -> bool:
     return True
+
+
+# --- Each writer and touch rung 4 names (the cumulative read) ------------
+
+
+def test_a_dossier_newly_entered_by_lock_is_filled_and_no_other_moves(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(locks, "cells_lock", lambda e, g: locks.OPEN)
+    row = next(
+        r
+        for r in stages.plan_of(MODEL).rows
+        if r.dossier.enterable and r.cells.get("g3", stages.Cell("")).value == "Not entered"
+    )
+    session = db.new_session()
+    try:
+        dossier_id = session.scalars(
+            select(Dossier.id).where(Dossier.public_id == row.dossier.public_id)
+        ).one()
+        before = _held(session, "g3")
+        assert dossier_id not in before
+        cells.save(
+            session,
+            MODEL,
+            cells.revision(MODEL),
+            (cells.Change(row.dossier.key, "g3", "Entered", "hand"),),
+            None,
+            lambda g: False,
+            stages.day(2026, 11, 17, 12),
+        )
+        after = _held(session, "g3")
+        assert after[dossier_id]
+        assert {d: p for d, p in after.items() if d != dossier_id} == before
+    finally:
+        session.rollback()
+        session.close()
+
+
+def test_a_withdrawn_dossier_lets_its_pairs_go(monkeypatch: pytest.MonkeyPatch) -> None:
+    from applydesk import submissions
+    from applydesk.models import Application
+
+    monkeypatch.setattr(submissions.workflow, "withdrawal_closed_by", lambda _e, _a: "")
+    session = db.new_session()
+    try:
+        before = _held(session, "g3")
+        dossier_id = next(iter(before))
+        dossier = session.get(Dossier, dossier_id)
+        assert dossier is not None and dossier.application_id is not None
+        app = session.get(Application, dossier.application_id)
+        assert app is not None
+        person = session.get(Person, app.person_id)
+        assert person is not None
+        submissions.withdraw(session, _model(session), app, person, "")
+        after = _held(session, "g3")
+        assert dossier_id not in after
+        assert after == {d: p for d, p in before.items() if d != dossier_id}
+    finally:
+        session.rollback()
+        session.close()
+
+
+def test_an_evaluator_now_the_dossier_s_own_candidate_is_replaced() -> None:
+    from applydesk.models import Application
+
+    session = db.new_session()
+    try:
+        gate = _gate(session, "g3")
+        touched = next(iter(_held(session, "g3")))
+        dossier = session.get(Dossier, touched)
+        assert dossier is not None and dossier.application_id is not None
+        app = session.get(Application, dossier.application_id)
+        assert app is not None
+        row = session.scalars(
+            select(Pair).where(Pair.gate_id == gate.id, Pair.dossier_id == touched)
+        ).first()
+        assert row is not None
+        row.person_id = app.person_id  # paired with themself
+        session.flush()
+        assert pairs.reconcile(session, _model(session), None).changed
+        held = _held(session, "g3")[touched]
+        assert held and app.person_id not in held
+    finally:
+        session.rollback()
+        session.close()
+
+
+def test_process_switching_a_gate_to_assigned_keeps_only_hand_decided_pairs() -> None:
+    """Semantics, Mode: *Assigned by the operator* fills nothing, so its
+    save drops the fill's pairs and keeps a hand-edited dossier's."""
+    from dataclasses import replace
+
+    from applydesk import process_store
+
+    session = db.new_session()
+    try:
+        gate = _gate(session, "g3")
+        before = _held(session, "g3")
+        edited = next(iter(before))
+        session.add(GateDossier(gate_id=gate.id, dossier_id=edited, edited_at=datetime.now(UTC)))
+        session.flush()
+        built = tuple(
+            replace(
+                st,
+                columns=tuple(
+                    replace(c, mode="assigned") if c.key == "g3" else c for c in st.columns
+                ),
+            )
+            for st in stages.plan_of(MODEL).stages
+        )
+        process_store.save(session, MODEL, built, process_store.revision(MODEL), None)
+        assert _held(session, "g3") == {edited: before[edited]}
+    finally:
+        session.rollback()
+        session.close()

@@ -172,27 +172,14 @@ def test_panels_marks_what_is_kept_and_asks_before_leaving(page: Page) -> None:
     assert mark.is_visible() and page.evaluate(LEAVES)
 
 
-def test_the_gate_page_asks_before_leaving_its_pages_with_changes(page: Page) -> None:
-    """AD-07: changes kept in the tab ask before leaving the gate's
-    pages; its own pager and sort do not."""
+def test_the_gate_page_never_asks_before_leaving(page: Page) -> None:
+    """AD-07, after segment AD2P rung 5: each change on the gate page is
+    saved at once, so there is nothing to lose by leaving."""
     page.goto(f"{MODEL}/evaluations/g3")
     assert not page.evaluate(LEAVES)
-    page.locator("#ev-table-card tbody tr").first.get_by_role("button", name="Remove").click()
-    assert page.evaluate(LEAVES)
-    page.evaluate(
-        "() => { const a = document.querySelector('a.ev-sort-btn');"
-        " a.addEventListener('click', e => e.preventDefault(), {once: true}); a.click(); }"
-    )
-    assert not page.evaluate(LEAVES)  # a click on its own sort: staying
-    page.wait_for_timeout(1100)
-    assert page.evaluate(LEAVES)  # that click led nowhere: a later leave asks (cold read)
-    page.evaluate(
-        "() => { const a = document.querySelector('a.ev-sort-btn');"
-        " a.addEventListener('click', e => e.preventDefault(), {once: true});"
-        " a.dispatchEvent(new MouseEvent('click',"
-        " {bubbles: true, cancelable: true, ctrlKey: true})); }"
-    )
-    assert page.evaluate(LEAVES)  # a new tab is not staying
+    with page.expect_event("load"):
+        page.locator("#ev-table-card tbody tr").first.get_by_role("button", name="Remove").click()
+    assert not page.evaluate(LEAVES)
 
 
 def test_panels_marks_a_rename_kept_with_enter(page: Page) -> None:
