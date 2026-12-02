@@ -49,6 +49,7 @@ from applydesk.models import (
     GateEntry,
     Pair,
     Person,
+    RosterEntry,
 )
 
 
@@ -174,24 +175,29 @@ def _why_wrong(
     return ""
 
 
-def _person_ids(session: Session, emails: set[str]) -> dict[str, int]:
-    """Each address's person, by its match key: one on record (a panel's
-    member is), else a pending one made for it."""
-    keys = {e: people.email_key(e) for e in emails}
-    found = {
-        p.email_key: p.id
-        for p in session.scalars(
-            select(Person).where(Person.email_key.in_([k for k in keys.values() if k]))
+def _person_ids(session: Session, exercise: Exercise, emails: set[str]) -> dict[str, int]:
+    """Each evaluator's person (Codex on #4354): a member of the exercise's
+    Panels table keeps the person their roster row names; anyone else is
+    known by address alone, so the pending person `people.pending` keeps for
+    it. A bound person's address is only a snapshot and is never matched."""
+    roster = {
+        key: person_id
+        for person_id, email in session.execute(
+            select(Person.id, Person.email)
+            .join(RosterEntry, RosterEntry.person_id == Person.id)
+            .where(RosterEntry.exercise_id == exercise.id, RosterEntry.retired_at.is_(None))
         )
-        if p.email_key
+        if (key := people.email_key(email)) is not None
     }
     out: dict[str, int] = {}
-    for email, key in keys.items():
+    for email in emails:
+        key = people.email_key(email)
         if key is None:
             continue
-        if key not in found:
-            found[key] = people.pending(session, email, None).id
-        out[email.casefold()] = found[key]
+        found = roster.get(key)
+        out[email.casefold()] = (
+            found if found is not None else people.pending(session, email, None).id
+        )
     return out
 
 
@@ -278,9 +284,10 @@ def _gate(
             load[(emails.get(p.person_id) or "").casefold()] += 1
     # Those no longer entered: let go, or flagged when a hand decided them.
     still = {d.id for d in entered}
-    for dossier_id, pairs in stored.items():
-        if dossier_id in still or not pairs:
-            continue
+    # A hand decision with no pairs left counts too (Codex on #4354): every
+    # dossier the gate holds a standing for, as well as every one with pairs.
+    for dossier_id in sorted((set(stored) | set(standing)) - still):
+        pairs = stored.get(dossier_id, [])
         if fixed(dossier_id):
             raised, gone = flag(dossier_id, "No longer entered at this gate")
             flagged, cleared = flagged + raised, cleared + gone
@@ -294,7 +301,7 @@ def _gate(
         (d, stages.fill(sources, total, offers, candidate=d.email, load=counted))
         for d, offers in plan
     ]
-    ids = _person_ids(session, {e for _, got in made for e, _ in got.evaluators})
+    ids = _person_ids(session, exercise, {e for _, got in made for e, _ in got.evaluators})
     for d, got in made:
         for position, (email, rank) in enumerate(got.evaluators):
             source = sources[rank]

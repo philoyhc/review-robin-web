@@ -189,3 +189,72 @@ def test_a_total_the_fill_cannot_meet_is_not_refilled_again() -> None:
     assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
     # One evaluator fewer than the fill gives is short, and refilled.
     assert pairs._why_wrong((a, b), total, offers, "", held[:-1])  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+
+
+def test_an_evaluator_is_never_matched_to_a_bound_snapshot() -> None:
+    """Codex on #4354: a bound person's address is a snapshot, so an
+    evaluator known by address alone is the pending person for it, never a
+    bound account sharing it; a Panels member keeps their roster's person."""
+    from applydesk import people
+    from applydesk.models import Person, RosterEntry
+
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == "wa9juxbc2t")).one()
+        bound = Person(
+            tenant_id="t",
+            object_id="o-twin",
+            email="twin@example.edu",
+            email_key="twin@example.edu",
+        )
+        member = people.pending(session, "member@example.edu", None)
+        session.add(bound)
+        session.add(
+            RosterEntry(exercise_id=ex.id, person_id=member.id, name="Member", position=999)
+        )
+        session.flush()
+        ids = pairs._person_ids(session, ex, {"twin@example.edu", "member@example.edu"})  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+        assert ids["twin@example.edu"] != bound.id
+        assert ids["member@example.edu"] == member.id
+    finally:
+        session.rollback()
+        session.close()
+
+
+def test_a_hand_emptied_dossier_that_leaves_the_gate_is_flagged() -> None:
+    """Codex on #4354: every pair removed by hand, then taken off the gate:
+    its standing is flagged though no pair is left to find it by."""
+    from datetime import UTC, datetime
+
+    from applydesk.models import GateDossier, GateEntry
+
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == "wa9juxbc2t")).one()
+        gate = session.scalars(
+            select(Gate).where(Gate.exercise_id == ex.id, Gate.key == "g3")
+        ).one()
+        dossier_id = session.scalars(select(Pair.dossier_id).where(Pair.gate_id == gate.id)).first()
+        for p in session.scalars(
+            select(Pair).where(Pair.gate_id == gate.id, Pair.dossier_id == dossier_id)
+        ):
+            session.delete(p)
+        session.add(
+            GateDossier(gate_id=gate.id, dossier_id=dossier_id, edited_at=datetime.now(UTC))
+        )
+        entry = session.scalars(
+            select(GateEntry).where(
+                GateEntry.gate_id == gate.id, GateEntry.dossier_id == dossier_id
+            )
+        ).one()
+        entry.entered = False
+        session.flush()
+        got = pairs.reconcile(session, ex, None)
+        assert got.flagged == 1
+        standing = session.scalars(
+            select(GateDossier).where(GateDossier.dossier_id == dossier_id)
+        ).one()
+        assert standing.flagged == "No longer entered at this gate"
+    finally:
+        session.rollback()
+        session.close()
