@@ -149,7 +149,9 @@ def test_an_email_toggle_turns_on_and_off_and_is_audited(
     assert getattr(operator_settings.get_email_preferences(user), field) is False
     events = (
         db.execute(
-            select(AuditEvent).where(AuditEvent.event_type == "operator.email_preference_set")
+            select(AuditEvent)
+            .where(AuditEvent.event_type == "operator.email_preference_set")
+            .order_by(AuditEvent.id)  # Postgres keeps no insertion order
         )
         .scalars()
         .all()
