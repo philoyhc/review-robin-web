@@ -220,6 +220,10 @@ def retire_for(
         exercise=exercise,
         refs={"dossier_id": dossier.id},
     )
+    # Segment AD2P (ruling 82): a retired dossier leaves its gates' pairs.
+    from applydesk import pairs  # it reads this module's dossiers
+
+    pairs.reconcile(session, exercise, actor)
     return True
 
 

@@ -1753,6 +1753,33 @@ def fill(
     return Filling(tuple(chosen), short, tuple(unmet))
 
 
+def standing(
+    sources: tuple[Source, ...],
+    total: Total,
+    offers: tuple[tuple[str, ...], ...],
+    evaluators: tuple[tuple[str, int], ...],
+    candidate: str = "",
+) -> Filling:
+    """A dossier's kept evaluators (segment AD2P), each with its source's
+    rank, read as ``fill`` would have left them: how many the Total's min
+    still lacks, and the sources short of their min, counting a source's
+    floor from whom it can still give, as ``fill`` does."""
+    seen = {candidate.casefold()} if candidate else set[str]()
+    whole = any(s.all_members and s.kind == "panel" for s in sources)
+    needed = 0
+    unmet: list[int] = []
+    for rank, (source, people) in enumerate(zip(sources, offers, strict=True)):
+        mine = [e for e, r in evaluators if r == rank]
+        available = {p.casefold() for p in people} - seen
+        floor = min(source.min, len(available)) if source.all_members else source.min
+        needed += floor
+        if len(mine) < floor:
+            unmet.append(rank)
+        seen |= {e.casefold() for e in mine}
+    short = max(0, (needed if whole else total.min) - len(evaluators))
+    return Filling(evaluators, short, tuple(unmet))
+
+
 @dataclass(frozen=True)
 class Assignment:
     """One dossier's row on Evaluations (AD1G): its dossier, its
@@ -1779,8 +1806,9 @@ def assignments(
     Automatic and the suggestion fill them: every application entered at
     the gate, in Dossiers' order, through ``fill`` with one load across
     them; then, per panel source, each member's count of dossiers. An
-    *Assigned by the operator* gate starts empty. Sample data: nothing is
-    saved until AD2."""
+    *Assigned by the operator* gate starts empty. A gate whose pairs are
+    stored (segment AD2P) reads them, never filling; one never reconciled
+    is still filled here, until every write reconciles (rung 4)."""
     sources, total = sources_of(exercise_id, gate)
     panels = sample_data.panel_pools(exercise_id)
     names = {
@@ -1790,6 +1818,39 @@ def assignments(
         names.update({e.casefold(): n for n, e in pool["members"]})
     load: dict[str, int] = {}
     rows: list[Assignment] = []
+    from applydesk import pairs  # it stores what this module proposes
+
+    kept = pairs.stored(exercise_id, gate.key)
+    if kept is not None:
+        # Segment AD2P: the gate's stored pairs, never re-filled here.
+        for row in plan_of(exercise_id).rows:
+            if row.cells.get(gate.key, Cell("")).value != "Entered":
+                continue
+            d = row.dossier
+            # By its source row (Codex on #4354): a pair whose row no
+            # longer has its kind and ref is no longer one of the gate's.
+            held = tuple(
+                (e, n)
+                for e, k, r, n in kept.get(d.public_id, ())
+                if 0 <= n < len(sources) and (sources[n].kind, sources[n].ref) == (k, r)
+            )
+            if gate.mode == "assigned" and not held:
+                rows.append(Assignment(d, (), total.min, ()))
+                continue
+            for e, _ in held:
+                load[e.casefold()] = load.get(e.casefold(), 0) + 1
+            offers = tuple(
+                (sample_data.nominees(exercise_id, d.application, s.ref) if d.application else ())
+                if s.kind == "nominated"
+                else tuple(e for _, e in panels.get(s.ref, {"name": "", "members": []})["members"])
+                for s in sources
+            )
+            got = standing(sources, total, offers, held, d.email)
+            pills = tuple(
+                (names.get(e.casefold(), e), e, source_label(sources[r], panels)) for e, r in held
+            )
+            rows.append(Assignment(d, pills, got.short, got.unmet))
+        return tuple(rows), _spread(sources, panels, load)
     for row in plan_of(exercise_id).rows:
         if row.cells.get(gate.key, Cell("")).value != "Entered":
             continue
@@ -1809,7 +1870,14 @@ def assignments(
             for e, rank in got.evaluators
         )
         rows.append(Assignment(d, pills, got.short, got.unmet))
-    spread = tuple(
+    return tuple(rows), _spread(sources, panels, load)
+
+
+def _spread(
+    sources: tuple[Source, ...], panels: dict[str, sample_data.Pool], load: dict[str, int]
+) -> tuple[tuple[str, tuple[tuple[str, int], ...]], ...]:
+    """Per panel source, each member's count of dossiers."""
+    return tuple(
         (
             panels[s.ref]["name"],
             tuple((n, load.get(e.casefold(), 0)) for n, e in panels[s.ref]["members"]),
@@ -1817,7 +1885,6 @@ def assignments(
         for s in sources
         if s.kind == "panel" and s.ref in panels
     )
-    return tuple(rows), spread
 
 
 def released_results(exercise_id: str, public_id: str) -> tuple[tuple[str, str, str], ...]:

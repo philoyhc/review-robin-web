@@ -50,7 +50,9 @@ def _samples() -> list[tuple[str, str]]:
     ]
 
 
-def test_every_sample_gate_stores_the_pairs_the_fill_draws() -> None:
+def test_every_sample_gate_reads_the_pairs_the_fill_draws(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rung 3's promise: a gate's page, Home, Extract and the hand-off read
+    stored pairs, and they are the fill's, short and unmet alike."""
     compared = 0
     for public_id, key in _samples():
         gate = next(
@@ -58,18 +60,17 @@ def test_every_sample_gate_stores_the_pairs_the_fill_draws() -> None:
             for c in stages.plan_of(public_id).columns
             if isinstance(c, stages.Gate) and c.key == key
         )
-        sources, _ = stages.sources_of(public_id, gate)
-        label = {stages.source_label(s, sample_data.panel_pools(public_id)): s for s in sources}
-        rows, _ = stages.assignments(public_id, gate)
-        want = {
-            a.dossier.public_id: [
-                (e.casefold(), f"{label[src].kind}:{label[src].ref}") for _, e, src in a.evaluators
-            ]
-            for a in rows
+        kept = stages.assignments(public_id, gate)
+        with monkeypatch.context() as m:
+            m.setattr(pairs, "stored", lambda *_: None)  # never reconciled: the fill
+            drawn = stages.assignments(public_id, gate)
+        assert kept == drawn, (public_id, key)
+        assert {d: [e for e, _ in v] for d, v in _stored(public_id, key).items()} == {
+            a.dossier.public_id: [e.casefold() for _, e, _ in a.evaluators]
+            for a in drawn[0]
             if a.evaluators
         }
-        assert _stored(public_id, key) == want, (public_id, key)
-        compared += sum(len(v) for v in want.values())
+        compared += sum(len(a.evaluators) for a in drawn[0])
     assert compared  # the model's gates are filled
 
 
@@ -95,7 +96,8 @@ def test_a_second_reconcile_changes_nothing() -> None:
 
 def test_a_panel_edit_is_reconciled_before_it_commits() -> None:
     """Codex on #4354: the panels are read in the caller's session, so a
-    save that empties them reconciles its own, uncommitted, change."""
+    save that empties them reconciles its own, uncommitted, change: all of
+    g3's pairs go before the commit."""
     from applydesk import panels_store
 
     session = db.new_session()
@@ -115,8 +117,9 @@ def test_a_panel_edit_is_reconciled_before_it_commits() -> None:
             None,
             frozenset,
         )
-        got = pairs.reconcile(session, ex, None)
-        assert got.removed == held and not got.added  # no one left to give
+        # The save reconciles in its own transaction (rung 4), so a second
+        # run finds nothing left to do.
+        assert not pairs.reconcile(session, ex, None).changed
         assert not session.scalar(
             select(func.count()).select_from(Pair).where(Pair.gate_id == gate.id)
         )

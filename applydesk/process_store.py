@@ -959,6 +959,11 @@ def save(
         form_store.freeze(session, exercise, actor)
     # Rulings 81, 83: Create dossiers as the first item, published, mints.
     dossiers.sync_candidates(session, exercise, actor)
+    # Segment AD2P (ruling 82): a gate's sources, Total or mode changed
+    # touch the dossiers they no longer fit; those are refilled here.
+    from applydesk import pairs  # it reads this module's timeline
+
+    pairs.reconcile(session, exercise, actor)
     return exercise.process_revision
 
 

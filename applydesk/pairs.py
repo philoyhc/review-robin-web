@@ -109,7 +109,8 @@ def _entered(session: Session, exercise: Exercise, gate_id: int) -> list[_Entere
     }
     for app in applications.in_session(session, exercise.id):
         dossier_id = ids.get(app.dossier_id) if app.dossier_id else None
-        if dossier_id in entered:
+        # Withdrawn or back in draft, it is no longer at the gate (ruling 82).
+        if dossier_id in entered and app.state == "Submitted":
             out.append(_Entered(dossier_id, app.public_id, app.email, app))
     for dossier_id, public_id, email in session.execute(
         select(Dossier.id, Dossier.public_id, Person.email)
@@ -421,3 +422,36 @@ def reconcile(
 
 def _holds_pairs(session: Session, gate_id: int) -> bool:
     return session.scalar(select(Pair.id).where(Pair.gate_id == gate_id).limit(1)) is not None
+
+
+def stored(public_id: str, gate_key: str) -> dict[str, list[tuple[str, str, str, int]]] | None:
+    """A gate's stored pairs by Dossier ID, each (email, source kind, source
+    ref) in order, read in a session of its own (`stages.assignments`, which
+    no route hands a session); None for a gate never reconciled (its
+    ``pairs_revision`` 0), which `assignments` still fills (rung 3). Each
+    also carries its source row's rank (``source_rank``)."""
+    from applydesk import db  # a reader's own session
+
+    session = db.new_session()
+    try:
+        gate = session.scalars(
+            select(Gate)
+            .join(Exercise, Exercise.id == Gate.exercise_id)
+            .where(Exercise.public_id == public_id, Gate.key == gate_key)
+        ).first()
+        if gate is None or gate.pairs_revision == 0:
+            return None
+        out: dict[str, list[tuple[str, str, str, int]]] = {}
+        for dossier_key, email, kind, ref, rank in session.execute(
+            select(
+                Dossier.public_id, Person.email, Pair.source_kind, Pair.source_ref, Pair.source_rank
+            )
+            .join(Dossier, Dossier.id == Pair.dossier_id)
+            .join(Person, Person.id == Pair.person_id)
+            .where(Pair.gate_id == gate.id)
+            .order_by(Pair.dossier_id, Pair.position)
+        ):
+            out.setdefault(dossier_key, []).append((email or "", kind, ref, rank))
+        return out
+    finally:
+        session.close()
