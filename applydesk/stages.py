@@ -1823,13 +1823,16 @@ def assignments(
     kept = pairs.stored(exercise_id, gate.key)
     if kept is not None:
         # Segment AD2P: the gate's stored pairs, never re-filled here.
-        rank = {(s.kind, s.ref): i for i, s in enumerate(sources)}
         for row in plan_of(exercise_id).rows:
             if row.cells.get(gate.key, Cell("")).value != "Entered":
                 continue
             d = row.dossier
+            # By its source row (Codex on #4354): a pair whose row no
+            # longer has its kind and ref is no longer one of the gate's.
             held = tuple(
-                (e, rank[(k, r)]) for e, k, r in kept.get(d.public_id, ()) if (k, r) in rank
+                (e, n)
+                for e, k, r, n in kept.get(d.public_id, ())
+                if 0 <= n < len(sources) and (sources[n].kind, sources[n].ref) == (k, r)
             )
             if gate.mode == "assigned" and not held:
                 rows.append(Assignment(d, (), total.min, ()))

@@ -145,26 +145,26 @@ def _why_wrong(
     total: stages.Total,
     offers: tuple[tuple[str, ...], ...],
     candidate: str,
-    held: list[tuple[str, str, str]],
+    held: list[tuple[str, int]],
     load: dict[str, int] | None = None,
 ) -> str:
-    """Why a dossier's pairs no longer stand, "" while they do: an
-    evaluator its source no longer offers, its own candidate, or a short
-    source or Total, as `fill` counts them. ``load`` is every other kept
-    pair's, which a refill of this dossier would see."""
+    """Why a dossier's pairs no longer stand, "" while they do: each held
+    as (email, the rank of the source row that gave it, -1 for a row the
+    gate no longer has). An evaluator its source no longer offers, its own
+    candidate, over a source's or the Total's max, or a short source or
+    Total, as `fill` counts them. Sources are told apart by their row, so a
+    panel named on two rows counts each row's own (Codex on #4354).
+    ``load`` is every other kept pair's, which a refill would see."""
     own = candidate.casefold()
-    by_source = {
-        (s.kind, s.ref): {e.casefold() for e in offer} for s, offer in zip(sources, offers)
-    }
-    for email, kind, ref in held:
+    offered = [{e.casefold() for e in offer} for offer in offers]
+    for email, rank in held:
         if email.casefold() == own:
             return "Its candidate is one of its evaluators"
-        if (kind, ref) not in by_source or email.casefold() not in by_source[(kind, ref)]:
+        if not 0 <= rank < len(sources) or email.casefold() not in offered[rank]:
             return f"{email} is no longer offered by its source"
-    # Over a maximum the gate has since lowered (Codex on #4354): a source's,
-    # or the Total's.
-    for s in sources:
-        if sum(1 for _, k, r in held if (k, r) == (s.kind, s.ref)) > s.max:
+    # Over a maximum the gate has since lowered (Codex on #4354).
+    for rank, s in enumerate(sources):
+        if sum(1 for _, r in held if r == rank) > s.max:
             return "Over a source's maximum"
     if len(held) > total.max:
         return "Over the Total's maximum"
@@ -177,12 +177,12 @@ def _why_wrong(
     )
     # The sources short now, counted as `fill` counts them: a source's
     # floor from whom it can still give, those a higher source took left
-    # out (Codex on #4354: two *All* panels sharing a member).
+    # out (two *All* panels sharing a member).
     unmet = 0
     seen = {own}
-    for s, offer in zip(sources, offers):
-        mine = {e.casefold() for e, k, r in held if (k, r) == (s.kind, s.ref)}
-        available = {e.casefold() for e in offer} - seen
+    for rank, s in enumerate(sources):
+        mine = {e.casefold() for e, r in held if r == rank}
+        available = offered[rank] - seen
         floor = min(s.min, len(available)) if s.all_members else s.min
         if len(mine) < floor:
             unmet += 1
@@ -270,8 +270,19 @@ def _gate(
         )
     }
 
-    def held(pairs: list[Pair]) -> list[tuple[str, str, str]]:
-        return [(emails.get(p.person_id) or "", p.source_kind, p.source_ref) for p in pairs]
+    def held(pairs: list[Pair]) -> list[tuple[str, int]]:
+        """Each pair as (email, its source row's rank), -1 where the gate no
+        longer has that row as it was: its kind or ref changed."""
+
+        def rank(p: Pair) -> int:
+            r = p.source_rank
+            fits = 0 <= r < len(sources) and (sources[r].kind, sources[r].ref) == (
+                p.source_kind,
+                p.source_ref,
+            )
+            return r if fits else -1
+
+        return [(emails.get(p.person_id) or "", rank(p)) for p in pairs]
 
     def fixed(dossier_id: int) -> bool:
         g = standing.get(dossier_id)
@@ -350,6 +361,7 @@ def _gate(
                     person_id=ids[email.casefold()],
                     source_kind=source.kind,
                     source_ref=source.ref,
+                    source_rank=rank,
                     position=position,
                     made_by="fill",
                     made_at=now,
@@ -412,11 +424,12 @@ def _holds_pairs(session: Session, gate_id: int) -> bool:
     return session.scalar(select(Pair.id).where(Pair.gate_id == gate_id).limit(1)) is not None
 
 
-def stored(public_id: str, gate_key: str) -> dict[str, list[tuple[str, str, str]]] | None:
+def stored(public_id: str, gate_key: str) -> dict[str, list[tuple[str, str, str, int]]] | None:
     """A gate's stored pairs by Dossier ID, each (email, source kind, source
     ref) in order, read in a session of its own (`stages.assignments`, which
     no route hands a session); None for a gate never reconciled (its
-    ``pairs_revision`` 0), which `assignments` still fills (rung 3)."""
+    ``pairs_revision`` 0), which `assignments` still fills (rung 3). Each
+    also carries its source row's rank (``source_rank``)."""
     from applydesk import db  # a reader's own session
 
     session = db.new_session()
@@ -428,15 +441,17 @@ def stored(public_id: str, gate_key: str) -> dict[str, list[tuple[str, str, str]
         ).first()
         if gate is None or gate.pairs_revision == 0:
             return None
-        out: dict[str, list[tuple[str, str, str]]] = {}
-        for dossier_key, email, kind, ref in session.execute(
-            select(Dossier.public_id, Person.email, Pair.source_kind, Pair.source_ref)
+        out: dict[str, list[tuple[str, str, str, int]]] = {}
+        for dossier_key, email, kind, ref, rank in session.execute(
+            select(
+                Dossier.public_id, Person.email, Pair.source_kind, Pair.source_ref, Pair.source_rank
+            )
             .join(Dossier, Dossier.id == Pair.dossier_id)
             .join(Person, Person.id == Pair.person_id)
             .where(Pair.gate_id == gate.id)
             .order_by(Pair.dossier_id, Pair.position)
         ):
-            out.setdefault(dossier_key, []).append((email or "", kind, ref))
+            out.setdefault(dossier_key, []).append((email or "", kind, ref, rank))
         return out
     finally:
         session.close()
