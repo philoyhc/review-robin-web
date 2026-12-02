@@ -96,7 +96,8 @@ def test_a_second_reconcile_changes_nothing() -> None:
 
 def test_a_panel_edit_is_reconciled_before_it_commits() -> None:
     """Codex on #4354: the panels are read in the caller's session, so a
-    save that empties them reconciles its own, uncommitted, change."""
+    save that empties them reconciles its own, uncommitted, change: all of
+    g3's pairs go before the commit."""
     from applydesk import panels_store
 
     session = db.new_session()
@@ -116,8 +117,9 @@ def test_a_panel_edit_is_reconciled_before_it_commits() -> None:
             None,
             frozenset,
         )
-        got = pairs.reconcile(session, ex, None)
-        assert got.removed == held and not got.added  # no one left to give
+        # The save reconciles in its own transaction (rung 4), so a second
+        # run finds nothing left to do.
+        assert not pairs.reconcile(session, ex, None).changed
         assert not session.scalar(
             select(func.count()).select_from(Pair).where(Pair.gate_id == gate.id)
         )
