@@ -606,7 +606,9 @@ def test_invitations_data_cells_render_in_pills(client: TestClient, db: Session)
     # Review Progress pill (not started state) carries the formatted count.
     # audit V2 — "not started" is now the canonical blue pill-info
     # (blue = nothing yet), via the shared progress_pill helper.
-    assert '<span class="pill pill-info">not started (0/1)</span>' in body
+    # 20R: a pill with a total is a link to the reviewer's surface.
+    assert '<a class="pill pill-link pill-info"' in body
+    assert ">not started (0/1) ↗</a>" in body
     # Required Fields pill — "(0/{total})" or "—" depending on
     # whether the seeded instrument has required fields. Either way
     # the cell content is wrapped in a pill.
@@ -949,6 +951,56 @@ def test_detail_page_links_to_the_reviewer_surface_in_a_new_tab(
 
     # The promise the link makes good on is gone from the note.
     assert "will land in a future" not in card
+
+
+def test_progress_pill_links_to_the_reviewer_surface_in_a_new_tab(
+    client: TestClient, db: Session
+) -> None:
+    """Segment 20R: the Progress pill is the drill-in's `Open reviewer
+    surface`, one click from the table — same address, a new tab, the
+    chip edge, and a name that keeps the count and says where it goes."""
+    session = _ready_session(client, db, code="pill-surface")
+    body = client.get(f"/operator/sessions/{session.public_id}/invitations").text
+
+    link = body[body.index('<a class="pill pill-link') :]
+    link = link[: link.index("</a>") + 4]
+    assert 'class="pill pill-link pill-info"' in link
+    assert 'target="_blank" rel="noopener"' in link
+    assert (
+        f'href="/operator/sessions/{session.public_id}/preview-surface/1'
+        f'?reviewer_email=rae%40example.edu"' in link
+    )
+    assert 'aria-label="not started (0/1): open Rae&rsquo;s reviewer surface (new tab)"' in link
+    assert ">not started (0/1) ↗</a>" in link
+    # The same address the drill-in's button opens.
+    reviewer = db.execute(select(Reviewer).where(Reviewer.session_id == session.id)).scalar_one()
+    detail = client.get(
+        f"/operator/sessions/{session.public_id}/invitations/reviewers/{reviewer.id}"
+    ).text
+    href = link[link.index('href="') : link.index('"', link.index('href="') + 6) + 1]
+    assert href in detail
+
+
+def test_progress_pill_with_no_assignments_is_not_a_link(client: TestClient, db: Session) -> None:
+    """Segment 20R: a reviewer with nothing assigned has no surface to
+    check, so the `—` stays a plain pill — the rule the drill-in's
+    button already follows."""
+    session = _ready_session_with_two_reviewers(client, db, code="pill-none")
+    ren = db.execute(
+        select(Reviewer).where(
+            Reviewer.session_id == session.id, Reviewer.email == "ren@example.edu"
+        )
+    ).scalar_one()
+    for assignment in db.execute(
+        select(Assignment).where(Assignment.reviewer_id == ren.id)
+    ).scalars():
+        db.delete(assignment)
+    db.commit()
+
+    body = client.get(f"/operator/sessions/{session.public_id}/invitations").text
+    assert body.count('class="pill pill-link') == 1
+    assert "reviewer_email=rae%40example.edu" in body
+    assert "reviewer_email=ren%40example.edu" not in body
 
 
 def test_detail_page_404s_for_a_reviewer_in_another_session(
