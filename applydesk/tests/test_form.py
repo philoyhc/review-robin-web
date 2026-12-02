@@ -166,7 +166,8 @@ def test_a_people_card_offers_the_exercise_s_pools(client: TestClient) -> None:
         "Interviewers",
     ]
     assert ("Daniel Koh", "daniel.koh@example.edu") in pools["institution"]["members"]
-    assert pools["pool"]["members"] == [(e.name, e.email) for e in sample_data.pool_of(EX)]
+    pool = next(p for p in sample_data.panels_of(EX) if p.key == "pool")
+    assert pools["pool"]["members"] == [(m.name, m.email) for m in pool.members]
     # Every panel member is someone in the institution.
     for p in pools.values():
         assert set(p["members"]) <= set(pools["institution"]["members"])
