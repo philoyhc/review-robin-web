@@ -608,7 +608,7 @@ def test_invitations_data_cells_render_in_pills(client: TestClient, db: Session)
     # (blue = nothing yet), via the shared progress_pill helper.
     # 20R: a pill with a total is a link to the reviewer's surface.
     assert '<a class="pill pill-link pill-info"' in body
-    assert ">not started (0/1) ↗</a>" in body
+    assert ">not started (0/1)&nbsp;↗</a>" in body
     # Required Fields pill — "(0/{total})" or "—" depending on
     # whether the seeded instrument has required fields. Either way
     # the cell content is wrapped in a pill.
@@ -971,7 +971,7 @@ def test_progress_pill_links_to_the_reviewer_surface_in_a_new_tab(
         f'?reviewer_email=rae%40example.edu"' in link
     )
     assert 'aria-label="not started (0/1): open Rae&rsquo;s reviewer surface (new tab)"' in link
-    assert ">not started (0/1) ↗</a>" in link
+    assert ">not started (0/1)&nbsp;↗</a>" in link
     # The same address the drill-in's button opens.
     reviewer = db.execute(select(Reviewer).where(Reviewer.session_id == session.id)).scalar_one()
     detail = client.get(
