@@ -125,25 +125,6 @@ class Application:
 
 
 @dataclass(frozen=True)
-class Assessor:
-    exercise_id: str
-    name: str
-    email: str
-    asked_to_review: tuple[str, ...]  # application public IDs (ruling 9)
-
-
-@dataclass(frozen=True)
-class Evaluator:
-    """Someone on a roster that is not an assessment panel: the pool
-    applicants choose a reviewer from, or the interviewers."""
-
-    exercise_id: str
-    name: str
-    email: str
-    note: str
-
-
-@dataclass(frozen=True)
 class Member:
     """Someone on a panel: an email, unique in the panel; a name; a note
     (a role or an area)."""
@@ -477,15 +458,8 @@ def _current_ras() -> tuple[Member, ...]:
 
 CURRENT_RAS: tuple[Member, ...] = _current_ras()
 
-ASSESSORS: tuple[Assessor, ...] = (
-    Assessor("k7mfr3pq8z", "Priya Rao", "priya.rao@example.edu", ("b8yd3mkr6v", "q4tw9hcz3x")),
-    Assessor("k7mfr3pq8z", "Mei Chen", "mei.chen@example.edu", ("q4tw9hcz3x",)),
-)
-
 # The exercises' panels (ruling 19), one sample each kind: assessment
 # panels, the pool an applicant chooses a reviewer from, the interviewers.
-# ASSESSORS above keeps only who each assessor is asked to review (AD5,
-# AD6); which panel they sit on is here.
 PANELS: tuple[Panel, ...] = (
     # The model exercise's three (ruling 30): the current RAs, who review
     # every applicant but themselves; the offices, who check every one;
@@ -568,13 +542,6 @@ PANELS: tuple[Panel, ...] = (
         (Member("Prof Ben Ortiz", "ben.ortiz@example.edu", "Chair"),),
     ),
 )
-
-
-def _roster(exercise_id: str, key: str) -> tuple[Evaluator, ...]:
-    panel = next((p for p in panels_of(exercise_id) if p.key == key), None)
-    if panel is None:
-        return ()
-    return tuple(Evaluator(exercise_id, m.name, m.email, m.note) for m in panel.members)
 
 
 # The application form as the Form page builds it (segment AD1B): the
@@ -919,7 +886,6 @@ def people_pools(exercise_id: str) -> dict[str, Pool]:
         for name, email in [
             *((m.name, m.email) for p in PANELS for m in p.members),
             *((m.name, m.email) for m, _ in (_stored_panels(exercise_id) or ((), ()))[1]),
-            *((a.name, a.email) for a in ASSESSORS),
             *_ELSEWHERE,
         ]
     }
@@ -1214,18 +1180,6 @@ def applications_of(exercise_id: str) -> tuple[Application, ...]:
     from applydesk import applications  # it builds on this module
 
     return applications.of(exercise_id)
-
-
-def assessors_of(exercise_id: str) -> tuple[Assessor, ...]:
-    return tuple(a for a in ASSESSORS if a.exercise_id == exercise_id)
-
-
-def pool_of(exercise_id: str) -> tuple[Evaluator, ...]:
-    return _roster(exercise_id, "pool")
-
-
-def interviewers_of(exercise_id: str) -> tuple[Evaluator, ...]:
-    return _roster(exercise_id, "interviewers")
 
 
 def application(exercise_id: str, public_id: str) -> Application | None:
