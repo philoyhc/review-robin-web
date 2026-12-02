@@ -67,20 +67,24 @@ class _Entered:
 @dataclass(frozen=True)
 class Counts:
     """What a reconcile changed: pairs added and removed, dossiers
-    flagged, across every gate it reached."""
+    flagged and flags cleared, across every gate it reached."""
 
     added: int = 0
     removed: int = 0
     flagged: int = 0
+    cleared: int = 0
 
     def __add__(self, other: Counts) -> Counts:
         return Counts(
-            self.added + other.added, self.removed + other.removed, self.flagged + other.flagged
+            self.added + other.added,
+            self.removed + other.removed,
+            self.flagged + other.flagged,
+            self.cleared + other.cleared,
         )
 
     @property
     def changed(self) -> bool:
-        return bool(self.added or self.removed or self.flagged)
+        return bool(self.added or self.removed or self.flagged or self.cleared)
 
 
 def _entered(session: Session, exercise: Exercise, gate_id: int) -> list[_Entered]:
@@ -247,14 +251,16 @@ def _gate(
         g = standing.get(dossier_id)
         return g is not None and (g.approved_at is not None or g.edited_at is not None)
 
-    def flag(dossier_id: int, why: str) -> int:
+    def flag(dossier_id: int, why: str) -> tuple[int, int]:
+        """(flagged, cleared): a flag raised or changed, or one cleared, each
+        a change the gate's revision and the audit count (Codex on #4354)."""
         g = standing.get(dossier_id)
         if g is None or g.flagged == why:
-            return 0
+            return 0, 0
         g.flagged = why
-        return 1 if why else 0
+        return (1, 0) if why else (0, 1)
 
-    added = removed = flagged = 0
+    added = removed = flagged = cleared = 0
     filling = gate.mode != "assigned" and bool(sources)
     plan: list[tuple[_Entered, tuple[tuple[str, ...], ...]]] = []
     load: Counter[str] = Counter()
@@ -262,7 +268,8 @@ def _gate(
         offers = _offers(exercise.public_id, sources, panels, d)
         pairs = stored.get(d.id, [])
         if fixed(d.id):
-            flagged += flag(d.id, _why_wrong(sources, total, offers, d.email, held(pairs)))
+            raised, gone = flag(d.id, _why_wrong(sources, total, offers, d.email, held(pairs)))
+            flagged, cleared = flagged + raised, cleared + gone
         elif filling and pairs and not _why_wrong(sources, total, offers, d.email, held(pairs)):
             pass  # untouched: it keeps its pairs
         else:
@@ -281,7 +288,8 @@ def _gate(
         if dossier_id in still or not pairs:
             continue
         if fixed(dossier_id):
-            flagged += flag(dossier_id, "No longer entered at this gate")
+            raised, gone = flag(dossier_id, "No longer entered at this gate")
+            flagged, cleared = flagged + raised, cleared + gone
             continue
         for p in pairs:
             session.delete(p)
@@ -309,7 +317,7 @@ def _gate(
                 )
             )
             added += 1
-    counts = Counts(added, removed, flagged)
+    counts = Counts(added, removed, flagged, cleared)
     if counts.changed:
         row.pairs_revision += 1
     return counts
@@ -343,7 +351,9 @@ def reconcile(
         total += _gate(session, exercise, gate, row, now)
     if total.changed:
         session.flush()
-        payload = audit.counts(added=total.added, removed=total.removed, flagged=total.flagged)
+        payload = audit.counts(
+            added=total.added, removed=total.removed, flagged=total.flagged, cleared=total.cleared
+        )
         if seeding:
             audit.write_event(
                 session, event_type="pair.seeded", actor=actor, exercise=exercise, payload=payload
