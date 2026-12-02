@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from applydesk import db, directory, operators, people
-from applydesk.models import AuditEvent, Person
+from applydesk.models import AuditEvent, Pair, Person
 from applydesk.tests._host import host_with
 from cordware.settings import identity_settings
 
@@ -350,9 +350,16 @@ def test_chips_and_exercise_role_filter_workspace_users() -> None:
         )
 
     page = admin.get("/applydesk/admin/operators").text
-    # Unused: pat, and the samples' applicants (segment AD2J), pending by address.
-    applicants = len({a.email.casefold() for a in sample_data.APPLICATIONS})
-    unused = f"Unused ({1 + applicants})"
+    # Unused: pat, the samples' applicants (segment AD2J) and the evaluators
+    # their gates' pairs name (segment AD2P), pending by address.
+    applicants = {a.email.casefold() for a in sample_data.APPLICATIONS}
+    evaluators = {
+        (e or "").casefold()
+        for e in session.scalars(
+            select(Person.email).join(Pair, Pair.person_id == Person.id).distinct()
+        )
+    }
+    unused = f"Unused ({1 + len(applicants | evaluators)})"
     for chip in ("Operators (2)", "Admins (1)", "No role (1)", unused):
         assert chip in page, chip
     assert rows() == {"ana", "ben"}  # the defaults: Operators and Admins

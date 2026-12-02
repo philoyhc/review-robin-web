@@ -69,6 +69,12 @@ Taken 2026-12-02 at `70ebe84`.
 | Writers that must reconcile | 7 (`cells.save`, `panels_store.save`, `process_store.save`, `submissions.withdraw` / `return_many`, `dossiers.sync_candidates` / `retire_for`) plus the seed | `grep -n "^def save\|^def withdraw\|^def return_many\|^def sync_candidates\|^def retire_for" applydesk/{cells,panels_store,process_store,submissions,dossiers}.py` |
 | Specs naming pairs or the tab's store | 4 | `grep -rln "sessionStorage\|Suggested, then approved\|pairs\b" applydesk/spec applydesk/docs` |
 
+## Status
+
+Open; the cumulative read's base is `c561c83` (main before rung 2).
+- Rung 2 (2026-12-02): `pair`, `gate_dossier`, `gate.pairs_revision` (`ad2p1_pairs.py`); `pairs.reconcile`, the seed calling it once per sample (`pair.seeded`). `applydesk/tests/test_pairs_seed.py` holds every sample gate's stored pairs to today's `assignments`, and a second reconcile to no change.
+  - Decided at build: reconcile reads the exercise through the caller's session (`applications.in_session`), since `plan_of` reads committed rows only; a short dossier counts as touched only where a refill could give more, so a dossier the fill left short stays put. The evaluators the pairs name become pending people, so the seed adds them to Workspace users' *Unused*.
+
 ## PR ladder
 
 1. **Plan** (this file), the series row. Prose only.

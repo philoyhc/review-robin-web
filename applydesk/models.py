@@ -300,6 +300,11 @@ class Gate(Base):
     review_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rule: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Segment AD2P: how many times its pairs have changed; the gate page
+    # sends the one it opened at, and a stale change is refused.
+    pairs_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
 
 
 class GateField(Base):
@@ -458,6 +463,64 @@ class OutcomeRelease(Base):
 #: How a cell was set (segment AD2H): by its column's rule, by hand, by a
 #: CSV, or recorded by the seed from a sample.
 CELL_HOW = ("rule", "hand", "csv", "seed")
+
+
+#: How a pair was made (segment AD2P): proposed by the fill, or by hand.
+PAIR_MADE_BY = ("fill", "hand")
+
+
+class Pair(Base):
+    """One evaluator on one dossier at one gate (segment AD2P; ruling 27):
+    the source that gave them (``source_kind`` ``panel`` with the panel's
+    key, or ``nominated`` with the question's), their place among the
+    dossier's evaluators, and how and when the pair was made. Proposed
+    once by the fill (`pairs.reconcile`), then kept: a change recomputes
+    only the dossiers it touches (ruling 82)."""
+
+    __tablename__ = "pair"
+    __table_args__ = (
+        UniqueConstraint("gate_id", "dossier_id", "person_id", name="uq_pair_triple"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gate_id: Mapped[int] = mapped_column(
+        ForeignKey("gate.id", name="fk_pair_gate"), nullable=False, index=True
+    )
+    dossier_id: Mapped[int] = mapped_column(
+        ForeignKey("dossier.id", name="fk_pair_dossier"), nullable=False, index=True
+    )
+    person_id: Mapped[int] = mapped_column(
+        ForeignKey("person.id", name="fk_pair_person"), nullable=False, index=True
+    )
+    source_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    source_ref: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    made_by: Mapped[str] = mapped_column(String(8), nullable=False)
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class GateDossier(Base):
+    """A dossier's standing at a gate (segment AD2P): approved (ruling 34),
+    edited by hand (a removal too, so the fill never puts a pair back),
+    and ``flagged``, why a change that touched it left it alone (ruling
+    82). One row per gate and dossier, made when first needed."""
+
+    __tablename__ = "gate_dossier"
+    __table_args__ = (UniqueConstraint("gate_id", "dossier_id", name="uq_gate_dossier_pair"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gate_id: Mapped[int] = mapped_column(
+        ForeignKey("gate.id", name="fk_gate_dossier_gate"), nullable=False, index=True
+    )
+    dossier_id: Mapped[int] = mapped_column(
+        ForeignKey("dossier.id", name="fk_gate_dossier_dossier"), nullable=False, index=True
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id", name="fk_gate_dossier_approved_by")
+    )
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    flagged: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
 
 
 class GateEntry(Base):

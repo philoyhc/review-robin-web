@@ -179,6 +179,9 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "cell.seeded": EventSchema(_EXERCISE | {"counts"}),
     # Segment AD2H rung 4: a Lock's changed cells on Dossiers.
     "cell.saved": EventSchema(_EXERCISE | {"counts"}),
+    # Segment AD2P: a gate's pairs recorded by the seed, and reconciled.
+    "pair.seeded": EventSchema(_EXERCISE | {"counts"}),
+    "pair.reconciled": EventSchema(_EXERCISE | {"counts"}),
     # Segment AD2F: Create dossiers' dossiers minted, and retired (AD2K: one per entry).
     "dossier.minted": EventSchema(_EXERCISE | {"counts"}),
     "dossier.created": EventSchema(_EXERCISE | {"refs"}),

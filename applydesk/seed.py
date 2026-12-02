@@ -38,6 +38,7 @@ from applydesk import (
     dossiers,
     exercises,
     operators,
+    pairs,
     people,
     sample_data,
 )
@@ -61,6 +62,7 @@ class SeedResult:
     applications_added: int = 0
     dossiers_added: int = 0
     cells_added: int = 0
+    pairs_added: int = 0
 
 
 def _fake_identity(settings: IdentitySettings) -> Identity:
@@ -103,6 +105,7 @@ def seed(
     if not operators.may_operate(owner):
         operators.admit(session, _PLATFORM, owner)
     exercises_added = grants_added = applications_added = dossiers_added = cells_added = 0
+    pairs_added = 0
     for sample in sample_data.EXERCISES:  # the samples only, never an ordinary row (AD2G)
         exercise = session.scalar(select(Exercise).where(Exercise.public_id == sample.public_id))
         if exercise is None:
@@ -122,6 +125,8 @@ def seed(
         # cells against it, each once.
         cells.store_sample_timeline(session, exercise, owner)
         cells_added += cells.record_samples(session, exercise, owner)
+        # Segment AD2P: its gates' pairs, proposed once by the fill.
+        pairs_added += pairs.reconcile(session, exercise, owner, seeding=True).added
     session.commit()
     return SeedResult(
         owner_id=owner.id,
@@ -130,6 +135,7 @@ def seed(
         applications_added=applications_added,
         dossiers_added=dossiers_added,
         cells_added=cells_added,
+        pairs_added=pairs_added,
     )
 
 

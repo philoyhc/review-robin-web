@@ -1,0 +1,340 @@
+"""A gate's pairs, kept (segment AD2P; AD-47, rulings 27, 34 and 82).
+
+The fill (`stages.fill`) proposes a dossier's evaluators once;
+`reconcile` keeps what still stands and refills only the dossiers a change
+touches:
+
+- a dossier approved (ruling 34) or edited by hand is never changed; when a
+  change makes its pairs wrong, `gate_dossier.flagged` says why;
+- any other dossier keeps pairs that are still offered by their source,
+  never its own candidate, and not short; it is refilled otherwise, with
+  the load counted from every pair kept, so the work spreads as the first
+  fill spread it;
+- a dossier no longer entered loses its pairs, unless approved or edited,
+  when it is flagged and kept (author, 2026-12-02);
+- an *Assigned by the operator* gate fills nothing;
+- a gate whose Review Robin session has opened is never reconciled
+  (rulings 29, 82), except by the seed, which records its pairs once.
+
+Everything it reads about the exercise it reads through the caller's
+session, so a write reconciles what it has not yet committed. Run twice, it
+changes nothing.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from applydesk import applications, audit, people, process_store, sample_data, stages, workflow
+from applydesk.models import (
+    Candidate,
+    Dossier,
+    Exercise,
+    Gate,
+    GateDossier,
+    GateEntry,
+    Pair,
+    Person,
+)
+
+
+@dataclass(frozen=True)
+class _Entered:
+    """A dossier entered at a gate: its row, its key on the pages, the
+    candidate's address (never their own evaluator) and its application
+    (a nominated source reads it), None for a Create dossiers one."""
+
+    id: int
+    key: str
+    email: str
+    application: sample_data.Application | None
+
+
+@dataclass(frozen=True)
+class Counts:
+    """What a reconcile changed: pairs added and removed, dossiers
+    flagged, across every gate it reached."""
+
+    added: int = 0
+    removed: int = 0
+    flagged: int = 0
+
+    def __add__(self, other: Counts) -> Counts:
+        return Counts(
+            self.added + other.added, self.removed + other.removed, self.flagged + other.flagged
+        )
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.added or self.removed or self.flagged)
+
+
+def _entered(session: Session, exercise: Exercise, gate_id: int) -> list[_Entered]:
+    """The gate's entered dossiers in Dossiers' order: applications as they
+    came in, then Create dossiers' by when their candidate was added."""
+    entered = set(
+        session.scalars(
+            select(GateEntry.dossier_id).where(
+                GateEntry.gate_id == gate_id, GateEntry.entered.is_(True)
+            )
+        )
+    )
+    out: list[_Entered] = []
+    ids = {
+        public_id: dossier_id
+        for public_id, dossier_id in session.execute(
+            select(Dossier.public_id, Dossier.id).where(
+                Dossier.exercise_id == exercise.id, Dossier.retired_at.is_(None)
+            )
+        )
+    }
+    for app in applications.in_session(session, exercise.id):
+        dossier_id = ids.get(app.dossier_id) if app.dossier_id else None
+        if dossier_id in entered:
+            out.append(_Entered(dossier_id, app.public_id, app.email, app))
+    for dossier_id, public_id, email in session.execute(
+        select(Dossier.id, Dossier.public_id, Person.email)
+        .join(Candidate, Candidate.id == Dossier.candidate_id)
+        .join(Person, Person.id == Candidate.person_id)
+        .where(Dossier.exercise_id == exercise.id, Dossier.retired_at.is_(None))
+        .order_by(Candidate.added_at, Candidate.id)
+    ):
+        if dossier_id in entered:
+            out.append(_Entered(dossier_id, public_id, email or "", None))
+    return out
+
+
+def _offers(
+    public_id: str,
+    sources: tuple[stages.Source, ...],
+    panels: dict[str, sample_data.Pool],
+    d: _Entered,
+) -> tuple[tuple[str, ...], ...]:
+    """Who each source can give the dossier, by address: a panel its
+    members, a nominated source whom its candidate named (`fill`'s input)."""
+    return tuple(
+        (sample_data.nominees(public_id, d.application, s.ref) if d.application else ())
+        if s.kind == "nominated"
+        else tuple(e for _, e in panels.get(s.ref, {"name": "", "members": []})["members"])
+        for s in sources
+    )
+
+
+def _why_wrong(
+    sources: tuple[stages.Source, ...],
+    total: stages.Total,
+    offers: tuple[tuple[str, ...], ...],
+    candidate: str,
+    held: list[tuple[str, str, str]],
+) -> str:
+    """Why a dossier's pairs no longer stand, "" while they do: an
+    evaluator its source no longer offers, its own candidate, or a short
+    source or Total, as `fill` counts them."""
+    own = candidate.casefold()
+    by_source = {
+        (s.kind, s.ref): {e.casefold() for e in offer} for s, offer in zip(sources, offers)
+    }
+    for email, kind, ref in held:
+        if email.casefold() == own:
+            return "Its candidate is one of its evaluators"
+        if (kind, ref) not in by_source or email.casefold() not in by_source[(kind, ref)]:
+            return f"{email} is no longer offered by its source"
+    # Short counts only where a refill could give more: a source with
+    # someone it offers not yet held, below its max. Otherwise the fill
+    # already took what there was, and refilling would change nothing.
+    taken = {e.casefold() for e, _, _ in held}
+    fillable = any(
+        sum(1 for _, k, r in held if (k, r) == (s.kind, s.ref)) < s.max
+        and bool({e.casefold() for e in offer} - taken - {own})
+        for s, offer in zip(sources, offers)
+    )
+    if not fillable:
+        return ""
+    whole = any(s.all_members and s.kind == "panel" for s in sources)
+    needed = 0
+    for s, offer in zip(sources, offers):
+        available = {e.casefold() for e in offer} - {own}
+        floor = min(s.min, len(available)) if s.all_members else s.min
+        needed += floor
+        if sum(1 for _, k, r in held if (k, r) == (s.kind, s.ref)) < floor:
+            return "Short of a source's minimum"
+    if len(held) < (needed if whole else total.min):
+        return "Short of the Total's minimum"
+    return ""
+
+
+def _person_ids(session: Session, emails: set[str]) -> dict[str, int]:
+    """Each address's person, by its match key: one on record (a panel's
+    member is), else a pending one made for it."""
+    keys = {e: people.email_key(e) for e in emails}
+    found = {
+        p.email_key: p.id
+        for p in session.scalars(
+            select(Person).where(Person.email_key.in_([k for k in keys.values() if k]))
+        )
+        if p.email_key
+    }
+    out: dict[str, int] = {}
+    for email, key in keys.items():
+        if key is None:
+            continue
+        if key not in found:
+            found[key] = people.pending(session, email, None).id
+        out[email.casefold()] = found[key]
+    return out
+
+
+def _gate(
+    session: Session,
+    exercise: Exercise,
+    gate: stages.Gate,
+    row: Gate,
+    now: datetime,
+) -> Counts:
+    sources, total = stages.sources_of(exercise.public_id, gate)
+    panels = sample_data.panel_pools(exercise.public_id)
+    entered = _entered(session, exercise, row.id)
+    standing = {
+        g.dossier_id: g
+        for g in session.scalars(select(GateDossier).where(GateDossier.gate_id == row.id))
+    }
+    stored: dict[int, list[Pair]] = {}
+    for p in session.scalars(
+        select(Pair).where(Pair.gate_id == row.id).order_by(Pair.dossier_id, Pair.position)
+    ):
+        stored.setdefault(p.dossier_id, []).append(p)
+    emails = {
+        pid: email
+        for pid, email in session.execute(
+            select(Person.id, Person.email).where(
+                Person.id.in_({p.person_id for ps in stored.values() for p in ps})
+            )
+        )
+    }
+
+    def held(pairs: list[Pair]) -> list[tuple[str, str, str]]:
+        return [(emails.get(p.person_id) or "", p.source_kind, p.source_ref) for p in pairs]
+
+    def fixed(dossier_id: int) -> bool:
+        g = standing.get(dossier_id)
+        return g is not None and (g.approved_at is not None or g.edited_at is not None)
+
+    def flag(dossier_id: int, why: str) -> int:
+        g = standing.get(dossier_id)
+        if g is None or g.flagged == why:
+            return 0
+        g.flagged = why
+        return 1 if why else 0
+
+    added = removed = flagged = 0
+    filling = gate.mode != "assigned" and bool(sources)
+    plan: list[tuple[_Entered, tuple[tuple[str, ...], ...]]] = []
+    load: Counter[str] = Counter()
+    for d in entered:
+        offers = _offers(exercise.public_id, sources, panels, d)
+        pairs = stored.get(d.id, [])
+        if fixed(d.id):
+            flagged += flag(d.id, _why_wrong(sources, total, offers, d.email, held(pairs)))
+        elif filling and pairs and not _why_wrong(sources, total, offers, d.email, held(pairs)):
+            pass  # untouched: it keeps its pairs
+        else:
+            for p in pairs:
+                session.delete(p)
+                removed += 1
+            stored[d.id] = []
+            if filling:
+                plan.append((d, offers))
+            continue
+        for p in stored.get(d.id, []):
+            load[(emails.get(p.person_id) or "").casefold()] += 1
+    # Those no longer entered: let go, or flagged when a hand decided them.
+    still = {d.id for d in entered}
+    for dossier_id, pairs in stored.items():
+        if dossier_id in still or not pairs:
+            continue
+        if fixed(dossier_id):
+            flagged += flag(dossier_id, "No longer entered at this gate")
+            continue
+        for p in pairs:
+            session.delete(p)
+            removed += 1
+    # The touched ones refilled, in Dossiers' order, as the first fill.
+    counted = dict(load)
+    made: list[tuple[_Entered, stages.Filling]] = [
+        (d, stages.fill(sources, total, offers, candidate=d.email, load=counted))
+        for d, offers in plan
+    ]
+    ids = _person_ids(session, {e for _, got in made for e, _ in got.evaluators})
+    for d, got in made:
+        for position, (email, rank) in enumerate(got.evaluators):
+            source = sources[rank]
+            session.add(
+                Pair(
+                    gate_id=row.id,
+                    dossier_id=d.id,
+                    person_id=ids[email.casefold()],
+                    source_kind=source.kind,
+                    source_ref=source.ref,
+                    position=position,
+                    made_by="fill",
+                    made_at=now,
+                )
+            )
+            added += 1
+    counts = Counts(added, removed, flagged)
+    if counts.changed:
+        row.pairs_revision += 1
+    return counts
+
+
+def reconcile(
+    session: Session, exercise: Exercise, actor: Person | None, *, seeding: bool = False
+) -> Counts:
+    """Every live gate of the exercise's stored timeline reconciled (the
+    module's rules); what changed, audited as one ``pair.reconciled`` (the
+    seed's as ``pair.seeded``) when anything did. ``seeding`` reaches a gate
+    whose session has opened too, which holds no pairs yet. Flushes."""
+    stored = process_store.load(session, exercise.public_id)
+    if stored is None:
+        return Counts()
+    rows = {
+        g.key: g
+        for g in session.scalars(
+            select(Gate).where(Gate.exercise_id == exercise.id, Gate.retired_at.is_(None))
+        )
+    }
+    now = datetime.now(UTC)
+    total = Counts()
+    for gate in (c for st in stored.stages for c in st.columns if isinstance(c, stages.Gate)):
+        row = rows.get(gate.key)
+        if row is None:
+            continue
+        opened = workflow.gate_opened(*workflow.gate_sent(exercise.public_id, gate.key))
+        if opened and not (seeding and not _holds_pairs(session, row.id)):
+            continue
+        total += _gate(session, exercise, gate, row, now)
+    if total.changed:
+        session.flush()
+        payload = audit.counts(added=total.added, removed=total.removed, flagged=total.flagged)
+        if seeding:
+            audit.write_event(
+                session, event_type="pair.seeded", actor=actor, exercise=exercise, payload=payload
+            )
+        else:
+            audit.write_event(
+                session,
+                event_type="pair.reconciled",
+                actor=actor,
+                exercise=exercise,
+                payload=payload,
+            )
+    return total
+
+
+def _holds_pairs(session: Session, gate_id: int) -> bool:
+    return session.scalar(select(Pair.id).where(Pair.gate_id == gate_id).limit(1)) is not None
