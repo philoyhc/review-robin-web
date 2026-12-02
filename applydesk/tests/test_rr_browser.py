@@ -30,10 +30,12 @@ def _said(page: Page) -> str:
     return _card(page).locator("[data-rr-said]").inner_text()
 
 
-def _approve_all(page: Page) -> None:
-    """Saved (segment AD2P rung 5): the page reloads."""
+def _approve_all(page: Page) -> Locator:
+    """Saved (segment AD2P rung 5): the page reloads, and its card is
+    opened again."""
     with page.expect_navigation():
         page.locator('[data-ev-act="approve-all"]').click()
+    return _card(page)
 
 
 def test_send_waits_for_approvals_then_keeps_the_send_in_the_tab(page: Page) -> None:
@@ -197,7 +199,7 @@ def test_invite_and_remind_show_the_email_first(page: Page) -> None:
     page.goto(INTERVIEW)
     card = _card(page)
     assert card.locator('[data-rr-act="invite"]').get_attribute("title") == "Not sent yet"
-    _approve_all(page)
+    card = _approve_all(page)
     card.locator('[data-rr-act="send"]').click()
     assert card.locator('[data-rr-act="invite"]').is_enabled()
     remind = card.locator('[data-rr-act="remind"]')
@@ -243,7 +245,7 @@ def test_a_scale_review_robin_would_refuse_is_never_sent(
     patch_sample_timeline(monkeypatch, EX, (*model[:3], broken, model[4]))
     page.on("dialog", lambda d: d.accept())
     page.goto(INTERVIEW)
-    _approve_all(page)
+    # A field Review Robin would refuse is refused before readiness.
     _card(page).locator('[data-rr-act="send"]').click()
     assert _said(page) == (
         f"Not sent (invalid_setup): field 1 ({field.label}) is a scale with no Step."
@@ -279,7 +281,7 @@ def test_set_up_then_send_rosters_and_the_link_opens(page: Page) -> None:
     card = _card(page)
     assert card.locator('[data-rr-act="setup"]').is_disabled()
     assert card.locator("[data-rr-open] a").count() == 1
-    _approve_all(page)
+    card = _approve_all(page)
     card.locator('[data-rr-act="send"]').click()
     assert _said(page).startswith("Rosters sent (simulated): the draft")
     kept = page.evaluate(
@@ -329,7 +331,7 @@ def test_a_set_up_keeps_its_name_and_code_across_a_reload(page: Page) -> None:
     card = _card(page)
     assert card.locator("[data-rr-name]").input_value() == "Interviews, round 2"
     assert card.locator("[data-rr-code]").input_value() == "RA-INT-2"
-    _approve_all(page)
+    card = _approve_all(page)
     card.locator('[data-rr-act="send"]').click()
     sent = page.evaluate("() => JSON.parse(sessionStorage.getItem('applydesk-rr:" + EX + "')).g3")
     assert sent["name"] == "Interviews, round 2" and sent["code"] == "RA-INT-2"
