@@ -325,6 +325,10 @@ def withdraw(
         refs={"application_id": application.id},
         reason=kept or None,
     )
+    # Segment AD2P (ruling 82): a withdrawn dossier leaves its gates' pairs.
+    from applydesk import pairs  # it reads this module's applications
+
+    pairs.reconcile(session, exercise, person)
     return application
 
 
@@ -423,6 +427,11 @@ def return_many(
             refused[name] = str(no)
             continue
         returned.append(name)
+    if returned:
+        # Segment AD2P (ruling 82): a dossier back in draft leaves its pairs.
+        from applydesk import pairs  # it reads this module's applications
+
+        pairs.reconcile(session, exercise, actor)
     return tuple(returned), refused
 
 

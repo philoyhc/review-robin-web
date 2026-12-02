@@ -617,4 +617,10 @@ def save(
             gates=gate_n, outcomes=outcome_n, released=released, withdrawn=withdrawn
         ),
     )
+    if gate_n:
+        # Segment AD2P (ruling 82): a dossier entered or taken off a gate
+        # touches its pairs, refilled in this transaction.
+        from applydesk import pairs  # it reads this module's entries
+
+        pairs.reconcile(session, exercise, actor)
     return sent + 1

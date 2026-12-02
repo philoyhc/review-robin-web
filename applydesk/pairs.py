@@ -30,7 +30,16 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import applications, audit, people, process_store, sample_data, stages, workflow
+from applydesk import (
+    applications,
+    audit,
+    panels_store,
+    people,
+    process_store,
+    sample_data,
+    stages,
+    workflow,
+)
 from applydesk.models import (
     Candidate,
     Dossier,
@@ -95,7 +104,8 @@ def _entered(session: Session, exercise: Exercise, gate_id: int) -> list[_Entere
     }
     for app in applications.in_session(session, exercise.id):
         dossier_id = ids.get(app.dossier_id) if app.dossier_id else None
-        if dossier_id in entered:
+        # Withdrawn or back in draft, it is no longer at the gate (ruling 82).
+        if dossier_id in entered and app.state == "Submitted":
             out.append(_Entered(dossier_id, app.public_id, app.email, app))
     for dossier_id, public_id, email in session.execute(
         select(Dossier.id, Dossier.public_id, Person.email)
@@ -189,6 +199,21 @@ def _person_ids(session: Session, emails: set[str]) -> dict[str, int]:
     return out
 
 
+def _pools(session: Session, exercise: Exercise) -> dict[str, sample_data.Pool]:
+    """The exercise's panels as a gate picks from them, read in ``session``
+    (Panels' save reconciles what it has not yet committed); a sample's own
+    while Panels has never saved it."""
+    state = panels_store.load(session, exercise.public_id)
+    panels = (
+        state.panels
+        if state is not None
+        else tuple(p for p in sample_data.PANELS if p.exercise_id == exercise.public_id)
+    )
+    return {
+        p.key: {"name": p.name, "members": [(m.name, m.email) for m in p.members]} for p in panels
+    }
+
+
 def _gate(
     session: Session,
     exercise: Exercise,
@@ -196,8 +221,8 @@ def _gate(
     row: Gate,
     now: datetime,
 ) -> Counts:
-    sources, total = stages.sources_of(exercise.public_id, gate)
-    panels = sample_data.panel_pools(exercise.public_id)
+    panels = _pools(session, exercise)
+    sources, total = stages.sources_of(exercise.public_id, gate, panels)
     entered = _entered(session, exercise, row.id)
     standing = {
         g.dossier_id: g

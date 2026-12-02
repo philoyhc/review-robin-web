@@ -457,6 +457,11 @@ def save(
         context={"revision": exercise.panels_revision},
     )
     session.flush()
+    # Segment AD2P (ruling 82): a member who left a panel touches the
+    # dossiers they evaluate; those are refilled, in this transaction.
+    from applydesk import pairs  # it reads this module's panels
+
+    pairs.reconcile(session, exercise, actor)
     return exercise.panels_revision
 
 
