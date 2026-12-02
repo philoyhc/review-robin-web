@@ -2084,6 +2084,10 @@ def gate_evaluations(
         return old
     found = _gate_or_404(exercise, gate)
     sent_with = _bundle(request, exercise, found)
+    # Read before the pairs (the cold read): a save landing between the
+    # two leaves the page a step behind, so its next save is refused as
+    # stale rather than made over pairs it never showed.
+    revision = pairs_store.revision(exercise.public_id, found.key)
     rows, spread = stages.assignments(exercise.public_id, found)
     pairs = stages.pairs_of(rows)
     people = _people(pairs)
@@ -2128,8 +2132,10 @@ def gate_evaluations(
             found,
             rows,
             ids_only,
-            pairs_store.revision(exercise.public_id, found.key),
+            revision,
         ),
+        # Ruling 82: those no longer entered that a hand decision kept.
+        departed=pairs_store.departed(exercise.public_id, found.key),
         all_rows=rows,
         all_pairs=pairs,
         rows=shown[where.offset : where.end],

@@ -178,7 +178,7 @@
         <td>{% if p.email %}<span title="{{ p.email }}">{{ p.name }}</span>{% else %}<span class="muted">None yet</span>{% endif %}</td>
         <td><span class="ev-src" data-ev-source="{{ p.source }}">{{ p.source or "—" }}</span></td>
         <td><span class="chip chip-{{ 'warn' if st.startswith('Short') or st == 'Not assigned' else ('info' if st == 'Suggested' else 'ok') }}" data-ev-state>{{ st }}</span></td>
-        <td class="ev-acts">{% if p.email %}<button type="button" class="btn btn-secondary" data-ev-act="remove" aria-label="Remove {{ p.name }} from {{ a.dossier.public_id if ids_only else a.dossier.name }}"{{ off }}>Remove</button>{% endif %}{% if gate.mode == "suggested" and p.email %} <button type="button" class="btn btn-toggle" data-ev-act="approve" aria-pressed="{{ 'true' if a.approved else 'false' }}" {% set who = a.dossier.public_id if ids_only else a.dossier.name %}{% if not sent %}title="{{ ('Click to take back the approval of ' ~ who ~ '’s evaluators') if a.approved else ('Approve ' ~ who ~ '’s evaluators together') }}"{% endif %}{{ off }}>{{ "Approved" if a.approved else "Approve" }}</button>{% endif %}</td>
+        <td class="ev-acts">{% if p.email %}<button type="button" class="btn btn-secondary" data-ev-act="remove" aria-label="Remove {{ p.name }} from {{ a.dossier.public_id if ids_only else a.dossier.name }}"{{ off }}>Remove</button>{% endif %}{% if gate.mode == "suggested" and p.email %} <button type="button" class="btn btn-toggle" data-ev-act="approve" {% set done = a.approved or sent %}aria-pressed="{{ 'true' if done else 'false' }}" {% set who = a.dossier.public_id if ids_only else a.dossier.name %}{% if not sent %}title="{{ ('Click to take back the approval of ' ~ who ~ '’s evaluators') if done else ('Approve ' ~ who ~ '’s evaluators together') }}"{% endif %}{{ off }}>{{ "Approved" if done else "Approve" }}</button>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -186,6 +186,15 @@
   </div>
   {# The pager again below a long table (AD-108). #}
   {% if where.total > where.size %}{{ pager(foot=true) }}{% endif %}
+  {% endif %}
+  {# Ruling 82: a dossier no longer entered that a hand approved or edited
+     keeps its pairs, flagged, until Release lets them go. #}
+  {% if departed %}
+  <div class="ev-departed" data-ev-departed>
+    <h3>No longer entered</h3>
+    <p class="muted">Approved or edited by hand, so their pairs were kept. Release one to let its pairs go.</p>
+    <ul>{% for public_id, why, n in departed %}<li data-ev-gone="{{ public_id }}"><code>{{ public_id }}</code> · {{ n }} {{ "pair" if n == 1 else "pairs" }}{% if why %} <span class="ev-flag">{{ why }}</span>{% endif %} <button type="button" class="btn btn-destructive btn-short" data-ev-act="release" aria-label="Release {{ public_id }}'s pairs"{{ off }}>Release</button></li>{% endfor %}</ul>
+  </div>
   {% endif %}
 </section>
 {% if ev_data %}<script type="application/json" id="ev-data">{{ ev_data | tojson }}</script>

@@ -29,7 +29,7 @@ def _gate(session: Session, key: str = G3) -> Gate:
 def _held(session: Session, dossier_id: int) -> list[tuple[str, int, str]]:
     """A dossier's pairs at g3: (email, source rank, made by)."""
     return [
-        (email, rank, by)
+        (email or "", rank, by)
         for email, rank, by in session.execute(
             select(Person.email, Pair.source_rank, Pair.made_by)
             .join(Person, Person.id == Pair.person_id)
@@ -196,3 +196,181 @@ def test_the_page_posts_and_reads_its_saves() -> None:
     text = client.get(page).text
     assert 'aria-pressed="true"' in text and "Discard" not in text
     assert f'"revision": {revision + 1}' in text
+
+
+def _model(session: Session) -> Exercise:
+    return session.scalars(select(Exercise).where(Exercise.public_id == MODEL)).one()
+
+
+def _edits(session: Session) -> int:
+    return len(
+        session.scalars(select(AuditEvent).where(AuditEvent.event_type == "pair.edited")).all()
+    )
+
+
+def test_a_pair_added_takes_the_dossier_s_approval_back() -> None:
+    """A pair added later waits for its own approval (ruling 34): approval
+    is the dossier's, so adding takes it back."""
+    first = _entered()[0]
+    session = db.new_session()
+    try:
+        did = _dossier_id(session, first)
+        email = _held(session, did)[0][0]
+        rev = pairs.edit(
+            session,
+            MODEL,
+            G3,
+            _gate(session).pairs_revision,
+            "approve",
+            None,
+            dossiers=(first.key,),
+        )
+        rev = pairs.edit(
+            session, MODEL, G3, rev, "remove", None, dossiers=(first.key,), evaluator=email
+        )
+        standing = session.scalars(
+            select(GateDossier).where(
+                GateDossier.gate_id == _gate(session).id, GateDossier.dossier_id == did
+            )
+        ).one()
+        assert standing.approved_at is not None  # a removal leaves it approved
+        pairs.edit(session, MODEL, G3, rev, "add", None, dossiers=(first.key,), evaluator=email)
+        assert standing.approved_at is None
+    finally:
+        session.rollback()
+        session.close()
+
+
+def test_approving_what_is_approved_changes_nothing() -> None:
+    """The cold read: no revision moved and no event for a no-op, and a
+    flag raised since stays, so Approve all does not hide it."""
+    first = _entered()[0]
+    session = db.new_session()
+    try:
+        did = _dossier_id(session, first)
+        rev = pairs.edit(
+            session,
+            MODEL,
+            G3,
+            _gate(session).pairs_revision,
+            "approve",
+            None,
+            dossiers=(first.key,),
+        )
+        standing = session.scalars(
+            select(GateDossier).where(
+                GateDossier.gate_id == _gate(session).id, GateDossier.dossier_id == did
+            )
+        ).one()
+        standing.flagged = "Its evaluator left Current RAs"
+        session.flush()
+        events = _edits(session)
+        assert pairs.edit(session, MODEL, G3, rev, "approve", None, dossiers=(first.key,)) == rev
+        assert _edits(session) == events and standing.flagged
+        pairs.edit(session, MODEL, G3, rev, "approve", None)  # all: the others change
+        assert standing.flagged == "Its evaluator left Current RAs"
+    finally:
+        session.rollback()
+        session.close()
+
+
+def test_only_a_suggested_gate_approves_and_an_archived_exercise_changes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import UTC, datetime
+
+    session = db.new_session()
+    try:
+        ex = _model(session)
+        monkeypatch.delitem(workflow._GATES[MODEL], "g2")  # pyright: ignore[reportPrivateUsage]  -- not sent
+        g2 = _gate(session, "g2")
+        gate = stages.gate_keyed(stages.plan_of(MODEL), "g2")
+        assert gate is not None and gate.mode != "suggested"
+        with pytest.raises(pairs.Refused) as why:
+            pairs.edit(session, MODEL, "g2", g2.pairs_revision, "approve", None)
+        assert why.value.key == "no_approvals"
+        ex.archived_at = datetime.now(UTC)
+        session.flush()
+        with pytest.raises(pairs.Refused) as why:
+            pairs.edit(session, MODEL, G3, _gate(session).pairs_revision, "approve", None)
+        assert why.value.key == "archived"
+    finally:
+        session.rollback()
+        session.close()
+
+
+def test_a_gate_never_reconciled_is_reconciled_alone_first() -> None:
+    """The cold read: the first save on a gate never reconciled stores the
+    fill the page showed, that gate's alone, so no other open page goes
+    stale."""
+    session = db.new_session()
+    try:
+        g3 = _gate(session)
+        for p in session.scalars(select(Pair).where(Pair.gate_id == g3.id)):
+            session.delete(p)
+        g3.pairs_revision = 0
+        session.flush()
+        others = {
+            g.key: g.pairs_revision
+            for g in session.scalars(
+                select(Gate).where(Gate.exercise_id == g3.exercise_id, Gate.key != G3)
+            )
+        }
+        rev = pairs.edit(session, MODEL, G3, 0, "approve", None)
+        assert rev >= 2  # reconciled, then approved
+        assert session.scalars(select(Pair).where(Pair.gate_id == g3.id)).first() is not None
+        assert {
+            g.key: g.pairs_revision
+            for g in session.scalars(
+                select(Gate).where(Gate.exercise_id == g3.exercise_id, Gate.key != G3)
+            )
+        } == others
+    finally:
+        session.rollback()
+        session.close()
+
+
+def test_a_kept_dossier_no_longer_entered_is_listed_and_released(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ruling 82: an approved dossier withdrawn keeps its pairs, flagged;
+    the gate page lists it, and Release lets them go."""
+    from applydesk import submissions
+    from applydesk.models import Application
+
+    first = _entered()[0]
+    monkeypatch.setattr(submissions.workflow, "withdrawal_closed_by", lambda _e, _a: "")
+    session = db.new_session()
+    try:
+        did = _dossier_id(session, first)
+        rev = pairs.edit(
+            session,
+            MODEL,
+            G3,
+            _gate(session).pairs_revision,
+            "approve",
+            None,
+            dossiers=(first.key,),
+        )
+        app = session.scalars(select(Application).where(Application.public_id == first.key)).one()
+        person = session.get(Person, app.person_id)
+        assert person is not None
+        submissions.withdraw(session, _model(session), app, person, "")
+        assert _held(session, did)  # kept
+        session.commit()
+        listed = pairs.departed(MODEL, G3)
+        assert [(d, why) for d, why, _ in listed] == [
+            (first.public_id, "No longer entered at this gate")
+        ]
+        rev = pairs.revision(MODEL, G3)
+        with pytest.raises(pairs.Refused) as why:
+            pairs.edit(
+                session, MODEL, G3, rev, "release", None, dossiers=(_entered()[0].public_id,)
+            )
+        assert why.value.key == "entered"
+        pairs.edit(session, MODEL, G3, rev, "release", None, dossiers=(first.public_id,))
+        session.commit()
+        assert not _held(session, did) and pairs.departed(MODEL, G3) == ()
+    finally:
+        session.rollback()
+        session.close()

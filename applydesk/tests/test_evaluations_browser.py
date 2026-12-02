@@ -8,7 +8,7 @@ Chromium build the test skips, saying why; ``RRW_REQUIRE_BROWSER=1``
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Locator, Page
+from playwright.sync_api import Locator, Page, expect
 
 from applydesk.tests.test_form_browser import page as page
 
@@ -84,8 +84,9 @@ def _counts(page: Page) -> str:
 
 
 def _saving(page: Page, button: Locator) -> None:
-    """A click that saves: the page reloads on success."""
-    with page.expect_navigation():
+    """A click that saves: the page reloads on success (its load, since
+    Playwright counts the script's history change as a navigation)."""
+    with page.expect_event("load"):
         button.click()
 
 
@@ -347,3 +348,16 @@ def test_approve_ticked_asks_first_when_a_ticked_dossier_is_short(page: Page) ->
     assert (
         "Approved" not in page.locator("#ev-table-card tbody [data-ev-state]").all_text_contents()
     )
+
+
+def test_what_a_save_did_is_said_after_its_reload(page: Page) -> None:
+    """The cold read: the reload keeps the status line's word, and focus
+    goes back to the dossier acted on; a link cannot make it say more."""
+    page.goto(GATE3)
+    _saving(page, _row(page, "Kenji Russo").get_by_role("button", name="Approve"))
+    expect(page.locator("[data-ev-said]")).to_have_text("Evaluators approved for Kenji Russo.")
+    focused = page.evaluate("() => document.activeElement.closest('tr')?.dataset.evRow")
+    assert focused == _row(page, "Kenji Russo").get_attribute("data-ev-row")
+    assert "#" not in page.url
+    page.goto(f"{GATE3}?offset=0#ev-done=anything:<b>x</b>")
+    assert page.locator("[data-ev-said]").inner_text() == ""

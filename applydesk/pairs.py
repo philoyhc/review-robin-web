@@ -27,7 +27,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from applydesk import (
@@ -370,12 +370,26 @@ def _gate(
             added += 1
     counts = Counts(added, removed, flagged, cleared)
     if counts.changed:
-        row.pairs_revision += 1
+        # In SQL, as `cells.save` moves its revision (the cumulative read):
+        # two writers reconciling the gate at once each move it, where a
+        # read-modify-write would let the second overwrite the first.
+        session.execute(
+            update(Gate)
+            .where(Gate.id == row.id)
+            .values(pairs_revision=Gate.pairs_revision + 1)
+            .execution_options(synchronize_session=False)
+        )
+        session.expire(row, ["pairs_revision"])
     return counts
 
 
 def reconcile(
-    session: Session, exercise: Exercise, actor: Person | None, *, seeding: bool = False
+    session: Session,
+    exercise: Exercise,
+    actor: Person | None,
+    *,
+    seeding: bool = False,
+    only: str | None = None,
 ) -> Counts:
     """Every live gate of the exercise's stored timeline reconciled (the
     module's rules); what changed, audited as one ``pair.reconciled`` (the
@@ -393,6 +407,8 @@ def reconcile(
     now = datetime.now(UTC)
     total = Counts()
     for gate in (c for st in stored.stages for c in st.columns if isinstance(c, stages.Gate)):
+        if only is not None and gate.key != only:
+            continue  # the gate page's first save reconciles its own gate alone
         row = rows.get(gate.key)
         if row is None:
             continue
@@ -499,10 +515,11 @@ class Refused(Exception):
         self.key = key
 
 
-#: The gate page's operations: *+Pair*, *Remove*, and *Approve* clicked on
-#: or off (ruling 34; *Approve all* approves the dossiers it names, else
-#: every one entered).
-OPS = ("add", "remove", "approve", "unapprove")
+#: The gate page's operations: *+Pair*, *Remove*, *Approve* clicked on or
+#: off (ruling 34; *Approve all* approves the dossiers it names, else every
+#: one entered), and *Release*, which lets a dossier no longer entered give
+#: up the pairs a hand decision kept (ruling 82).
+OPS = ("add", "remove", "approve", "unapprove", "release")
 
 
 def edit(
@@ -561,8 +578,11 @@ def edit(
         )
     if row.pairs_revision == 0:
         # Never reconciled, so the page showed the fill: stored first, so
-        # the change is made to what the page showed.
-        reconcile(session, exercise, actor)
+        # the change is made to what the page showed; this gate alone, so
+        # no other gate's open page goes stale.
+        reconcile(session, exercise, actor, only=gate_key)
+    if op == "release":
+        return _release(session, exercise, row, dossiers, actor)
     if op in ("approve", "unapprove") and gate.mode != "suggested":
         raise Refused("Only a *Suggested, then approved* gate has approvals.", "no_approvals")
     entered = {d.key: d for d in _entered(session, exercise, row.id)}
@@ -592,18 +612,28 @@ def edit(
     }
     for d in targets:
         g = standing.get(d.id)
-        if g is None:
-            g = GateDossier(gate_id=row.id, dossier_id=d.id)
-            session.add(g)
-        g.flagged = ""
         if op in ("add", "remove"):
-            g.edited_at = now
-        elif op == "approve" and g.approved_at is None:
+            if g is None:
+                g = GateDossier(gate_id=row.id, dossier_id=d.id)
+                session.add(g)
+            g.edited_at, g.flagged = now, ""
+            if op == "add" and g.approved_at is not None:
+                # A pair added later waits for its own approval, which is
+                # the dossier's (ruling 34): its approval is taken back.
+                g.approved_at, g.approved_by_id = None, None
+                unapproved += 1
+        elif op == "approve" and (g is None or g.approved_at is None):
+            if g is None:
+                g = GateDossier(gate_id=row.id, dossier_id=d.id)
+                session.add(g)
             g.approved_at, g.approved_by_id = now, actor.id if actor else None
+            g.flagged = ""  # acted on: the operator has seen why
             approved += 1
-        elif op == "unapprove" and g.approved_at is not None:
-            g.approved_at, g.approved_by_id = None, None
+        elif op == "unapprove" and g is not None and g.approved_at is not None:
+            g.approved_at, g.approved_by_id, g.flagged = None, None, ""
             unapproved += 1
+    if not (added or removed or approved or unapproved):
+        return row.pairs_revision  # already as asked: nothing to record
     row.pairs_revision += 1
     session.flush()
     audit.write_event(
@@ -618,6 +648,89 @@ def edit(
         context={"op": op, "revision": row.pairs_revision},
     )
     return row.pairs_revision
+
+
+def _release(
+    session: Session,
+    exercise: Exercise,
+    row: Gate,
+    dossiers: tuple[str, ...],
+    actor: Person | None,
+) -> int:
+    """*Release*: a dossier no longer entered at the gate, by its Dossier
+    ID, gives up the pairs a hand decision kept, and its standing there."""
+    if len(dossiers) != 1:
+        raise Refused("Choose one dossier.", "one_dossier")
+    dossier_id = session.scalar(
+        select(Dossier.id).where(
+            Dossier.exercise_id == exercise.id, Dossier.public_id == dossiers[0]
+        )
+    )
+    if dossier_id is None or dossier_id in {d.id for d in _entered(session, exercise, row.id)}:
+        raise Refused("Not released: it is entered at this gate. Reload.", "entered")
+    gone = list(
+        session.scalars(select(Pair).where(Pair.gate_id == row.id, Pair.dossier_id == dossier_id))
+    )
+    standing = session.scalar(
+        select(GateDossier).where(
+            GateDossier.gate_id == row.id, GateDossier.dossier_id == dossier_id
+        )
+    )
+    if not gone and standing is None:
+        raise Refused("Not released: it holds nothing here. Reload.", "no_pair")
+    for p in gone:
+        session.delete(p)
+    if standing is not None:
+        session.delete(standing)
+    row.pairs_revision += 1
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="pair.edited",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(added=0, removed=len(gone), approved=0, unapproved=0),
+        refs={"gate_id": row.id, "dossier_id": dossier_id},
+        context={"op": "release", "revision": row.pairs_revision},
+    )
+    return row.pairs_revision
+
+
+def departed(public_id: str, gate_key: str) -> tuple[tuple[str, str, int], ...]:
+    """The dossiers a gate still holds pairs or a standing for though they
+    are no longer entered there (ruling 82: a hand decision keeps them,
+    flagged): each (Dossier ID, its flag, its pairs), for the gate page,
+    read in a session of its own."""
+    from applydesk import db  # a reader's own session
+
+    session = db.new_session()
+    try:
+        exercise = session.scalar(select(Exercise).where(Exercise.public_id == public_id))
+        gate = (
+            session.scalar(
+                select(Gate).where(Gate.exercise_id == exercise.id, Gate.key == gate_key)
+            )
+            if exercise is not None
+            else None
+        )
+        if exercise is None or gate is None or gate.pairs_revision == 0:
+            return ()
+        still = {d.id for d in _entered(session, exercise, gate.id)}
+        held = Counter(session.scalars(select(Pair.dossier_id).where(Pair.gate_id == gate.id)))
+        flags = {
+            g.dossier_id: g.flagged
+            for g in session.scalars(select(GateDossier).where(GateDossier.gate_id == gate.id))
+        }
+        ids = sorted((set(held) | {d for d, f in flags.items() if f}) - still)
+        names = {
+            dossier_id: public_id
+            for dossier_id, public_id in session.execute(
+                select(Dossier.id, Dossier.public_id).where(Dossier.id.in_(ids))
+            )
+        }
+        return tuple((names[d], flags.get(d, ""), held.get(d, 0)) for d in ids if d in names)
+    finally:
+        session.close()
 
 
 def _add(

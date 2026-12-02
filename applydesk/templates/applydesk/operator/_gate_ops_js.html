@@ -5,7 +5,9 @@
    is never re-made, only edited by hand, ruling 48). Each posts with the
    gate's pairs revision (#ev-data), so a page another change has
    overtaken is told to reload, and the page reloads on success, its
-   states, counts and load line the server's. Ticked rows narrow Approve
+   states, counts and load line the server's. What was done rides the
+   reload in the URL's hash, a fixed word and a dossier key, and is said
+   again in the status line, focus back on that dossier. Ticked rows narrow Approve
    to themselves, its label saying so (author, 2026-11-19); ticks are the
    page's own, gone on a reload. #}
 <script>
@@ -45,18 +47,47 @@
     if (busy) return;
     busy = true;
     body.revision = DATA.revision;
-    where.textContent = "Saving…";
+    said.textContent = "Saving…";
+    where.textContent = "";
     fetch(SAVE, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(body) })
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (got) { return { ok: r.ok, got: got }; });
       })
       .then(function (res) {
-        if (res.ok) { window.location.reload(); return; }
+        if (res.ok) {
+          var d = (body.dossiers && body.dossiers.length === 1) ? body.dossiers[0] : "";
+          history.replaceState(null, "", "#ev-done=" + encodeURIComponent(body.op + (body.op === "approve" && !d ? "-all" : "") + ":" + d));
+          window.location.reload();
+          return;
+        }
         busy = false;
+        said.textContent = "";
         where.textContent = res.got.error || "Not saved. Reload and try again.";
       })
-      .catch(function () { busy = false; where.textContent = "Not saved: the server could not be reached. Try again."; });
+      .catch(function () { busy = false; said.textContent = ""; where.textContent = "Not saved: the server could not be reached. Try again."; });
   }
+  // What the last save did, said once after its reload: only these words,
+  // and a dossier by its key, so a link cannot make the page say anything.
+  var DONE = {
+    add: "Evaluator added to ", remove: "Evaluator removed from ", approve: "Evaluators approved for ",
+    unapprove: "Evaluators no longer approved for ", "approve-all": "Evaluators approved.", release: "Pairs released for "
+  };
+  (function () {
+    var m = /^#ev-done=(.*)$/.exec(window.location.hash);
+    if (!m) return;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    var parts = decodeURIComponent(m[1]).split(":"), op = parts[0], d = parts.slice(1).join(":");
+    if (!Object.prototype.hasOwnProperty.call(DONE, op)) return;
+    var who = op === "release" ? d : names[d];
+    if (op !== "approve-all" && !who) return;
+    // After the script has turned the page's operations on.
+    window.setTimeout(function () {
+      said.textContent = DONE[op] + (op === "approve-all" ? "" : who + ".");
+      var row = d && Array.prototype.find.call(card.querySelectorAll("tr[data-ev-row]"), function (r) { return r.dataset.evRow === d; });
+      var go = row && row.querySelector("[data-ev-act]") || card.querySelector('[data-ev-act="add"]');
+      if (go) go.focus({ preventScroll: true });
+    }, 50);
+  })();
 
   // The ticked pairs on this page, by key.
   var ticked = {};
@@ -136,7 +167,9 @@
     if (!b || b.disabled) return;
     var act = b.dataset.evAct, tr = b.closest("tr");
     said.textContent = "";
-    if (act === "remove") {
+    if (act === "release") {
+      save({ op: "release", dossiers: [b.closest("[data-ev-gone]").dataset.evGone] }, said);
+    } else if (act === "remove") {
       save({ op: "remove", dossiers: [tr.dataset.evRow], evaluator: tr.dataset.evPair }, said);
     } else if (act === "approve") {
       // Per dossier (ruling 34): its evaluators approved together; a

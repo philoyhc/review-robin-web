@@ -33,7 +33,7 @@ def _said(page: Page) -> str:
 def _approve_all(page: Page) -> Locator:
     """Saved (segment AD2P rung 5): the page reloads, and its card is
     opened again."""
-    with page.expect_navigation():
+    with page.expect_event("load"):
         page.locator('[data-ev-act="approve-all"]').click()
     return _card(page)
 
@@ -216,7 +216,7 @@ def test_a_pair_saved_since_sent_marks_it_changed(page: Page) -> None:
     card = _card(page)
     card.locator('[data-rr-act="send"]').click()
     assert card.locator("[data-rr-changed]").is_hidden()
-    with page.expect_navigation():
+    with page.expect_event("load"):
         page.locator("#ev-table-card tbody tr").first.get_by_role("button", name="Remove").click()
     card = _card(page)
     assert card.locator("[data-rr-changed]").is_visible()
