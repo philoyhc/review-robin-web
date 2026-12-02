@@ -145,10 +145,12 @@ def _why_wrong(
     offers: tuple[tuple[str, ...], ...],
     candidate: str,
     held: list[tuple[str, str, str]],
+    load: dict[str, int] | None = None,
 ) -> str:
     """Why a dossier's pairs no longer stand, "" while they do: an
     evaluator its source no longer offers, its own candidate, or a short
-    source or Total, as `fill` counts them."""
+    source or Total, as `fill` counts them. ``load`` is every other kept
+    pair's, which a refill of this dossier would see."""
     own = candidate.casefold()
     by_source = {
         (s.kind, s.ref): {e.casefold() for e in offer} for s, offer in zip(sources, offers)
@@ -159,10 +161,12 @@ def _why_wrong(
         if (kind, ref) not in by_source or email.casefold() not in by_source[(kind, ref)]:
             return f"{email} is no longer offered by its source"
     # Short counts only where a refill could do better (Codex on #4354): a
-    # fresh fill of the same offers gives more evaluators, or leaves fewer
-    # sources short. Asked of `fill` itself, whose room-keeping for lower
-    # sources' mins decides it; ``load`` only orders a panel, never counts.
-    trial = stages.fill(sources, total, offers, candidate=candidate)
+    # fresh fill of the same offers, under the load a refill would see,
+    # gives more evaluators or leaves fewer sources short. Asked of `fill`
+    # itself, whose room-keeping and load-ordering decide it.
+    trial = stages.fill(
+        sources, total, offers, candidate=candidate, load=dict(load) if load else None
+    )
     # The sources short now, counted as `fill` counts them: a source's
     # floor from whom it can still give, those a higher source took left
     # out (Codex on #4354: two *All* panels sharing a member).
@@ -221,6 +225,15 @@ def _pools(session: Session, exercise: Exercise) -> dict[str, sample_data.Pool]:
     }
 
 
+def _kept_load(stored: dict[int, list[str]], still: set[int], fixed: set[int]) -> Counter[str]:
+    """Each evaluator's count of the pairs that may stay: an entered
+    dossier's, and a departed one a hand decided, which keeps its pairs
+    (Codex on #4354); a departed one no hand decided lets them go."""
+    return Counter(
+        e.casefold() for d, emails in stored.items() if d in still or d in fixed for e in emails
+    )
+
+
 def _gate(
     session: Session,
     exercise: Exercise,
@@ -267,28 +280,40 @@ def _gate(
 
     added = removed = flagged = cleared = 0
     filling = gate.mode != "assigned" and bool(sources)
+    still = {d.id for d in entered}
+
+    def mine(dossier_id: int) -> Counter[str]:
+        return Counter(
+            (emails.get(p.person_id) or "").casefold() for p in stored.get(dossier_id, [])
+        )
+
+    # The load: every pair that may stay, less each refilled one below.
+    load = _kept_load(
+        {d: [(emails.get(p.person_id) or "") for p in ps] for d, ps in stored.items()},
+        still,
+        {d for d in stored if fixed(d)},
+    )
     plan: list[tuple[_Entered, tuple[tuple[str, ...], ...]]] = []
-    load: Counter[str] = Counter()
     for d in entered:
         offers = _offers(exercise.public_id, sources, panels, d)
         pairs = stored.get(d.id, [])
+        own = mine(d.id)
+        others = dict(load - own)  # the load a refill of this dossier sees
+        why = _why_wrong(sources, total, offers, d.email, held(pairs), others)
         if fixed(d.id):
-            raised, gone = flag(d.id, _why_wrong(sources, total, offers, d.email, held(pairs)))
+            raised, gone = flag(d.id, why)
             flagged, cleared = flagged + raised, cleared + gone
-        elif filling and pairs and not _why_wrong(sources, total, offers, d.email, held(pairs)):
+        elif filling and pairs and not why:
             pass  # untouched: it keeps its pairs
         else:
             for p in pairs:
                 session.delete(p)
                 removed += 1
             stored[d.id] = []
+            load -= own
             if filling:
                 plan.append((d, offers))
-            continue
-        for p in stored.get(d.id, []):
-            load[(emails.get(p.person_id) or "").casefold()] += 1
     # Those no longer entered: let go, or flagged when a hand decided them.
-    still = {d.id for d in entered}
     # A hand decision with no pairs left counts too (Codex on #4354): every
     # dossier the gate holds a standing for, as well as every one with pairs.
     for dossier_id in sorted((set(stored) | set(standing)) - still):
