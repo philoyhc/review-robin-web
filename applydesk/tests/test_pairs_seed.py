@@ -293,3 +293,17 @@ def test_a_departed_hand_decision_still_counts_toward_the_load() -> None:
     stored = {1: ["a@x.co"], 2: ["b@x.co"], 3: ["c@x.co"]}  # 1 entered, 2 and 3 departed
     got = pairs._kept_load(stored, still={1}, fixed={2})  # pyright: ignore[reportPrivateUsage]  -- the rule itself
     assert got == {"a@x.co": 1, "b@x.co": 1}
+
+
+def test_pairs_over_a_lowered_maximum_are_refilled() -> None:
+    """Codex on #4354: a source's or the Total's max lowered under what a
+    dossier holds makes its pairs wrong, refilled or flagged."""
+    a = stages.Source("panel", "a", 1, 1)
+    offers = (("y@x.co", "x@x.co"),)
+    held = [("y@x.co", "panel", "a"), ("x@x.co", "panel", "a")]
+    assert pairs._why_wrong((a,), stages.Total(1, 1), offers, "", held) == "Over a source's maximum"  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    wide = stages.Source("panel", "a", 0, 2)
+    assert (
+        pairs._why_wrong((wide,), stages.Total(1, 1), offers, "", held)
+        == "Over the Total's maximum"
+    )  # pyright: ignore[reportPrivateUsage]  -- the rule itself
