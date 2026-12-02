@@ -104,6 +104,9 @@ CONTROL_SELECTORS = {
         "body.ui-v2 a.pill.pill-role-reviewee, "
         "body.ui-v2 a.pill.pill-role-observer"
     ),
+    # Segment 20R: the Invitations table's Progress pill, an anchor to
+    # the reviewer's surface.
+    "body.ui-v2 a.pill.pill-link",
 }
 
 
