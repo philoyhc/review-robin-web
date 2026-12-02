@@ -587,8 +587,8 @@ is a **308 permanent redirect** to `/operator/sessions/{id}/invitations`,
 and `POST /previews/random` does not exist — a POST is not a bookmark.
 There is no `session_previews.html` or `_preview_picker.html`.
 
-The affordances a reader may be looking for here are on the drill-in:
-**Open reviewer surface** (§13 row 87b) and the email preview tab
+The affordances a reader may be looking for here are on the table and the drill-in:
+the Progress pill (§13 row 87c), **Open reviewer surface** (§13 row 87b) and the email preview tab
 strip (§12b). There is no previewing-as picker: no `Apply`,
 `← Previous`, `Next →` or `Random`.
 
@@ -617,6 +617,7 @@ Source: `app/web/templates/operator/session_invitations.html`.
 | 87 | Invitations table (per row) | Send reminder | `<button type="submit">` | `btn secondary` | Secondary (Disabled when row is complete or session not ready) | One per row; visible once the invitation is past `pending` |
 | 87a | Invitations table (per row) | Regenerate | `<button type="submit">` | `btn secondary` | Secondary (Disabled when session not ready) | One per row, whenever an `Invitation` row exists |
 | 87b | **Per-reviewer drill-in** → Review Progress card | Open reviewer surface | `<a>` | `btn secondary` | Secondary | Source is `session_invitations_reviewer_detail.html`, not this section's page — the drill-in is filed here because it belongs to the Invitations tab and has no section of its own. In a `.card-action-row` at the card's foot; `target="_blank"` + `rel="noopener"`. Renders only when the reviewer has a table row with at least one assignment |
+| 87c | Invitations table (per row) → Progress cell | `<state> (D/T) ↗` | `<a>` | `pill pill-link <state class>` | — (a linked pill, not a `.btn`) | The same address as 87b, in a new tab (`target="_blank"` + `rel="noopener"`); wears the chip edge (`spec/ui_elements.md` §9). Renders only at a non-zero total; a zero total is the plain `—` pill |
 
 **The page body carries no bulk-action bar.** Send invites and Send
 reminders belong to the Workflow card's stepper (§5a), and the outbox

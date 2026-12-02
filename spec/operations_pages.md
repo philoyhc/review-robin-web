@@ -44,9 +44,9 @@ sits **outside the chrome** under the Sys Admin doorway at
 `/operator/sys-admin/sessions/{id}/outbox`. Day-to-day operator work
 shouldn't need it; pilot debugging and send-troubleshooting do.
 
-**There is no Previews tab.** The reviewer-surface preview and the
-email previews are reached from the Invitations per-reviewer drill-in
-("Review Progress card" and "Email previews" below), so the Invitations
+**There is no Previews tab.** The reviewer-surface preview is reached from the
+Progress pill and the Invitations per-reviewer drill-in, and the email
+previews from the drill-in ("Review Progress card" and "Email previews" below), so the Invitations
 table is their only picker. Three legacy GETs answer a permanent
 **308**: `/operator/sessions/{id}/previews` and
 `/operator/sessions/{id}/monitoring` to
@@ -333,7 +333,7 @@ excluded nothing is worth saying.
 | 4 | Tag3 | ✓ | `tag_3` | `data-col-toggle="tag-3"` / `class="tag-col tag-col-3"` |
 | 5 | Email Status | — | `email_status` | Pill: the latest invitation outbox row's status, or the literal `not sent` when there is none or the invitation is back at `pending` (a regenerate rotated its token), the same gate as the Invitation card's delivery pill. **Rendered, not enumerated**, so the model's `EMAIL_OUTBOX_STATUSES` can widen without a template edit; `sent` takes `pill-count`, everything else `pill-empty` |
 | 6 | Sent | — | `email_sent_at` | Timestamp pill from `Invitation.sent_at`, or `—`; the *Invitations sent* counter counts these |
-| 7 | Progress | — | `review_progress` | Pill: `<state> (D/T)`, where state is the reviewer's `not started` / `in progress` / `submitted`, the rule the reviewer's own pills follow (`spec/reviewer-surface.md` "Reviewer-status pill vocabulary"), so a new or changed answer after Submit reads `in progress` here too; `—` (`pill-empty`) at a zero total |
+| 7 | Progress | — | `review_progress` | Pill: `<state> (D/T)`, where state is the reviewer's `not started` / `in progress` / `submitted`, the rule the reviewer's own pills follow (`spec/reviewer-surface.md` "Reviewer-status pill vocabulary"), so a new or changed answer after Submit reads `in progress` here too; `—` (`pill-empty`) at a zero total. **With a total, the pill is a link**: `<a class="pill pill-link …">` to the reviewer's operator preview surface, `/operator/sessions/{id}/preview-surface/1?reviewer_email=…`, in a new tab (`target="_blank" rel="noopener"`), the same address as the drill-in's **Open reviewer surface** (Review Progress card, below). It wears the chip edge (`spec/ui_elements.md` §9), keeps its state's fill, and ends `&nbsp;↗` so the arrow wraps with the count; its accessible name is the visible text then *: open {name}'s reviewer surface (new tab)*. The `—` stays a plain pill |
 | 8 | Required<br>Fields | — | `required_fields` | Pill: `(D/T)`, `pill-count` when complete and `pill-empty` otherwise; `—` (`pill-empty`) at a zero total |
 | 9 | Reminder | — | `last_reminder_at` | Timestamp pill, or `—`; a Regenerate clears it with the send, since a reminder on the old token reminded no one of the new one |
 | 10 | (actions) | — | — | Per-row buttons — see below |
@@ -535,6 +535,7 @@ assignment. Carries the row's progress fields, and a
 (Secondary role), which opens
 `/operator/sessions/{id}/preview-surface/1?reviewer_email=…` in a **new
 tab** — the reviewer's own surface, inert, with their saved responses.
+The table's Progress pill opens the same address (row 7 above).
 
 #### Email previews
 

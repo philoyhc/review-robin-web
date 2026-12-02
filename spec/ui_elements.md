@@ -775,7 +775,9 @@ Clear all (`.pill-tag-clear`, also on the Archived page) and AND/OR
 (`.tag-mode-chip`) chips, and a
 role pill when it is a link (`a.pill.pill-role-*`: the `/me`
 dashboard's role column and the role navigator's other-role links,
-whose `<span>` forms stay plain). The edge says link, so the anchor is
+whose `<span>` forms stay plain), and a status pill when it is a link
+(`a.pill.pill-link`: the Invitations table's Progress pill,
+whose fill stays the state's). The edge says link, so the anchor is
 not underlined until hovered, on the dashboard as in the navigator.
 Static pills carry no edge: the Visibility card's locked preview table (`spec/instruments.md` "Visibility
 card") is the static, no-click-handler pattern. A fixed switch carries

@@ -1380,9 +1380,9 @@ its cross-role union query (inline in
 ## Operator preview mode
 
 The operator-side preview lives at
-`/operator/sessions/{id}/preview-surface/{page_n}`. Its door is **Open
-reviewer surface** in the Review Progress card of the Invitations
-per-reviewer drill-in (`spec/operations_pages.md` § *Per-row drill-in*).
+`/operator/sessions/{id}/preview-surface/{page_n}`. Its doors are the Progress pill on the Invitations table and **Open
+reviewer surface** in the Review Progress card of the per-reviewer
+drill-in (`spec/operations_pages.md` § *Per-row drill-in*).
 It opens in a new tab and passes `?reviewer_email=`. The route
 renders this template through the same `_surface_context` plumbing the
 live reviewer route uses, with three `preview_mode=True` adjustments:

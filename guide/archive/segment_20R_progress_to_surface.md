@@ -41,6 +41,7 @@ It reads as a control by the rules that already exist for one:
 
 - **The arrow is ↗, part of the link's text** and not a CSS `::after`. It is copied with the label and survives a screencap, and the accessible name says *new tab* anyway.
 - **One modifier class** (`.pill-link`) wears the edge, rather than listing the three state classes beside the role selectors. A later linked pill reuses it.
+- **The arrow is held to the count by a no-break space** (2026-12-02, the author's browser check). A narrow Progress cell left the ↗ alone on a line; it now wraps with `(0/4)`.
 
 ## Blast radius (measured)
 
@@ -52,6 +53,31 @@ Taken 2026-12-02 at `54aabe06b`.
 | Live specs naming *Open reviewer surface* | 4 | `grep -rln "Open reviewer surface" spec docs \| grep -v archive` |
 | Guide mentions | 2 | `grep -n "Open reviewer surface" app/web/templates/guide.html` |
 | Tests on the Invitations pages | 4 files | `grep -rln "invitations/reviewers/" tests` |
+
+## Status
+
+Closed 2026-12-02. Plan #4349; build #4350 (rung 2, the only build rung); the author's layout fix #4351; close.
+
+- **As planned:**
+  - the Progress pill with a total links to the reviewer's preview surface in a new tab;
+  - `.pill-link` gives it the chip edge;
+  - a zero total stays the plain `—`;
+  - the drill-in's button is unchanged.
+- **Two corrections to the Decision, kept as written above:**
+  - *not started* is blue (`pill-info`), not amber; *in progress* is amber.
+  - The accessible name built is the visible text, then *: open {name}'s reviewer surface (new tab)*. It keeps the label in the name (WCAG 2.5.3), where the Decision's shorter form would drop it.
+- **Beyond the plan's tests:**
+  - `test_chip_edge.py` pins the `.pill-link` rule;
+  - `test_reserved_shade.py` allows it the reserved shade;
+  - `tools/theme_customizer.html` was regenerated.
+- **#4351** joined the ↗ to the count with `&nbsp;` after the author saw it wrap alone.
+- **Reads: one.** `diff-reviewer` read rung 2's cumulative diff (base `54aabe06b`). It found:
+  - one test gap, the edge rule untested, fixed in #4350;
+  - the two plan corrections above;
+  - the Guide's Invitations screencaps, which still show the plain pill (left to the author).
+
+  Codex: clean on all three PRs.
+- **`spec-writer` at the close** found four older lines naming the drill-in as the preview's only door, in `operations_pages.md`, `operator_button_audit.md`, `operator_ui_concept.md` and `reviewer-surface.md`. All are corrected; the last two are added to Doc impact.
 
 ## PR ladder
 
@@ -92,3 +118,5 @@ Taken 2026-12-02 at `54aabe06b`.
 - `spec/operator_button_audit.md` — a row beside 87b for the Progress pill's link, and its role (a linked pill, not a `.btn`).
 - `spec/ui_elements.md` — §9 "Label or control" lists `.pill-link` among the pills that wear the chip edge.
 - `app/web/templates/guide.html` — its two *Open reviewer surface* lines also name the Progress pill.
+- `spec/operator_ui_concept.md` — the preview-surface route is reached from the Progress pill as well as the drill-in (found at the close).
+- `spec/reviewer-surface.md` — the operator preview's doors are the Progress pill and the drill-in (found at the close).
