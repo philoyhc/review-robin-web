@@ -256,3 +256,15 @@ def test_a_hand_emptied_dossier_that_leaves_the_gate_is_flagged() -> None:
     finally:
         session.rollback()
         session.close()
+
+
+def test_two_all_panels_sharing_a_member_are_not_refilled_again() -> None:
+    """Codex on #4354: the member counts for the higher panel, as `fill`
+    counts them, so the lower one is not short by them."""
+    a = stages.Source("panel", "a", 1, 1, all_members=True)
+    b = stages.Source("panel", "b", 1, 1, all_members=True)
+    total = stages.Total(2, 2)
+    offers = (("x@example.com",), ("x@example.com",))
+    got = stages.fill((a, b), total, offers)
+    held = [(e, (a, b)[r].kind, (a, b)[r].ref) for e, r in got.evaluators]
+    assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself

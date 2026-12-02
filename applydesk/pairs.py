@@ -163,12 +163,18 @@ def _why_wrong(
     # sources short. Asked of `fill` itself, whose room-keeping for lower
     # sources' mins decides it; ``load`` only orders a panel, never counts.
     trial = stages.fill(sources, total, offers, candidate=candidate)
+    # The sources short now, counted as `fill` counts them: a source's
+    # floor from whom it can still give, those a higher source took left
+    # out (Codex on #4354: two *All* panels sharing a member).
     unmet = 0
+    seen = {own}
     for s, offer in zip(sources, offers):
-        available = {e.casefold() for e in offer} - {own}
+        mine = {e.casefold() for e, k, r in held if (k, r) == (s.kind, s.ref)}
+        available = {e.casefold() for e in offer} - seen
         floor = min(s.min, len(available)) if s.all_members else s.min
-        if sum(1 for _, k, r in held if (k, r) == (s.kind, s.ref)) < floor:
+        if len(mine) < floor:
             unmet += 1
+        seen |= mine
     if len(trial.evaluators) > len(held) or len(trial.unmet) < unmet:
         return "Short of a source's minimum" if unmet else "Short of the Total's minimum"
     return ""
