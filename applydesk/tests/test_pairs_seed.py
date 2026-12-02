@@ -136,3 +136,40 @@ def test_a_source_that_cannot_give_more_is_not_refilled_again() -> None:
     got = stages.fill((a, b), total, offers)
     held = [(e, (a, b)[r].kind, (a, b)[r].ref) for e, r in got.evaluators]
     assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+
+
+def test_a_cleared_flag_is_a_change() -> None:
+    """Codex on #4354: a flag that no longer holds is cleared, which moves
+    the gate's revision and is audited, as raising it was."""
+    from datetime import UTC, datetime
+
+    from applydesk.models import GateDossier
+
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == "wa9juxbc2t")).one()
+        gate = session.scalars(
+            select(Gate).where(Gate.exercise_id == ex.id, Gate.key == "g3")
+        ).one()
+        dossier_id = session.scalars(select(Pair.dossier_id).where(Pair.gate_id == gate.id)).first()
+        session.add(
+            GateDossier(
+                gate_id=gate.id,
+                dossier_id=dossier_id,
+                approved_at=datetime.now(UTC),
+                flagged="A stale reason",
+            )
+        )
+        session.flush()
+        before = gate.pairs_revision
+        got = pairs.reconcile(session, ex, None)
+        assert got.cleared == 1 and got.changed and gate.pairs_revision == before + 1
+        event = session.scalars(
+            select(AuditEvent)
+            .where(AuditEvent.event_type == "pair.reconciled")
+            .order_by(AuditEvent.id.desc())
+        ).first()
+        assert event is not None and event.detail["counts"]["cleared"] == 1
+    finally:
+        session.rollback()
+        session.close()
