@@ -91,3 +91,47 @@ def test_a_second_reconcile_changes_nothing() -> None:
         )
     finally:
         session.close()
+
+
+def test_a_panel_edit_is_reconciled_before_it_commits() -> None:
+    """Codex on #4354: the panels are read in the caller's session, so a
+    save that empties them reconciles its own, uncommitted, change."""
+    from applydesk import panels_store
+
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == "wa9juxbc2t")).one()
+        gate = session.scalars(
+            select(Gate).where(Gate.exercise_id == ex.id, Gate.key == "g3")
+        ).one()
+        held = session.scalar(select(func.count()).select_from(Pair).where(Pair.gate_id == gate.id))
+        assert held
+        panels = [{"key": p.key, "name": p.name} for p in sample_data.panels_of(ex.public_id)]
+        panels_store.save(
+            session,
+            ex.public_id,
+            {"panels": panels, "people": []},
+            ex.panels_revision,
+            None,
+            frozenset,
+        )
+        got = pairs.reconcile(session, ex, None)
+        assert got.removed == held and not got.added  # no one left to give
+        assert not session.scalar(
+            select(func.count()).select_from(Pair).where(Pair.gate_id == gate.id)
+        )
+    finally:
+        session.rollback()
+        session.close()
+
+
+def test_a_source_that_cannot_give_more_is_not_refilled_again() -> None:
+    """Codex on #4354: a source short of its min with no one more to give,
+    beside another with spare people, leaves the dossier as the fill did."""
+    a = stages.Source("panel", "a", 2, 2)
+    b = stages.Source("panel", "b", 0, 2)
+    total = stages.Total(2, 4)
+    offers = (("one@x.co",), ("two@x.co", "three@x.co"))
+    got = stages.fill((a, b), total, offers)
+    held = [(e, (a, b)[r].kind, (a, b)[r].ref) for e, r in got.evaluators]
+    assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself

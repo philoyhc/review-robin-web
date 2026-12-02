@@ -1518,12 +1518,18 @@ def weight_rows(plan: Plan, outcome: Outcome) -> tuple[tuple[str, int], ...]:
 # ── A gate's evaluators (ruling 27, segment AD1G) ─────────────────────────
 
 
-def sources_of(exercise_id: str, gate: Gate) -> tuple[tuple[Source, ...], Total]:
+def sources_of(
+    exercise_id: str, gate: Gate, pools: dict[str, sample_data.Pool] | None = None
+) -> tuple[tuple[Source, ...], Total]:
     """The gate's ranked sources and Total. A sample gate that names only a
     panel reads as that panel, min = max = its size, so nothing it shows
-    changes until edited (AD1G judgment call)."""
+    changes until edited (AD1G judgment call). ``pools`` are the exercise's
+    panels when a caller has read them in its own session (segment AD2P's
+    reconcile), else they are read here."""
+    if pools is None:
+        pools = sample_data.panel_pools(exercise_id)
     if gate.sources:
-        sources = tuple(_whole_panel(exercise_id, src) for src in gate.sources)
+        sources = tuple(_whole_panel(pools, src) for src in gate.sources)
         lo, hi = total_bounds(sources)
         # A source taking *All* gives the gate its whole panel, whatever
         # its size (ruling 62, amended 2026-11-20): the Total is then the
@@ -1536,18 +1542,18 @@ def sources_of(exercise_id: str, gate: Gate) -> tuple[tuple[Source, ...], Total]
         # A saved gate with no source yet keeps the Total it was given
         # (Codex on #4026); a sample one has none.
         return (), gate.total or Total(0, 0)
-    pool = sample_data.panel_pools(exercise_id).get(gate.panel)
+    pool = pools.get(gate.panel)
     size = len(pool["members"]) if pool else 0
     return (Source("panel", gate.panel, size, size, all_members=True),), Total(size, size)
 
 
-def _whole_panel(exercise_id: str, source: Source) -> Source:
+def _whole_panel(pools: dict[str, sample_data.Pool], source: Source) -> Source:
     """A source as it gives evaluators: one taking *All* of its panel
     (ruling 62) reads min = max = the panel's size now, so the bounds, the
     filling, the summaries and the handoff all follow the panel."""
     if not (source.all_members and source.kind == "panel"):
         return source
-    pool = sample_data.panel_pools(exercise_id).get(source.ref)
+    pool = pools.get(source.ref)
     size = len(pool["members"]) if pool else 0
     return replace(source, min=size, max=size)
 
