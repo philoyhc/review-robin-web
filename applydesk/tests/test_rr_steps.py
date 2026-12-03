@@ -1,0 +1,191 @@
+"""The Review Robin card's steps saved (segment AD2T rung 4): *Set up*,
+*Send rosters* and *Re-send* as server POSTs, each a transfer row keeping
+what it sent, guarded by the card's revision and refused as Review Robin
+would refuse them (`spec/handoffs.md` §5, §6a)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from applydesk import db, pairs, rr_store, workflow
+from applydesk.models import AuditEvent, Exercise, Gate, GateTransfer
+from applydesk.tests._host import host_with
+
+pytestmark = pytest.mark.usefixtures("applydesk_db")
+
+EX = "wa9juxbc2t"
+PAGE = f"/applydesk/operator/exercises/{EX}/evaluations"
+
+
+def _client() -> TestClient:
+    return TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+
+
+def _post(client: TestClient, step: str, name: str = "RA interviews", code: str = "", **more: Any):
+    sent = {
+        "step": step,
+        "revision": rr_store.card(EX, more.pop("key", "g3")).revision,
+        "name": name,
+        "code": code or f"{EX}-g3",
+    }
+    sent.update(more)
+    return client.post(f"{PAGE}/g3/rr", json=sent)
+
+
+def _approve_g3(client: TestClient) -> None:
+    got = client.post(
+        f"{PAGE}/g3/pairs", json={"op": "approve", "revision": pairs.revision(EX, "g3")}
+    )
+    assert got.status_code == 200
+
+
+def _transfers() -> list[GateTransfer]:
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == EX)).one()
+        gate = session.scalars(
+            select(Gate).where(Gate.exercise_id == ex.id, Gate.key == "g3")
+        ).one()
+        rows = list(
+            session.scalars(
+                select(GateTransfer)
+                .where(GateTransfer.gate_id == gate.id)
+                .order_by(GateTransfer.id)
+            )
+        )
+        session.expunge_all()
+        return rows
+    finally:
+        session.close()
+
+
+def test_set_up_then_send_then_re_send_are_kept() -> None:
+    client = _client()
+    got = _post(client, "set_up")
+    assert got.status_code == 200, got.json()
+    assert got.json()["said"].startswith("Set up (simulated)")
+    assert got.json()["setUp"]["code"] == f"{EX}-g3" and got.json()["sent"] is None
+    assert workflow.gate_sent(EX, "g3") == ("Not sent", "")  # set up only
+    again = _post(client, "set_up")
+    assert again.status_code == 409 and again.json()["key"] == "made"
+    # Its rosters wait for its approvals (rulings 34, 80).
+    owed = _post(client, "send")
+    assert owed.json() == {
+        "error": "Not sent (invalid_setup): 40 dossiers to approve.",
+        "key": "invalid_setup",
+    }
+    _approve_g3(client)
+    sent = _post(client, "send")
+    assert sent.status_code == 200, sent.json()
+    assert sent.json()["said"].startswith("Rosters sent (simulated)")
+    assert workflow.gate_sent(EX, "g3") == ("Sent", "")
+    assert not workflow.gate_opened(*workflow.gate_sent(EX, "g3"))
+    unchanged = _post(client, "resend")
+    assert unchanged.json()["key"] == "unchanged"
+    renamed = _post(client, "resend", name="RA interviews 2026")
+    assert renamed.status_code == 200 and renamed.json()["sent"]["name"] == "RA interviews 2026"
+    kinds = [(t.kind, t.status) for t in _transfers()]
+    assert kinds == [("set_up", "created"), ("send", "updated"), ("resend", "updated")]
+    first, send, resend = _transfers()
+    # A set-up sends no rosters; a send keeps every file it sent (Q2).
+    assert first.reviewers_csv == "" and first.settings_csv
+    assert send.reviewers_csv and send.reviewees_csv and send.relationships_csv
+    assert len({first.transfer_id, send.transfer_id, resend.transfer_id}) == 3
+    session = db.new_session()
+    try:
+        types = [
+            e.event_type
+            for e in session.scalars(
+                select(AuditEvent)
+                .where(AuditEvent.event_type.in_(("gate.set_up", "gate.sent")))
+                .order_by(AuditEvent.id)
+            )
+        ]
+        assert types == ["gate.set_up", "gate.sent", "gate.sent"]
+    finally:
+        session.close()
+
+
+def test_a_send_without_a_set_up_creates_its_session() -> None:
+    client = _client()
+    _approve_g3(client)
+    got = _post(client, "send")
+    assert got.status_code == 200 and got.json()["said"].startswith("Sent (simulated)")
+    assert [(t.kind, t.status) for t in _transfers()] == [("send", "created")]
+    assert _post(client, "send").json()["key"] == "sent"
+    assert _post(client, "set_up").json()["key"] == "made"
+
+
+def test_a_stale_card_and_a_bad_post_are_refused() -> None:
+    client = _client()
+    stale = _post(client, "set_up", revision=99)
+    assert stale.status_code == 409 and stale.json()["key"] == "stale"
+    assert client.post(f"{PAGE}/g3/rr", json={"step": "set_up"}).status_code == 400
+    assert _post(client, "pull").json()["key"] == "bad_step"
+    assert _post(client, "resend").json()["key"] == "not_sent"
+    assert _transfers() == []
+
+
+@pytest.mark.parametrize(
+    ("name", "code", "said"),
+    [
+        ("", "", "the session name must be 1 to 255 characters"),
+        ("x" * 256, "", "the session name must be 1 to 255 characters"),
+        ("RA", "c" * 65, "the session code must be 1 to 64 characters"),
+        ("RA", f"{EX.upper()}-G1", f"{EX.upper()}-G1 is Gate 1's session code"),
+    ],
+)
+def test_a_name_or_code_review_robin_would_refuse_is_refused(
+    name: str, code: str, said: str
+) -> None:
+    got = _post(_client(), "set_up", name=name, code=code or (" " if not name else ""))
+    assert got.status_code == 409 and said in got.json()["error"], got.json()
+    assert got.json()["error"].startswith("Not set up (")
+
+
+def test_a_code_another_gate_holds_is_refused() -> None:
+    """Ruling 56: a code another gate's session was sent with is taken,
+    whatever its case, not only the one it would be sent with."""
+    from datetime import UTC, datetime
+
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == EX)).one()
+        g1 = session.scalars(select(Gate).where(Gate.exercise_id == ex.id, Gate.key == "g1")).one()
+        session.add(
+            GateTransfer(
+                gate_id=g1.id,
+                transfer_id="00000000-0000-4000-8000-000000000001",
+                kind="send",
+                session_name="Peer review",
+                session_code="RA-PEER",
+                digest="d",
+                settings_csv="",
+                status="created",
+                made_at=datetime.now(UTC),
+            )
+        )
+        session.commit()
+    finally:
+        session.close()
+    got = _post(_client(), "set_up", code="ra-peer")
+    assert got.json() == {
+        "error": "Not set up (session_code_conflict): ra-peer is Gate 1's session code."
+        " Choose another.",
+        "key": "session_code_conflict",
+    }
+    # Its own default code is free once it holds another.
+    assert _post(_client(), "set_up", code=f"{EX}-g1").status_code == 200
+
+
+def test_an_opened_gate_is_review_robin_s() -> None:
+    client = _client()
+    got = client.post(
+        "/applydesk/operator/exercises/k7mfr3pq8z/evaluations/g1/rr",
+        json={"step": "resend", "revision": 0, "name": "x", "code": "y"},
+    )
+    assert got.status_code == 409 and got.json()["key"] == "opened"
