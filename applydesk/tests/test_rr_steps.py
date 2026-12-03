@@ -189,3 +189,31 @@ def test_an_opened_gate_is_review_robin_s() -> None:
         json={"step": "resend", "revision": 0, "name": "x", "code": "y"},
     )
     assert got.status_code == 409 and got.json()["key"] == "opened"
+
+
+def test_the_bundle_is_built_once_the_locks_are_held() -> None:
+    """Codex on #4362: the files are read after the step holds the
+    exercise's lock, which a pairs or Process save takes too, so a save
+    between the page and the send cannot leave the send holding stale
+    files. A step refused before then builds nothing."""
+    from applydesk import handoff, sample_data
+
+    sample = sample_data.exercise(EX)
+    assert sample is not None
+    built: list[str] = []
+
+    def make() -> handoff.Bundle:
+        built.append("now")
+        return handoff.Bundle("n", "c", {k: f"{k} as it now stands" for k in handoff.KINDS})
+
+    session = db.new_session()
+    try:
+        with pytest.raises(rr_store.Refused):
+            rr_store.step(session, sample, "g3", 99, "set_up", "RA", "RA-1", make, None)
+        assert built == []
+        session.rollback()
+        row = rr_store.step(session, sample, "g3", 0, "set_up", "RA", "RA-1", make, None)
+        assert built == ["now"] and row.settings_csv == "settings as it now stands"
+        session.rollback()
+    finally:
+        session.close()
