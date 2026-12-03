@@ -68,6 +68,7 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/dossiers/<dossier>` | A dossier as the operator sees it; 404 for no such dossier |
 | `…/<id>/evaluations` | Evaluations: each gate's state, progress and assignments |
 | `…/<id>/evaluations/<gate>/pairs` | Post (JSON): one of the gate page's operations, saved at once ("The Evaluations page") |
+| `…/<id>/evaluations/<gate>/rr` | Post (JSON): one step of the gate's Review Robin card, saved at once ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>` | A gate's pairs, a row each; 404 for a Draft exercise, no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
 | `…/<id>/extract` | Extract data: the download cards |
 | `…/<id>/extract/<file>` | One download (see Extract data, "The route") |
@@ -1400,20 +1401,22 @@ but the lobby's *Stage* column reads:
     kind) whose rosters are not sent asks first: the draft there is discarded once Process is saved, with any
     instrument built in Review Robin. Review Robin's discard
     (`spec/handoffs.md` §6b) refuses anything else, so a gate with rosters
-    sent or an opened session is never discarded. Simulated in the tab
-    until AD6 makes the call.
+    sent or an opened session is never discarded. Process warns, and
+    nothing is discarded until AD6 makes the call (segment AD2T).
   - **Create Review Robin session** (*Secondary*) sits in *Method*, outside
     the gate's lock, so a published stage's locked gate is the one to set up. It is off, its reason in its
     title, until the exercise is published, the gate is saved and no field
     is one Review Robin would refuse (`stages.field_problems`); it is also
     off while the page holds unsaved changes, as the gate is set up as
-    saved. A click sets the gate up as Evaluations' *Set up in Review Robin*
-    does, with the gate's derived name and code (ruling 56), and opens
-    `…/reviewrobin/operator/sessions/by-code/<code>` in a new tab; the
+    saved. A click posts *Set up* to the gate's `…/evaluations/<gate>/rr`
+    (the Review Robin card's route), with the gate's derived name and code
+    (ruling 56) and the revision the page loaded with, and opens
+    `…/reviewrobin/operator/sessions/by-code/<code>` in a new tab, closed
+    again if the set-up is refused (its reason shows beside the button); the
     button then gives way to *Open Review Robin session ↗*, as it does for
     a gate already set up or sent. A replicated stage's gates start off until
-    saved. Simulated in the tab, sharing the store the Review Robin card
-    reads (`applydesk-rr-setup:<exercise>`), until AD6 makes real calls.
+    saved. The set-up is the card's, saved on the server and simulated until
+    AD6 makes real calls.
 - **The outcome** is named by its stage; its one date is the stage row's *On*
   (a milestone, "Dates are typed"). Its sub-cards: *Values* (a row each,
   *+Value*, *Remove*; the list's order is the order of its values; rows, not
@@ -2121,9 +2124,50 @@ keeps all of them.
   *Send rosters* (*Primary*), *Re-send*,
   *Pull results*, *Invite evaluators* and *Remind those not done*, then
   a progress row per paired evaluator, in an *Evaluators* section shut
-  until opened (author, 2026-11-20): the actions stay in view, and a pull
-  opens it. All are simulated in the tab
-  (`_rr_js.html`). At a phone's width each pair of columns stacks.
+  until opened (author, 2026-11-20): the actions stay in view. At a
+  phone's width each pair of columns stacks.
+- **The steps are saved on the server** (`_rr_js.html`; `rr_store`,
+  `spec/architecture.md` "Review Robin"). *Set up*, *Send rosters*,
+  *Re-send*, *Pull results*, *Pull final results* and *Mark concluded* each
+  post `{step, revision, name, code}` (`step`: `set_up`, `send`, `resend`,
+  `pull`, `conclude`; the server chooses *Pull final results* from the
+  gate's state) to `POST …/evaluations/<gate>/rr`, answering the card's new
+  `revision`, its set-up and send, and what to say, or 409 with `error` and
+  `key`. The gate's Review Robin state, its transfers and its progress are
+  stored, so they survive a reload and read the same in another tab; the
+  head's chip, the link line, Evaluations' row and Process read the stored
+  state. Review Robin's own side is simulated by `applydesk/review_robin.py`
+  until AD6: every message the card shows for a saved step says
+  *(simulated)*. Each step runs under the exercise's lock and the gate's and
+  is guarded by `gate.rr_revision`, which the page sends back: a step posted
+  from a card that has changed since it loaded is refused `stale`, so two
+  tabs cannot both send. Each is audited (`gate.set_up`, `gate.sent`,
+  `gate.pulled`, `gate.concluded`). The page reloads after a pull or a
+  conclusion, since a pull can open the gate and so lock its pairs, and
+  says what was saved once it has. Only *Invite* and *Remind* remain in the
+  tab (below).
+- **Refusals** (`409`, `key`): `gone` (exercise or gate no longer on
+  record), `archived`, `stale`, `bad_step`; `opened` (the session has
+  opened: it is Review Robin's now); `made` (*Set up* on a gate already in
+  Review Robin); `sent` (*Send rosters* on a sent gate: its changes are
+  re-sent); `not_sent` (*Re-send* or a pull before it is sent); `unchanged`
+  (*Re-send* with the digest, name and code of the latest send); `detached`
+  and `results_in` (a pull); `not_detached` (*Mark concluded* on any other
+  state); and Review Robin's own codes where it would refuse
+  (`spec/handoffs.md`), checked before the adapter is called, so every
+  transfer it receives is one it would accept: `invalid_package`,
+  `session_code_conflict` and `invalid_setup`. A name is 1–255 characters,
+  a code 1–64.
+- **A gate's Review Robin state** is stored on the gate, one of *set up*,
+  *sent*, *opened*, *closed*, *detached* and *results in*, or none; each
+  step is stamped when it is first reached. *Not ready* and *Ready* are
+  Apply Desk's, derived on read, never stored. The moves are *Set up* then
+  *Send rosters* (a send may come first), and what a pull reports: *sent*
+  to *opened*, *opened* to *closed* or *detached*, and *opened* back to
+  *sent* when the session was reverted to draft (ruling 48); *closed* to
+  *results in* by *Pull final results*, *detached* to *results in* by
+  *Mark concluded* (ruling 58). A gate counts as opened (ruling 29) from
+  *opened* on.
 - **Set up in Review Robin** (`_rr_js.html`), a step before *Send rosters*
   (segment 23J), makes the gate's session as an empty linked draft carrying
   its settings and response fields, so a custom gate's instrument can be
@@ -2133,39 +2177,55 @@ keeps all of them.
   other gates' codes, set-up ones included) and any field Review Robin would
   refuse; the pairs and the gate's readiness wait for *Send rosters*. The
   gate is then *Set up*: a state between *Not set up* and *Sent*, read on the
-  link line, with the set-up kept under `applydesk-rr-setup:<exercise>`
-  beside its transfer; *Set up* is off from then on. *Open in Review Robin ↗*
+  link line, its transfer stored with the files it sent (the gate's
+  settings alone); *Set up* is off from then on. *Open in Review Robin ↗*
   (new tab) is live from set-up on, and goes to the session by its code
   (`/operator/sessions/by-code/<code>`, `spec/session_home.md`): the code it
   was sent or set up with, else the sample's. *Send rosters* after a
   set-up sends to the set-up's transfer, as a re-send. Review Robin's
-  step is a linked create without rosters (`spec/handoffs.md` §5). **Set-up
-  is simulated in the browser tab until AD6 makes the real calls.**
-- **Send rosters and Re-send** (`_rr_js.html`), simulated in the tab (ruling 55):
-  a send is kept in `sessionStorage` under `applydesk-rr:<exercise>`, by
-  gate, with its name, code, time, transfer ID and the bundle's digest.
-  The head's chip and Evaluations' row then read *Sent* (*Sent in this
-  tab*), and *Send rosters* is off. *Re-send* is on while the name, the code or
-  the files differ from what was sent, marked *Changed since sent*.
-  Refusals name Review Robin's code: `invalid_package` (a name of 1–255
-  characters, a code of 1–64), `session_code_conflict` (another of the
-  exercise's gates holds the code, any case), `invalid_setup` (the gate
-  not *Ready*; a re-send is refused the same). Review Robin's
-  `session_opened` is not drawn: an opened gate's buttons are off with
-  the reason instead; `session_has_responses` and `not_linked` cannot
-  arise in the sample. A gate the sample has sent whose session has not
-  opened reads as sent: *Re-send*, not *Send rosters*. A gate opened, closed or detached in Review Robin sends and
-  re-sends nothing, its name and code fixed, the reason in each title.
-- **Pull results** (ruling 57), on a gate whose session has opened, fills
-  *Done* per evaluator (`workflow.progress_of`: the sample keeps only the
-  gate's line, so each evaluator shows that share of their pairs). A
-  detached gate shows what Review Robin last reported. On a
-  gate *Closed* in Review Robin it reads **Pull final results**, which
-  marks the gate *Results in* (head chip, link line, Evaluations' row,
-  *Results pulled in this tab*); the results fill Dossiers with AD6. Off,
-  with the reason, before its session opens, once its results are in, or
-  detached.
-- **Invite evaluators** (a gate sent, in the tab or the sample, with
+  step is a linked create without rosters (`spec/handoffs.md` §5). Each
+  transfer carries its own `transfer_id`; a send after a set-up is that
+  draft's first update.
+- **Send rosters and Re-send** (`_rr_js.html`): a send is a stored transfer
+  (`gate_transfer`) holding its name, code, time, transfer ID, the bundle's
+  digest and the four files as sent. The latest send is the gate's frozen
+  copy. The head's chip and Evaluations' row then read *Sent*, and *Send
+  rosters* is off. *Re-send* is offered only once the gate is sent (after a
+  set-up, the draft's first update is *Send rosters*), and is on while the
+  name, the code or the files differ from the latest send's, compared by
+  digest on the server and marked *Changed since sent*; each re-send is a
+  new transfer and earlier ones stay. A code is refused as
+  `session_code_conflict` when any other gate's latest set-up or send holds
+  it, any case, else the code its gate would be sent with (ruling 56). A
+  *Re-send* is refused for the same field problems and *Ready* check as
+  a send. Review Robin's `session_opened` is not drawn: an opened gate's
+  buttons are off with the reason instead; `session_has_responses` and
+  `not_linked` cannot arise in the sample. A gate opened, closed or detached
+  in Review Robin sends and re-sends nothing, its name and code fixed, the
+  reason in each title.
+- **Pull results** (ruling 57) is offered from *sent* on, so a sent gate
+  can learn that its session has opened, and a reverted one that it has
+  reopened; before the session closes it reads state and progress only. A
+  pull records the state Review Robin reports and replaces the gate's
+  progress (`gate_progress`): each paired evaluator's pairs and how many are
+  done, shown as *Done* per evaluator (`workflow.progress_of`; none done for
+  an evaluator the pull did not report, and a dash until a pull has
+  stored any). **Progress is counted, never kept as text**: the gate's line
+  (*18 of 27 reviewed*) adds those rows, so it counts pairs, not dossiers,
+  and evaluators finish at their own rates. A detached gate shows what Review
+  Robin last reported (*… when unlinked*). A session the simulated Review
+  Robin does not know keeps the gate's state and the progress last pulled,
+  an evaluator never pulled reading none done. On a gate *Closed* in Review
+  Robin it reads **Pull final results**, which marks the gate *Results in*
+  (head chip, link line, Evaluations' row) while Review Robin still reports
+  the session closed; one reverted to draft is recorded as reported; a
+  pull stores progress only, and the results fill Dossiers with AD6. Off,
+  with the reason, before it is sent, once its results are in, or detached.
+- **Mark concluded** (ruling 58) appears on a *Detached* gate alone: a gate
+  unlinked in Review Robin never reaches *Results in* by a pull, so the
+  operator concludes it, its progress staying as last pulled. It is refused
+  `not_detached` on any other state.
+- **Invite evaluators** (a gate sent, with
   evaluators paired, its session neither closed nor detached, its results
   not in)
   and **Remind those not done** (an open session, someone not done) show
@@ -2173,8 +2233,9 @@ keeps all of them.
   body, fixed until AD7 puts these templates on Emails, linking Review
   Robin's `/me`, where an evaluator signs in. *Send (simulated)* records
   when and how many in the card's *Invited* or *Reminded* line; *Cancel*
-  or Escape closes it. Pulls, invitations and reminders are kept under
-  `applydesk-rr-log:<exercise>`.
+  or Escape closes it. Invitations and reminders alone stay in the tab
+  (`sessionStorage`, `applydesk-rr-log:<exercise>`) until AD7 sends them:
+  they send no email, so no record of one is stored.
 - **What is sent** (`applydesk/handoff.py`, built from the gate's stored pairs
   and its card): **reviewers**, each paired
   evaluator once by name and email, no tags; **reviewees**, each dossier
@@ -2271,7 +2332,8 @@ The model exercise, *Recruitment and Selection of Residential Assistants*
 the paged table is exercised there. The second exercise (`k7mfr3pq8z`)
 shows the gate states the model lacks: *Panel review* *Sent* and under
 way, *Second reading* *Closed* in Review Robin and not yet pulled, and
-*Moderation* *Detached* (`workflow._GATES`); the last two count as opened.
+*Moderation* *Detached*; the seed records each gate's state and progress
+once (`gate.seeded`), the last three counting as opened.
 
 ## Extract data
 
