@@ -3,10 +3,12 @@
    each posted with the card's revision; the server keeps the session's
    name and code (ruling 56), when it was sent and the bundle's digest,
    and answers what the card now shows, or why it refused, with the codes
-   Review Robin answers with (`spec/handoffs.md`). A pull, an invitation
-   and a reminder stay in the tab (ruling 55) under
-   ``applydesk-rr-log:<exercise>`` until rung 5 and AD7. Nothing reaches
-   Review Robin until AD6, and no email is sent until AD7. #}
+   Review Robin answers with (`spec/handoffs.md`). *Pull results*, *Pull
+   final results* and *Mark concluded* are saved too (rung 5), and the
+   page reloads after each, since a pull can open the gate and lock its
+   pairs. An invitation and a reminder stay in the tab (ruling 55) under
+   ``applydesk-rr-log:<exercise>`` until AD7, which sends them. Nothing
+   reaches Review Robin until AD6. #}
 <script>
 (function () {
   var DATA = JSON.parse(document.getElementById("rr-data").textContent);
@@ -26,7 +28,7 @@
   var sendBtn = card.querySelector('[data-rr-act="send"]'), resendBtn = card.querySelector('[data-rr-act="resend"]');
   var said = card.querySelector("[data-rr-said]");
   var LOG = "applydesk-rr-log:" + DATA.ex;
-  var pullBtn = card.querySelector('[data-rr-act="pull"]'), inviteBtn = card.querySelector('[data-rr-act="invite"]'), remindBtn = card.querySelector('[data-rr-act="remind"]');
+  var pullBtn = card.querySelector('[data-rr-act="pull"]'), concludeBtn = card.querySelector('[data-rr-act="conclude"]'), inviteBtn = card.querySelector('[data-rr-act="invite"]'), remindBtn = card.querySelector('[data-rr-act="remind"]');
   var mail = card.querySelector("[data-rr-mail]"), mailKind = "";
   var setupBtn = card.querySelector('[data-rr-act="setup"]'), openAt = card.querySelector("[data-rr-open]");
   var openOff = openAt.innerHTML;
@@ -48,7 +50,7 @@
     codeIn.value = setUp().code;
   }
 
-  // The gate's pulls, invitations and reminders in this tab.
+  // The gate's invitations and reminders in this tab.
   function logs() {
     var all;
     try { all = JSON.parse(sessionStorage.getItem(LOG) || "null"); } catch (e) { all = null; }
@@ -64,9 +66,6 @@
   var nameOf = {};
   card.querySelectorAll("tr[data-rr-person]").forEach(function (tr) { nameOf[tr.dataset.rrPerson] = tr.cells[0].textContent; });
   function notDone() { return DATA.progress.filter(function (p) { return p[2] < p[1]; }); }
-  // The gate's state with this tab's own steps on it: a send makes an
-  // unopened gate *Sent*; a final pull makes a closed one *Results in*.
-  function state() { return log().final && DATA.state === "Closed" ? "Results in" : DATA.state; }
   function off(btn, why) {
     btn.removeAttribute("data-rr-wait");
     btn.disabled = !!why;
@@ -134,14 +133,19 @@
     drawLater();
   }
 
-  // Rung 5: Pull results, Pull final results (ruling 57), Invite, Remind.
+  // Pull results, Pull final results (ruling 57), Mark concluded (ruling
+  // 58), Invite, Remind.
   function drawLater() {
-    var st = state(), l = log(), detached = "Detached: unlinked in Review Robin";
-    pullBtn.textContent = DATA.state === "Closed" ? "Pull final results" : "Pull results";
+    var st = DATA.state, l = log(), detached = "Detached: unlinked in Review Robin";
+    pullBtn.textContent = st === "Closed" ? "Pull final results" : "Pull results";
+    // A pull is offered from *Sent* on (segment AD2T): it is how a sent
+    // gate learns its session has opened.
     off(pullBtn,
       st === "Results in" ? "Its results are in"
-      : st === "Detached" ? detached
-      : DATA.opened ? "" : "Its session has not opened");
+      : st === "Detached" ? detached + "; mark it concluded"
+      : rec || DATA.opened || st === "Sent" ? "" : "Not sent yet");
+    concludeBtn.hidden = st !== "Detached";
+    off(concludeBtn, "");
     off(inviteBtn,
       st === "Results in" ? "Its results are in"
       : st === "Detached" ? detached
@@ -154,19 +158,14 @@
       : st === "Closed" ? "Its session has closed"
       : !DATA.opened ? "Its session has not opened"
       : notDone().length ? "" : "Everyone is done");
-    // A detached gate keeps what Review Robin last reported (its line).
-    var shown = l.pulled || st === "Results in" || st === "Detached";
+    // Each evaluator's progress as last pulled; a detached gate keeps
+    // what Review Robin last reported (ruling 58).
     DATA.progress.forEach(function (p) {
       var cell = card.querySelector('tr[data-rr-person="' + p[0] + '"] [data-rr-done]');
       if (!cell) return;
-      cell.textContent = shown ? (st === "Results in" ? p[1] : p[2]) + " of " + p[1] : "—";
-      cell.classList.toggle("muted", !shown);
+      cell.textContent = DATA.pulled ? p[2] + " of " + p[1] : "—";
+      cell.classList.toggle("muted", !DATA.pulled);
     });
-    if (st === "Results in" && DATA.state === "Closed") {
-      card.querySelector("[data-rr-link]").textContent = "Linked; its results are in";
-      var head = document.querySelector(".ev-head [data-gate-state]");
-      if (head) { head.textContent = "Results in"; head.className = "chip chip-ok"; }
-    }
     [["invited", "[data-rr-invited]"], ["reminded", "[data-rr-reminded]"]].forEach(function (f) {
       var v = l[f[0]];
       if (v && typeof v.at === "string") card.querySelector(f[1]).textContent = at(v.at) + " in this tab, " + v.n + (v.n === 1 ? " evaluator" : " evaluators");
@@ -214,13 +213,15 @@
     if (was && !was.disabled) was.focus();
   }
 
-  // A step posted (segment AD2T rung 4): the server saves it, or says
-  // why not, and the card draws what it now holds.
+  // A step posted (segment AD2T rungs 4 and 5): the server saves it, or
+  // says why not, and the card draws what it now holds, or the page
+  // reloads to draw it, saying what was saved once it has.
+  var SAID = "applydesk-rr-said:" + DATA.ex + ":" + DATA.key;
   var busy = false;
   function post(step) {
     if (busy) return;
     busy = true;
-    [setupBtn, sendBtn, resendBtn].forEach(function (b) { b.disabled = true; b.setAttribute("data-rr-wait", ""); });
+    [setupBtn, sendBtn, resendBtn, pullBtn, concludeBtn].forEach(function (b) { b.disabled = true; b.setAttribute("data-rr-wait", ""); });
     said.textContent = "Saving…";
     fetch(POST, {
       method: "POST",
@@ -234,6 +235,12 @@
       if (!r.ok) {
         said.textContent = r.got.error || "Not saved: reload and try again.";
         draw();
+        return;
+      }
+      if (r.got.reload) {
+        try { sessionStorage.setItem(SAID, JSON.stringify({ said: r.got.said, pulled: step === "pull" })); } catch (e) { /* said on the next page only if kept */ }
+        if (location.hash !== "#ev-rr") location.hash = "#ev-rr";
+        location.reload();
         return;
       }
       DATA.revision = r.got.revision;
@@ -252,20 +259,8 @@
   card.addEventListener("click", function (e) {
     var b = e.target.closest("[data-rr-act]");
     if (!b || b.disabled) return;
-    if (b.dataset.rrAct === "setup" || b.dataset.rrAct === "send" || b.dataset.rrAct === "resend") {
+    if (["setup", "send", "resend", "pull", "conclude"].indexOf(b.dataset.rrAct) >= 0) {
       post(b.dataset.rrAct === "setup" ? "set_up" : b.dataset.rrAct);
-    } else if (b.dataset.rrAct === "pull") {
-      if (DATA.state === "Closed") {
-        note("final", new Date().toISOString());
-        said.textContent = "Results in (simulated): the gate is done. Its results do not fill the gate's column on Dossiers yet.";
-      } else {
-        note("pulled", new Date().toISOString());
-        said.textContent = "Pulled (simulated): " + (DATA.line || "no progress yet") + "; its session is still open.";
-      }
-      draw();
-      // A pull opens the table it just filled (author, 2026-11-20).
-      var people = card.querySelector("[data-rr-people]");
-      if (people) people.open = true;
     } else if (b.dataset.rrAct === "invite" || b.dataset.rrAct === "remind") {
       openMail(b.dataset.rrAct);
     } else if (b.dataset.rrAct === "mail-send") {
@@ -281,5 +276,15 @@
   mail.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMail(); });
   [nameIn, codeIn].forEach(function (el) { el.addEventListener("input", draw); });
   draw();
+  // What a pull or a conclusion saved, said once the page has reloaded;
+  // a pull opens the table it just filled (author, 2026-11-20).
+  var was = null;
+  try { was = JSON.parse(sessionStorage.getItem(SAID) || "null"); sessionStorage.removeItem(SAID); } catch (e) { was = null; }
+  if (was && typeof was.said === "string") {
+    said.textContent = was.said;
+    if (fold) fold.open = true;
+    var people = card.querySelector("[data-rr-people]");
+    if (people && was.pulled) people.open = true;
+  }
 })();
 </script>

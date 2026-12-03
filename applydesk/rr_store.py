@@ -216,6 +216,39 @@ def _code_of(session: Session, gate: Gate) -> str:
     return row.session_code if row is not None else ""
 
 
+def _locked(
+    session: Session, sample: sample_data.Exercise, gate_key: str, revision: int, no: str
+) -> tuple[Exercise, Gate, stages.Gate]:
+    """The exercise's row and the gate's, locked in that order (as every
+    save on the exercise takes them), and the gate as planned; refused if
+    either is gone, the exercise archived, or the card's ``revision`` is
+    not the gate's."""
+    exercise = session.scalar(
+        select(Exercise)
+        .where(Exercise.public_id == sample.public_id, Exercise.deleted_at.is_(None))
+        .with_for_update()
+    )
+    if exercise is None:
+        raise Refused("That exercise is no longer on record.", "gone")
+    if exercise.archived_at is not None:
+        raise Refused("Archived: restore it to change it.", "archived")
+    gate = session.scalar(
+        select(Gate)
+        .where(Gate.exercise_id == exercise.id, Gate.key == gate_key, Gate.retired_at.is_(None))
+        .with_for_update()
+    )
+    planned = stages.gate_keyed(stages.plan_of(sample.public_id), gate_key)
+    if gate is None or planned is None:
+        raise Refused("That gate is no longer on record.", "gone")
+    if revision != gate.rr_revision:
+        raise Refused(
+            f"{no}: the gate's Review Robin card has changed since the page opened."
+            " Reload to see it.",
+            "stale",
+        )
+    return exercise, gate, planned
+
+
 def step(
     session: Session,
     sample: sample_data.Exercise,
@@ -240,29 +273,7 @@ def step(
     if kind not in TRANSFERS:
         raise Refused("That is not something the card does.", "bad_step")
     no = _NOT[kind]
-    exercise = session.scalar(
-        select(Exercise)
-        .where(Exercise.public_id == sample.public_id, Exercise.deleted_at.is_(None))
-        .with_for_update()
-    )
-    if exercise is None:
-        raise Refused("That exercise is no longer on record.", "gone")
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", "archived")
-    gate = session.scalar(
-        select(Gate)
-        .where(Gate.exercise_id == exercise.id, Gate.key == gate_key, Gate.retired_at.is_(None))
-        .with_for_update()
-    )
-    planned = stages.gate_keyed(stages.plan_of(sample.public_id), gate_key)
-    if gate is None or planned is None:
-        raise Refused("That gate is no longer on record.", "gone")
-    if revision != gate.rr_revision:
-        raise Refused(
-            f"{no}: the gate's Review Robin card has changed since the page opened."
-            " Reload to see it.",
-            "stale",
-        )
+    exercise, gate, planned = _locked(session, sample, gate_key, revision, no)
     if gate.rr_state not in ("", "set_up", "sent"):
         raise Refused(f"{no}: its session has opened; it is Review Robin's now.", "opened")
     if kind == "set_up" and gate.rr_state:
@@ -320,10 +331,19 @@ def step(
             code,
         ):
             raise Refused(f"{no}: nothing has changed since it was sent.", "unchanged")
-    creating = _latest(session, gate.id, ("set_up", "send"))
+    # The transfer that created the draft, which an update names (§6a):
+    # its first set-up or send, never a later update (the cumulative read).
+    creating = session.scalars(
+        select(GateTransfer)
+        .where(GateTransfer.gate_id == gate.id, GateTransfer.kind.in_(("set_up", "send")))
+        .order_by(GateTransfer.id)
+        .limit(1)
+    ).first()
     creator = creating.transfer_id if creating is not None and gate.rr_state else ""
     transfer_id = str(uuid.uuid4())
-    files = {} if kind == "set_up" else dict(bundle.files)
+    # A set-up sends the gate's settings alone, its rosters following
+    # (§4: a linked sender may omit them).
+    files = {"settings": bundle.files["settings"]} if kind == "set_up" else dict(bundle.files)
     receipt = review_robin.transfer(kind, transfer_id, creator, name, code, files)
     now = datetime.now(UTC)
     row = GateTransfer(
@@ -336,7 +356,7 @@ def step(
         reviewers_csv=files.get("reviewers", ""),
         reviewees_csv=files.get("reviewees", ""),
         relationships_csv=files.get("relationships", ""),
-        settings_csv=bundle.files["settings"],
+        settings_csv=files["settings"],
         status=receipt.status,
         session_home_url=receipt.session_home_url,
         made_by_id=actor.id if actor is not None else None,
@@ -349,7 +369,7 @@ def step(
         gate.rr_state, gate.sent_at = "sent", now
     gate.rr_revision += 1
     session.flush()
-    payload = audit.counts(files=len([f for f in files.values() if f]) or 1)
+    payload = audit.counts(files=len([f for f in files.values() if f]))
     refs = {"gate_id": gate.id, "transfer_id": row.id}
     context: dict[str, str | int | bool] = {"gate": gate_key, "kind": kind, "code": code}
     if kind == "set_up":
@@ -373,3 +393,98 @@ def step(
             context=context,
         )
     return row
+
+
+def pull(
+    session: Session,
+    sample: sample_data.Exercise,
+    gate_key: str,
+    revision: int,
+    actor: Person | None,
+) -> tuple[str, str]:
+    """*Pull results*, saved: what Review Robin reports of a sent gate's
+    session recorded (`record`), so the gate learns it has opened, closed
+    or been reverted to draft (ruling 48), and each evaluator's progress
+    is replaced by the report's. Once its session has closed, the pull is
+    *Pull final results* (ruling 57) and the gate's results are in. A
+    session Review Robin does not know keeps the gate's state, its
+    evaluators reported with none done. Refused for a gate never sent, a
+    detached one (concluded by hand, ruling 58) and one whose results are
+    in. Audited as ``gate.pulled``; the gate's state before and after.
+    Flushed, not committed."""
+    no = "Not pulled"
+    exercise, gate, _ = _locked(session, sample, gate_key, revision, no)
+    if gate.rr_state in ("", "set_up"):
+        raise Refused(f"{no}: it is not sent yet.", "not_sent")
+    if gate.rr_state == "detached":
+        raise Refused(
+            f"{no}: it was unlinked in Review Robin; mark it concluded instead.", "detached"
+        )
+    if gate.rr_state == "results_in":
+        raise Refused(f"{no}: its results are in.", "results_in")
+    was = gate.rr_state
+    report = review_robin.pull(sample.public_id, gate_key, held_pairs(session, gate.id))
+    if report is None:
+        # A session Review Robin does not know: the gate keeps its state
+        # and what was last pulled (the cumulative read), and an
+        # evaluator never pulled reads none done.
+        report = review_robin.Report(
+            state=was,
+            done={
+                r.person_id: r.done
+                for r in session.scalars(
+                    select(GateProgress).where(GateProgress.gate_id == gate.id)
+                )
+            },
+        )
+    now = datetime.now(UTC)
+    record(session, gate, report, now)
+    # Final only if Review Robin still reports it closed: a closed
+    # session reverted to draft (ruling 48) is recorded as reported
+    # (Codex on #4364).
+    if was == "closed" and report.state in ("closed", "results_in"):
+        gate.rr_state, gate.concluded_at = "results_in", now
+    gate.rr_revision += 1
+    session.flush()
+    rows = session.scalars(select(GateProgress).where(GateProgress.gate_id == gate.id)).all()
+    audit.write_event(
+        session,
+        event_type="gate.pulled",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(evaluators=len(rows), done=sum(r.done for r in rows)),
+        refs={"gate_id": gate.id},
+        context={"gate": gate_key, "from": was, "to": gate.rr_state},
+    )
+    return was, gate.rr_state
+
+
+def conclude(
+    session: Session,
+    sample: sample_data.Exercise,
+    gate_key: str,
+    revision: int,
+    actor: Person | None,
+) -> None:
+    """*Mark concluded*, saved (ruling 58): a gate unlinked in Review
+    Robin never reaches *Results in* by a pull, so the operator concludes
+    it here; its progress stays as last pulled. Refused for any other
+    state. Audited as ``gate.concluded``. Flushed, not committed."""
+    no = "Not concluded"
+    exercise, gate, _ = _locked(session, sample, gate_key, revision, no)
+    if gate.rr_state != "detached":
+        raise Refused(
+            f"{no}: only a gate unlinked in Review Robin is concluded by hand.", "not_detached"
+        )
+    gate.rr_state, gate.concluded_at = "results_in", datetime.now(UTC)
+    gate.rr_revision += 1
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="gate.concluded",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.changes({"rr_state": ["detached", "results_in"]}),
+        refs={"gate_id": gate.id},
+        context={"gate": gate_key},
+    )

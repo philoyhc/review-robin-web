@@ -125,7 +125,7 @@ def test_a_stale_card_and_a_bad_post_are_refused() -> None:
     stale = _post(client, "set_up", revision=99)
     assert stale.status_code == 409 and stale.json()["key"] == "stale"
     assert client.post(f"{PAGE}/g3/rr", json={"step": "set_up"}).status_code == 400
-    assert _post(client, "pull").json()["key"] == "bad_step"
+    assert _post(client, "invite").json()["key"] == "bad_step"
     assert _post(client, "resend").json()["key"] == "not_sent"
     assert _transfers() == []
 
@@ -217,3 +217,44 @@ def test_the_bundle_is_built_once_the_locks_are_held() -> None:
         session.rollback()
     finally:
         session.close()
+
+
+def test_each_update_names_the_transfer_that_created_the_draft(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """§6a: an update's path names the transfer that created the draft,
+    its set-up, never the send that last updated it (the cumulative read).
+    A set-up sends the gate's settings alone (§4)."""
+    from applydesk import review_robin
+
+    seen: list[tuple[str, str, tuple[str, ...]]] = []
+    real = review_robin.transfer
+
+    def spy(
+        kind: str, transfer_id: str, creating: str, name: str, code: str, files: dict[str, str]
+    ) -> review_robin.Receipt:
+        seen.append((kind, creating, tuple(sorted(files))))
+        return real(kind, transfer_id, creating, name, code, files)
+
+    monkeypatch.setattr(review_robin, "transfer", spy)
+    client = _client()
+    assert _post(client, "set_up").status_code == 200
+    _approve_g3(client)
+    assert _post(client, "send").status_code == 200
+    assert _post(client, "resend", name="RA interviews, renamed").status_code == 200
+    set_up = _transfers()[0]
+    assert seen == [
+        ("set_up", "", ("settings",)),
+        ("send", set_up.transfer_id, ("relationships", "reviewees", "reviewers", "settings")),
+        ("resend", set_up.transfer_id, ("relationships", "reviewees", "reviewers", "settings")),
+    ]
+
+
+def test_a_draft_exercise_s_gate_takes_no_step() -> None:
+    """A draft exercise has no gate pages, so its card's route is not
+    found (`_gate_or_404`): nothing is set up before it is published."""
+    got = _client().post(
+        "/applydesk/operator/exercises/c4xh2ndv6s/evaluations/g1/rr",
+        json={"step": "set_up", "revision": 0, "name": "A draft", "code": "SIS-g1"},
+    )
+    assert got.status_code == 404
