@@ -117,7 +117,7 @@ Closed 2026-12-03 (#4348 plan; #4354–#4357 build). The ladder held, except tha
 
 - `pair` and `gate_dossier` round-trip on SQLite and Postgres 16 (`ci-postgres.yml`).
 - Every sample gate's pairs read the same before and after rung 3 (a test).
-- No request path calls `fill()`: only `pairs.reconcile` does (a test over the module's callers).
+- No request path calls `fill()`: only `pairs.reconcile` does (a test over the module's callers). (Amended 2026-12-03: holds for every reconciled gate; a gate never reconciled still fills on read, as Status records.)
 - Each of ruling 82's touches recomputes only the touched dossier; an approved or hand-edited dossier is flagged, never changed; an opened gate is never reconciled (tests).
 - A gate page's edits survive a reload and another tab; a stale one is refused (tests, browser).
 - `grep -rn "sessionStorage" applydesk/templates/applydesk/operator/_gate_ops_js.html` finds nothing. (Amended 2026-12-02: `_evaluations.html`'s store is the Review Robin simulation's, which AD2T replaces.)

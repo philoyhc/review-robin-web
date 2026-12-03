@@ -67,6 +67,7 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/dossiers` | Dossiers: a row per dossier, the exercise's control surface |
 | `…/<id>/dossiers/<dossier>` | A dossier as the operator sees it; 404 for no such dossier |
 | `…/<id>/evaluations` | Evaluations: each gate's state, progress and assignments |
+| `…/<id>/evaluations/<gate>/pairs` | Post (JSON): one of the gate page's operations, saved at once ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>` | A gate's pairs, a row each; 404 for a Draft exercise, no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
 | `…/<id>/extract` | Extract data: the download cards |
 | `…/<id>/extract/<file>` | One download (see Extract data, "The route") |
@@ -354,8 +355,9 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   (`_empty.html`): a title, one line saying why and a link to the page that
   fixes it. A control over nothing is disabled with the reason in its title,
   and keeps its place, so the page does not reflow when data arrives.
-- **Locks.** One pattern on Details, Dossiers and the gate page: *Discard
-  changes*, then *Lock*, with one unsaved note. Where a whole page or card is locked the reason shows as a
+- **Locks.** One pattern on Details and Dossiers: *Discard
+  changes*, then *Lock*, with one unsaved note. The gate page has none:
+  each of its operations saves at once ("The Evaluations page"). Where a whole page or card is locked the reason shows as a
   line; one blocked control is disabled with the reason in its title.
 - **The unsaved marker** is one class, `.fb-unsaved` (amber, 13px, weight 600),
   on every page: its text is *Unsaved changes*, or Dossiers' change count, or
@@ -1278,7 +1280,8 @@ but the lobby's *Stage* column reads:
   evaluators are approved; else it is *Not ready*, with the first reason
   missing (`workflow.gate_readiness`, rulings 24, 27, 34), shown beside
   the chip on Home, Evaluations and the gate page. They read what is
-  saved: approvals made on the gate page stay the tab's until AD2.
+  saved, approvals included: a *Suggested* gate is *Ready* once every
+  dossier is approved.
   - **Its page** (rulings 61, 65): the gate's body opens, shut card or
     open, with a line saying its pairs, Review Robin session and progress
     are on its page under Evaluations, and *Open Gate n →*
@@ -2076,8 +2079,8 @@ state, progress, and a link to the gate's Review Robin card, *Review Robin card
 →*, ruling 64, flush right, ruling 65), then **Assignments**, one card with a row per gate:
 its mode, its counts (*42 dossiers · 40 filled · 2 short*, over every pair),
 its load line per panel source (*Ana 6 · Ben 5 …*) and a link, *Pairs (n)
-→*, to the gate's own page. A draft exercise shows neither. Nothing is
-saved until AD2; a reload restores the sample.
+→*, to the gate's own page. A draft exercise shows neither. Its counts and
+load lines read the gate's stored pairs.
 
 **The gate page**, `…/evaluations/<key>` (`routes_operator.gate_evaluations`),
 the gate's own key, 404 for a gate the exercise lacks (a removed gate's key
@@ -2092,8 +2095,11 @@ state chip, as Evaluations' Gates table, its mode and counts, and *Review
 Robin ↓* to the card below), the **Review Robin card**, its load lines and a table with **a row per pair**,
 *Applicant*, *Evaluator*, *Source*, *State*; a dossier with no evaluator yet
 is one row, *None yet*. A blind exercise, or a confidential gate (ruling 42),
-shows the dossier ID as the applicant, and is searched and sorted by it. The pairs are `stages.assignments`, drawn as the gate's mode and
-sources fill them. A gate can pair 30 evaluators with 100 dossiers, so the
+shows the dossier ID as the applicant, and is searched and sorted by it. The pairs are `stages.assignments`, which reads the gate's stored
+pairs (`pair`; `spec/architecture.md` "Pairs"), proposed once by the fill and
+kept; a roster or entry change recomputes only the dossiers it touches. A gate
+never reconciled (`gate.pairs_revision` 0) is still filled on read, and its
+first save stores that fill before making the change. A gate can pair 30 evaluators with 100 dossiers, so the
 table is paged and queried in the URL (`offset`, `q`, `sort`), and a link
 keeps all of them.
 
@@ -2144,14 +2150,11 @@ keeps all of them.
   Refusals name Review Robin's code: `invalid_package` (a name of 1–255
   characters, a code of 1–64), `session_code_conflict` (another of the
   exercise's gates holds the code, any case), `invalid_setup` (the gate
-  not *Ready*, or this tab having added or removed pairs, since the files
-  are the pairs as saved; a re-send is refused the same). Review Robin's
+  not *Ready*; a re-send is refused the same). Review Robin's
   `session_opened` is not drawn: an opened gate's buttons are off with
   the reason instead; `session_has_responses` and `not_linked` cannot
   arise in the sample. A gate the sample has sent whose session has not
-  opened reads as sent: *Re-send*, not *Send rosters*. A Suggested gate whose only lack is its
-  approvals is sent once this tab has approved every dossier, none
-  short. A gate opened, closed or detached in Review Robin sends and
+  opened reads as sent: *Re-send*, not *Send rosters*. A gate opened, closed or detached in Review Robin sends and
   re-sends nothing, its name and code fixed, the reason in each title.
 - **Pull results** (ruling 57), on a gate whose session has opened, fills
   *Done* per evaluator (`workflow.progress_of`: the sample keeps only the
@@ -2172,8 +2175,8 @@ keeps all of them.
   when and how many in the card's *Invited* or *Reminded* line; *Cancel*
   or Escape closes it. Pulls, invitations and reminders are kept under
   `applydesk-rr-log:<exercise>`.
-- **What is sent** (`applydesk/handoff.py`, built from the gate's pairs
-  and card as saved, not this tab's changes): **reviewers**, each paired
+- **What is sent** (`applydesk/handoff.py`, built from the gate's stored pairs
+  and its card): **reviewers**, each paired
   evaluator once by name and email, no tags; **reviewees**, each dossier
   entered, keyed by its application ID with its dossier page as an
   absolute `ProfileLink`, or on a blind exercise or confidential gate by
@@ -2211,52 +2214,57 @@ keeps all of them.
 - **States**, by mode (`stages.assignment_state`): *Short by n* when the
   Total's min is not met, *Short* when a source gives less than its own min,
   else *Filled* (Automatic), *Suggested* then *Approved* (Suggested), *Not
-  assigned* then *Assigned* (Assigned). A pair removed in the tab reads
-  *Removed*. The head's counts and the load lines follow **every** pair, not
+  assigned* then *Assigned* (Assigned). The head's counts and the load lines follow **every** pair, not
   the page's.
 
-**Operations**, by the gate's mode (`Assignment` on Process); they work in
-the browser (`_gate_ops_js.html`):
+**Operations**, by the gate's mode (`Assignment` on Process). Each is saved at
+once: the script (`_gate_ops_js.html`) posts `{op, revision, dossiers,
+evaluator}` to `…/evaluations/<key>/pairs` (`routes_operator.gate_pairs`,
+`pairs.edit`), the gate's `pairs_revision` riding along, and the page reloads
+on success, saying what was done in its status line. Nothing is kept in the
+tab, and there is no *Discard changes* or *Undo*.
 
 | Mode | Starts as | Operations |
 |---|---|---|
-| Automatic | every dossier filled as its sources give | *+Pair*, *Remove* (then *Undo*): never re-run, only edited by hand (ruling 48) |
-| Suggested, then approved | the fill, each pair *Suggested* | *Approve* on any of a dossier's pairs approves them all, as ruling 34 has it (*Approved*, clicked again, takes them back; a pair added later waits for its own), *Approve all* (asking first while a dossier is short), *Remove* (then *Undo*), *+Pair* |
+| Automatic | every dossier filled as its sources give | *+Pair*, *Remove*: never re-run, only edited by hand (ruling 48) |
+| Suggested, then approved | the fill, each pair *Suggested* | *Approve* on any of a dossier's pairs approves them all, as ruling 34 has it (*Approved*, clicked again, takes them back), *Approve all* (asking first while a dossier is short), *Remove*, *+Pair* |
 | Assigned by the operator | empty, every dossier *Not assigned* | *+Pair*, *Remove* |
 
+- **Refused.** A save whose revision is not the gate's, because another page
+  or a reconcile elsewhere moved it, is refused with *Reload to see them*.
+  So is one on a gate whose session has opened or an archived exercise, a
+  *+Pair* or *Remove* that breaks a limit ("+Pair"), and an approval under a
+  mode other than *Suggested, then approved*. Each is audited `pair.edited`
+  when it changes something; one that changes nothing moves no revision and
+  clears no flag.
+- **A hand change fixes its dossier.** *+Pair* and *Remove* mark the dossier
+  hand-edited, *Approve* approved; either way no recompute changes it, under
+  every mode and its fill pairs included, and its flag is cleared. *+Pair* takes the dossier's approval back; a pair added
+  later waits for its own approval.
+- **Flagged dossiers.** A change that makes a fixed dossier's pairs wrong
+  (its evaluator left the panel, is now its own candidate, or the limits
+  moved) leaves them as they are and shows its reason on the dossier's row,
+  until the operator acts on it.
+- **Dossiers no longer entered** that a hand kept are listed under the
+  pairs, with their reason and a *Release*, which lets their pairs and their
+  standing go.
 - **Ticks** (ruling 51). Each pair's row has a tick, in its first cell,
   and the header's ticks every pair on the page. With rows ticked,
   *Approve all* becomes *Approve ticked (n)*: each ticked row's dossier
-  approved whole (ruling 34), asking first if any is short. *Discard
-  changes* becomes *Discard ticked (n)*, off when they hold none, asking
-  first past three changed pairs: a ticked pair removed comes back where
-  its dossier has room, one added goes, and its dossier's approval is
-  taken back. A ticked row removed approves nothing. Ticks are the page's
-  own and clear once acted on. A row's own buttons sit at its end.
-- **Kept in the tab.** Changes live in `sessionStorage` under
-  `applydesk-ev:<exercise>:<gate>:<mode>`, so paging, sorting and searching
-  keep them; *Changes in this tab, not saved* and *Discard
-  changes* show while any exist,
-  and Discard puts the sample back, asking first past three changes. Leaving the gate's pages with any asks
-  first, a reload included, since the browser cannot tell a reload from
-  closing the tab, which loses them; its own pager, sort and filter do
-  not. On load they are reconciled against the
-  sample, the mode and the limits: a stale pair, an approval the mode lacks or
-  an addition past a limit is dropped.
+  approved whole (ruling 34), asking first if any is short. Ticks are the
+  page's own and clear on the reload. A row's own buttons sit at its end.
 - **+Pair** opens a panel to choose a dossier and an evaluator. The
   evaluators offered are the gate's panel members less the applicant and
   those already on the dossier; it refuses a pair that would pass the
-  Total's max or the source's max, saying why. **Undo is held to the same
-  limits** and says why it did not undo. An added pair shows on the first page
-  only, and under a filter only if it matches; removing it takes its approval
-  with it, while Undo keeps an approval.
+  Total's max or the source's max, saying why. The
+  server checks the same limits again and says why it refused.
 - **Off** once the gate's session has opened (`workflow.gate_opened`: its
   pairs are Review Robin's to change), with the reason in each button's title;
   and off until the page's script has run.
 - **A blind or confidential gate's +Pair** still never offers an applicant
   as their own evaluator: the page's data names no applicant, but gives each
   dossier the one panel member it may not take, its applicant when they sit
-  on the gate's panels (author, 2026-11-18). AD2's server checks it again.
+  on the gate's panels (author, 2026-11-18). `pairs.edit` checks it again.
 
 The model exercise, *Recruitment and Selection of Residential Assistants*
 (`wa9juxbc2t`), has gates that pair a panel of 30 with every applicant, so

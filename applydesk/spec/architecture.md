@@ -33,8 +33,9 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/ids.py` | Public IDs: generation and the shape check; `row_id` and `RowId` for a database row ID in a form or path |
 | `applydesk/web.py` | Templates, mount-aware URLs (`url()`, `is_here()`, `host_url()`), the page chrome and `MAX_BODY`, the largest post an operator page takes (256 KiB) |
 | `applydesk/applications.py` | An exercise's applications in the database: `of` (an exercise's, in the order they came in) and `with_ids` read them as `sample_data.Application`, built by `from_row`, in a session of their own; `day` words a stored time as the pages show it, in UTC; `record_samples` is the seed's (each application naming the form's current version), and `sample_day` turns a sample's day into noon UTC. `stored_answers` reads an application's saved answers by question key (None for one holding none: a sample's, derived by `sample_data.answers`), and `answered_form` the form its `form_version_id` names, as published (None for one naming none). Flushes, never commits |
-| `applydesk/sample_data.py` | The sample exercises, the samples' applications as written (`sample_applications`, which the seed records, each carrying its dossier ID, which `dossiers.record_samples` stores), form cards and panels (`Panel`: key, name, members; ruling 19). `applications_of`, `application` and `by_dossier` read the stored applications. The signed-in person's are `participant`'s, never `sample_data`'s. `setup_missing` is what a draft still lacks before publishing (its dates, a form with questions: no code or description; a blank code shows as the exercise's ID). `SAMPLE_IDS` and `is_sample` tell a sample from an ordinary exercise; `sample` reads one with no database read; `exercise` and `exercises()` return a sample, else an ordinary exercise's row (`exercises()`: ordinary ones newest first, then the samples) |
+| `applydesk/sample_data.py` | The sample exercises, the samples' applications as written (`sample_applications`, which the seed records, each carrying its dossier ID, which `dossiers.record_samples` stores), form cards and panels (`Panel`: key, name, members; ruling 19). It holds no assignment model: who evaluates which dossier is `pair`. `applications_of`, `application` and `by_dossier` read the stored applications. The signed-in person's are `participant`'s, never `sample_data`'s. `setup_missing` is what a draft still lacks before publishing (its dates, a form with questions: no code or description; a blank code shows as the exercise's ID). `SAMPLE_IDS` and `is_sample` tell a sample from an ordinary exercise; `sample` reads one with no database read; `exercise` and `exercises()` return a sample, else an ordinary exercise's row (`exercises()`: ordinary ones newest first, then the samples) |
 | `applydesk/stages.py` | Stages, gates, outcomes and their rules; each row's cells; evaluators, assignments and pairs. `plan_of` reads the stored timeline (`process_store.stored_stages`) once Process has saved the exercise, else the sample (a new exercise's one stage); `gate_keyed` and `gate_numbered` find a gate by its key or its old number; `form_window` is the form's open and close, the dates of the stage holding it; `problems` is the timeline's shape (a stage holds one item or gates running together; at most one Form and one Create dossiers stage, the latter first; the first stage holds no gate or outcome), and `opens_text` and `closes_text` word it (*Not set* when none), which Home's timeline, the `$closes` email field, the applicant's page and Admin's table read in place of any sample-only date; `rule_problems` is what a rule reads amiss |
+| `applydesk/pairs.py` | A gate's pairs, kept (segment AD2P; "Pairs"): `reconcile` (the proposer), `edit` (the gate page's saves, raising `Refused` with a `key`), `stored`, `revision` and `departed` (the readers) |
 | `applydesk/process_store.py` | An exercise's timeline in the database ("Process"): `load` and `stored_stages` build the dataclasses the pages read, `save` keeps a page's snapshot whole (the revision guard, keys, the references check, the audit), `move_form` is Home's *Open form* and *Close form*; a save leaving the Form's stage *Published* calls `form_store.freeze`. Flushes, never commits; refuses with `Refused` and its `key` |
 | `applydesk/cells.py` | The Dossiers grid's cells in the database ("Cells"): `store_sample_timeline` and `record_samples` are the seed's, `rows_of` the reader (`stages.plan_of` calls it), `save` the writer (a Lock's changed cells and releases, guarded by `revision`), `Change` and `Release` what a Lock sends, `Refused` what it cannot keep. Flushes, never commits |
 | `applydesk/rules.py` | The rule engine, the only rule evaluator: `propose` answers what each rule would change in a table of dossiers (Dossiers' *Apply rules…*), over `Dossier`, `Column` and `Cell` rows built by `columns_of` and `rows_of`. Pure: reads no database |
@@ -129,7 +130,9 @@ Apply Desk has its own database, `applydesk`, laid out as Utilities'.
   `application.revision`) and `ad2h1_cells.py` (revision `ad2h1cells` after
   `ad4g2formcardprefill`: `gate_entry`, `gate_result_value`,
   `outcome_decision`, `outcome_release.withdrawn_at` and
-  `exercise.dossiers_revision`; existing exercises hold no cells).
+  `exercise.dossiers_revision`; existing exercises hold no cells) and
+`ad2p1_pairs.py` (revision `ad2p1pairs` after `ad2h1cells`: `pair`,
+`gate_dossier` and `gate.pairs_revision`; existing gates hold no pairs).
 
 | Table (model) | Holds |
 |---|---|
@@ -141,10 +144,12 @@ Apply Desk has its own database, `applydesk`, laid out as Utilities'.
 | `exercise_operator` (`ExerciseOperator`) | A grant: (exercise, person) unique, `is_owner`, `added_by_id`, `added_at`, `removed_at` |
 | `audit_event` (`AuditEvent`) | `at`, `event_type`, `actor_id`, `exercise_id`, `detail` (JSON) |
 | `stage` (`Stage`) | One stage: `key` (`s<n>`), `position`, `name`, `starts_at` and `ends_at` (NULL when unset), `status` (`draft` or `published`), `shown`; `kind` (`form`, `candidates`, `outcome`, `gates`, or empty while the stage holds nothing), which the server derives from the items a save carries; on the stage holding the form, its state (`form_state`: `draft`, `open`, `closed`; NULL elsewhere) with `form_opened_at` and `form_closed_at`; `retired_at`. (exercise, `key`) unique. The form's window is the stage's own `starts_at` and `ends_at`; an outcome's stage is a milestone, its one date `ends_at` with `starts_at` NULL; Create dossiers' stage is undated and `shown` false. Migration `applydesk/alembic/versions/ad2z1_stage_kind.py`, revision `ad2z1stagekind` after `ad4c1answers`, which carries each one-kind stage's rows across and drops `holds_form`, `holds_candidates`, `form_opens_at` and `form_closes_at` |
-| `gate` (`Gate`) | One gate: its `stage_id`, `key` (`g<n>`), `position` in its stage, `label`, `via`, `description`, `confidential`, `mode`, `total_min` and `total_max`, `review_from` and `review_to` (used only in a stage of several gates, blank meaning the stage's), `shown` (its own *Shown to candidates*, default true; a stage of several gates is shown while one of its gates is, a lone gate takes its stage's), `rule` (JSON), `retired_at`. (exercise, `key`) unique. Its number is computed, for display only. `shown` is migration `applydesk/alembic/versions/ad2z2_gate_shown.py`, revision `ad2z2gateshown` after `ad2z1stagekind`, backfilled from each gate's stage |
+| `gate` (`Gate`) | One gate: its `stage_id`, `key` (`g<n>`), `position` in its stage, `label`, `via`, `description`, `confidential`, `mode`, `total_min` and `total_max`, `review_from` and `review_to` (used only in a stage of several gates, blank meaning the stage's), `shown` (its own *Shown to candidates*, default true; a stage of several gates is shown while one of its gates is, a lone gate takes its stage's), `rule` (JSON), `pairs_revision` (integer, 0 until the gate's pairs are first reconciled; moves with every change to them), `retired_at`. (exercise, `key`) unique. Its number is computed, for display only. `shown` is migration `applydesk/alembic/versions/ad2z2_gate_shown.py`, revision `ad2z2gateshown` after `ad2z1stagekind`, backfilled from each gate's stage |
 | `gate_field` (`GateField`) | A response field: `gate_id`, `key` (`f<n>`), `position`, `label`, `type`, `min`, `max`, `step`, `options`, `scale` (boolean: a Review Robin scale on an Integer or Decimal) and `scale_labels` (`start\|middle\|end`, "" for none), `required`, `help`, `retired_at`. (gate, `key`) unique |
 | `gate_result` (`GateResult`) | A result: `gate_id`, `key` (`r<n>`), `position` (1 is the headline), `name`, `field_id` (the `gate_field` it collates, nullable), `derive`, `value`, `at_least`, `ignore_zero`, `retired_at`. (gate, `key`) unique |
 | `gate_source` (`GateSource`) | An evaluator source: `gate_id`, `rank`, `kind`, `ref` (a panel key or a Form question key), `min`, `max`, `all_members` |
+| `pair` (`Pair`) | One evaluator on one dossier at one gate: `gate_id`, `dossier_id`, `person_id`, `source_kind` (`panel` or `nominated`), `source_ref` (the panel's or question's key), `source_rank` (the source row's place among the gate's sources, so a panel named on two rows is two sources), `position` among the dossier's evaluators, `made_by` (`fill` or `hand`; `models.PAIR_MADE_BY`) and `made_at`. (gate, dossier, person) unique (`uq_pair_triple`). The evaluator's person is the one their Panels roster row names, else the pending person their address keeps |
+| `gate_dossier` (`GateDossier`) | A dossier's standing at a gate, a row made when first needed: `gate_id`, `dossier_id`, `approved_at` and `approved_by_id` (ruling 34), `edited_at` (set by any hand change, a removal included, so a removed pair is never filled back) and `flagged` (the reason a recompute left the dossier alone, "" for none). (gate, dossier) unique (`uq_gate_dossier_pair`) |
 | `form_card` (`FormCard`) | One card of an exercise's form: `exercise_id`, `key` (`q<n>`, server-minted, never reused), `position`, `kind` (`field`, `section`, `pagebreak`), `type`, `label`, `help`, `min`, `max`, `step`, `options`, `exclusive`, `ratio_w`, `ratio_h`, `pool` (a panel key or `institution`), `required`, `shown`, `prefill` (a dossier field's key, `d<n>`, "" for none) and `prefill_mode` (`edit` or `show`, "" with no `prefill`), `retired_at`. (exercise, `key`) unique. `prefill` and `prefill_mode` are migration `applydesk/alembic/versions/ad4g2_form_card_prefill.py`, revision `ad4g2formcardprefill`, and travel with a card into `form_version.frozen`. The exercise's `form_title`, `form_description` and `form_revision` (0 until Form is first saved) sit on `exercise`; migration `applydesk/alembic/versions/ad2d1_form.py`, revision `ad2d1form` after `ad2e1panels` |
 | `panel` (`Panel`) | A panel: `exercise_id`, `key` (`panel-<n>`, server-minted, never reused), `name` and `name_key` (casefolded), `position`, `retired_at`. (exercise, `key`) unique; (exercise, `name_key`) unique among live panels (`uq_panel_live_name`) |
 | `roster_entry` (`RosterEntry`) | One person on an exercise's Panels table, on a panel or none: `exercise_id`, `person_id`, `name` (as typed; blank when it equals the address), `note` (one per person), `position`, `retired_at`. (exercise, person) unique, so removing and re-adding revives the row |
@@ -274,6 +279,56 @@ number or text and an outcome's value never share a column. Absence is the one
   a database race is reported the same way). A cell cleared deletes its row;
   a release off sets `withdrawn_at`, never deleting. Results are never written
   by it. Both audit events are registered in `audit.EVENT_SCHEMAS`.
+
+### Pairs
+
+`applydesk/pairs.py` keeps a gate's evaluator-dossier pairs in `pair` and each
+dossier's standing there in `gate_dossier` (rulings 27, 34, 82). The fill
+(`stages.fill`) proposes; nothing on a request path asks it again.
+
+- **`reconcile(session, exercise, actor, *, seeding, only)`** brings every live
+  gate of the stored timeline to what its inputs say, in the caller's session
+  (it reads what the caller has not yet committed), and flushes. Run twice it
+  changes nothing. For each dossier entered at a gate:
+  - an approved or hand-edited one is never changed; when a change makes its
+    pairs wrong (an evaluator its source no longer offers, its own candidate,
+    over a maximum, short of a minimum a refill could meet) `gate_dossier.flagged`
+    says why, and is cleared when they stand again;
+  - any other whose pairs still stand keeps them;
+  - one left short or invalid is refilled alone, its load counted from every
+    pair kept.
+
+  A dossier no longer entered loses its pairs unless approved or hand-edited,
+  when it is flagged and kept. An *Assigned by the operator* gate fills nothing.
+  A gate whose Review Robin session has opened is skipped, except by the
+  seed, which records a gate's pairs once. A withdrawn or drafted application
+  is no longer entered. `only` limits it to one gate.
+- **It runs in the writer's own transaction** from Dossiers' *Lock*
+  (`cells.save`, when a gate cell moved), Panels' save (`panels_store.save`),
+  Process's save (`process_store.save`), withdraw and *Return to draft*
+  (`submissions`), a retired dossier (`dossiers.retire_for`), submit, and the
+  seed (once per sample). Minting a dossier reconciles nothing: it has no
+  entry at a gate until a *Lock*.
+- **`gate.pairs_revision`** moves, in SQL, with every change a reconcile or an
+  edit makes; a reconcile that changes nothing leaves it. A reconcile is audited
+  `pair.reconciled` (`pair.seeded` by the seed), a counts envelope
+  (`added`, `removed`, `flagged`, `cleared`).
+- **`edit(session, exercise_id, gate_key, revision, op, actor, …)`** is the gate
+  page's save ("The Evaluations page"; `op`: `add`, `remove`, `approve`,
+  `unapprove`, `release`). Under the exercise's row lock it refuses, raising
+  `Refused` with a `key` (the route answers 409 with it): an archived or gone
+  exercise, a gate gone or opened, a stale `revision`, an approval where the gate
+  is not *Suggested, then approved*, and what its rules forbid (an evaluator no
+  source offers, the dossier's own candidate, one already on it, a max). A gate
+  at revision 0 is reconciled first, alone. It returns the new revision, audited
+  `pair.edited` (a counts envelope: `added`, `removed`, `approved`,
+  `unapproved`; `context.op`, `context.revision`).
+- **The readers**: `stored` (a gate's pairs by Dossier ID, the dossiers approved,
+  each flag, the revision; None at revision 0, which `stages.assignments` then
+  fills), `revision`, and `departed` (the dossiers no longer entered that still
+  hold pairs or a flag). Each reads in a session of its own.
+- **Nominated sources** read `sample_data.nominees` until nominations are
+  stored; the proposer does not care where its offers come from.
 
 ### Panels
 
