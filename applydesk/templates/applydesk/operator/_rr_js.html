@@ -1,13 +1,12 @@
-{# The Review Robin card (segment AD1M rungs 4 and 5), simulated in the
-   tab (ruling 55). A send is kept in sessionStorage under
-   ``applydesk-rr:<exercise>``, by gate, with the session's name and code
-   (ruling 56), when it was sent, its transfer ID and the bundle's digest;
-   a pull, an invitation and a reminder under ``applydesk-rr-log:<exercise>``;
-   a set-up (segment 23J, ruling 80) under ``applydesk-rr-setup:<exercise>``,
-   with its transfer ID and the session's Session Home.
-   Nothing reaches Review Robin until AD2 and AD6, and no email is sent
-   until AD7. Refusals carry the codes Review Robin answers with
-   (`spec/handoffs.md`). #}
+{# The Review Robin card (segment AD1M rungs 4 and 5). *Set up*, *Send
+   rosters* and *Re-send* are saved on the server (segment AD2T rung 4),
+   each posted with the card's revision; the server keeps the session's
+   name and code (ruling 56), when it was sent and the bundle's digest,
+   and answers what the card now shows, or why it refused, with the codes
+   Review Robin answers with (`spec/handoffs.md`). A pull, an invitation
+   and a reminder stay in the tab (ruling 55) under
+   ``applydesk-rr-log:<exercise>`` until rung 5 and AD7. Nothing reaches
+   Review Robin until AD6, and no email is sent until AD7. #}
 <script>
 (function () {
   var DATA = JSON.parse(document.getElementById("rr-data").textContent);
@@ -22,56 +21,29 @@
   function unfold() { if (fold && location.hash === "#ev-rr") fold.open = true; }
   window.addEventListener("hashchange", unfold);
   unfold();  // arriving from Evaluations' Review Robin card →
-  var STORE = "applydesk-rr:" + DATA.ex;
+  var POST = {{ url('/operator/exercises/' ~ exercise.public_id ~ '/evaluations/' ~ gate.key ~ '/rr') | tojson }};
   var nameIn = card.querySelector("[data-rr-name]"), codeIn = card.querySelector("[data-rr-code]");
   var sendBtn = card.querySelector('[data-rr-act="send"]'), resendBtn = card.querySelector('[data-rr-act="resend"]');
   var said = card.querySelector("[data-rr-said]");
   var LOG = "applydesk-rr-log:" + DATA.ex;
   var pullBtn = card.querySelector('[data-rr-act="pull"]'), inviteBtn = card.querySelector('[data-rr-act="invite"]'), remindBtn = card.querySelector('[data-rr-act="remind"]');
   var mail = card.querySelector("[data-rr-mail]"), mailKind = "";
-  var SETUP = "applydesk-rr-setup:" + DATA.ex;
   var setupBtn = card.querySelector('[data-rr-act="setup"]'), openAt = card.querySelector("[data-rr-open]");
   var openOff = openAt.innerHTML;
 
-  function load() {
-    var all;
-    try { all = JSON.parse(sessionStorage.getItem(STORE) || "null"); } catch (e) { all = null; }
-    return all && typeof all === "object" && !Array.isArray(all) ? all : {};
-  }
-  function save(all) {
-    try {
-      if (Object.keys(all).length) sessionStorage.setItem(STORE, JSON.stringify(all));
-      else sessionStorage.removeItem(STORE);
-    } catch (e) { /* storage off: the send lasts as long as the page */ }
-  }
-  // A kept send is used only if it is whole; anything else is dropped.
-  function record() {
-    var r = load()[DATA.key];
-    return r && typeof r.name === "string" && typeof r.code === "string" && typeof r.digest === "string" ? r : null;
-  }
-  // A set-up (segment 23J): the session made before its rosters, kept by
-  // gate with its transfer, which the roster send then re-sends to.
-  function setups() {
-    var all;
-    try { all = JSON.parse(sessionStorage.getItem(SETUP) || "null"); } catch (e) { all = null; }
-    return all && typeof all === "object" && !Array.isArray(all) ? all : {};
-  }
-  function setUp() {
-    var s = setups()[DATA.key];
-    return s && typeof s.at === "string" && typeof s.transfer === "string" && typeof s.url === "string" ? s : null;
-  }
-  var rec = record();
-  if (load()[DATA.key] && !rec) { var all0 = load(); delete all0[DATA.key]; save(all0); }
+  // The gate's latest send and set-up, as the server keeps them.
+  var rec = DATA.sent;
+  function setUp() { return DATA.setUp; }
   // A gate whose session has opened (or closed, or was detached) is
-  // Review Robin's: the tab neither sends nor re-sends it (ruling 29).
+  // Review Robin's: the card neither sends nor re-sends it (ruling 29).
   if (DATA.opened) rec = null;
   // A gate the sample has sent whose session has not opened (ruling 29)
   // is sent as it stands: re-sent, never sent again.
-  else if (!rec && DATA.state === "Sent") rec = { name: DATA.name, code: DATA.code, digest: DATA.digest, at: "", transfer: "" };
+  else if (!rec && DATA.state === "Sent") rec = { name: DATA.name, code: DATA.code, digest: DATA.digest, at: "" };
   if (rec) { nameIn.value = rec.name; codeIn.value = rec.code; }
   // A set-up keeps the name and code it was made with (Codex on #4228):
   // its rosters go to that session, so a reload must not revert them.
-  else if (setUp() && typeof setUp().name === "string" && typeof setUp().code === "string") {
+  else if (setUp()) {
     nameIn.value = setUp().name;
     codeIn.value = setUp().code;
   }
@@ -127,7 +99,7 @@
       resendBtn.disabled = !changed();
       if (resendBtn.disabled) resendBtn.title = "Nothing has changed since it was sent"; else resendBtn.removeAttribute("title");
       card.querySelector("[data-rr-link]").textContent = "Linked; sent, its session not yet open";
-      card.querySelector("[data-rr-last]").textContent = rec.at ? "Sent " + at(rec.at) + " in this tab" : "Sent (sample)";
+      card.querySelector("[data-rr-last]").textContent = rec.at ? "Sent " + at(rec.at) : "Sent (sample)";
       if (head) { head.textContent = "Sent"; head.className = "chip chip-info"; }
       if (why) why.hidden = true;
     } else {
@@ -137,7 +109,7 @@
       resendBtn.title = "Not sent yet";
       if (setUp()) {
         card.querySelector("[data-rr-link]").textContent = "Linked; set up, its rosters not yet sent";
-        card.querySelector("[data-rr-last]").textContent = "Set up " + at(setUp().at) + " in this tab";
+        card.querySelector("[data-rr-last]").textContent = "Set up " + at(setUp().at);
       }
     }
     // Set up once, before anything is sent (segment 23J); a sent gate's
@@ -242,76 +214,46 @@
     if (was && !was.disabled) was.focus();
   }
 
-  // The session's name and code as Review Robin would refuse them, or ""
-  // (`spec/handoffs.md` §5): a send's and a set-up's alike.
-  function named() {
-    var name = nameIn.value.trim(), code = codeIn.value.trim();
-    if (!name || name.length > 255) return "Not sent (invalid_package): the session name must be 1 to 255 characters.";
-    if (!code || code.length > 64) return "Not sent (invalid_package): the session code must be 1 to 64 characters.";
-    var kept = load(), made = setups();
-    var clash = DATA.others.filter(function (o) {
-      // A gate sent, or set up (segment 23J), in this tab holds its code.
-      var theirs = kept[o[0]] && typeof kept[o[0]].code === "string" ? kept[o[0]].code
-        : made[o[0]] && typeof made[o[0]].code === "string" ? made[o[0]].code : o[2];
-      return theirs.toLowerCase() === code.toLowerCase();
-    })[0];
-    if (clash) return "Not sent (session_code_conflict): " + code + " is " + clash[1] + "'s session code. Choose another.";
-    return "";
-  }
-  // Why this send would be refused, or "".
-  function refusal(first) {
-    var no = named();
-    if (no) return no;
-    if (DATA.fieldProblems.length) return "Not sent (invalid_setup): " + DATA.fieldProblems[0] + ".";
-    if (!first || DATA.state === "Ready") return "";
-    return "Not sent (invalid_setup): " + (DATA.why || "the gate is not ready") + ".";
-  }
-  function uuid() {
-    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
-      var r = Math.random() * 16 | 0;
-      return (c === "x" ? r : (r & 3 | 8)).toString(16);
+  // A step posted (segment AD2T rung 4): the server saves it, or says
+  // why not, and the card draws what it now holds.
+  var busy = false;
+  function post(step) {
+    if (busy) return;
+    busy = true;
+    [setupBtn, sendBtn, resendBtn].forEach(function (b) { b.disabled = true; b.setAttribute("data-rr-wait", ""); });
+    said.textContent = "Saving…";
+    fetch(POST, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ step: step, revision: DATA.revision, name: nameIn.value.trim(), code: codeIn.value.trim() })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (got) { return { ok: res.ok, got: got }; });
+    }).then(function (r) {
+      busy = false;
+      if (!r.ok) {
+        said.textContent = r.got.error || "Not saved: reload and try again.";
+        draw();
+        return;
+      }
+      DATA.revision = r.got.revision;
+      DATA.setUp = r.got.setUp;
+      DATA.sent = r.got.sent;
+      if (DATA.sent) rec = DATA.sent;
+      draw();
+      said.textContent = r.got.said;
+    }, function () {
+      busy = false;
+      said.textContent = "Not saved: Apply Desk could not be reached. Try again.";
+      draw();
     });
-  }
-  // Why a set-up would be refused, or "": the name and code, and a field
-  // Review Robin would refuse; its pairs and readiness wait for the rosters.
-  function setUpRefusal() {
-    var no = named() || (DATA.fieldProblems.length ? "Not sent (invalid_setup): " + DATA.fieldProblems[0] + "." : "");
-    return no.replace("Not sent", "Not set up");
-  }
-  function keep(transfer) {
-    var all = load();
-    rec = { name: nameIn.value.trim(), code: codeIn.value.trim(), digest: DATA.digest, at: new Date().toISOString(), transfer: transfer };
-    all[DATA.key] = rec;
-    save(all);
   }
 
   card.addEventListener("click", function (e) {
     var b = e.target.closest("[data-rr-act]");
     if (!b || b.disabled) return;
-    if (b.dataset.rrAct === "setup") {
-      var nope = setUpRefusal();
-      if (nope) { said.textContent = nope; return; }
-      var all = setups();
-      all[DATA.key] = { at: new Date().toISOString(), transfer: uuid(), url: DATA.rrByCode + encodeURIComponent(codeIn.value.trim()), name: nameIn.value.trim(), code: codeIn.value.trim() };
-      try { sessionStorage.setItem(SETUP, JSON.stringify(all)); } catch (e2) { /* kept for the page only */ }
-      draw();
-      said.textContent = "Set up (simulated): Review Robin would now hold an empty draft, " + codeIn.value.trim() + ", with the gate's settings and response fields; Open in Review Robin ↗ opens it. Its rosters follow once the gate is ready.";
-    } else if (b.dataset.rrAct === "send") {
-      var no = refusal(true);
-      if (no) { said.textContent = no; return; }
-      var first = setUp();
-      keep(first ? first.transfer : uuid());
-      draw();
-      said.textContent = first
-        ? "Rosters sent (simulated): the draft " + rec.code + " now holds its evaluators, dossiers and pairs."
-        : "Sent (simulated): Review Robin would now hold a draft session, " + rec.code + ", its Session Home opening in a new tab.";
-    } else if (b.dataset.rrAct === "resend") {
-      var why = refusal(false);
-      if (why) { said.textContent = why.replace("Not sent", "Not re-sent"); return; }
-      keep(rec.transfer);
-      draw();
-      said.textContent = "Re-sent (simulated): the draft " + rec.code + " now holds the files as they stand.";
+    if (b.dataset.rrAct === "setup" || b.dataset.rrAct === "send" || b.dataset.rrAct === "resend") {
+      post(b.dataset.rrAct === "setup" ? "set_up" : b.dataset.rrAct);
     } else if (b.dataset.rrAct === "pull") {
       if (DATA.state === "Closed") {
         note("final", new Date().toISOString());

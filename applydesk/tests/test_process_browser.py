@@ -2418,12 +2418,10 @@ def test_removing_a_set_up_gate_asks_first(page: Page) -> None:
     gate = _draft_gate(page)
     key = gate.get_attribute("data-key")
     assert key
+    # Set up and not sent, as the server marks its box (segment AD2T rung 4).
     page.evaluate(
-        """key => {
-          const ex = document.querySelector('[data-process]').dataset.ex;
-          sessionStorage.setItem('applydesk-rr-setup:' + ex,
-            JSON.stringify({[key]: {at: 'x', transfer: 't', url: 'u'}}));
-        }""",
+        """key => document.querySelector(`.pc-item[data-key="${key}"] [data-pc-rr-box]`)
+          .setAttribute('data-set-up', '')""",
         key,
     )
     asked: list[str] = []
@@ -2454,7 +2452,8 @@ def _rr_boxes(page: Page) -> dict[str, Locator]:
 def test_create_review_robin_session_sets_up_and_opens_it(page: Page) -> None:
     """Segment 23J (amended, 2026-11-25): on a published exercise, a saved
     gate not yet set up or sent offers *Create Review Robin session*; a
-    click keeps the set-up in the tab, as Evaluations' *Set up* does, and
+    click saves the set-up on the server (segment AD2T rung 4), as
+    Evaluations' *Set up* does, and
     opens the session by its code in a new tab; the card then offers *Open
     Review Robin session ↗*, after a reload too."""
     page.goto(MODEL)
@@ -2483,10 +2482,10 @@ def test_create_review_robin_session_sets_up_and_opens_it(page: Page) -> None:
     assert link.get_attribute("target") == "_blank" and link.get_attribute("rel") == "noopener"
     assert (link.get_attribute("href") or "").endswith(f"/by-code/{code}")
     assert box.locator("[data-pc-rr-said]").inner_text().startswith("Set up (simulated)")
-    kept = page.evaluate(
-        "k => JSON.parse(sessionStorage.getItem('applydesk-rr-setup:wa9juxbc2t'))[k]", key
-    )
-    assert kept["code"] == code and kept["url"].endswith(f"/by-code/{code}") and kept["transfer"]
+    from applydesk import rr_store
+
+    kept = rr_store.card("wa9juxbc2t", key)
+    assert kept.set_up is not None and kept.set_up.code == code and kept.sent is None
     assert page.locator("[data-unsaved]").is_hidden()  # a set-up is not an edit
     page.reload()
     assert _rr_boxes(page)[key].locator("[data-pc-rr-open]").count() == 1

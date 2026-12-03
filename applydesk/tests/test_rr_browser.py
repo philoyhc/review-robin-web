@@ -8,8 +8,10 @@ from dataclasses import replace
 
 import pytest
 from playwright.sync_api import Locator, Page
+from sqlalchemy import select
 
-from applydesk import stages
+from applydesk import db, stages
+from applydesk.models import Exercise, Gate, GateTransfer
 from applydesk.tests._timeline import patch_sample_timeline
 from applydesk.tests.test_form_browser import ORIGIN
 from applydesk.tests.test_form_browser import page as page  # the fixture, re-exported
@@ -26,6 +28,25 @@ def _card(page: Page) -> Locator:
     return card
 
 
+def _transfers(key: str = "g3") -> list[GateTransfer]:
+    """The gate's transfers as stored (segment AD2T rung 4), oldest first."""
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == EX)).one()
+        gate = session.scalars(select(Gate).where(Gate.exercise_id == ex.id, Gate.key == key)).one()
+        rows = list(
+            session.scalars(
+                select(GateTransfer)
+                .where(GateTransfer.gate_id == gate.id)
+                .order_by(GateTransfer.id)
+            )
+        )
+        session.expunge_all()
+        return rows
+    finally:
+        session.close()
+
+
 def _said(page: Page) -> str:
     return _card(page).locator("[data-rr-said]").inner_text()
 
@@ -38,7 +59,7 @@ def _approve_all(page: Page) -> Locator:
     return _card(page)
 
 
-def test_send_waits_for_approvals_then_keeps_the_send_in_the_tab(page: Page) -> None:
+def test_send_waits_for_approvals_then_is_kept_on_the_server(page: Page) -> None:
     page.on("dialog", lambda d: d.accept())
     page.goto(INTERVIEW)
     card = _card(page)
@@ -54,10 +75,13 @@ def test_send_waits_for_approvals_then_keeps_the_send_in_the_tab(page: Page) -> 
     assert _said(page).startswith("Sent (simulated): Review Robin would now hold a draft session")
     assert page.locator(".ev-head [data-gate-state]").text_content() == "Sent"
     assert card.locator("[data-rr-link]").inner_text() == "Linked; sent, its session not yet open"
-    assert card.locator("[data-rr-last]").inner_text().endswith("in this tab")
+    assert card.locator("[data-rr-last]").inner_text().startswith("Sent ")
     assert send.is_disabled() and card.locator('[data-rr-act="resend"]').is_disabled()
     assert card.locator("[data-rr-changed]").is_hidden()
-    page.reload()  # kept in the tab
+    # Kept on the server (segment AD2T rung 4): with this tab's storage
+    # cleared, as another tab's would be, the page still reads it.
+    page.evaluate("() => sessionStorage.clear()")
+    page.reload()
     card = _card(page)
     assert page.locator(".ev-head [data-gate-state]").text_content() == "Sent"
     assert card.locator('[data-rr-act="send"]').is_disabled()
@@ -65,7 +89,7 @@ def test_send_waits_for_approvals_then_keeps_the_send_in_the_tab(page: Page) -> 
     page.goto(EVALUATIONS)
     row = page.locator('tr[data-gate="g3"]')
     assert row.locator("[data-gate-state]").text_content() == "Sent"
-    assert "Sent in this tab" in row.inner_text()
+    assert [t.kind for t in _transfers()] == ["send"]
 
 
 def test_a_change_since_sent_is_re_sent(page: Page) -> None:
@@ -80,14 +104,15 @@ def test_a_change_since_sent_is_re_sent(page: Page) -> None:
     resend.click()
     assert _said(page).startswith("Re-sent (simulated): the draft")
     assert card.locator("[data-rr-changed]").is_hidden() and resend.is_disabled()
-    # The files changing since (a pair saved by AD2, here the kept digest)
-    # marks it too.
-    page.evaluate(
-        f"""() => {{
-          const k = "applydesk-rr:{EX}", all = JSON.parse(sessionStorage.getItem(k));
-          all.g3.digest = "older"; sessionStorage.setItem(k, JSON.stringify(all));
-        }}"""
-    )
+    # The files changing since (here the stored digest) marks it too.
+    session = db.new_session()
+    try:
+        last = session.get(GateTransfer, _transfers()[-1].id)
+        assert last is not None
+        last.digest = "older"
+        session.commit()
+    finally:
+        session.close()
     page.reload()
     card = _card(page)
     assert card.locator("[data-rr-changed]").is_visible()
@@ -277,18 +302,18 @@ def test_set_up_then_send_rosters_and_the_link_opens(page: Page) -> None:
         f"/reviewrobin/operator/sessions/by-code/{code}"
     )
     assert set_up.is_disabled()
-    page.reload()  # kept in the tab
+    page.reload()  # kept on the server
     card = _card(page)
     assert card.locator('[data-rr-act="setup"]').is_disabled()
     assert card.locator("[data-rr-open] a").count() == 1
     card = _approve_all(page)
     card.locator('[data-rr-act="send"]').click()
     assert _said(page).startswith("Rosters sent (simulated): the draft")
-    kept = page.evaluate(
-        "() => [JSON.parse(sessionStorage.getItem('applydesk-rr-setup:" + EX + "')).g3.transfer,"
-        " JSON.parse(sessionStorage.getItem('applydesk-rr:" + EX + "')).g3.transfer]"
-    )
-    assert kept[0] == kept[1]  # the rosters go to the set-up's transfer
+    # The rosters are the set-up draft's first update (`spec/handoffs.md` §6a).
+    assert [(t.kind, t.status) for t in _transfers()] == [
+        ("set_up", "created"),
+        ("send", "updated"),
+    ]
 
 
 def test_a_set_up_with_no_code_is_refused(page: Page) -> None:
@@ -333,5 +358,6 @@ def test_a_set_up_keeps_its_name_and_code_across_a_reload(page: Page) -> None:
     assert card.locator("[data-rr-code]").input_value() == "RA-INT-2"
     card = _approve_all(page)
     card.locator('[data-rr-act="send"]').click()
-    sent = page.evaluate("() => JSON.parse(sessionStorage.getItem('applydesk-rr:" + EX + "')).g3")
-    assert sent["name"] == "Interviews, round 2" and sent["code"] == "RA-INT-2"
+    assert _said(page).startswith("Rosters sent (simulated)")
+    sent = _transfers()[-1]
+    assert (sent.session_name, sent.session_code) == ("Interviews, round 2", "RA-INT-2")

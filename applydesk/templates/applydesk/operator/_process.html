@@ -75,13 +75,13 @@
 // names what breaks ruling 15 and any rule or weights gone astray.
 (function () {
   var root = document.querySelector("[data-process]");
-  // The gate page's set-ups and sends in this tab (_rr_js.html): one set up
-  // and not yet sent has an empty draft in Review Robin (segment 23J).
+  // A gate set up and not yet sent, as stored (segment AD2T rung 4), has
+  // an empty draft in Review Robin (segment 23J): its box says so.
   function setUpOnly(key) {
-    function kept(name) {
-      try { var all = JSON.parse(sessionStorage.getItem(name + root.dataset.ex) || "null"); return all && typeof all === "object" ? all : {}; } catch (e) { return {}; }
-    }
-    return !!key && !!kept("applydesk-rr-setup:")[key] && !kept("applydesk-rr:")[key];
+    if (!key) return false;
+    return Array.prototype.some.call(root.querySelectorAll(".pc-item[data-key] [data-pc-rr-box][data-set-up]"), function (box) {
+      return box.closest(".pc-item").dataset.key === key;
+    });
   }
   if (!root) return;
   var list = root.querySelector("#pc-cards");
@@ -1478,7 +1478,7 @@
       // Nor a session: Create Review Robin session waits for the save
       // (segment 23J, amended), whatever its original's was.
       added.querySelectorAll("[data-pc-rr-box]").forEach(function (box) {
-        ["data-name", "data-code", "data-made"].forEach(function (a) { box.removeAttribute(a); });
+        ["data-name", "data-code", "data-made", "data-revision", "data-post", "data-set-up"].forEach(function (a) { box.removeAttribute(a); });
         // As a new gate says it (the template's own reason): a draft
         // exercise's gates wait for publishing first.
         var fresh = document.getElementById("pc-new-gate").content.querySelector("[data-pc-rr-box]");
@@ -2240,29 +2240,17 @@
 })();
 </script>
 {% include "applydesk/operator/_people_list_js.html" %}{# Create Review Robin session at a gate card's end (segment 23J, amended
-   2026-11-25), simulated in the tab as Evaluations' Set up in Review Robin
-   is (_rr_js.html), into the same store, so either page reads it as set
+   2026-11-25): a set-up saved on the server as Evaluations' Set up in
+   Review Robin is (segment AD2T rung 4), so either page reads it as set
    up. On once the server finds nothing in the way (data-off) and nothing
-   is unsaved, as the gate is set up as saved; a click keeps the set-up
-   and opens the session by its code in a new tab, and the button gives
-   way to the link. #}
+   is unsaved, as the gate is set up as saved; a click posts the set-up
+   with the gate's card revision, opens the session by its code in a new
+   tab once saved, and the button gives way to the link. #}
 <script>
 (function () {
   var root = document.querySelector("[data-process]");
   if (!root) return;
   var mark = root.querySelector("[data-unsaved]");
-  var SETUP = "applydesk-rr-setup:" + root.dataset.ex, STORE = "applydesk-rr:" + root.dataset.ex;
-  function kept(name) {
-    var all;
-    try { all = JSON.parse(sessionStorage.getItem(name) || "null"); } catch (e) { all = null; }
-    return all && typeof all === "object" && !Array.isArray(all) ? all : {};
-  }
-  // The code a gate's session was sent or set up with in this tab, or "".
-  function codeOf(key) {
-    var r = kept(STORE)[key], s = kept(SETUP)[key];
-    if (r && typeof r.code === "string") return r.code;
-    return s && typeof s.code === "string" ? s.code : "";
-  }
   function urlOf(code) { return root.dataset.rrByCode + encodeURIComponent(code); }
   function link(box, code) {
     var a = document.createElement("a");
@@ -2279,36 +2267,55 @@
   function draw() {
     var unsaved = mark && !mark.hidden;
     boxes().forEach(function (box) {
-      var key = box.closest(".pc-item").dataset.key, b = box.querySelector("[data-pc-rr-create]");
+      var b = box.querySelector("[data-pc-rr-create]");
       if (!b) return;
-      var code = codeOf(key);
-      if (code || (box.hasAttribute("data-made") && box.dataset.code)) { link(box, code || box.dataset.code); return; }
+      if (box.hasAttribute("data-made") && box.dataset.code) { link(box, box.dataset.code); return; }
       var why = box.dataset.off || (unsaved ? "Save the page first: the gate is set up as saved" : "");
+      if (!why && !box.dataset.post) why = "Save the page first: the gate is set up as saved";
+      if (b.hasAttribute("data-pc-rr-wait")) why = "Setting up…";
       b.disabled = !!why;
       b.title = why || "Creates the gate's Review Robin session and opens it in a new tab";
-    });
-  }
-  // Another gate's code, sent or set up in this tab, or the sample's.
-  function clash(key, code) {
-    return boxes().some(function (box) {
-      var other = box.closest(".pc-item").dataset.key;
-      if (!other || other === key) return false;
-      var theirs = codeOf(other) || box.dataset.code || "";
-      return theirs.toLowerCase() === code.toLowerCase();
     });
   }
   root.addEventListener("click", function (e) {
     var b = e.target.closest("[data-pc-rr-create]");
     if (!b || b.disabled) return;
-    var box = b.closest("[data-pc-rr-box]"), key = box.closest(".pc-item").dataset.key;
+    var box = b.closest("[data-pc-rr-box]");
     var said = box.querySelector("[data-pc-rr-said]"), code = box.dataset.code, name = box.dataset.name;
-    if (clash(key, code)) { said.textContent = "Not set up (session_code_conflict): " + code + " is another gate's session code. Choose another on its Evaluations page."; return; }
-    var all = kept(SETUP), transfer = window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
-    all[key] = { at: new Date().toISOString(), transfer: transfer, url: urlOf(code), name: name, code: code };
-    try { sessionStorage.setItem(SETUP, JSON.stringify(all)); } catch (e2) { /* kept for the page only */ }
-    window.open(urlOf(code), "_blank", "noopener");
-    link(box, code);
-    said.textContent = "Set up (simulated): Review Robin would now hold an empty draft, " + code + ", with the gate's settings and response fields. Its rosters follow from its Evaluations page.";
+    // Opened now, while the click allows a new tab, and pointed at the
+    // session once the set-up is saved; closed if it is refused.
+    var tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    b.setAttribute("data-pc-rr-wait", "");
+    draw();
+    said.textContent = "Setting up…";
+    fetch(box.dataset.post, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ step: "set_up", revision: Number(box.dataset.revision), name: name, code: code })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (got) { return { ok: res.ok, got: got }; });
+    }).then(function (r) {
+      b.removeAttribute("data-pc-rr-wait");
+      if (!r.ok) {
+        if (tab) tab.close();
+        said.textContent = r.got.error || "Not set up: reload and try again.";
+        draw();
+        return;
+      }
+      box.dataset.revision = String(r.got.revision);
+      box.setAttribute("data-made", "");
+      box.setAttribute("data-set-up", "");
+      if (tab) tab.location.href = urlOf(code);
+      link(box, code);
+      said.textContent = "Set up (simulated): Review Robin would now hold an empty draft, " + code + ", with the gate's settings and response fields. Its rosters follow from its Evaluations page.";
+    }, function () {
+      b.removeAttribute("data-pc-rr-wait");
+      if (tab) tab.close();
+      said.textContent = "Not set up: Apply Desk could not be reached. Try again.";
+      draw();
+    });
   });
   // The Save's marker turns the buttons off and on as it shows and hides.
   if (mark) new MutationObserver(draw).observe(mark, { attributes: true, attributeFilter: ["hidden"] });
