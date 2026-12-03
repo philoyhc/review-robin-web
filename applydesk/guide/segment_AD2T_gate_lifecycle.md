@@ -12,7 +12,7 @@
 ## Decision
 
 - **The gate's Review Robin state is stored** on `gate`: `rr_state`, one of *set up*, *sent*, *opened*, *closed*, *detached* and *results in*, or none, each step with its own timestamp. *Not ready* and *Ready* stay derived (`gate_readiness`, AD-33): they are Apply Desk's view, not Review Robin's.
-- **A transfer is a row** (`gate_transfer`): its kind (*set up*, *send*, *re-send*), the sender's `transfer_id`, the session's name and code, who made it and when, the receipt (status, `session_home_url`), and **what it sent**: the bundle's digest and its files (reviewers, reviewees, relationships) as text. The latest send is the gate's frozen copy; "changed since sent" compares digests on the server.
+- **A transfer is a row** (`gate_transfer`): its kind (*set up*, *send*, *re-send*), the sender's `transfer_id`, the session's name and code, who made it and when, the receipt (status, `session_home_url`), and **what it sent**: the bundle's digest and its four files (`handoff.KINDS`: reviewers, reviewees, relationships, settings) as text, so a change to settings alone is explained too. The latest send is the gate's frozen copy; "changed since sent" compares digests on the server.
 - **Progress is counted.** A pull stores each evaluator's pairs and how many are done (`gate_progress`). The gate's line ("18 of 27 reviewed") is computed from those rows, never stored as text.
 - **Review Robin's side stays simulated until AD6**, now on the server, which would amend ruling 55 (open question 1). An adapter (`applydesk/review_robin.py`) answers set-up, send, re-send and pull. The simulated adapter applies `spec/handoffs.md`'s refusals and answers a pull from the sample's seeded report. A session it never seeded stays *sent*, unopened, until AD6 makes the real calls.
 - **The card's steps are server POSTs**, each audited and guarded by the gate's state: *Set up*, *Send rosters*, *Re-send*, *Pull results* and *Pull final results* (ruling 57), and *Mark concluded* for a detached gate (ruling 58). The tab's three stores go, and Process and Evaluations read the stored state.
@@ -30,7 +30,7 @@
 - **Opened** (ruling 29) means *opened*, *closed*, *detached* or *results in*. `workflow.gate_opened` reads it from the stored state, so `locks`, `pairs` and `extract` change no code.
 - **Re-send** is offered only while *set up* or *sent*. It is refused, nothing having changed, when the digest, name and code all match the latest send. Each re-send is a new transfer row; earlier ones stay.
 - **A taken session code** is refused as `session_code_conflict` against every other gate's latest set-up or send, case-insensitively (ruling 56).
-- **A pull** replaces the gate's `gate_progress` rows with what it reports. A pull of a gate that has not opened is refused, as the card refuses it today.
+- **A pull** is how a gate learns its state: *Pull results* is offered from *sent* on, so a sent gate can find it has opened, and a reverted one that it has reopened (ruling 57: before the session closes it reads state and progress only). It moves `rr_state` to what Review Robin reports and replaces the gate's `gate_progress` rows. It is refused for a gate never sent, *detached*, or *results in*.
 - **Concurrency:** each step locks the gate row `FOR UPDATE` and carries the page's `rr_revision`, so two tabs cannot both send.
 - **Withdrawal** (ruling 49) still ends when a gate holding the dossier completes: `locks` reads *results in* from the stored state.
 
