@@ -2033,7 +2033,8 @@ def _rr_data(
         ],
         "line": state[1],
         "progress": [
-            [email, n, done] for _, email, n, done in workflow.progress_of(*state, people)
+            [email, n, done]
+            for _, email, n, done in workflow.progress_of(exercise.public_id, gate.key, people)
         ],
         "exercise": exercise.name,
         "gate": gate.label or f"Gate {gate.number}",
@@ -2489,7 +2490,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         outstanding=functools.partial(locks.outstanding, exercise),
         STATUS_CHIP=locks.STATUS_CHIP,
         now_value=stages.local_value(clock.midday(sample_data.timezone(exercise))),
-        cells_lock=functools.partial(locks.cells_lock, exercise),
+        cells_lock=locks.cells_locks(exercise),
         release_lock=functools.partial(locks.release_lock, exercise),
         blind_lock=locks.blind_lock(exercise),
         window=stages.window,

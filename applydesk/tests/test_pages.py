@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from applydesk import extract, gate, locks, paging, sample_data, stages, workflow
 from applydesk.ids import PUBLIC_ID_ALPHABET, PUBLIC_ID_LENGTH, generate_public_id, is_public_id
 from applydesk.main import create_app
+from applydesk.tests import _rr
 from applydesk.tests._host import host_with
 from applydesk.tests._timeline import patch_sample_timeline
 from cordware.identity import SWITCH_PATH, Identity
@@ -761,7 +762,7 @@ def test_evaluations_lists_each_gate_s_progress(client: TestClient) -> None:
     text = client.get(f"/applydesk/operator/exercises/{EX}/evaluations").text
     assert re.findall(r'<tr data-gate="(\w+)">', text) == ["g1", "g2", "g3"]
     # Mid-stage (ruling 29): the Interview gate is ready, not yet sent.
-    assert "100 of 100 reviewed" in text
+    assert "2,980 of 2,980 reviewed" in text  # pairs, counted (AD-32)
     # Each row links to its gate's Review Robin card (segment AD1M); the
     # link reads the same whatever the gate's state (ruling 64, U10).
     assert re.findall(r'href="([^"]+)#ev-rr">([^<]+)</a>', text) == [
@@ -1017,7 +1018,7 @@ def test_a_sent_suggested_gate_s_pairs_are_approved_and_fixed(
 ) -> None:
     """Once its session opens (ruling 29), a Suggested gate's pairs read
     Approved and its operations are Review Robin's."""
-    monkeypatch.setitem(workflow._GATES[EX], "g3", ("Sent", "12 of 80 reviewed"))  # pyright: ignore[reportPrivateUsage]  -- a sample's state
+    _rr.put(EX, "g3", "opened", 12 / 80)
     page = client.get(f"/applydesk/operator/exercises/{EX}/evaluations/g3").text
     assert page.count("data-ev-state>Approved<") == 80 and ">Suggested<" not in page
     # Its toggles read as its chips (the cumulative read).

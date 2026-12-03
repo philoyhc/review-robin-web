@@ -6,6 +6,7 @@ it (`GateProgress`). Review Robin itself is reached only through
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
@@ -26,7 +27,48 @@ _STEPS: dict[str, tuple[str, ...]] = {
 assert tuple(_STEPS) == RR_STATES
 
 
-def _held(session: Session, gate_id: int) -> dict[int, int]:
+@dataclass(frozen=True)
+class Kept:
+    """A gate's stored Review Robin state (one of `RR_STATES`, or "" for a
+    gate never set up or sent) and its progress as last pulled: each
+    evaluator's reviews done by casefolded email, and the totals."""
+
+    state: str = ""
+    done: dict[str, int] | None = None
+    reviewed: int = 0
+    pairs: int = 0
+
+
+def kept(public_id: str, gate_key: str) -> Kept:
+    """A gate's stored state and progress, read in a session of its own
+    (`workflow`'s readers, which no route hands a session)."""
+    from applydesk import db  # a reader's own session
+
+    session = db.new_session()
+    try:
+        gate = session.scalars(
+            select(Gate)
+            .join(Exercise, Exercise.id == Gate.exercise_id)
+            .where(Exercise.public_id == public_id, Gate.key == gate_key)
+        ).first()
+        if gate is None or not gate.rr_state:
+            return Kept()
+        done: dict[str, int] = {}
+        reviewed = held = 0
+        for email, n, d in session.execute(
+            select(Person.email, GateProgress.pairs, GateProgress.done)
+            .join(Person, Person.id == GateProgress.person_id)
+            .where(GateProgress.gate_id == gate.id)
+        ):
+            done[(email or "").casefold()] = d
+            reviewed += d
+            held += n
+        return Kept(gate.rr_state, done, reviewed, held)
+    finally:
+        session.close()
+
+
+def held_pairs(session: Session, gate_id: int) -> dict[int, int]:
     """Each paired evaluator's pairs at the gate, by person ID."""
     return {
         person_id: n
@@ -38,9 +80,10 @@ def _held(session: Session, gate_id: int) -> dict[int, int]:
     }
 
 
-def _apply(session: Session, gate: Gate, report: review_robin.Report, now: datetime) -> None:
-    """The gate moved to what Review Robin reported, each step it passed
-    stamped once, and its progress rows replaced by the report's."""
+def record(session: Session, gate: Gate, report: review_robin.Report, now: datetime) -> None:
+    """Record what Review Robin reported: the gate moved to its state,
+    each step it passed stamped once, and its progress rows replaced by
+    the report's, one per paired evaluator. Flushed, not committed."""
     gate.rr_state = report.state
     for step in _STEPS[report.state]:
         if getattr(gate, step) is None:
@@ -48,8 +91,7 @@ def _apply(session: Session, gate: Gate, report: review_robin.Report, now: datet
     for row in session.scalars(select(GateProgress).where(GateProgress.gate_id == gate.id)):
         session.delete(row)
     session.flush()
-    held = _held(session, gate.id)
-    for person_id, n in held.items():
+    for person_id, n in held_pairs(session, gate.id).items():
         session.add(
             GateProgress(
                 gate_id=gate.id,
@@ -73,10 +115,10 @@ def seed_samples(session: Session, exercise: Exercise, actor: Person | None) -> 
             Gate.exercise_id == exercise.id, Gate.retired_at.is_(None), Gate.rr_state == ""
         )
     ):
-        report = review_robin.pull(exercise.public_id, gate.key, _held(session, gate.id))
+        report = review_robin.pull(exercise.public_id, gate.key, held_pairs(session, gate.id))
         if report is None:
             continue
-        _apply(session, gate, report, now)
+        record(session, gate, report, now)
         seeded += 1
     if seeded:
         session.flush()

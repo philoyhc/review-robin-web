@@ -58,6 +58,7 @@ Taken 2026-12-03 at `7cbb499`.
 ## Status
 
 - **Rung 2 (2026-12-03):** the tables, `review_robin.pull` and `rr_store.seed_samples`. The adapter keeps its own copy of the sample's states until rung 3 deletes `workflow._GATES`. *Sent* with a line is stored as *opened*. Each evaluator's progress is counted from the stored pairs. The samples get no seeded transfers, because nothing was sent through Apply Desk. Lines change in rung 3 where the canned text disagreed with the pairs (AD-32). Cumulative read base: `5006730`.
+- **Rung 3 (2026-12-03):** `gate_sent` and `progress_of` read `rr_store.kept`; `_GATES` is gone. The line counts pairs, not dossiers: "100 of 100 reviewed" becomes "2,980 of 2,980 reviewed", and k7mfr3pq8z's Gate 1 reads "2 of 4", its 4 pairs (AD-32). *Set up* reads as not sent until rung 4 shows it. `gate_opened` keeps its signature, so `locks`, `pairs` and `extract` are unchanged; `process_save` never read `_GATES`. The fellowship test exercise, whose gates exist only in a patched timeline, patches `rr_store.kept` the way `_timeline.py` patches its pairs; the other tests move a gate through `tests/_rr.py`.
 
 ## PR ladder
 
@@ -79,8 +80,8 @@ Taken 2026-12-03 at `7cbb499`.
 ## Definition of done
 
 - `gate_transfer` and `gate_progress` round-trip on SQLite and Postgres 16 (`ci-postgres.yml`).
-- Every sample gate's state and line read the same before and after rung 3 (a test).
-- `grep -rn "_GATES" applydesk --include=*.py` finds nothing.
+- Every sample gate's state reads the same before and after rung 3, its line now counting the stored pairs (`test_rr_seed.py`; amended at rung 3, Status).
+- `grep -rnw "_GATES" applydesk --include=*.py` finds nothing (`-w`: `process_save.MAX_GATES` is another name).
 - `grep -rn "applydesk-rr:\|applydesk-rr-setup:" applydesk/templates` finds nothing.
 - An ordinary exercise's gate can be set up, sent and re-sent, and survives a reload and another tab; a stale or duplicate step is refused (tests, browser).
 - A sent gate's transfer holds the files it sent, and *Re-send* compares against them (a test).

@@ -13,7 +13,8 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from applydesk import handoff, sample_data, stages, workflow
+from applydesk import handoff, rr_store, sample_data, stages, workflow
+from applydesk.tests import _rr
 from applydesk.tests._host import host_with
 
 EX = "wa9juxbc2t"
@@ -234,16 +235,26 @@ def test_the_sample_shows_each_later_link_state(client: TestClient) -> None:
     assert workflow.gate_sent("k7mfr3pq8z", "g2")[0] == "Closed"
 
 
-def test_progress_follows_the_gate_s_line() -> None:
-    people = (("Ann", "ann@x", 4), ("Ben", "ben@x", 2))
-    assert workflow.progress_of("Sent", "3 of 4 reviewed", people) == (
-        ("Ann", "ann@x", 4, 3),
-        ("Ben", "ben@x", 2, 2),
+def test_progress_is_what_the_last_pull_stored() -> None:
+    """Segment AD2T: each evaluator's progress is the stored pull's,
+    matched by email whatever its case; one it did not report has none
+    done, and a gate not opened shows its line empty."""
+    k7 = "k7mfr3pq8z"
+    kept = rr_store.kept(k7, "g1")
+    assert kept.state == "opened" and kept.done
+    email, done = next(iter(kept.done.items()))
+    people = (("Ann", email.upper(), 99), ("Ben", "nobody@example.org", 2))
+    assert workflow.progress_of(k7, "g1", people) == (
+        ("Ann", email.upper(), 99, done),
+        ("Ben", "nobody@example.org", 2, 0),
     )
-    assert [p[3] for p in workflow.progress_of("Closed", "", people)] == [4, 2]
-    assert [p[3] for p in workflow.progress_of("Results in", "", people)] == [4, 2]
-    assert [p[3] for p in workflow.progress_of("Ready", "", people)] == [0, 0]
-    assert [p[3] for p in workflow.progress_of("Sent", "", people)] == [0, 0]
+    assert workflow.gate_sent(k7, "g1") == ("Sent", f"{kept.reviewed:,} of {kept.pairs:,} reviewed")
+    _rr.put(k7, "g1", "sent", 0)
+    assert workflow.gate_sent(k7, "g1") == ("Sent", "")
+    assert not workflow.gate_opened(*workflow.gate_sent(k7, "g1"))
+    _rr.put(k7, "g1", "")
+    assert workflow.gate_sent(k7, "g1") == ("Not sent", "")
+    assert [p[3] for p in workflow.progress_of(k7, "g1", people)] == [0, 0]
 
 
 def test_the_card_s_data_links_review_robin_s_me(client: TestClient) -> None:

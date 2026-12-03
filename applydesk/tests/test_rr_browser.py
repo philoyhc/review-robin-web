@@ -131,7 +131,7 @@ K7 = f"{ORIGIN}/applydesk/operator/exercises/k7mfr3pq8z/evaluations"
 def test_pull_reads_progress_and_a_closed_session_s_final_pull_concludes(page: Page) -> None:
     """Ruling 57: a pull while the session is open reads progress only;
     once it has closed, *Pull final results* marks the gate *Results in*."""
-    page.goto(f"{K7}/g1")  # open, 3 of 5 reviewed
+    page.goto(f"{K7}/g1")  # open, 2 of its 4 pairs reviewed (AD-32)
     card = _card(page)
     pull = card.locator('[data-rr-act="pull"]')
     assert pull.inner_text() == "Pull results" and pull.is_enabled()
@@ -141,7 +141,7 @@ def test_pull_reads_progress_and_a_closed_session_s_final_pull_concludes(page: P
     assert card.locator("[data-rr-done]").first.text_content() == "—"
     pull.click()
     assert people.get_attribute("open") is not None  # a pull opens what it filled
-    assert _said(page) == "Pulled (simulated): 3 of 5 reviewed; its session is still open."
+    assert _said(page) == "Pulled (simulated): 2 of 4 reviewed; its session is still open."
     assert " of " in card.locator("[data-rr-done]").first.inner_text()
     assert page.locator(".ev-head [data-gate-state]").text_content() == "Sent"
     page.goto(f"{K7}/g2")  # closed, not pulled
