@@ -1993,6 +1993,11 @@ def _rr_by_code(request: Request) -> str:
     return _rr_me(request).removesuffix("/me") + "/operator/sessions/by-code/"
 
 
+def _card_held(exercise: sample_data.Exercise, gate: stages.Gate) -> rr_store.Card:
+    """What a gate's session holds on its card: its latest set-up and send."""
+    return rr_store.card(exercise.public_id, gate.key)
+
+
 def _code_held(exercise: sample_data.Exercise, gate: stages.Gate) -> str:
     """The code a gate's session holds (ruling 56): its latest set-up or
     send's, as stored (segment AD2T), else the one it would be sent with."""
@@ -2628,10 +2633,13 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         # cordware#230): Evaluations' and the gate cards' links follow it.
         exercise_published=not locks.is_draft(exercise),
         # Create Review Robin session on the gate card (segment 23J,
-        # amended): the session's name and code, a field Review Robin would
-        # refuse, and where a session opens by its code.
+        # amended): the session's name and the code it holds, a field
+        # Review Robin would refuse, and where a session opens by its code;
+        # the gate's stored set-up and send, and its card's revision, which
+        # a set-up posts (segment AD2T rung 4).
         session_name=functools.partial(handoff.session_name, exercise),
-        session_code=functools.partial(handoff.session_code, exercise),
+        session_code=functools.partial(_code_held, exercise),
+        rr_card=functools.partial(_card_held, exercise),
         field_problems=stages.field_problems,
         rr_by_code=_rr_by_code(request),
         fields_of=stages.fields_of,

@@ -478,12 +478,13 @@
      Off, its reason in its title, until the exercise is published, the
      gate saved and no field is one Review Robin would refuse; the page's
      script then turns it on while nothing is unsaved, and swaps it for
-     the link once the gate is set up or sent (in this tab, or by the
-     sample). #}
+     the link once the gate is set up or sent, as stored (segment AD2T
+     rung 4). #}
   {% if not exercise_published %}{% set rr_off = "Once the exercise is published" %}
   {% elif not (g.key and g.number) %}{% set rr_off = "Once the gate is saved" %}
   {% else %}{% set rr_off = (field_problems(g) | first | default("")) %}{% endif %}
-  <div class="pc-item-foot pc-rr-foot"><span class="pc-rr-create" data-pc-rr-box{% if g.key and g.number %} data-name="{{ session_name(g) }}" data-code="{{ session_code(g) }}"{% endif %}{% if state == "Sent" or sent %} data-made{% endif %} data-off="{{ rr_off }}"><button type="button" class="btn btn-secondary" data-pc-rr-create disabled title="{{ rr_off or "Creates the gate's Review Robin session and opens it in a new tab" }}">Create Review Robin session</button><span class="muted" data-pc-rr-said role="status"></span></span></div>
+  {% set kept = rr_card(g) if g.key and g.number else none %}
+  <div class="pc-item-foot pc-rr-foot"><span class="pc-rr-create" data-pc-rr-box{% if kept %} data-name="{{ session_name(g) }}" data-code="{{ session_code(g) }}" data-rr-revision="{{ kept.revision }}"{% if exercise_published %} data-post="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/evaluations/' ~ g.key ~ '/rr') }}"{% endif %}{% if kept.set_up and not kept.sent %} data-set-up{% endif %}{% endif %}{% if state == "Sent" or sent or (kept and (kept.set_up or kept.sent)) %} data-made{% endif %} data-off="{{ rr_off }}"><button type="button" class="btn btn-secondary" data-pc-rr-create disabled title="{{ rr_off or "Creates the gate's Review Robin session and opens it in a new tab" }}">Create Review Robin session</button><span class="muted" data-pc-rr-said role="status"></span></span></div>
     </div>
   </details>
   {{ lock_open(item_lock(g)) }}

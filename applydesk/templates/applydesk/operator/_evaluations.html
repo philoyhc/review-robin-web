@@ -31,9 +31,10 @@
   </table>
   </div>
 </section>
-{# A gate sent in this tab (segment AD1M, ruling 55) reads *Sent* here
-   too, and one whose final results were pulled *Results in*; the card on
-   its page keeps both (_rr_js.html). #}
+{# A gate whose final results were pulled in this tab (segment AD1M,
+   ruling 55) reads *Results in* here too, as the card on its page keeps
+   it (_rr_js.html) until rung 5 of segment AD2T saves pulls. A send is
+   the server's (rung 4), so the table already reads it. #}
 <script>
 (function () {
   function read(key) {
@@ -41,18 +42,11 @@
     try { v = JSON.parse(sessionStorage.getItem(key) || "null"); } catch (e) { v = null; }
     return v && typeof v === "object" && !Array.isArray(v) ? v : {};
   }
-  var kept = read({{ ("applydesk-rr:" ~ exercise.public_id) | tojson }});
   var logs = read({{ ("applydesk-rr-log:" ~ exercise.public_id) | tojson }});
   document.querySelectorAll("tr[data-gate]").forEach(function (tr) {
-    var chip = tr.querySelector("[data-gate-state]"), r = kept[tr.dataset.gate], l = logs[tr.dataset.gate];
+    var chip = tr.querySelector("[data-gate-state]"), l = logs[tr.dataset.gate];
     if (!chip) return;
-    var go = tr.querySelector("a[href$='#ev-rr']");
-    if (r && typeof r.code === "string" && ["Not ready", "Ready"].indexOf(chip.textContent) >= 0) {
-      chip.textContent = "Sent";
-      chip.className = "chip chip-info";
-      tr.children[3].textContent = "Sent in this tab";
-      if (go) go.textContent = "Review Robin card →";
-    } else if (l && l.final && chip.textContent === "Closed") {
+    if (l && l.final && chip.textContent === "Closed") {
       chip.textContent = "Results in";
       chip.className = "chip chip-ok";
       tr.children[3].textContent = "Results pulled in this tab";
