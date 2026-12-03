@@ -563,7 +563,11 @@ the rulings it relied on but does not move them.
     Re-send, Status, Results, link state, Invite and Remind work on sample
     data and are kept in the tab; the bundle is built for real; nothing
     reaches Review Robin until AD2 stores a transfer record and AD6 makes
-    the calls (segment AD1M).
+    the calls (segment AD1M). **Amended** (author, 2026-12-03, segment
+    AD2T): Set up, Send, Re-send, the pulls and *Mark concluded* are
+    saved on the server, with Review Robin simulated there behind
+    `applydesk/review_robin.py` until AD6; Invite and Remind stay in the
+    tab until AD7 sends them.
 56. **A gate's session name and code are derived and editable**
     (author, 2026-11-19): *exercise name — gate label* and *public
     ID*`-g`*n*, editable until its session opens; a taken code is
@@ -962,7 +966,7 @@ Segments in order; each gets a plan in this folder when it starts.
 
 | Segment | Lands | Gates and dependencies |
 |---|---|---|
-| AD2 — Database (a series) | The `applydesk` database, checkable on localhost, area by area: AD2A foundations (people, operators, audit; closed 2026-11-21, `applydesk/guide/archive/segment_AD2A_foundations.md`); AD2W, Accounts Management's table as Review Robin's Workspace users (closed 2026-11-21, `applydesk/guide/archive/segment_AD2W_workspace_users.md`); then exercises, Process (AD2C closed 2026-11-23, `applydesk/guide/archive/segment_AD2C_process.md`); next, in order (author, 2026-11-23): AD2E panels (closed 2026-11-23, `applydesk/guide/archive/segment_AD2E_panels.md`), AD2D version 1, the form's questions (closed 2026-11-23, `applydesk/guide/archive/segment_AD2D_form.md`), AD2L email templates (closed 2026-11-23, `applydesk/guide/archive/segment_AD2L_emails.md`), AD2G Item 1, the browser store removed and test exercises seeded (closed 2026-11-23; plan `applydesk/guide/archive/segment_AD2G_retire_simulation.md`, retired 2026-12-01 with its Item 2 a follow-up); then applications (AD2J, closed 2026-11-26, `applydesk/guide/archive/segment_AD2J_applications.md`), and, split four ways (author, 2026-11-26), dossiers (AD2F, closed 2026-11-27, with AD2K's *Create dossiers* and AD2N's lists off Process, `applydesk/guide/archive/`), gate entries and outcomes (AD2H, closed 2026-12-01, `applydesk/guide/archive/segment_AD2H_gate_entries.md`), pairs (AD2P, closed 2026-12-03, `applydesk/guide/archive/segment_AD2P_pairs.md`) and the gate lifecycle (AD2T), visibility (AD2V) and the rest of the simulation's retirement (`applydesk/guide/ad2_series.md`) | Cordware: the database and its runtime principal (private), before AD2's first release |
+| AD2 — Database (a series) | The `applydesk` database, checkable on localhost, area by area: AD2A foundations (people, operators, audit; closed 2026-11-21, `applydesk/guide/archive/segment_AD2A_foundations.md`); AD2W, Accounts Management's table as Review Robin's Workspace users (closed 2026-11-21, `applydesk/guide/archive/segment_AD2W_workspace_users.md`); then exercises, Process (AD2C closed 2026-11-23, `applydesk/guide/archive/segment_AD2C_process.md`); next, in order (author, 2026-11-23): AD2E panels (closed 2026-11-23, `applydesk/guide/archive/segment_AD2E_panels.md`), AD2D version 1, the form's questions (closed 2026-11-23, `applydesk/guide/archive/segment_AD2D_form.md`), AD2L email templates (closed 2026-11-23, `applydesk/guide/archive/segment_AD2L_emails.md`), AD2G Item 1, the browser store removed and test exercises seeded (closed 2026-11-23; plan `applydesk/guide/archive/segment_AD2G_retire_simulation.md`, retired 2026-12-01 with its Item 2 a follow-up); then applications (AD2J, closed 2026-11-26, `applydesk/guide/archive/segment_AD2J_applications.md`), and, split four ways (author, 2026-11-26), dossiers (AD2F, closed 2026-11-27, with AD2K's *Create dossiers* and AD2N's lists off Process, `applydesk/guide/archive/`), gate entries and outcomes (AD2H, closed 2026-12-01, `applydesk/guide/archive/segment_AD2H_gate_entries.md`), pairs (AD2P, closed 2026-12-03, `applydesk/guide/archive/segment_AD2P_pairs.md`) and the gate lifecycle (AD2T, closed 2026-12-03, `applydesk/guide/archive/segment_AD2T_gate_lifecycle.md`), visibility (AD2V) and the rest of the simulation's retirement (`applydesk/guide/ad2_series.md`) | Cordware: the database and its runtime principal (private), before AD2's first release |
 | AD3 — Exercises | The exercise and its public ID, configuration, draft → published → closed → archived, Validate, the form closing and the next stage opening (ruling 15) | G2 (published changes), G3 (stages) |
 | AD4 — Applicant forms and portal | A series (author, 2026-11-28; taken before AD2H): `applydesk/guide/ad4_series.md`. The applicant form, versioned, each section carrying its visibility grants (ruling 68); drafts, submit, withdraw; who may apply | G1 narrowed to applicant forms (shared package or fork); G4 (allowance) |
 | AD5 — Panels and dossiers | The rosters on Panels (rulings 19, 22), each gate's evaluators from its ranked sources (ruling 27); dossiers made from the form or by *Create dossiers* (rulings 25, 26), the dossier with its access check, audit and blind redaction | — |
@@ -983,11 +987,6 @@ Segments in order; each gets a plan in this folder when it starts.
 - **AD5:** a list headline (Result 1) has no value on Dossiers (AD1F).
 - **AD5:** a panel used twice in one gate, or a max above its panel's
   size, is not flagged (AD1G).
-- **AD6:** *Mark concluded* on a detached gate (ruling 58), its results
-  what was last pulled or entered on Dossiers.
-- **AD6:** a gate's progress line, and each evaluator's share of it on
-  the Review Robin card, is canned beside counted pairs until Review
-  Robin's status read replaces it (AD1I; AD-32; AD1M).
 - **AD2:** operator pages' dates as Review Robin's `YYYY-MM-DD HH:MM`
   through one helper, once dates are stored (U18; AD1P).
 - **Form:** card drag has no Escape and no auto-scroll (AD1B).

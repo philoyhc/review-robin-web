@@ -58,10 +58,27 @@ Taken 2026-12-03 at `7cbb499`.
 
 ## Status
 
-- **Rung 2 (2026-12-03):** the tables, `review_robin.pull` and `rr_store.seed_samples`. The adapter keeps its own copy of the sample's states until rung 3 deletes `workflow._GATES`. *Sent* with a line is stored as *opened*. Each evaluator's progress is counted from the stored pairs. The samples get no seeded transfers, because nothing was sent through Apply Desk. Lines change in rung 3 where the canned text disagreed with the pairs (AD-32). Cumulative read base: `5006730`.
-- **Rung 3 (2026-12-03):** `gate_sent` and `progress_of` read `rr_store.kept`; `_GATES` is gone. The line counts pairs, not dossiers: "100 of 100 reviewed" becomes "2,980 of 2,980 reviewed", and k7mfr3pq8z's Gate 1 reads "2 of 4", its 4 pairs (AD-32). *Set up* reads as not sent until rung 4 shows it. `gate_opened` keeps its signature, so `locks`, `pairs` and `extract` are unchanged; `process_save` never read `_GATES`. The fellowship test exercise, whose gates exist only in a patched timeline, patches `rr_store.kept` the way `_timeline.py` patches its pairs; the other tests move a gate through `tests/_rr.py`.
-- **Rung 4 split (2026-12-03):** Process's *Create Review Robin session* sets up from its own script too, so rung 4 is two PRs. **4a** lands the server side: `rr_store.step` (`set_up`, `send`, `resend`), `POST …/evaluations/{gate}/rr`, and the card's stored revision, set-up and send in its data. **4b** switches `_rr_js.html`, `_process.html` and `_evaluations.html` from the tab's stores to the route. Following `spec/handoffs.md` §6a, each transfer has its own `transfer_id`. A send after a set-up is that draft's first update, `status` `updated`. Apply Desk refuses what Review Robin would before the adapter is called, so the simulated `review_robin.transfer` receives every transfer.
-- **Rung 5 (2026-12-03):** `rr_store.pull` and `rr_store.conclude` behind the same `…/rr` POST (`step` `pull` or `conclude`), audited `gate.pulled` and `gate.concluded`. The server chooses *Pull final results* from the state: a pull of a *closed* gate brings its results in. A pull of a session the simulated Review Robin does not know keeps the gate's state, with each evaluator reported at none done. The page reloads after a pull or a conclusion, because a pull can open the gate and so lock its pairs; what was saved is shown once after the reload. The card's tab log keeps only *Invite* and *Remind*, and Evaluations' tab script is gone. Progress shows on load once pulled, including the samples' seeded progress, where before it showed only after a pull in the tab.
+**Closed 2026-12-03** (#4359 plan, #4360–#4364, the close). The ladder ran as planned, except that rung 4 split in two: **4a** (#4362) the server, and **4b** (#4363) the card, Process and Evaluations, because Process's *Create Review Robin session* sets up from its own script.
+
+Decisions confirmed at build:
+
+- **Lines count pairs, not dossiers** (rung 3, AD-32). wa9juxbc2t's gates read "2,980 of 2,980 reviewed", and k7mfr3pq8z's Gate 1 reads "2 of 4". The Definition of done's seed line was amended to match. *Sent* with a canned line was seeded as *opened*.
+- **Each transfer has its own `transfer_id`** (`spec/handoffs.md` §6a). An update names the transfer that created the draft: its first set-up or send, never a later update. A send after a set-up is that draft's first update (`status` `updated`). A set-up sends the gate's settings alone (§4).
+- **Apply Desk refuses what Review Robin would** before the adapter is called, under the exercise and gate locks. The bundle is built only once both locks are held (Codex on #4362). Re-send follows a send (judgment call).
+- **The server chooses the final pull.** A pull of a *closed* gate brings its results in. A session the simulated Review Robin does not know keeps the gate's state and the progress last pulled.
+- **The page reloads after a pull or *Mark concluded*,** because a pull can open the gate and so lock its pairs. What was saved is shown once after the reload. Progress shows on load once pulled, the samples' seeded progress included.
+- **The fellowship test exercise,** whose gates exist only in a patched timeline, patches `rr_store.kept`. Other tests move a gate through `applydesk/tests/_rr.py`.
+
+**Reads:** one cumulative `diff-reviewer` read at rung 5, over `5006730..d0caf6c` (about 2,100 lines). It found three defects, all fixed in rung 5:
+- the creating transfer was the latest, not the first;
+- a set-up sent no settings;
+- a pull of an unknown session reset progress.
+
+Two of its points were not defects (the draft-exercise guard is `_gate_or_404`; §4 is checked before §5). Two were left as known gaps:
+- a sample gate seeded *sent* has no stored send, so the server would accept an unchanged re-send;
+- `_code_held` repeats `rr_store._code_of`.
+
+Codex found one P2 (#4362, the bundle built before the lock), fixed in that PR.
 
 ## PR ladder
 
