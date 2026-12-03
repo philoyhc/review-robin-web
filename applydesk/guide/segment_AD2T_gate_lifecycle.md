@@ -14,7 +14,7 @@
 - **The gate's Review Robin state is stored** on `gate`: `rr_state`, one of *set up*, *sent*, *opened*, *closed*, *detached* and *results in*, or none, each step with its own timestamp. *Not ready* and *Ready* stay derived (`gate_readiness`, AD-33): they are Apply Desk's view, not Review Robin's.
 - **A transfer is a row** (`gate_transfer`): its kind (*set up*, *send*, *re-send*), the sender's `transfer_id`, the session's name and code, who made it and when, the receipt (status, `session_home_url`), and **what it sent**: the bundle's digest and its four files (`handoff.KINDS`: reviewers, reviewees, relationships, settings) as text, so a change to settings alone is explained too. The latest send is the gate's frozen copy; "changed since sent" compares digests on the server.
 - **Progress is counted.** A pull stores each evaluator's pairs and how many are done (`gate_progress`). The gate's line ("18 of 27 reviewed") is computed from those rows, never stored as text.
-- **Review Robin's side stays simulated until AD6**, now on the server, which would amend ruling 55 (open question 1). An adapter (`applydesk/review_robin.py`) answers set-up, send, re-send and pull. The simulated adapter applies `spec/handoffs.md`'s refusals and answers a pull from the sample's seeded report. A session it never seeded stays *sent*, unopened, until AD6 makes the real calls.
+- **Review Robin's side stays simulated until AD6**, now on the server, amending ruling 55 (open question 1). An adapter (`applydesk/review_robin.py`) answers set-up, send, re-send and pull. The simulated adapter applies `spec/handoffs.md`'s refusals and answers a pull from the sample's seeded report. A session it never seeded stays *sent*, unopened, until AD6 makes the real calls.
 - **The card's steps are server POSTs**, each audited and guarded by the gate's state: *Set up*, *Send rosters*, *Re-send*, *Pull results* and *Pull final results* (ruling 57), and *Mark concluded* for a detached gate (ruling 58). The tab's three stores go, and Process and Evaluations read the stored state.
 - **Rejected: keep the steps in the tab and store only the samples' states.** The canned table would simply move into a seed. An ordinary exercise still could not send. The adapter seam is what AD6 needs anyway.
 - **Rejected: freeze by copying `pair` rows into a snapshot table.** The files are what Review Robin received. Keeping them as text holds the exact bundle, needs no second pair model, and AD2P already stops reconciling an opened gate.
@@ -55,6 +55,10 @@ Taken 2026-12-03 at `7cbb499`.
 | Test files on the card or its store | 11 | `grep -rln "applydesk-rr\|_rr_js\|data-rr-" applydesk/tests` |
 | Specs naming gate states or transfers | 3 | `grep -rln "gate_state\|SENT_STATES\|Results in\|Detached\|transfer" applydesk/spec applydesk/docs` |
 
+## Status
+
+- **Rung 2 (2026-12-03):** the tables, `review_robin.pull` and `rr_store.seed_samples`. The adapter keeps its own copy of the sample's states until rung 3 deletes `workflow._GATES`. *Sent* with a line is stored as *opened*. Each evaluator's progress is counted from the stored pairs. The samples get no seeded transfers, because nothing was sent through Apply Desk. Lines change in rung 3 where the canned text disagreed with the pairs (AD-32). Cumulative read base: `5006730`.
+
 ## PR ladder
 
 1. **Plan** (this PR).
@@ -88,9 +92,9 @@ Taken 2026-12-03 at `7cbb499`.
 
 ## Open questions
 
-- **Where Review Robin's answers come from until AD6** (the author decides). Proposed: a simulated adapter on the server, seeded per sample, under which a newly sent session stays unopened. The alternative is a local-only control to move a gate's state by hand, for walking the flow end to end.
-- **What the freeze keeps** (the author decides). Proposed: each transfer's files as sent. The alternative is the digest alone, which is smaller but cannot show what was sent.
-- **Invite and Remind** (the author decides). Proposed: left in the tab until AD7 sends email. The alternative is to store them now as audited records of a simulated send.
+- **Where Review Robin's answers come from until AD6:** a simulated adapter on the server; a newly sent session stays unopened (the author, 2026-12-03).
+- **What the freeze keeps:** each transfer's files as sent (the author, 2026-12-03).
+- **Invite and Remind:** left in the tab until AD7 (the author, 2026-12-03).
 
 ## Out of scope
 

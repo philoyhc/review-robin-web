@@ -40,6 +40,7 @@ from applydesk import (
     operators,
     pairs,
     people,
+    rr_store,
     sample_data,
 )
 from applydesk.models import Exercise, Person
@@ -63,6 +64,7 @@ class SeedResult:
     dossiers_added: int = 0
     cells_added: int = 0
     pairs_added: int = 0
+    gates_added: int = 0
 
 
 def _fake_identity(settings: IdentitySettings) -> Identity:
@@ -105,7 +107,7 @@ def seed(
     if not operators.may_operate(owner):
         operators.admit(session, _PLATFORM, owner)
     exercises_added = grants_added = applications_added = dossiers_added = cells_added = 0
-    pairs_added = 0
+    pairs_added = gates_added = 0
     for sample in sample_data.EXERCISES:  # the samples only, never an ordinary row (AD2G)
         exercise = session.scalar(select(Exercise).where(Exercise.public_id == sample.public_id))
         if exercise is None:
@@ -127,6 +129,9 @@ def seed(
         cells_added += cells.record_samples(session, exercise, owner)
         # Segment AD2P: its gates' pairs, proposed once by the fill.
         pairs_added += pairs.reconcile(session, exercise, owner, seeding=True).added
+        # Segment AD2T: its gates' Review Robin states and progress, once,
+        # counted from the pairs just stored.
+        gates_added += rr_store.seed_samples(session, exercise, owner)
     session.commit()
     return SeedResult(
         owner_id=owner.id,
@@ -136,6 +141,7 @@ def seed(
         dossiers_added=dossiers_added,
         cells_added=cells_added,
         pairs_added=pairs_added,
+        gates_added=gates_added,
     )
 
 

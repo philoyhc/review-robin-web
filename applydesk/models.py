@@ -305,6 +305,72 @@ class Gate(Base):
     pairs_revision: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # Segment AD2T: its Review Robin session's state as last known (""
+    # none yet, else one of ``RR_STATES``), when each step happened, and
+    # how many times the card's steps have changed it (a stale step is
+    # refused). *Not ready* and *Ready* are derived, never stored.
+    rr_state: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
+    set_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    detached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    concluded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rr_revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+#: A gate's Review Robin states (segment AD2T), in the order they come.
+RR_STATES = ("set_up", "sent", "opened", "closed", "detached", "results_in")
+
+
+class GateTransfer(Base):
+    """One transfer to Review Robin (segment AD2T; ruling 24): a set-up,
+    a send or a re-send, the sender's ``transfer_id``, the session's name
+    and code, the receipt, and what it sent, the bundle's four files as
+    CSV text with their digest. A gate's latest send is its frozen copy."""
+
+    __tablename__ = "gate_transfer"
+    __table_args__ = (UniqueConstraint("transfer_id", name="uq_gate_transfer_transfer_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gate_id: Mapped[int] = mapped_column(
+        ForeignKey("gate.id", name="fk_gate_transfer_gate"), nullable=False, index=True
+    )
+    transfer_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    session_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    session_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    digest: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    reviewers_csv: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    reviewees_csv: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    relationships_csv: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    settings_csv: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    session_home_url: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    made_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id", name="fk_gate_transfer_made_by")
+    )
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class GateProgress(Base):
+    """One evaluator's progress at a gate as the last pull reported it
+    (segment AD2T; AD-32): their pairs and how many are done. The gate's
+    line is counted from these rows, never kept as text."""
+
+    __tablename__ = "gate_progress"
+    __table_args__ = (UniqueConstraint("gate_id", "person_id", name="uq_gate_progress_pair"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gate_id: Mapped[int] = mapped_column(
+        ForeignKey("gate.id", name="fk_gate_progress_gate"), nullable=False, index=True
+    )
+    person_id: Mapped[int] = mapped_column(
+        ForeignKey("person.id", name="fk_gate_progress_person"), nullable=False, index=True
+    )
+    pairs: Mapped[int] = mapped_column(Integer, nullable=False)
+    done: Mapped[int] = mapped_column(Integer, nullable=False)
+    pulled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class GateField(Base):
