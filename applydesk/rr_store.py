@@ -331,10 +331,19 @@ def step(
             code,
         ):
             raise Refused(f"{no}: nothing has changed since it was sent.", "unchanged")
-    creating = _latest(session, gate.id, ("set_up", "send"))
+    # The transfer that created the draft, which an update names (§6a):
+    # its first set-up or send, never a later update (the cumulative read).
+    creating = session.scalars(
+        select(GateTransfer)
+        .where(GateTransfer.gate_id == gate.id, GateTransfer.kind.in_(("set_up", "send")))
+        .order_by(GateTransfer.id)
+        .limit(1)
+    ).first()
     creator = creating.transfer_id if creating is not None and gate.rr_state else ""
     transfer_id = str(uuid.uuid4())
-    files = {} if kind == "set_up" else dict(bundle.files)
+    # A set-up sends the gate's settings alone, its rosters following
+    # (§4: a linked sender may omit them).
+    files = {"settings": bundle.files["settings"]} if kind == "set_up" else dict(bundle.files)
     receipt = review_robin.transfer(kind, transfer_id, creator, name, code, files)
     now = datetime.now(UTC)
     row = GateTransfer(
@@ -347,7 +356,7 @@ def step(
         reviewers_csv=files.get("reviewers", ""),
         reviewees_csv=files.get("reviewees", ""),
         relationships_csv=files.get("relationships", ""),
-        settings_csv=bundle.files["settings"],
+        settings_csv=files["settings"],
         status=receipt.status,
         session_home_url=receipt.session_home_url,
         made_by_id=actor.id if actor is not None else None,
@@ -360,7 +369,7 @@ def step(
         gate.rr_state, gate.sent_at = "sent", now
     gate.rr_revision += 1
     session.flush()
-    payload = audit.counts(files=len([f for f in files.values() if f]) or 1)
+    payload = audit.counts(files=len([f for f in files.values() if f]))
     refs = {"gate_id": gate.id, "transfer_id": row.id}
     context: dict[str, str | int | bool] = {"gate": gate_key, "kind": kind, "code": code}
     if kind == "set_up":
@@ -416,7 +425,18 @@ def pull(
     was = gate.rr_state
     report = review_robin.pull(sample.public_id, gate_key, held_pairs(session, gate.id))
     if report is None:
-        report = review_robin.Report(state=was, done={})
+        # A session Review Robin does not know: the gate keeps its state
+        # and what was last pulled (the cumulative read), and an
+        # evaluator never pulled reads none done.
+        report = review_robin.Report(
+            state=was,
+            done={
+                r.person_id: r.done
+                for r in session.scalars(
+                    select(GateProgress).where(GateProgress.gate_id == gate.id)
+                )
+            },
+        )
     now = datetime.now(UTC)
     record(session, gate, report, now)
     if was == "closed":

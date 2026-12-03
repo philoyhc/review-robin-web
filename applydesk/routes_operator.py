@@ -2016,13 +2016,13 @@ def _rr_data(
     rr_me: str,
     rr_by_code: str = "",
 ) -> dict[str, object]:
-    """What the Review Robin card's script needs to send and re-send in
-    the tab (segment AD1M rung 4, ruling 55): the gate's state as the
-    sample has it, whether only approvals stand between it and *Ready*,
-    the bundle's name, code and digest, and the other gates' codes, which
-    a send may not take (ruling 56); and for rung 5, each evaluator's
-    progress as a pull would read it, and what an invitation or a
-    reminder says, with Review Robin's ``/me`` as its link."""
+    """What the Review Robin card's script needs (segment AD1M rung 4; its
+    steps saved on the server since segment AD2T): the gate's state,
+    whether only approvals stand between it and *Ready*, the bundle's
+    name, code and digest, the other gates' codes, which a send may not
+    take (ruling 56), each evaluator's progress as last pulled, and what
+    an invitation or a reminder says, with Review Robin's ``/me`` as its
+    link."""
     plan = stages.plan_of(exercise.public_id)
     kept = rr_store.card(exercise.public_id, gate.key)
     return {

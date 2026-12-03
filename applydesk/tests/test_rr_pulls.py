@@ -115,9 +115,7 @@ def test_a_gate_never_sent_is_not_pulled_and_a_sent_one_waits_to_open() -> None:
 
 
 def test_a_session_reverted_to_draft_is_sent_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        review_robin, "pull", lambda *_: review_robin.Report(state="sent", done={})
-    )
+    monkeypatch.setattr(review_robin, "pull", lambda *_: review_robin.Report(state="sent", done={}))
     got = _post(_client(), K7, "g1", "pull")
     assert got.status_code == 200, got.json()
     assert got.json()["said"].startswith("Pulled (simulated): its session was reverted")

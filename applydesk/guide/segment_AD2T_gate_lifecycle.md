@@ -38,6 +38,7 @@
 
 - `rr_state` holds Review Robin's states only; readiness stays derived and is never stored, so it cannot go stale.
 - The bundle's files are stored as `Text`, not `JSON`. They are CSV as sent, and no column type is Postgres-specific.
+- **Re-send follows a send** (2026-12-03, rung 4): after a set-up, the draft's first update is *Send rosters*, so *Re-send* is offered only once the gate is *sent*. This narrows Semantics' "while *set up* or *sent*".
 - *Invite* and *Remind* stay in the tab until AD7. They send no email, and storing a record of an email that was never sent would claim something false. (Open question 3.)
 
 ## Blast radius (measured)
