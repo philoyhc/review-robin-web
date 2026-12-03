@@ -2276,11 +2276,22 @@ def _gate_rr(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Re
     ):
         return JSONResponse({"error": "Not saved: the page sent nothing to save."}, status_code=400)
     was = rr_store.card(exercise.public_id, found.key)
-    bundle = _bundle(request, exercise, found)
     session = db.new_session()
     try:
         actor = people.resolve(session, identity)
-        row = rr_store.step(session, exercise, found.key, revision, kind, name, code, bundle, actor)
+        row = rr_store.step(
+            session,
+            exercise,
+            found.key,
+            revision,
+            kind,
+            name,
+            code,
+            # Built under the step's locks (Codex on #4362), from the gate
+            # as it then stands.
+            lambda: _bundle(request, exercise, _gate_or_404(exercise, gate_key)),
+            actor,
+        )
         session.commit()
         code = row.session_code
     except rr_store.Refused as why:

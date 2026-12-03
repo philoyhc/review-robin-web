@@ -7,6 +7,7 @@ it (`GateProgress`). Review Robin itself is reached only through
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -223,7 +224,7 @@ def step(
     kind: str,
     name: str,
     code: str,
-    bundle: handoff.Bundle,
+    make_bundle: Callable[[], handoff.Bundle],
     actor: Person | None,
 ) -> GateTransfer:
     """*Set up*, *Send rosters* or *Re-send* (``kind``), saved: the gate's
@@ -231,7 +232,10 @@ def step(
     and ``code``, recorded as a transfer, the gate moved to *set up* or
     *sent*. Under the exercise's lock and the gate's, guarded by the page's
     ``revision``; refused as Review Robin would refuse it (§5, §6a) and
-    when the gate's state does not allow the step. Audited as
+    when the gate's state does not allow the step. The bundle is built by
+    ``make_bundle`` once both locks are held, so a pairs or Process save,
+    which takes the exercise's lock too, cannot land between the files it
+    reads and the send that records them (Codex on #4362). Audited as
     ``gate.set_up`` or ``gate.sent``. Flushed, not committed."""
     if kind not in TRANSFERS:
         raise Refused("That is not something the card does.", "bad_step")
@@ -306,6 +310,7 @@ def step(
             raise Refused(
                 f"{no} (invalid_setup): {why or 'the gate is not ready'}.", "invalid_setup"
             )
+    bundle = make_bundle()
     digest = bundle.digest()
     if kind == "resend":
         last = _latest(session, gate.id, ("send", "resend"))
