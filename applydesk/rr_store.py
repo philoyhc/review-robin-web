@@ -439,7 +439,10 @@ def pull(
         )
     now = datetime.now(UTC)
     record(session, gate, report, now)
-    if was == "closed":
+    # Final only if Review Robin still reports it closed: a closed
+    # session reverted to draft (ruling 48) is recorded as reported
+    # (Codex on #4364).
+    if was == "closed" and report.state in ("closed", "results_in"):
         gate.rr_state, gate.concluded_at = "results_in", now
     gate.rr_revision += 1
     session.flush()

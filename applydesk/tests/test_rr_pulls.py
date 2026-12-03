@@ -127,3 +127,15 @@ def test_a_stale_card_is_refused() -> None:
     got = _post(_client(), K7, "g2", "pull", revision=stale)
     assert got.status_code == 409 and got.json()["key"] == "stale"
     assert rr_store.kept(K7, "g2").state == "closed"
+
+
+def test_a_closed_session_reverted_to_draft_is_not_concluded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A final pull concludes only a session Review Robin still reports
+    closed (Codex on #4364): one reverted to draft is sent again."""
+    monkeypatch.setattr(review_robin, "pull", lambda *_: review_robin.Report(state="sent", done={}))
+    got = _post(_client(), K7, "g2", "pull")
+    assert got.status_code == 200, got.json()
+    assert got.json()["said"].startswith("Pulled (simulated): its session was reverted")
+    assert rr_store.kept(K7, "g2").state == "sent"
