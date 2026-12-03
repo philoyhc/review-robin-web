@@ -41,6 +41,9 @@ TABLES = {
     "gate_entry",
     "gate_dossier",
     "pair",
+    # AD2T: a gate's Review Robin transfers and progress.
+    "gate_transfer",
+    "gate_progress",
     "gate_result_value",
     "outcome_decision",
     "candidate",
