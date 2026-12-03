@@ -56,3 +56,26 @@ def pull(exercise_id: str, gate_key: str, held: dict[int, int]) -> Report | None
         share = 0.0
     state = _STATE.get(label) or ("opened" if line else "sent")
     return Report(state=state, done={p: round(n * share) for p, n in held.items()})
+
+
+@dataclass(frozen=True)
+class Receipt:
+    """Review Robin's answer to a transfer (`spec/handoffs.md` §5, §6a):
+    ``created`` for a set-up or a first send, ``updated`` for a re-send,
+    and the session's Session Home."""
+
+    status: str
+    session_home_url: str
+
+
+def transfer(
+    kind: str, transfer_id: str, creating: str, name: str, code: str, files: dict[str, str]
+) -> Receipt:
+    """Hand a gate's session to Review Robin: ``set_up`` makes an empty
+    draft, ``send`` a draft with its rosters, ``resend`` replaces a draft's
+    files, naming the ``creating`` transfer (§6a). Simulated until AD6:
+    Apply Desk has already refused what Review Robin would, so every
+    transfer is received, and its Session Home is found by code."""
+    del transfer_id, name, files  # what AD6 sends
+    status = "updated" if creating else "created"
+    return Receipt(status=status, session_home_url=f"/operator/sessions/by-code/{code}")

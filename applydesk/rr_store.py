@@ -6,14 +6,16 @@ it (`GateProgress`). Review Robin itself is reached only through
 
 from __future__ import annotations
 
+import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, review_robin
-from applydesk.models import RR_STATES, Exercise, Gate, GateProgress, Pair, Person
+from applydesk import audit, handoff, review_robin, sample_data, stages, workflow
+from applydesk.models import RR_STATES, Exercise, Gate, GateProgress, GateTransfer, Pair, Person
 
 #: Each state's own timestamp, and the steps a gate passed to reach it.
 _STEPS: dict[str, tuple[str, ...]] = {
@@ -130,3 +132,244 @@ def seed_samples(session: Session, exercise: Exercise, actor: Person | None) -> 
             payload=audit.counts(gates=seeded),
         )
     return seeded
+
+
+class Refused(Exception):
+    """A step on the Review Robin card refused, with why and a stable key:
+    Review Robin's own codes where it would refuse (`spec/handoffs.md`),
+    else Apply Desk's."""
+
+    def __init__(self, message: str, key: str) -> None:
+        super().__init__(message)
+        self.key = key
+
+
+#: The card's steps that hand Review Robin a session (ruling 80, segment
+#: 23J): *Set up*, *Send rosters* and *Re-send*, each a transfer row.
+TRANSFERS = ("set_up", "send", "resend")
+#: What each says when refused, as the card has said it.
+_NOT = {"set_up": "Not set up", "send": "Not sent", "resend": "Not re-sent"}
+
+
+@dataclass(frozen=True)
+class Made:
+    """A transfer as the card shows it: when, the name and code it went
+    with, and the bundle's digest."""
+
+    at: datetime
+    name: str
+    code: str
+    digest: str
+
+
+def _latest(session: Session, gate_id: int, kinds: tuple[str, ...]) -> GateTransfer | None:
+    return session.scalars(
+        select(GateTransfer)
+        .where(GateTransfer.gate_id == gate_id, GateTransfer.kind.in_(kinds))
+        .order_by(GateTransfer.id.desc())
+        .limit(1)
+    ).first()
+
+
+def _made(row: GateTransfer | None) -> Made | None:
+    if row is None:
+        return None
+    return Made(row.made_at, row.session_name, row.session_code, row.digest)
+
+
+@dataclass(frozen=True)
+class Card:
+    """What the card needs of a gate's transfers: its revision, which a
+    step carries back, and its latest set-up and send (a re-send counts
+    as a send)."""
+
+    revision: int = 0
+    set_up: Made | None = None
+    sent: Made | None = None
+
+
+def card(public_id: str, gate_key: str) -> Card:
+    """A gate's card state, read in a session of its own."""
+    from applydesk import db  # a reader's own session
+
+    session = db.new_session()
+    try:
+        gate = session.scalars(
+            select(Gate)
+            .join(Exercise, Exercise.id == Gate.exercise_id)
+            .where(Exercise.public_id == public_id, Gate.key == gate_key)
+        ).first()
+        if gate is None:
+            return Card()
+        return Card(
+            gate.rr_revision,
+            _made(_latest(session, gate.id, ("set_up",))),
+            _made(_latest(session, gate.id, ("send", "resend"))),
+        )
+    finally:
+        session.close()
+
+
+def _code_of(session: Session, gate: Gate) -> str:
+    """The code a gate's session holds: its latest transfer's, else ""."""
+    row = _latest(session, gate.id, TRANSFERS)
+    return row.session_code if row is not None else ""
+
+
+def step(
+    session: Session,
+    sample: sample_data.Exercise,
+    gate_key: str,
+    revision: int,
+    kind: str,
+    name: str,
+    code: str,
+    make_bundle: Callable[[], handoff.Bundle],
+    actor: Person | None,
+) -> GateTransfer:
+    """*Set up*, *Send rosters* or *Re-send* (``kind``), saved: the gate's
+    session handed to Review Robin with ``bundle``'s files under ``name``
+    and ``code``, recorded as a transfer, the gate moved to *set up* or
+    *sent*. Under the exercise's lock and the gate's, guarded by the page's
+    ``revision``; refused as Review Robin would refuse it (§5, §6a) and
+    when the gate's state does not allow the step. The bundle is built by
+    ``make_bundle`` once both locks are held, so a pairs or Process save,
+    which takes the exercise's lock too, cannot land between the files it
+    reads and the send that records them (Codex on #4362). Audited as
+    ``gate.set_up`` or ``gate.sent``. Flushed, not committed."""
+    if kind not in TRANSFERS:
+        raise Refused("That is not something the card does.", "bad_step")
+    no = _NOT[kind]
+    exercise = session.scalar(
+        select(Exercise)
+        .where(Exercise.public_id == sample.public_id, Exercise.deleted_at.is_(None))
+        .with_for_update()
+    )
+    if exercise is None:
+        raise Refused("That exercise is no longer on record.", "gone")
+    if exercise.archived_at is not None:
+        raise Refused("Archived: restore it to change it.", "archived")
+    gate = session.scalar(
+        select(Gate)
+        .where(Gate.exercise_id == exercise.id, Gate.key == gate_key, Gate.retired_at.is_(None))
+        .with_for_update()
+    )
+    planned = stages.gate_keyed(stages.plan_of(sample.public_id), gate_key)
+    if gate is None or planned is None:
+        raise Refused("That gate is no longer on record.", "gone")
+    if revision != gate.rr_revision:
+        raise Refused(
+            f"{no}: the gate's Review Robin card has changed since the page opened."
+            " Reload to see it.",
+            "stale",
+        )
+    if gate.rr_state not in ("", "set_up", "sent"):
+        raise Refused(f"{no}: its session has opened; it is Review Robin's now.", "opened")
+    if kind == "set_up" and gate.rr_state:
+        raise Refused(f"{no}: its session is in Review Robin.", "made")
+    if kind == "send" and gate.rr_state == "sent":
+        raise Refused(f"{no}: it is sent; its changes are re-sent.", "sent")
+    if kind == "resend" and gate.rr_state != "sent":
+        raise Refused(f"{no}: it is not sent yet.", "not_sent")
+    name, code = name.strip(), code.strip()
+    if not name or len(name) > 255:
+        raise Refused(
+            f"{no} (invalid_package): the session name must be 1 to 255 characters.",
+            "invalid_package",
+        )
+    if not code or len(code) > 64:
+        raise Refused(
+            f"{no} (invalid_package): the session code must be 1 to 64 characters.",
+            "invalid_package",
+        )
+    plan = stages.plan_of(sample.public_id)
+    rows = {
+        g.key: g
+        for g in session.scalars(
+            select(Gate).where(Gate.exercise_id == exercise.id, Gate.retired_at.is_(None))
+        )
+    }
+    for other in plan.columns:
+        if not isinstance(other, stages.Gate) or other.key == gate_key:
+            continue
+        theirs = (_code_of(session, rows[other.key]) if other.key in rows else "") or (
+            handoff.session_code(sample, other)
+        )
+        if theirs.casefold() == code.casefold():
+            raise Refused(
+                f"{no} (session_code_conflict): {code} is Gate {other.number}'s session code."
+                " Choose another.",
+                "session_code_conflict",
+            )
+    problems = tuple(stages.field_problems(planned))
+    if problems:
+        raise Refused(f"{no} (invalid_setup): {problems[0]}.", "invalid_setup")
+    if kind == "send":
+        state, why = workflow.gate_state(sample.public_id, gate_key)
+        if state != "Ready":
+            raise Refused(
+                f"{no} (invalid_setup): {why or 'the gate is not ready'}.", "invalid_setup"
+            )
+    bundle = make_bundle()
+    digest = bundle.digest()
+    if kind == "resend":
+        last = _latest(session, gate.id, ("send", "resend"))
+        if last is not None and (last.digest, last.session_name, last.session_code) == (
+            digest,
+            name,
+            code,
+        ):
+            raise Refused(f"{no}: nothing has changed since it was sent.", "unchanged")
+    creating = _latest(session, gate.id, ("set_up", "send"))
+    creator = creating.transfer_id if creating is not None and gate.rr_state else ""
+    transfer_id = str(uuid.uuid4())
+    files = {} if kind == "set_up" else dict(bundle.files)
+    receipt = review_robin.transfer(kind, transfer_id, creator, name, code, files)
+    now = datetime.now(UTC)
+    row = GateTransfer(
+        gate_id=gate.id,
+        transfer_id=transfer_id,
+        kind=kind,
+        session_name=name,
+        session_code=code,
+        digest=digest,
+        reviewers_csv=files.get("reviewers", ""),
+        reviewees_csv=files.get("reviewees", ""),
+        relationships_csv=files.get("relationships", ""),
+        settings_csv=bundle.files["settings"],
+        status=receipt.status,
+        session_home_url=receipt.session_home_url,
+        made_by_id=actor.id if actor is not None else None,
+        made_at=now,
+    )
+    session.add(row)
+    if kind == "set_up":
+        gate.rr_state, gate.set_up_at = "set_up", now
+    elif kind == "send":
+        gate.rr_state, gate.sent_at = "sent", now
+    gate.rr_revision += 1
+    session.flush()
+    payload = audit.counts(files=len([f for f in files.values() if f]) or 1)
+    refs = {"gate_id": gate.id, "transfer_id": row.id}
+    context: dict[str, str | int | bool] = {"gate": gate_key, "kind": kind, "code": code}
+    if kind == "set_up":
+        audit.write_event(
+            session,
+            event_type="gate.set_up",
+            actor=actor,
+            exercise=exercise,
+            payload=payload,
+            refs=refs,
+            context=context,
+        )
+    else:
+        audit.write_event(
+            session,
+            event_type="gate.sent",
+            actor=actor,
+            exercise=exercise,
+            payload=payload,
+            refs=refs,
+            context=context,
+        )
+    return row

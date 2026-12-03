@@ -261,7 +261,7 @@ def test_a_page_overtaken_by_another_change_is_told_to_reload(page: Page) -> Non
     finally:
         session.close()
     _row(page, "Kenji Russo").get_by_role("button", name="Remove").click()
-    assert page.locator("[data-ev-said]").inner_text() == (
+    expect(page.locator("[data-ev-said]")).to_have_text(
         "Not saved: the pairs have changed since the page opened. Reload to see them."
     )
     page.reload()

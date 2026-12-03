@@ -42,6 +42,7 @@ from applydesk import (
     people,
     process_save,
     process_store,
+    rr_store,
     rules,
     sample_data,
     stages,
@@ -1992,6 +1993,14 @@ def _rr_by_code(request: Request) -> str:
     return _rr_me(request).removesuffix("/me") + "/operator/sessions/by-code/"
 
 
+def _code_held(exercise: sample_data.Exercise, gate: stages.Gate) -> str:
+    """The code a gate's session holds (ruling 56): its latest set-up or
+    send's, as stored (segment AD2T), else the one it would be sent with."""
+    kept = rr_store.card(exercise.public_id, gate.key)
+    made = kept.sent or kept.set_up
+    return made.code if made is not None else handoff.session_code(exercise, gate)
+
+
 def _rr_data(
     exercise: sample_data.Exercise,
     gate: stages.Gate,
@@ -2010,6 +2019,7 @@ def _rr_data(
     progress as a pull would read it, and what an invitation or a
     reminder says, with Review Robin's ``/me`` as its link."""
     plan = stages.plan_of(exercise.public_id)
+    kept = rr_store.card(exercise.public_id, gate.key)
     return {
         "ex": exercise.public_id,
         "key": gate.key,
@@ -2027,10 +2037,15 @@ def _rr_data(
         "code": sent_with.code,
         "digest": sent_with.digest(),
         "others": [
-            [c.key, f"Gate {c.number}", handoff.session_code(exercise, c)]
+            [c.key, f"Gate {c.number}", _code_held(exercise, c)]
             for c in plan.columns
             if isinstance(c, stages.Gate) and c.key != gate.key
         ],
+        # Segment AD2T rung 4: the card's revision, which a step carries
+        # back, and the gate's latest set-up and send, as stored.
+        "revision": kept.revision,
+        "setUp": _made_json(kept.set_up),
+        "sent": _made_json(kept.sent),
         "line": state[1],
         "progress": [
             [email, n, done]
@@ -2211,6 +2226,97 @@ def _gate_pairs(request: Request, exercise_id: str, gate_key: str, sent: Any) ->
     finally:
         session.close()
     return JSONResponse({"revision": now})
+
+
+#: What the card says once a step is saved (the card's words, simulated
+#: until AD6: nothing reaches Review Robin yet).
+_STEP_SAID = {
+    "set_up": "Set up (simulated): Review Robin would now hold an empty draft, {code}, with"
+    " the gate's settings and response fields; Open in Review Robin ↗ opens it. Its rosters"
+    " follow once the gate is ready.",
+    "send": "Sent (simulated): Review Robin would now hold a draft session, {code}, its Session"
+    " Home opening in a new tab.",
+    "rosters": "Rosters sent (simulated): the draft {code} now holds its evaluators, dossiers"
+    " and pairs.",
+    "resend": "Re-sent (simulated): the draft {code} now holds the files as they stand.",
+}
+
+
+def _made_json(made: rr_store.Made | None) -> dict[str, str] | None:
+    """A set-up or a send as the card's script reads it."""
+    if made is None:
+        return None
+    return {"at": made.at.isoformat(), "name": made.name, "code": made.code, "digest": made.digest}
+
+
+@router.post("/exercises/{exercise_id}/evaluations/{gate}/rr", name="applydesk_gate_rr")
+async def gate_rr(request: Request, exercise_id: str, gate: str) -> Response:
+    """A step on a gate's Review Robin card saved (segment AD2T rung 4):
+    *Set up*, *Send rosters* or *Re-send*, guarded by the card's revision;
+    what the card now shows, or why it was refused."""
+    sent = await _page_json(request)
+    return await run_in_threadpool(_gate_rr, request, exercise_id, gate, sent)
+
+
+def _gate_rr(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Response:
+    exercise = exercise_or_404(exercise_id)
+    found = _gate_or_404(exercise, gate_key)
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
+    kind, revision = got.get("step"), got.get("revision")
+    name, code = got.get("name", ""), got.get("code", "")
+    if (
+        not isinstance(kind, str)
+        or not isinstance(revision, int)
+        or isinstance(revision, bool)
+        or not isinstance(name, str)
+        or not isinstance(code, str)
+    ):
+        return JSONResponse({"error": "Not saved: the page sent nothing to save."}, status_code=400)
+    was = rr_store.card(exercise.public_id, found.key)
+    session = db.new_session()
+    try:
+        actor = people.resolve(session, identity)
+        row = rr_store.step(
+            session,
+            exercise,
+            found.key,
+            revision,
+            kind,
+            name,
+            code,
+            # Built under the step's locks (Codex on #4362), from the gate
+            # as it then stands.
+            lambda: _bundle(request, exercise, _gate_or_404(exercise, gate_key)),
+            actor,
+        )
+        session.commit()
+        code = row.session_code
+    except rr_store.Refused as why:
+        session.rollback()
+        return JSONResponse({"error": str(why), "key": why.key}, status_code=409)
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        return JSONResponse(
+            {"error": "Not saved: the card has moved on. Reload and try again."},
+            status_code=409,
+        )
+    finally:
+        session.close()
+    now = rr_store.card(exercise.public_id, found.key)
+    said = "rosters" if kind == "send" and was.set_up is not None else kind
+    return JSONResponse(
+        {
+            "said": _STEP_SAID[said].format(code=code),
+            "revision": now.revision,
+            "setUp": _made_json(now.set_up),
+            "sent": _made_json(now.sent),
+        }
+    )
 
 
 def _download(name: str, body: bytes, media_type: str) -> Response:
