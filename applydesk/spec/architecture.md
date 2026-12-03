@@ -347,8 +347,8 @@ contract (`applydesk/spec/applications.md`, *The Evaluations page*).
 - **States and moves.** `rr_state` is none, then `set_up` (a set-up), then
   `sent` (a send, which may come first). A pull moves `sent` to `opened`,
   `opened` to `closed` or `detached`, and `opened` back to `sent` when Review
-  Robin reports the session reverted to draft. `closed` becomes `results_in`
-  by a pull; `detached` by `conclude`. `workflow.gate_opened` reads `opened`,
+  Robin reports the session reverted to draft (from `closed` too). `closed`
+  becomes `results_in` by a pull that still reports it closed; `detached` by `conclude`. `workflow.gate_opened` reads `opened`,
   `closed`, `detached` and `results_in` as opened, so `locks`, `pairs` and
   `extract` follow the stored state. `workflow.gate_sent` reads it through
   `rr_store.kept`, its line counted from `gate_progress`, "18 of 27

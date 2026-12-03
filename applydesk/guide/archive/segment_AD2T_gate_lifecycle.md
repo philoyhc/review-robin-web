@@ -81,7 +81,7 @@ Two of its points were not defects (the draft-exercise guard is `_gate_or_404`; 
 - a sample gate seeded *sent* has no stored send, so the server would accept an unchanged re-send;
 - `_code_held` repeats `rr_store._code_of`.
 
-Codex found one P2 (#4362, the bundle built before the lock), fixed in that PR.
+Codex found two P2s, each fixed in its PR: on #4362 the bundle was built before the lock; on #4364 a final pull concluded a closed session that had been reverted to draft.
 
 ## PR ladder
 

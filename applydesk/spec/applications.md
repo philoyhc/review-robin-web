@@ -2214,9 +2214,11 @@ keeps all of them.
   (*18 of 27 reviewed*) adds those rows, so it counts pairs, not dossiers,
   and evaluators finish at their own rates. A detached gate shows what Review
   Robin last reported (*… when unlinked*). A session the simulated Review
-  Robin does not know keeps the gate's state, its evaluators none done. On a
-  gate *Closed* in Review Robin it reads **Pull final results**, which
-  marks the gate *Results in* (head chip, link line, Evaluations' row); a
+  Robin does not know keeps the gate's state and the progress last pulled,
+  an evaluator never pulled reading none done. On a gate *Closed* in Review
+  Robin it reads **Pull final results**, which marks the gate *Results in*
+  (head chip, link line, Evaluations' row) while Review Robin still reports
+  the session closed; one reverted to draft is recorded as reported; a
   pull stores progress only, and the results fill Dossiers with AD6. Off,
   with the reason, before it is sent, once its results are in, or detached.
 - **Mark concluded** (ruling 58) appears on a *Detached* gate alone: a gate
