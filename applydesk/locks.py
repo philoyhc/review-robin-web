@@ -14,7 +14,7 @@ or audited until AD2.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -210,6 +210,20 @@ def cells_lock(e: Exercise, gate: stages.Gate) -> Lock:
     if workflow.gate_opened(state, line):
         return Lock(True, "Its Review Robin session has opened: who it entered is fixed")
     return OPEN
+
+
+def cells_locks(e: Exercise) -> Callable[[stages.Gate], Lock]:
+    """``cells_lock`` for one page: each gate's state read once, however
+    many of its cells Dossiers draws (Codex on #4361: a read per cell was
+    a query per dossier and gate)."""
+    seen: dict[str, Lock] = {}
+
+    def lock(gate: stages.Gate) -> Lock:
+        if gate.key not in seen:
+            seen[gate.key] = cells_lock(e, gate)
+        return seen[gate.key]
+
+    return lock
 
 
 def release_lock(e: Exercise, outcome: stages.Outcome) -> Lock:

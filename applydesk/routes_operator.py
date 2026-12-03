@@ -2490,7 +2490,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         outstanding=functools.partial(locks.outstanding, exercise),
         STATUS_CHIP=locks.STATUS_CHIP,
         now_value=stages.local_value(clock.midday(sample_data.timezone(exercise))),
-        cells_lock=functools.partial(locks.cells_lock, exercise),
+        cells_lock=locks.cells_locks(exercise),
         release_lock=functools.partial(locks.release_lock, exercise),
         blind_lock=locks.blind_lock(exercise),
         window=stages.window,

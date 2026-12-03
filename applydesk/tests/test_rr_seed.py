@@ -69,3 +69,26 @@ def test_a_second_seed_changes_nothing() -> None:
         assert session.scalar(select(func.count()).select_from(GateProgress)) == before
     finally:
         session.close()
+
+
+def test_dossiers_reads_each_gate_s_state_a_few_times_not_per_cell(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex on #4361: a gate's stored state is read per gate, not per
+    dossier cell, on the page that draws one cell per dossier and gate."""
+    from fastapi.testclient import TestClient
+
+    from applydesk.tests._host import host_with
+
+    reads: list[tuple[str, str]] = []
+    kept = rr_store.kept
+
+    def counted(public_id: str, key: str) -> rr_store.Kept:
+        reads.append((public_id, key))
+        return kept(public_id, key)
+
+    monkeypatch.setattr(rr_store, "kept", counted)
+    client = TestClient(host_with(("applydesk",))[0])
+    assert client.get("/applydesk/operator/exercises/wa9juxbc2t/dossiers").status_code == 200
+    per_gate = {k: reads.count(k) for k in set(reads)}
+    assert per_gate and max(per_gate.values()) <= 10, per_gate
