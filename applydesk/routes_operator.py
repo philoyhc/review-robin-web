@@ -1993,6 +1993,11 @@ def _rr_by_code(request: Request) -> str:
     return _rr_me(request).removesuffix("/me") + "/operator/sessions/by-code/"
 
 
+def _card_held(exercise: sample_data.Exercise, gate: stages.Gate) -> rr_store.Card:
+    """What a gate's session holds on its card: its latest set-up and send."""
+    return rr_store.card(exercise.public_id, gate.key)
+
+
 def _code_held(exercise: sample_data.Exercise, gate: stages.Gate) -> str:
     """The code a gate's session holds (ruling 56): its latest set-up or
     send's, as stored (segment AD2T), else the one it would be sent with."""
@@ -2634,7 +2639,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         # a set-up posts (segment AD2T rung 4).
         session_name=functools.partial(handoff.session_name, exercise),
         session_code=functools.partial(_code_held, exercise),
-        rr_card=lambda g: rr_store.card(exercise.public_id, g.key),
+        rr_card=functools.partial(_card_held, exercise),
         field_problems=stages.field_problems,
         rr_by_code=_rr_by_code(request),
         fields_of=stages.fields_of,
