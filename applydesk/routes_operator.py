@@ -2052,6 +2052,8 @@ def _rr_data(
         "setUp": _made_json(kept.set_up),
         "sent": _made_json(kept.sent),
         "line": state[1],
+        # Rung 5: whether its progress has been pulled, so the card shows it.
+        "pulled": bool(rr_store.kept(exercise.public_id, gate.key).done),
         "progress": [
             [email, n, done]
             for _, email, n, done in workflow.progress_of(exercise.public_id, gate.key, people)
@@ -2247,6 +2249,23 @@ _STEP_SAID = {
 }
 
 
+#: What the card says once a pull is saved, by the state it left the
+#: gate in (segment AD2T rung 5), and once a detached gate is concluded.
+_PULL_SAID = {
+    "sent": "Pulled (simulated): its session has not opened yet.",
+    "reverted": "Pulled (simulated): its session was reverted to draft; it is sent again, not"
+    " yet open, and its changes can be re-sent.",
+    "opened": "Pulled (simulated): {line}; its session is still open.",
+    "closed": "Pulled (simulated): its session has closed. Pull final results brings its"
+    " results in.",
+    "detached": "Pulled (simulated): its session was unlinked in Review Robin. Mark it"
+    " concluded once its results are entered on Dossiers.",
+    "results_in": "Results in (simulated): the gate is done. Its results do not fill the gate's"
+    " column on Dossiers yet.",
+    "concluded": "Concluded: the gate's results are what was last pulled, or entered on Dossiers.",
+}
+
+
 def _made_json(made: rr_store.Made | None) -> dict[str, str] | None:
     """A set-up or a send as the card's script reads it."""
     if made is None:
@@ -2280,6 +2299,8 @@ def _gate_rr(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Re
         or not isinstance(code, str)
     ):
         return JSONResponse({"error": "Not saved: the page sent nothing to save."}, status_code=400)
+    if kind in ("pull", "conclude"):
+        return _gate_rr_pulled(exercise, found, kind, revision, identity)
     was = rr_store.card(exercise.public_id, found.key)
     session = db.new_session()
     try:
@@ -2320,6 +2341,55 @@ def _gate_rr(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Re
             "revision": now.revision,
             "setUp": _made_json(now.set_up),
             "sent": _made_json(now.sent),
+        }
+    )
+
+
+def _gate_rr_pulled(
+    exercise: sample_data.Exercise,
+    found: stages.Gate,
+    kind: str,
+    revision: int,
+    identity: Identity,
+) -> Response:
+    """*Pull results* (or *Pull final results*) and *Mark concluded*,
+    saved (segment AD2T rung 5). The card's page reloads after either: a
+    pull can open the gate, which locks its pairs (ruling 29), and only
+    the page draws that."""
+    session = db.new_session()
+    try:
+        actor = people.resolve(session, identity)
+        if kind == "pull":
+            was, now = rr_store.pull(session, exercise, found.key, revision, actor)
+        else:
+            rr_store.conclude(session, exercise, found.key, revision, actor)
+            was, now = "detached", "results_in"
+        session.commit()
+    except rr_store.Refused as why:
+        session.rollback()
+        return JSONResponse({"error": str(why), "key": why.key}, status_code=409)
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        return JSONResponse(
+            {"error": "Not saved: the card has moved on. Reload and try again."},
+            status_code=409,
+        )
+    finally:
+        session.close()
+    if kind == "conclude":
+        said = "concluded"
+    elif now == "sent" and was not in ("sent", ""):
+        said = "reverted"
+    else:
+        said = now
+    line = workflow.gate_state(exercise.public_id, found.key)[1]
+    return JSONResponse(
+        {
+            "said": _PULL_SAID[said].format(line=line or "no reviews yet"),
+            "revision": rr_store.card(exercise.public_id, found.key).revision,
+            "reload": True,
         }
     )
 

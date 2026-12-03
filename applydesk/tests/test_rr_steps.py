@@ -125,7 +125,7 @@ def test_a_stale_card_and_a_bad_post_are_refused() -> None:
     stale = _post(client, "set_up", revision=99)
     assert stale.status_code == 409 and stale.json()["key"] == "stale"
     assert client.post(f"{PAGE}/g3/rr", json={"step": "set_up"}).status_code == 400
-    assert _post(client, "pull").json()["key"] == "bad_step"
+    assert _post(client, "invite").json()["key"] == "bad_step"
     assert _post(client, "resend").json()["key"] == "not_sent"
     assert _transfers() == []
 

@@ -1,5 +1,5 @@
-"""The Review Robin card's Send and Re-send in a real Chromium (segment
-AD1M rung 4), simulated in the tab (ruling 55). Skips without a Chromium
+"""The Review Robin card in a real Chromium (segment AD1M rung 4), its
+steps saved on the server (segment AD2T) and Review Robin simulated. Skips without a Chromium
 build, as `test_form_browser.py`'s."""
 
 from __future__ import annotations
@@ -155,26 +155,32 @@ K7 = f"{ORIGIN}/applydesk/operator/exercises/k7mfr3pq8z/evaluations"
 
 def test_pull_reads_progress_and_a_closed_session_s_final_pull_concludes(page: Page) -> None:
     """Ruling 57: a pull while the session is open reads progress only;
-    once it has closed, *Pull final results* marks the gate *Results in*."""
+    once it has closed, *Pull final results* marks the gate *Results in*.
+    Each is saved (segment AD2T rung 5), and the page reloads to show it."""
     page.goto(f"{K7}/g1")  # open, 2 of its 4 pairs reviewed (AD-32)
     card = _card(page)
     pull = card.locator('[data-rr-act="pull"]')
     assert pull.inner_text() == "Pull results" and pull.is_enabled()
-    # The table starts shut, the actions above it in view (author, 2026-11-20).
+    # The table starts shut, the actions above it in view (author, 2026-11-20),
+    # its progress as last pulled.
     people = card.locator("[data-rr-people]")
     assert people.get_attribute("open") is None and pull.is_visible()
-    assert card.locator("[data-rr-done]").first.text_content() == "—"
-    pull.click()
+    assert " of " in (card.locator("[data-rr-done]").first.text_content() or "")
+    with page.expect_event("load"):
+        pull.click()
+    card = page.locator("#ev-rr")
+    assert card.locator("[data-rr-fold]").get_attribute("open") is not None
     assert people.get_attribute("open") is not None  # a pull opens what it filled
     assert _said(page) == "Pulled (simulated): 2 of 4 reviewed; its session is still open."
-    assert " of " in card.locator("[data-rr-done]").first.inner_text()
     assert page.locator(".ev-head [data-gate-state]").text_content() == "Sent"
     page.goto(f"{K7}/g2")  # closed, not pulled
     card = _card(page)
     pull = card.locator('[data-rr-act="pull"]')
     assert pull.inner_text() == "Pull final results"
     assert card.locator('[data-rr-act="invite"]').get_attribute("title") == "Its session has closed"
-    pull.click()
+    with page.expect_event("load"):
+        pull.click()
+    card = page.locator("#ev-rr")
     assert _said(page).startswith("Results in (simulated): the gate is done.")
     assert page.locator(".ev-head [data-gate-state]").text_content() == "Results in"
     assert card.locator("[data-rr-link]").inner_text() == "Linked; its results are in"
@@ -184,15 +190,29 @@ def test_pull_reads_progress_and_a_closed_session_s_final_pull_concludes(page: P
         done.locator("[data-rr-done]").inner_text()
         == done.locator("td").nth(1).inner_text() + " of " + done.locator("td").nth(1).inner_text()
     )
+    # Saved, so Evaluations and another tab read it too.
     page.goto(K7)
     assert page.locator('tr[data-gate="g2"] [data-gate-state]').text_content() == "Results in"
-    page.goto(f"{K7}/g3")  # detached
+
+
+def test_a_detached_gate_is_marked_concluded(page: Page) -> None:
+    """Ruling 58: a detached gate is never pulled; the operator concludes it."""
+    page.goto(f"{K7}/g3")
     card = _card(page)
     for act in ("pull", "invite", "remind"):
         btn = card.locator(f'[data-rr-act="{act}"]')
-        assert (
-            btn.is_disabled() and btn.get_attribute("title") == "Detached: unlinked in Review Robin"
-        )
+        assert btn.is_disabled()
+        assert (btn.get_attribute("title") or "").startswith("Detached: unlinked in Review Robin")
+    conclude = card.locator('[data-rr-act="conclude"]')
+    assert conclude.is_visible() and conclude.is_enabled()
+    with page.expect_event("load"):
+        conclude.click()
+    card = page.locator("#ev-rr")
+    assert _said(page).startswith("Concluded: the gate's results are what was last pulled")
+    assert page.locator(".ev-head [data-gate-state]").text_content() == "Results in"
+    assert card.locator('[data-rr-act="conclude"]').is_hidden()
+    page.goto(f"{K7}/g1")
+    assert _card(page).locator('[data-rr-act="conclude"]').is_hidden()
 
 
 def test_invite_and_remind_show_the_email_first(page: Page) -> None:
