@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 
-from applydesk import workflow
+from applydesk import rr_store, workflow
 from applydesk.stages import (
     Field,
     Gate,
@@ -133,8 +133,8 @@ STAGES: tuple[Stage, ...] = (
     Stage(6, "Final results", span(day(2026, 11, 25), day(2026, 12, 12)), (_O3,)),
 )
 GATES = {
-    "g1": ("Results in", "92 of 92 reviewed"),
-    "g2": ("Results in", "92 of 92 reviewed"),
+    "g1": "results_in",
+    "g2": "results_in",
 }  # g3 not sent: whether it is Ready is derived (AD-33)
 APPLICANTS, EVALUATORS = workflow.APPLICANTS, workflow.EVALUATORS
 SENDS = frozenset(
@@ -162,7 +162,16 @@ WRITTEN = frozenset(
 def install(monkeypatch: pytest.MonkeyPatch) -> str:
     """The fellowship's process on ``EX``, for one test; its ID."""
     patch_sample_timeline(monkeypatch, EX, STAGES)
-    monkeypatch.setitem(workflow._GATES, EX, GATES)  # pyright: ignore[reportPrivateUsage]  -- as above
+    # Its gates are the patched timeline's, with no rows to store a state
+    # in (segment AD2T), so their kept state is patched as its pairs are.
+    kept = rr_store.kept
+
+    def kept_or_fellowship(public_id: str, gate_key: str) -> rr_store.Kept:
+        if public_id == EX and gate_key in GATES:
+            return rr_store.Kept(GATES[gate_key], {}, 92, 92)
+        return kept(public_id, gate_key)
+
+    monkeypatch.setattr(rr_store, "kept", kept_or_fellowship)
     monkeypatch.setitem(workflow._SENDS, EX, SENDS)  # pyright: ignore[reportPrivateUsage]  -- as above
     monkeypatch.setitem(workflow._WRITTEN, EX, WRITTEN)  # pyright: ignore[reportPrivateUsage]  -- as above
     return EX

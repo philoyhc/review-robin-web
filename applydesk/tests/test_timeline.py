@@ -291,7 +291,7 @@ def test_home_s_operator_part_says_how_each_stage_stands() -> None:
     form, (g1, _), (o1,), (g3,), (o2,) = rows[0][0], rows[1], rows[2], rows[3], rows[4]
     assert (form.state, form.detail) == ("Closed", "100 submitted · 3 drafts")
     assert (g1.state, g1.target) == ("Results in", "g1")
-    assert "2,980 pairs · 100 of 100 reviewed" in g1.detail
+    assert "2,980 pairs · 2,980 of 2,980 reviewed" in g1.detail
     assert g3.detail == (
         "Suggested, then approved · Residential staff 2 · Total 2 · 80 pairs"
         " · 40 dossiers to approve"

@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Locator, Page, Route, expect
 
+from applydesk.tests import _rr
 from applydesk.tests.test_form_browser import page as page
 
 ORIGIN = "http://applydesk.test"
@@ -50,7 +51,7 @@ def _saved_as(monkeypatch: pytest.MonkeyPatch, key: str, **changes: object) -> N
     pairs; and not sent, so its page takes changes."""
     from dataclasses import replace
 
-    from applydesk import db, process_store, stages, workflow
+    from applydesk import db, process_store, stages
 
     built = tuple(
         replace(st, columns=tuple(replace(c, **changes) if c.key == key else c for c in st.columns))
@@ -63,7 +64,7 @@ def _saved_as(monkeypatch: pytest.MonkeyPatch, key: str, **changes: object) -> N
     finally:
         session.close()
     # Not sent: whether it is Ready is derived (AD-33).
-    monkeypatch.delitem(workflow._GATES[MODEL], key, raising=False)  # pyright: ignore[reportPrivateUsage]  -- a sample's state
+    _rr.put(MODEL, key, "")
 
 
 def _row(page: Page, who: str, evaluator: str = "") -> Locator:
@@ -239,9 +240,7 @@ def test_a_source_s_min_and_max_hold_as_the_total_s(
 def test_no_one_is_offered_to_review_themself(page: Page, monkeypatch: pytest.MonkeyPatch) -> None:
     """Gate 1's current RAs review every applicant but themselves: Aisha,
     an RA applying to return, is not offered for her own dossier."""
-    from applydesk import workflow
-
-    monkeypatch.delitem(workflow._GATES[MODEL], "g1")  # pyright: ignore[reportPrivateUsage]  -- not sent
+    _rr.put(MODEL, "g1", "")  # not sent
     page.goto(GATE3.replace("g3", "g1"))
     _add(page, "Aisha Bello")
     # Her 29 reviewers are on it already: no one is left but herself, and

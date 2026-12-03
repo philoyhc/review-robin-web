@@ -240,5 +240,5 @@ def test_a_gate_with_no_evaluators_or_undecided_entry_is_not_ready(
     monkeypatch.setattr(stages, "sources_of", lambda _e, _g: ((), Total(0, 0)))
     assert workflow.gate_state(RA, "g3") == ("Not ready", "No evaluators yet")
     # Sent or complete, the state is Review Robin's, never derived.
-    assert workflow.gate_sent(RA, "g1") == ("Results in", "100 of 100 reviewed")
+    assert workflow.gate_sent(RA, "g1") == ("Results in", "2,980 of 2,980 reviewed")
     assert workflow.gate_sent(RA, "g3") == ("Not sent", "")

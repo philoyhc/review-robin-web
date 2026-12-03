@@ -2033,7 +2033,8 @@ def _rr_data(
         ],
         "line": state[1],
         "progress": [
-            [email, n, done] for _, email, n, done in workflow.progress_of(*state, people)
+            [email, n, done]
+            for _, email, n, done in workflow.progress_of(exercise.public_id, gate.key, people)
         ],
         "exercise": exercise.name,
         "gate": gate.label or f"Gate {gate.number}",

@@ -19,28 +19,6 @@ from applydesk.sample_data import Exercise
 if TYPE_CHECKING:
     from applydesk.email_store import Template
 
-#: Each sample gate sent to Review Robin, its state and its line (ruling
-#: 14: Not ready → Ready → Sent → Results in). A gate missing here is not
-#: sent: whether it is Ready is derived (``gate_readiness``, AD-33).
-_GATES: dict[str, dict[str, tuple[str, str]]] = {
-    "wa9juxbc2t": {
-        "g1": ("Results in", "100 of 100 reviewed"),
-        "g2": ("Results in", "100 of 100 reviewed"),
-        # Mid Stage 3 (rulings 29, 30): the staff interview entered, its
-        # pairs being approved on Evaluations, not yet sent: its state is
-        # derived (gate_readiness, AD-33).
-    },
-    # Ruling 57's states (segment AD1M): the second reading's session
-    # closed in Review Robin, its results waiting for *Pull final
-    # results*; the moderation unlinked there, so detached here.
-    "k7mfr3pq8z": {
-        "g1": ("Sent", "3 of 5 reviewed"),
-        "g2": ("Closed", "4 of 4 reviewed"),
-        "g3": ("Detached", "2 of 4 reviewed when unlinked"),
-    },
-}
-
-
 APPLICANTS, EVALUATORS = "Applicants", "Evaluators"
 
 
@@ -277,22 +255,41 @@ def gate_opened(state: str, line: str) -> bool:
     return state in ("Results in", "Closed", "Detached") or (state == "Sent" and bool(line))
 
 
+#: A stored state (`models.RR_STATES`) as the pages name it; a gate only
+#: set up reads as not sent, its readiness derived (AD-33).
+_SENT_LABEL = {
+    "sent": "Sent",
+    "opened": "Sent",
+    "closed": "Closed",
+    "detached": "Detached",
+    "results_in": "Results in",
+}
+
+
 def gate_sent(exercise_id: str, key: str) -> tuple[str, str]:
-    """A gate's state as Review Robin reports it, one of ``SENT_STATES``
-    with its line, else ("Not sent", ""). For the many callers that ask
-    only whether a gate is sent, opened or complete: no readiness is
+    """A gate's state as Review Robin last reported it (segment AD2T), one
+    of ``SENT_STATES`` with its line, else ("Not sent", ""). The line is
+    counted from the progress the last pull stored, "18 of 27 reviewed",
+    and is empty for a session not yet opened. For the many callers that
+    ask only whether a gate is sent, opened or complete: no readiness is
     worked out (the cold read on AD-33: deriving it for every row on
     Dossiers nearly doubled the page's time)."""
-    known = _GATES.get(exercise_id, {}).get(key)
-    if known and known[0] in SENT_STATES:
-        return known
-    return ("Not sent", "")
+    from applydesk import rr_store
+
+    kept = rr_store.kept(exercise_id, key)
+    label = _SENT_LABEL.get(kept.state)
+    if label is None:
+        return ("Not sent", "")
+    if kept.state == "sent":
+        return (label, "")
+    line = f"{kept.reviewed:,} of {kept.pairs:,} reviewed"
+    return (label, f"{line} when unlinked" if kept.state == "detached" else line)
 
 
 def gate_state(exercise_id: str, key: str) -> tuple[str, str]:
     """A gate's state and its line, e.g. ("Sent", "18 of 27 interviewed").
     A gate not yet sent is *Ready* only as ``gate_readiness`` derives it
-    (AD-33): the sample records only what Review Robin would report."""
+    (AD-33): only what Review Robin reports is stored (segment AD2T)."""
     sent = gate_sent(exercise_id, key)
     if sent[0] != "Not sent":
         return sent
@@ -349,21 +346,18 @@ def gate_readiness(exercise_id: str, gate: stages.Gate) -> str:
 
 
 def progress_of(
-    state: str, line: str, people: tuple[tuple[str, str, int], ...]
+    exercise_id: str, key: str, people: tuple[tuple[str, str, int], ...]
 ) -> tuple[tuple[str, str, int, int], ...]:
-    """Each paired evaluator's progress as *Pull results* would read it
-    from Review Robin (segment AD1M rung 5): (name, email, pairs, done).
-    The sample keeps only the gate's line, "3 of 5 reviewed", so each
-    evaluator is shown that share of their pairs; a closed session or
-    results in, all of them; a gate not opened, none."""
-    found = re.match(r"\s*(\d+) of (\d+)", line)
-    if state in ("Results in", "Closed"):
-        share = 1.0
-    elif state in ("Sent", "Detached") and found and int(found.group(2)):
-        share = int(found.group(1)) / int(found.group(2))
-    else:
-        share = 0.0
-    return tuple((name, email, n, round(n * share)) for name, email, n in people)
+    """Each paired evaluator's progress as the last pull stored it (segment
+    AD2T): (name, email, pairs, done), matched by email; none done for an
+    evaluator the pull did not report, or a gate whose session has not
+    opened."""
+    from applydesk import rr_store
+
+    done = rr_store.kept(exercise_id, key).done or {}
+    return tuple(
+        (name, email, n, min(n, done.get(email.casefold(), 0))) for name, email, n in people
+    )
 
 
 def sends(exercise_id: str, item: str, audience: str) -> bool:

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from applydesk import db, pairs, people, stages, workflow
 from applydesk.models import AuditEvent, Dossier, Exercise, Gate, GateDossier, Pair, Person
+from applydesk.tests import _rr
 from applydesk.tests._host import host_with
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
@@ -279,10 +280,10 @@ def test_only_a_suggested_gate_approves_and_an_archived_exercise_changes_nothing
 ) -> None:
     from datetime import UTC, datetime
 
+    _rr.put(MODEL, "g2", "")  # not sent
     session = db.new_session()
     try:
         ex = _model(session)
-        monkeypatch.delitem(workflow._GATES[MODEL], "g2")  # pyright: ignore[reportPrivateUsage]  -- not sent
         g2 = _gate(session, "g2")
         gate = stages.gate_keyed(stages.plan_of(MODEL), "g2")
         assert gate is not None and gate.mode != "suggested"
