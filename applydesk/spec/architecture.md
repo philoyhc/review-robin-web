@@ -54,6 +54,8 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/home_ops.py` | The operator's part of Home's timeline |
 | `applydesk/extract.py` | Extract data's files: names, columns and rows |
 | `applydesk/handoff.py` | The bundle a gate is sent to Review Robin with: the reviewers, reviewees, relationships and settings CSVs |
+| `applydesk/review_robin.py` | Review Robin as Apply Desk reaches it, the one seam a gate's steps go through: `transfer` (a set-up, send or re-send) and `pull`. Simulated on the server until AD6 ("Review Robin") |
+| `applydesk/rr_store.py` | A gate's Review Robin life in the database ("Review Robin"): `step`, `pull` and `conclude` (the card's saved steps), `seed_samples`, and the readers `kept` and `card`. Flushes, never commits |
 | `applydesk/process_save.py` | Process's *Save*, before the store: the page's snapshot shape-checked and built back into stages (`build`), minting the keys of what the page added; `build(checking=True)` serves the rules check |
 | `applydesk/form_store.py` | An exercise's form in the database: `parse`, `load`, `stored`, `revision`, `save` (under `panels_store.lock`, guarded by `exercise.form_revision`; "Form"); `freeze` (the form kept as a `form_version` when its stage is published), `current_version` (the latest) and `as_form` (a version in the pages' shape) |
 | `applydesk/submissions.py` | An applicant's draft and its submission ("Applications"): `start`, `save` and `submit` (each checks `eligibility.may_apply` and `is_open`, refusing with `Refused` and its `key`), `problems` (submit's checks over a version's cards), `from_post`, and the readers the routes and pages use: `draft_of`, `start_refusal`, `startable`, `people_pools`, `pool_members`, `pool_search` and `known_in` (whom a *Select people* answer may name, the directory asked only by the caller). Flushes, never commits |
@@ -132,7 +134,10 @@ Apply Desk has its own database, `applydesk`, laid out as Utilities'.
   `outcome_decision`, `outcome_release.withdrawn_at` and
   `exercise.dossiers_revision`; existing exercises hold no cells) and
 `ad2p1_pairs.py` (revision `ad2p1pairs` after `ad2h1cells`: `pair`,
-`gate_dossier` and `gate.pairs_revision`; existing gates hold no pairs).
+`gate_dossier` and `gate.pairs_revision`; existing gates hold no pairs) and
+`ad2t1_gate_lifecycle.py` (revision `ad2t1gatelifecycle` after `ad2p1pairs`:
+`gate.rr_state`, the six step timestamps and `gate.rr_revision`, `gate_transfer`
+and `gate_progress`; existing gates hold no state, transfer or progress).
 
 | Table (model) | Holds |
 |---|---|
@@ -144,12 +149,14 @@ Apply Desk has its own database, `applydesk`, laid out as Utilities'.
 | `exercise_operator` (`ExerciseOperator`) | A grant: (exercise, person) unique, `is_owner`, `added_by_id`, `added_at`, `removed_at` |
 | `audit_event` (`AuditEvent`) | `at`, `event_type`, `actor_id`, `exercise_id`, `detail` (JSON) |
 | `stage` (`Stage`) | One stage: `key` (`s<n>`), `position`, `name`, `starts_at` and `ends_at` (NULL when unset), `status` (`draft` or `published`), `shown`; `kind` (`form`, `candidates`, `outcome`, `gates`, or empty while the stage holds nothing), which the server derives from the items a save carries; on the stage holding the form, its state (`form_state`: `draft`, `open`, `closed`; NULL elsewhere) with `form_opened_at` and `form_closed_at`; `retired_at`. (exercise, `key`) unique. The form's window is the stage's own `starts_at` and `ends_at`; an outcome's stage is a milestone, its one date `ends_at` with `starts_at` NULL; Create dossiers' stage is undated and `shown` false. Migration `applydesk/alembic/versions/ad2z1_stage_kind.py`, revision `ad2z1stagekind` after `ad4c1answers`, which carries each one-kind stage's rows across and drops `holds_form`, `holds_candidates`, `form_opens_at` and `form_closes_at` |
-| `gate` (`Gate`) | One gate: its `stage_id`, `key` (`g<n>`), `position` in its stage, `label`, `via`, `description`, `confidential`, `mode`, `total_min` and `total_max`, `review_from` and `review_to` (used only in a stage of several gates, blank meaning the stage's), `shown` (its own *Shown to candidates*, default true; a stage of several gates is shown while one of its gates is, a lone gate takes its stage's), `rule` (JSON), `pairs_revision` (integer, 0 until the gate's pairs are first reconciled; moves with every change to them), `retired_at`. (exercise, `key`) unique. Its number is computed, for display only. `shown` is migration `applydesk/alembic/versions/ad2z2_gate_shown.py`, revision `ad2z2gateshown` after `ad2z1stagekind`, backfilled from each gate's stage |
+| `gate` (`Gate`) | One gate: its `stage_id`, `key` (`g<n>`), `position` in its stage, `label`, `via`, `description`, `confidential`, `mode`, `total_min` and `total_max`, `review_from` and `review_to` (used only in a stage of several gates, blank meaning the stage's), `shown` (its own *Shown to candidates*, default true; a stage of several gates is shown while one of its gates is, a lone gate takes its stage's), `rule` (JSON), `pairs_revision` (integer, 0 until the gate's pairs are first reconciled; moves with every change to them), `retired_at`. (exercise, `key`) unique. Its number is computed, for display only. `shown` is migration `applydesk/alembic/versions/ad2z2_gate_shown.py`, revision `ad2z2gateshown` after `ad2z1stagekind`, backfilled from each gate's stage. `rr_state` (`""` for none, else one of `models.RR_STATES`: `set_up`, `sent`, `opened`, `closed`, `detached`, `results_in`), the timestamps `set_up_at`, `sent_at`, `opened_at`, `closed_at`, `detached_at` and `concluded_at` (each stamped once, when the gate first reaches or passes that step), and `rr_revision` (integer, 0 until a card step first changes it; moves with every one). *Not ready* and *Ready* are derived, never stored ("Review Robin") |
 | `gate_field` (`GateField`) | A response field: `gate_id`, `key` (`f<n>`), `position`, `label`, `type`, `min`, `max`, `step`, `options`, `scale` (boolean: a Review Robin scale on an Integer or Decimal) and `scale_labels` (`start\|middle\|end`, "" for none), `required`, `help`, `retired_at`. (gate, `key`) unique |
 | `gate_result` (`GateResult`) | A result: `gate_id`, `key` (`r<n>`), `position` (1 is the headline), `name`, `field_id` (the `gate_field` it collates, nullable), `derive`, `value`, `at_least`, `ignore_zero`, `retired_at`. (gate, `key`) unique |
 | `gate_source` (`GateSource`) | An evaluator source: `gate_id`, `rank`, `kind`, `ref` (a panel key or a Form question key), `min`, `max`, `all_members` |
 | `pair` (`Pair`) | One evaluator on one dossier at one gate: `gate_id`, `dossier_id`, `person_id`, `source_kind` (`panel` or `nominated`), `source_ref` (the panel's or question's key), `source_rank` (the source row's place among the gate's sources, so a panel named on two rows is two sources), `position` among the dossier's evaluators, `made_by` (`fill` or `hand`; `models.PAIR_MADE_BY`) and `made_at`. (gate, dossier, person) unique (`uq_pair_triple`). The evaluator's person is the one their Panels roster row names, else the pending person their address keeps |
 | `gate_dossier` (`GateDossier`) | A dossier's standing at a gate, a row made when first needed: `gate_id`, `dossier_id`, `approved_at` and `approved_by_id` (ruling 34), `edited_at` (set by any hand change, a removal included, so a removed pair is never filled back) and `flagged` (the reason a recompute left the dossier alone, "" for none). (gate, dossier) unique (`uq_gate_dossier_pair`) |
+| `gate_transfer` (`GateTransfer`) | One transfer to Review Robin: `gate_id`, `transfer_id` (the sender's UUID, unique), `kind` (`set_up`, `send` or `resend`), `session_name` and `session_code` as sent, `digest` (the bundle's), the files as sent as CSV text (`reviewers_csv`, `reviewees_csv`, `relationships_csv`, `settings_csv`; a set-up holds `settings_csv` alone), the receipt (`status`, `session_home_url`), `made_by_id` and `made_at`. Rows are never changed or deleted; a gate's latest send or re-send is its frozen copy |
+| `gate_progress` (`GateProgress`) | One paired evaluator's progress at a gate as the last pull reported it: `gate_id`, `person_id` (unique together), `pairs`, `done` (never above `pairs`) and `pulled_at`. A pull replaces a gate's rows |
 | `form_card` (`FormCard`) | One card of an exercise's form: `exercise_id`, `key` (`q<n>`, server-minted, never reused), `position`, `kind` (`field`, `section`, `pagebreak`), `type`, `label`, `help`, `min`, `max`, `step`, `options`, `exclusive`, `ratio_w`, `ratio_h`, `pool` (a panel key or `institution`), `required`, `shown`, `prefill` (a dossier field's key, `d<n>`, "" for none) and `prefill_mode` (`edit` or `show`, "" with no `prefill`), `retired_at`. (exercise, `key`) unique. `prefill` and `prefill_mode` are migration `applydesk/alembic/versions/ad4g2_form_card_prefill.py`, revision `ad4g2formcardprefill`, and travel with a card into `form_version.frozen`. The exercise's `form_title`, `form_description` and `form_revision` (0 until Form is first saved) sit on `exercise`; migration `applydesk/alembic/versions/ad2d1_form.py`, revision `ad2d1form` after `ad2e1panels` |
 | `panel` (`Panel`) | A panel: `exercise_id`, `key` (`panel-<n>`, server-minted, never reused), `name` and `name_key` (casefolded), `position`, `retired_at`. (exercise, `key`) unique; (exercise, `name_key`) unique among live panels (`uq_panel_live_name`) |
 | `roster_entry` (`RosterEntry`) | One person on an exercise's Panels table, on a panel or none: `exercise_id`, `person_id`, `name` (as typed; blank when it equals the address), `note` (one per person), `position`, `retired_at`. (exercise, person) unique, so removing and re-adding revives the row |
@@ -329,6 +336,62 @@ dossier's standing there in `gate_dossier` (rulings 27, 34, 82). The fill
   hold pairs or a flag). Each reads in a session of its own.
 - **Nominated sources** read `sample_data.nominees` until nominations are
   stored; the proposer does not care where its offers come from.
+
+### Review Robin
+
+`applydesk/rr_store.py` keeps a gate's life in Review Robin in `gate.rr_state`,
+`gate_transfer` and `gate_progress`; `applydesk/review_robin.py` is the only
+module that reaches Review Robin. Both live in the Review Robin card's
+contract (`applydesk/spec/applications.md`, *The Evaluations page*).
+
+- **States and moves.** `rr_state` is none, then `set_up` (a set-up), then
+  `sent` (a send, which may come first). A pull moves `sent` to `opened`,
+  `opened` to `closed` or `detached`, and `opened` back to `sent` when Review
+  Robin reports the session reverted to draft. `closed` becomes `results_in`
+  by a pull; `detached` by `conclude`. `workflow.gate_opened` reads `opened`,
+  `closed`, `detached` and `results_in` as opened, so `locks`, `pairs` and
+  `extract` follow the stored state. `workflow.gate_sent` reads it through
+  `rr_store.kept`, its line counted from `gate_progress`, "18 of 27
+  reviewed", never stored.
+- **The adapter seam.** `review_robin.transfer(kind, transfer_id, creating, name,
+  code, files)` answers a `Receipt` (`created`, or `updated` for a send after
+  a set-up and for a re-send; the Session Home by code); `review_robin.pull(
+  exercise_id, gate_key, held)` answers a `Report` (state and each
+  evaluator's done count by person ID) or None for a session it does not know.
+  Until AD6 both are simulated on the server: Apply Desk refuses what Review
+  Robin would before calling, so every transfer is received; a pull answers
+  from the samples' seeded reports, each evaluator's done count that share
+  of their pairs; a session it never saw stays *sent*, unopened. AD6 replaces
+  the module's bodies and nothing else.
+- **`step(session, sample, gate_key, revision, kind, name, code, make_bundle,
+  actor)`** (`kind`: `set_up`, `send`, `resend`), **`pull(…)`** and
+  **`conclude(…)`** each lock the exercise's row, then the gate's, and refuse
+  with `Refused` and a `key` (the route answers 409 with it) a stale
+  `revision`, an archived or gone exercise or gate, and what the card's
+  contract refuses. A step raises `gate.rr_revision`, and a transfer
+  also writes its `gate_transfer` row, in the caller's transaction with the
+  audit event. `make_bundle` runs once both locks are held, so a Process or
+  pairs save, which takes the exercise's lock too, cannot land between the
+  files read and the send recorded. A re-send compares digest, name and code
+  with the latest send's row. Each transfer has its own `transfer_id`; a send
+  after a set-up, and a re-send, name the first set-up or send's (`creating`).
+- **`record`** applies a report: sets `rr_state`, stamps each step the gate
+  passed once, and replaces the gate's `gate_progress` rows, one per paired
+  evaluator, `done` capped at their pairs. `seed_samples` records each sample
+  gate's report once (a gate already holding a state is left), after the
+  seed has stored the pairs; a gate whose session the adapter does not know is
+  left with none.
+- **Readers.** `kept(public_id, gate_key)` answers the state, each evaluator's
+  done count by casefolded email, and the totals; `card(public_id, gate_key)`
+  the revision and the latest set-up and send (a re-send counts as a send).
+  Each reads in a session of its own.
+- **Audit.** `gate.seeded` (counts: `gates`; the seed), `gate.set_up` and
+  `gate.sent` (counts: `files`; `refs.gate_id`, `refs.transfer_id`;
+  `context`: `gate`, `kind`, `code`; a send and a re-send are both
+  `gate.sent`, told apart by `context.kind`), `gate.pulled` (counts:
+  `evaluators`, `done`; `refs.gate_id`; `context`: `gate`, `from`, `to`) and
+  `gate.concluded` (a changes envelope, `rr_state`: `detached` to `results_in`;
+  `refs.gate_id`; `context.gate`).
 
 ### Panels
 
@@ -663,7 +726,9 @@ file) and the directory's `directory_*` counts; `context.mode`, `upsert` or `rep
 envelope: `added`, `already`, `bad` and the directory's `directory_*` counts;
 `context.directory_unchecked` when any address went unchecked), `dossier_field.saved` (a counts envelope: `added`, `changed`, `retired`; written when a save changed anything) and
 `exercise.directory_rechecked` (the directory's counts, `directory_held`
-when any; `context.list`: `candidates`, `invitees` or `panels`). A directory find is audited to the searcher, not the
+when any; `context.list`: `candidates`, `invitees` or `panels`), and
+`gate.seeded`, `gate.set_up`, `gate.sent`, `gate.pulled` and `gate.concluded`
+("Review Robin"). A directory find is audited to the searcher, not the
 person found.
 
 ### The seed

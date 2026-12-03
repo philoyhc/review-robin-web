@@ -67,7 +67,10 @@ Decisions confirmed at build:
 - **Apply Desk refuses what Review Robin would** before the adapter is called, under the exercise and gate locks. The bundle is built only once both locks are held (Codex on #4362). Re-send follows a send (judgment call).
 - **The server chooses the final pull.** A pull of a *closed* gate brings its results in. A session the simulated Review Robin does not know keeps the gate's state and the progress last pulled.
 - **The page reloads after a pull or *Mark concluded*,** because a pull can open the gate and so lock its pairs. What was saved is shown once after the reload. Progress shows on load once pulled, the samples' seeded progress included.
+- **A code conflict checks every other gate's code:** its latest set-up or send's, else the code it would be sent with (ruling 56, as the card checked it before). `spec-writer` flagged that this goes beyond the plan's wording; it is kept.
 - **The fellowship test exercise,** whose gates exist only in a patched timeline, patches `rr_store.kept`. Other tests move a gate through `applydesk/tests/_rr.py`.
+
+**`spec-writer` at close** flagged five points: two were already judgment calls, one was the code-conflict line above, one was a stale "in the tab" about a removed gate's discard (fixed), and one asked for the head chip, link line and Evaluations' row to be checked against the templates, which held.
 
 **Reads:** one cumulative `diff-reviewer` read at rung 5, over `5006730..d0caf6c` (about 2,100 lines). It found three defects, all fixed in rung 5:
 - the creating transfer was the latest, not the first;
