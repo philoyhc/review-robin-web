@@ -1478,7 +1478,7 @@
       // Nor a session: Create Review Robin session waits for the save
       // (segment 23J, amended), whatever its original's was.
       added.querySelectorAll("[data-pc-rr-box]").forEach(function (box) {
-        ["data-name", "data-code", "data-made", "data-revision", "data-post", "data-set-up"].forEach(function (a) { box.removeAttribute(a); });
+        ["data-name", "data-code", "data-made", "data-rr-revision", "data-post", "data-set-up"].forEach(function (a) { box.removeAttribute(a); });
         // As a new gate says it (the template's own reason): a draft
         // exercise's gates wait for publishing first.
         var fresh = document.getElementById("pc-new-gate").content.querySelector("[data-pc-rr-box]");
@@ -2293,7 +2293,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ step: "set_up", revision: Number(box.dataset.revision), name: name, code: code })
+      body: JSON.stringify({ step: "set_up", revision: Number(box.dataset.rrRevision), name: name, code: code })
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (got) { return { ok: res.ok, got: got }; });
     }).then(function (r) {
@@ -2304,7 +2304,7 @@
         draw();
         return;
       }
-      box.dataset.revision = String(r.got.revision);
+      box.dataset.rrRevision = String(r.got.revision);
       box.setAttribute("data-made", "");
       box.setAttribute("data-set-up", "");
       if (tab) tab.location.href = urlOf(code);
