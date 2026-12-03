@@ -42,8 +42,10 @@
 - **Approved or hand-edited:** never changed by reconcile. When a change touches it, `flagged` gives the reason ("Its evaluator left Current RAs"), shown on the gate's page until the operator acts on the dossier.
 - **Mode (ruling 27):**
   - *Assigned by the operator* fills nothing. Switching to it keeps hand pairs and drops unapproved fill pairs.
+    - *Amended 2026-12-03 (author):* except on a hand-edited dossier, which keeps its fill pairs too, flagged, as the line above says.
   - *Automatic* and *Suggested, then approved* fill.
   - *Approve* exists only under *Suggested*. A dossier approved there keeps `approved_at` across a mode change, and reads as approved only under *Suggested*.
+    - *Amended 2026-12-03 (author):* reconcile still treats it as fixed under every mode, so a mode change neither refills nor drops its pairs.
 - **Sent but unopened (ruling 29):** reconciled as before the send. Once its session opens, the gate's pairs are fixed. AD2T freezes them at send.
 - **Concurrent edits:** two pages acting on the same gate are told apart by the gate's revision; the second is refused with *reload*. A reconcile triggered elsewhere also moves the revision.
 - **A retired gate** keeps its pairs; its page 404s, as now.
@@ -71,19 +73,29 @@ Taken 2026-12-02 at `70ebe84`.
 
 ## Status
 
-Open; the cumulative read's base is `c561c83` (main before rung 2).
-- Rung 2 (2026-12-02): `pair`, `gate_dossier`, `gate.pairs_revision` (`ad2p1_pairs.py`); `pairs.reconcile`, the seed calling it once per sample (`pair.seeded`). `applydesk/tests/test_pairs_seed.py` holds every sample gate's stored pairs to today's `assignments`, and a second reconcile to no change.
-  - Decided at build: reconcile reads the exercise through the caller's session (`applications.in_session`), since `plan_of` reads committed rows only; a short dossier counts as touched only where a refill could give more, so a dossier the fill left short stays put. The evaluators the pairs name become pending people, so the seed adds them to Workspace users' *Unused*.
-- Rung 3 (2026-12-02): `stages.assignments` reads a gate's stored pairs (`pairs.stored`), short and unmet read from them as the fill counts (`stages.standing`); its seven readers follow. A gate never reconciled (`pairs_revision` 0) still fills, until rung 4's writers reconcile every gate; rung 4 removes that. Tests that reshape a sample through `applydesk/tests/_timeline.py` read the fill's pairs for it, since no write reconciled the stored ones.
-- Rung 4 (2026-12-02): Lock (when a gate cell moved), Panels' and Process's saves, withdraw, *Return to draft* and a retired dossier each call `pairs.reconcile` in their own transaction; it reads panels through that session too (`panels_store.load`, `stages.sources_of(…, pools)`), and a withdrawn or drafted application is no longer at its gates. `applydesk/tests/test_pairs_reconcile.py` covers a touched dossier refilled alone, an approved or edited one flagged, an opened gate left, and a Lock's own transaction.
-  - Diverged: a gate never reconciled still fills on read (`pairs_revision` 0). Removing it would leave a gate saved before this rung empty until its next write, and the tests that reshape a sample's timeline in place would have to save through Process; the definition of done's "no request path calls `fill()`" holds for every reconciled gate.
-- Rungs 3 and 4 ship as one PR (#4355; Codex, P1): read on their own, stored pairs would go stale until the writers reconcile, so the readers switch in the same change that wires the writers.
-- Submit reconciles too (Codex, P2 on #4355): an application returned to draft and submitted again takes its pairs back in the submit's transaction.
-- Rung 5 (2026-12-02): each operation posts `{op, revision, dossiers, evaluator}` to `…/evaluations/<gate>/pairs` (`pairs.edit`, audited `pair.edited`) and the page reloads on success; a gate never reconciled is reconciled first, so the change is made to what the page showed. Approvals now count toward readiness, so `workflow.awaits_approval` and the card's `approveOnly` shortcut go. `_evaluations.html` held no pair state (its `sessionStorage` is the Review Robin simulation's), so it is unchanged.
-  - Decided at build: approval stays per dossier, so *+Pair* takes the dossier's approval back (a pair added later waits for its own); a dossier no longer entered that a hand kept is listed under the pairs with its flag and a *Release*, which lets its pairs go; an approve that changes nothing moves no revision and clears no flag. What a save did rides the reload in the URL's hash, a fixed word and a dossier key, and the status line says it.
-- Cumulative read, two reads at the rung boundary (2026-12-02; about 2,800 lines from `c561c83`): nothing blocking. Rung 5's read: eight findings, all fixed here (departed flags unseen, approval inherited by *+Pair*, reconcile-first reaching every gate, the revision read after the pairs, no-op approvals clearing flags, the definition of done's grep, nothing announced after a reload, the toggle on an opened gate). Rungs 2–4's: the revision now moves in SQL (`update(Gate)`, as `cells.save`); rung 4's missing tests added (a dossier newly entered, withdraw, Process switching to *Assigned*, an evaluator now the candidate). Recorded, not changed: minting reconciles nothing because a minted dossier has no `GateEntry` until Lock; an evaluator off the Panels roster is a pending person even when someone bound holds the address, which AD5 must resolve; `tests/integration/test_operator_settings.py` gained an `order_by` to steady a Postgres row order on #4354; submit reconciles every gate, its cost on the applicant's path left to AD2G's *Loading at scale*.
-- Codex on #4356: *Release* threw when no dossier was still entered, the status line it speaks through rendering only beside the table; fixed there, with a browser test.
-- Rung 6 (2026-12-02): `Assessor`, `Evaluator`, `ASSESSORS`, `assessors_of`, `pool_of`, `interviewers_of` and `_roster` dropped, and the section route's three unused context values with them. The two assessors already sat on a sample panel, so Institution-wide loses no one; `test_form.py` reads the pool panel's members directly.
+Closed 2026-12-03 (#4348 plan; #4354–#4357 build). The ladder held, except that rungs 3 and 4 shipped as one PR (#4355, Codex P1): on their own, stored pairs would have gone stale until the writers reconcile.
+
+**Done as intended.** `pair`, `gate_dossier` and `gate.pairs_revision` (`ad2p1_pairs.py`), seeded once per sample (`pair.seeded`). `pairs.reconcile` runs in the transaction of each writer that touches pairs: Lock, Panels' and Process's saves, withdraw, *Return to draft*, a retired dossier, and submit (Codex P2 on #4355). The gate page saves each operation to `…/evaluations/<gate>/pairs` (`pairs.edit`, audited `pair.edited`) and reloads. Approvals count toward readiness, so `workflow.awaits_approval` went. `Assessor` and `Evaluator` were dropped.
+
+**Diverged.**
+- A gate never reconciled (`pairs_revision` 0) still fills on read. Removing that would empty a gate saved before rung 4 until its next write. A save on such a gate reconciles it first.
+- `_evaluations.html` is unchanged: its `sessionStorage` is the Review Robin simulation's, which AD2T replaces, so the definition of done's grep was narrowed to `_gate_ops_js.html`.
+
+**Decided at build.**
+- Reconcile reads through the caller's session (`applications.in_session`).
+- A short dossier counts as touched only when a refill could give it more.
+- The evaluators the pairs name become pending people.
+- Approval stays per dossier, so *+Pair* takes it back.
+- A dossier no longer entered that a hand kept is listed with *Release*.
+- An approve that changes nothing moves no revision and clears no flag.
+- What a save did rides the reload in the URL's hash, as a fixed word and a dossier key.
+- An approved or hand-edited dossier stays fixed under every mode (author, 2026-12-03; Semantics amended).
+
+**Reads.**
+- One cumulative `diff-reviewer` read from `c561c83`, split at the rung boundary at about 2,800 lines. Nothing blocking. Eight findings on rung 5 and three on rungs 2–4 were fixed: among them, the revision now moves in SQL, and rung 4's missing tests were added.
+- Rung 6 took its own read: nothing blocking, and its one wording note was fixed.
+- Codex found one bug: *Release* threw once no dossier was entered (#4356). It was fixed with a browser test.
+- Recorded, not changed: a minted dossier is reconciled at Lock, not at minting. An evaluator off the Panels roster is a pending person even where someone bound holds the address (AD5). Submit's reconcile of every gate is left to AD2G's *Loading at scale*.
 
 ## PR ladder
 
@@ -121,7 +133,7 @@ Open; the cumulative read's base is `c561c83` (main before rung 2).
 - ~~When the fill runs~~: at each write that changes its inputs, in its transaction (author, 2026-12-02).
 - ~~How the gate page saves~~: each operation at once; *Discard changes* goes (author, 2026-12-02).
 - ~~A dossier no longer entered but approved or edited~~: kept and flagged (author, 2026-12-02).
-- **An approval across a mode change** (raised by the cumulative read; the author decides): today reconcile treats an approved dossier as fixed under every mode, though Semantics says approval reads only under *Suggested*; and switching to *Assigned* keeps a hand-edited dossier's fill pairs, where Semantics says it drops unapproved fill pairs but Decision says a hand-edited dossier is never changed.
+- ~~An approval across a mode change~~: an approved or hand-edited dossier stays fixed under every mode, fill pairs included (author, 2026-12-03); Semantics amended.
 
 ## Out of scope
 
