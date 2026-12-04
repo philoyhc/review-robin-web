@@ -211,6 +211,46 @@ def test_the_scope_check_sent_is_the_failure(
     assert tried == ["admin@example.edu"]  # the signed-in super-admin's own mailbox
 
 
+@pytest.mark.parametrize("step", ["identity", "token"])
+def test_a_403_before_graph_is_not_the_pass(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    from cordware import app_mail
+
+    class NoToken(app_mail.FakeAppMailer):
+        def token_info(self, trace: app_mail.Trace = lambda step: None) -> app_mail.TokenInfo:
+            raise app_mail.AppMailError("forbidden", step=step, status=403)
+
+    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", NoToken)
+    assert client.post(SCOPE, headers=WRITE).json()["verdict"] == "error"
+
+
+def test_the_scope_check_needs_the_grant_first(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cordware import app_mail
+
+    class Ungranted(app_mail.FakeAppMailer):
+        def token_info(self, trace: app_mail.Trace = lambda step: None) -> app_mail.TokenInfo:
+            return app_mail.TokenInfo("fake", "app", "tenant", (), 0.0)
+
+    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", Ungranted)
+    assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "no_grant"}
+
+
+def test_the_scope_check_as_the_mailbox_itself_is_logged(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cordware import app_mail
+
+    monkeypatch.setattr(
+        "utilityapps.mail_poc.routes.app_mailer",
+        lambda: app_mail.FakeAppMailer("ADMIN@example.edu"),
+    )
+    assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "same_mailbox"}
+    assert "<td>check.scope</td>" in client.get(PAGE).text
+
+
 def test_the_checks_take_the_page_s_header(client: TestClient) -> None:
     assert client.post(TOKEN).status_code == 403
     assert client.post(SCOPE).status_code == 403

@@ -119,6 +119,9 @@ def _strings(value: object) -> list[str] | None:
 async def queue(request: Request, session: DbSession) -> Response:
     if request.headers.get(WRITE_HEADER) != "1":
         return _refused(403, "Refused: send from the page.")
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > _BODY_LIMIT:
+        return _refused(413, "That message is too large.")
     raw = await request.body()
     if len(raw) > _BODY_LIMIT:
         return _refused(413, "That message is too large.")
@@ -243,16 +246,32 @@ SCOPE_BODY = (
 )
 
 
+def _scope_refused(exc: AppMailError) -> bool:
+    """The pass: Graph itself refused the send as another mailbox. A 403
+    from the managed identity or the token endpoint is not one."""
+    return exc.step == "send" and exc.status == 403 and exc.code == "ErrorAccessDenied"
+
+
 def _scope_check(mailbox: str) -> dict[str, Any]:
     trace = diaglog.tracer(service.SOURCE, "scope-check")
     message = AppMessage((mailbox,), SCOPE_SUBJECT, SCOPE_BODY)
     try:
         sender = app_mailer()
         if mailbox.casefold() == sender.mailbox.casefold():
+            diaglog.record(
+                service.SOURCE, "check.scope", "failed", code="same_mailbox", ref="scope-check"
+            )
             return {"verdict": "same_mailbox"}
+        # Without Mail.Send every send is refused, so a refusal would prove
+        # nothing: the check runs only on a token that carries the grant.
+        if "Mail.Send" not in sender.token_info(trace).roles:
+            diaglog.record(
+                service.SOURCE, "check.scope", "failed", code="no_mail_send_role", ref="scope-check"
+            )
+            return {"verdict": "no_grant"}
         receipt = sender.try_as(mailbox, message, trace)
     except AppMailError as exc:
-        refused = exc.kind == "forbidden"
+        refused = _scope_refused(exc)
         diaglog.record(
             service.SOURCE,
             "check.scope",

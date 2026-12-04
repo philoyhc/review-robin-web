@@ -91,6 +91,7 @@ Open. Decisions confirmed at build:
 - **Rung 2:** a failure is the host's own `AppMailError`, carrying the step and Graph's request ID, not `graph.GraphError`, which is left untouched.
 - **Rung 4:** the clock is off unless `UTILITYAPPS_MAIL_CLOCK_SECONDS` is set, so no test or local run starts a loop unasked; a deployment sets `30`. The page says when it is off.
 - **Rung 4:** the addressee box already makes pills from typed and pasted addresses; rung 5 adds the directory search.
+- **Rung 6 read** (`diff-reviewer`, cumulative from `f97173f`, one read): five defects, fixed in rung 6. The scope check passed on any 403, even one from the token endpoint; it now needs Graph's `ErrorAccessDenied` on the send and a token holding `Mail.Send`. *Schedule* queued without a rejected typed address; it now refuses. A send raising a non-`AppMailError` stranded its rows `sending`; any error now fails the row, and each row is claimed just before its send, so rows queued behind a slow send no longer show *Interrupted*. A stale search could open after Enter; it is now cancelled. The same-mailbox scope check wrote no log row. Plan drift, for the close to reconcile: `AppMessage` and `FakeAppMailer` rather than `MailMessage` and `FakeMailer`; rows are not grouped by batch; the rejected-alternatives line on the client secret.
 
 ## PR ladder
 

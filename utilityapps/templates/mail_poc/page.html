@@ -160,6 +160,7 @@
     var list = document.getElementById("mail-to-list");
     var searchUrl = box.getAttribute("data-search");
     var matches = [], active = -1, timer = null, asked = 0;
+    function cancel() { clearTimeout(timer); asked++; }
     function close() {
       list.hidden = true; list.textContent = ""; matches = []; active = -1;
       input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
@@ -171,7 +172,7 @@
     }
     function pick(index) {
       var person = matches[index];
-      close();
+      cancel(); close();
       if (person && add(person.address, person.name)) input.value = "";
       input.focus();
     }
@@ -199,7 +200,11 @@
           if (ticket !== asked) return;
           if (r.ok) { show(r.data.people || []); return; }
           if (!renewed && (r.data.kind === "unauthorized" || r.data.kind === "no_token") && window.cordwareRenewGraph) {
-            window.cordwareRenewGraph().then(function () { search(text, true); });
+            window.cordwareRenewGraph().then(function (renewedOk) {
+              if (ticket !== asked) return;
+              if (renewedOk) { search(text, true); return; }
+              close(); say(r.data.error || "The directory could not be searched.");
+            });
             return;
           }
           close(); say(r.data.error || "The directory could not be searched.");
@@ -209,7 +214,7 @@
     input.addEventListener("input", function () {
       clearTimeout(timer);
       var text = input.value.trim();
-      if (text.length < 2 || /[,;]/.test(text)) { asked++; close(); return; }
+      if (text.length < 2 || /[,;]/.test(text)) { cancel(); close(); return; }
       timer = setTimeout(function () { search(text, false); }, 250);
     });
     input.addEventListener("keydown", function (event) {
@@ -217,17 +222,20 @@
       else if (event.key === "ArrowUp" && matches.length) { event.preventDefault(); highlight((active - 1 + matches.length) % matches.length); }
       else if (event.key === "Escape") { close(); }
       else if (event.key === "Enter" && active >= 0) { event.preventDefault(); pick(active); }
-      else if (event.key === "Enter" || event.key === ",") { event.preventDefault(); close(); takeTyped(); }
+      else if (event.key === "Enter" || event.key === ",") { event.preventDefault(); cancel(); close(); takeTyped(); }
       else if (event.key === "Backspace" && !input.value) {
         var pills = box.querySelectorAll(".pill");
         if (pills.length) pills[pills.length - 1].remove();
       }
     });
     input.addEventListener("paste", function () { setTimeout(takeTyped, 0); });
-    input.addEventListener("blur", function () { close(); takeTyped(); });
+    input.addEventListener("blur", function () { cancel(); close(); takeTyped(); });
     box.addEventListener("click", function (event) { if (event.target === box) input.focus(); });
     function post(now) {
       takeTyped();
+      // A typed entry that did not become a pill stays in the box, and the
+      // page has said why: queue nothing until it is fixed or removed.
+      if (input.value.trim()) { input.focus(); return; }
       var body = {
         to: addresses(),
         subject: document.getElementById("mail-subject").value,
@@ -268,7 +276,7 @@
       said.textContent = "Asking Microsoft…";
       fetch(url, {method: "POST", headers: headers, credentials: "same-origin"})
         .then(function (reply) { return reply.json(); })
-        .then(show)
+        .then(function (data) { if (data.error) { said.textContent = data.error; return; } show(data); })
         .catch(function () { said.textContent = "Could not reach the server."; })
         .then(function () { button.disabled = false; });
     }
@@ -298,6 +306,7 @@
       run({{ url('/mail-poc/scope-check') | tojson }}, scopeButton, scopeSaid, function (data) {
         if (data.verdict === "refused") scopeSaid.textContent = "Refused, as it should be (" + (data.code || "403") + (data.request_id ? ", request " + data.request_id : "") + "): the permission reaches the notifications mailbox only.";
         else if (data.verdict === "not_scoped") scopeSaid.textContent = "Sent: the permission is not limited to the notifications mailbox. Tell IT (request " + (data.request_id || "?") + ").";
+        else if (data.verdict === "no_grant") scopeSaid.textContent = "Not run: the token lacks Mail.Send, so a refusal would prove nothing. Run the token check.";
         else if (data.verdict === "same_mailbox") scopeSaid.textContent = "You are signed in as the notifications mailbox; sign in as someone else to run the check.";
         else if (data.error) scopeSaid.textContent = data.error;
         else scopeSaid.textContent = "Inconclusive: " + failure(data);

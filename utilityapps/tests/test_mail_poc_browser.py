@@ -111,6 +111,33 @@ def test_a_typed_non_address_stays_in_the_box(page: Page) -> None:
     expect(page.locator("#mail-said")).to_have_text("“not an address” is not an email address.")
 
 
+def test_schedule_queues_nothing_while_a_rejected_entry_is_in_the_box(page: Page) -> None:
+    page.goto(PAGE)
+    box = page.locator("#mail-to-input")
+    box.press_sequentially("ada@example.edu,")
+    box.fill("alice@example")
+    page.fill("#mail-subject", "Hello")
+    page.fill("#mail-body", "Body")
+    page.click("#mail-schedule")
+    expect(page.locator("#mail-said")).to_have_text("“alice@example” is not an email address.")
+    assert box.input_value() == "alice@example"
+    session = db.new_session()
+    try:
+        assert session.scalars(select(MailPocSend)).all() == []
+    finally:
+        session.close()
+
+
+def test_enter_on_a_typed_address_cancels_the_pending_search(page: Page) -> None:
+    page.goto(PAGE)
+    box = page.locator("#mail-to-input")
+    box.press_sequentially("jane.tan@example.edu")
+    box.press("Enter")
+    page.wait_for_timeout(600)  # past the search's pause and its answer
+    expect(page.locator("#mail-to-list")).to_be_hidden()
+    assert _pills(page) == ["jane.tan@example.edu"]
+
+
 def test_the_token_and_scope_checks_show_their_answers(page: Page) -> None:
     page.goto(PAGE)
     page.click("#mail-token")

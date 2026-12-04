@@ -198,24 +198,34 @@ class PassResult:
     failed: int
 
 
-def _claim(session: Session, now: datetime) -> list[int]:
-    due = session.scalars(
+def _due(session: Session, now: datetime) -> Sequence[int]:
+    return session.scalars(
         select(MailPocSend.id)
         .where(MailPocSend.status == "pending", MailPocSend.send_at <= now)
         .order_by(MailPocSend.send_at, MailPocSend.id)
         .limit(PASS_LIMIT)
     ).all()
-    claimed: list[int] = []
-    for send_id in due:
-        result = session.execute(
-            update(MailPocSend)
-            .where(MailPocSend.id == send_id, MailPocSend.status == "pending")
-            .values(status="sending", claimed_at=now)
-        )
+
+
+def _claim_one(session: Session, send_id: int, at: datetime) -> bool:
+    """``pending`` → ``sending`` for one row, a conditional update: true
+    only for the one pass that moved it."""
+    result = session.execute(
+        update(MailPocSend)
+        .where(MailPocSend.id == send_id, MailPocSend.status == "pending")
+        .values(status="sending", claimed_at=at)
+    )
+    session.commit()
+    return getattr(result, "rowcount", 0) == 1
+
+
+def _fail(session: Session, send_id: int, reason: str, request_id: str | None) -> None:
+    session.rollback()
+    row = session.get(MailPocSend, send_id)
+    if row is not None:
+        row.status, row.error, row.request_id = "failed", reason[:200], request_id
+        row.finished_at = datetime.now(UTC)
         session.commit()
-        if getattr(result, "rowcount", 0) == 1:
-            claimed.append(send_id)
-    return claimed
 
 
 def run_pass(
@@ -223,41 +233,51 @@ def run_pass(
     sender: Callable[[], AppSender],
     now: datetime | None = None,
 ) -> PassResult:
-    """One clock pass: claim the due rows, send each, record the outcome.
-    ``sender`` is called once, and only if a row was claimed."""
+    """One clock pass: claim each due row just before sending it, send it,
+    record the outcome. ``sender`` is called once, and only if a row was
+    claimed. A send that raises anything ends its row ``failed``: a
+    claimed row is never left ``sending`` by an error this pass saw."""
     at = now or datetime.now(UTC)
     diaglog.prune(session, at)
-    claimed = _claim(session, at)
-    if not claimed:
-        return PassResult(0, 0, 0)
-    sent = failed = 0
+    claimed = sent = failed = 0
     mailer: AppSender | None = None
     setup_error: AppMailError | None = None
-    try:
-        mailer = sender()
-    except AppMailError as exc:
-        setup_error = exc
-    for send_id in claimed:
-        row = session.get(MailPocSend, send_id)
-        if row is None:
+    for send_id in _due(session, at):
+        claimed_at = now or datetime.now(UTC)
+        if not _claim_one(session, send_id, claimed_at):
             continue
+        claimed += 1
+        if mailer is None and setup_error is None:
+            try:
+                mailer = sender()
+            except AppMailError as exc:
+                setup_error = exc
         ref = str(send_id)
         try:
+            row = session.get(MailPocSend, send_id)
+            if row is None:
+                continue
             if mailer is None:
                 assert setup_error is not None
                 raise setup_error
             message = AppMessage(tuple(row.to_addresses.split("\n")), row.subject, row.body)
             receipt = mailer.send_mail(message, diaglog.tracer(SOURCE, ref))
+            row.status, row.request_id = "sent", receipt.request_id
+            row.finished_at = datetime.now(UTC)
+            session.commit()
+            sent += 1
         except AppMailError as exc:
-            row.status, row.error, row.request_id = "failed", exc.reason[:200], exc.request_id
             if exc.kind == "not_configured":
                 diaglog.record(SOURCE, "mail.send", "failed", code="not_configured", ref=ref)
+            _fail(session, send_id, exc.reason, exc.request_id)
             failed += 1
-        else:
-            row.status, row.request_id = "sent", receipt.request_id
-            sent += 1
-        row.finished_at = datetime.now(UTC)
-        session.commit()
+        except Exception as exc:  # any error ends the row failed, never stranded
+            log.exception("mail send raised", extra={"event": "mail_poc.send_raised"})
+            diaglog.record(SOURCE, "mail.send", "failed", code=type(exc).__name__, ref=ref)
+            _fail(session, send_id, f"unexpected error ({type(exc).__name__})", None)
+            failed += 1
+    if not claimed:
+        return PassResult(0, 0, 0)
     diaglog.record(
         SOURCE,
         "clock.pass",
@@ -265,6 +285,6 @@ def run_pass(
         recipients=None,
         ref=None,
         now=at,
-        code=f"claimed {len(claimed)}, sent {sent}, failed {failed}",
+        code=f"claimed {claimed}, sent {sent}, failed {failed}",
     )
-    return PassResult(len(claimed), sent, failed)
+    return PassResult(claimed, sent, failed)
