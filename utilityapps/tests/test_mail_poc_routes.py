@@ -45,6 +45,8 @@ def test_the_page_shows_its_five_cards(client: TestClient) -> None:
     assert page.status_code == 200
     assert page.headers["cache-control"] == "no-store"
     assert "<h1>Mail proof of concept</h1>" in page.text
+    assert "<title>Mail proof of concept" in page.text
+    assert page.text.count("function add(value") == 1
     for heading in ("Token check", "Compose", "Scheduled sends", "Scope check", "Diagnostics log"):
         assert f">{heading}</h2>" in page.text
     for n in range(1, 6):
