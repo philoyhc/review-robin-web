@@ -305,7 +305,10 @@ def _failure(exc: AppMailError) -> dict[str, Any]:
 
 def token_check(mailer: Callable[[], AppSender]) -> dict[str, Any]:
     """*Token check*: the token's claims and whether its roles hold
-    `Mail.Send`; never the token. Logged as ``check.token``."""
+    `Mail.Send`; never the token. Logged as ``check.token``, ok once a
+    token comes back: a grant limited in Exchange (RBAC for Applications)
+    puts no role in the token, so a missing role is noted, not a
+    failure (U5 rung 8)."""
     trace = diaglog.tracer(SOURCE, "token-check")
     try:
         info = mailer().token_info(trace)
@@ -316,7 +319,7 @@ def token_check(mailer: Callable[[], AppSender]) -> dict[str, Any]:
     diaglog.record(
         SOURCE,
         "check.token",
-        "ok" if allowed else "failed",
+        "ok",
         code=None if allowed else "no_mail_send_role",
         credential=info.credential,
         ref="token-check",
@@ -348,9 +351,18 @@ def _scope_refused(exc: AppMailError) -> bool:
     return exc.step == "send" and exc.status == 403 and exc.code == "ErrorAccessDenied"
 
 
-def scope_check(mailer: Callable[[], AppSender], mailbox: str) -> dict[str, Any]:
+def has_sent(session: Session) -> bool:
+    """Whether any message has gone as the notifications mailbox: proof
+    the app may send, whatever its token's roles say."""
+    found = session.scalar(select(MailPocSend.id).where(MailPocSend.status == "sent").limit(1))
+    return found is not None
+
+
+def scope_check(
+    mailer: Callable[[], AppSender], mailbox: str, sent: bool = False
+) -> dict[str, Any]:
     """*Scope check*: one send as ``mailbox`` (the signed-in super-admin's
-    own), to itself. Logged as ``check.scope``."""
+    own), to itself. ``sent`` is `has_sent`. Logged as ``check.scope``."""
     trace = diaglog.tracer(SOURCE, "scope-check")
     message = AppMessage((mailbox,), SCOPE_SUBJECT, SCOPE_BODY)
     try:
@@ -358,9 +370,11 @@ def scope_check(mailer: Callable[[], AppSender], mailbox: str) -> dict[str, Any]
         if mailbox.casefold() == sender.mailbox.casefold():
             diaglog.record(SOURCE, "check.scope", "failed", code="same_mailbox", ref="scope-check")
             return {"verdict": "same_mailbox"}
-        # Without Mail.Send every send is refused, so a refusal would prove
-        # nothing: the check runs only on a token that carries the grant.
-        if "Mail.Send" not in sender.token_info(trace).roles:
+        # Without the grant every send is refused, so a refusal would prove
+        # nothing: the check runs only once the token's roles hold Mail.Send
+        # or a send has gone. A grant limited in Exchange shows only the
+        # second (U5 rung 8).
+        if not sent and "Mail.Send" not in sender.token_info(trace).roles:
             diaglog.record(
                 SOURCE, "check.scope", "failed", code="no_mail_send_role", ref="scope-check"
             )

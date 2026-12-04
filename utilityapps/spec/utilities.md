@@ -245,14 +245,19 @@ as the notifications mailbox").
   and whether the roles hold `Mail.Send`. Never the token. A failure names
   where it failed (settings, the managed identity, the token endpoint) and
   the missing setting or the endpoint's error and request ID. Logged as
-  `check.token`, failed when the roles lack `Mail.Send`.
+  `check.token`, ok once a token comes back, with `no_mail_send_role` when
+  the roles lack `Mail.Send`: a grant IT limits in Exchange (RBAC for
+  Applications) puts no role in the token, and on Cordware that is how it
+  was granted (2026-12-04: no role, yet a send arrived), so the page says a
+  send decides rather than that the grant is missing.
 - **Scope check** (`POST /mail-poc/scope-check`): one `try_as` as the
   signed-in super-admin's own mailbox (their `mail`, else `email`), to
-  themselves, run only once the token carries `Mail.Send` (without it every
-  send is refused, so a refusal proves nothing). Graph's own `403
+  themselves, run only once the token carries `Mail.Send` or a message has
+  been sent (a `sent` row; without the grant every send is refused, so a
+  refusal proves nothing). Graph's own `403
   ErrorAccessDenied` on the send is the pass, *Refused, as it should be*;
-  a 403 from the managed identity or the token endpoint is not (`error`); a
-  token without `Mail.Send` is *no grant*, run no further; a `202` is the
+  a 403 from the managed identity or the token endpoint is not (`error`);
+  neither is *no grant*, run no further; a `202` is the
   failure (`not_scoped`), *Sent: the permission is not limited*, and they receive that
   one message; any other failure is inconclusive. Never scheduled, never
   for any other mailbox; signed in as the notifications mailbox itself, it

@@ -299,7 +299,7 @@
         put("tenant_id", data.tenant_id);
         put("roles", data.roles.join(", "));
         put("expires", data.expires + (data.cached ? " (cached)" : ""));
-        tokenSaid.textContent = data.mail_send ? "The token allows Mail.Send." : "The token lacks Mail.Send: the grant is missing.";
+        tokenSaid.textContent = data.mail_send ? "The token allows Mail.Send." : "The token carries no Mail.Send role. A grant IT limits in Exchange carries none, so a send decides: if one arrives, the grant is there.";
       });
     });
     var scopeButton = document.getElementById("mail-scope");
@@ -308,7 +308,7 @@
       run({{ url('/mail-poc/scope-check') | tojson }}, scopeButton, scopeSaid, function (data) {
         if (data.verdict === "refused") scopeSaid.textContent = "Refused, as it should be (" + (data.code || "403") + (data.request_id ? ", request " + data.request_id : "") + "): the permission reaches the notifications mailbox only.";
         else if (data.verdict === "not_scoped") scopeSaid.textContent = "Sent: the permission is not limited to the notifications mailbox. Tell IT (request " + (data.request_id || "?") + ").";
-        else if (data.verdict === "no_grant") scopeSaid.textContent = "Not run: the token lacks Mail.Send, so a refusal would prove nothing. Run the token check.";
+        else if (data.verdict === "no_grant") scopeSaid.textContent = "Not run: nothing has been sent yet and the token carries no Mail.Send role, so a refusal would prove nothing. Send one first.";
         else if (data.verdict === "same_mailbox") scopeSaid.textContent = "You are signed in as the notifications mailbox; sign in as someone else to run the check.";
         else if (data.error) scopeSaid.textContent = data.error;
         else scopeSaid.textContent = "Inconclusive: " + failure(data);

@@ -198,15 +198,17 @@ async def token_check(request: Request) -> Response:
 
 
 @router.post("/scope-check", name="utilities_mail_poc_scope_check")
-async def scope_check(request: Request) -> Response:
+async def scope_check(request: Request, session: DbSession) -> Response:
     if request.headers.get(WRITE_HEADER) != "1":
         return _refused(403, "Refused: run it from the page.")
     identity = resolve_identity(request)
     mailbox = identity.mail or identity.email
     if not mailbox:
         return _refused(422, "Your sign-in carries no mail address to test with.")
+    sent = await run_in_threadpool(service.has_sent, session)
     return JSONResponse(
-        await run_in_threadpool(service.scope_check, app_mailer, mailbox), headers=_NO_STORE
+        await run_in_threadpool(service.scope_check, app_mailer, mailbox, sent),
+        headers=_NO_STORE,
     )
 
 

@@ -238,6 +238,59 @@ def test_the_scope_check_needs_the_grant_first(
     assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "no_grant"}
 
 
+def test_a_message_sent_lets_the_scope_check_run_without_the_role(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """U5 rung 8: IT limited the grant in Exchange, so the token carries
+    no Mail.Send role, yet the mailbox sends; a message sent proves the
+    grant, and the scope check runs."""
+    from datetime import UTC, datetime
+
+    from cordware import app_mail
+    from utilityapps import db
+    from utilityapps.models import MailPocSend
+
+    class ExchangeGranted(app_mail.FakeAppMailer):
+        def token_info(self, trace: app_mail.Trace = lambda step: None) -> app_mail.TokenInfo:
+            return app_mail.TokenInfo("fake", "app", "tenant", (), 0.0)
+
+    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", ExchangeGranted)
+    session = db.new_session()
+    try:
+        at = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
+        for status in ("pending", "failed"):
+            session.add(
+                MailPocSend(
+                    batch_id="b",
+                    created_by="a@example.edu",
+                    send_at=at,
+                    to_addresses="a@example.edu",
+                    subject="s",
+                    body="b",
+                    status=status,
+                )
+            )
+        session.commit()
+        # Neither a waiting nor a failed message proves the grant.
+        assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "no_grant"}
+        session.add(
+            MailPocSend(
+                batch_id="c",
+                created_by="a@example.edu",
+                send_at=at,
+                to_addresses="a@example.edu",
+                subject="s",
+                body="b",
+                status="sent",
+            )
+        )
+        session.commit()
+    finally:
+        session.close()
+    data = client.post(SCOPE, headers=WRITE).json()
+    assert (data["verdict"], data["code"]) == ("refused", "ErrorAccessDenied")
+
+
 def test_the_scope_check_as_the_mailbox_itself_is_logged(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
