@@ -17,6 +17,7 @@ SPEC_COVERAGE: dict[str, tuple[str, ...]] = {
     "utilityapps.diagnostics.routes": _UTILITIES,
     "utilityapps.interop_poc.routes": _UTILITIES,
     "utilityapps.photo_poc.routes": _UTILITIES,
+    "utilityapps.mail_poc.routes": _UTILITIES,
 }
 
 # Liveness: no user-facing contract to describe.

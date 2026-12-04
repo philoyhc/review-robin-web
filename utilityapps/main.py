@@ -12,6 +12,7 @@ from starlette.responses import Response
 from utilityapps.diagnostics.routes import router as diagnostics_router
 from utilityapps.email_check.routes import router as email_check_router
 from utilityapps.interop_poc.routes import router as interop_poc_router
+from utilityapps.mail_poc.routes import router as mail_poc_router
 from utilityapps.photo_poc.routes import router as photo_poc_router
 from utilityapps.routes_health import router as health_router
 from utilityapps.routes_home import router as home_router
@@ -40,4 +41,5 @@ def create_app() -> FastAPI:
     app.include_router(diagnostics_router)
     app.include_router(interop_poc_router)
     app.include_router(photo_poc_router)
+    app.include_router(mail_poc_router)
     return app
