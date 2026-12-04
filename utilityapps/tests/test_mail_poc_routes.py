@@ -238,57 +238,85 @@ def test_the_scope_check_needs_the_grant_first(
     assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "no_grant"}
 
 
-def test_a_message_sent_lets_the_scope_check_run_without_the_role(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """U5 rung 8: IT limited the grant in Exchange, so the token carries
-    no Mail.Send role, yet the mailbox sends; a message sent proves the
-    grant, and the scope check runs."""
-    from datetime import UTC, datetime
+class _ExchangeGranted:
+    """A host mailer whose token carries no Mail.Send role, as a grant
+    IT limited in Exchange leaves it (U5 rung 8)."""
 
-    from cordware import app_mail
+    @staticmethod
+    def make() -> type:
+        from cordware import app_mail
+
+        class ExchangeGranted(app_mail.FakeAppMailer):
+            def token_info(self, trace: app_mail.Trace = lambda step: None) -> app_mail.TokenInfo:
+                return app_mail.TokenInfo("fake", "app", "tenant", (), 0.0)
+
+        return ExchangeGranted
+
+
+def _finished(status: str, minute: int | None) -> None:
     from utilityapps import db
     from utilityapps.models import MailPocSend
 
-    class ExchangeGranted(app_mail.FakeAppMailer):
-        def token_info(self, trace: app_mail.Trace = lambda step: None) -> app_mail.TokenInfo:
-            return app_mail.TokenInfo("fake", "app", "tenant", (), 0.0)
-
-    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", ExchangeGranted)
+    at = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
     session = db.new_session()
     try:
-        at = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
-        for status in ("pending", "failed"):
-            session.add(
-                MailPocSend(
-                    batch_id="b",
-                    created_by="a@example.edu",
-                    send_at=at,
-                    to_addresses="a@example.edu",
-                    subject="s",
-                    body="b",
-                    status=status,
-                )
-            )
-        session.commit()
-        # Neither a waiting nor a failed message proves the grant.
-        assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "no_grant"}
         session.add(
             MailPocSend(
-                batch_id="c",
+                batch_id="b",
                 created_by="a@example.edu",
                 send_at=at,
                 to_addresses="a@example.edu",
                 subject="s",
                 body="b",
-                status="sent",
+                status=status,
+                finished_at=None if minute is None else at.replace(minute=minute),
             )
         )
         session.commit()
     finally:
         session.close()
+
+
+def test_a_message_sent_lets_the_scope_check_run_without_the_role(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """U5 rung 8: IT limited the grant in Exchange, so the token carries
+    no Mail.Send role, yet the mailbox sends; the latest send to finish
+    having gone proves the grant, and the scope check runs."""
+    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", _ExchangeGranted.make())
+    _finished("pending", None)
+    _finished("failed", 1)
+    # Neither a waiting nor a failed message proves the grant.
+    assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "no_grant"}
+    _finished("sent", 5)
     data = client.post(SCOPE, headers=WRITE).json()
     assert (data["verdict"], data["code"]) == ("refused", "ErrorAccessDenied")
+    # A later failure (a grant revoked, say) outweighs the older success.
+    _finished("failed", 10)
+    assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "no_grant"}
+
+
+def test_a_token_with_no_role_is_logged_ok_and_noted(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """U5 rung 8: a grant limited in Exchange puts no role in the token,
+    so the check is ok, the missing role noted."""
+    from sqlalchemy import select
+
+    from utilityapps import db
+    from utilityapps.models import DiagnosticEvent
+
+    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", _ExchangeGranted.make())
+    data = client.post(TOKEN, headers=WRITE).json()
+    assert (data["ok"], data["mail_send"], data["roles"]) == (True, False, [])
+    session = db.new_session()
+    try:
+        (event,) = session.scalars(
+            select(DiagnosticEvent).where(DiagnosticEvent.event == "check.token")
+        )
+        assert (event.outcome, event.code) == ("ok", "no_mail_send_role")
+    finally:
+        session.close()
 
 
 def test_the_scope_check_as_the_mailbox_itself_is_logged(

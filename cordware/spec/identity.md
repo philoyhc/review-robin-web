@@ -438,7 +438,10 @@ and gets back an `AppReceipt` or an
   It is cached in memory, one per configuration, until five minutes
   before it expires. `token_info()` reports its claims (`appid`, `tid`,
   `roles`), which credential gave it and whether it came from the cache,
-  never the token.
+  never the token. A grant made in Entra puts `Mail.Send` in `roles`; one
+  IT limits in Exchange (RBAC for Applications) puts none, and Exchange
+  decides at the send. Cordware's is the second (2026-12-04: no role, yet
+  a send arrived).
 - **`send_mail(message)`** sends `POST /v1.0/users/<NOTIFICATIONS_MAILBOX>/sendMail`,
   not saved to Sent Items, with a fresh `client-request-id`. Returning is
   Graph's `202 Accepted`, with Graph's `request-id`. An application cannot

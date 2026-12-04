@@ -352,10 +352,17 @@ def _scope_refused(exc: AppMailError) -> bool:
 
 
 def has_sent(session: Session) -> bool:
-    """Whether any message has gone as the notifications mailbox: proof
-    the app may send, whatever its token's roles say."""
-    found = session.scalar(select(MailPocSend.id).where(MailPocSend.status == "sent").limit(1))
-    return found is not None
+    """Whether the latest send to finish went as the notifications
+    mailbox: proof the app may send now, whatever its token's roles say.
+    An older success does not count once a later send failed, so a
+    revoked grant cannot pass the scope check on a stale send."""
+    latest = session.scalar(
+        select(MailPocSend.status)
+        .where(MailPocSend.status.in_(("sent", "failed")), MailPocSend.finished_at.is_not(None))
+        .order_by(MailPocSend.finished_at.desc(), MailPocSend.id.desc())
+        .limit(1)
+    )
+    return latest == "sent"
 
 
 def scope_check(
