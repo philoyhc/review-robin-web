@@ -38,8 +38,10 @@
       <legend>Send times (Singapore time)</legend>
       <p class="note">Up to {{ send_times }}; a blank one is ignored. Each sends its own copy, at most seven days ahead.</p>
       {% for n in range(1, send_times + 1) %}
-      <label class="inline" for="mail-at-{{ n }}">Time {{ n }}</label>
-      <input type="datetime-local" id="mail-at-{{ n }}" data-mail-at{% if n == 1 %} value="{{ default_at }}"{% endif %}>
+      <div class="time-row">
+        <label class="inline" for="mail-at-{{ n }}">Time {{ n }}</label>
+        <input type="datetime-local" id="mail-at-{{ n }}" data-mail-at{% if n == 1 %} value="{{ default_at }}"{% endif %}>
+      </div>
       {% endfor %}
     </fieldset>
     <div class="actions">
