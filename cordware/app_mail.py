@@ -189,7 +189,9 @@ class AppReceipt:
 @dataclass(frozen=True)
 class TokenInfo:
     """What a token says about itself, read from its claims: never the
-    token. ``roles`` should hold ``Mail.Send``."""
+    token. ``roles`` holds ``Mail.Send`` for a grant made in Entra, and is
+    empty for one IT limited in Exchange (RBAC for Applications), which
+    is how Cordware's was made (Utilities U5 rung 8)."""
 
     credential: str
     app_id: str | None

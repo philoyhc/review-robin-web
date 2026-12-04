@@ -305,7 +305,10 @@ def _failure(exc: AppMailError) -> dict[str, Any]:
 
 def token_check(mailer: Callable[[], AppSender]) -> dict[str, Any]:
     """*Token check*: the token's claims and whether its roles hold
-    `Mail.Send`; never the token. Logged as ``check.token``."""
+    `Mail.Send`; never the token. Logged as ``check.token``, ok once a
+    token comes back: a grant limited in Exchange (RBAC for Applications)
+    puts no role in the token, so a missing role is noted, not a
+    failure (U5 rung 8)."""
     trace = diaglog.tracer(SOURCE, "token-check")
     try:
         info = mailer().token_info(trace)
@@ -316,7 +319,7 @@ def token_check(mailer: Callable[[], AppSender]) -> dict[str, Any]:
     diaglog.record(
         SOURCE,
         "check.token",
-        "ok" if allowed else "failed",
+        "ok",
         code=None if allowed else "no_mail_send_role",
         credential=info.credential,
         ref="token-check",
@@ -348,9 +351,20 @@ def _scope_refused(exc: AppMailError) -> bool:
     return exc.step == "send" and exc.status == 403 and exc.code == "ErrorAccessDenied"
 
 
+#: The scope check's control message: from the notifications mailbox, to
+#: the super-admin, sent just before the try (U5 rung 8, Codex on #4375).
+CONTROL_SUBJECT = "Cordware scope check: the control message"
+CONTROL_BODY = (
+    "Cordware's mail proof of concept sent this from the notifications mailbox, just before\n"
+    "trying to send as your own mailbox. It shows the app may send now; the second message\n"
+    "should never arrive."
+)
+
+
 def scope_check(mailer: Callable[[], AppSender], mailbox: str) -> dict[str, Any]:
-    """*Scope check*: one send as ``mailbox`` (the signed-in super-admin's
-    own), to itself. Logged as ``check.scope``."""
+    """*Scope check*: a control send as the notifications mailbox to
+    ``mailbox`` (the signed-in super-admin's own), then one send as
+    ``mailbox``, to itself. Logged as ``check.scope``."""
     trace = diaglog.tracer(SOURCE, "scope-check")
     message = AppMessage((mailbox,), SCOPE_SUBJECT, SCOPE_BODY)
     try:
@@ -358,13 +372,26 @@ def scope_check(mailer: Callable[[], AppSender], mailbox: str) -> dict[str, Any]
         if mailbox.casefold() == sender.mailbox.casefold():
             diaglog.record(SOURCE, "check.scope", "failed", code="same_mailbox", ref="scope-check")
             return {"verdict": "same_mailbox"}
-        # Without Mail.Send every send is refused, so a refusal would prove
-        # nothing: the check runs only on a token that carries the grant.
-        if "Mail.Send" not in sender.token_info(trace).roles:
+        # Without the grant every send is refused, so a refusal proves the
+        # scope only if a send as the notifications mailbox goes now. Neither
+        # the token's roles (a grant limited in Exchange puts none there) nor
+        # an earlier send (the grant may since be revoked) shows that.
+        try:
+            sender.send_mail(AppMessage((mailbox,), CONTROL_SUBJECT, CONTROL_BODY), trace)
+        except AppMailError as exc:
+            # Graph refusing the control is no grant; a failure before Graph
+            # (settings, the managed identity, the token) is inconclusive.
+            granted_no = exc.step == "send"
             diaglog.record(
-                SOURCE, "check.scope", "failed", code="no_mail_send_role", ref="scope-check"
+                SOURCE,
+                "check.scope",
+                "failed",
+                status=exc.status,
+                code="control_failed" if granted_no else exc.code or exc.kind,
+                request_id=exc.request_id,
+                ref="scope-check",
             )
-            return {"verdict": "no_grant"}
+            return {"verdict": "no_grant" if granted_no else "error", **_failure(exc)}
         receipt = sender.try_as(mailbox, message, trace)
     except AppMailError as exc:
         refused = _scope_refused(exc)

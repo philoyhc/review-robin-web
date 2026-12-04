@@ -13,7 +13,7 @@
       <dt>Credential</dt><dd data-claim="credential">—</dd>
       <dt>App</dt><dd data-claim="app_id">—</dd>
       <dt>Tenant</dt><dd data-claim="tenant_id">—</dd>
-      <dt>Permissions</dt><dd data-claim="roles">— (should include <code>Mail.Send</code>)</dd>
+      <dt>Permissions</dt><dd data-claim="roles">— (<code>Mail.Send</code>, unless IT limited the grant in Exchange)</dd>
       <dt>Expires</dt><dd data-claim="expires">—</dd>
     </dl>
     <div class="actions">
@@ -71,8 +71,8 @@
 
   <div class="card" aria-labelledby="scope-h">
     <h2 id="scope-h">Scope check</h2>
-    <p>Tries one send as your own mailbox, to you. The permission should refuse it: it reaches the notifications mailbox only.</p>
-    <p class="note">If it is not refused, you receive one message from yourself, and the page says the permission is not limited.</p>
+    <p>Sends you a control message as the notifications mailbox, which shows the app may send now, then tries one send as your own mailbox, to you. The permission should refuse the second: it reaches the notifications mailbox only.</p>
+    <p class="note">You receive the control message. If the second is not refused, you receive it too, and the page says the permission is not limited.</p>
     <div class="actions">
       <button class="btn secondary" type="button" id="mail-scope">Run the scope check</button>
     </div>
@@ -299,7 +299,7 @@
         put("tenant_id", data.tenant_id);
         put("roles", data.roles.join(", "));
         put("expires", data.expires + (data.cached ? " (cached)" : ""));
-        tokenSaid.textContent = data.mail_send ? "The token allows Mail.Send." : "The token lacks Mail.Send: the grant is missing.";
+        tokenSaid.textContent = data.mail_send ? "The token allows Mail.Send." : "The token carries no Mail.Send role. A grant IT limits in Exchange carries none, so a send decides: if one arrives, the grant is there.";
       });
     });
     var scopeButton = document.getElementById("mail-scope");
@@ -308,7 +308,7 @@
       run({{ url('/mail-poc/scope-check') | tojson }}, scopeButton, scopeSaid, function (data) {
         if (data.verdict === "refused") scopeSaid.textContent = "Refused, as it should be (" + (data.code || "403") + (data.request_id ? ", request " + data.request_id : "") + "): the permission reaches the notifications mailbox only.";
         else if (data.verdict === "not_scoped") scopeSaid.textContent = "Sent: the permission is not limited to the notifications mailbox. Tell IT (request " + (data.request_id || "?") + ").";
-        else if (data.verdict === "no_grant") scopeSaid.textContent = "Not run: the token lacks Mail.Send, so a refusal would prove nothing. Run the token check.";
+        else if (data.verdict === "no_grant") scopeSaid.textContent = "Not run: the control message, sent as the notifications mailbox, did not go (" + failure(data) + "), so a refusal would prove nothing.";
         else if (data.verdict === "same_mailbox") scopeSaid.textContent = "You are signed in as the notifications mailbox; sign in as someone else to run the check.";
         else if (data.error) scopeSaid.textContent = data.error;
         else scopeSaid.textContent = "Inconclusive: " + failure(data);
