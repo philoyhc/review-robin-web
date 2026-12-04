@@ -109,3 +109,13 @@ def test_a_typed_non_address_stays_in_the_box(page: Page) -> None:
     box.press("Enter")
     assert _pills(page) == []
     expect(page.locator("#mail-said")).to_have_text("“not an address” is not an email address.")
+
+
+def test_the_token_and_scope_checks_show_their_answers(page: Page) -> None:
+    page.goto(PAGE)
+    page.click("#mail-token")
+    expect(page.locator("#mail-token-said")).to_have_text("The token allows Mail.Send.")
+    expect(page.locator('[data-claim="credential"]')).to_have_text("Fake (local)")
+    expect(page.locator('[data-claim="roles"]')).to_have_text("Mail.Send")
+    page.click("#mail-scope")
+    expect(page.locator("#mail-scope-said")).to_contain_text("Refused, as it should be")

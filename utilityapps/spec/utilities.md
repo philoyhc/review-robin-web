@@ -230,9 +230,22 @@ through the host's app-only mailer (`cordware/spec/identity.md`, "Sending
 as the notifications mailbox").
 
 - **The page** (`/mail-poc/`): five cards, *Token check*, *Compose*,
-  *Scheduled sends*, *Scope check* and *Diagnostics log*. *Token check*,
-  *Scope check* and the log's view are inert until rung 6. With the clock
+  *Scheduled sends*, *Scope check* and *Diagnostics log*. With the clock
   off, the page says so.
+- **Token check** (`POST /mail-poc/token-check`, with the page's header):
+  the host's `token_info()`, shown as the credential (client secret,
+  managed identity, or fake locally), app ID, tenant, roles and expiry,
+  and whether the roles hold `Mail.Send`. Never the token. A failure names
+  where it failed (settings, the managed identity, the token endpoint) and
+  the missing setting or the endpoint's error and request ID. Logged as
+  `check.token`.
+- **Scope check** (`POST /mail-poc/scope-check`): one `try_as` as the
+  signed-in super-admin's own mailbox (their `mail`, else `email`), to
+  themselves. `403` is the pass, *Refused, as it should be*; a `202` is the
+  failure, *Sent: the permission is not limited*, and they receive that
+  one message; any other failure is inconclusive. Never scheduled, never
+  for any other mailbox; signed in as the notifications mailbox itself, it
+  sends nothing and says so. Logged as `check.scope`.
 - **Compose.** Addressees as pills, up to 10, deduplicated ignoring
   case, all in *To*. Typing two characters or more searches the directory
   after a pause (`GET /mail-poc/people?q=…`, the host's `search_users` as
@@ -270,7 +283,10 @@ as the notifications mailbox").
   counts. A row holds the outcome, status, error identifier, the server's
   and the client's request IDs, the duration, the credential, the
   addressee count and a reference (a send's ID, a batch's ID): never a
-  token, a secret, a message body or an address. Kept 30 days.
+  token, a secret, a message body or an address. Kept 30 days. The card
+  shows the newest 200, filtered by event (`?event=`, an unknown one
+  showing all), times in Singapore time; `GET /mail-poc/diagnostics.csv`
+  downloads every kept row, oldest first, times in UTC.
 
 ## Import boundaries
 

@@ -56,9 +56,8 @@ def test_the_page_shows_its_five_cards(client: TestClient) -> None:
     assert "Nothing queued yet." in page.text
     # The clock is off unless set: the page says so.
     assert 'id="mail-clock-off"' in page.text
-    # Token, scope and log are wired in rung 6.
-    for control in ("mail-token", "mail-scope", "mail-log-csv"):
-        assert f'id="{control}" disabled>' in page.text
+    assert "No events yet." in page.text
+    assert 'href="/utilities/mail-poc/diagnostics.csv"' in page.text
 
 
 def test_a_schedule_queues_and_lists_each_time(client: TestClient) -> None:
@@ -144,3 +143,95 @@ def test_the_search_is_super_admin_only(
 ) -> None:
     monkeypatch.setattr(identity_settings, "fake_auth_super_admin", False)
     assert client.get(PEOPLE, params={"q": "ja"}).status_code == 403
+
+
+TOKEN = "/utilities/mail-poc/token-check"
+SCOPE = "/utilities/mail-poc/scope-check"
+CSV = "/utilities/mail-poc/diagnostics.csv"
+
+
+def test_the_token_check_shows_claims_never_the_token(client: TestClient) -> None:
+    reply = client.post(TOKEN, headers=WRITE)
+    data = reply.json()
+    assert (data["ok"], data["credential"], data["roles"], data["mail_send"]) == (
+        True,
+        "fake",
+        ["Mail.Send"],
+        True,
+    )
+    assert "token" not in {k for k in data if k not in ("ok",)}
+    page = client.get(PAGE).text
+    assert "<td>check.token</td>" in page
+
+
+def test_the_token_check_names_a_missing_setting(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cordware import app_mail
+
+    def unconfigured() -> app_mail.AppSender:
+        raise app_mail.AppMailError(
+            "not_configured", step="config", missing="NOTIFICATIONS_MAILBOX"
+        )
+
+    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", unconfigured)
+    data = client.post(TOKEN, headers=WRITE).json()
+    assert (data["ok"], data["kind"], data["missing"]) == (
+        False,
+        "not_configured",
+        "NOTIFICATIONS_MAILBOX",
+    )
+
+
+def test_the_scope_check_refused_is_the_pass(client: TestClient) -> None:
+    data = client.post(SCOPE, headers=WRITE).json()
+    assert (data["verdict"], data["code"]) == ("refused", "ErrorAccessDenied")
+
+
+def test_the_scope_check_sent_is_the_failure(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cordware import app_mail
+
+    tried: list[str] = []
+
+    class Unscoped(app_mail.FakeAppMailer):
+        def try_as(
+            self,
+            mailbox: str,
+            message: app_mail.AppMessage,
+            trace: app_mail.Trace = lambda step: None,
+        ) -> app_mail.AppReceipt:
+            tried.append(mailbox)
+            return app_mail.AppReceipt(202, "graph-req-7", "client-7", 5)
+
+    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", Unscoped)
+    data = client.post(SCOPE, headers=WRITE).json()
+    assert data == {"verdict": "not_scoped", "request_id": "graph-req-7"}
+    assert tried == ["admin@example.edu"]  # the signed-in super-admin's own mailbox
+
+
+def test_the_checks_take_the_page_s_header(client: TestClient) -> None:
+    assert client.post(TOKEN).status_code == 403
+    assert client.post(SCOPE).status_code == 403
+
+
+def test_the_log_filters_by_event_and_downloads_without_addresses(client: TestClient) -> None:
+    client.post(SENDS, json=message(), headers=WRITE)
+    client.post(TOKEN, headers=WRITE)
+    page = client.get(PAGE, params={"event": "check.token"}).text
+    assert "<td>check.token</td>" in page and "<td>send.queued</td>" not in page
+    assert '<option value="check.token" selected>' in page
+    reply = client.get(CSV)
+    assert reply.status_code == 200
+    assert reply.headers["content-type"].startswith("text/csv")
+    assert "attachment" in reply.headers["content-disposition"]
+    lines = reply.text.strip().splitlines()
+    assert lines[0].startswith("at_utc,event,outcome,status,code,request_id")
+    assert any(",send.queued,ok," in line for line in lines)
+    assert "ada@example.edu" not in reply.text and "Hello" not in reply.text
+
+
+def test_an_unknown_event_filter_shows_everything(client: TestClient) -> None:
+    client.post(TOKEN, headers=WRITE)
+    assert "<td>check.token</td>" in client.get(PAGE, params={"event": "nope"}).text

@@ -176,6 +176,11 @@ def shown(value: datetime) -> str:
     return aware(value).astimezone(LOCAL).strftime("%d %b %Y, %H:%M")
 
 
+def shown_seconds(value: datetime) -> str:
+    """A log time as the page shows it: Singapore time, to the second."""
+    return aware(value).astimezone(LOCAL).strftime("%d %b %H:%M:%S")
+
+
 def state(row: MailPocSend, now: datetime) -> str:
     """The label *Scheduled sends* shows for ``row``."""
     if row.status == "sending":
