@@ -410,10 +410,11 @@ that is only a secondary alias.
 
 `cordware/app_mail.py` (Utilities segment U5): mail sent with **nobody
 signed in**, as the one mailbox the host's app registration may send as,
-under IT's application `Mail.Send` grant (4 December 2026, limited to that
-mailbox). The host owns the token, as it owns the delegated one: an
+under IT's application `Mail.Send` grant, limited to that mailbox. The host owns the token, as it owns the delegated one: an
 application hands over an `AppMessage` (`to`, one to ten addresses, all
-in *To*; `subject`; `body`, plain text) and gets back an `AppReceipt` or an
+in *To*, a plain `name@domain.tld` each (`looks_like_address`); `subject`;
+`body`, plain text; a message with none or more than ten raises `ValueError`)
+and gets back an `AppReceipt` or an
 `AppMailError`, never the token.
 
 - **Which sender.** `app_mailer(settings=None, mail_settings=None, environ=None)` returns
@@ -450,14 +451,15 @@ in *To*; `subject`; `body`, plain text) and gets back an `AppReceipt` or an
   `network`, `bad_response`), the `step` where it failed (`config`,
   `identity`, `token`, `send`), the status, the service's own error
   identifier (`error.code` from Graph, `error` from the token endpoint;
-  never a message) and the server's request ID. A token request times out
+  kept only if it looks like an identifier, never a message) and the server's request ID. A token request times out
   at 10 s, a send at 20 s.
 - **Tracing.** Every call takes an optional `trace` callback, handed one
   `Step` per request made or cached token used: `event`
   (`token.identity`, `token.exchange`, `token.cached`, `mail.send`,
   `mail.try_as`), `outcome`, status, error identifier, the server's and
   the client's request IDs, duration, the credential, and the addressee
-  count. A `Step` never carries a token, a secret, a body or an address.
+  count; `credential` is `secret` or `managed_identity` (`fake` under
+  `FakeAppMailer`). A `Step` never carries a token, a secret, a body or an address.
   The host keeps none; Utilities writes them to its diagnostics log.
 - **Logging.** Logger `cordware.app_mail`: `app_mail.failed`, a warning
   with the kind, step, status, error identifier and request ID only;
@@ -467,8 +469,8 @@ in *To*; `subject`; `body`, plain text) and gets back an `AppReceipt` or an
   `GRAPH_APP_CLIENT_ID`, `NOTIFICATIONS_MAILBOX`, and
   `GRAPH_APP_CLIENT_SECRET` or `GRAPH_APP_MI_CLIENT_ID`.
 
-Not yet exercised on Azure: Utilities segment U5's last rung runs the
-token check, a send and the scope check there.
+Not yet exercised on Azure: the token check, a send and the scope check
+(`utilityapps/spec/utilities.md`, "Mail proof of concept").
 
 ## Tests
 

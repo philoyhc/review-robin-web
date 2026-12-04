@@ -1,5 +1,5 @@
 """The scheduled mail proof of concept's rules (segment U5;
-`utilityapps/guide/segment_U5_scheduled_mail_poc.md`, Semantics).
+`utilityapps/guide/archive/segment_U5_scheduled_mail_poc.md`, Semantics).
 
 *Compose* is checked here and queued as rows of `mail_poc_sends`, one per
 send time, sharing a batch ID; *Send now* queues one row due at once.

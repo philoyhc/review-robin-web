@@ -1,5 +1,5 @@
 """The scheduled mail proof of concept's routes (segment U5;
-`utilityapps/guide/segment_U5_scheduled_mail_poc.md`). Super-admin only,
+`utilityapps/guide/archive/segment_U5_scheduled_mail_poc.md`). Super-admin only,
 every response `no-store`.
 
 *Compose* posts JSON to ``/sends``; the service checks it and queues

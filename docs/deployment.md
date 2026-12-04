@@ -78,7 +78,7 @@ while the app was down fires on the next pass or request (a release-window stamp
 | `RRW_SCHEDULED_SEND` | `false` | Whether scheduled invitations and reminders may fire. Off until mail can go on the clock: nothing is scheduled to send. The two offset fields stay live as prompts ("Prompt to send invites" / "Prompt to send reminders"): saved and validated as when on, each timing a due prompt on the Workflow card, and they fire nothing. Leave it off (`spec/lifecycle.md` §8.1). |
 | `GRAPH_APP_TENANT_ID` / `GRAPH_APP_CLIENT_ID` | unset | The tenant and app registration the host sends unattended mail with (`cordware/spec/identity.md`, "Sending as the notifications mailbox"). |
 | `NOTIFICATIONS_MAILBOX` | unset | The one mailbox the host sends unattended mail as. |
-| `GRAPH_APP_CLIENT_SECRET` / `GRAPH_APP_MI_CLIENT_ID` | unset | The registration's credential: a client secret (a Key Vault reference), used whenever set, or the client ID of the user-assigned managed identity its federated credential trusts. |
+| `GRAPH_APP_CLIENT_SECRET` / `GRAPH_APP_MI_CLIENT_ID` | unset | The registration's credential: a client secret (a Key Vault reference), used whenever set, or the client ID of the user-assigned managed identity its federated credential trusts (which needs the `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` App Service supplies). |
 | `UTILITYAPPS_MAIL_CLOCK_SECONDS` | `0` (off) | Seconds between passes of the Utilities mail proof of concept's clock, which sends its queued messages with nobody signed in (`utilityapps/spec/utilities.md`); `30` on a deployment that runs it. |
 | `ALLOW_FAKE_AUTH` | `false` | Local only; the host refuses to start with it on outside `APP_ENV=local`. |
 | `APP_VERSION` | `dev` | Labels the build beside About, for operators. |
