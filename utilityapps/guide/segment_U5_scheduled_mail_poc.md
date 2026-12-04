@@ -23,7 +23,7 @@ Every message Cordware sends today goes through `cordware/graph.py`'s `GraphMail
 - **Schedule: Utilities' own clock.** A loop started in Utilities' lifespan (the host already enters each application's lifespan) wakes every 30 s and sends the due rows from a table in Utilities' own database. This is the shape RRW's `_clock` already runs in production, and it is the same process that will later send RRW's mail.
 - **The page has five cards:**
   - **Token check:** gets a token and shows its claims (`appid`, `tid`, `roles`) and which credential gave it, never the token itself.
-  - **Compose:** addressees, subject, body and a send time; *Send now* or *Schedule*.
+  - **Compose:** addressees, subject, body and up to five send times; *Send now* or *Schedule*.
   - **Scheduled sends:** every queued message with its status.
   - **Scope check:** makes one `sendMail` call as another mailbox and reports whether Graph refused it.
   - **Diagnostics log:** the latest events, filterable by kind, with a download.
@@ -41,7 +41,12 @@ Every message Cordware sends today goes through `cordware/graph.py`'s `GraphMail
   - A pick, or a typed address confirmed with Enter or a comma, becomes a pill showing the name and address, with a × to remove it.
   - A typed address must look like an address; an unknown one is allowed, since delivery is what is being tested.
   - At most 10 addressees, all in *To*, sent as one message. A paste of comma-separated addresses becomes one pill each.
-- **Send time** (author, 2026-12-04: asked for every send). *Compose* asks for a date and time in Singapore time, defaulting to five minutes ahead. It must be at most seven days ahead. *Send now* ignores the time and queues the message for the clock's next pass, so both buttons take the same path with nobody's token. The time is stored in UTC. A row is due once its time has passed; the clock sends it on its next pass, so up to about 30 s late.
+- **Send times** (author, 2026-12-04: "allow up to 5 sending times; unfilled ones are ignored").
+  - *Compose* has five date-and-time fields in Singapore time. The first defaults to five minutes ahead; the others start blank, and a blank field is ignored.
+  - *Schedule* queues one row per filled time, each a copy of the same message, all in one save. It is refused, saving nothing, if no field is filled, if a time is past or more than seven days ahead, or if two times are the same minute.
+  - The rows share a batch ID, so *Scheduled sends* groups them, and the log ties each send to its batch.
+  - *Send now* ignores the times and queues one row for the clock's next pass, so both buttons take the same path with nobody's token.
+  - Times are stored in UTC. A row is due once its time has passed; the clock sends it on its next pass, so up to about 30 s late.
 - **One send per row.** A pass claims a due row with a conditional update (`pending` → `sending`) and sends only the rows it claimed. Two workers therefore never send the same row. After the call, the row becomes `sent` (Graph's `202`) or `failed` with the `GraphError` kind. A row is never retried: as `GraphMailer` notes, a `5xx` may come after Graph has accepted the message. A row left `sending` by a restart stays `sending` and shows as *Interrupted*.
 - **Scope check.** One call as the signed-in super-admin's own mailbox, sending a message to themselves.
   - Graph answering `403` (`ErrorAccessDenied`) is the pass, shown as *Refused, as it should be*.
@@ -99,7 +104,7 @@ Taken 2026-12-04 at `a1b3dba`.
    - import the closing commit;
    - set the app settings;
    - release;
-   - run the token check, a send now, a send scheduled five minutes ahead with the author signed out, and the scope check;
+   - run the token check, a send now, a batch of five sends scheduled a few minutes apart with the author signed out, and the scope check;
    - download the log, and record each result in the progress runner §7 and `docs/it_ask.md` request 7.
 
 ## Definition of done
@@ -108,6 +113,7 @@ Taken 2026-12-04 at `a1b3dba`.
   - the token exchange's two requests;
   - `POST /users/<mailbox>/sendMail`;
   - one send per row when two passes race;
+  - a batch of up to five times, with blanks ignored and the refusals saving nothing;
   - no retry after a `5xx`;
   - the scope check's two outcomes;
   - a log row per step with no token, body or address in it;
