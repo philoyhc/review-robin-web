@@ -52,6 +52,8 @@ def test_the_page_shows_its_five_cards(client: TestClient) -> None:
     for n in range(1, 6):
         assert f'id="mail-at-{n}" data-mail-at' in page.text
     assert 'id="mail-at-6"' not in page.text
+    # Each send time is its own row: the label and its box, together.
+    assert page.text.count('<div class="time-row">') == 5
     assert "Up to 10 addressees" in page.text
     assert "Nothing queued yet." in page.text
     # The clock is off unless set: the page says so.
