@@ -1,0 +1,265 @@
+"""The scheduled mail proof of concept's rules (segment U5;
+`utilityapps/guide/segment_U5_scheduled_mail_poc.md`, Semantics).
+
+*Compose* is checked here and queued as rows of `mail_poc_sends`, one per
+send time, sharing a batch ID; *Send now* queues one row due at once.
+Nothing is sent from a request: the clock's pass (`run_pass`) claims each
+due row (``pending`` → ``sending``, a conditional update, so two workers
+never send one row) and sends it with the host's app-only mailer, with
+nobody's token. A row is never retried."""
+
+from __future__ import annotations
+
+import logging
+import secrets
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from cordware.app_mail import MAX_TO, AppMailError, AppMessage, AppSender, looks_like_address
+from utilityapps import diaglog
+from utilityapps.models import MailPocSend
+
+log = logging.getLogger(__name__)
+
+SOURCE = "mail_poc"
+#: Times are entered and shown in Singapore time, stored in UTC.
+LOCAL = ZoneInfo("Asia/Singapore")
+#: How many send times *Compose* offers (author, 2026-12-04).
+SEND_TIMES = 5
+#: The latest a send may be set for.
+HORIZON = timedelta(days=7)
+MAX_SUBJECT = 200
+MAX_BODY = 10_000
+#: The most rows one pass claims.
+PASS_LIMIT = 20
+#: A row left ``sending`` this long was interrupted (a restart mid-send).
+INTERRUPTED_AFTER = timedelta(minutes=5)
+#: The rows *Scheduled sends* lists.
+LIST_LIMIT = 100
+
+
+class Refused(ValueError):
+    """A compose the tool will not queue; the message is for the page."""
+
+
+@dataclass(frozen=True)
+class Compose:
+    to: tuple[str, ...]
+    subject: str
+    body: str
+    send_at: tuple[datetime, ...]
+
+
+def _addressees(values: Sequence[str]) -> tuple[str, ...]:
+    seen: dict[str, str] = {}
+    for raw in values:
+        address = raw.strip()
+        if not address:
+            continue
+        if not looks_like_address(address):
+            raise Refused(f"“{address[:80]}” is not an email address.")
+        seen.setdefault(address.casefold(), address)
+    if not seen:
+        raise Refused("Add at least one addressee.")
+    if len(seen) > MAX_TO:
+        raise Refused(f"At most {MAX_TO} addressees.")
+    return tuple(seen.values())
+
+
+def local_time(value: str) -> datetime:
+    """A ``datetime-local`` value (``YYYY-MM-DDTHH:MM``), Singapore time,
+    as UTC."""
+    try:
+        naive = datetime.fromisoformat(value)
+    except ValueError:
+        raise Refused(f"“{value[:40]}” is not a date and time.") from None
+    if naive.tzinfo is not None:
+        raise Refused("Give the time without a zone: it is read as Singapore time.")
+    return naive.replace(tzinfo=LOCAL).astimezone(UTC)
+
+
+def _times(values: Sequence[str], now: datetime) -> tuple[datetime, ...]:
+    if len(values) > SEND_TIMES:
+        raise Refused(f"At most {SEND_TIMES} send times.")
+    times: list[datetime] = []
+    for raw in values:
+        if not raw.strip():
+            continue  # a blank time is ignored
+        at = local_time(raw.strip())
+        if at < now:
+            raise Refused(f"{shown(at)} has passed.")
+        if at > now + HORIZON:
+            raise Refused(f"{shown(at)} is more than seven days ahead.")
+        times.append(at)
+    if not times:
+        raise Refused("Fill in at least one send time.")
+    minutes = [t.replace(second=0, microsecond=0) for t in times]
+    if len(set(minutes)) != len(minutes):
+        raise Refused("Two send times are the same minute.")
+    return tuple(sorted(times))
+
+
+def check(
+    to: Sequence[str],
+    subject: str,
+    body: str,
+    times: Sequence[str] | None,
+    now: datetime,
+) -> Compose:
+    """*Compose* checked; ``times`` is ``None`` for *Send now*."""
+    subject = subject.strip()
+    if not subject:
+        raise Refused("Give the message a subject.")
+    if len(subject) > MAX_SUBJECT:
+        raise Refused(f"The subject is longer than {MAX_SUBJECT} characters.")
+    if not body.strip():
+        raise Refused("Write a message.")
+    if len(body) > MAX_BODY:
+        raise Refused(f"The message is longer than {MAX_BODY:,} characters.")
+    addressees = _addressees(to)
+    send_at = (now,) if times is None else _times(times, now)
+    return Compose(addressees, subject, body, send_at)
+
+
+def queue(session: Session, compose: Compose, created_by: str, now: datetime) -> str:
+    """One row per send time, sharing a batch ID; return the batch ID."""
+    batch = secrets.token_hex(6)
+    rows = [
+        MailPocSend(
+            batch_id=batch,
+            created_by=created_by,
+            created_at=now,
+            send_at=at,
+            to_addresses="\n".join(compose.to),
+            subject=compose.subject,
+            body=compose.body,
+            status="pending",
+        )
+        for at in compose.send_at
+    ]
+    session.add_all(rows)
+    session.commit()
+    diaglog.record(SOURCE, "send.queued", "ok", recipients=len(compose.to), ref=batch, now=now)
+    for row in rows:
+        log.info(
+            "mail queued",
+            extra={"event": "mail_poc.queued", "send_id": row.id, "recipients": len(compose.to)},
+        )
+    return batch
+
+
+def recent(session: Session, limit: int = LIST_LIMIT) -> Sequence[MailPocSend]:
+    """*Scheduled sends*: newest first."""
+    query = select(MailPocSend).order_by(MailPocSend.send_at.desc(), MailPocSend.id.desc())
+    return session.scalars(query.limit(limit)).all()
+
+
+def default_time(now: datetime) -> str:
+    """*Compose*'s first send time: five minutes ahead, Singapore time,
+    as a ``datetime-local`` value."""
+    at = (now + timedelta(minutes=5)).astimezone(LOCAL)
+    return at.strftime("%Y-%m-%dT%H:%M")
+
+
+def aware(value: datetime) -> datetime:
+    """SQLite hands back naive UTC; Postgres an aware value."""
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def shown(value: datetime) -> str:
+    """A time as the page shows it: Singapore time."""
+    return aware(value).astimezone(LOCAL).strftime("%d %b %Y, %H:%M")
+
+
+def state(row: MailPocSend, now: datetime) -> str:
+    """The label *Scheduled sends* shows for ``row``."""
+    if row.status == "sending":
+        claimed = aware(row.claimed_at) if row.claimed_at else None
+        if claimed is not None and now - claimed > INTERRUPTED_AFTER:
+            return "Interrupted"
+        return "Sending"
+    return {"pending": "Waiting", "sent": "Sent", "failed": "Failed"}.get(row.status, row.status)
+
+
+@dataclass(frozen=True)
+class PassResult:
+    claimed: int
+    sent: int
+    failed: int
+
+
+def _claim(session: Session, now: datetime) -> list[int]:
+    due = session.scalars(
+        select(MailPocSend.id)
+        .where(MailPocSend.status == "pending", MailPocSend.send_at <= now)
+        .order_by(MailPocSend.send_at, MailPocSend.id)
+        .limit(PASS_LIMIT)
+    ).all()
+    claimed: list[int] = []
+    for send_id in due:
+        result = session.execute(
+            update(MailPocSend)
+            .where(MailPocSend.id == send_id, MailPocSend.status == "pending")
+            .values(status="sending", claimed_at=now)
+        )
+        session.commit()
+        if getattr(result, "rowcount", 0) == 1:
+            claimed.append(send_id)
+    return claimed
+
+
+def run_pass(
+    session: Session,
+    sender: Callable[[], AppSender],
+    now: datetime | None = None,
+) -> PassResult:
+    """One clock pass: claim the due rows, send each, record the outcome.
+    ``sender`` is called once, and only if a row was claimed."""
+    at = now or datetime.now(UTC)
+    diaglog.prune(session, at)
+    claimed = _claim(session, at)
+    if not claimed:
+        return PassResult(0, 0, 0)
+    sent = failed = 0
+    mailer: AppSender | None = None
+    setup_error: AppMailError | None = None
+    try:
+        mailer = sender()
+    except AppMailError as exc:
+        setup_error = exc
+    for send_id in claimed:
+        row = session.get(MailPocSend, send_id)
+        if row is None:
+            continue
+        ref = str(send_id)
+        try:
+            if mailer is None:
+                assert setup_error is not None
+                raise setup_error
+            message = AppMessage(tuple(row.to_addresses.split("\n")), row.subject, row.body)
+            receipt = mailer.send_mail(message, diaglog.tracer(SOURCE, ref))
+        except AppMailError as exc:
+            row.status, row.error, row.request_id = "failed", exc.reason[:200], exc.request_id
+            if exc.kind == "not_configured":
+                diaglog.record(SOURCE, "mail.send", "failed", code="not_configured", ref=ref)
+            failed += 1
+        else:
+            row.status, row.request_id = "sent", receipt.request_id
+            sent += 1
+        row.finished_at = datetime.now(UTC)
+        session.commit()
+    diaglog.record(
+        SOURCE,
+        "clock.pass",
+        "ok" if not failed else "failed",
+        recipients=None,
+        ref=None,
+        now=at,
+        code=f"claimed {len(claimed)}, sent {sent}, failed {failed}",
+    )
+    return PassResult(len(claimed), sent, failed)

@@ -1,10 +1,92 @@
 {% extends "utilities/base.html" %}
-{% block title %}Mail proof of concept{% endblock %}
+{% block title %}Mail proof of concept  <script>
+  // Segment U5, rung 4: Compose. Typed addressees become pills; Schedule
+  // and Send now post JSON and reload, so Scheduled sends shows the rows.
+  (function () {
+    var box = document.getElementById("mail-to");
+    var input = document.getElementById("mail-to-input");
+    var said = document.getElementById("mail-said");
+    var max = Number(box.getAttribute("data-max"));
+    var plain = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
+    function addresses() {
+      return Array.prototype.map.call(box.querySelectorAll(".pill"), function (p) { return p.getAttribute("data-address"); });
+    }
+    function say(text) { said.textContent = text; }
+    function add(value) {
+      var address = value.trim();
+      if (!address) return true;
+      if (!plain.test(address)) { say("“" + address + "” is not an email address."); return false; }
+      var have = addresses().map(function (a) { return a.toLowerCase(); });
+      if (have.indexOf(address.toLowerCase()) !== -1) return true;
+      if (have.length >= max) { say("At most " + max + " addressees."); return false; }
+      var pill = document.createElement("span");
+      pill.className = "pill";
+      pill.setAttribute("data-address", address);
+      pill.appendChild(document.createTextNode(address + " "));
+      var x = document.createElement("button");
+      x.type = "button";
+      x.className = "pill-x";
+      x.setAttribute("aria-label", "Remove " + address);
+      x.textContent = "×";
+      x.addEventListener("click", function () { pill.remove(); input.focus(); });
+      pill.appendChild(x);
+      box.insertBefore(pill, input);
+      say("");
+      return true;
+    }
+    function takeTyped() {
+      var parts = input.value.split(/[,;\n]/);
+      var left = [];
+      parts.forEach(function (part) { if (!add(part)) left.push(part.trim()); });
+      input.value = left.join(", ");
+    }
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === ",") { event.preventDefault(); takeTyped(); }
+      else if (event.key === "Backspace" && !input.value) {
+        var pills = box.querySelectorAll(".pill");
+        if (pills.length) pills[pills.length - 1].remove();
+      }
+    });
+    input.addEventListener("paste", function () { setTimeout(takeTyped, 0); });
+    input.addEventListener("blur", takeTyped);
+    box.addEventListener("click", function (event) { if (event.target === box) input.focus(); });
+    function post(now) {
+      takeTyped();
+      var body = {
+        to: addresses(),
+        subject: document.getElementById("mail-subject").value,
+        body: document.getElementById("mail-body").value,
+        now: now
+      };
+      if (!now) {
+        body.times = Array.prototype.map.call(document.querySelectorAll("[data-mail-at]"), function (i) { return i.value; });
+      }
+      var headers = {"Content-Type": "application/json"};
+      headers[{{ write_header | tojson }}] = "1";
+      say("Queuing…");
+      fetch({{ url('/mail-poc/sends') | tojson }}, {method: "POST", headers: headers, body: JSON.stringify(body), credentials: "same-origin"})
+        .then(function (reply) { return reply.json().then(function (data) { return {ok: reply.ok, data: data}; }); })
+        .then(function (r) {
+          if (!r.ok) { say(r.data.error || "Refused."); return; }
+          try { sessionStorage.setItem("mail-poc-said", r.data.said); } catch (e) {}
+          location.reload();
+        })
+        .catch(function () { say("Could not reach the server; nothing was queued."); });
+    }
+    document.getElementById("mail-schedule").addEventListener("click", function () { post(false); });
+    document.getElementById("mail-now").addEventListener("click", function () { post(true); });
+    try {
+      var kept = sessionStorage.getItem("mail-poc-said");
+      if (kept) { say(kept); sessionStorage.removeItem("mail-poc-said"); }
+    } catch (e) {}
+  })();
+  </script>
+{% endblock %}
 {% block content %}
   <p class="crumbs"><a href="{{ url('/') }}">Utilities</a> › Mail proof of concept</p>
   <h1>Mail proof of concept</h1>
   <p class="sub">Send mail as Cordware's notifications mailbox at set times, with nobody signed in, and prove the mailbox's permission reaches that mailbox only. A model for scheduled invitations and reminders in Review Robin and Apply Desk.</p>
-  <p class="sample">Scaffold: every card below is a placeholder; nothing is sent yet.</p>
+  {% if clock_seconds <= 0 %}<p class="sample" id="mail-clock-off">The clock is off here (<code>UTILITYAPPS_MAIL_CLOCK_SECONDS</code> unset): messages queue but are not sent.</p>{% endif %}
 
   <div class="card" aria-labelledby="token-h">
     <h2 id="token-h">Token check</h2>
@@ -23,36 +105,46 @@
   <div class="card" aria-labelledby="compose-h">
     <h2 id="compose-h">Compose</h2>
     <label for="mail-to-input">To</label>
-    <div class="pills" id="mail-to">
-      <span class="pill">Ada Tan &lt;ada.tan@example.edu&gt; <button type="button" class="pill-x" aria-label="Remove Ada Tan" disabled>×</button></span>
-      <span class="pill">ben.lim@example.edu <button type="button" class="pill-x" aria-label="Remove ben.lim@example.edu" disabled>×</button></span>
-      <input type="text" id="mail-to-input" autocomplete="off" placeholder="Search the directory, or type an address" disabled>
+    <div class="pills" id="mail-to" data-max="{{ max_to }}">
+      <input type="text" id="mail-to-input" autocomplete="off" placeholder="Type an address, then Enter or a comma">
     </div>
-    <p class="note">Up to {{ max_to }} addressees. Pick from the search, or type an address and press Enter or a comma.</p>
+    <p class="note">Up to {{ max_to }} addressees, all in <em>To</em>. Type an address and press Enter or a comma; a pasted list becomes one each.</p>
     <label for="mail-subject">Subject</label>
-    <input type="text" id="mail-subject" maxlength="200" disabled>
+    <input type="text" id="mail-subject" maxlength="200">
     <label for="mail-body">Message</label>
-    <textarea id="mail-body" rows="5" disabled></textarea>
+    <textarea id="mail-body" rows="5"></textarea>
     <fieldset>
       <legend>Send times (Singapore time)</legend>
       <p class="note">Up to {{ send_times }}; a blank one is ignored. Each sends its own copy, at most seven days ahead.</p>
       {% for n in range(1, send_times + 1) %}
       <label class="inline" for="mail-at-{{ n }}">Time {{ n }}</label>
-      <input type="datetime-local" id="mail-at-{{ n }}" disabled>
+      <input type="datetime-local" id="mail-at-{{ n }}" data-mail-at{% if n == 1 %} value="{{ default_at }}"{% endif %}>
       {% endfor %}
     </fieldset>
     <div class="actions">
-      <button class="btn primary" type="button" id="mail-schedule" disabled>Schedule</button>
-      <button class="btn secondary" type="button" id="mail-now" disabled>Send now</button>
+      <button class="btn primary" type="button" id="mail-schedule">Schedule</button>
+      <button class="btn secondary" type="button" id="mail-now">Send now</button>
     </div>
+    <div id="mail-said" role="status" aria-live="polite"></div>
   </div>
 
   <div class="card" aria-labelledby="queued-h">
     <h2 id="queued-h">Scheduled sends</h2>
-    <p class="note">Every message queued here, newest first. The clock sends each when its time comes, within about 30 seconds, with nobody signed in.</p>
+    <p class="note">Every message queued here, newest first. The clock sends each when its time comes, within about {{ (clock_seconds or 30) | int }} seconds, with nobody signed in. A message is never sent twice, and never retried.</p>
     <table>
       <thead><tr><th scope="col">Send at</th><th scope="col">Subject</th><th scope="col">To</th><th scope="col">Status</th></tr></thead>
-      <tbody><tr class="note"><td colspan="4">Nothing queued yet.</td></tr></tbody>
+      <tbody>
+      {% for row in rows %}
+        <tr data-id="{{ row.id }}" data-batch="{{ row.batch }}">
+          <td>{{ row.at }}</td>
+          <td>{{ row.subject }}</td>
+          <td>{{ row.to | join(", ") }}</td>
+          <td>{{ row.state }}{% if row.error %}<br><span class="note">{{ row.error }}</span>{% endif %}{% if row.request_id %}<br><span class="note">Request {{ row.request_id }}</span>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr class="note"><td colspan="4">Nothing queued yet.</td></tr>
+      {% endfor %}
+      </tbody>
     </table>
   </div>
 
@@ -76,4 +168,86 @@
       <button class="btn secondary" type="button" id="mail-log-csv" disabled>Download CSV</button>
     </div>
   </div>
+  <script>
+  // Segment U5, rung 4: Compose. Typed addressees become pills; Schedule
+  // and Send now post JSON and reload, so Scheduled sends shows the rows.
+  (function () {
+    var box = document.getElementById("mail-to");
+    var input = document.getElementById("mail-to-input");
+    var said = document.getElementById("mail-said");
+    var max = Number(box.getAttribute("data-max"));
+    var plain = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
+    function addresses() {
+      return Array.prototype.map.call(box.querySelectorAll(".pill"), function (p) { return p.getAttribute("data-address"); });
+    }
+    function say(text) { said.textContent = text; }
+    function add(value) {
+      var address = value.trim();
+      if (!address) return true;
+      if (!plain.test(address)) { say("“" + address + "” is not an email address."); return false; }
+      var have = addresses().map(function (a) { return a.toLowerCase(); });
+      if (have.indexOf(address.toLowerCase()) !== -1) return true;
+      if (have.length >= max) { say("At most " + max + " addressees."); return false; }
+      var pill = document.createElement("span");
+      pill.className = "pill";
+      pill.setAttribute("data-address", address);
+      pill.appendChild(document.createTextNode(address + " "));
+      var x = document.createElement("button");
+      x.type = "button";
+      x.className = "pill-x";
+      x.setAttribute("aria-label", "Remove " + address);
+      x.textContent = "×";
+      x.addEventListener("click", function () { pill.remove(); input.focus(); });
+      pill.appendChild(x);
+      box.insertBefore(pill, input);
+      say("");
+      return true;
+    }
+    function takeTyped() {
+      var parts = input.value.split(/[,;\n]/);
+      var left = [];
+      parts.forEach(function (part) { if (!add(part)) left.push(part.trim()); });
+      input.value = left.join(", ");
+    }
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === ",") { event.preventDefault(); takeTyped(); }
+      else if (event.key === "Backspace" && !input.value) {
+        var pills = box.querySelectorAll(".pill");
+        if (pills.length) pills[pills.length - 1].remove();
+      }
+    });
+    input.addEventListener("paste", function () { setTimeout(takeTyped, 0); });
+    input.addEventListener("blur", takeTyped);
+    box.addEventListener("click", function (event) { if (event.target === box) input.focus(); });
+    function post(now) {
+      takeTyped();
+      var body = {
+        to: addresses(),
+        subject: document.getElementById("mail-subject").value,
+        body: document.getElementById("mail-body").value,
+        now: now
+      };
+      if (!now) {
+        body.times = Array.prototype.map.call(document.querySelectorAll("[data-mail-at]"), function (i) { return i.value; });
+      }
+      var headers = {"Content-Type": "application/json"};
+      headers[{{ write_header | tojson }}] = "1";
+      say("Queuing…");
+      fetch({{ url('/mail-poc/sends') | tojson }}, {method: "POST", headers: headers, body: JSON.stringify(body), credentials: "same-origin"})
+        .then(function (reply) { return reply.json().then(function (data) { return {ok: reply.ok, data: data}; }); })
+        .then(function (r) {
+          if (!r.ok) { say(r.data.error || "Refused."); return; }
+          try { sessionStorage.setItem("mail-poc-said", r.data.said); } catch (e) {}
+          location.reload();
+        })
+        .catch(function () { say("Could not reach the server; nothing was queued."); });
+    }
+    document.getElementById("mail-schedule").addEventListener("click", function () { post(false); });
+    document.getElementById("mail-now").addEventListener("click", function () { post(true); });
+    try {
+      var kept = sessionStorage.getItem("mail-poc-said");
+      if (kept) { say(kept); sessionStorage.removeItem("mail-poc-said"); }
+    } catch (e) {}
+  })();
+  </script>
 {% endblock %}

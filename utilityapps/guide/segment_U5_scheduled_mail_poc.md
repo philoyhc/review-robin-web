@@ -85,6 +85,13 @@ Taken 2026-12-04 at `a1b3dba`.
 | Utilities' tools | 4 (`diagnostics`, `email_check`, `interop_poc`, `photo_poc`) | `ls -d utilityapps/*/` |
 | Utilities' migrations | 1 (`u4a1_photo_poc_photos.py`) | `ls utilityapps/alembic/versions` |
 
+## Status
+
+Open. Decisions confirmed at build:
+- **Rung 2:** a failure is the host's own `AppMailError`, carrying the step and Graph's request ID, not `graph.GraphError`, which is left untouched.
+- **Rung 4:** the clock is off unless `UTILITYAPPS_MAIL_CLOCK_SECONDS` is set, so no test or local run starts a loop unasked; a deployment sets `30`. The page says when it is off.
+- **Rung 4:** the addressee box already makes pills from typed and pasted addresses; rung 5 adds the directory search.
+
 ## PR ladder
 
 1. **Plan** (this PR).
