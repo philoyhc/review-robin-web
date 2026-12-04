@@ -4,10 +4,11 @@ build, as `test_form_browser.py`'s."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 import pytest
-from playwright.sync_api import Locator, Page
+from playwright.sync_api import Locator, Page, expect
 from sqlalchemy import select
 
 from applydesk import db, stages
@@ -47,8 +48,14 @@ def _transfers(key: str = "g3") -> list[GateTransfer]:
         session.close()
 
 
-def _said(page: Page) -> str:
-    return _card(page).locator("[data-rr-said]").inner_text()
+def _said(page: Page) -> Locator:
+    """What the card last said. Read it through `expect`, which waits:
+    a click's answer comes back by fetch, after the click returns."""
+    return _card(page).locator("[data-rr-said]")
+
+
+def _starts(prefix: str) -> re.Pattern[str]:
+    return re.compile("^" + re.escape(prefix))
 
 
 def _approve_all(page: Page) -> Locator:
@@ -66,18 +73,21 @@ def test_send_waits_for_approvals_then_is_kept_on_the_server(page: Page) -> None
     send, resend = card.locator('[data-rr-act="send"]'), card.locator('[data-rr-act="resend"]')
     assert send.is_enabled() and resend.is_disabled()
     send.click()  # the approvals are owed
-    assert _said(page) == "Not sent (invalid_setup): 40 dossiers to approve."
+    expect(_said(page)).to_have_text("Not sent (invalid_setup): 40 dossiers to approve.")
     _approve_all(page)
     card = _card(page)
     send = card.locator('[data-rr-act="send"]')
     assert page.locator(".ev-head [data-gate-state]").text_content() == "Ready"
     send.click()
-    assert _said(page).startswith("Sent (simulated): Review Robin would now hold a draft session")
-    assert page.locator(".ev-head [data-gate-state]").text_content() == "Sent"
-    assert card.locator("[data-rr-link]").inner_text() == "Linked; sent, its session not yet open"
-    assert card.locator("[data-rr-last]").inner_text().startswith("Sent ")
-    assert send.is_disabled() and card.locator('[data-rr-act="resend"]').is_disabled()
-    assert card.locator("[data-rr-changed]").is_hidden()
+    expect(_said(page)).to_have_text(
+        _starts("Sent (simulated): Review Robin would now hold a draft session")
+    )
+    expect(page.locator(".ev-head [data-gate-state]")).to_have_text("Sent")
+    expect(card.locator("[data-rr-link]")).to_have_text("Linked; sent, its session not yet open")
+    expect(card.locator("[data-rr-last]")).to_have_text(_starts("Sent "))
+    expect(send).to_be_disabled()
+    expect(card.locator('[data-rr-act="resend"]')).to_be_disabled()
+    expect(card.locator("[data-rr-changed]")).to_be_hidden()
     # Kept on the server (segment AD2T rung 4): with this tab's storage
     # cleared, as another tab's would be, the page still reads it.
     page.evaluate("() => sessionStorage.clear()")
@@ -98,12 +108,15 @@ def test_a_change_since_sent_is_re_sent(page: Page) -> None:
     _approve_all(page)
     card = _card(page)
     card.locator('[data-rr-act="send"]').click()
+    expect(_said(page)).to_have_text(_starts("Sent (simulated)"))
     resend = card.locator('[data-rr-act="resend"]')
     card.locator("[data-rr-name]").fill("RA interviews 2026")
-    assert card.locator("[data-rr-changed]").is_visible() and resend.is_enabled()
+    expect(card.locator("[data-rr-changed]")).to_be_visible()
+    expect(resend).to_be_enabled()
     resend.click()
-    assert _said(page).startswith("Re-sent (simulated): the draft")
-    assert card.locator("[data-rr-changed]").is_hidden() and resend.is_disabled()
+    expect(_said(page)).to_have_text(_starts("Re-sent (simulated): the draft"))
+    expect(card.locator("[data-rr-changed]")).to_be_hidden()
+    expect(resend).to_be_disabled()
     # The files changing since (here the stored digest) marks it too.
     session = db.new_session()
     try:
@@ -126,13 +139,13 @@ def test_a_taken_code_is_refused(page: Page) -> None:
     card = _card(page)
     card.locator("[data-rr-code]").fill(f"{EX.upper()}-G1")
     card.locator('[data-rr-act="send"]').click()
-    assert _said(page) == (
+    expect(_said(page)).to_have_text(
         f"Not sent (session_code_conflict): {EX.upper()}-G1 is Gate 1's session code."
         " Choose another."
     )
     card.locator("[data-rr-code]").fill("")
     card.locator('[data-rr-act="send"]').click()
-    assert "the session code must be 1 to 64 characters" in _said(page)
+    expect(_said(page)).to_contain_text("the session code must be 1 to 64 characters")
 
 
 def test_an_opened_closed_or_detached_gate_sends_nothing(page: Page) -> None:
@@ -171,7 +184,9 @@ def test_pull_reads_progress_and_a_closed_session_s_final_pull_concludes(page: P
     card = page.locator("#ev-rr")
     assert card.locator("[data-rr-fold]").get_attribute("open") is not None
     assert people.get_attribute("open") is not None  # a pull opens what it filled
-    assert _said(page) == "Pulled (simulated): 2 of 4 reviewed; its session is still open."
+    expect(_said(page)).to_have_text(
+        "Pulled (simulated): 2 of 4 reviewed; its session is still open."
+    )
     assert page.locator(".ev-head [data-gate-state]").text_content() == "Sent"
     page.goto(f"{K7}/g2")  # closed, not pulled
     card = _card(page)
@@ -181,7 +196,7 @@ def test_pull_reads_progress_and_a_closed_session_s_final_pull_concludes(page: P
     with page.expect_event("load"):
         pull.click()
     card = page.locator("#ev-rr")
-    assert _said(page).startswith("Results in (simulated): the gate is done.")
+    expect(_said(page)).to_have_text(_starts("Results in (simulated): the gate is done."))
     assert page.locator(".ev-head [data-gate-state]").text_content() == "Results in"
     assert card.locator("[data-rr-link]").inner_text() == "Linked; its results are in"
     assert pull.is_disabled() and pull.get_attribute("title") == "Its results are in"
@@ -208,7 +223,9 @@ def test_a_detached_gate_is_marked_concluded(page: Page) -> None:
     with page.expect_event("load"):
         conclude.click()
     card = page.locator("#ev-rr")
-    assert _said(page).startswith("Concluded: the gate's results are what was last pulled")
+    expect(_said(page)).to_have_text(
+        _starts("Concluded: the gate's results are what was last pulled")
+    )
     assert page.locator(".ev-head [data-gate-state]").text_content() == "Results in"
     assert card.locator('[data-rr-act="conclude"]').is_hidden()
     page.goto(f"{K7}/g1")
@@ -221,24 +238,28 @@ def test_invite_and_remind_show_the_email_first(page: Page) -> None:
     invite = card.locator('[data-rr-act="invite"]')
     invite.click()
     mail = card.locator("[data-rr-mail]")
-    assert mail.is_visible() and invite.get_attribute("aria-expanded") == "true"
-    assert (
-        card.locator("[data-rr-mail-what]").inner_text()
-        == "Invite 2 evaluators to review in Review Robin"
+    expect(mail).to_be_visible()
+    expect(invite).to_have_attribute("aria-expanded", "true")
+    expect(card.locator("[data-rr-mail-what]")).to_have_text(
+        "Invite 2 evaluators to review in Review Robin"
     )
-    body = card.locator("[data-rr-mail-body]").inner_text()
-    assert "/reviewrobin/me" in body and "Sign in to Review Robin" in body
+    body = card.locator("[data-rr-mail-body]")
+    expect(body).to_contain_text("/reviewrobin/me")
+    expect(body).to_contain_text("Sign in to Review Robin")
     card.locator('[data-rr-act="mail-cancel"]').click()
-    assert mail.is_hidden() and card.locator("[data-rr-invited]").inner_text() == "—"
+    expect(mail).to_be_hidden()
+    expect(card.locator("[data-rr-invited]")).to_have_text("—")
     invite.click()
     card.locator('[data-rr-act="mail-send"]').click()
-    assert _said(page) == "Invited 2 evaluators (simulated): no email is sent."
-    assert card.locator("[data-rr-invited]").inner_text().endswith("in this tab, 2 evaluators")
+    expect(_said(page)).to_have_text("Invited 2 evaluators (simulated): no email is sent.")
+    expect(card.locator("[data-rr-invited]")).to_have_text(
+        re.compile(re.escape("in this tab, 2 evaluators") + "$")
+    )
     card.locator('[data-rr-act="remind"]').click()
-    assert "not yet done" in card.locator("[data-rr-mail-what]").inner_text()
-    assert "still to finish" in card.locator("[data-rr-mail-body]").inner_text()
+    expect(card.locator("[data-rr-mail-what]")).to_contain_text("not yet done")
+    expect(card.locator("[data-rr-mail-body]")).to_contain_text("still to finish")
     page.keyboard.press("Escape")
-    assert card.locator("[data-rr-mail]").is_hidden()
+    expect(card.locator("[data-rr-mail]")).to_be_hidden()
     # A gate sent in the tab invites; it cannot remind until it opens.
     page.on("dialog", lambda d: d.accept())
     page.goto(INTERVIEW)
@@ -246,9 +267,10 @@ def test_invite_and_remind_show_the_email_first(page: Page) -> None:
     assert card.locator('[data-rr-act="invite"]').get_attribute("title") == "Not sent yet"
     card = _approve_all(page)
     card.locator('[data-rr-act="send"]').click()
-    assert card.locator('[data-rr-act="invite"]').is_enabled()
+    expect(card.locator('[data-rr-act="invite"]')).to_be_enabled()
     remind = card.locator('[data-rr-act="remind"]')
-    assert remind.is_disabled() and remind.get_attribute("title") == "Its session has not opened"
+    expect(remind).to_be_disabled()
+    expect(remind).to_have_attribute("title", "Its session has not opened")
 
 
 def test_a_pair_saved_since_sent_marks_it_changed(page: Page) -> None:
@@ -260,7 +282,8 @@ def test_a_pair_saved_since_sent_marks_it_changed(page: Page) -> None:
     _approve_all(page)
     card = _card(page)
     card.locator('[data-rr-act="send"]').click()
-    assert card.locator("[data-rr-changed]").is_hidden()
+    expect(_said(page)).to_have_text(_starts("Sent (simulated)"))  # saved before the reload
+    expect(card.locator("[data-rr-changed]")).to_be_hidden()
     with page.expect_event("load"):
         page.locator("#ev-table-card tbody tr").first.get_by_role("button", name="Remove").click()
     card = _card(page)
@@ -292,7 +315,7 @@ def test_a_scale_review_robin_would_refuse_is_never_sent(
     page.goto(INTERVIEW)
     # A field Review Robin would refuse is refused before readiness.
     _card(page).locator('[data-rr-act="send"]').click()
-    assert _said(page) == (
+    expect(_said(page)).to_have_text(
         f"Not sent (invalid_setup): field 1 ({field.label}) is a scale with no Step."
     )
 
@@ -311,24 +334,27 @@ def test_set_up_then_send_rosters_and_the_link_opens(page: Page) -> None:
     assert set_up.is_enabled()
     assert card.locator("[data-rr-open] a").count() == 0  # nothing to open yet
     set_up.click()
-    assert _said(page).startswith("Set up (simulated): Review Robin would now hold an empty draft")
-    assert card.locator("[data-rr-link]").inner_text() == "Linked; set up, its rosters not yet sent"
-    assert card.locator("[data-rr-last]").inner_text().startswith("Set up ")
+    expect(_said(page)).to_have_text(
+        _starts("Set up (simulated): Review Robin would now hold an empty draft")
+    )
+    expect(card.locator("[data-rr-link]")).to_have_text("Linked; set up, its rosters not yet sent")
+    expect(card.locator("[data-rr-last]")).to_have_text(_starts("Set up "))
     link = card.locator("[data-rr-open] a")
+    expect(link).to_have_count(1)
     assert link.get_attribute("target") == "_blank" and link.get_attribute("rel") == "noopener"
     # Straight to the session by its code (segment 23J, amended).
     code = card.locator("[data-rr-code]").input_value()
     assert (link.get_attribute("href") or "").endswith(
         f"/reviewrobin/operator/sessions/by-code/{code}"
     )
-    assert set_up.is_disabled()
+    expect(set_up).to_be_disabled()
     page.reload()  # kept on the server
     card = _card(page)
     assert card.locator('[data-rr-act="setup"]').is_disabled()
     assert card.locator("[data-rr-open] a").count() == 1
     card = _approve_all(page)
     card.locator('[data-rr-act="send"]').click()
-    assert _said(page).startswith("Rosters sent (simulated): the draft")
+    expect(_said(page)).to_have_text(_starts("Rosters sent (simulated): the draft"))
     # The rosters are the set-up draft's first update (`spec/handoffs.md` §6a).
     assert [(t.kind, t.status) for t in _transfers()] == [
         ("set_up", "created"),
@@ -341,8 +367,8 @@ def test_a_set_up_with_no_code_is_refused(page: Page) -> None:
     card = _card(page)
     card.locator("[data-rr-code]").fill("")
     card.locator('[data-rr-act="setup"]').click()
-    assert _said(page).startswith("Not set up (invalid_package)")
-    assert card.locator("[data-rr-open] a").count() == 0
+    expect(_said(page)).to_have_text(_starts("Not set up (invalid_package)"))
+    expect(card.locator("[data-rr-open] a")).to_have_count(0)
 
 
 def test_an_opened_gate_links_to_its_session_and_sets_nothing_up(page: Page) -> None:
@@ -372,12 +398,13 @@ def test_a_set_up_keeps_its_name_and_code_across_a_reload(page: Page) -> None:
     card.locator("[data-rr-name]").fill("Interviews, round 2")
     card.locator("[data-rr-code]").fill("RA-INT-2")
     card.locator('[data-rr-act="setup"]').click()
+    expect(_said(page)).to_have_text(_starts("Set up (simulated)"))  # saved before the reload
     page.reload()
     card = _card(page)
     assert card.locator("[data-rr-name]").input_value() == "Interviews, round 2"
     assert card.locator("[data-rr-code]").input_value() == "RA-INT-2"
     card = _approve_all(page)
     card.locator('[data-rr-act="send"]').click()
-    assert _said(page).startswith("Rosters sent (simulated)")
+    expect(_said(page)).to_have_text(_starts("Rosters sent (simulated)"))
     sent = _transfers()[-1]
     assert (sent.session_name, sent.session_code) == ("Interviews, round 2", "RA-INT-2")
