@@ -108,3 +108,39 @@ def test_someone_not_super_admin_gets_a_403(
 
 def test_the_page_is_not_on_the_index(client: TestClient) -> None:
     assert "/mail-poc/" not in client.get("/utilities/").text
+
+
+PEOPLE = "/utilities/mail-poc/people"
+
+
+def test_the_people_search_answers_from_the_directory(client: TestClient) -> None:
+    found = client.get(PEOPLE, params={"q": "ja"}).json()["people"]
+    assert found == [{"name": "Jane Tan", "address": "jane.tan@example.edu"}]
+    # An account with no mail is offered at its sign-in name.
+    assert client.get(PEOPLE, params={"q": "lab"}).json()["people"] == [
+        {"name": "Lab Account", "address": "lab01@example.edu"}
+    ]
+
+
+def test_a_search_shorter_than_two_characters_asks_nothing(client: TestClient) -> None:
+    assert client.get(PEOPLE, params={"q": " j "}).json() == {"people": []}
+
+
+def test_a_refused_search_says_so(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from cordware import graph
+
+    class Expired:
+        def search_users(self, prefix: str) -> list[graph.DirectoryUser]:
+            raise graph.GraphError("unauthorized", 401)
+
+    monkeypatch.setattr("utilityapps.mail_poc.routes.directory_for", lambda request: Expired())
+    reply = client.get(PEOPLE, params={"q": "ja"})
+    assert reply.status_code == 502
+    assert reply.json()["kind"] == "unauthorized"
+
+
+def test_the_search_is_super_admin_only(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(identity_settings, "fake_auth_super_admin", False)
+    assert client.get(PEOPLE, params={"q": "ja"}).status_code == 403

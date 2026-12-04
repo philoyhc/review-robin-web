@@ -20,6 +20,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from cordware.app_mail import MAX_TO
+from cordware.graph import GraphError, directory_for
 from cordware.identity import resolve_identity
 from utilityapps.access import require_super_admin
 from utilityapps.db import UtilityAppsSettings, get_session
@@ -125,3 +126,35 @@ async def queue(request: Request, session: DbSession) -> Response:
         else f"Queued {count} send{'s' if count > 1 else ''}."
     )
     return JSONResponse({"batch": batch, "queued": count, "said": said}, headers=_NO_STORE)
+
+
+#: The shortest search the addressee box sends.
+SEARCH_MIN = 2
+
+
+@router.get("/people", name="utilities_mail_poc_people")
+async def people(request: Request, q: str = "") -> Response:
+    """The addressee box's directory search, as the signed-in super-admin
+    (their delegated token; the fake directory under fake auth): each
+    match's name and mail address, or its sign-in name when it has none."""
+    prefix = q.strip()[:100]
+    if len(prefix) < SEARCH_MIN:
+        return JSONResponse({"people": []}, headers=_NO_STORE)
+    try:
+        directory = directory_for(request)
+        found = await run_in_threadpool(directory.search_users, prefix)
+    except GraphError as exc:
+        message = (
+            "Your sign-in's directory access has expired."
+            if exc.kind in ("no_token", "unauthorized")
+            else "The directory could not be searched; type the address instead."
+        )
+        return JSONResponse(
+            {"error": message, "kind": exc.kind}, status_code=502, headers=_NO_STORE
+        )
+    matches = [
+        {"name": user.display_name, "address": user.mail or user.user_principal_name}
+        for user in found
+        if user.mail or user.user_principal_name
+    ]
+    return JSONResponse({"people": matches}, headers=_NO_STORE)

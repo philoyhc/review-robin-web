@@ -233,9 +233,16 @@ as the notifications mailbox").
   *Scheduled sends*, *Scope check* and *Diagnostics log*. *Token check*,
   *Scope check* and the log's view are inert until rung 6. With the clock
   off, the page says so.
-- **Compose.** Addressees as pills: a typed address becomes one on
-  Enter or a comma, a pasted list one each, up to 10, deduplicated
-  ignoring case, all in *To*. A subject (200 characters at most), a
+- **Compose.** Addressees as pills, up to 10, deduplicated ignoring
+  case, all in *To*. Typing two characters or more searches the directory
+  after a pause (`GET /mail-poc/people?q=…`, the host's `search_users` as
+  the signed-in super-admin, the fake directory under fake auth): each
+  match's name and mail address, or its sign-in name when it has none.
+  Arrow keys and Enter, or a click, pick one, which shows as *Name
+  <address>*. An expired sign-in renews once (`cordwareRenewGraph`) and
+  searches again. A typed address becomes a pill on Enter or a comma, a
+  pasted list one each; one that is not a plain address stays in the box
+  and the page says why. A subject (200 characters at most), a
   message (plain text, 10,000 at most), and five send times in Singapore
   time, the first defaulting to five minutes ahead; a blank one is
   ignored. *Schedule* (`POST /mail-poc/sends`, JSON, with the page's
