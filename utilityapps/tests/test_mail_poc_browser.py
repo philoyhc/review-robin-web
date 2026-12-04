@@ -92,6 +92,19 @@ def test_a_pick_and_a_typed_address_become_pills_and_are_queued(page: Page) -> N
     assert row.to_addresses == "someone@nus.edu.sg"
 
 
+def test_typing_over_shown_matches_drops_them(page: Page) -> None:
+    """Enter during the pause after an edit takes the typed address, not a
+    match shown for the earlier text (Codex on #4371)."""
+    page.goto(PAGE)
+    box = page.locator("#mail-to-input")
+    box.press_sequentially("jan")
+    expect(page.locator("#mail-to-list [role=option]")).to_have_count(1)
+    box.fill("arun.kumar@example.edu")
+    expect(page.locator("#mail-to-list")).to_be_hidden()
+    box.press("Enter")
+    assert _pills(page) == ["arun.kumar@example.edu"]
+
+
 def test_a_pasted_list_and_the_limit_of_ten(page: Page) -> None:
     page.goto(PAGE)
     box = page.locator("#mail-to-input")

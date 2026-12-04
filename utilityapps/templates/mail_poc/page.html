@@ -181,9 +181,11 @@
         .catch(function () { if (ticket === asked) close(); });
     }
     input.addEventListener("input", function () {
-      clearTimeout(timer);
+      // Every change drops the shown matches and any search in flight, so
+      // Enter during the pause takes what was typed, never an old match.
+      clearTimeout(timer); asked++; close();
       var text = input.value.trim();
-      if (text.length < 2 || /[,;]/.test(text)) { asked++; close(); return; }
+      if (text.length < 2 || /[,;]/.test(text)) return;
       timer = setTimeout(function () { search(text, false); }, 250);
     });
     input.addEventListener("keydown", function (event) {
