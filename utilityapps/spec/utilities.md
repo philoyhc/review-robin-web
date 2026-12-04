@@ -31,12 +31,15 @@ the two differ.
   factory, `/health` and the tools that need no database never open it.
   - **Models** are declared on Utilities' own `Base`
     (`utilityapps/models.py`); no RRW, Residential or Apply Desk model is
-    shared. One table so far: `photo_poc_photos` (`PhotoPocPhoto`).
+    shared. Tables: `photo_poc_photos` (`PhotoPocPhoto`), `mail_poc_sends`
+    (`MailPocSend`) and `diagnostic_events` (`DiagnosticEvent`), the last
+    shared by every tool's diagnostics log through its `source` column.
   - **Migrations** are Utilities' own history, `utilityapps/alembic/`,
     run with `alembic -c utilityapps/alembic.ini`. Its version table is
     `utilityapps_alembic_version`, so it is never mistaken for RRW's, and
-    its autogenerate compares only Utilities' own tables. First revision
-    `u4a1photopoc01` creates `photo_poc_photos`.
+    its autogenerate compares only Utilities' own tables. `u4a1photopoc01`
+    creates `photo_poc_photos`; `u5a1mailpoc01` creates `mail_poc_sends`
+    and `diagnostic_events`.
 - Each tool is a feature module inside this one application. A tool with
   a materially different trust boundary becomes its own mount instead.
 
@@ -56,7 +59,7 @@ does the other applications' probes. Cordware's deployment excluded it on
 | Telegram egress probe | `/diagnostics/telegram-egress`, and `…/run` it posts to | The platform super-admin only. Not on the index: an operator diagnostic, not a tool |
 | Interop proof of concept | `/interop-poc/` | The platform super-admin only. Not on the index: a working model for the next application that hands work to Review Robin |
 | Photo proof of concept | `/photo-poc/` | The platform super-admin only. Not on the index: a model for participant photos without Blob storage (segment U4, `utilityapps/guide/archive/segment_U4_photo_poc.md`) |
-| Mail proof of concept | `/mail-poc/` | The platform super-admin only. Not on the index: a model for sending as Cordware's notifications mailbox at set times with nobody signed in (segment U5, `utilityapps/guide/segment_U5_scheduled_mail_poc.md`) |
+| Mail proof of concept | `/mail-poc/` | The platform super-admin only. Not on the index: a model for sending as Cordware's notifications mailbox at set times with nobody signed in (segment U5, `utilityapps/guide/archive/segment_U5_scheduled_mail_poc.md`) |
 
 The index lists one card per tool, linking to its first page. Every page
 links back to the host's landing page (`/`) and to `/.auth/logout`.
@@ -224,7 +227,7 @@ Utilities' own database, with no Blob storage.
 
 ## Mail proof of concept
 
-Segment U5 (`utilityapps/guide/segment_U5_scheduled_mail_poc.md`): mail
+Segment U5 (`utilityapps/guide/archive/segment_U5_scheduled_mail_poc.md`): mail
 sent as the notifications mailbox at set times with nobody signed in,
 through the host's app-only mailer (`cordware/spec/identity.md`, "Sending
 as the notifications mailbox").
@@ -232,28 +235,36 @@ as the notifications mailbox").
 - **The page** (`/mail-poc/`): five cards, *Token check*, *Compose*,
   *Scheduled sends*, *Scope check* and *Diagnostics log*. With the clock
   off, the page says so.
+- **Access.** Every route is the platform super-admin's alone (anyone
+  else `403`, nobody signed in `401`), every response `no-store`. Every
+  write (`POST`) carries the header `X-Mail-Poc: 1`, which only the page's
+  script sends; without it, `403`.
 - **Token check** (`POST /mail-poc/token-check`, with the page's header):
   the host's `token_info()`, shown as the credential (client secret,
   managed identity, or fake locally), app ID, tenant, roles and expiry,
   and whether the roles hold `Mail.Send`. Never the token. A failure names
   where it failed (settings, the managed identity, the token endpoint) and
   the missing setting or the endpoint's error and request ID. Logged as
-  `check.token`.
+  `check.token`, failed when the roles lack `Mail.Send`.
 - **Scope check** (`POST /mail-poc/scope-check`): one `try_as` as the
   signed-in super-admin's own mailbox (their `mail`, else `email`), to
   themselves, run only once the token carries `Mail.Send` (without it every
   send is refused, so a refusal proves nothing). Graph's own `403
   ErrorAccessDenied` on the send is the pass, *Refused, as it should be*;
-  a 403 from the managed identity or the token endpoint is not; a `202` is the
-  failure, *Sent: the permission is not limited*, and they receive that
+  a 403 from the managed identity or the token endpoint is not (`error`); a
+  token without `Mail.Send` is *no grant*, run no further; a `202` is the
+  failure (`not_scoped`), *Sent: the permission is not limited*, and they receive that
   one message; any other failure is inconclusive. Never scheduled, never
   for any other mailbox; signed in as the notifications mailbox itself, it
-  sends nothing and says so. Logged as `check.scope`.
+  sends nothing and says so (`same_mailbox`); a sign-in with neither `mail`
+  nor `email` is a `422`. Logged as `check.scope`.
 - **Compose.** Addressees as pills, up to 10, deduplicated ignoring
   case, all in *To*. Typing two characters or more searches the directory
   after a pause (`GET /mail-poc/people?q=…`, the host's `search_users` as
   the signed-in super-admin, the fake directory under fake auth): each
-  match's name and mail address, or its sign-in name when it has none.
+  match's name and mail address, or its sign-in name when it has none; a
+  search under two characters returns nothing, and a failed one is a `502`
+  that says whether the sign-in's directory access expired.
   Arrow keys and Enter, or a click, pick one, which shows as *Name
   <address>*. An expired sign-in renews once (`cordwareRenewGraph`) and
   searches again. A typed address becomes a pill on Enter or a comma, a
@@ -265,8 +276,10 @@ as the notifications mailbox").
   ignored. *Schedule* (`POST /mail-poc/sends`, JSON, with the page's
   `X-Mail-Poc` header) queues one row per filled time, sharing a batch ID,
   all or nothing: it refuses with no time, a past time, one more than
-  seven days ahead, or two in the same minute. *Send now* queues one row
-  due at once. Nothing is sent from the request.
+  seven days ahead, or two in the same minute. *Send now* (`"now": true`)
+  queues one row due at once. A refused compose is a `422` with its reason;
+  a body that is not the expected JSON is a `400`, one over 64 KiB a `413`.
+  Nothing is sent from the request.
 - **Scheduled sends.** Every row, newest first (100 at most): send time,
   subject, addressees, and *Waiting*, *Sending*, *Sent* or *Failed*, with a
   failure's reason and Graph's request ID. A row left *Sending* over five
@@ -283,12 +296,16 @@ as the notifications mailbox").
 - **The diagnostics log** (`diaglog.py`, table `diagnostic_events`, a
   `source` per tool): one row per step, each written and committed on its
   own: `send.queued`, each `cordware.app_mail` step (`token.identity`,
-  `token.exchange`, `token.cached`, `mail.send`), `check.token`,
-  `check.scope`, and `clock.pass` for a pass that claimed a row (an idle
+  `token.exchange`, `token.cached`, `mail.send`, and `mail.try_as` for the scope check),
+  `check.token`, `check.scope`, `mail.send` failed with `not_configured`
+  or an unexpected error's class name when no `Step` was reached, and `clock.pass` for a pass that claimed a row (an idle
   pass writes nothing), its counts in the error-identifier column. A row holds the outcome, status, error identifier, the server's
   and the client's request IDs, the duration, the credential, the
-  addressee count and a reference (a send's ID, a batch's ID): never a
-  token, a secret, a message body or an address. Kept 30 days. The card
+  addressee count and a reference (a send's ID, a batch's ID, or
+  `token-check` or `scope-check`): never a
+  token, a secret, a message body or an address; each value is cut to its
+  column's length. A row that cannot be written is logged and skipped: the
+  log never stops the work it records. Kept 30 days. The card
   shows the newest 200, filtered by event (`?event=`, an unknown one
   showing all), times in Singapore time; `GET /mail-poc/diagnostics.csv`
   downloads every kept row, oldest first, times in UTC.

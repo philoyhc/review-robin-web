@@ -1,6 +1,6 @@
 # Segment U5 — Utilities: scheduled mail proof of concept
 
-**Opened:** 2026-12-04 · **Theme:** send mail as `cordware-notifications@nus.edu.sg` at a set time with nobody signed in, using IT's application `Mail.Send` grant, and prove the grant reaches that mailbox only · **Related:** `cordware/spec/identity.md` ("Graph"), `utilityapps/spec/utilities.md`, `utilityapps/guide/archive/segment_U4_photo_poc.md` (the last Utilities proof of concept), `app/services/scheduled_events/_clock.py` (RRW's in-app clock); in Cordware, `docs/it_ask.md` request 7 and the progress runner's §7
+**Opened:** 2026-12-04 · **Closed:** 2026-12-04 · **Theme:** send mail as `cordware-notifications@nus.edu.sg` at a set time with nobody signed in, using IT's application `Mail.Send` grant, and prove the grant reaches that mailbox only · **Related:** `cordware/spec/identity.md` ("Graph"), `utilityapps/spec/utilities.md`, `utilityapps/guide/archive/segment_U4_photo_poc.md` (the last Utilities proof of concept), `app/services/scheduled_events/_clock.py` (RRW's in-app clock); in Cordware, `docs/it_ask.md` request 7 and the progress runner's §7
 
 ## Opportunity
 
@@ -87,11 +87,18 @@ Taken 2026-12-04 at `a1b3dba`.
 
 ## Status
 
-Open. Decisions confirmed at build:
-- **Rung 2:** a failure is the host's own `AppMailError`, carrying the step and Graph's request ID, not `graph.GraphError`, which is left untouched.
-- **Rung 4:** the clock is off unless `UTILITYAPPS_MAIL_CLOCK_SECONDS` is set, so no test or local run starts a loop unasked; a deployment sets `30`. The page says when it is off.
-- **Rung 4:** the addressee box already makes pills from typed and pasted addresses; rung 5 adds the directory search.
-- **Rung 6 read** (`diff-reviewer`, cumulative from `f97173f`, one read): five defects, fixed in rung 6. The scope check passed on any 403, even one from the token endpoint; it now needs Graph's `ErrorAccessDenied` on the send and a token holding `Mail.Send`. *Schedule* queued without a rejected typed address; it now refuses. A send raising a non-`AppMailError` stranded its rows `sending`; any error now fails the row, and each row is claimed just before its send, so rows queued behind a slow send no longer show *Interrupted*. A stale search could open after Enter; it is now cancelled. The same-mailbox scope check wrote no log row. Plan drift, for the close to reconcile: `AppMessage` and `FakeAppMailer` rather than `MailMessage` and `FakeMailer`; rows are not grouped by batch; the rejected-alternatives line on the client secret.
+**Closed 2026-12-04**, rungs 1–7 as laddered: plan #4367, host mailer #4368, scaffold #4369, tables, clock and log #4370, picker #4371, checks and log #4372, and the close. Rung 8, the Cordware side, is the author's and IT's, from the import of the closing commit.
+
+Decisions confirmed at build:
+- A failure is the host's own `AppMailError`, carrying the step and Graph's request ID; `graph.GraphError` is untouched. The message type is `AppMessage` (one to ten addressees in *To*) and the local fake `FakeAppMailer`, not `MailMessage` and `FakeMailer` as Decision and Semantics name them.
+- The client secret is used whenever it is set, the FIC otherwise, as Decision says; its "Rejected" line on the secret predates the author's ruling and is superseded by it.
+- The clock is off unless `UTILITYAPPS_MAIL_CLOCK_SECONDS` is set, so no test or local run starts a loop; a deployment sets `30`, and the page says when it is off. Each due row is claimed just before its own send, and any error ends the row `failed`.
+- The scope check passes only on Graph's own `403 ErrorAccessDenied` on the send, and runs only once the token holds `Mail.Send` (without it every send is refused, so a refusal proves nothing).
+- An idle clock pass writes no `clock.pass` row; a pass that claimed rows writes one, its counts in the error-identifier column.
+
+Scope that moved: *Scheduled sends* lists rows newest first with their batch ID as a data attribute but does not group them by batch (Semantics). Send rows hold no live data at close, so "the close deletes them" passes to rung 8.
+
+Reads: one `diff-reviewer` read, cumulative from `f97173f` at rung 6, found five defects, all fixed in #4372 with tests: the scope check passing on a 403 from the token endpoint; *Schedule* dropping a rejected typed address; a non-`AppMailError` stranding rows `sending`; a stale search picked by Enter; the same-mailbox check unlogged. Codex found two in its rung reviews, both real and fixed there: the dropped address again (#4370) and old matches surviving an edit (#4371). Unrelated to U5: `applydesk/tests/test_rr_browser.py::test_set_up_then_send_rosters_and_the_link_opens` reads the card's message without waiting and failed once under a parallel run.
 
 ## PR ladder
 
