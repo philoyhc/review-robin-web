@@ -406,13 +406,77 @@ alike. `/.auth/refresh` was proved by hand on 2026-11-01 (`200`, and
 `/.auth/me`'s `expires_on` moved later). Not yet exercised: an address
 that is only a secondary alias.
 
+## Sending as the notifications mailbox
+
+`cordware/app_mail.py` (Utilities segment U5): mail sent with **nobody
+signed in**, as the one mailbox the host's app registration may send as,
+under IT's application `Mail.Send` grant (4 December 2026, limited to that
+mailbox). The host owns the token, as it owns the delegated one: an
+application hands over an `AppMessage` (`to`, one to ten addresses, all
+in *To*; `subject`; `body`, plain text) and gets back an `AppReceipt` or an
+`AppMailError`, never the token.
+
+- **Which sender.** `app_mailer(settings=None, mail_settings=None)` returns
+  `FakeAppMailer` on a local run with fake auth on, else `AppMailer`. With
+  a setting missing, it raises `AppMailError("not_configured")` whose
+  `missing` names the setting. `FakeAppMailer` sends nothing; it keeps each
+  message on `sent`, refuses the scope check with `403 ErrorAccessDenied`
+  (as the real grant should), and reports fixed claims.
+- **The token** is an app-only client-credentials token for
+  `https://graph.microsoft.com/.default`, from
+  `login.microsoftonline.com/<tenant>/oauth2/v2.0/token`, by one of two
+  credentials:
+  - `GRAPH_APP_CLIENT_SECRET`, whenever it is set (a Key Vault reference
+    on the App Service);
+  - otherwise the registration's federated identity credential: the Web
+    App's managed-identity endpoint (`IDENTITY_ENDPOINT`,
+    `IDENTITY_HEADER`) gives the user-assigned identity
+    `GRAPH_APP_MI_CLIENT_ID` a token for `api://AzureADTokenExchange`, sent
+    as the `client_assertion`.
+
+  It is cached in memory, one per configuration, until five minutes
+  before it expires. `token_info()` reports its claims (`appid`, `tid`,
+  `roles`), which credential gave it and whether it came from the cache,
+  never the token.
+- **`send_mail(message)`** sends `POST /v1.0/users/<NOTIFICATIONS_MAILBOX>/sendMail`,
+  not saved to Sent Items, with a fresh `client-request-id`. Returning is
+  Graph's `202 Accepted`, with Graph's `request-id`. An application cannot
+  name another sender.
+- **`try_as(mailbox, message)`** makes the same call as another mailbox.
+  It exists only for Utilities' scope check, which expects a `403`.
+- **Never retried**, a `429` included: a `5xx` or a network failure may
+  come after Graph accepted the message. An `AppMailError` has a `kind`
+  (`not_configured`, `unauthorized`, `forbidden`, `throttled`, `server`,
+  `network`, `bad_response`), the `step` where it failed (`config`,
+  `identity`, `token`, `send`), the status, the service's own error
+  identifier (`error.code` from Graph, `error` from the token endpoint;
+  never a message) and the server's request ID. A token request times out
+  at 10 s, a send at 20 s.
+- **Tracing.** Every call takes an optional `trace` callback, handed one
+  `Step` per request made or cached token used: `event`
+  (`token.identity`, `token.exchange`, `token.cached`, `mail.send`,
+  `mail.try_as`), `outcome`, status, error identifier, the server's and
+  the client's request IDs, duration, the credential, and the addressee
+  count. A `Step` never carries a token, a secret, a body or an address.
+  The host keeps none; Utilities writes them to its diagnostics log.
+- **Logging.** Logger `cordware.app_mail`: `app_mail.failed`, a warning
+  with the kind, step, status, error identifier and request ID only;
+  `app_mail.fake_send`, a recipient count.
+- **Settings** (`AppMailSettings`, `cordware/settings.py`, read like
+  `IdentitySettings`; all blank by default): `GRAPH_APP_TENANT_ID`,
+  `GRAPH_APP_CLIENT_ID`, `NOTIFICATIONS_MAILBOX`, and
+  `GRAPH_APP_CLIENT_SECRET` or `GRAPH_APP_MI_CLIENT_ID`.
+
+Not yet exercised on Azure: Utilities segment U5's last rung runs the
+token check, a send and the scope check there.
+
 ## Tests
 
 `cordware/tests/test_graph.py` covers the Graph helper: the query, each
 failure and its retries, the log line, the fake directory and
 `directory_for`. `cordware/tests/test_graph_mail.py` covers the send
 primitive: the payload, each failure and its (non-)retries, `FakeMailer`
-and `mailer_for`. `cordware/tests/test_graph_renewal.py` holds RRW's and
+and `mailer_for`. `cordware/tests/test_app_mail.py` covers the app-only mailer: each credential's requests, the cache, each missing setting, each failure, what a step may carry, and `app_mailer`. `cordware/tests/test_graph_renewal.py` holds RRW's and
 Utilities' renewal scripts equal; the browser tests
 `tests/browser/test_invite_directory_picker.py` and
 `tests/browser/test_roster_directory_picker.py` cover renew-and-retry in

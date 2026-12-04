@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -67,3 +67,26 @@ class IdentitySettings(BaseSettings):
 
 
 identity_settings = IdentitySettings()
+
+
+class AppMailSettings(BaseSettings):
+    """Sending as the notifications mailbox with no one signed in
+    (`cordware/app_mail.py`, Utilities segment U5). All blank by default:
+    the app-only mailer then reports `not_configured`, naming what is
+    missing. Set only by the deployer."""
+
+    # The tenant and the app registration holding application `Mail.Send`.
+    graph_app_tenant_id: str = ""
+    graph_app_client_id: str = ""
+    # The only mailbox the host sends as.
+    notifications_mailbox: str = ""
+    # One credential: a client secret (a Key Vault reference on the App
+    # Service), used whenever set; else the client ID of the user-assigned
+    # managed identity the registration's federated credential trusts.
+    graph_app_client_secret: SecretStr = SecretStr("")
+    graph_app_mi_client_id: str = ""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+app_mail_settings = AppMailSettings()
