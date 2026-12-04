@@ -416,7 +416,7 @@ application hands over an `AppMessage` (`to`, one to ten addresses, all
 in *To*; `subject`; `body`, plain text) and gets back an `AppReceipt` or an
 `AppMailError`, never the token.
 
-- **Which sender.** `app_mailer(settings=None, mail_settings=None)` returns
+- **Which sender.** `app_mailer(settings=None, mail_settings=None, environ=None)` returns
   `FakeAppMailer` on a local run with fake auth on, else `AppMailer`. With
   a setting missing, it raises `AppMailError("not_configured")` whose
   `missing` names the setting. `FakeAppMailer` sends nothing; it keeps each

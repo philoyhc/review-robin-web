@@ -158,12 +158,13 @@ def test_two_passes_racing_send_a_row_once() -> None:
     session_a, session_b = db.new_session(), db.new_session()
     try:
         at = NOW + timedelta(minutes=5)
-        first = service._claim(session_a, at)  # pyright: ignore[reportPrivateUsage]  -- the race itself
-        second = service._claim(session_b, at)  # pyright: ignore[reportPrivateUsage]  -- the race itself
+        (due,) = service._due(session_a, at)  # pyright: ignore[reportPrivateUsage]  -- the race itself
+        first = service._claim_one(session_a, due, at)  # pyright: ignore[reportPrivateUsage]  -- the race itself
+        second = service._claim_one(session_b, due, at)  # pyright: ignore[reportPrivateUsage]  -- the race itself
     finally:
         session_a.close()
         session_b.close()
-    assert len(first) == 1 and second == []
+    assert first and not second
 
 
 class Failing:
@@ -197,6 +198,36 @@ def test_a_failed_send_is_marked_failed_and_never_retried() -> None:
     (row,) = rows()
     assert (row.status, row.request_id) == ("failed", "req-503")
     assert row.error is not None and row.error.startswith("server at send (503)")
+
+
+class Raising:
+    mailbox = "notify@example.edu"
+
+    def send_mail(self, message: AppMessage, trace: Trace) -> AppReceipt:
+        raise ValueError("a malformed endpoint")
+
+
+def test_an_unexpected_error_fails_the_row_rather_than_stranding_it() -> None:
+    queue([local("10:05"), local("10:10")])
+    result = run(Raising(), NOW + timedelta(minutes=10))
+    assert result == service.PassResult(2, 0, 2)
+    failed = ("failed", "unexpected error (ValueError)")
+    assert [(r.status, r.error) for r in rows()] == [failed] * 2
+
+
+def test_each_row_is_claimed_as_it_is_sent() -> None:
+    """A row waiting behind a slow send is not shown *Interrupted*: its
+    claim time is when its own send began."""
+    queue([local("10:05"), local("10:10")])
+    seen: list[list[str]] = []
+
+    class Watching(FakeAppMailer):
+        def send_mail(self, message: AppMessage, trace: Trace = lambda step: None) -> AppReceipt:
+            seen.append([r.status for r in rows()])
+            return super().send_mail(message, trace)
+
+    run(Watching(), NOW + timedelta(minutes=10))
+    assert seen == [["sending", "pending"], ["sent", "sending"]]
 
 
 def test_an_unconfigured_mailer_fails_the_claimed_rows() -> None:

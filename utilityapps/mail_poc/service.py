@@ -15,6 +15,7 @@ import secrets
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, update
@@ -176,6 +177,11 @@ def shown(value: datetime) -> str:
     return aware(value).astimezone(LOCAL).strftime("%d %b %Y, %H:%M")
 
 
+def shown_seconds(value: datetime) -> str:
+    """A log time as the page shows it: Singapore time, to the second."""
+    return aware(value).astimezone(LOCAL).strftime("%d %b %H:%M:%S")
+
+
 def state(row: MailPocSend, now: datetime) -> str:
     """The label *Scheduled sends* shows for ``row``."""
     if row.status == "sending":
@@ -193,24 +199,34 @@ class PassResult:
     failed: int
 
 
-def _claim(session: Session, now: datetime) -> list[int]:
-    due = session.scalars(
+def _due(session: Session, now: datetime) -> Sequence[int]:
+    return session.scalars(
         select(MailPocSend.id)
         .where(MailPocSend.status == "pending", MailPocSend.send_at <= now)
         .order_by(MailPocSend.send_at, MailPocSend.id)
         .limit(PASS_LIMIT)
     ).all()
-    claimed: list[int] = []
-    for send_id in due:
-        result = session.execute(
-            update(MailPocSend)
-            .where(MailPocSend.id == send_id, MailPocSend.status == "pending")
-            .values(status="sending", claimed_at=now)
-        )
+
+
+def _claim_one(session: Session, send_id: int, at: datetime) -> bool:
+    """``pending`` → ``sending`` for one row, a conditional update: true
+    only for the one pass that moved it."""
+    result = session.execute(
+        update(MailPocSend)
+        .where(MailPocSend.id == send_id, MailPocSend.status == "pending")
+        .values(status="sending", claimed_at=at)
+    )
+    session.commit()
+    return getattr(result, "rowcount", 0) == 1
+
+
+def _fail(session: Session, send_id: int, reason: str, request_id: str | None) -> None:
+    session.rollback()
+    row = session.get(MailPocSend, send_id)
+    if row is not None:
+        row.status, row.error, row.request_id = "failed", reason[:200], request_id
+        row.finished_at = datetime.now(UTC)
         session.commit()
-        if getattr(result, "rowcount", 0) == 1:
-            claimed.append(send_id)
-    return claimed
 
 
 def run_pass(
@@ -218,41 +234,51 @@ def run_pass(
     sender: Callable[[], AppSender],
     now: datetime | None = None,
 ) -> PassResult:
-    """One clock pass: claim the due rows, send each, record the outcome.
-    ``sender`` is called once, and only if a row was claimed."""
+    """One clock pass: claim each due row just before sending it, send it,
+    record the outcome. ``sender`` is called once, and only if a row was
+    claimed. A send that raises anything ends its row ``failed``: a
+    claimed row is never left ``sending`` by an error this pass saw."""
     at = now or datetime.now(UTC)
     diaglog.prune(session, at)
-    claimed = _claim(session, at)
-    if not claimed:
-        return PassResult(0, 0, 0)
-    sent = failed = 0
+    claimed = sent = failed = 0
     mailer: AppSender | None = None
     setup_error: AppMailError | None = None
-    try:
-        mailer = sender()
-    except AppMailError as exc:
-        setup_error = exc
-    for send_id in claimed:
-        row = session.get(MailPocSend, send_id)
-        if row is None:
+    for send_id in _due(session, at):
+        claimed_at = now or datetime.now(UTC)
+        if not _claim_one(session, send_id, claimed_at):
             continue
+        claimed += 1
+        if mailer is None and setup_error is None:
+            try:
+                mailer = sender()
+            except AppMailError as exc:
+                setup_error = exc
         ref = str(send_id)
         try:
+            row = session.get(MailPocSend, send_id)
+            if row is None:
+                continue
             if mailer is None:
                 assert setup_error is not None
                 raise setup_error
             message = AppMessage(tuple(row.to_addresses.split("\n")), row.subject, row.body)
             receipt = mailer.send_mail(message, diaglog.tracer(SOURCE, ref))
+            row.status, row.request_id = "sent", receipt.request_id
+            row.finished_at = datetime.now(UTC)
+            session.commit()
+            sent += 1
         except AppMailError as exc:
-            row.status, row.error, row.request_id = "failed", exc.reason[:200], exc.request_id
             if exc.kind == "not_configured":
                 diaglog.record(SOURCE, "mail.send", "failed", code="not_configured", ref=ref)
+            _fail(session, send_id, exc.reason, exc.request_id)
             failed += 1
-        else:
-            row.status, row.request_id = "sent", receipt.request_id
-            sent += 1
-        row.finished_at = datetime.now(UTC)
-        session.commit()
+        except Exception as exc:  # any error ends the row failed, never stranded
+            log.exception("mail send raised", extra={"event": "mail_poc.send_raised"})
+            diaglog.record(SOURCE, "mail.send", "failed", code=type(exc).__name__, ref=ref)
+            _fail(session, send_id, f"unexpected error ({type(exc).__name__})", None)
+            failed += 1
+    if not claimed:
+        return PassResult(0, 0, 0)
     diaglog.record(
         SOURCE,
         "clock.pass",
@@ -260,6 +286,105 @@ def run_pass(
         recipients=None,
         ref=None,
         now=at,
-        code=f"claimed {len(claimed)}, sent {sent}, failed {failed}",
+        code=f"claimed {claimed}, sent {sent}, failed {failed}",
     )
-    return PassResult(len(claimed), sent, failed)
+    return PassResult(claimed, sent, failed)
+
+
+def _failure(exc: AppMailError) -> dict[str, Any]:
+    return {
+        "kind": exc.kind,
+        "step": exc.step,
+        "status": exc.status,
+        "code": exc.code,
+        "request_id": exc.request_id,
+        "missing": exc.missing,
+        "reason": exc.reason,
+    }
+
+
+def token_check(mailer: Callable[[], AppSender]) -> dict[str, Any]:
+    """*Token check*: the token's claims and whether its roles hold
+    `Mail.Send`; never the token. Logged as ``check.token``."""
+    trace = diaglog.tracer(SOURCE, "token-check")
+    try:
+        info = mailer().token_info(trace)
+    except AppMailError as exc:
+        diaglog.record(SOURCE, "check.token", "failed", code=exc.kind, ref="token-check")
+        return {"ok": False, **_failure(exc)}
+    allowed = "Mail.Send" in info.roles
+    diaglog.record(
+        SOURCE,
+        "check.token",
+        "ok" if allowed else "failed",
+        code=None if allowed else "no_mail_send_role",
+        credential=info.credential,
+        ref="token-check",
+    )
+    return {
+        "ok": True,
+        "credential": info.credential,
+        "app_id": info.app_id,
+        "tenant_id": info.tenant_id,
+        "roles": list(info.roles),
+        "mail_send": allowed,
+        "cached": info.cached,
+        "expires": shown(datetime.fromtimestamp(info.expires_at, UTC)),
+    }
+
+
+#: The scope check's one message: to the super-admin, from their own mailbox.
+SCOPE_SUBJECT = "Cordware scope check: you should not receive this"
+SCOPE_BODY = (
+    "Cordware's mail proof of concept tried to send this as your mailbox, to test that the\n"
+    "app's permission reaches the notifications mailbox only. If you are reading it, the\n"
+    "permission is not limited: tell IT."
+)
+
+
+def _scope_refused(exc: AppMailError) -> bool:
+    """The pass: Graph itself refused the send as another mailbox. A 403
+    from the managed identity or the token endpoint is not one."""
+    return exc.step == "send" and exc.status == 403 and exc.code == "ErrorAccessDenied"
+
+
+def scope_check(mailer: Callable[[], AppSender], mailbox: str) -> dict[str, Any]:
+    """*Scope check*: one send as ``mailbox`` (the signed-in super-admin's
+    own), to itself. Logged as ``check.scope``."""
+    trace = diaglog.tracer(SOURCE, "scope-check")
+    message = AppMessage((mailbox,), SCOPE_SUBJECT, SCOPE_BODY)
+    try:
+        sender = mailer()
+        if mailbox.casefold() == sender.mailbox.casefold():
+            diaglog.record(SOURCE, "check.scope", "failed", code="same_mailbox", ref="scope-check")
+            return {"verdict": "same_mailbox"}
+        # Without Mail.Send every send is refused, so a refusal would prove
+        # nothing: the check runs only on a token that carries the grant.
+        if "Mail.Send" not in sender.token_info(trace).roles:
+            diaglog.record(
+                SOURCE, "check.scope", "failed", code="no_mail_send_role", ref="scope-check"
+            )
+            return {"verdict": "no_grant"}
+        receipt = sender.try_as(mailbox, message, trace)
+    except AppMailError as exc:
+        refused = _scope_refused(exc)
+        diaglog.record(
+            SOURCE,
+            "check.scope",
+            "ok" if refused else "failed",
+            status=exc.status,
+            code=exc.code or exc.kind,
+            request_id=exc.request_id,
+            ref="scope-check",
+        )
+        return {"verdict": "refused" if refused else "error", **_failure(exc)}
+    diaglog.record(
+        SOURCE,
+        "check.scope",
+        "failed",
+        status=receipt.status,
+        code="not_scoped",
+        request_id=receipt.request_id,
+        ref="scope-check",
+    )
+    return {"verdict": "not_scoped", "request_id": receipt.request_id}

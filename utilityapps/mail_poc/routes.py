@@ -9,6 +9,8 @@ cross-site form cannot send without a preflight this host never answers
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from datetime import UTC, datetime
 from typing import Annotated, Any
@@ -19,13 +21,14 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from cordware.app_mail import MAX_TO
+from cordware.app_mail import MAX_TO, app_mailer
 from cordware.graph import GraphError, directory_for
 from cordware.identity import resolve_identity
+from utilityapps import diaglog
 from utilityapps.access import require_super_admin
 from utilityapps.db import UtilityAppsSettings, get_session
 from utilityapps.mail_poc import service
-from utilityapps.models import MailPocSend
+from utilityapps.models import DiagnosticEvent, MailPocSend
 from utilityapps.web import templates
 
 router = APIRouter(prefix="/mail-poc", dependencies=[Depends(require_super_admin)])
@@ -55,9 +58,27 @@ def _row(row: MailPocSend, now: datetime) -> dict[str, Any]:
     }
 
 
+def _event(row: DiagnosticEvent) -> dict[str, Any]:
+    return {
+        "at": service.shown_seconds(row.at),
+        "event": row.event,
+        "outcome": row.outcome,
+        "status": "" if row.status is None else str(row.status),
+        "code": row.code or "",
+        "request_id": row.request_id or "",
+        "client_request_id": row.client_request_id or "",
+        "duration": "" if row.duration_ms is None else f"{row.duration_ms} ms",
+        "credential": row.credential or "",
+        "recipients": "" if row.recipients is None else str(row.recipients),
+        "ref": row.ref or "",
+    }
+
+
 @router.get("/", name="utilities_mail_poc")
-def page(request: Request, session: DbSession) -> Response:
+def page(request: Request, session: DbSession, event: str = "") -> Response:
     now = datetime.now(UTC)
+    kinds = diaglog.events(session, source=service.SOURCE)
+    chosen = event if event in kinds else ""
     return templates.TemplateResponse(
         request,
         "mail_poc/page.html",
@@ -68,6 +89,12 @@ def page(request: Request, session: DbSession) -> Response:
             "rows": [_row(r, now) for r in service.recent(session)],
             "clock_seconds": UtilityAppsSettings().mail_clock_seconds,
             "default_at": service.default_time(now),
+            "events": [
+                _event(r) for r in diaglog.latest(session, source=service.SOURCE, event=chosen)
+            ],
+            "event_kinds": kinds,
+            "event_chosen": chosen,
+            "page_rows": diaglog.PAGE_ROWS,
         },
         headers=_NO_STORE,
     )
@@ -92,6 +119,9 @@ def _strings(value: object) -> list[str] | None:
 async def queue(request: Request, session: DbSession) -> Response:
     if request.headers.get(WRITE_HEADER) != "1":
         return _refused(403, "Refused: send from the page.")
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > _BODY_LIMIT:
+        return _refused(413, "That message is too large.")
     raw = await request.body()
     if len(raw) > _BODY_LIMIT:
         return _refused(413, "That message is too large.")
@@ -158,3 +188,70 @@ async def people(request: Request, q: str = "") -> Response:
         if user.mail or user.user_principal_name
     ]
     return JSONResponse({"people": matches}, headers=_NO_STORE)
+
+
+@router.post("/token-check", name="utilities_mail_poc_token_check")
+async def token_check(request: Request) -> Response:
+    if request.headers.get(WRITE_HEADER) != "1":
+        return _refused(403, "Refused: run it from the page.")
+    return JSONResponse(await run_in_threadpool(service.token_check, app_mailer), headers=_NO_STORE)
+
+
+@router.post("/scope-check", name="utilities_mail_poc_scope_check")
+async def scope_check(request: Request) -> Response:
+    if request.headers.get(WRITE_HEADER) != "1":
+        return _refused(403, "Refused: run it from the page.")
+    identity = resolve_identity(request)
+    mailbox = identity.mail or identity.email
+    if not mailbox:
+        return _refused(422, "Your sign-in carries no mail address to test with.")
+    return JSONResponse(
+        await run_in_threadpool(service.scope_check, app_mailer, mailbox), headers=_NO_STORE
+    )
+
+
+CSV_COLUMNS = (
+    "at_utc",
+    "event",
+    "outcome",
+    "status",
+    "code",
+    "request_id",
+    "client_request_id",
+    "duration_ms",
+    "credential",
+    "recipients",
+    "ref",
+)
+
+
+@router.get("/diagnostics.csv", name="utilities_mail_poc_diagnostics_csv")
+def diagnostics_csv(session: DbSession) -> Response:
+    """Every kept row, oldest first, times in UTC."""
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(CSV_COLUMNS)
+    for row in diaglog.every(session, source=service.SOURCE):
+        writer.writerow(
+            [
+                service.aware(row.at).isoformat(timespec="seconds"),
+                row.event,
+                row.outcome,
+                row.status,
+                row.code,
+                row.request_id,
+                row.client_request_id,
+                row.duration_ms,
+                row.credential,
+                row.recipients,
+                row.ref,
+            ]
+        )
+    return Response(
+        out.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            **_NO_STORE,
+            "Content-Disposition": 'attachment; filename="mail-poc-diagnostics.csv"',
+        },
+    )

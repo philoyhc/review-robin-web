@@ -6,18 +6,20 @@
   <p class="sub">Send mail as Cordware's notifications mailbox at set times, with nobody signed in, and prove the mailbox's permission reaches that mailbox only. A model for scheduled invitations and reminders in Review Robin and Apply Desk.</p>
   {% if clock_seconds <= 0 %}<p class="sample" id="mail-clock-off">The clock is off here (<code>UTILITYAPPS_MAIL_CLOCK_SECONDS</code> unset): messages queue but are not sent.</p>{% endif %}
 
-  <div class="card" aria-labelledby="token-h">
+  <div class="card" aria-labelledby="token-h" id="mail-token-card">
     <h2 id="token-h">Token check</h2>
     <p>Asks Microsoft for the app's own token, with no one's sign-in, and shows what it allows. It never shows the token.</p>
-    <dl class="note">
-      <dt>Credential</dt><dd>Client secret or managed identity</dd>
-      <dt>App</dt><dd>—</dd>
-      <dt>Tenant</dt><dd>—</dd>
-      <dt>Permissions</dt><dd>— (should include <code>Mail.Send</code>)</dd>
+    <dl class="note" id="mail-token-claims">
+      <dt>Credential</dt><dd data-claim="credential">—</dd>
+      <dt>App</dt><dd data-claim="app_id">—</dd>
+      <dt>Tenant</dt><dd data-claim="tenant_id">—</dd>
+      <dt>Permissions</dt><dd data-claim="roles">— (should include <code>Mail.Send</code>)</dd>
+      <dt>Expires</dt><dd data-claim="expires">—</dd>
     </dl>
     <div class="actions">
-      <button class="btn secondary" type="button" id="mail-token" disabled>Check the token</button>
+      <button class="btn secondary" type="button" id="mail-token">Check the token</button>
     </div>
+    <div id="mail-token-said" role="status" aria-live="polite"></div>
   </div>
 
   <div class="card" aria-labelledby="compose-h">
@@ -72,19 +74,43 @@
     <p>Tries one send as your own mailbox, to you. The permission should refuse it: it reaches the notifications mailbox only.</p>
     <p class="note">If it is not refused, you receive one message from yourself, and the page says the permission is not limited.</p>
     <div class="actions">
-      <button class="btn secondary" type="button" id="mail-scope" disabled>Run the scope check</button>
+      <button class="btn secondary" type="button" id="mail-scope">Run the scope check</button>
     </div>
+    <div id="mail-scope-said" role="status" aria-live="polite"></div>
   </div>
 
-  <div class="card" aria-labelledby="log-h">
+  <div class="card" aria-labelledby="log-h" id="mail-log">
     <h2 id="log-h">Diagnostics log</h2>
-    <p class="note">Each step of every token request, send and check: its outcome, status, error code and Microsoft's request IDs. Never a token, a message or an address. Kept 30 days.</p>
+    <p class="note">Each step of every token request, send and check: its outcome, status, error code and Microsoft's request IDs. Never a token, a message or an address. Kept 30 days; the newest {{ page_rows }} show here, every one in the download.</p>
+    <form method="get" action="{{ url('/mail-poc/') }}#mail-log" class="actions">
+      <label class="inline" for="mail-log-event">Event</label>
+      <select id="mail-log-event" name="event">
+        <option value="">All</option>
+        {% for kind in event_kinds %}<option value="{{ kind }}"{% if kind == event_chosen %} selected{% endif %}>{{ kind }}</option>{% endfor %}
+      </select>
+      <button class="btn secondary" type="submit">Show</button>
+      <a class="btn secondary" id="mail-log-csv" href="{{ url('/mail-poc/diagnostics.csv') }}" download>Download CSV</a>
+    </form>
+    <div class="scroll">
     <table>
-      <thead><tr><th scope="col">At</th><th scope="col">Event</th><th scope="col">Outcome</th><th scope="col">Status</th><th scope="col">Request ID</th></tr></thead>
-      <tbody><tr class="note"><td colspan="5">No events yet.</td></tr></tbody>
+      <thead><tr><th scope="col">At</th><th scope="col">Event</th><th scope="col">Outcome</th><th scope="col">Status</th><th scope="col">Code</th><th scope="col">Request ID</th><th scope="col">Took</th><th scope="col">For</th></tr></thead>
+      <tbody>
+      {% for e in events %}
+        <tr>
+          <td>{{ e.at }}</td>
+          <td>{{ e.event }}</td>
+          <td>{{ e.outcome }}</td>
+          <td>{{ e.status }}</td>
+          <td>{{ e.code }}{% if e.credential %}<br><span class="note">{{ e.credential }}</span>{% endif %}</td>
+          <td>{{ e.request_id }}{% if e.client_request_id %}<br><span class="note">client {{ e.client_request_id }}</span>{% endif %}</td>
+          <td>{{ e.duration }}</td>
+          <td>{{ e.ref }}{% if e.recipients %}<br><span class="note">{{ e.recipients }} addressee{{ "s" if e.recipients != "1" }}</span>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr class="note"><td colspan="8">No events yet.</td></tr>
+      {% endfor %}
+      </tbody>
     </table>
-    <div class="actions">
-      <button class="btn secondary" type="button" id="mail-log-csv" disabled>Download CSV</button>
     </div>
   </div>
   <script>
@@ -134,6 +160,7 @@
     var list = document.getElementById("mail-to-list");
     var searchUrl = box.getAttribute("data-search");
     var matches = [], active = -1, timer = null, asked = 0;
+    function cancel() { clearTimeout(timer); asked++; }
     function close() {
       list.hidden = true; list.textContent = ""; matches = []; active = -1;
       input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
@@ -145,7 +172,7 @@
     }
     function pick(index) {
       var person = matches[index];
-      close();
+      cancel(); close();
       if (person && add(person.address, person.name)) input.value = "";
       input.focus();
     }
@@ -173,7 +200,11 @@
           if (ticket !== asked) return;
           if (r.ok) { show(r.data.people || []); return; }
           if (!renewed && (r.data.kind === "unauthorized" || r.data.kind === "no_token") && window.cordwareRenewGraph) {
-            window.cordwareRenewGraph().then(function () { search(text, true); });
+            window.cordwareRenewGraph().then(function (renewedOk) {
+              if (ticket !== asked) return;
+              if (renewedOk) { search(text, true); return; }
+              close(); say(r.data.error || "The directory could not be searched.");
+            });
             return;
           }
           close(); say(r.data.error || "The directory could not be searched.");
@@ -183,7 +214,7 @@
     input.addEventListener("input", function () {
       // Every change drops the shown matches and any search in flight, so
       // Enter during the pause takes what was typed, never an old match.
-      clearTimeout(timer); asked++; close();
+      cancel(); close();
       var text = input.value.trim();
       if (text.length < 2 || /[,;]/.test(text)) return;
       timer = setTimeout(function () { search(text, false); }, 250);
@@ -193,14 +224,14 @@
       else if (event.key === "ArrowUp" && matches.length) { event.preventDefault(); highlight((active - 1 + matches.length) % matches.length); }
       else if (event.key === "Escape") { close(); }
       else if (event.key === "Enter" && active >= 0) { event.preventDefault(); pick(active); }
-      else if (event.key === "Enter" || event.key === ",") { event.preventDefault(); close(); takeTyped(); }
+      else if (event.key === "Enter" || event.key === ",") { event.preventDefault(); cancel(); close(); takeTyped(); }
       else if (event.key === "Backspace" && !input.value) {
         var pills = box.querySelectorAll(".pill");
         if (pills.length) pills[pills.length - 1].remove();
       }
     });
     input.addEventListener("paste", function () { setTimeout(takeTyped, 0); });
-    input.addEventListener("blur", function () { close(); takeTyped(); });
+    input.addEventListener("blur", function () { cancel(); close(); takeTyped(); });
     box.addEventListener("click", function (event) { if (event.target === box) input.focus(); });
     function post(now) {
       takeTyped();
@@ -234,6 +265,55 @@
       var kept = sessionStorage.getItem("mail-poc-said");
       if (kept) { say(kept); sessionStorage.removeItem("mail-poc-said"); }
     } catch (e) {}
+  })();
+  </script>
+  <script>
+  // Segment U5, rung 6: the token and scope checks, each one POST with the
+  // page's header. Neither shows a token; both write the diagnostics log.
+  (function () {
+    var headers = {};
+    headers[{{ write_header | tojson }}] = "1";
+    function run(url, button, said, show) {
+      button.disabled = true;
+      said.textContent = "Asking Microsoft…";
+      fetch(url, {method: "POST", headers: headers, credentials: "same-origin"})
+        .then(function (reply) { return reply.json(); })
+        .then(function (data) { if (data.error) { said.textContent = data.error; return; } show(data); })
+        .catch(function () { said.textContent = "Could not reach the server."; })
+        .then(function () { button.disabled = false; });
+    }
+    function failure(data) {
+      if (data.kind === "not_configured") return "Not configured: set " + data.missing + ".";
+      var where = {config: "settings", identity: "the managed identity", token: "the token endpoint", send: "Graph"}[data.step] || data.step;
+      return "Failed at " + where + ": " + data.reason + (data.request_id ? " (request " + data.request_id + ")" : "") + ".";
+    }
+    var tokenButton = document.getElementById("mail-token");
+    var tokenSaid = document.getElementById("mail-token-said");
+    tokenButton.addEventListener("click", function () {
+      run({{ url('/mail-poc/token-check') | tojson }}, tokenButton, tokenSaid, function (data) {
+        if (!data.ok) { tokenSaid.textContent = failure(data); return; }
+        var claims = document.getElementById("mail-token-claims");
+        function put(name, text) { claims.querySelector('[data-claim="' + name + '"]').textContent = text || "—"; }
+        put("credential", {secret: "Client secret", managed_identity: "Managed identity", fake: "Fake (local)"}[data.credential] || data.credential);
+        put("app_id", data.app_id);
+        put("tenant_id", data.tenant_id);
+        put("roles", data.roles.join(", "));
+        put("expires", data.expires + (data.cached ? " (cached)" : ""));
+        tokenSaid.textContent = data.mail_send ? "The token allows Mail.Send." : "The token lacks Mail.Send: the grant is missing.";
+      });
+    });
+    var scopeButton = document.getElementById("mail-scope");
+    var scopeSaid = document.getElementById("mail-scope-said");
+    scopeButton.addEventListener("click", function () {
+      run({{ url('/mail-poc/scope-check') | tojson }}, scopeButton, scopeSaid, function (data) {
+        if (data.verdict === "refused") scopeSaid.textContent = "Refused, as it should be (" + (data.code || "403") + (data.request_id ? ", request " + data.request_id : "") + "): the permission reaches the notifications mailbox only.";
+        else if (data.verdict === "not_scoped") scopeSaid.textContent = "Sent: the permission is not limited to the notifications mailbox. Tell IT (request " + (data.request_id || "?") + ").";
+        else if (data.verdict === "no_grant") scopeSaid.textContent = "Not run: the token lacks Mail.Send, so a refusal would prove nothing. Run the token check.";
+        else if (data.verdict === "same_mailbox") scopeSaid.textContent = "You are signed in as the notifications mailbox; sign in as someone else to run the check.";
+        else if (data.error) scopeSaid.textContent = data.error;
+        else scopeSaid.textContent = "Inconclusive: " + failure(data);
+      });
+    });
   })();
   </script>
 {% endblock %}

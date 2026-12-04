@@ -230,9 +230,25 @@ through the host's app-only mailer (`cordware/spec/identity.md`, "Sending
 as the notifications mailbox").
 
 - **The page** (`/mail-poc/`): five cards, *Token check*, *Compose*,
-  *Scheduled sends*, *Scope check* and *Diagnostics log*. *Token check*,
-  *Scope check* and the log's view are inert until rung 6. With the clock
+  *Scheduled sends*, *Scope check* and *Diagnostics log*. With the clock
   off, the page says so.
+- **Token check** (`POST /mail-poc/token-check`, with the page's header):
+  the host's `token_info()`, shown as the credential (client secret,
+  managed identity, or fake locally), app ID, tenant, roles and expiry,
+  and whether the roles hold `Mail.Send`. Never the token. A failure names
+  where it failed (settings, the managed identity, the token endpoint) and
+  the missing setting or the endpoint's error and request ID. Logged as
+  `check.token`.
+- **Scope check** (`POST /mail-poc/scope-check`): one `try_as` as the
+  signed-in super-admin's own mailbox (their `mail`, else `email`), to
+  themselves, run only once the token carries `Mail.Send` (without it every
+  send is refused, so a refusal proves nothing). Graph's own `403
+  ErrorAccessDenied` on the send is the pass, *Refused, as it should be*;
+  a 403 from the managed identity or the token endpoint is not; a `202` is the
+  failure, *Sent: the permission is not limited*, and they receive that
+  one message; any other failure is inconclusive. Never scheduled, never
+  for any other mailbox; signed in as the notifications mailbox itself, it
+  sends nothing and says so. Logged as `check.scope`.
 - **Compose.** Addressees as pills, up to 10, deduplicated ignoring
   case, all in *To*. Typing two characters or more searches the directory
   after a pause (`GET /mail-poc/people?q=…`, the host's `search_users` as
@@ -242,7 +258,8 @@ as the notifications mailbox").
   <address>*. An expired sign-in renews once (`cordwareRenewGraph`) and
   searches again. A typed address becomes a pill on Enter or a comma, a
   pasted list one each; one that is not a plain address stays in the box
-  and the page says why. A subject (200 characters at most), a
+  and the page says why, and *Schedule* or *Send now* queues nothing
+  while it is there. A subject (200 characters at most), a
   message (plain text, 10,000 at most), and five send times in Singapore
   time, the first defaulting to five minutes ahead; a blank one is
   ignored. *Schedule* (`POST /mail-poc/sends`, JSON, with the page's
@@ -256,21 +273,25 @@ as the notifications mailbox").
   minutes (a restart mid-send) shows *Interrupted*.
 - **The clock** (`mail_poc/clock.py`), started by Utilities' lifespan when
   `UTILITYAPPS_MAIL_CLOCK_SECONDS` is set (off unless set). Each pass, in a
-  worker thread, prunes the diagnostics log, claims up to 20 due rows
-  (`pending` → `sending`, a conditional update, so a row is sent once
-  however many workers run the clock), and sends each with the host's
-  app-only mailer, with nobody's token. A row ends `sent` or `failed`, and
-  is never retried; an unconfigured mailer fails every claimed row with
+  worker thread, prunes the diagnostics log and takes up to 20 due rows,
+  claiming each just before sending it (`pending` → `sending`, a
+  conditional update, so a row is sent once however many workers run the
+  clock), with the host's app-only mailer and nobody's token. A row ends
+  `sent` or `failed`, whatever the send raised, and is never retried; an unconfigured mailer fails every claimed row with
   the setting it lacks. A pass that raises is logged and the loop carries
   on.
 - **The diagnostics log** (`diaglog.py`, table `diagnostic_events`, a
   `source` per tool): one row per step, each written and committed on its
   own: `send.queued`, each `cordware.app_mail` step (`token.identity`,
-  `token.exchange`, `token.cached`, `mail.send`), and `clock.pass` with its
-  counts. A row holds the outcome, status, error identifier, the server's
+  `token.exchange`, `token.cached`, `mail.send`), `check.token`,
+  `check.scope`, and `clock.pass` for a pass that claimed a row (an idle
+  pass writes nothing), its counts in the error-identifier column. A row holds the outcome, status, error identifier, the server's
   and the client's request IDs, the duration, the credential, the
   addressee count and a reference (a send's ID, a batch's ID): never a
-  token, a secret, a message body or an address. Kept 30 days.
+  token, a secret, a message body or an address. Kept 30 days. The card
+  shows the newest 200, filtered by event (`?event=`, an unknown one
+  showing all), times in Singapore time; `GET /mail-poc/diagnostics.csv`
+  downloads every kept row, oldest first, times in UTC.
 
 ## Import boundaries
 
