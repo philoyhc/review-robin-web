@@ -15,6 +15,7 @@ import secrets
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, update
@@ -288,3 +289,102 @@ def run_pass(
         code=f"claimed {claimed}, sent {sent}, failed {failed}",
     )
     return PassResult(claimed, sent, failed)
+
+
+def _failure(exc: AppMailError) -> dict[str, Any]:
+    return {
+        "kind": exc.kind,
+        "step": exc.step,
+        "status": exc.status,
+        "code": exc.code,
+        "request_id": exc.request_id,
+        "missing": exc.missing,
+        "reason": exc.reason,
+    }
+
+
+def token_check(mailer: Callable[[], AppSender]) -> dict[str, Any]:
+    """*Token check*: the token's claims and whether its roles hold
+    `Mail.Send`; never the token. Logged as ``check.token``."""
+    trace = diaglog.tracer(SOURCE, "token-check")
+    try:
+        info = mailer().token_info(trace)
+    except AppMailError as exc:
+        diaglog.record(SOURCE, "check.token", "failed", code=exc.kind, ref="token-check")
+        return {"ok": False, **_failure(exc)}
+    allowed = "Mail.Send" in info.roles
+    diaglog.record(
+        SOURCE,
+        "check.token",
+        "ok" if allowed else "failed",
+        code=None if allowed else "no_mail_send_role",
+        credential=info.credential,
+        ref="token-check",
+    )
+    return {
+        "ok": True,
+        "credential": info.credential,
+        "app_id": info.app_id,
+        "tenant_id": info.tenant_id,
+        "roles": list(info.roles),
+        "mail_send": allowed,
+        "cached": info.cached,
+        "expires": shown(datetime.fromtimestamp(info.expires_at, UTC)),
+    }
+
+
+#: The scope check's one message: to the super-admin, from their own mailbox.
+SCOPE_SUBJECT = "Cordware scope check: you should not receive this"
+SCOPE_BODY = (
+    "Cordware's mail proof of concept tried to send this as your mailbox, to test that the\n"
+    "app's permission reaches the notifications mailbox only. If you are reading it, the\n"
+    "permission is not limited: tell IT."
+)
+
+
+def _scope_refused(exc: AppMailError) -> bool:
+    """The pass: Graph itself refused the send as another mailbox. A 403
+    from the managed identity or the token endpoint is not one."""
+    return exc.step == "send" and exc.status == 403 and exc.code == "ErrorAccessDenied"
+
+
+def scope_check(mailer: Callable[[], AppSender], mailbox: str) -> dict[str, Any]:
+    """*Scope check*: one send as ``mailbox`` (the signed-in super-admin's
+    own), to itself. Logged as ``check.scope``."""
+    trace = diaglog.tracer(SOURCE, "scope-check")
+    message = AppMessage((mailbox,), SCOPE_SUBJECT, SCOPE_BODY)
+    try:
+        sender = mailer()
+        if mailbox.casefold() == sender.mailbox.casefold():
+            diaglog.record(SOURCE, "check.scope", "failed", code="same_mailbox", ref="scope-check")
+            return {"verdict": "same_mailbox"}
+        # Without Mail.Send every send is refused, so a refusal would prove
+        # nothing: the check runs only on a token that carries the grant.
+        if "Mail.Send" not in sender.token_info(trace).roles:
+            diaglog.record(
+                SOURCE, "check.scope", "failed", code="no_mail_send_role", ref="scope-check"
+            )
+            return {"verdict": "no_grant"}
+        receipt = sender.try_as(mailbox, message, trace)
+    except AppMailError as exc:
+        refused = _scope_refused(exc)
+        diaglog.record(
+            SOURCE,
+            "check.scope",
+            "ok" if refused else "failed",
+            status=exc.status,
+            code=exc.code or exc.kind,
+            request_id=exc.request_id,
+            ref="scope-check",
+        )
+        return {"verdict": "refused" if refused else "error", **_failure(exc)}
+    diaglog.record(
+        SOURCE,
+        "check.scope",
+        "failed",
+        status=receipt.status,
+        code="not_scoped",
+        request_id=receipt.request_id,
+        ref="scope-check",
+    )
+    return {"verdict": "not_scoped", "request_id": receipt.request_id}
