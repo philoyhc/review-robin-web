@@ -23,10 +23,11 @@
   <div class="card" aria-labelledby="compose-h">
     <h2 id="compose-h">Compose</h2>
     <label for="mail-to-input">To</label>
-    <div class="pills" id="mail-to" data-max="{{ max_to }}">
-      <input type="text" id="mail-to-input" autocomplete="off" placeholder="Type an address, then Enter or a comma">
+    <div class="pills" id="mail-to" data-max="{{ max_to }}" data-search="{{ url('/mail-poc/people') }}">
+      <input type="text" id="mail-to-input" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mail-to-list" placeholder="Search the directory, or type an address">
     </div>
-    <p class="note">Up to {{ max_to }} addressees, all in <em>To</em>. Type an address and press Enter or a comma; a pasted list becomes one each.</p>
+    <ul class="suggest" id="mail-to-list" role="listbox" aria-label="Directory matches" hidden></ul>
+    <p class="note">Up to {{ max_to }} addressees, all in <em>To</em>. Type two letters to search the directory and pick a match, or type an address and press Enter or a comma; a pasted list becomes one each.</p>
     <label for="mail-subject">Subject</label>
     <input type="text" id="mail-subject" maxlength="200">
     <label for="mail-body">Message</label>
@@ -87,8 +88,9 @@
     </div>
   </div>
   <script>
-  // Segment U5, rung 4: Compose. Typed addressees become pills; Schedule
-  // and Send now post JSON and reload, so Scheduled sends shows the rows.
+  // Segment U5, rungs 4 and 5: Compose. Addressees become pills, picked
+  // from the directory or typed; Schedule and Send now post JSON and
+  // reload, so Scheduled sends shows the rows.
   (function () {
     var box = document.getElementById("mail-to");
     var input = document.getElementById("mail-to-input");
@@ -99,7 +101,7 @@
       return Array.prototype.map.call(box.querySelectorAll(".pill"), function (p) { return p.getAttribute("data-address"); });
     }
     function say(text) { said.textContent = text; }
-    function add(value) {
+    function add(value, name) {
       var address = value.trim();
       if (!address) return true;
       if (!plain.test(address)) { say("“" + address + "” is not an email address."); return false; }
@@ -109,7 +111,7 @@
       var pill = document.createElement("span");
       pill.className = "pill";
       pill.setAttribute("data-address", address);
-      pill.appendChild(document.createTextNode(address + " "));
+      pill.appendChild(document.createTextNode((name ? name + " <" + address + ">" : address) + " "));
       var x = document.createElement("button");
       x.type = "button";
       x.className = "pill-x";
@@ -127,15 +129,78 @@
       parts.forEach(function (part) { if (!add(part)) left.push(part.trim()); });
       input.value = left.join(", ");
     }
+    // The directory search (rung 5): after a pause in typing, from two
+    // characters; an expired sign-in renews once and asks again.
+    var list = document.getElementById("mail-to-list");
+    var searchUrl = box.getAttribute("data-search");
+    var matches = [], active = -1, timer = null, asked = 0;
+    function close() {
+      list.hidden = true; list.textContent = ""; matches = []; active = -1;
+      input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
+    }
+    function highlight(index) {
+      active = index;
+      Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute("aria-selected", i === index ? "true" : "false"); });
+      if (index >= 0) input.setAttribute("aria-activedescendant", "mail-to-opt-" + index);
+    }
+    function pick(index) {
+      var person = matches[index];
+      close();
+      if (person && add(person.address, person.name)) input.value = "";
+      input.focus();
+    }
+    function show(people) {
+      close();
+      matches = people;
+      if (!people.length) return;
+      people.forEach(function (person, i) {
+        var li = document.createElement("li");
+        li.id = "mail-to-opt-" + i;
+        li.setAttribute("role", "option");
+        li.textContent = person.name + " <" + person.address + ">";
+        li.addEventListener("mousedown", function (event) { event.preventDefault(); pick(i); });
+        list.appendChild(li);
+      });
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      highlight(0);
+    }
+    function search(text, renewed) {
+      var ticket = ++asked;
+      fetch(searchUrl + "?q=" + encodeURIComponent(text), {credentials: "same-origin"})
+        .then(function (reply) { return reply.json().then(function (data) { return {ok: reply.ok, data: data}; }); })
+        .then(function (r) {
+          if (ticket !== asked) return;
+          if (r.ok) { show(r.data.people || []); return; }
+          if (!renewed && (r.data.kind === "unauthorized" || r.data.kind === "no_token") && window.cordwareRenewGraph) {
+            window.cordwareRenewGraph().then(function () { search(text, true); });
+            return;
+          }
+          close(); say(r.data.error || "The directory could not be searched.");
+        })
+        .catch(function () { if (ticket === asked) close(); });
+    }
+    input.addEventListener("input", function () {
+      // Every change drops the shown matches and any search in flight, so
+      // Enter during the pause takes what was typed, never an old match.
+      clearTimeout(timer); asked++; close();
+      var text = input.value.trim();
+      if (text.length < 2 || /[,;]/.test(text)) return;
+      timer = setTimeout(function () { search(text, false); }, 250);
+    });
     input.addEventListener("keydown", function (event) {
-      if (event.key === "Enter" || event.key === ",") { event.preventDefault(); takeTyped(); }
+      if (event.key === "ArrowDown" && matches.length) { event.preventDefault(); highlight((active + 1) % matches.length); }
+      else if (event.key === "ArrowUp" && matches.length) { event.preventDefault(); highlight((active - 1 + matches.length) % matches.length); }
+      else if (event.key === "Escape") { close(); }
+      else if (event.key === "Enter" && active >= 0) { event.preventDefault(); pick(active); }
+      else if (event.key === "Enter" || event.key === ",") { event.preventDefault(); close(); takeTyped(); }
       else if (event.key === "Backspace" && !input.value) {
         var pills = box.querySelectorAll(".pill");
         if (pills.length) pills[pills.length - 1].remove();
       }
     });
     input.addEventListener("paste", function () { setTimeout(takeTyped, 0); });
-    input.addEventListener("blur", takeTyped);
+    input.addEventListener("blur", function () { close(); takeTyped(); });
     box.addEventListener("click", function (event) { if (event.target === box) input.focus(); });
     function post(now) {
       takeTyped();

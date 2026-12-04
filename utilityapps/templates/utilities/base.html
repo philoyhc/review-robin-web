@@ -54,6 +54,9 @@
     .pills input[type=text] { border: none; flex: 1 1 12rem; margin: 0; padding: 0.2rem; }
     .pill { display: inline-flex; align-items: center; gap: 0.25rem; border: 1px solid var(--line); border-radius: 999px; padding: 0.1rem 0.25rem 0.1rem 0.6rem; font-size: 0.9rem; }
     .pill-x { font: inherit; background: none; border: none; color: var(--muted); cursor: pointer; padding: 0 0.3rem; }
+    .suggest { list-style: none; margin: 0 0 0.25rem; padding: 0.25rem 0; max-width: 36rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+    .suggest li { padding: 0.3rem 0.6rem; cursor: pointer; }
+    .suggest li[aria-selected=true] { background: var(--line); }
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 1rem; }
     .actions.tight { margin-top: 0; }
     .btn { font: inherit; font-weight: 600; padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid var(--link); text-decoration: none; display: inline-block; cursor: pointer; }
