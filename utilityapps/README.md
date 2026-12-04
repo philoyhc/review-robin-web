@@ -46,6 +46,7 @@ token's hour is up.
 | `email_check/` | The Email Address Checker: `csvio.py` (CSV in and out), `check.py` (lookup and classification), `routes.py` (the pages) |
 | `db.py`, `models.py`, `alembic.ini`, `alembic/` | Utilities' own database, `utilityapps` (segment U4): engine and session from `UTILITYAPPS_DATABASE_URL`, its tables, and its migration history (`alembic -c utilityapps/alembic.ini upgrade head`) |
 | `photo_poc/` | The photo upload proof of concept (segment U4): `service.py` decodes an upload, applies its orientation, checks the 4:5 crop, and keeps a metadata-free 480 × 600 JPEG; `routes.py` serves the page at `/photo-poc/`, saves, reads back and deletes |
+| `mail_poc/`, `diaglog.py` | The scheduled mail proof of concept (segment U5): `service.py` checks *Compose* and queues a row per send time, `clock.py` sends due rows with the host's app-only mailer, `routes.py` serves the page at `/mail-poc/`; `diaglog.py` is the one writer of the shared diagnostics log, `diagnostic_events` |
 | `tests/` | Utilities' tests; they build the host |
 | `spec/utilities.md` | The application's contract: mount, health, index, import boundaries |
 | `docs/email_address_checker_functional_spec_v0.1.md` | Email Address Checker, functional spec v0.1 (2026-10-30), a frozen baseline: the checker is built, and `spec/email_check.md` is its contract: CSV in, CSV out, each address checked against the directory for its primary email and duplicated accounts; read-only, super-admin only |

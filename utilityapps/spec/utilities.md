@@ -229,11 +229,41 @@ sent as the notifications mailbox at set times with nobody signed in,
 through the host's app-only mailer (`cordware/spec/identity.md`, "Sending
 as the notifications mailbox").
 
-- **The page** (`/mail-poc/`): five cards, *Token check*, *Compose* (the
-  addressee box, subject, message, five send times in Singapore time,
-  *Schedule* and *Send now*), *Scheduled sends*, *Scope check* and
-  *Diagnostics log*. **A scaffold until the segment's later rungs wire
-  it**: every control is disabled and nothing is sent.
+- **The page** (`/mail-poc/`): five cards, *Token check*, *Compose*,
+  *Scheduled sends*, *Scope check* and *Diagnostics log*. *Token check*,
+  *Scope check* and the log's view are inert until rung 6. With the clock
+  off, the page says so.
+- **Compose.** Addressees as pills: a typed address becomes one on
+  Enter or a comma, a pasted list one each, up to 10, deduplicated
+  ignoring case, all in *To*. A subject (200 characters at most), a
+  message (plain text, 10,000 at most), and five send times in Singapore
+  time, the first defaulting to five minutes ahead; a blank one is
+  ignored. *Schedule* (`POST /mail-poc/sends`, JSON, with the page's
+  `X-Mail-Poc` header) queues one row per filled time, sharing a batch ID,
+  all or nothing: it refuses with no time, a past time, one more than
+  seven days ahead, or two in the same minute. *Send now* queues one row
+  due at once. Nothing is sent from the request.
+- **Scheduled sends.** Every row, newest first (100 at most): send time,
+  subject, addressees, and *Waiting*, *Sending*, *Sent* or *Failed*, with a
+  failure's reason and Graph's request ID. A row left *Sending* over five
+  minutes (a restart mid-send) shows *Interrupted*.
+- **The clock** (`mail_poc/clock.py`), started by Utilities' lifespan when
+  `UTILITYAPPS_MAIL_CLOCK_SECONDS` is set (off unless set). Each pass, in a
+  worker thread, prunes the diagnostics log, claims up to 20 due rows
+  (`pending` → `sending`, a conditional update, so a row is sent once
+  however many workers run the clock), and sends each with the host's
+  app-only mailer, with nobody's token. A row ends `sent` or `failed`, and
+  is never retried; an unconfigured mailer fails every claimed row with
+  the setting it lacks. A pass that raises is logged and the loop carries
+  on.
+- **The diagnostics log** (`diaglog.py`, table `diagnostic_events`, a
+  `source` per tool): one row per step, each written and committed on its
+  own: `send.queued`, each `cordware.app_mail` step (`token.identity`,
+  `token.exchange`, `token.cached`, `mail.send`), and `clock.pass` with its
+  counts. A row holds the outcome, status, error identifier, the server's
+  and the client's request IDs, the duration, the credential, the
+  addressee count and a reference (a send's ID, a batch's ID): never a
+  token, a secret, a message body or an address. Kept 30 days.
 
 ## Import boundaries
 

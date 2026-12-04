@@ -30,7 +30,12 @@ def test_the_history_round_trips_and_matches_the_models(tmp_path: Path) -> None:
     command.upgrade(config, "head")
     command.check(config)  # raises if the models and the history differ
     tables = set(inspect(create_engine(url)).get_table_names())
-    assert tables == {"photo_poc_photos", "utilityapps_alembic_version"}
+    assert tables == {
+        "photo_poc_photos",
+        "mail_poc_sends",
+        "diagnostic_events",
+        "utilityapps_alembic_version",
+    }
 
 
 def test_another_application_s_tables_are_left_alone(tmp_path: Path) -> None:

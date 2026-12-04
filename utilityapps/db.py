@@ -25,6 +25,12 @@ class UtilityAppsSettings(BaseSettings):
         default="sqlite:///./utilityapps.db",
         validation_alias="UTILITYAPPS_DATABASE_URL",
     )
+    # Seconds between the mail proof of concept's clock passes (segment
+    # U5). Off (0) unless set, so no test or developer starts a loop
+    # unasked; a deployment, or a local run trying the tool, sets 30.
+    mail_clock_seconds: float = Field(
+        default=0.0, validation_alias="UTILITYAPPS_MAIL_CLOCK_SECONDS"
+    )
 
 
 class Base(DeclarativeBase):
@@ -52,3 +58,9 @@ def get_session() -> Iterator[Session]:
         yield session
     finally:
         session.close()
+
+
+def new_session() -> Session:
+    """A session outside a request (the diagnostics log, the clock): the
+    caller closes it."""
+    return _sessions()()

@@ -1,31 +1,127 @@
-"""The scheduled mail proof of concept's routes (segment U5). Super-admin
-only, every response `no-store`.
+"""The scheduled mail proof of concept's routes (segment U5;
+`utilityapps/guide/segment_U5_scheduled_mail_poc.md`). Super-admin only,
+every response `no-store`.
 
-Rung 3 is the scaffold: the page with its five cards as static
-placeholders, real copy and inert controls. Later rungs wire each card."""
+*Compose* posts JSON to ``/sends``; the service checks it and queues
+rows; the clock sends them. The write takes a custom header, which a
+cross-site form cannot send without a preflight this host never answers
+(as the photo proof of concept's)."""
 
 from __future__ import annotations
 
+import json
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
 from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
 from cordware.app_mail import MAX_TO
+from cordware.identity import resolve_identity
 from utilityapps.access import require_super_admin
+from utilityapps.db import UtilityAppsSettings, get_session
+from utilityapps.mail_poc import service
+from utilityapps.models import MailPocSend
 from utilityapps.web import templates
 
 router = APIRouter(prefix="/mail-poc", dependencies=[Depends(require_super_admin)])
 
+DbSession = Annotated[Session, Depends(get_session)]
+
 _NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
-#: How many send times *Compose* offers (author, 2026-12-04).
-SEND_TIMES = 5
+#: The header the page's writes carry (see the module docstring).
+WRITE_HEADER = "X-Mail-Poc"
+#: The largest JSON body *Compose* may post.
+_BODY_LIMIT = 64 * 1024
+#: Re-exported for the template and tests.
+SEND_TIMES = service.SEND_TIMES
+
+
+def _row(row: MailPocSend, now: datetime) -> dict[str, Any]:
+    to = row.to_addresses.split("\n")
+    return {
+        "id": row.id,
+        "batch": row.batch_id,
+        "at": service.shown(row.send_at),
+        "subject": row.subject,
+        "to": to,
+        "state": service.state(row, now),
+        "error": row.error or "",
+        "request_id": row.request_id or "",
+    }
 
 
 @router.get("/", name="utilities_mail_poc")
-def page(request: Request) -> Response:
+def page(request: Request, session: DbSession) -> Response:
+    now = datetime.now(UTC)
     return templates.TemplateResponse(
         request,
         "mail_poc/page.html",
-        {"send_times": SEND_TIMES, "max_to": MAX_TO},
+        {
+            "send_times": SEND_TIMES,
+            "max_to": MAX_TO,
+            "write_header": WRITE_HEADER,
+            "rows": [_row(r, now) for r in service.recent(session)],
+            "clock_seconds": UtilityAppsSettings().mail_clock_seconds,
+            "default_at": service.default_time(now),
+        },
         headers=_NO_STORE,
     )
+
+
+def _refused(status: int, message: str) -> JSONResponse:
+    return JSONResponse({"error": message}, status_code=status, headers=_NO_STORE)
+
+
+def _strings(value: object) -> list[str] | None:
+    if not isinstance(value, list):
+        return None
+    items: list[object] = list(value)  # pyright: ignore[reportUnknownArgumentType]  -- JSON
+    return (
+        [item for item in items if isinstance(item, str)]
+        if all(isinstance(item, str) for item in items)
+        else None
+    )
+
+
+@router.post("/sends", name="utilities_mail_poc_queue")
+async def queue(request: Request, session: DbSession) -> Response:
+    if request.headers.get(WRITE_HEADER) != "1":
+        return _refused(403, "Refused: send from the page.")
+    raw = await request.body()
+    if len(raw) > _BODY_LIMIT:
+        return _refused(413, "That message is too large.")
+    try:
+        data: Any = json.loads(raw)
+    except ValueError:
+        return _refused(400, "Refused: not JSON.")
+    if not isinstance(data, dict):
+        return _refused(400, "Refused: not a message.")
+    fields: dict[str, Any] = data  # pyright: ignore[reportUnknownVariableType]  -- JSON object
+    to = _strings(fields.get("to"))
+    times = fields.get("times")
+    subject, body = fields.get("subject"), fields.get("body")
+    now_only = fields.get("now") is True
+    if to is None or not isinstance(subject, str) or not isinstance(body, str):
+        return _refused(400, "Refused: the message is incomplete.")
+    send_times = None if now_only else _strings(times)
+    if not now_only and send_times is None:
+        return _refused(400, "Refused: the send times are not a list.")
+    now = datetime.now(UTC)
+    try:
+        compose = service.check(to, subject, body, send_times, now)
+    except service.Refused as exc:
+        return _refused(422, str(exc))
+    identity = resolve_identity(request)
+    created_by = identity.email or identity.name or "unknown"
+    batch = await run_in_threadpool(service.queue, session, compose, created_by, now)
+    count = len(compose.send_at)
+    said = (
+        "Queued to send now: the clock sends it on its next pass."
+        if now_only
+        else f"Queued {count} send{'s' if count > 1 else ''}."
+    )
+    return JSONResponse({"batch": batch, "queued": count, "said": said}, headers=_NO_STORE)
