@@ -250,15 +250,19 @@ as the notifications mailbox").
   Applications) puts no role in the token, and on Cordware that is how it
   was granted (2026-12-04: no role, yet a send arrived), so the page says a
   send decides rather than that the grant is missing.
-- **Scope check** (`POST /mail-poc/scope-check`): one `try_as` as the
-  signed-in super-admin's own mailbox (their `mail`, else `email`), to
-  themselves, run only once the token carries `Mail.Send` or the latest
-  send to finish was `sent` (an older success no longer counts once a
-  later send failed; without the grant every send is refused, so a
-  refusal proves nothing). Graph's own `403
+- **Scope check** (`POST /mail-poc/scope-check`): first a control
+  `send_mail` as the notifications mailbox to the signed-in super-admin
+  (their `mail`, else `email`), then one `try_as` as their own mailbox, to
+  themselves. Without the grant every send is refused, so a refusal proves
+  the scope only when the control goes at the same check: neither the
+  token's roles (a grant limited in Exchange puts none there) nor an
+  earlier send (the grant may since be revoked) shows the grant now. A
+  control Graph refuses is *no grant* (`control_failed`), run no further,
+  with its failure shown; one that fails before Graph (settings, the
+  managed identity, the token endpoint) is `error`. Graph's own `403
   ErrorAccessDenied` on the send is the pass, *Refused, as it should be*;
   a 403 from the managed identity or the token endpoint is not (`error`);
-  with no role and no proving send, it is *no grant*, run no further; a `202` is the
+  a `202` is the
   failure (`not_scoped`), *Sent: the permission is not limited*, and they receive that
   one message; any other failure is inconclusive. Never scheduled, never
   for any other mailbox; signed in as the notifications mailbox itself, it

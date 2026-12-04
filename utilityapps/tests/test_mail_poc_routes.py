@@ -183,9 +183,23 @@ def test_the_token_check_names_a_missing_setting(
     )
 
 
-def test_the_scope_check_refused_is_the_pass(client: TestClient) -> None:
+def test_the_scope_check_refused_is_the_pass(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cordware import app_mail
+
+    made: list[app_mail.FakeAppMailer] = []
+
+    def mailer() -> app_mail.FakeAppMailer:
+        made.append(app_mail.FakeAppMailer())
+        return made[-1]
+
+    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", mailer)
     data = client.post(SCOPE, headers=WRITE).json()
     assert (data["verdict"], data["code"]) == ("refused", "ErrorAccessDenied")
+    # The control went first, from the notifications mailbox, to the admin.
+    ((control,),) = [m.sent for m in made]
+    assert (control.to, control.subject) == (("admin@example.edu",), service.CONTROL_SUBJECT)
 
 
 def test_the_scope_check_sent_is_the_failure(
@@ -218,24 +232,50 @@ def test_a_403_before_graph_is_not_the_pass(
     from cordware import app_mail
 
     class NoToken(app_mail.FakeAppMailer):
-        def token_info(self, trace: app_mail.Trace = lambda step: None) -> app_mail.TokenInfo:
+        def send_mail(
+            self, message: app_mail.AppMessage, trace: app_mail.Trace = lambda step: None
+        ) -> app_mail.AppReceipt:
             raise app_mail.AppMailError("forbidden", step=step, status=403)
 
     monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", NoToken)
     assert client.post(SCOPE, headers=WRITE).json()["verdict"] == "error"
 
 
-def test_the_scope_check_needs_the_grant_first(
+def test_the_scope_check_stops_when_the_control_does_not_go(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Codex on #4375: a refusal proves the scope only if a send as the
+    notifications mailbox goes at the same check; a grant missing or
+    revoked refuses the control too, and the try is never made."""
     from cordware import app_mail
 
-    class Ungranted(app_mail.FakeAppMailer):
-        def token_info(self, trace: app_mail.Trace = lambda step: None) -> app_mail.TokenInfo:
-            return app_mail.TokenInfo("fake", "app", "tenant", (), 0.0)
+    tried: list[str] = []
 
-    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", Ungranted)
-    assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "no_grant"}
+    class Revoked(app_mail.FakeAppMailer):
+        def send_mail(
+            self, message: app_mail.AppMessage, trace: app_mail.Trace = lambda step: None
+        ) -> app_mail.AppReceipt:
+            raise app_mail.AppMailError(
+                "forbidden", step="send", status=403, code="ErrorAccessDenied", request_id="r-9"
+            )
+
+        def try_as(
+            self,
+            mailbox: str,
+            message: app_mail.AppMessage,
+            trace: app_mail.Trace = lambda step: None,
+        ) -> app_mail.AppReceipt:
+            tried.append(mailbox)
+            return super().try_as(mailbox, message, trace)
+
+    monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", Revoked)
+    data = client.post(SCOPE, headers=WRITE).json()
+    assert (data["verdict"], data["code"], data["request_id"]) == (
+        "no_grant",
+        "ErrorAccessDenied",
+        "r-9",
+    )
+    assert tried == []
 
 
 class _ExchangeGranted:
@@ -253,47 +293,15 @@ class _ExchangeGranted:
         return ExchangeGranted
 
 
-def _finished(status: str, minute: int | None) -> None:
-    from utilityapps import db
-    from utilityapps.models import MailPocSend
-
-    at = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
-    session = db.new_session()
-    try:
-        session.add(
-            MailPocSend(
-                batch_id="b",
-                created_by="a@example.edu",
-                send_at=at,
-                to_addresses="a@example.edu",
-                subject="s",
-                body="b",
-                status=status,
-                finished_at=None if minute is None else at.replace(minute=minute),
-            )
-        )
-        session.commit()
-    finally:
-        session.close()
-
-
-def test_a_message_sent_lets_the_scope_check_run_without_the_role(
+def test_a_token_with_no_role_still_runs_the_scope_check(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """U5 rung 8: IT limited the grant in Exchange, so the token carries
-    no Mail.Send role, yet the mailbox sends; the latest send to finish
-    having gone proves the grant, and the scope check runs."""
+    no Mail.Send role, yet the mailbox sends; the control going is the
+    proof, and the refusal that follows is the pass."""
     monkeypatch.setattr("utilityapps.mail_poc.routes.app_mailer", _ExchangeGranted.make())
-    _finished("pending", None)
-    _finished("failed", 1)
-    # Neither a waiting nor a failed message proves the grant.
-    assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "no_grant"}
-    _finished("sent", 5)
     data = client.post(SCOPE, headers=WRITE).json()
     assert (data["verdict"], data["code"]) == ("refused", "ErrorAccessDenied")
-    # A later failure (a grant revoked, say) outweighs the older success.
-    _finished("failed", 10)
-    assert client.post(SCOPE, headers=WRITE).json() == {"verdict": "no_grant"}
 
 
 def test_a_token_with_no_role_is_logged_ok_and_noted(
