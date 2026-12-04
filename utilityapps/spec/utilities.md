@@ -56,6 +56,7 @@ does the other applications' probes. Cordware's deployment excluded it on
 | Telegram egress probe | `/diagnostics/telegram-egress`, and `…/run` it posts to | The platform super-admin only. Not on the index: an operator diagnostic, not a tool |
 | Interop proof of concept | `/interop-poc/` | The platform super-admin only. Not on the index: a working model for the next application that hands work to Review Robin |
 | Photo proof of concept | `/photo-poc/` | The platform super-admin only. Not on the index: a model for participant photos without Blob storage (segment U4, `utilityapps/guide/archive/segment_U4_photo_poc.md`) |
+| Mail proof of concept | `/mail-poc/` | The platform super-admin only. Not on the index: a model for sending as Cordware's notifications mailbox at set times with nobody signed in (segment U5, `utilityapps/guide/segment_U5_scheduled_mail_poc.md`) |
 
 The index lists one card per tool, linking to its first page. Every page
 links back to the host's landing page (`/`) and to `/.auth/logout`.
@@ -220,6 +221,19 @@ Utilities' own database, with no Blob storage.
 - **Retention.** A proof of concept on the author's own test photos:
   each can be deleted. Real participant photos need a retention rule
   first (PDPA).
+
+## Mail proof of concept
+
+Segment U5 (`utilityapps/guide/segment_U5_scheduled_mail_poc.md`): mail
+sent as the notifications mailbox at set times with nobody signed in,
+through the host's app-only mailer (`cordware/spec/identity.md`, "Sending
+as the notifications mailbox").
+
+- **The page** (`/mail-poc/`): five cards, *Token check*, *Compose* (the
+  addressee box, subject, message, five send times in Singapore time,
+  *Schedule* and *Send now*), *Scheduled sends*, *Scope check* and
+  *Diagnostics log*. **A scaffold until the segment's later rungs wire
+  it**: every control is disabled and nothing is sent.
 
 ## Import boundaries
 

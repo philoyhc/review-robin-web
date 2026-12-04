@@ -1,0 +1,79 @@
+{% extends "utilities/base.html" %}
+{% block title %}Mail proof of concept{% endblock %}
+{% block content %}
+  <p class="crumbs"><a href="{{ url('/') }}">Utilities</a> › Mail proof of concept</p>
+  <h1>Mail proof of concept</h1>
+  <p class="sub">Send mail as Cordware's notifications mailbox at set times, with nobody signed in, and prove the mailbox's permission reaches that mailbox only. A model for scheduled invitations and reminders in Review Robin and Apply Desk.</p>
+  <p class="sample">Scaffold: every card below is a placeholder; nothing is sent yet.</p>
+
+  <div class="card" aria-labelledby="token-h">
+    <h2 id="token-h">Token check</h2>
+    <p>Asks Microsoft for the app's own token, with no one's sign-in, and shows what it allows. It never shows the token.</p>
+    <dl class="note">
+      <dt>Credential</dt><dd>Client secret or managed identity</dd>
+      <dt>App</dt><dd>—</dd>
+      <dt>Tenant</dt><dd>—</dd>
+      <dt>Permissions</dt><dd>— (should include <code>Mail.Send</code>)</dd>
+    </dl>
+    <div class="actions">
+      <button class="btn secondary" type="button" id="mail-token" disabled>Check the token</button>
+    </div>
+  </div>
+
+  <div class="card" aria-labelledby="compose-h">
+    <h2 id="compose-h">Compose</h2>
+    <label for="mail-to-input">To</label>
+    <div class="pills" id="mail-to">
+      <span class="pill">Ada Tan &lt;ada.tan@example.edu&gt; <button type="button" class="pill-x" aria-label="Remove Ada Tan" disabled>×</button></span>
+      <span class="pill">ben.lim@example.edu <button type="button" class="pill-x" aria-label="Remove ben.lim@example.edu" disabled>×</button></span>
+      <input type="text" id="mail-to-input" autocomplete="off" placeholder="Search the directory, or type an address" disabled>
+    </div>
+    <p class="note">Up to {{ max_to }} addressees. Pick from the search, or type an address and press Enter or a comma.</p>
+    <label for="mail-subject">Subject</label>
+    <input type="text" id="mail-subject" maxlength="200" disabled>
+    <label for="mail-body">Message</label>
+    <textarea id="mail-body" rows="5" disabled></textarea>
+    <fieldset>
+      <legend>Send times (Singapore time)</legend>
+      <p class="note">Up to {{ send_times }}; a blank one is ignored. Each sends its own copy, at most seven days ahead.</p>
+      {% for n in range(1, send_times + 1) %}
+      <label class="inline" for="mail-at-{{ n }}">Time {{ n }}</label>
+      <input type="datetime-local" id="mail-at-{{ n }}" disabled>
+      {% endfor %}
+    </fieldset>
+    <div class="actions">
+      <button class="btn primary" type="button" id="mail-schedule" disabled>Schedule</button>
+      <button class="btn secondary" type="button" id="mail-now" disabled>Send now</button>
+    </div>
+  </div>
+
+  <div class="card" aria-labelledby="queued-h">
+    <h2 id="queued-h">Scheduled sends</h2>
+    <p class="note">Every message queued here, newest first. The clock sends each when its time comes, within about 30 seconds, with nobody signed in.</p>
+    <table>
+      <thead><tr><th scope="col">Send at</th><th scope="col">Subject</th><th scope="col">To</th><th scope="col">Status</th></tr></thead>
+      <tbody><tr class="note"><td colspan="4">Nothing queued yet.</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card" aria-labelledby="scope-h">
+    <h2 id="scope-h">Scope check</h2>
+    <p>Tries one send as your own mailbox, to you. The permission should refuse it: it reaches the notifications mailbox only.</p>
+    <p class="note">If it is not refused, you receive one message from yourself, and the page says the permission is not limited.</p>
+    <div class="actions">
+      <button class="btn secondary" type="button" id="mail-scope" disabled>Run the scope check</button>
+    </div>
+  </div>
+
+  <div class="card" aria-labelledby="log-h">
+    <h2 id="log-h">Diagnostics log</h2>
+    <p class="note">Each step of every token request, send and check: its outcome, status, error code and Microsoft's request IDs. Never a token, a message or an address. Kept 30 days.</p>
+    <table>
+      <thead><tr><th scope="col">At</th><th scope="col">Event</th><th scope="col">Outcome</th><th scope="col">Status</th><th scope="col">Request ID</th></tr></thead>
+      <tbody><tr class="note"><td colspan="5">No events yet.</td></tr></tbody>
+    </table>
+    <div class="actions">
+      <button class="btn secondary" type="button" id="mail-log-csv" disabled>Download CSV</button>
+    </div>
+  </div>
+{% endblock %}
