@@ -27,6 +27,8 @@ when they are all ticked.
      its Tags box, then *All tags to all* and *Remove from all*).
    - *Process: Candidates, the form's moves, published stages and outcome
      values*, on RA-2027 and the samples it names.
+   - *Dossiers saves* and *The Review Robin card saved*, each after
+     `python -m applydesk.seed --reset`.
    - *Home's timeline*, *Hovers, tables and empty states*: a pass of
      every operator page at 1300px and 390px, light and dark, in one go.
    - *Owners and operators*, **Your role**, **The panel** and **Archived is
@@ -81,6 +83,32 @@ rung 3 holds no gate-note text.
 - [ ] **Release and Decided.** Shortlisting shows *Decided*; set one of its
   cells to *Pending* and it goes. Untick its *Released*, *Lock*, reload:
   *Not yet*. Tick it again: today's date.
+
+## The Review Robin card saved (AD2T: #4360–#4364)
+
+Reseed first (`python -m applydesk.seed --reset`): a database seeded before
+rung 2 holds no stored gate state. Each step below is simulated; nothing
+reaches Review Robin.
+
+- [ ] **The samples read as before.** On TEA-2026's gates' Evaluations
+  pages: Gate 1 reads *Sent*, its progress line showing on load; Gate 2 is
+  *Closed*, its button reading *Pull final results*; Gate 3 is *Detached*,
+  with *Mark concluded* showing. RA-2027's Gates 1 and 2 read *Results in*.
+- [ ] **Set up, send, re-send.** On RA-2027's Gate 3 (never sent):
+  *Set up in Review Robin*, reload, and it still reads set up. *Send
+  rosters*: it reads *Sent*. Change one of its settings on Process, save,
+  and *Re-send* sends it; an unchanged *Re-send* is refused. A second tab's
+  move from before is refused, asking for a reload.
+- [ ] **Process's set-up.** On a published exercise's unsent gate card,
+  *Create Review Robin session* sets up; that gate's Evaluations page then
+  reads set up.
+- [ ] **Pulls.** Gate 1's *Pull results*: the page reloads and says what was
+  pulled once; it stays open. Gate 2's *Pull final results*: it reads
+  *Results in*, and a second pull is refused.
+- [ ] **Mark concluded.** On Gate 3, *Mark concluded*: it reads *Results
+  in*, its progress as last pulled; the button is gone.
+- [ ] **Widths and themes.** The card's buttons and message at 1300px and
+  390px, light and dark.
 
 ## Process: Candidates, the form's moves, published stages and outcome values (AD2C: #4158, #4161)
 
