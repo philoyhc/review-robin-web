@@ -193,6 +193,7 @@ each button site carries, and that no site carries an inline style.
 | 148 | Send reminders | `<button type="submit">` | `btn` | Primary |
 | 149 | Revert to draft | `<button type="submit">` | `btn secondary` | Secondary — two sites, per state |
 | 150 | Close session | `<button type="submit">` | `btn secondary` | Secondary |
+| 284 | Close again | `<button type="submit">` | `btn secondary` | Secondary — label `Close<br>again` on two lines; Draft only, when the session has run and its end has passed or there is none (`spec/workflow_card.md`). Asks first with a browser confirm when closing would start a release at once |
 | 151 | Release responses | `<button type="submit">` | `btn secondary` | Secondary |
 | 152 | Stop releasing responses | `<button type="submit">` | `btn secondary` | Secondary |
 | 153 | Archive session | `<button type="submit">` | `btn alert` | **Outline-amber** — serious but recoverable, per §6 |

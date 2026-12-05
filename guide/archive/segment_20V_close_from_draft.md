@@ -55,10 +55,24 @@ Taken 2026-12-05 at `fb1d97652`.
 
 ## Status
 
-**2026-12-05, rung 3 built.**
-- **Location:** the service is `app/services/close_again.py`, not `lifecycle.close_from_draft`, because it reads validation, and validation imports the lifecycle module. `lifecycle.close_locked` is the shared body of both closes.
-- **Cold read (one, cumulative from `a812e15da`):** no bugs. Fixed: a refusal code of its own (`close_again_blocked`) so the fallback and the "N more" line do not point at the Validate page; a stale test that proves the stale rule blocks; the button list in the docstring and spec. It also raised the instant release, which the author ruled on (warn first).
-- **The stale check is the `instruments.stale_generated` validation warning**, counted as blocking here, rather than a second call to `staleness_by_instrument`. Validation already runs it once.
+**Closed 2026-12-05.** The ladder ran as planned: plan (#4383, shared with 20U and 20T), the inline error (#4384), *Close again* (#4385), and the close.
+
+**Intended vs done:**
+- **Part 1, the inline error:** as planned.
+- **Part 2, *Close again*:**
+  - **Where it lives:** `app/services/close_again.py`, not `lifecycle.close_from_draft`, because it reads validation and validation imports the lifecycle module. `lifecycle.close_locked` is the body shared with `expire_session`.
+  - **Stale check:** the `instruments.stale_generated` validation warning counts as blocking. The plan named a separate `staleness_by_instrument` call; validation already runs that once.
+  - **Two rulings at build changed its Semantics** (see Judgment calls). It is offered only when the review's end has passed or there is none (`end_ahead` otherwise), and it warns first when closing would start a release.
+
+**Reads:** one `diff-reviewer` read, cumulative from `a812e15da` over rungs 2 and 3.
+- It found no bugs, and four minor findings, all fixed:
+  - its own refusal code, `close_again_blocked`, so the fallback and "N more" no longer point at the Validate page;
+  - a stale-assignments test that proves the stale rule blocks;
+  - the docstring and spec button lists;
+  - a misplaced `noqa`.
+- It raised the instant release, which became the warn-first ruling.
+
+`spec-writer` at close wrote `spec/lifecycle.md` §2.8, the Workflow card's *Close again* rows and failure line, and button audit row #284. It flagged the per-state button table's *Visible total* as approximate for *Close again*, which is noted there.
 
 ## PR ladder
 

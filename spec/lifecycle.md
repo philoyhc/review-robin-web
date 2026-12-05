@@ -35,6 +35,8 @@ draft                    validated                    ready           expired
    ↑    invalidate              Revert to draft       Revert to draft
    │    (any setup mutation)     (with confirm)
    │
+   ├──── Close again (activated before; the review's end passed or none) ───→ expired
+   │
    └──── unarchive ──── archived ←──── archive (from any non-archived state)
 ```
 
@@ -43,7 +45,7 @@ draft                    validated                    ready           expired
 | `draft` | Draft | Setup is open; reviewer surface read-only. |
 | `validated` | Validated | Readiness check passed; setup still open but signals "ready to activate". |
 | `ready` | **Activated** | Reviewer surface accepting writes; setup locked. |
-| `expired` | Closed | Session closed by the operator's Workflow-card **Close session** button (`ready → expired`, `expire_session`), or by the review's end passing: End, or with no End, Release responses from (`session_lifecycle.review_end`; `observe_deadline`, §4). Every instrument is closed; responses (drafts + submitted) are preserved. From `expired` the operator can Revert to draft (`revert_session_to_draft`) to reopen for editing. |
+| `expired` | Closed | Session closed by the operator's Workflow-card **Close session** button (`ready → expired`, `expire_session`), by **Close again** on a Draft session that has run (`draft → expired`, §2.8), or by the review's end passing: End, or with no End, Release responses from (`session_lifecycle.review_end`; `observe_deadline`, §4). Every instrument is closed; responses (drafts + submitted) are preserved. From `expired` the operator can Revert to draft (`revert_session_to_draft`) to reopen for editing. |
 | `archived` | Archived | Filed out of the active lobby; deletes no data. Written by `archive_session` / `unarchive_session`. `archive_session` accepts **any non-archived** starting state (draft / validated / ready / expired), so the Workflow card's `/workflow/archive` route can fire from any state, though the card renders its Archive button only in `expired` (`archive_visible`); the lobby's **Purge and archive** and the Extract data page's Archive card both go through `session_purge.purge_and_archive`, which skips any session failing `can_archive` (so `draft`, `validated` and `expired` archive, and `ready` does not). `archive_session` sets `accepting_responses=false` on every instrument in the same transaction, as every other exit from `ready` does, so `unarchive_session`, which restores `archived → draft`, lands with nothing accepting. |
 
 The internal enum is `SessionStatus` in
@@ -253,6 +255,44 @@ Revert to draft (§2.5), which accepts `expired` alongside `ready`.
 Audit event: `session.expired` with
 `counts={"closed_instruments": N}`; the operator's close carries no
 `reason`.
+
+### 2.8 `draft → expired` — `close_again.close_from_draft(...)`
+
+*Close again*: a Draft session that has run returns to Closed without
+reopening. Called by `POST /operator/sessions/{id}/workflow/close-again`
+(`workflow_close_again`). It lives in `app/services/close_again.py`, not
+`session_lifecycle.py`, because it reads validation and validation imports
+the lifecycle module. It closes through `lifecycle.close_locked`, the body
+`expire_session` also uses: `draft → expired`, every instrument's
+`accepting_responses=false`, **every response, invitation and reviewer's
+own End kept**. It sends no email, runs no scheduled event, and **does not
+regenerate assignments** (Generate's reconcile can drop responses; a session
+going straight back to Closed keeps exactly what it had).
+
+Pre-conditions, re-read under the session lock, each with its refusal
+code (`LifecycleError.code`):
+
+- Session is `draft`. (`not_draft`.)
+- `review_sessions.activated_at` is set: stamped on first activation, kept
+  by revert. (`never_ran`.)
+- The review's end has passed, or there is none (`end_ahead` otherwise).
+  With an end ahead, Prepare and Activate run the session as usual.
+  *Close again* is for the session Prepare refuses on a past End
+  (`session.end_passed`) or one with no end to close it.
+- No blocking error (`close_again_blocked`): every validation error
+  **except `session.end_passed`**, plus the `instruments.stale_generated`
+  warning, which blocks here because only Prepare regenerates.
+
+*Validated* is not a starting state: it has passed validation, so its end
+is ahead, and it uses Activate.
+
+Release dates work as after any close (§8.3): *Release responses from*, if
+passed, starts releasing on the next request. A linked session is offered
+the button as Close session is.
+
+Audit event: `session.expired` with `counts={"closed_instruments": N}`
+and `context={"from": "draft"}`, and **no `reason`**, so a close by hand
+reads as one wherever the reviewer's own End is derived.
 
 ## 3. Route-layer gates
 
@@ -490,7 +530,7 @@ What a reviewer reads back after close is the visibility policy's call
   `activate_session` opens every instrument (a group-scoped one
   included, since one with no stored Band 1 rule and its Links set
   evaluates as the synthetic Full Matrix), and `revert_session_to_draft`,
-  `expire_session`, `archive_session` and `observe_deadline` close
+  `expire_session`, `close_again.close_from_draft`, `archive_session` and `observe_deadline` close
   them all. So once
   a session is activated, an instrument is never closed while another
   in it accepts (a settings import can set the flag per instrument,
@@ -771,7 +811,7 @@ The events the lifecycle transitions and the scheduled triggers write.
 | `session.invalidated` | `invalidate_if_validated` (the automatic flip; lands in the caller's commit) and `invalidate_session` (the Revert; commits itself) | `reason=<string>` naming the caller: the mutation for `invalidate_if_validated` (e.g. `reviewer_created`, `assignments_generated`), `operator_revert` from `/revert`. A failed Activate writes none: the session stays `validated` |
 | `session.activated` | `activate_session` | `counts={"warnings": N, "info": N, "instruments": N}` + `context={"prev_status": "validated", "override_warnings": bool, "trigger": "operator" \| "scheduled"}` |
 | `session.reverted_to_draft` | `revert_session_to_draft` | `counts={"closed_instruments": N, "responses_at_revert": N}` |
-| `session.expired` | `expire_session` (Workflow-card **Close session**); `observe_deadline` at the review's end | `counts={"closed_instruments": N}`. The end's close has no actor and adds `reason="deadline"` (End) or `"release"` (no End, Release from) + `context={"deadline": …}` / `{"release_at": …}` |
+| `session.expired` | `expire_session` (Workflow-card **Close session**) and `close_again.close_from_draft` (**Close again**), both through `close_locked`; `observe_deadline` at the review's end | `counts={"closed_instruments": N}`. *Close again* adds `context={"from": "draft"}`. Neither operator close carries a `reason`. The end's close has no actor and adds `reason="deadline"` (End) or `"release"` (no End, Release from) + `context={"deadline": …}` / `{"release_at": …}` |
 | `session.deadline_reached` | `observe_deadline`, only for a real End | `counts={"submitted": N, "assigned": N}` + `context={"deadline": …}` |
 | `session.release_window_opened` / `session.release_window_ended` | `observe_release_window` (§8.2.3) | `context={"release_at": …}` / `{"release_until": …}` |
 | `session.archived` | `archive_session` | `changes={"status": [<from_status>, "archived"]}` |
@@ -813,7 +853,9 @@ canonical envelope contract these events follow.
    current. The others refuse a session already there, or in any state
    they do not start from, with a named error the caller handles:
    `activate_session` (`not_validated`), `expire_session` and
-   `revert_session_to_draft` (`not_ready`), `archive_session`
+   `revert_session_to_draft` (`not_ready`),
+   `close_again.close_from_draft` (`not_draft`, `never_ran`, `end_ahead`,
+   `close_again_blocked`), `archive_session`
    (`already_archived`), `unarchive_session` (`not_archived`). The
    Workflow routes check the state first.
 
