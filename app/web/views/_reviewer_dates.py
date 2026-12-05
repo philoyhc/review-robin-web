@@ -11,12 +11,12 @@ buttons inert; later rungs wire them.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import AuditEvent, Invitation, ReviewSession
+from app.db.models import AuditEvent, Invitation, Reviewer, ReviewSession
 from app.services import session_lifecycle as lifecycle
 
 #: Why *Resend invitation* is unavailable, as its disabled tooltip.
@@ -40,6 +40,11 @@ class ReviewerDates:
     end_edit_refusal: str | None
     #: ``None`` when the invitation may be resent; otherwise the reason.
     resend_refusal: str | None
+    #: The reviewer's own End (segment 20S rung 3), or ``None``.
+    reviewer_end: datetime | None = None
+    #: Their own End has passed, or responses have started releasing,
+    #: which ends every extension.
+    reviewer_end_passed: bool = False
 
 
 def _closed_by_hand_at(db: Session, review_session: ReviewSession) -> datetime | None:
@@ -71,15 +76,28 @@ def _resend_refusal(review_session: ReviewSession, invitation: Invitation | None
     return None
 
 
+def _utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
 def reviewer_dates(
     db: Session,
     review_session: ReviewSession,
     invitation: Invitation | None,
+    reviewer: Reviewer | None = None,
     *,
     now: datetime | None = None,
 ) -> ReviewerDates:
     """The Invitation card's dates block for one reviewer."""
+    current = now or datetime.now(UTC)
     closed = lifecycle.is_expired(review_session)
+    own_end = _utc(reviewer.end_at) if reviewer is not None else None
+    release = _utc(review_session.responses_release_at)
+    own_end_passed = own_end is not None and (
+        current >= own_end or (release is not None and current >= release)
+    )
     return ReviewerDates(
         start=review_session.scheduled_activate_at,
         end=review_session.deadline,
@@ -87,6 +105,8 @@ def reviewer_dates(
         release_until=review_session.responses_release_until,
         closed=closed,
         closed_by_hand_at=_closed_by_hand_at(db, review_session) if closed else None,
-        end_edit_refusal=lifecycle.reviewer_end_refusal(review_session, now=now),
+        end_edit_refusal=lifecycle.reviewer_end_refusal(review_session, now=current),
         resend_refusal=_resend_refusal(review_session, invitation),
+        reviewer_end=own_end,
+        reviewer_end_passed=own_end_passed,
     )
