@@ -14,7 +14,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.identity import AuthenticatedUser
-from app.db.models import Assignment, AuditEvent, Response, Reviewer, ReviewSession, User
+from app.db.models import (
+    Assignment,
+    AuditEvent,
+    Invitation,
+    Response,
+    Reviewer,
+    ReviewSession,
+    User,
+)
 from app.web.views._invitations import build_invitations_rows
 
 from .test_reviewer_refused_writes import _ready_session
@@ -347,6 +355,40 @@ def test_the_re_read_uses_the_tables_group_not_the_clicked_one(
     assert left.done == 0 and left.left_groups == 1
     acted = close(["submitted", "not_sent"])
     assert acted.done == 1 and acted.left_groups == 0
+
+
+def test_a_regenerate_after_the_rows_loaded_counts_under_the_lock(
+    client: TestClient, db: Session, alice: AuthenticatedUser
+) -> None:
+    """Codex on #4401: Rae is invited and *Not yet started* when the rows
+    load; her invitation is regenerated (back to ``pending``) before the
+    lock, behind the loaded objects' back. Under the lock she is *Not yet
+    invited*, unticked, so she is left alone."""
+    from sqlalchemy import text
+
+    from app.services import reviewer_end_bulk
+
+    review_session = _ready_session(client, db, code="bulk-regenerated")
+    rae = _reviewers(db, review_session)["rae@example.edu"]
+    invitation = db.execute(select(Invitation).where(Invitation.reviewer_id == rae.id)).scalar_one()
+    client.post(f"/operator/sessions/{review_session.public_id}/invitations/{invitation.id}/send")
+    states = {
+        row.reviewer.id: row.summary_state for row in build_invitations_rows(db, review_session)
+    }
+    assert states[rae.id] == "not_started"
+    db.connection().execute(
+        text("UPDATE invitations SET status = 'pending' WHERE id = :id"), {"id": invitation.id}
+    )
+    result = reviewer_end_bulk.apply(
+        db,
+        action="close",
+        review_session=review_session,
+        members={rae.id: "not_started"},
+        groups=["not_started"],
+        seen=1,
+        user=db.execute(select(User).where(User.email == alice.email)).scalar_one(),
+    )
+    assert result.done == 0 and result.left_groups == 1
 
 
 def test_a_submitted_reviewer_never_invited_is_in_submitted(

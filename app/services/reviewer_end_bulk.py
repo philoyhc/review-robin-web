@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Reviewer, ReviewSession, User
+from app.db.models import Invitation, Reviewer, ReviewSession, User
 from app.services import audit, invitations, monitoring
 from app.services import reviewer_end as one
 from app.services.session_guard import lock_session
@@ -64,7 +64,16 @@ _PILL_GROUP = {"not started": "not_started", "in progress": "in_progress", "subm
 def _groups_now(db: Session, review_session: ReviewSession) -> dict[int, str | None]:
     """Each reviewer's status group under the lock, by the table's own rule
     (`InvitationsRow.summary_state`): *Submitted* wins, then *Not yet
-    invited* for anyone with no invitation email sent, then progress."""
+    invited* for anyone with no invitation email sent, then progress.
+
+    The invitations are read again with ``populate_existing``: the route
+    loaded them before the lock, and a regenerate since then (back to
+    ``pending``) must count (Codex on #4401)."""
+    db.execute(
+        select(Invitation)
+        .where(Invitation.session_id == review_session.id)
+        .execution_options(populate_existing=True)
+    ).scalars().all()
     outbox = invitations.latest_invitation_outbox_by_reviewer(db, review_session.id)
     out: dict[int, str | None] = {}
     for row in monitoring.per_reviewer_progress(db, review_session):

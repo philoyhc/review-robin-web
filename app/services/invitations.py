@@ -52,6 +52,9 @@ def latest_invitation_outbox_by_reviewer(db: Session, session_id: int) -> dict[i
             EmailOutbox.reviewer_id.is_not(None),
         )
         .order_by(EmailOutbox.created_at.desc(), EmailOutbox.id.desc())
+        # Fresh statuses even when the rows are already loaded: the bulk
+        # actions re-read under the session lock (Codex on #4401).
+        .execution_options(populate_existing=True)
     ).scalars()
     out: dict[int, EmailOutbox] = {}
     for row in rows:
