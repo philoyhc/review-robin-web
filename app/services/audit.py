@@ -679,6 +679,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # Segment 20S: a reviewer's own End, set or removed on the drill-in.
     "reviewer.end_extended": EventSchema(_IDENTITY | {"changes", "refs"}),
     "reviewer.end_cleared": EventSchema(_IDENTITY | {"snapshot", "refs"}),
+    "reviewer.closed_early": EventSchema(_IDENTITY | {"snapshot", "refs"}),
+    "reviewer.reopened": EventSchema(_IDENTITY | {"snapshot", "refs", "reason"}),
     "reviewer.bulk_inactivated": EventSchema(_IDENTITY | {"snapshot"}),
     "reviewer.bulk_reactivated": EventSchema(_IDENTITY | {"snapshot"}),
     # Segment 15F PR 4 — per-row reviewee authoring + bulk status

@@ -33,6 +33,14 @@ NOT_LATER = "not_later"
 NOT_BEFORE_RELEASE = "not_before_release"
 INVALID = "invalid"
 NOT_SET = "not_set"
+#: Segment 20U: *Close now* / *Open now* refusals.
+NOT_OPEN = "not_open"
+ALREADY_CLOSED = "already_closed"
+NOT_CLOSED_EARLY = "not_closed_early"
+
+#: Why *Close now* / *Open now* are unavailable: only while the session is
+#: Activated and before its end (author, 2026-12-05).
+CLOSE_OPEN_NOT_OPEN = "Available while the session is Activated, before its End"
 
 MESSAGES: dict[str, str] = {
     NOT_CLOSED: lifecycle.REVIEWER_END_NOT_CLOSED,
@@ -44,6 +52,9 @@ MESSAGES: dict[str, str] = {
     NOT_BEFORE_RELEASE: "The reviewer's End must be before responses are released.",
     INVALID: "Enter a date and a 24-hour time, for example 2026-12-08 17:00.",
     NOT_SET: "This reviewer has no End of their own to remove.",
+    NOT_OPEN: CLOSE_OPEN_NOT_OPEN + ".",
+    ALREADY_CLOSED: "This reviewer is already closed.",
+    NOT_CLOSED_EARLY: "This reviewer is not closed.",
 }
 
 
@@ -118,6 +129,10 @@ def set_end(
         raise ReviewerEndRefused(code)
     before = _iso(reviewer.end_at)
     reviewer.end_at = _as_utc(end_at)
+    if reviewer.closed_early_at is not None:
+        # Moving their End forward reopens a reviewer closed early
+        # (segment 20U, author 2026-12-05).
+        _reopen(db, review_session=review_session, reviewer=reviewer, user=user, reason="extended")
     audit.write_event(
         db,
         event_type="reviewer.end_extended",
@@ -160,3 +175,103 @@ def clear_end(
         correlation_id=correlation_id,
     )
     db.commit()
+
+
+# --- Segment 20U: Close now / Open now -------------------------------------
+
+
+def close_open_refusal(review_session: ReviewSession, *, now: datetime | None = None) -> str | None:
+    """Why *Close now* and *Open now* are unavailable, or ``None``: they
+    are offered only while the session is Activated (``ready``) and its
+    review's end has not passed (author, 2026-12-05)."""
+    if not lifecycle.is_ready(review_session) or lifecycle.deadline_has_passed(
+        review_session, now=now
+    ):
+        return CLOSE_OPEN_NOT_OPEN
+    return None
+
+
+def close_now(
+    db: Session,
+    *,
+    review_session: ReviewSession,
+    reviewer: Reviewer,
+    user: User,
+    correlation_id: str | None = None,
+) -> None:
+    """Close the session for ``reviewer`` alone, now; commits."""
+    lock_session(db, review_session)
+    db.refresh(reviewer)
+    if close_open_refusal(review_session) is not None:
+        db.rollback()
+        raise ReviewerEndRefused(NOT_OPEN)
+    if reviewer.closed_early_at is not None:
+        db.rollback()
+        raise ReviewerEndRefused(ALREADY_CLOSED)
+    reviewer.closed_early_at = datetime.now(UTC)
+    audit.write_event(
+        db,
+        event_type="reviewer.closed_early",
+        summary=f"Reviewer {reviewer.email} closed early",
+        actor_user_id=user.id,
+        session=review_session,
+        payload=audit.snapshot({"closed_early_at": _iso(reviewer.closed_early_at)}),
+        refs={"reviewer_id": reviewer.id},
+        correlation_id=correlation_id,
+    )
+    db.commit()
+
+
+def open_now(
+    db: Session,
+    *,
+    review_session: ReviewSession,
+    reviewer: Reviewer,
+    user: User,
+    correlation_id: str | None = None,
+) -> None:
+    """Reopen a reviewer closed with *Close now*; commits."""
+    lock_session(db, review_session)
+    db.refresh(reviewer)
+    if close_open_refusal(review_session) is not None:
+        db.rollback()
+        raise ReviewerEndRefused(NOT_OPEN)
+    if reviewer.closed_early_at is None:
+        db.rollback()
+        raise ReviewerEndRefused(NOT_CLOSED_EARLY)
+    _reopen(
+        db,
+        review_session=review_session,
+        reviewer=reviewer,
+        user=user,
+        reason="open_now",
+        correlation_id=correlation_id,
+    )
+    db.commit()
+
+
+def _reopen(
+    db: Session,
+    *,
+    review_session: ReviewSession,
+    reviewer: Reviewer,
+    user: User,
+    reason: str,
+    correlation_id: str | None = None,
+) -> None:
+    """Clear ``closed_early_at`` and write ``reviewer.reopened``; the
+    caller holds the lock and commits. ``reason`` is ``open_now``,
+    ``extended`` or ``revert``."""
+    removed = _iso(reviewer.closed_early_at)
+    reviewer.closed_early_at = None
+    audit.write_event(
+        db,
+        event_type="reviewer.reopened",
+        summary=f"Reviewer {reviewer.email} reopened",
+        actor_user_id=user.id,
+        session=review_session,
+        payload=audit.snapshot({"closed_early_at": removed}),
+        reason=reason,
+        refs={"reviewer_id": reviewer.id},
+        correlation_id=correlation_id,
+    )

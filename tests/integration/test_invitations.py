@@ -1175,7 +1175,10 @@ def test_detail_page_lists_the_session_dates(client: TestClient, db: Session) ->
     labels = ["Start", "End", "Release responses from", "Release responses until"]
     positions = [dates.index(f"<dt>{label}</dt>") for label in labels]
     assert positions == sorted(positions)
-    assert "<input" not in dates and "<form" not in dates
+    # The dates are read-only; the one form in an Activated session is
+    # segment 20U's *Close now*.
+    assert "<input" not in dates
+    assert dates.count("<form") == 1 and "data-close-now-form" in dates
 
 
 def test_end_edit_waits_for_the_session_to_close(client: TestClient, db: Session) -> None:

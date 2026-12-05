@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import AuditEvent, Invitation, Reviewer, ReviewSession
-from app.services import invitations
+from app.services import invitations, reviewer_end
 from app.services import session_lifecycle as lifecycle
 
 #: Why *Resend invitation* is unavailable, as its disabled tooltip.
@@ -47,6 +47,10 @@ class ReviewerDates:
     #: Their own End has passed, or responses have started releasing,
     #: which ends every extension.
     reviewer_end_passed: bool = False
+    #: Segment 20U: when *Close now* closed the session for this reviewer.
+    closed_early_at: datetime | None = None
+    #: ``None`` when *Close now* / *Open now* are offered; otherwise why not.
+    close_open_refusal: str | None = None
 
 
 def _closed_by_hand_at(db: Session, review_session: ReviewSession) -> datetime | None:
@@ -111,6 +115,8 @@ def reviewer_dates(
         resend_refusal=_resend_refusal(db, review_session, invitation, reviewer),
         reviewer_end=own_end,
         reviewer_end_passed=own_end_passed,
+        closed_early_at=getattr(reviewer, "closed_early_at", None),
+        close_open_refusal=reviewer_end.close_open_refusal(review_session, now=current),
     )
 
 
