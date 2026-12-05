@@ -214,6 +214,10 @@
             <span class="form-help">ended</span>
           {% endif %}
         {% endif %}
+        {% if dates.closed_early_at %}
+          {# Segment 20U — closed for this reviewer by *Close now*. #}
+          <span class="pill pill-warning" data-closed-early>closed for {{ reviewer.name }} {{ dates.closed_early_at | format_datetime }}</span>
+        {% endif %}
         {% if dates.end_edit_refusal %}
           <button type="button" class="btn secondary" data-end-edit disabled title="{{ dates.end_edit_refusal }}">Edit</button>
         {% elif not end_editing %}
@@ -228,6 +232,21 @@
             <form method="post"
                   action="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/reviewers/' ~ reviewer.id ~ '/resend') }}">
               <button type="submit" class="btn secondary" data-resend>Resend invitation</button>
+            </form>
+          {% endif %}
+        {% endif %}
+        {% if not dates.close_open_refusal %}
+          {# Segment 20U — before the End, one of the two, never both. #}
+          {% if dates.closed_early_at %}
+            <form method="post"
+                  action="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/reviewers/' ~ reviewer.id ~ '/open-now') }}">
+              <button type="submit" class="btn secondary" data-open-now>Open now</button>
+            </form>
+          {% else %}
+            <form method="post" data-close-now-form
+                  data-close-now-confirm="Close the session for {{ reviewer.name }} now? They will not be able to save or submit until you open it again."
+                  action="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/reviewers/' ~ reviewer.id ~ '/close-now') }}">
+              <button type="submit" class="btn alert" data-close-now>Close now</button>
             </form>
           {% endif %}
         {% endif %}
@@ -306,5 +325,22 @@
      sends its own email (the email lock): Review Robin sends none. #}
   {% if not session | linked_locks("email") %}
     {% include "operator/partials/_email_preview_region.html" %}
+  {% endif %}
+
+  {% if not dates.close_open_refusal and not dates.closed_early_at %}
+    {# Segment 20U — *Close now* asks first (author, 2026-12-05): it
+       shuts the reviewer out at once. #}
+    <script>
+    (function () {
+      var form = document.querySelector('[data-close-now-form]');
+      if (!form) return;
+      var msg = form.getAttribute('data-close-now-confirm');
+      form.addEventListener('submit', function (event) {
+        if (!window.confirm(msg)) {
+          event.preventDefault();
+        }
+      });
+    })();
+    </script>
   {% endif %}
 {% endblock %}

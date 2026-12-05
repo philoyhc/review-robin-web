@@ -1,0 +1,122 @@
+"""*Close now* and *Open now* on a reviewer's Invitation card (segment 20U
+rung 2, `guide/segment_20U_reviewer_early_end.md`).
+
+Before the session's end, the card offers one of the two, never both;
+*Close now* stamps ``reviewers.closed_early_at`` and *Open now* clears
+it. After the close, a later End of the reviewer's own (20S) reopens
+them. The write gate's refusal lands at rung 3."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models import AuditEvent, Reviewer, ReviewSession
+
+from .test_reviewer_refused_writes import _ready_session
+
+
+def _rae(db: Session, review_session: ReviewSession) -> Reviewer:
+    return db.execute(
+        select(Reviewer).where(
+            Reviewer.session_id == review_session.id, Reviewer.email == "rae@example.edu"
+        )
+    ).scalar_one()
+
+
+def _card(client: TestClient, review_session: ReviewSession, rae: Reviewer) -> str:
+    return client.get(
+        f"/operator/sessions/{review_session.public_id}/invitations/reviewers/{rae.id}"
+    ).text
+
+
+def _post(client: TestClient, review_session: ReviewSession, rae: Reviewer, tail: str):  # noqa: ANN202
+    return client.post(
+        f"/operator/sessions/{review_session.public_id}/invitations/reviewers/{rae.id}/{tail}",
+        follow_redirects=False,
+    )
+
+
+def _events(db: Session, review_session: ReviewSession, event_type: str) -> list[AuditEvent]:
+    return list(
+        db.execute(
+            select(AuditEvent).where(
+                AuditEvent.session_id == review_session.id,
+                AuditEvent.event_type == event_type,
+            )
+        ).scalars()
+    )
+
+
+def test_an_open_reviewer_is_offered_close_now_with_a_confirm(
+    client: TestClient, db: Session
+) -> None:
+    review_session = _ready_session(client, db, code="close-now-offer")
+    page = _card(client, review_session, _rae(db, review_session))
+    assert "data-close-now" in page and "data-close-now-confirm" in page
+    assert "data-open-now" not in page
+
+
+def test_close_now_then_open_now(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="close-now-cycle")
+    rae = _rae(db, review_session)
+    assert _post(client, review_session, rae, "close-now").status_code == 303
+    db.refresh(rae)
+    assert rae.closed_early_at is not None
+    page = _card(client, review_session, rae)
+    assert "data-open-now" in page and "data-closed-early" in page
+    assert "data-close-now" not in page
+    assert len(_events(db, review_session, "reviewer.closed_early")) == 1
+
+    assert _post(client, review_session, rae, "open-now").status_code == 303
+    db.refresh(rae)
+    assert rae.closed_early_at is None
+    (event,) = _events(db, review_session, "reviewer.reopened")
+    assert (event.detail or {}).get("reason") == "open_now"
+    assert "data-close-now" in _card(client, review_session, rae)
+
+
+def test_neither_is_offered_once_the_end_has_passed(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="close-now-ended")
+    review_session.deadline = datetime.now(UTC) - timedelta(minutes=1)
+    db.commit()
+    rae = _rae(db, review_session)
+    page = _card(client, review_session, rae)
+    assert "data-close-now" not in page and "data-open-now" not in page
+    refused = _post(client, review_session, rae, "close-now")
+    assert "end_error=not_open" in refused.headers["location"]
+    db.refresh(rae)
+    assert rae.closed_early_at is None
+
+
+def test_a_later_end_reopens_a_reviewer_closed_early(client: TestClient, db: Session) -> None:
+    """Author, 2026-12-05: moving the reviewer's End forward reopens them,
+    whether or not they were closed by hand."""
+    review_session = _ready_session(client, db, code="close-now-extend")
+    rae = _rae(db, review_session)
+    _post(client, review_session, rae, "close-now")
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    later = (datetime.now(UTC) + timedelta(days=2)).strftime("%Y-%m-%d %H:%M")
+    client.post(
+        f"/operator/sessions/{review_session.public_id}/invitations/reviewers/{rae.id}/end",
+        data={"end_at": later},
+        follow_redirects=False,
+    )
+    db.refresh(rae)
+    assert rae.end_at is not None and rae.closed_early_at is None
+    (event,) = _events(db, review_session, "reviewer.reopened")
+    assert (event.detail or {}).get("reason") == "extended"
+
+
+def test_another_sessions_operator_cannot_reach_close_or_open(
+    client: TestClient, db: Session
+) -> None:
+    mine = _ready_session(client, db, code="close-now-scope-a")
+    theirs = _ready_session(client, db, code="close-now-scope-b")
+    other = _rae(db, theirs)
+    base = f"/operator/sessions/{mine.public_id}/invitations/reviewers/{other.id}"
+    for tail in ("/close-now", "/open-now"):
+        assert client.post(base + tail).status_code == 404

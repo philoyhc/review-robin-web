@@ -43,7 +43,7 @@ Segment 20S lets an operator move one reviewer's End later, once the session has
 
 ## Judgment calls — decided
 
-- **A browser confirm on *Close now*** (pending the author's word, Open questions): it shuts the reviewer out at once. *Open now* needs none.
+- **A browser confirm on *Close now*** (author, 2026-12-05): it shuts the reviewer out at once. *Open now* needs none.
 - **`closed_early_at`, not a boolean:** the card and the reviewer's page say when it happened, and the audit can be read back against it.
 
 ## Blast radius (measured)
@@ -82,7 +82,7 @@ Taken 2026-12-05 at `82c435bfd`.
 
 ## Open questions
 
-- **A confirm on *Close now*? (author)** Proposed: a browser confirm naming the reviewer.
+- **A confirm on *Close now*:** yes, a browser confirm (author, 2026-12-05).
 
 ## Out of scope
 

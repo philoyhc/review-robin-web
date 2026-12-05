@@ -881,6 +881,54 @@ def invitation_reviewer_end_remove(
     )
 
 
+def _close_or_open(
+    request: Request,
+    db: Session,
+    review_session: ReviewSession,
+    reviewer_id: int,
+    user: User,
+    *,
+    close: bool,
+) -> RedirectResponse:
+    reviewer = _require_reviewer_in_session(db, review_session, reviewer_id)
+    action = reviewer_end.close_now if close else reviewer_end.open_now
+    try:
+        action(db, review_session=review_session, reviewer=reviewer, user=user)
+    except reviewer_end.ReviewerEndRefused as exc:
+        return urls.redirect(
+            request,
+            url=_detail_url(review_session, reviewer, urlencode({"end_error": exc.code})),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return urls.redirect(
+        request, url=_detail_url(review_session, reviewer), status_code=status.HTTP_303_SEE_OTHER
+    )
+
+
+@router.post("/sessions/{session_id}/invitations/reviewers/{reviewer_id}/close-now")
+def invitation_reviewer_close_now(
+    request: Request,
+    reviewer_id: int,
+    review_session: ReviewSession = Depends(require_session_operator),
+    user: User = Depends(get_or_create_user),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    """*Close now* (segment 20U): close the session for one reviewer."""
+    return _close_or_open(request, db, review_session, reviewer_id, user, close=True)
+
+
+@router.post("/sessions/{session_id}/invitations/reviewers/{reviewer_id}/open-now")
+def invitation_reviewer_open_now(
+    request: Request,
+    reviewer_id: int,
+    review_session: ReviewSession = Depends(require_session_operator),
+    user: User = Depends(get_or_create_user),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    """*Open now* (segment 20U): reopen a reviewer closed with *Close now*."""
+    return _close_or_open(request, db, review_session, reviewer_id, user, close=False)
+
+
 @router.post("/sessions/{session_id}/invitations/reviewers/{reviewer_id}/resend")
 def invitation_reviewer_resend(
     request: Request,

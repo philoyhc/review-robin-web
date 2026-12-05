@@ -40,6 +40,10 @@ class Reviewer(Base, TimestampMixin):
     # session has closed and before responses release. Until it, they
     # alone save and submit; null for everyone else.
     end_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Segment 20U: when an operator's *Close now* closed the session for
+    # this reviewer alone, before its End. Cleared by *Open now*, by a
+    # later End of their own (20S), or by revert's reopen checkbox.
+    closed_early_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     session: Mapped[ReviewSession] = relationship(back_populates="reviewers")
     assignments: Mapped[list[Assignment]] = relationship(
