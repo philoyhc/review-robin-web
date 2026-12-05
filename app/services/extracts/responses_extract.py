@@ -424,7 +424,7 @@ def serialize_reviewer_session_summary(
         instrument_id
         for instrument_id in answered_instrument_ids
         if visibility_policies.reviewer_sees_own_responses(
-            review_session, peer_policies.get(instrument_id)
+            review_session, peer_policies.get(instrument_id), reviewer=reviewer
         )
     }
     instrument_label: dict[int, str] = {}

@@ -54,6 +54,26 @@ def _saved(db: Session, review_session: ReviewSession, email: str) -> bool:
     return db.execute(select(Response).where(Response.assignment_id == aid)).first() is not None
 
 
+def _submit_rae(make_client, db: Session, review_session: ReviewSession, comments: str = "fine"):  # noqa: ANN001, ANN202
+    """Save a complete answer, then submit it, as Rae; returns her client."""
+    rae = make_client(RAE)
+    aid = _assignment_of(db, review_session, "rae@example.edu").id
+    rae.post(
+        f"/me/sessions/{review_session.public_id}/1/save",
+        data=answer_form(
+            db, {f"response[{aid}][rating]": "5", f"response[{aid}][comments]": comments}, page_n=1
+        ),
+        follow_redirects=False,
+    )
+    submitted = rae.post(f"/me/sessions/{review_session.public_id}/submit", follow_redirects=False)
+    assert submitted.status_code == 303, submitted.status_code
+    rows = db.execute(select(Response).where(Response.assignment_id == aid)).scalars().all()
+    for row in rows:
+        db.refresh(row)
+    assert rows and all(row.submitted_at is not None for row in rows)
+    return rae
+
+
 def test_the_extended_reviewer_saves_in_the_closed_session(
     client: TestClient, db: Session, make_client
 ) -> None:
@@ -104,14 +124,7 @@ def test_the_invitations_table_notes_a_running_own_end(client: TestClient, db: S
 
 def test_the_extended_reviewer_submits(client: TestClient, db: Session, make_client) -> None:
     review_session = _closed_with_rae_extended(client, db, "own-end-submit")
-    aid = _assignment_of(db, review_session, "rae@example.edu").id
-    resp = make_client(RAE).post(
-        f"/me/sessions/{review_session.public_id}/submit?page=1",
-        data=answer_form(db, {f"response[{aid}][comments]": TYPED}),
-        follow_redirects=False,
-    )
-    assert resp.status_code != 403
-    assert _saved(db, review_session, "rae@example.edu")
+    _submit_rae(make_client, db, review_session)
 
 
 def test_the_extended_reviewer_recalls_and_clears(
@@ -120,15 +133,14 @@ def test_the_extended_reviewer_recalls_and_clears(
     """Recall and Clear take the same gate (`recall_allowed`,
     `require_accepting_responses`)."""
     review_session = _closed_with_rae_extended(client, db, "own-end-recall")
-    rae = make_client(RAE)
-    aid = _assignment_of(db, review_session, "rae@example.edu").id
-    rae.post(
-        f"/me/sessions/{review_session.public_id}/submit?page=1",
-        data=answer_form(db, {f"response[{aid}][comments]": TYPED}),
-        follow_redirects=False,
-    )
+    rae = _submit_rae(make_client, db, review_session)
     recalled = rae.post(f"/me/sessions/{review_session.public_id}/recall", follow_redirects=False)
-    assert recalled.status_code not in (403, 409)
+    assert recalled.status_code == 303
+    aid = _assignment_of(db, review_session, "rae@example.edu").id
+    rows = db.execute(select(Response).where(Response.assignment_id == aid)).scalars().all()
+    for row in rows:
+        db.refresh(row)
+    assert rows and all(row.submitted_at is None for row in rows)
     cleared = rae.post(
         f"/me/sessions/{review_session.public_id}/clear",
         data=answer_form(db, {"confirm": "true"}),
@@ -220,3 +232,16 @@ def test_another_sessions_operator_cannot_reach_the_end_routes(
     base = f"/operator/sessions/{mine.public_id}/invitations/reviewers/{other.id}"
     for tail in ("/end", "/end/remove", "/resend"):
         assert client.post(base + tail, data={"end_at": "2030-01-01 10:00"}).status_code == 404
+
+
+def test_the_summary_and_its_csv_keep_the_extended_reviewers_answers(
+    client: TestClient, db: Session, make_client
+) -> None:
+    """After a submit, the summary shows what the extended reviewer can
+    still recall and edit, and its CSV carries it (Codex on #4382)."""
+    review_session = _closed_with_rae_extended(client, db, "own-end-summary")
+    rae = _submit_rae(make_client, db, review_session, comments="A distinctive answer")
+    summary = rae.get(f"/me/sessions/{review_session.public_id}/summary").text
+    assert "A distinctive answer" in summary
+    csv = rae.get(f"/me/sessions/{review_session.public_id}/summary.csv")
+    assert csv.status_code == 200 and "A distinctive answer" in csv.text

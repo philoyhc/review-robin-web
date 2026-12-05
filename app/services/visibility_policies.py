@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     Instrument,
     InstrumentViewPolicy,
+    Reviewer,
     ReviewSession,
     User,
 )
@@ -406,6 +407,7 @@ def reviewer_sees_own_responses(
     policy: InstrumentViewPolicy | None,
     *,
     now: datetime | None = None,
+    reviewer: Reviewer | None = None,
 ) -> bool:
     """Whether a reviewer may read back their **own** saved answers on
     one instrument once it no longer accepts responses (author's ruling,
@@ -430,6 +432,10 @@ def reviewer_sees_own_responses(
     if lifecycle.is_archived(review_session):
         return False
     if lifecycle.is_ongoing(review_session, now=now):
+        return True
+    # Segment 20S — while a reviewer's own End runs, the session is
+    # ongoing for them: they read back what they can still edit.
+    if lifecycle.reviewer_end_open(review_session, reviewer, now=now):
         return True
     if not (
         lifecycle.is_expired(review_session)

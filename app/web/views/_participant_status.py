@@ -66,7 +66,9 @@ def _reviewer_can_read_back(db: Session, review_session: ReviewSession, reviewer
         return False
     policies = visibility_policies.peer_reviewer_policies(db, instrument_ids)
     return any(
-        visibility_policies.reviewer_sees_own_responses(review_session, policies.get(instrument_id))
+        visibility_policies.reviewer_sees_own_responses(
+            review_session, policies.get(instrument_id), reviewer=reviewer
+        )
         for instrument_id in instrument_ids
     )
 

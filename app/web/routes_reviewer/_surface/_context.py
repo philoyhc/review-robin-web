@@ -324,7 +324,7 @@ def _surface_context(
         show_values = accepting or (
             instrument is not None
             and visibility_policies.reviewer_sees_own_responses(
-                review_session, peer_policies.get(instrument.id)
+                review_session, peer_policies.get(instrument.id), reviewer=reviewer
             )
         )
         if not show_values:
