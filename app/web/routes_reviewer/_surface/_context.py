@@ -722,14 +722,17 @@ def _surface_context(
             else None
         )
 
+    # Segment 20S — this reviewer's own End while it runs; the banner gives
+    # it in place of the session's, with the offset taken at that moment.
+    own_end = (
+        lifecycle.reviewer_end_applies(review_session, reviewer)
+        if not preview_mode and lifecycle.reviewer_end_open(review_session, reviewer)
+        else None
+    )
     return {
         "user": user,
         "session": review_session,
-        # Segment 20S — this reviewer's own End while it runs; the banner
-        # gives it in place of the session's.
-        "reviewer_end": lifecycle.reviewer_end_applies(review_session, reviewer)
-        if not preview_mode and lifecycle.reviewer_end_open(review_session, reviewer)
-        else None,
+        "reviewer_end": own_end,
         "reviewer": reviewer,
         "instrument_groups": instrument_groups,
         "rows": flat_rows,
@@ -762,7 +765,7 @@ def _surface_context(
         "next_page_url": next_page_url,
         "deadline_timezone_label": date_formatting.gmt_offset_zone_label(
             sessions_service.resolve_session_timezone(review_session),
-            at=review_session.deadline,
+            at=own_end or review_session.deadline,
         ),
         "preview_mode": preview_mode,
         # participant info Item 1 — the reviewer's own roster fields

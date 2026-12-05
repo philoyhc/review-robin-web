@@ -245,3 +245,27 @@ def test_the_summary_and_its_csv_keep_the_extended_reviewers_answers(
     assert "A distinctive answer" in summary
     csv = rae.get(f"/me/sessions/{review_session.public_id}/summary.csv")
     assert csv.status_code == 200 and "A distinctive answer" in csv.text
+
+
+def test_the_banners_offset_is_taken_at_the_reviewers_end(
+    client: TestClient, db: Session, make_client
+) -> None:
+    """Across a daylight-saving change, the banner's offset is the one in
+    force at the reviewer's own End (Codex on #4382)."""
+    review_session = _ready_session(client, db, code="own-end-dst")
+    review_session.display_timezone = "America/New_York"
+    review_session.deadline = datetime(2027, 3, 13, 17, 0, tzinfo=UTC)  # GMT-5
+    db.commit()
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    db.refresh(review_session)
+    rae = db.execute(
+        select(Reviewer).where(
+            Reviewer.session_id == review_session.id, Reviewer.email == "rae@example.edu"
+        )
+    ).scalar_one()
+    rae.end_at = datetime(2099, 3, 15, 17, 0, tzinfo=UTC)  # far ahead, in GMT-4
+    db.commit()
+    page = make_client(RAE).get(f"/me/sessions/{review_session.public_id}/1").text
+    banner = page[page.index("data-rs-own-end") :]
+    banner = banner[: banner.index("</span>")]
+    assert "GMT-4" in banner and "GMT-5" not in banner
