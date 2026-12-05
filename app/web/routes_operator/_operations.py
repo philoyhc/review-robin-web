@@ -1144,6 +1144,11 @@ def invitations_send_one(
                 "active with at least one included assignment."
             ),
         )
+    if lifecycle.reviewer_closed_early(reviewer):
+        raise HTTPException(  # segment 20U (Codex on #4394)
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This reviewer is closed; open them again before inviting them.",
+        )
     mailer = _mailer_or_refusal(request, review_session.public_id)
     if isinstance(mailer, RedirectResponse):
         return mailer

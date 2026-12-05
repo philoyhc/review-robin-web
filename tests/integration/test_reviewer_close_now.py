@@ -285,3 +285,16 @@ def test_no_reminder_or_invitation_goes_to_a_closed_reviewer(
     assert reminded.status_code == 409
     sendable = invitations.list_sendable_invitations(db, review_session.id)
     assert rae.id not in {row.reviewer.id for row in sendable}
+
+
+def test_per_row_send_refuses_a_closed_reviewer(client: TestClient, db: Session) -> None:
+    """Codex on #4394: the per-row Send must not bypass the close."""
+    review_session = _closed_rae(client, db, "close-now-row-send")
+    rae = _rae(db, review_session)
+    invitation = db.execute(select(Invitation).where(Invitation.reviewer_id == rae.id)).scalar_one()
+    invitation.status = "pending"
+    db.commit()
+    sent = client.post(
+        f"/operator/sessions/{review_session.public_id}/invitations/{invitation.id}/send"
+    )
+    assert sent.status_code == 409 and "closed" in sent.text
