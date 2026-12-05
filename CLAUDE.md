@@ -99,7 +99,7 @@ uvicorn cordware.main:app --reload       # local dev server; RRW at http://127.0
 
 Pyright honours no `# type: ignore` (`enableTypeIgnoreComments = false`, segment 22F): to silence a rule on one line, write `# pyright: ignore[<rule>]  -- <reason>`, and prefer fixing the type.
 
-`pytest` collection imports `app/`, so `PYTHONPATH=.` is sometimes needed when invoking from outside the venv (e.g. `PYTHONPATH=. pytest`). Tests use an in-memory SQLite whose schema is built directly from the ORM metadata (`Base.metadata.create_all`) per `tests/conftest.py` — the Alembic migration chain is still round-tripped on every PR that changes more than prose (`tools/ci_lanes.py`) by the `ci-postgres` job. `pytest-xdist` runs the suite in parallel (`pytest -n auto`).
+`pytest` collection imports `app/`, so `PYTHONPATH=.` is sometimes needed when invoking from outside the venv (e.g. `PYTHONPATH=. pytest`). Tests use an in-memory SQLite whose schema is built directly from the ORM metadata (`Base.metadata.create_all`) per `tests/conftest.py` — RRW's Alembic migration chain is still round-tripped by the `ci-postgres` job on every PR in the `rrw` or `full` lane (`tools/ci_lanes.py`), and a package's own chain on a PR in its lane. `pytest-xdist` runs the suite in parallel (`pytest -n auto`).
 
 **Migration portability matters.** Alembic migrations run against both SQLite (default; tests) and Postgres 16 (production + the `ci-postgres` job). SQLite is more permissive than Postgres in several places that have bitten us — `BOOLEAN DEFAULT 1` (use `sa.true()` / `sa.false()`), `WHERE bool_col = 1` (use `IS TRUE`), FK constraints not enforced at `DROP TABLE` time (drop FKs explicitly first, or recreate them on downgrade), and index / FK name mismatches between upgrade and downgrade (use the *original* names so downgrades further back in the chain can drop them). The `ci-postgres` job runs `alembic upgrade head` *and* the full `downgrade base + upgrade head` round-trip, so every migration must survive both directions on Postgres.
 
@@ -172,7 +172,7 @@ reject it.
 ### Database
 
 - One `database_url` in `app/config.py` (Pydantic settings). Production reads Azure Postgres via `psycopg[binary]`; local dev uses SQLite. The same `alembic env.py` works for both.
-- CI runs migrations *and* the pytest suite, less `tests/browser/`, against a real `postgres:16` service container (`.github/workflows/ci-postgres.yml`, three parallel shards, `postgres (unit)` with the migrations and `tests/integration` cut in two, `postgres (integration-a)` and `postgres (integration-b)`, segment 22I) on every PR that changes more than prose (`tools/ci_lanes.py`) and every push to `main`, so dialect-only failures show up in CI alongside the SQLite pytest job.
+- CI runs migrations *and* the pytest suite, less `tests/browser/`, against a real `postgres:16` service container (`.github/workflows/ci-postgres.yml`, three parallel shards, `postgres (unit)` with the migrations and `tests/integration` cut in two, `postgres (integration-a)` and `postgres (integration-b)`, segment 22I) on every PR in the `rrw` or `full` lane (`tools/ci_lanes.py`) and every push to `main`, so dialect-only failures show up in CI alongside the SQLite pytest job. A PR touching only `applydesk/` or `utilityapps/` runs `postgres (<lane>)` instead: that package's own chain and its lane's tests (segment 22K).
 
 ## Where to look
 
@@ -205,8 +205,8 @@ reject it.
   `docs/local_setup.md`) and checks every change in a browser at
   `http://127.0.0.1:8000/reviewrobin/`. The agent's sandbox remains the pre-PR
   gate for `pytest`, `ruff` and `pyright`.
-- **While building, run what the change reaches; the full suite gates
-  the push.** Between edits, run the test files named for the route,
+- **While building, run what the change reaches; the change's lane
+  gates the push.** Between edits, run the test files named for the route,
   service or view module you changed (`pytest
   tests/integration/test_<area>.py tests/unit/test_<area>.py`), plus
   `pytest tests/unit` when prose or a template changed: the doc-convention
@@ -214,12 +214,23 @@ reject it.
   live in `tests/integration/`, such as
   `tests/integration/test_inline_scripts_parse.py` and
   `tests/integration/test_url_crawl.py`; add them for a template change,
-  or leave them to the full run. Then run the full `pytest -n auto` once
-  before pushing. A full run after every edit is 4–5 minutes of waiting
-  that finds nothing a targeted run would not; the run before the push
-  finds the rest (segment 22H).
-- The agent's session container is the pre-PR gate: `pytest -n auto`,
-  `ruff check .`, `ruff format --check .` and `pyright` must all pass
+  or leave them to the full run. Then run the lane's tests once before
+  pushing, the targets `tools/ci_lanes.py` prints for the branch:
+
+  ```bash
+  git diff --name-only --no-renames origin/main...HEAD | python3 tools/ci_lanes.py --event pull_request --tests
+  ```
+
+  It prints the lane on stderr and its pytest targets on stdout: a change
+  to one package (`app/`, `alembic/` and `tests/` are RRW's) runs that
+  package's tests, the host's, the prose lane's and every test elsewhere
+  that imports it or reads its files; the host (`cordware/`), anything
+  shared, or two packages at once is `full`, every testpath (segment
+  22K). A full run after every edit is 4–5 minutes of waiting that finds
+  nothing a targeted run would not; the run before the push finds the
+  rest (segment 22H).
+- The agent's session container is the pre-PR gate: `pytest -n auto`
+  over the lane's targets, `ruff check .`, `ruff format --check .` and `pyright` must all pass
   there before pushing (pyright
   with `.venv` active: it resolves imports from the `python` on PATH, and
   with no venv reports every import missing), with `node`
@@ -231,12 +242,15 @@ reject it.
   holds every test that imports Playwright to that naming), which need a
   Chromium build (preinstalled in the web sandbox) and skip with a reason
   without one; CI sets
-  `RRW_REQUIRE_BROWSER=1` so a missing browser fails there. They also run in
-  CI (`ci.yml`) on every PR, alongside `ci-postgres.yml`, unless the PR is
-  prose only: then CI runs the `prose` lane alone, `tests/unit/` plus the
-  tests that read prose (`tools/ci_lanes.py`, segment 22A). A PR touching
-  only prose and `residentialapps/` runs the `residential` lane instead:
-  Residential's tests, `cordware/tests` and the prose lane's, with lint.
+  `RRW_REQUIRE_BROWSER=1` so a missing browser fails there. CI runs the
+  same lanes (`tools/ci_lanes.py`, segments 22A and 22K): a prose-only PR
+  runs the `prose` lane alone, `tests/unit/` plus the tests that read
+  prose; a PR touching prose and one package beside RRW runs `package
+  (<lane>)` in `ci.yml` (`residential`, `applydesk` or `utilities`, with
+  lint), plus `postgres (<lane>)` for Apply Desk and Utilities, which
+  have databases; an `rrw` PR runs `test` and `postgres` without the
+  packages' own tests; anything else, and every push to `main`, runs
+  everything.
 - **The install belongs in whatever step has network**: `pip install
   -e .[dev]` before the agent phase. `requirements.txt` is the Azure
   deploy manifest and yields neither `pytest` nor `httpx`.

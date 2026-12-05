@@ -55,6 +55,36 @@ Taken 2026-12-04 at `ca90663`.
 | Test files importing `cordware` | 82 | `grep -rlE "^\s*(from\|import) cordware\b" tests applydesk/tests utilityapps/tests residentialapps/tests \| wc -l` |
 | Workflows changed | 2 (`ci.yml`, `ci-postgres.yml`) | `grep -ln "ci_lanes" .github/workflows/*` |
 
+## Status (closed 2026-12-05)
+
+**Done as planned, in four PRs:** #4377 plan, #4387 classifier, #4388 workflows, and this close. The unit base for the read was `2831b87`.
+
+- **One `diff-reviewer` read**, on rungs 2 and 3 together, found one defect, fixed in rung 2 before it merged. `applydesk/tests/test_style_parity.py` reads RRW's `base.html` without importing `app`, so an import-only scan dropped it from the `rrw` lane. Dependents are now test files that import a package *or* read a path into its folder (`depends_on`); a bare slug such as `linked_app = "applydesk"` doesn't count. Codex found nothing on any rung.
+- **The plan's "nothing imports `app`" holds for imports only.** That is the reason for the change above.
+- **The local gate, measured 2026-12-05** on 4 cores against the full suite's 15 min 30 s (11,107 tests):
+
+  | Lane | Local gate |
+  |---|---|
+  | `utilities` | 60 s (3,150 tests) |
+  | `applydesk` | 15 min 23 s (4,221 tests) |
+
+  Apply Desk's own tests are most of the suite's local time, so its lane saves little locally. In CI it still skips RRW's four `test` shards and three Postgres shards.
+- **Replayed through the classifier.** Recent PRs land where they should:
+
+  | PR | Lane |
+  |---|---|
+  | philoyhc/review-robin-web#4374 | `applydesk` |
+  | philoyhc/review-robin-web#4376 | `utilities` |
+  | philoyhc/review-robin-web#4375 | `full` (it touched `cordware/`) |
+  | philoyhc/review-robin-web#4379 | `full` (it touched `tools/`) |
+
+  A PR touching only one package first runs its lane in CI after this close.
+- **Scope moved:**
+  - `--lane <name>` landed in rung 3, which the workflows needed.
+  - `README.md` and `rrw_sdd_in_practice.md` named the old `residential` job and lanes, so their bullets were added below.
+  - The `rrw` lane keeps all three Postgres shards, packages included: splitting the unit shard was not worth a second matrix.
+- **`spec-writer`:** not run; `Doc impact` names no `spec/` path.
+
 ## PR ladder
 
 1. **This plan** (prose).
@@ -90,4 +120,6 @@ Taken 2026-12-04 at `ca90663`.
 - `CONTRIBUTING.md` — "When to wait for CI": the package lanes.
 - `tools/README.md` — the `ci_lanes.py` row names the new lanes and `--tests`.
 - `docs/database.md` — which lanes run the Postgres job.
+- `README.md` — the `package` job runs pyright and needs Chromium (was `residential`).
+- `rrw_sdd_in_practice.md` — §6's CI-workflows line names the package lanes.
 - `guide/todo_master.md` — the 22K queue entry, deleted at close.

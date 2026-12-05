@@ -55,16 +55,27 @@ changes only Markdown in `spec/`, `docs/`, `guide/`, `cordware/spec/`,
 outside what ships or will (`app/`, `alembic/`, `cordware/`, an app
 folder below its top), runs the `prose` job
 alone, the unit tests plus the tests that read prose, and shows the `test`
-and `postgres` shards as skipped. One that changes only prose and `residentialapps/`
-runs the `residential` job instead (`ruff check .`, `pyright`, Residential's tests,
-`cordware/tests` and the prose lane's), with the `test` and `postgres` shards skipped
-too: Residential has no database yet and RRW never imports it. Anything
-else, and every push to `main`, runs both in full.
+and `postgres` shards as skipped. One that changes only prose and one
+package runs that package's lane (segment 22K):
+
+- `residentialapps/`, `applydesk/` or `utilityapps/`: the `package (<lane>)`
+  job (`ruff check .`, `pyright`, the package's tests, `cordware/tests`,
+  every test elsewhere that imports the package or reads its files, and
+  the prose lane's), with the `test` and `postgres` shards skipped. Apply
+  Desk and Utilities also run `postgres (<lane>)`: their own migration
+  chain round-tripped and the lane's tests on Postgres. Residential has no
+  database yet.
+- RRW's `app/`, `alembic/` or `tests/`: the `test` and `postgres` shards,
+  less the packages' own tests, which nothing in RRW's code reaches.
+
+The host (`cordware/`), anything shared (`tools/`, `.github/`, root
+files), a change spanning two packages, and every push to `main` run
+both in full.
 
 **Merging ahead of it is fine** for changes that cannot reach the
 database: documentation, and dev-only tooling under `tools/`. The faster
-`CI` job (`ruff check .`, `ruff format --check .` and `pyright` plus the SQLite suite, or the `residential`
-job for a Residential-only change) still applies to anything containing
+`CI` job (`ruff check .`, `ruff format --check .` and `pyright` plus the SQLite suite, or the `package`
+job for a change to one package beside RRW) still applies to anything containing
 executable code, and it takes about three minutes (2026-10-03).
 
 This policy is deliberate rather than a gap: see
