@@ -46,7 +46,7 @@ draft                    validated                    ready           expired
 | `validated` | Validated | Readiness check passed; setup still open but signals "ready to activate". |
 | `ready` | **Activated** | Reviewer surface accepting writes; setup locked. |
 | `expired` | Closed | Session closed by the operator's Workflow-card **Close session** button (`ready → expired`, `expire_session`), by **Close again** on a Draft session that has run (`draft → expired`, §2.8), or by the review's end passing: End, or with no End, Release responses from (`session_lifecycle.review_end`; `observe_deadline`, §4). Every instrument is closed; responses (drafts + submitted) are preserved. From `expired` the operator can Revert to draft (`revert_session_to_draft`) to reopen for editing. |
-| `archived` | Archived | Filed out of the active lobby; deletes no data. Written by `archive_session` / `unarchive_session`. `archive_session` accepts **any non-archived** starting state (draft / validated / ready / expired), so the Workflow card's `/workflow/archive` route can fire from any state, though the card renders its Archive button only in `expired` (`archive_visible`); the lobby's **Purge and archive** and the Extract data page's Archive card both go through `session_purge.purge_and_archive`, which skips any session failing `can_archive` (so `draft`, `validated` and `expired` archive, and `ready` does not). `archive_session` sets `accepting_responses=false` on every instrument in the same transaction, as every other exit from `ready` does, so `unarchive_session`, which restores `archived → draft`, lands with nothing accepting. |
+| `archived` | Archived | Filed out of the active lobby; deletes no data. Written by `archive_session` / `unarchive_session`. `archive_session` accepts **any non-archived** starting state (draft / validated / ready / expired), so the Workflow card's `/workflow/archive` route can fire from any state, though the card renders its Archive button only in `expired` (`archive_visible`); the lobby's **Purge and archive** and the Extract data page's Archive card both go through `session_purge.purge_and_archive`, which skips any session failing `can_archive` (so `draft`, `validated` and `expired` archive, and `ready` does not). `archive_session` sets `accepting_responses=false` on every instrument in the same transaction, as every other exit from `ready` does, so `unarchive_session`, which restores `archived → draft`, lands with nothing accepting. Archiving keeps every reviewer's own End (§4.1); it applies again only once the session is `expired` once more. |
 
 The internal enum is `SessionStatus` in
 `app/services/session_lifecycle.py`. The display-label divergence
@@ -197,7 +197,10 @@ intact.
 Accepts both `ready` (the live mid-session pause) and `expired`
 (the recovery path after the session was closed, by **Close session**
 or by the review's end, and the operator wants to reopen it for
-editing) as the starting state. A session reverted with an End, or with
+editing) as the starting state. **A reviewer's own End survives the revert**
+(`reviewers.end_at`, §4.1): it applies again only once the session is
+`expired` once more, and only while it is later than the session's End.
+A session reverted with an End, or with
 no End a Release from, already in the past meets Validate's
 `session.end_passed` (`spec/validate_page.md`) until that date is moved
 or cleared, since activating would close it at once.
@@ -585,6 +588,27 @@ reviewer write (save / submit / clear). Returns `True` iff:
 2. `instrument.accepting_responses` is `True`,
 3. the review's end has not passed: `now() < review_end(session)` (or
    `review_end` is `None`).
+
+**One per-reviewer branch.** `session_lifecycle.reviewer_end_open(session,
+reviewer)` also lets a reviewer write, whatever the three conditions say,
+while the session is `expired` and that reviewer's own End is still ahead.
+The branch does not read `instrument.accepting_responses`, which is
+session-wide and cleared by the close; it covers every instrument the
+reviewer holds an included assignment in. Save, submit, clear and recall
+all take it (`session_accepts_responses(..., reviewer=)`,
+`recall_allowed(..., reviewer=)`, `require_accepting_responses`, which
+re-reads the reviewer under the lock). No other reviewer, and no observer
+or reviewee, is affected: the session stays `expired`.
+
+**A reviewer's own End** is the nullable `reviewers.end_at`, set by an
+operator on the Invitation card (`spec/operations_pages.md`). It counts
+(`reviewer_end_applies`) only when it is later than the session's End (one
+left from an earlier run, before a later End, does not) and is capped at
+*Release responses from* when that is set, since a release that starts ends
+every extension. A session closed by hand has no End, so the reviewer's End
+is then compared with now: the extension reopens the session for that
+reviewer, with a deadline. It may be set only while the session is
+`expired` and the release has not started (`reviewer_end_refusal`).
 
 POST routes (save / submit / clear) gate on it through
 `_write_refusal`, which also refuses a session that isn't `ready` or

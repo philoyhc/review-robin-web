@@ -333,7 +333,7 @@ excluded nothing is worth saying.
 | 4 | Tag3 | ✓ | `tag_3` | `data-col-toggle="tag-3"` / `class="tag-col tag-col-3"` |
 | 5 | Email Status | — | `email_status` | Pill: the latest invitation outbox row's status, or the literal `not sent` when there is none or the invitation is back at `pending` (a regenerate rotated its token), the same gate as the Invitation card's delivery pill. **Rendered, not enumerated**, so the model's `EMAIL_OUTBOX_STATUSES` can widen without a template edit; `sent` takes `pill-count`, everything else `pill-empty` |
 | 6 | Sent | — | `email_sent_at` | Timestamp pill from `Invitation.sent_at`, or `—`; the *Invitations sent* counter counts these |
-| 7 | Progress | — | `review_progress` | Pill: `<state> (D/T)`, where state is the reviewer's `not started` / `in progress` / `submitted`, the rule the reviewer's own pills follow (`spec/reviewer-surface.md` "Reviewer-status pill vocabulary"), so a new or changed answer after Submit reads `in progress` here too; `—` (`pill-empty`) at a zero total. **With a total, the pill is a link**: `<a class="pill pill-link …">` to the reviewer's operator preview surface, `/operator/sessions/{id}/preview-surface/1?reviewer_email=…`, in a new tab (`target="_blank" rel="noopener"`), the same address as the drill-in's **Open reviewer surface** (Review Progress card, below). It wears the chip edge (`spec/ui_elements.md` §9), keeps its state's fill, and ends `&nbsp;↗` so the arrow wraps with the count; its accessible name is the visible text then *: open {name}'s reviewer surface (new tab)*. The `—` stays a plain pill |
+| 7 | Progress | — | `review_progress` | Pill: `<state> (D/T)`, where state is the reviewer's `not started` / `in progress` / `submitted`, the rule the reviewer's own pills follow (`spec/reviewer-surface.md` "Reviewer-status pill vocabulary"), so a new or changed answer after Submit reads `in progress` here too; `—` (`pill-empty`) at a zero total. **With a total, the pill is a link**: `<a class="pill pill-link …">` to the reviewer's operator preview surface, `/operator/sessions/{id}/preview-surface/1?reviewer_email=…`, in a new tab (`target="_blank" rel="noopener"`), the same address as the drill-in's **Open reviewer surface** (Review Progress card, below). It wears the chip edge (`spec/ui_elements.md` §9), keeps its state's fill, and ends `&nbsp;↗` so the arrow wraps with the count; its accessible name is the visible text then *: open {name}'s reviewer surface (new tab)*. The `—` stays a plain pill. **While a reviewer's own End is running** (`session_lifecycle.reviewer_end_open`), a small note, *until {date}*, follows the pill (`data-own-end`), the End as it counts. |
 | 8 | Required<br>Fields | — | `required_fields` | Pill: `(D/T)`, `pill-count` when complete and `pill-empty` otherwise; `—` (`pill-empty`) at a zero total |
 | 9 | Reminder | — | `last_reminder_at` | Timestamp pill, or `—`; a Regenerate clears it with the send, since a reminder on the old token reminded no one of the new one |
 | 10 | (actions) | — | — | Per-row buttons — see below |
@@ -476,7 +476,7 @@ Progress card, which is correct: that card's data is the table row.
 
 #### Invitation card
 
-Reports **three facts, separately**, because they are independent and
+Reports **three facts, separately, on one line** (Invite, Sent, Last reminder), because they are independent and
 conflating them was a defect (an operator saw `Email Status: not sent`
 for a reviewer who had no invitation at all):
 
@@ -497,7 +497,7 @@ for a reviewer who had no invitation at all):
 
 Both timestamps read the `Invitation` row rather than the outbox, so
 they survive a reviewer leaving the table. The em-dash means *no date*,
-not *no invitation* — the top line already answers that.
+not *no invitation* — Invite already answers that.
 
 Below them, a **five-state** URL region:
 
@@ -526,6 +526,63 @@ discards the raw token, so a URL exists only once an invitation has been
 reminder would send it (`invitations.current_invite_url`, findings C1);
 it differs from the one in the reviewer's inbox only if the app's host
 or prefix has changed since.
+
+**The session's four dates** follow, read-only, in the session's time zone:
+**Start**, **End**, **Release responses from** and **Release responses until**,
+each an em-dash when unset. **End** carries this reviewer's own End, and the
+two buttons below. Where the session has no End and was closed by **Close
+session**, End reads `—` with *closed by hand {date}*, read from the
+`session.expired` event (Close session writes no date to the session). An
+End that has passed reads *ended*.
+
+| Control | Role | Behavior |
+|---|---|---|
+| **Edit** | Secondary | Opens End's inline form (`?edit=end`): a datetime field in the session's zone, **Save** (Primary) and **Cancel** (Secondary, back to the card). Disabled, with the reason as its tooltip, unless the session is `expired` and *Release responses from* is unset or ahead (`session_lifecycle.reviewer_end_refusal`): "Available once the session has ended, until responses are released", "Responses have been released", or "The session is archived". |
+| **Save** | Primary | `POST .../invitations/reviewers/{reviewer_id}/end`. |
+| **Remove extension** | Outline-amber | `POST .../end/remove`; shown only while an End is set and the form is closed. Clears it; allowed in any state, since removing reopens nothing. |
+| **Resend invitation** | Secondary | `POST .../resend` (below). |
+
+**An extended End** reads as the session's End struck through beside the
+reviewer's own, with *for {name} only* (*, ended* once it has passed). It
+shows only an End that counts (`session_lifecycle.reviewer_end_applies`:
+later than the session's End, capped at *Release responses from*).
+
+**Save refuses**, with the cause above the form and what was typed kept
+(`services/reviewer_end.py`, which owns the sentences; the cause rides the
+redirect as `end_error`, with `end_value`):
+
+| Cause | Message |
+|---|---|
+| not `expired` | "Available once the session has ended, until responses are released" |
+| archived | "The session is archived" |
+| release started | "Responses have been released" |
+| not later than the session's End (with no End, than now) | "The reviewer's End must be later than the session's End, or than now when it has none." |
+| not before *Release responses from* | "The reviewer's End must be before responses are released." |
+| unparseable | "Enter a date and a 24-hour time, for example 2026-12-08 17:00." |
+| Remove with none set | "This reviewer has no End of their own to remove." |
+
+A saved End writes `reviewer.end_extended`; a removal writes
+`reviewer.end_cleared` (`spec/architecture.md` "Audit-event detail schema").
+Both run under the session lock. What the extension allows is in
+`spec/lifecycle.md` §4.1.
+
+**Resend invitation** sends the **invitation** email again to this one
+reviewer, as the signed-in operator (the table's per-row **Send** path: the
+operator's mailer, and the same notice on Invitations; with no Microsoft
+token it saves nothing and asks the operator to reload). It reuses the
+reviewer's current link, so the link already in their inbox keeps working; a
+link regenerated and never sent gets a fresh one, as in a reminder. The
+email's `$deadline` reads their own End when they have one
+(`spec/email_template_editor.md`), which is how an extended reviewer learns
+their date. One outbox row and one `invitation.resent` event; the card's
+**Sent** updates. It is disabled, with the reason as its tooltip, when:
+no invitation exists ("No invitation has been created for this reviewer"),
+it has not been sent ("The invitation has not been sent yet"), the session
+is not Activated or Closed ("Available while the session is Activated or
+Closed"), or the reviewer is inactive or has no included assignment ("This
+reviewer is inactive or has no included assignment"). On a session whose
+linked application takes the invitation-send or email lock the button is not
+rendered and the route answers as the table's **Send** does.
 
 #### Review Progress card
 

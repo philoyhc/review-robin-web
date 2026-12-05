@@ -1,6 +1,6 @@
 # Segment 20S — A reviewer's own End
 
-**Opened:** 2026-12-05 · **Theme:** an operator extends one reviewer past the session's End, before responses are released · **Related:** `spec/lifecycle.md`, `spec/reviewer-surface.md`, `spec/operations_pages.md`, `guide/segment_20S_reviewer_end_mockup.html` (the mockup, approved 2026-12-05)
+**Opened:** 2026-12-05 · **Theme:** an operator extends one reviewer past the session's End, before responses are released · **Related:** `spec/lifecycle.md`, `spec/reviewer-surface.md`, `spec/operations_pages.md`, `guide/archive/segment_20S_reviewer_end_mockup.html` (the mockup, approved 2026-12-05)
 
 ## Opportunity
 
@@ -110,6 +110,12 @@ The author checked it in a browser on Azure before the close.
 - the summary and its CSV for an extended reviewer;
 - the banner's daylight-saving offset;
 - the archived refusal mapped in `check_end` (#4382).
+
+**Flagged at the close by `spec-writer`, left as shipped:**
+- The responses-received email's `$deadline` still reads the session's End (`email_templates.py`). The invitation and reminder emails read the reviewer's own End.
+- An End left over from an earlier run shows no extension and no *Remove extension* on the card, though the column keeps it.
+
+The specs say both.
 
 **Scope that moved:**
 - **Bulk extension** became segment 20T (`guide/segment_20T_invitations_bulk.md`).

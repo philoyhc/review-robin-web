@@ -82,10 +82,20 @@ accepting, the review surface, the summary page and its CSV show the
 reviewer's own saved values only as this policy allows
 (`visibility_policies.reviewer_sees_own_responses`): always while the
 review is ongoing (`ready` and before its end, `session_lifecycle.is_ongoing`,
-§3), inside the release window only for a Raw "Responses released" cell,
+§3), likewise for a reviewer whose own End is running (below), inside the
+release window only for a Raw "Responses released" cell,
 and never once the session is archived. A `ready` session past its end,
 before the close runs, shows nothing.
 `spec/reviewer-surface.md` "Lifecycle gating" carries the table.
+
+**A reviewer's own End** (`spec/lifecycle.md` §4.1) opens the `while_ongoing`
+window for that reviewer alone: `reviewer_sees_own_responses(...,
+reviewer=)` answers `True` while `session_lifecycle.reviewer_end_open` does
+(the session is `expired` and their End, as it counts, is ahead), so they
+read back what they can still edit. The window is not the session's: every
+other reviewer, and every observer and reviewee grant, follows the session,
+which stays closed (`is_ongoing` is unchanged). The reviewer cell stays
+Raw by rule.
 
 ---
 

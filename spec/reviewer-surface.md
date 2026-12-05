@@ -1172,7 +1172,22 @@ three** of the following hold:
 3. The review's end hasn't passed (`session_lifecycle.review_end`: End,
    or with no End, Release responses from; neither set counts as open).
 
-Failing any of those three, or having no included assignment, refuses
+**One exception: a reviewer's own End** (`spec/lifecycle.md` §4.1). On an
+`expired` session whose responses are not yet releasing, an operator may set
+one reviewer's End past the session's. Until it, that reviewer alone writes
+as in a `ready` session, on every instrument they hold an included
+assignment in; conditions 1 and 2 are not read, and condition 3 is read
+against their End. Their surface renders open (inputs enabled, Save /
+Submit / Clear and Recall offered, no closed banner), the header reads
+"Deadline: {their End} ({zone}), extended for you" with the offset taken at
+that moment, and their saved values show (the `while_ongoing` window,
+`spec/visibility_policy.md` §2.2). Everyone else's surface is unchanged.
+Once their End has passed (or the release starts), the surface is the closed
+one again, and a refused write reads "Your extended deadline, {their End}
+({zone}), has passed, so {outcome}." in place of the session's deadline
+sentence.
+
+Failing any of those three (and holding no running End of their own), or having no included assignment, refuses
 a Save / Submit / Clear POST with **HTTP 403** (`_write_refusal`). A
 session closed or reverted after that check, before the service's
 locked re-check (`spec/lifecycle.md` §8.3), is refused the same way,
@@ -1276,6 +1291,7 @@ GET requests behave differently depending on which gate fails:
   | Session | Own saved values |
   |---|---|
   | `ready`, before the review's end | Shown. That is the `while_ongoing` window (`is_ongoing`), whose reviewer cell is Raw by rule. |
+  | `expired`, this reviewer's own End still ahead | Shown, to that reviewer only: the `while_ongoing` window is open for them. |
   | `ready`, past the review's end (the close not yet run) | Hidden, as for `expired`: the window ends at the end itself. |
   | `expired`, release window open | Shown when the "Responses released" cell is Raw. Hidden when it is off. |
   | `expired`, release window not open | Hidden. Visibility exists only while ongoing and in a release window, so past End a reviewer reads nothing back outside one. |

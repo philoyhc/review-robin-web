@@ -648,6 +648,14 @@ set is enforced at the application layer (the `SessionStatus` enum in
 Operators read `ready` as **Activated** and `expired` as **Closed**
 (`app/services/lifecycle_display.py`).
 
+`reviewers.end_at` (`Reviewer.end_at`, nullable `DateTime(timezone=True)`,
+Alembic `c4e2a9f7d1b3`) is one reviewer's own End: set by an operator once
+the session is `expired` and before responses release, it lets that
+reviewer alone keep writing until it (`spec/lifecycle.md` §4.1). It is a
+per-run fact, not a setting, so no CSV carries it, and revert and archive
+leave it. `app/services/reviewer_end.py` sets and clears it under the
+session lock, with the two audit events below.
+
 Archiving files a session out of the active lobby; it is
 **reversible and deletes no data** (`archive_session`), so it is a
 filing state, not a disposal one. The archive *action* can delete,
@@ -715,7 +723,8 @@ DB stores only `sha256(token)` in `Invitation.token_hash` — the raw
 token is shown to the operator at outbox-write time (and persisted in
 the `email_outbox.body` so the operator can re-copy the link). Sending
 an invitation always rotates the token, so a previously delivered URL
-becomes stale. A per-row Send is refused unless the invitation is still
+becomes stale; the one exception is the drill-in's **Resend invitation**
+(`invitations.resend_invitation`), which reuses the current link. A per-row Send is refused unless the invitation is still
 `pending`, under the session lock.
 
 State machine: `pending` → `sent` → `opened`; a per-row send the
@@ -1200,6 +1209,9 @@ canonical "no payload" marker.
 | `email.send_failed` | `reason` (the transport response) + `refs` + `context`, severity `warning` (+ identity) |
 | `email.test_sent` | `reason` + `context`; the composer's **Send a test to me**, no outbox row (+ identity) |
 | `invitation.send_reverted` | `changes` (the restored stamps) + `refs` (`invitation_id`, `reviewer_id`, `outbox_id`) (+ identity); a definite Graph refusal put the invitation's stamps back |
+| `invitation.resent` | `refs` (`invitation_id`, `reviewer_id`, `outbox_id`) (+ identity); the drill-in's **Resend invitation** (`invitations.resend_invitation`) |
+| `reviewer.end_extended` | `changes` (`{"end_at": [old, new]}`, ISO-8601 or `null`) + `refs` (`reviewer_id`) (+ identity); `reviewer_end.set_end` |
+| `reviewer.end_cleared` | `snapshot` (`{"end_at": <the removed date>}`) + `refs` (`reviewer_id`) (+ identity); `reviewer_end.clear_end` |
 | `reviewer.opened` | `refs` (`reviewer_id`); the reviewer's arrival, at most once per 30 minutes |
 | `operator.email_preference_set` | `changes` (`{key: [old, new]}`), no session identity; an Email settings toggle |
 | `report.sent` | `counts` (`recipients`) + `context` (`event`, `session_code`) (+ identity); one report email to another owner, recorded after the action committed |
