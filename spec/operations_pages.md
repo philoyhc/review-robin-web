@@ -198,6 +198,9 @@ Pending invitations P · Reminders sent R · Pending reminders Q ·
 Completed reviews C · Incomplete reviews I
 ```
 
+A reviewer closed early (*Close now*, below) is left out of Pending reminders,
+since no reminder can go to them.
+
 Each counter renders as a `.pill.pill-count` (or `.pill.pill-empty`
 when the variant is "zero-is-good / nonzero-is-attention" and the
 value is nonzero — applied to Pending invitations, Pending
@@ -333,7 +336,7 @@ excluded nothing is worth saying.
 | 4 | Tag3 | ✓ | `tag_3` | `data-col-toggle="tag-3"` / `class="tag-col tag-col-3"` |
 | 5 | Email Status | — | `email_status` | Pill: the latest invitation outbox row's status, or the literal `not sent` when there is none or the invitation is back at `pending` (a regenerate rotated its token), the same gate as the Invitation card's delivery pill. **Rendered, not enumerated**, so the model's `EMAIL_OUTBOX_STATUSES` can widen without a template edit; `sent` takes `pill-count`, everything else `pill-empty` |
 | 6 | Sent | — | `email_sent_at` | Timestamp pill from `Invitation.sent_at`, or `—`; the *Invitations sent* counter counts these |
-| 7 | Progress | — | `review_progress` | Pill: `<state> (D/T)`, where state is the reviewer's `not started` / `in progress` / `submitted`, the rule the reviewer's own pills follow (`spec/reviewer-surface.md` "Reviewer-status pill vocabulary"), so a new or changed answer after Submit reads `in progress` here too; `—` (`pill-empty`) at a zero total. **With a total, the pill is a link**: `<a class="pill pill-link …">` to the reviewer's operator preview surface, `/operator/sessions/{id}/preview-surface/1?reviewer_email=…`, in a new tab (`target="_blank" rel="noopener"`), the same address as the drill-in's **Open reviewer surface** (Review Progress card, below). It wears the chip edge (`spec/ui_elements.md` §9), keeps its state's fill, and ends `&nbsp;↗` so the arrow wraps with the count; its accessible name is the visible text then *: open {name}'s reviewer surface (new tab)*. The `—` stays a plain pill. **While a reviewer's own End is running** (`session_lifecycle.reviewer_end_open`), a small note, *until {date}*, follows the pill (`data-own-end`), the End as it counts. |
+| 7 | Progress | — | `review_progress` | Pill: `<state> (D/T)`, where state is the reviewer's `not started` / `in progress` / `submitted`, the rule the reviewer's own pills follow (`spec/reviewer-surface.md` "Reviewer-status pill vocabulary"), so a new or changed answer after Submit reads `in progress` here too; `—` (`pill-empty`) at a zero total. **With a total, the pill is a link**: `<a class="pill pill-link …">` to the reviewer's operator preview surface, `/operator/sessions/{id}/preview-surface/1?reviewer_email=…`, in a new tab (`target="_blank" rel="noopener"`), the same address as the drill-in's **Open reviewer surface** (Review Progress card, below). It wears the chip edge (`spec/ui_elements.md` §9), keeps its state's fill, and ends `&nbsp;↗` so the arrow wraps with the count; its accessible name is the visible text then *: open {name}'s reviewer surface (new tab)*. The `—` stays a plain pill. **While a reviewer's own End is running** (`session_lifecycle.reviewer_end_open`), a small note, *until {date}*, follows the pill (`data-own-end`), the End as it counts. A reviewer closed early (*Close now*) carries a *closed {date}* note beside the pill. |
 | 8 | Required<br>Fields | — | `required_fields` | Pill: `(D/T)`, `pill-count` when complete and `pill-empty` otherwise; `—` (`pill-empty`) at a zero total |
 | 9 | Reminder | — | `last_reminder_at` | Timestamp pill, or `—`; a Regenerate clears it with the send, since a reminder on the old token reminded no one of the new one |
 | 10 | (actions) | — | — | Per-row buttons — see below |
@@ -389,9 +392,12 @@ Rendered in the rightmost (unlabelled) column when an `Invitation`
 row exists:
 
 - **Send** — visible when the invitation is `pending` (not yet
-  sent). POSTs to `/operator/sessions/{session_id}/invitations/{id}/send`.
+  sent). Disabled, with the tooltip "This reviewer is closed", when the
+  reviewer is closed early.
+  POSTs to `/operator/sessions/{session_id}/invitations/{id}/send`.
 - **Send reminder** — visible when the invitation is past `pending`.
-  Disabled when the row is complete (`not row.is_incomplete`).
+  Disabled when the row is complete (`not row.is_incomplete`), or, with
+  the tooltip "This reviewer is closed", when the reviewer is closed early.
   POSTs to `/operator/sessions/{session_id}/invitations/{id}/remind`.
 - **Regenerate** — always visible when an invitation row exists.
   POSTs to `/operator/sessions/{session_id}/invitations/{id}/regenerate`.
@@ -454,6 +460,13 @@ carries the invite link, and an inactive reviewer must not be sent it,
 so `/remind` also answers **409** for a reviewer who is not
 `is_reviewer_eligible_for_invitation`. The bulk and scheduled reminder
 paths already exclude them, through `monitoring.per_reviewer_progress`.
+
+**A reviewer closed early gets none of the three.** *Close now*
+(`spec/lifecycle.md` §4.1) leaves them out of the bulk **Send reminders**
+and the scheduled reminders, and out of the bulk **Send invites** set; the
+per-row `/send`, `/remind` and `/resend` answer **409** ("This reviewer is
+closed; open them again before inviting / reminding / resending them."). Open
+them again first.
 
 ### Per-row drill-in
 
@@ -540,7 +553,24 @@ End that has passed reads *ended*.
 | **Edit** | Secondary | Opens End's inline form (`?edit=end`): a datetime field in the session's zone, **Save** (Primary) and **Cancel** (Secondary, back to the card). Disabled, with the reason as its tooltip, unless the session is `expired` and *Release responses from* is unset or ahead (`session_lifecycle.reviewer_end_refusal`): "Available once the session has ended, until responses are released", "Responses have been released", or "The session is archived". |
 | **Save** | Primary | `POST .../invitations/reviewers/{reviewer_id}/end`. |
 | **Remove extension** | Outline-amber | `POST .../end/remove`; shown only while an End is set and the form is closed. Clears it; allowed in any state, since removing reopens nothing. |
+| **Close now** | Outline-amber (`btn alert`) | `POST .../close-now`: closes the session for this reviewer alone, at once. Behind a browser confirm ("Close the session for {name} now? They will not be able to save or submit until you open it again."). Shown while the reviewer is open. |
+| **Open now** | Secondary | `POST .../open-now`: reopens a reviewer closed with *Close now*. No confirm. Shown once they are closed. |
 | **Resend invitation** | Secondary | `POST .../resend` (below). |
+
+**Close now / Open now** are offered only while the session is Activated
+(`ready`) and the review's end has not passed, or it has none
+(`reviewer_end.close_open_refusal`); never both. After that the card offers
+**Edit** as above. A closed reviewer shows a *closed for {name} {date}* pill in
+the End row and may not save, submit, recall or clear
+(`spec/lifecycle.md` §4.1); their progress state is kept. A stale page's
+refusal redirects with the cause above the card (`end_error`):
+"Available while the session is Activated, before its End.", "This reviewer is
+already closed." or "This reviewer is not closed." (`services/reviewer_end.py`).
+Saving a later End after the session closes clears the close; a close masks any
+End of the reviewer's own, so the pill replaces nothing the End row shows
+(`reviewer_end_applies`). No email is sent, so the linked-application email
+lock does not apply. Writes `reviewer.closed_early` and `reviewer.reopened`
+(`spec/architecture.md` "Audit-event detail schema").
 
 **An extended End** reads as the session's End struck through beside the
 reviewer's own, with *for {name} only* (*, ended* once it has passed). It
@@ -579,7 +609,8 @@ their date. One outbox row and one `invitation.resent` event; the card's
 no invitation exists ("No invitation has been created for this reviewer"),
 it has not been sent ("The invitation has not been sent yet"), the session
 is not Activated or Closed ("Available while the session is Activated or
-Closed"), or the reviewer is inactive or has no included assignment ("This
+Closed"), the reviewer is closed early ("This reviewer is closed; open them
+again first"), or the reviewer is inactive or has no included assignment ("This
 reviewer is inactive or has no included assignment"). On a session whose
 linked application takes the invitation-send or email lock the button is not
 rendered and the route answers as the table's **Send** does.

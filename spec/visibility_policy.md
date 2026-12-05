@@ -97,6 +97,13 @@ other reviewer, and every observer and reviewee grant, follows the session,
 which stays closed (`is_ongoing` is unchanged). The reviewer cell stays
 Raw by rule.
 
+**A reviewer closed early** (`reviewers.closed_early_at`, `spec/lifecycle.md`
+§4.1) does not take the session's `while_ongoing` window for their own
+read-back: `reviewer_sees_own_responses` skips the `is_ongoing` branch for
+them. While the session is `ready` they read nothing back; once it is
+`expired` they follow the release window like anyone else. `is_ongoing` is
+unchanged for every other reader.
+
 ---
 
 ## 3. Window axis (when they see)

@@ -656,6 +656,14 @@ per-run fact, not a setting, so no CSV carries it, and revert and archive
 leave it. `app/services/reviewer_end.py` sets and clears it under the
 session lock, with the two audit events below.
 
+`reviewers.closed_early_at` (`Reviewer.closed_early_at`, nullable
+`DateTime(timezone=True)`, Alembic `d7a3c1e9f4b2`) is the moment an operator's
+*Close now* closed the session for that reviewer alone: while it is set the
+reviewer may not write and any End of their own is masked
+(`spec/lifecycle.md` §4.1). Also a per-run fact, no CSV carries it; archive
+and revert keep it unless revert's reopen checkbox is ticked (§2.5).
+`reviewer_end.close_now` / `open_now` set and clear it under the session lock.
+
 Archiving files a session out of the active lobby; it is
 **reversible and deletes no data** (`archive_session`), so it is a
 filing state, not a disposal one. The archive *action* can delete,
@@ -1212,6 +1220,8 @@ canonical "no payload" marker.
 | `invitation.resent` | `refs` (`invitation_id`, `reviewer_id`, `outbox_id`) (+ identity); the drill-in's **Resend invitation** (`invitations.resend_invitation`) |
 | `reviewer.end_extended` | `changes` (`{"end_at": [old, new]}`, ISO-8601 or `null`) + `refs` (`reviewer_id`) (+ identity); `reviewer_end.set_end` |
 | `reviewer.end_cleared` | `snapshot` (`{"end_at": <the removed date>}`) + `refs` (`reviewer_id`) (+ identity); `reviewer_end.clear_end` |
+| `reviewer.closed_early` | `snapshot` (`{"closed_early_at": <ISO-8601>}`) + `refs` (`reviewer_id`) (+ identity); `reviewer_end.close_now` |
+| `reviewer.reopened` | `snapshot` (`{"closed_early_at": <the cleared time>}`) + `refs` (`reviewer_id`) + `reason` (`open_now`, `extended` or `revert`) (+ identity); `reviewer_end.open_now`, `reviewer_end.set_end` (a later End) and `revert_session_to_draft` (the checkbox) |
 | `reviewer.opened` | `refs` (`reviewer_id`); the reviewer's arrival, at most once per 30 minutes |
 | `operator.email_preference_set` | `changes` (`{key: [old, new]}`), no session identity; an Email settings toggle |
 | `report.sent` | `counts` (`recipients`) + `context` (`event`, `session_code`) (+ identity); one report email to another owner, recorded after the action committed |

@@ -192,6 +192,7 @@ each button site carries, and that no site carries an inline style.
 | 147 | Activate session | `<a>` or `<button type="submit">` | `btn` | Primary — anchor to `/validate?activate=1` when warnings need acknowledging, otherwise a direct POST |
 | 148 | Send reminders | `<button type="submit">` | `btn` | Primary |
 | 149 | Revert to draft | `<button type="submit">` | `btn secondary` | Secondary — two sites, per state |
+| 149a | Revert to draft (every revert form: Workflow card, Instruments, roster lock card) | Also reopen the N reviewers closed early | `<input type="checkbox" name="reopen_closed_early">` | — (a checkbox, not a `.btn`) | — | Unticked by default; rendered only while at least one reviewer is closed early. Ticked, the revert clears every `closed_early_at` (`spec/lifecycle.md` §2.5) |
 | 150 | Close session | `<button type="submit">` | `btn secondary` | Secondary |
 | 284 | Close again | `<button type="submit">` | `btn secondary` | Secondary — label `Close<br>again` on two lines; Draft only, when the session has run and its end has passed or there is none (`spec/workflow_card.md`). Asks first with a browser confirm when closing would start a release at once |
 | 151 | Release responses | `<button type="submit">` | `btn secondary` | Secondary |
@@ -615,7 +616,7 @@ Source: `app/web/templates/operator/session_invitations.html`.
 | 84 | Table toolbar | Clear | `<a>` | `btn secondary` | Secondary | Rendered only when a filter is active; carries the `#<noun>-table-card` fragment, so clearing lands on the table |
 | 85 | Table toolbar | Search | `<button type="submit">` | `btn secondary` | Secondary | Labeled `Search`, not `Apply`, matching the four rosters and Assignments. |
 | 86 | Invitations table (per row) | Send | `<button type="submit">` | `btn secondary` | Secondary (Disabled when session not ready) | One per row; visible while the invitation is `pending` |
-| 87 | Invitations table (per row) | Send reminder | `<button type="submit">` | `btn secondary` | Secondary (Disabled when row is complete or session not ready) | One per row; visible once the invitation is past `pending` |
+| 87 | Invitations table (per row) | Send reminder | `<button type="submit">` | `btn secondary` | Secondary (Disabled when row is complete, session not ready, or the reviewer closed early: "This reviewer is closed") | One per row; visible once the invitation is past `pending` |
 | 87a | Invitations table (per row) | Regenerate | `<button type="submit">` | `btn secondary` | Secondary (Disabled when session not ready) | One per row, whenever an `Invitation` row exists |
 | 87b | **Per-reviewer drill-in** → Review Progress card | Open reviewer surface | `<a>` | `btn secondary` | Secondary | Source is `session_invitations_reviewer_detail.html`, not this section's page — the drill-in is filed here because it belongs to the Invitations tab and has no section of its own. In a `.card-action-row` at the card's foot; `target="_blank"` + `rel="noopener"`. Renders only when the reviewer has a table row with at least one assignment |
 | 87c | Invitations table (per row) → Progress cell | `<state> (D/T) ↗` | `<a>` | `pill pill-link <state class>` | — (a linked pill, not a `.btn`) | The same address as 87b, in a new tab (`target="_blank"` + `rel="noopener"`); wears the chip edge (`spec/ui_elements.md` §9). Renders only at a non-zero total; a zero total is the plain `—` pill |
@@ -623,7 +624,9 @@ Source: `app/web/templates/operator/session_invitations.html`.
 | 87e | Drill-in → End form | Save | `<button type="submit">` | `btn` | Primary | `POST .../invitations/reviewers/{reviewer_id}/end`; a refusal reopens the form with its cause and the typed text |
 | 87f | Drill-in → End form | Cancel | `<a>` | `btn secondary` | Secondary | Back to the card |
 | 87g | Drill-in → Invitation card, End | Remove extension | `<button type="submit">` | `btn alert` | Outline-amber | Serious but recoverable (the operator can set it again). Shown only while the reviewer has an End and the form is closed; `POST .../end/remove` |
-| 87h | Drill-in → Invitation card, End | Resend invitation | `<button type="submit">` / `<button type="button" disabled>` | `btn secondary` | Secondary (Disabled, reason as tooltip, with no invitation, an unsent one, a session that is not Activated or Closed, or an ineligible reviewer) | `POST .../resend`; not rendered where the linked application takes the invitation-send or email lock |
+| 87h | Drill-in → Invitation card, End | Resend invitation | `<button type="submit">` / `<button type="button" disabled>` | `btn secondary` | Secondary (Disabled, reason as tooltip, with no invitation, an unsent one, a session that is not Activated or Closed, a reviewer closed early, or an ineligible reviewer) | `POST .../resend`; not rendered where the linked application takes the invitation-send or email lock |
+| 87i | Drill-in → Invitation card, End | Close now | `<button type="submit">` | `btn alert` | Outline-amber | Serious but recoverable (*Open now* reverses it). Shown only while the session is Activated, the review's end has not passed and the reviewer is open; `POST .../close-now`, behind a browser `confirm`. `spec/operations_pages.md` "Invitation card" |
+| 87j | Drill-in → Invitation card, End | Open now | `<button type="submit">` | `btn secondary` | Secondary | Takes *Close now*'s place once the reviewer is closed early; `POST .../open-now`, no confirm |
 
 **The page body carries no bulk-action bar.** Send invites and Send
 reminders belong to the Workflow card's stepper (§5a), and the outbox

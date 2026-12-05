@@ -119,7 +119,7 @@ The specs say both.
 
 **Scope that moved:**
 - **Bulk extension** became segment 20T (`guide/segment_20T_invitations_bulk.md`).
-- **The opposite direction**, ending a session early for one reviewer, became 20U (`guide/segment_20U_reviewer_early_end.md`).
+- **The opposite direction**, ending a session early for one reviewer, became 20U (`guide/archive/segment_20U_reviewer_early_end.md`).
 
 ## PR ladder
 

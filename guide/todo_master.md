@@ -35,17 +35,11 @@ is the author's call.
 
 **Order (author, 2026-11-12):** 14G when IT answers.
 
-1. **20U — Close now and Open now for one reviewer** (opened 2026-12-05
-   at the author's ask; revised the same day). Before the session's end,
-   the reviewer's card closes them at once or reopens them; a later End
-   reopens them after it. Kept through revert unless its checkbox
-   reopens them. Before 20T's bulk build.
-   **Plan:** `guide/segment_20U_reviewer_early_end.md`.
-2. **20T — Show all invitations, and bulk actions by status** (opened 2026-12-05 at the author's
+1. **20T — Show all invitations, and bulk actions by status** (opened 2026-12-05 at the author's
    ask). *Show all* on the Invitations table, and a Bulk actions card
    acting on status groups, first *Extend End…*. **Plan:**
    `guide/segment_20T_invitations_bulk.md`.
-3. **14G — Scheduled email** (gated on IT: offline sending as the
+2. **14G — Scheduled email** (gated on IT: offline sending as the
    operator, else a dedicated mailbox). Sends due invitations, reminders
    and confirmations from 14E's clock, turning the offset fields from
    prompts (14F rung 5) back into sends. **Plan:**
