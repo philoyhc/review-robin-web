@@ -572,6 +572,13 @@ def invitations_index(
             "session": review_session,
             "status_pills": views.session_status_pills(db, review_session),
             "rows": rows,
+            # Segment 20S — reviewers whose own End is running, by id,
+            # for the Progress cell's "until" note.
+            "own_ends": {
+                r.reviewer.id: r.reviewer.end_at
+                for r in rows
+                if lifecycle.reviewer_end_open(review_session, r.reviewer)
+            },
             # 19O Item 6 — the address `/preview-surface` could not
             # resolve, echoed back so this page can say so. Empty on
             # every other entry path, which is all of them but one.

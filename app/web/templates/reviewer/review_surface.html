@@ -90,7 +90,11 @@
         {% if session_status == 'submitted' %}Submitted{% elif session_status == 'saved' %}Saved but not submitted{% else %}Draft{% endif %}
       </span>
     {% endif %}
-    {% if session.deadline %}
+    {% if reviewer_end %}
+      {# Segment 20S — extended for this reviewer alone. #}
+      <span class="muted" data-rs-own-end>Deadline: {{ reviewer_end | format_datetime }}
+        ({{ deadline_timezone_label }}), extended for you</span>
+    {% elif session.deadline %}
       <span class="muted">Deadline: {{ session.deadline | format_datetime }}
         ({{ deadline_timezone_label }})</span>
     {% endif %}

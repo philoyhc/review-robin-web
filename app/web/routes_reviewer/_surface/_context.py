@@ -152,9 +152,11 @@ def _write_refusal(db: Session, review_session: ReviewSession, reviewer: Reviewe
     is accepting."""
     lifecycle.observe_deadline(db, review_session, correlation_id=request_correlation_id())
     db.refresh(review_session)
-    if lifecycle.is_expired(review_session):
+    if lifecycle.is_expired(review_session) and not lifecycle.reviewer_end_open(
+        review_session, reviewer
+    ):
         return REFUSED_CLOSED
-    if not lifecycle.is_ready(review_session):
+    if not lifecycle.is_ready(review_session) and not lifecycle.is_expired(review_session):
         return REFUSED_NOT_OPEN
     assignments = db.execute(
         select(Assignment).where(
@@ -170,7 +172,7 @@ def _write_refusal(db: Session, review_session: ReviewSession, reviewer: Reviewe
     for instrument_id in instrument_ids:
         instrument = instruments.get(instrument_id)
         if instrument is None or not lifecycle.session_accepts_responses(
-            review_session, instrument
+            review_session, instrument, reviewer=reviewer
         ):
             return REFUSED_CLOSED
     return None
@@ -309,7 +311,12 @@ def _surface_context(
         instrument = instruments.get(assignment.instrument_id)
         accepting = bool(
             instrument
-            and (preview_mode or lifecycle.session_accepts_responses(review_session, instrument))
+            and (
+                preview_mode
+                or lifecycle.session_accepts_responses(
+                    review_session, instrument, reviewer=reviewer
+                )
+            )
         )
         if accepting:
             any_accepting = True
@@ -717,6 +724,11 @@ def _surface_context(
     return {
         "user": user,
         "session": review_session,
+        # Segment 20S — this reviewer's own End while it runs; the banner
+        # gives it in place of the session's.
+        "reviewer_end": reviewer.end_at
+        if not preview_mode and lifecycle.reviewer_end_open(review_session, reviewer)
+        else None,
         "reviewer": reviewer,
         "instrument_groups": instrument_groups,
         "rows": flat_rows,

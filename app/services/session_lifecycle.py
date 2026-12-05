@@ -272,7 +272,9 @@ def require_ready(db: Session, review_session: ReviewSession) -> ReviewSession:
     )
 
 
-def require_accepting_responses(db: Session, review_session: ReviewSession) -> ReviewSession:
+def require_accepting_responses(
+    db: Session, review_session: ReviewSession, reviewer: Reviewer | None = None
+) -> ReviewSession:
     """Lock + re-read, refuse unless ``ready`` and before its deadline —
     the reviewer's Save, Submit, Clear and Recall gate (findings L3), so
     a write cannot land on a session closed or reverted since the
@@ -286,7 +288,10 @@ def require_accepting_responses(db: Session, review_session: ReviewSession) -> R
     return session_guard.require_state(
         db,
         review_session,
-        lambda locked: is_ready(locked) and not deadline_has_passed(locked),
+        lambda locked: (
+            (is_ready(locked) and not deadline_has_passed(locked))
+            or reviewer_end_open(locked, reviewer)
+        ),
         code="not_accepting_responses",
         message="This review is no longer accepting responses.",
         shared=True,
@@ -1007,12 +1012,41 @@ def reviewer_end_refusal(
     return None
 
 
-def recall_allowed(review_session: ReviewSession, *, now: datetime | None = None) -> bool:
+def reviewer_end_open(
+    review_session: ReviewSession,
+    reviewer: Reviewer | None,
+    *,
+    now: datetime | None = None,
+) -> bool:
+    """Whether ``reviewer``'s own End (segment 20S) keeps the closed
+    session open for them alone: the session is ``expired``, their End
+    is set and still ahead, and responses have not started releasing (a
+    release ends every extension). Revert and archive leave the column,
+    so it applies again only once the session is closed again."""
+    if reviewer is None or reviewer.end_at is None or not is_expired(review_session):
+        return False
+    current = now or datetime.now(UTC)
+    end = _as_utc(reviewer.end_at)
+    if end is None or current >= end:
+        return False
+    release = _as_utc(review_session.responses_release_at)
+    return release is None or current < release
+
+
+def recall_allowed(
+    review_session: ReviewSession,
+    *,
+    now: datetime | None = None,
+    reviewer: Reviewer | None = None,
+) -> bool:
     """Whether a reviewer may recall their submission: the session is
     ``ready`` and its deadline hasn't passed. Past either, the form a
     recall lands on is read-only and Submit is refused (participant
     audit M1). The summary's button and the Recall route both read
-    this."""
+    this. A reviewer whose own End is running may recall too (segment
+    20S)."""
+    if reviewer_end_open(review_session, reviewer, now=now):
+        return True
     return is_ready(review_session) and not deadline_has_passed(review_session, now=now)
 
 
@@ -1021,7 +1055,14 @@ def session_accepts_responses(
     instrument: Instrument,
     *,
     now: datetime | None = None,
+    reviewer: Reviewer | None = None,
 ) -> bool:
+    """Whether ``instrument`` takes writes now. A reviewer whose own End
+    is running writes to it in the closed session (segment 20S): the
+    instruments' flags are session-wide, so the close that cleared them
+    does not speak for that reviewer (``spec/lifecycle.md`` §4)."""
+    if reviewer_end_open(review_session, reviewer, now=now):
+        return True
     if not is_ready(review_session):
         return False
     if not instrument.accepting_responses:

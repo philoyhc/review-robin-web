@@ -722,7 +722,7 @@ def save_draft(
     surfaces the error list so the offending fields can be re-rendered
     with the typed value still in the box."""
     # Decided under the session-row lock, held to the commit (findings L3).
-    lifecycle.require_accepting_responses(db, review_session)
+    lifecycle.require_accepting_responses(db, review_session, reviewer)
     assignments = _reviewer_assignments(db, reviewer, review_session.id)
     assignment_index = {a.id: a for a in assignments}
     group_instrument_ids = _group_instrument_ids(db, {a.instrument_id for a in assignments})
@@ -838,7 +838,7 @@ def submit(
     constraint) before the submit can land.
     """
     # Decided under the session-row lock, held to the commit (findings L3).
-    lifecycle.require_accepting_responses(db, review_session)
+    lifecycle.require_accepting_responses(db, review_session, reviewer)
     assignments = _reviewer_assignments(db, reviewer, review_session.id)
     assignment_index = {a.id: a for a in assignments}
     group_instrument_ids = _group_instrument_ids(db, {a.instrument_id for a in assignments})
@@ -1013,7 +1013,7 @@ def recall(
     "Recall my submission" button.
     """
     # Decided under the session-row lock, held to the commit (findings L3).
-    lifecycle.require_accepting_responses(db, review_session)
+    lifecycle.require_accepting_responses(db, review_session, reviewer)
     assignments = _with_excluded_group_members(db, reviewer, review_session.id)
     recalled_count = 0
     for assignment in assignments:
@@ -1056,7 +1056,7 @@ def clear_all(
     session, including an excluded group member's copy of the group's
     answers (``_excluded_group_members``)."""
     # Decided under the session-row lock, held to the commit (findings L3).
-    lifecycle.require_accepting_responses(db, review_session)
+    lifecycle.require_accepting_responses(db, review_session, reviewer)
     assignments = _with_excluded_group_members(db, reviewer, review_session.id)
     deleted = 0
     for assignment in assignments:
