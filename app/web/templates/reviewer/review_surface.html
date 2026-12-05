@@ -90,7 +90,10 @@
         {% if session_status == 'submitted' %}Submitted{% elif session_status == 'saved' %}Saved but not submitted{% else %}Draft{% endif %}
       </span>
     {% endif %}
-    {% if reviewer_end %}
+    {% if reviewer_closed_early_at %}
+      {# Segment 20U — closed for this reviewer alone by the operator. #}
+      <span class="muted" data-rs-closed-early>Your review was closed on {{ reviewer_closed_early_at | format_datetime }}</span>
+    {% elif reviewer_end %}
       {# Segment 20S — extended for this reviewer alone. #}
       <span class="muted" data-rs-own-end>Deadline: {{ reviewer_end | format_datetime }}
         ({{ deadline_timezone_label }}), extended for you</span>

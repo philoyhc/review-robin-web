@@ -281,7 +281,11 @@ def _dispatch_scheduled_reminders(
     rows = monitoring.per_reviewer_progress(db, session)
     sent = 0
     for row in rows:
-        if not row.is_incomplete or row.invitation is None:
+        if (
+            not row.is_incomplete
+            or row.invitation is None
+            or lifecycle.reviewer_closed_early(row.reviewer)
+        ):
             continue
         cid = f"reminder:{session.id}:{row.reviewer.id}:{offset_index}"
         existing = db.execute(

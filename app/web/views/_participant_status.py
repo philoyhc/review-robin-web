@@ -86,7 +86,11 @@ def participant_session_status(
     does not list."""
     if not (lifecycle.is_ready(review_session) or lifecycle.is_expired(review_session)):
         return NOT_OPEN_YET
-    if lifecycle.is_ready(review_session) and not lifecycle.deadline_has_passed(review_session):
+    if (
+        lifecycle.is_ready(review_session)
+        and not lifecycle.deadline_has_passed(review_session)
+        and not lifecycle.reviewer_closed_early(reviewer)  # segment 20U
+    ):
         return OPEN
     # Segment 20S — a reviewer whose own End is running.
     if lifecycle.reviewer_end_open(review_session, reviewer):

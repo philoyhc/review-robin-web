@@ -1137,7 +1137,11 @@ def send_reminders_to_incomplete(
     sent_reviewer_ids: list[int] = []
     fell_back = 0
     for row in rows:
-        if not row.is_incomplete or row.invitation is None:
+        if (
+            not row.is_incomplete
+            or row.invitation is None
+            or lifecycle.reviewer_closed_early(row.reviewer)
+        ):
             continue
         result = send_reminder(
             db,

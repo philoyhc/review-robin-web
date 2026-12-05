@@ -431,7 +431,11 @@ def reviewer_sees_own_responses(
     """
     if lifecycle.is_archived(review_session):
         return False
-    if lifecycle.is_ongoing(review_session, now=now):
+    # Segment 20U — closed early, the reviewer reads back only as after
+    # the close: the session's ongoing window is not theirs.
+    if lifecycle.is_ongoing(review_session, now=now) and not lifecycle.reviewer_closed_early(
+        reviewer
+    ):
         return True
     # Segment 20S — while a reviewer's own End runs, the session is
     # ongoing for them: they read back what they can still edit.
