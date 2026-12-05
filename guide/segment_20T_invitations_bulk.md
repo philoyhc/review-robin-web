@@ -72,7 +72,18 @@ Taken 2026-12-05 at `fb1d97652`.
   - In any other phase the block is not shown, rather than shown disabled.
   - A result notice follows each action.
 
-So rung 3's scaffold is that block. Rung 4 builds all four actions, since 20U has landed: `reviewer_end.set_end_many`, `clear_end_many`, `close_now_many` and `open_now_many`.
+So rung 3's scaffold is that block, and rung 4 builds all four actions, since 20U has landed. They live in one service, `app/services/reviewer_end_bulk.py` (`apply`), not four functions on `reviewer_end`. Each action takes the lock once, re-reads each reviewer and their progress, and writes the one-reviewer event plus a batch event. *Extend End…* opens its form in place, without a reload, so the ticked groups survive.
+
+**Cold read at rung 4** (one `diff-reviewer`, cumulative from `d7865ae23`). Fixed in rung 4:
+- **Enter in the End box submitted *Remove extensions*.** The form's first submit is now *Extend*.
+- **The set is resolved at the click,** from every row, as the table's own groups. The page posts the count it showed, so the result says how many left the groups since. It replaces the under-lock re-check of "submitted meanwhile", which double-counted a submitted reviewer whose invitation is unsent, since the table lists them under *Not yet sent*.
+- **Refusals keep the ticks and the typed End,** and the codes keep released and archived apart.
+- **An empty selection is refused** and writes nothing.
+- **Close stamps one time** for the whole batch.
+- **The per-reviewer writes are shared** with the card (`reviewer_end.extend_locked`, `clear_locked`, `close_locked`).
+- **Tests added:** more than 200 reviewers; a count of the events; an extension reopening a closed reviewer; remove; an empty selection; Enter.
+
+**Groups are the table's** (judgment call): a submitted reviewer whose invitation was never sent is in *Not yet sent*, as the Status filter shows them, and a bulk action over that group reaches them.
 
 ## PR ladder
 

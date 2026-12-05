@@ -63,11 +63,21 @@ def bulk_phase(review_session: ReviewSession) -> str | None:
     return None
 
 
+def bulk_groups(groups: list[str]) -> list[str]:
+    """The posted or queried groups, kept to the four status keys."""
+    known = [key for key, _ in INVITATIONS_STATUS_OPTIONS]
+    return [key for key in known if key in set(groups)]
+
+
 def build_bulk_actions(
-    review_session: ReviewSession, rows: list[InvitationsRow]
+    review_session: ReviewSession,
+    rows: list[InvitationsRow],
+    ticked: list[str] | None = None,
 ) -> BulkActions | None:
     """The block's groups and phase, from every row of the table (not
-    one page's), or ``None`` when the phase offers no bulk action."""
+    one page's), or ``None`` when the phase offers no bulk action.
+    ``ticked`` carries the operator's ticks back after an action or a
+    refusal; without it, every group but *Submitted* is ticked."""
     phase = bulk_phase(review_session)
     if phase is None:
         return None
@@ -85,7 +95,37 @@ def build_bulk_actions(
                     for r in members
                     if lifecycle.reviewer_end_applies(review_session, r) is not None
                 ),
-                ticked=key not in DEFAULT_UNTICKED,
+                ticked=(key in ticked) if ticked else key not in DEFAULT_UNTICKED,
             )
         )
     return BulkActions(phase=phase, groups=tuple(groups))
+
+
+def bulk_group_reviewer_ids(rows: list[InvitationsRow], groups: list[str]) -> list[int]:
+    """Every reviewer in the named groups, from every row of the table
+    (never one page's)."""
+    wanted = set(bulk_groups(groups))
+    return [row.reviewer.id for row in rows if row.summary_state in wanted]
+
+
+_VERBS = {
+    "extend": ("Extended", "already had a later End"),
+    "remove": ("Removed the extension of", "had none"),
+    "close": ("Closed", "were already closed"),
+    "open": ("Reopened", "were not closed"),
+}
+
+
+def bulk_result_notice(
+    action: str, *, selected: int, done: int, left: int, unchanged: int
+) -> str | None:
+    """The result line after a bulk action, from the redirect's numbers."""
+    if action not in _VERBS:
+        return None
+    verb, why = _VERBS[action]
+    text = f"{verb} {done} of {selected} reviewer{'' if selected == 1 else 's'}."
+    if left:
+        text += f" {left} left the ticked groups since the page loaded, most often by submitting."
+    if unchanged:
+        text += f" {unchanged} {why}."
+    return text

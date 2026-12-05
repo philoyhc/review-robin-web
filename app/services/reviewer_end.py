@@ -37,6 +37,8 @@ NOT_SET = "not_set"
 NOT_OPEN = "not_open"
 ALREADY_CLOSED = "already_closed"
 NOT_CLOSED_EARLY = "not_closed_early"
+#: Segment 20T: a bulk action with no group ticked.
+NO_SELECTION = "no_selection"
 
 #: Why *Close now* / *Open now* are unavailable: only while the session is
 #: Activated and before its end (author, 2026-12-05).
@@ -55,6 +57,7 @@ MESSAGES: dict[str, str] = {
     NOT_OPEN: CLOSE_OPEN_NOT_OPEN + ".",
     ALREADY_CLOSED: "This reviewer is already closed.",
     NOT_CLOSED_EARLY: "This reviewer is not closed.",
+    NO_SELECTION: "Tick at least one group.",
 }
 
 
@@ -66,15 +69,29 @@ class ReviewerEndRefused(Exception):
         self.code = code
 
 
-def _as_utc(value: datetime | None) -> datetime | None:
+def as_utc(value: datetime | None) -> datetime | None:
     if value is None:
         return None
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
-def _iso(value: datetime | None) -> str | None:
-    utc = _as_utc(value)
+def iso(value: datetime | None) -> str | None:
+    utc = as_utc(value)
     return utc.isoformat() if utc is not None else None
+
+
+def end_phase_refusal(review_session: ReviewSession, *, now: datetime | None = None) -> str | None:
+    """The refusal code when a reviewer's own End cannot be set or
+    removed in the session's phase, or ``None``. Every refusal the
+    lifecycle names maps to a code; one it adds later refuses as not
+    closed rather than slipping through (Codex on #4382)."""
+    refusal = lifecycle.reviewer_end_refusal(review_session, now=now)
+    if refusal is None:
+        return None
+    return {
+        lifecycle.REVIEWER_END_RELEASED: RELEASED,
+        lifecycle.REVIEWER_END_ARCHIVED: ARCHIVED,
+    }.get(refusal, NOT_CLOSED)
 
 
 def check_end(
@@ -87,20 +104,14 @@ def check_end(
     later than the session's End (with no End, than now) and, when
     *Release responses from* is set, before it."""
     current = now or datetime.now(UTC)
-    refusal = lifecycle.reviewer_end_refusal(review_session, now=current)
-    if refusal is not None:
-        # Every refusal the lifecycle names maps to a code; one it adds
-        # later refuses as not closed rather than slipping through
-        # (Codex on #4382).
-        return {
-            lifecycle.REVIEWER_END_RELEASED: RELEASED,
-            lifecycle.REVIEWER_END_ARCHIVED: ARCHIVED,
-        }.get(refusal, NOT_CLOSED)
+    code = end_phase_refusal(review_session, now=current)
+    if code is not None:
+        return code
     end = end_at if end_at.tzinfo is not None else end_at.replace(tzinfo=UTC)
-    floor = _as_utc(review_session.deadline) or current
+    floor = as_utc(review_session.deadline) or current
     if end <= floor:
         return NOT_LATER
-    release = _as_utc(review_session.responses_release_at)
+    release = as_utc(review_session.responses_release_at)
     if release is not None and end >= release:
         return NOT_BEFORE_RELEASE
     return None
@@ -127,12 +138,35 @@ def set_end(
     if code is not None:
         db.rollback()
         raise ReviewerEndRefused(code)
-    before = _iso(reviewer.end_at)
-    reviewer.end_at = _as_utc(end_at)
+    extend_locked(
+        db,
+        review_session=review_session,
+        reviewer=reviewer,
+        end_at=end_at,
+        user=user,
+        correlation_id=correlation_id,
+    )
+    db.commit()
+
+
+def extend_locked(
+    db: Session,
+    *,
+    review_session: ReviewSession,
+    reviewer: Reviewer,
+    end_at: datetime,
+    user: User,
+    correlation_id: str | None = None,
+) -> None:
+    """Set the End and write ``reviewer.end_extended``; the caller holds
+    the lock, has checked the rule and commits. Shared by the card and
+    the bulk action (segment 20T), so the history reads the same."""
+    before = iso(reviewer.end_at)
+    reviewer.end_at = as_utc(end_at)
     if reviewer.closed_early_at is not None:
         # Moving their End forward reopens a reviewer closed early
         # (segment 20U, author 2026-12-05).
-        _reopen(
+        reopen(
             db,
             review_session=review_session,
             reviewer=reviewer,
@@ -143,14 +177,13 @@ def set_end(
     audit.write_event(
         db,
         event_type="reviewer.end_extended",
-        summary=f"Reviewer {reviewer.email}'s End set to {_iso(end_at)}",
+        summary=f"Reviewer {reviewer.email}'s End set to {iso(end_at)}",
         actor_user_id=user.id,
         session=review_session,
-        payload=audit.changes({"end_at": [before, _iso(end_at)]}),
+        payload=audit.changes({"end_at": [before, iso(end_at)]}),
         refs={"reviewer_id": reviewer.id},
         correlation_id=correlation_id,
     )
-    db.commit()
 
 
 def clear_end(
@@ -169,7 +202,27 @@ def clear_end(
     if reviewer.end_at is None:
         db.rollback()
         raise ReviewerEndRefused(NOT_SET)
-    removed = _iso(reviewer.end_at)
+    clear_locked(
+        db,
+        review_session=review_session,
+        reviewer=reviewer,
+        user=user,
+        correlation_id=correlation_id,
+    )
+    db.commit()
+
+
+def clear_locked(
+    db: Session,
+    *,
+    review_session: ReviewSession,
+    reviewer: Reviewer,
+    user: User,
+    correlation_id: str | None = None,
+) -> None:
+    """Remove the End and write ``reviewer.end_cleared``; the caller
+    holds the lock and commits."""
+    removed = iso(reviewer.end_at)
     reviewer.end_at = None
     audit.write_event(
         db,
@@ -181,7 +234,6 @@ def clear_end(
         refs={"reviewer_id": reviewer.id},
         correlation_id=correlation_id,
     )
-    db.commit()
 
 
 # --- Segment 20U: Close now / Open now -------------------------------------
@@ -215,18 +267,38 @@ def close_now(
     if reviewer.closed_early_at is not None:
         db.rollback()
         raise ReviewerEndRefused(ALREADY_CLOSED)
-    reviewer.closed_early_at = datetime.now(UTC)
+    close_locked(
+        db,
+        review_session=review_session,
+        reviewer=reviewer,
+        user=user,
+        correlation_id=correlation_id,
+    )
+    db.commit()
+
+
+def close_locked(
+    db: Session,
+    *,
+    review_session: ReviewSession,
+    reviewer: Reviewer,
+    user: User,
+    now: datetime | None = None,
+    correlation_id: str | None = None,
+) -> None:
+    """Stamp ``closed_early_at`` and write ``reviewer.closed_early``; the
+    caller holds the lock and commits."""
+    reviewer.closed_early_at = now or datetime.now(UTC)
     audit.write_event(
         db,
         event_type="reviewer.closed_early",
         summary=f"Reviewer {reviewer.email} closed early",
         actor_user_id=user.id,
         session=review_session,
-        payload=audit.snapshot({"closed_early_at": _iso(reviewer.closed_early_at)}),
+        payload=audit.snapshot({"closed_early_at": iso(reviewer.closed_early_at)}),
         refs={"reviewer_id": reviewer.id},
         correlation_id=correlation_id,
     )
-    db.commit()
 
 
 def open_now(
@@ -246,7 +318,7 @@ def open_now(
     if reviewer.closed_early_at is None:
         db.rollback()
         raise ReviewerEndRefused(NOT_CLOSED_EARLY)
-    _reopen(
+    reopen(
         db,
         review_session=review_session,
         reviewer=reviewer,
@@ -257,7 +329,7 @@ def open_now(
     db.commit()
 
 
-def _reopen(
+def reopen(
     db: Session,
     *,
     review_session: ReviewSession,
@@ -269,7 +341,7 @@ def _reopen(
     """Clear ``closed_early_at`` and write ``reviewer.reopened``; the
     caller holds the lock and commits. ``reason`` is ``open_now``,
     ``extended`` or ``revert``."""
-    removed = _iso(reviewer.closed_early_at)
+    removed = iso(reviewer.closed_early_at)
     reviewer.closed_early_at = None
     audit.write_event(
         db,

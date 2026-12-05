@@ -74,8 +74,15 @@ from ._audit_log import (
     resolve_audit_log_zone,
 )
 
-# Manage Invitations page rows (sliced in PR 3).
-from ._bulk_actions import BulkActions, BulkGroup, build_bulk_actions
+# The Invitations table card's Bulk actions block (segment 20T).
+from ._bulk_actions import (
+    BulkActions,
+    BulkGroup,
+    build_bulk_actions,
+    bulk_group_reviewer_ids,
+    bulk_groups,
+    bulk_result_notice,
+)
 from ._directory_check import DirectoryCheck, last_directory_check, unmatched_count
 from ._email_composer import ComposerFields, build_composer_fields
 
@@ -548,5 +555,8 @@ __all__ = [
     "BulkActions",
     "BulkGroup",
     "build_bulk_actions",
+    "bulk_group_reviewer_ids",
+    "bulk_groups",
+    "bulk_result_notice",
     "closed_early_count",
 ]

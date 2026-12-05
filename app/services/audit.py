@@ -681,6 +681,11 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "reviewer.end_cleared": EventSchema(_IDENTITY | {"snapshot", "refs"}),
     "reviewer.closed_early": EventSchema(_IDENTITY | {"snapshot", "refs"}),
     "reviewer.reopened": EventSchema(_IDENTITY | {"snapshot", "refs", "reason"}),
+    # Segment 20T: a bulk action's batch event, heading the per-reviewer ones.
+    "reviewers.end_extended": EventSchema(_IDENTITY | {"counts", "context"}),
+    "reviewers.end_cleared": EventSchema(_IDENTITY | {"counts", "context"}),
+    "reviewers.closed_early": EventSchema(_IDENTITY | {"counts", "context"}),
+    "reviewers.reopened": EventSchema(_IDENTITY | {"counts", "context"}),
     "reviewer.bulk_inactivated": EventSchema(_IDENTITY | {"snapshot"}),
     "reviewer.bulk_reactivated": EventSchema(_IDENTITY | {"snapshot"}),
     # Segment 15F PR 4 — per-row reviewee authoring + bulk status

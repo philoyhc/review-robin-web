@@ -190,47 +190,64 @@
       {% if bulk %}
         {# Segment 20T — Bulk actions over status groups (every reviewer
            in a group, never one page's rows). Collapsed by default; the
-           phase decides the pair of actions. Scaffold: the controls are
-           inert until rung 4 wires them. #}
+           phase decides the pair of actions. #}
         <details class="bulk-actions" data-bulk-actions{% if bulk_open %} open{% endif %}>
           <summary>Bulk actions</summary>
-          <p class="bulk-actions-groups">
-            {% for group in bulk.groups %}
-              <label>
-                <input type="checkbox" name="groups" value="{{ group.key }}"
-                       data-bulk-group data-count="{{ group.count }}"
-                       data-closed="{{ group.closed }}" data-extended="{{ group.extended }}"
-                       {% if group.ticked %}checked{% endif %}>
-                {{ group.label }} ({{ group.count }})
-              </label>
-            {% endfor %}
-          </p>
-          <p class="card-action-row" style="justify-content: flex-start;">
-            <span data-bulk-count></span>
-            {% if bulk.phase == "open" %}
-              <button type="button" class="btn alert" data-bulk-close-now>Close now</button>
-              <button type="button" class="btn secondary" data-bulk-open-now>Open now</button>
-            {% else %}
-              <a class="btn" data-bulk-extend
-                 href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}?bulk=extend#{{ pager_anchor }}">Extend End&hellip;</a>
-              <button type="button" class="btn alert" data-bulk-remove>Remove extensions</button>
+          {% if bulk_notice %}<p class="banner banner-success" role="status" data-bulk-notice>{{ bulk_notice }}</p>{% endif %}
+          {% if bulk_error %}<p class="row-editor-error" role="alert" data-bulk-error>{{ bulk_error }}</p>{% endif %}
+          <form method="post" data-bulk-form
+                action="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/bulk/' ~ ('close' if bulk.phase == 'open' else 'extend')) }}">
+            {# The count the page shows, posted so the result can say who
+               left the groups since (cold read, 20T). #}
+            <input type="hidden" name="seen" value="0" data-bulk-seen>
+            {% if bulk.phase == "closed" %}
+              {# Enter in the End box submits through the form's first
+                 submit button: make it Extend, never Remove (cold read). #}
+              <button type="submit" hidden tabindex="-1" aria-hidden="true"
+                      formaction="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/bulk/extend') }}"></button>
             {% endif %}
-          </p>
-          {% if bulk.phase == "closed" and bulk_extend %}
-            <div class="dates-edit" data-bulk-extend-form>
-              <label for="bulk-end-at">End for the selected reviewers</label>
-              {{ datetime_field("bulk-end-at", "end_at", "", label="End for the selected reviewers") }}
-              <span class="form-help">{{ session_zone }}</span>
-              <p class="form-help">
-                Later than {% if session.deadline %}the session&rsquo;s End ({{ session.deadline | format_datetime }}){% else %}now{% endif %}{% if session.responses_release_at %}, and before responses are released ({{ session.responses_release_at | format_datetime }}){% endif %}.
-                A reviewer whose own End is already later keeps it; one closed with Close now is reopened.
-              </p>
-              <div class="card-action-row">
-                <button type="button" class="btn">Extend</button>
-                <a class="btn secondary" href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}#{{ pager_anchor }}">Cancel</a>
+            <p class="bulk-actions-groups">
+              {% for group in bulk.groups %}
+                <label>
+                  <input type="checkbox" name="groups" value="{{ group.key }}"
+                         data-bulk-group data-count="{{ group.count }}"
+                         data-closed="{{ group.closed }}" data-extended="{{ group.extended }}"
+                         {% if group.ticked %}checked{% endif %}>
+                  {{ group.label }} ({{ group.count }})
+                </label>
+              {% endfor %}
+            </p>
+            <p class="card-action-row is-start">
+              <span data-bulk-count></span>
+              {% if bulk.phase == "open" %}
+                <button type="submit" class="btn alert" data-bulk-close-now
+                        formaction="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/bulk/close') }}">Close now</button>
+                <button type="submit" class="btn secondary" data-bulk-open-now
+                        formaction="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/bulk/open') }}">Open now</button>
+              {% else %}
+                <a class="btn" data-bulk-extend
+                   href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}?bulk=extend#{{ pager_anchor }}">Extend End&hellip;</a>
+                <button type="submit" class="btn alert" data-bulk-remove
+                        formaction="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/bulk/remove') }}">Remove extensions</button>
+              {% endif %}
+            </p>
+            {% if bulk.phase == "closed" %}
+              <div class="dates-edit" data-bulk-extend-form{% if not bulk_extend %} hidden{% endif %}>
+                <label for="bulk-end-at">End for the selected reviewers</label>
+                {{ datetime_field("bulk-end-at", "end_at", bulk_end_value, label="End for the selected reviewers") }}
+                <span class="form-help">{{ session_zone }}</span>
+                <p class="form-help">
+                  Later than {% if session.deadline %}the session&rsquo;s End ({{ session.deadline | format_datetime }}){% else %}now{% endif %}{% if session.responses_release_at %}, and before responses are released ({{ session.responses_release_at | format_datetime }}){% endif %}.
+                  A reviewer whose own End is already later keeps it; one closed with Close now is reopened.
+                </p>
+                <div class="card-action-row">
+                  <button type="submit" class="btn" data-bulk-extend-submit
+                          formaction="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/bulk/extend') }}">Extend</button>
+                  <a class="btn secondary" href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}?bulk=open#{{ pager_anchor }}">Cancel</a>
+                </div>
               </div>
-            </div>
-          {% endif %}
+            {% endif %}
+          </form>
         </details>
         <script>
         (function () {
@@ -238,19 +255,45 @@
           if (!block) return;
           var out = block.querySelector('[data-bulk-count]');
           var phase = {{ bulk.phase | tojson }};
-          function update() {
+          function tally() {
             var n = 0, closed = 0, extended = 0;
             block.querySelectorAll('[data-bulk-group]').forEach(function (box) {
               if (!box.checked) return;
               n += +box.dataset.count; closed += +box.dataset.closed; extended += +box.dataset.extended;
             });
-            var text = n + (n === 1 ? ' reviewer' : ' reviewers');
-            var some = phase === 'open' ? closed : extended;
+            return {n: n, closed: closed, extended: extended};
+          }
+          var seen = block.querySelector('[data-bulk-seen]');
+          function update() {
+            var t = tally();
+            seen.value = t.n;
+            var text = t.n + (t.n === 1 ? ' reviewer' : ' reviewers');
+            var some = phase === 'open' ? t.closed : t.extended;
             if (some) text += ', ' + some + ' of them already ' + (phase === 'open' ? 'closed' : 'extended');
             out.textContent = text;
           }
           block.addEventListener('change', update);
           update();
+          // Extend End… opens its form in place, keeping the ticked groups.
+          var extend = block.querySelector('[data-bulk-extend]');
+          var extendForm = block.querySelector('[data-bulk-extend-form]');
+          if (extend && extendForm) {
+            extend.addEventListener('click', function (event) {
+              event.preventDefault();
+              extendForm.hidden = false;
+            });
+          }
+          // Close now asks first (author, 2026-12-05).
+          var close = block.querySelector('[data-bulk-close-now]');
+          if (close) {
+            close.addEventListener('click', function (event) {
+              var t = tally(), open = t.n - t.closed;
+              if (!window.confirm('Close the session now for ' + open + (open === 1 ? ' reviewer' : ' reviewers') +
+                  '? They will not be able to save or submit until you open it again.')) {
+                event.preventDefault();
+              }
+            });
+          }
         })();
         </script>
       {% endif %}

@@ -1,5 +1,5 @@
-"""The Invitations table card's Bulk actions block (segment 20T rung 3,
-scaffold; `guide/segment_20T_invitations_bulk.md`).
+"""The Invitations table card's Bulk actions block (segment 20T rungs 3
+and 4; `guide/segment_20T_invitations_bulk.md`).
 
 Collapsed by default, at the top of the toolbar's left pane above Show
 columns. Its groups are the table's status groups, with counts over every
@@ -10,9 +10,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import ReviewSession
+from app.db.models import AuditEvent, Reviewer, ReviewSession
 
 from .test_reviewer_refused_writes import _ready_session
 
@@ -67,3 +68,189 @@ def test_no_block_in_other_phases(client: TestClient, db: Session) -> None:
     review_session.responses_release_at = datetime.now(UTC) - timedelta(minutes=1)
     db.commit()
     assert "data-bulk-actions" not in _page(client, review_session)
+
+
+# --- rung 4: the actions ------------------------------------------------------
+
+
+def _bulk(client: TestClient, review_session: ReviewSession, action: str, **data):  # noqa: ANN003, ANN202
+    return client.post(
+        f"/operator/sessions/{review_session.public_id}/invitations/bulk/{action}",
+        data=data,
+        follow_redirects=False,
+    )
+
+
+def _reviewers(db: Session, review_session: ReviewSession) -> dict[str, Reviewer]:
+    rows = db.execute(select(Reviewer).where(Reviewer.session_id == review_session.id)).scalars()
+    found = {r.email: r for r in rows}
+    for r in found.values():
+        db.refresh(r)
+    return found
+
+
+NOT_SUBMITTED = ["not_sent", "not_started", "in_progress"]
+
+
+def test_bulk_close_and_open_over_the_default_groups(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="bulk-close-open")
+    closed = _bulk(client, review_session, "close", groups=NOT_SUBMITTED)
+    assert "bulk_done=close" in closed.headers["location"]
+    assert all(r.closed_early_at for r in _reviewers(db, review_session).values())
+    page = client.get(closed.headers["location"]).text
+    assert "data-bulk-notice" in page and "Closed 2 of 2 reviewers." in page
+    _bulk(client, review_session, "open", groups=NOT_SUBMITTED)
+    assert not any(r.closed_early_at for r in _reviewers(db, review_session).values())
+    batch = db.execute(
+        select(AuditEvent).where(
+            AuditEvent.session_id == review_session.id,
+            AuditEvent.event_type.in_(["reviewers.closed_early", "reviewers.reopened"]),
+        )
+    ).scalars()
+    assert len(list(batch)) == 2
+
+
+def test_bulk_extend_never_shortens_and_follows_the_ticked_groups(
+    client: TestClient, db: Session
+) -> None:
+    """A later own End is kept; groups are the table's own (both reviewers
+    here sit in *Not yet sent*, since no invitation went out)."""
+    review_session = _ready_session(client, db, code="bulk-extend")
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    db.refresh(review_session)
+    later = datetime.now(UTC) + timedelta(days=5)
+    _reviewers(db, review_session)["sam@example.edu"].end_at = later
+    db.commit()
+    when = (datetime.now(UTC) + timedelta(days=2)).strftime("%Y-%m-%d %H:%M")
+    nothing = _bulk(client, review_session, "extend", groups=["submitted"], end_at=when, seen=0)
+    assert "done=0" in nothing.headers["location"]
+    assert _reviewers(db, review_session)["rae@example.edu"].end_at is None
+    done = _bulk(client, review_session, "extend", groups=NOT_SUBMITTED, end_at=when, seen=2)
+    assert "done=1" in done.headers["location"] and "same=1" in done.headers["location"]
+    people = _reviewers(db, review_session)
+    assert people["rae@example.edu"].end_at is not None
+    sam_end = people["sam@example.edu"].end_at
+    assert sam_end is not None
+    assert abs(sam_end.replace(tzinfo=UTC) - later) < timedelta(seconds=1)
+    per = db.execute(
+        select(AuditEvent).where(
+            AuditEvent.session_id == review_session.id,
+            AuditEvent.event_type == "reviewer.end_extended",
+        )
+    ).scalars()
+    assert len(list(per)) == 1
+
+
+def test_bulk_extend_refuses_a_bad_end_once(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="bulk-extend-bad")
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    refused = _bulk(client, review_session, "extend", groups=NOT_SUBMITTED, end_at="nonsense")
+    assert "bulk_error=invalid" in refused.headers["location"]
+    assert not any(r.end_at for r in _reviewers(db, review_session).values())
+
+
+def test_bulk_actions_refuse_out_of_phase(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="bulk-phase")
+    refused = _bulk(client, review_session, "remove", groups=NOT_SUBMITTED)
+    assert "bulk_error=not_closed" in refused.headers["location"]
+    assert _bulk(client, review_session, "explode", groups=NOT_SUBMITTED).status_code == 404
+
+
+def test_the_page_count_reports_who_left_the_groups(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="bulk-left")
+    done = _bulk(client, review_session, "close", groups=NOT_SUBMITTED, seen=3)
+    assert "sel=3" in done.headers["location"] and "left=1" in done.headers["location"]
+    page = client.get(done.headers["location"]).text
+    assert "1 left the ticked groups since the page loaded" in page
+
+
+def test_an_empty_selection_is_refused_and_writes_nothing(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="bulk-empty")
+    refused = _bulk(client, review_session, "close")
+    assert "bulk_error=no_selection" in refused.headers["location"]
+    events = db.execute(
+        select(AuditEvent).where(
+            AuditEvent.session_id == review_session.id,
+            AuditEvent.event_type.in_(
+                [
+                    "reviewers.end_extended",
+                    "reviewers.end_cleared",
+                    "reviewers.closed_early",
+                    "reviewers.reopened",
+                ]
+            ),
+        )
+    ).scalars()
+    assert not list(events)
+
+
+def test_a_refusal_keeps_the_ticks_and_the_typed_end(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="bulk-keep-ticks")
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    refused = _bulk(client, review_session, "extend", groups=["in_progress"], end_at="soon")
+    page = client.get(refused.headers["location"]).text
+    block = _block(page)
+    assert "data-bulk-error" in block and 'value="soon"' in block
+    in_progress = block[block.index('value="in_progress"') :]
+    assert "checked" in in_progress[: in_progress.index(">")]
+    not_started = block[block.index('value="not_started"') :]
+    assert "checked" not in not_started[: not_started.index(">")]
+
+
+def test_enter_in_the_end_box_extends_not_removes(client: TestClient, db: Session) -> None:
+    """Cold read (20T): the form's first submit button is Extend."""
+    review_session = _ready_session(client, db, code="bulk-enter")
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    form = _block(_page(client, review_session))
+    form = form[form.index("data-bulk-form") :]
+    first = form[form.index("<button") :]
+    assert "/invitations/bulk/extend" in first[: first.index(">")]
+
+
+def test_bulk_extend_reopens_a_closed_reviewer(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="bulk-extend-reopen")
+    _bulk(client, review_session, "close", groups=NOT_SUBMITTED, seen=2)
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    when = (datetime.now(UTC) + timedelta(days=2)).strftime("%Y-%m-%d %H:%M")
+    _bulk(client, review_session, "extend", groups=NOT_SUBMITTED, end_at=when, seen=2)
+    people = _reviewers(db, review_session).values()
+    assert all(r.closed_early_at is None and r.end_at for r in people)
+    reopened = db.execute(
+        select(AuditEvent).where(
+            AuditEvent.session_id == review_session.id,
+            AuditEvent.event_type == "reviewer.reopened",
+        )
+    ).scalars()
+    assert {(e.detail or {}).get("reason") for e in reopened} == {"extended"}
+
+
+def test_bulk_remove_on_a_closed_session(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="bulk-remove")
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    when = (datetime.now(UTC) + timedelta(days=2)).strftime("%Y-%m-%d %H:%M")
+    _bulk(client, review_session, "extend", groups=NOT_SUBMITTED, end_at=when, seen=2)
+    _bulk(client, review_session, "remove", groups=NOT_SUBMITTED, seen=2)
+    assert not any(r.end_at for r in _reviewers(db, review_session).values())
+
+
+def test_a_bulk_action_reaches_reviewers_past_the_first_page(
+    client: TestClient, db: Session
+) -> None:
+    """Plan DoD: groups mean every row, not the 200 on one page."""
+    from .test_preview_pager import _seed_paged_operations_session
+
+    pid = _seed_paged_operations_session(client, db, code="bulk-many", reviewers=210)
+    review_session = db.execute(
+        select(ReviewSession).where(ReviewSession.public_id == pid)
+    ).scalar_one()
+    client.post(f"/operator/sessions/{pid}/workflow/prepare", follow_redirects=False)
+    client.post(
+        f"/operator/sessions/{pid}/workflow/activate",
+        data={"acknowledge": "true"},
+        follow_redirects=False,
+    )
+    db.refresh(review_session)
+    assert review_session.status == "ready"
+    done = _bulk(client, review_session, "close", groups=NOT_SUBMITTED, seen=210)
+    assert "done=210" in done.headers["location"]
+    assert all(r.closed_early_at for r in _reviewers(db, review_session).values())
