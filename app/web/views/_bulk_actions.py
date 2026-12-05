@@ -95,7 +95,7 @@ def build_bulk_actions(
                     for r in members
                     if lifecycle.reviewer_end_applies(review_session, r) is not None
                 ),
-                ticked=(key in ticked) if ticked else key not in DEFAULT_UNTICKED,
+                ticked=(key in ticked) if ticked is not None else key not in DEFAULT_UNTICKED,
             )
         )
     return BulkActions(phase=phase, groups=tuple(groups))

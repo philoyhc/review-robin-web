@@ -505,6 +505,7 @@ def invitations_index(
     bulk_error: str | None = None,
     bulk_done: str | None = None,
     groups: list[str] = Query(default=[]),
+    ticked: str = "",
     sel: int = 0,
     done: int = 0,
     left: int = 0,
@@ -648,7 +649,12 @@ def invitations_index(
             # Segment 20T — the Bulk actions block over every row (all
             # groups, never one page); ``?bulk=extend`` opens its form.
             "bulk": views.build_bulk_actions(
-                review_session, all_rows, views.bulk_groups(groups) or None
+                review_session,
+                all_rows,
+                # Codex on #4399: after an action or refusal the page
+                # carries the operator's ticks back (``ticked=1``), even
+                # none; only a plain load takes the default.
+                views.bulk_groups(groups) if ticked else None,
             ),
             "bulk_open": bulk is not None,
             "bulk_extend": bulk == "extend",
@@ -1109,7 +1115,7 @@ def invitations_bulk_action(
         ]
         if action == reviewer_end_bulk.EXTEND:
             pairs.append(("end_value", typed))
-        pairs += [("groups", g) for g in groups]
+        pairs += [("ticked", "1"), *[("groups", g) for g in groups]]
         return urls.redirect(
             request,
             url=f"{base}?{urlencode(pairs)}#invitations-table-card",
@@ -1123,6 +1129,7 @@ def invitations_bulk_action(
             ("done", result.done),
             ("left", result.left_groups),
             ("same", result.unchanged),
+            ("ticked", "1"),
             *[("groups", g) for g in groups],
         ]
     )

@@ -292,3 +292,14 @@ def test_remove_extensions_skips_the_end_fields_validation(client: TestClient, d
     block = _block(_page(client, review_session))
     tag = block[block.index("data-bulk-remove") :]
     assert "formnovalidate" in tag[: tag.index(">")]
+
+
+def test_an_empty_selection_stays_empty_after_the_refusal(client: TestClient, db: Session) -> None:
+    """Codex on #4399: the refusal must not re-tick the default groups."""
+    review_session = _ready_session(client, db, code="bulk-empty-kept")
+    refused = _bulk(client, review_session, "close")
+    block = _block(client.get(refused.headers["location"]).text)
+    assert "data-bulk-error" in block
+    for key in ("not_sent", "not_started", "in_progress", "submitted"):
+        box = block[block.index(f'value="{key}"') :]
+        assert "checked" not in box[: box.index(">")], key
