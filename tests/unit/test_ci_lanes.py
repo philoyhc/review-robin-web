@@ -1,4 +1,4 @@
-"""tools/ci_lanes.py: which CI lanes a change needs (segment 22A)."""
+"""tools/ci_lanes.py: which CI lanes a change needs (segments 22A, 22K)."""
 
 from __future__ import annotations
 
@@ -79,8 +79,37 @@ def test_a_pull_request_touching_only_prose_is_the_prose_lane():
     assert ci_lanes.lane(["spec/lifecycle.md", "CLAUDE.md", "AGENTS.md"], "pull_request") == "prose"
 
 
-def test_one_non_prose_path_makes_it_full():
-    assert ci_lanes.lane(["spec/lifecycle.md", "app/main.py"], "pull_request") == "full"
+@pytest.mark.parametrize(
+    ("paths", "expected"),
+    [
+        (["spec/lifecycle.md", "app/main.py"], "rrw"),
+        (["alembic/versions/x.py", "tests/unit/test_x.py"], "rrw"),
+        (["applydesk/gate.py", "applydesk/spec/gate.md"], "applydesk"),
+        (["applydesk/tests/test_gate.py"], "applydesk"),
+        (["utilityapps/templates/mail_poc/page.html", "guide/todo_master.md"], "utilities"),
+        (["utilityapps/alembic/versions/u5a1_mail_poc.py"], "utilities"),
+    ],
+)
+def test_one_package_and_prose_is_that_packages_lane(paths, expected):
+    assert ci_lanes.lane(paths, "pull_request") == expected
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        ["cordware/main.py"],  # the host: every package mounts on it
+        ["cordware/tests/test_host.py"],
+        ["applydesk/gate.py", "utilityapps/main.py"],
+        ["app/main.py", "applydesk/gate.py"],
+        ["utilityapps/main.py", "residentialapps/core/models.py"],
+        ["app/main.py", "tools/ci_lanes.py"],
+        ["utilityapps/main.py", "pyproject.toml"],
+        ["applydesk/gate.py", ".github/workflows/ci.yml"],
+        ["requirements.txt"],
+    ],
+)
+def test_the_host_shared_files_or_two_packages_are_full(paths):
+    assert ci_lanes.lane(paths, "pull_request") == "full"
 
 
 @pytest.mark.parametrize(
@@ -112,23 +141,133 @@ def test_residential_with_anything_shared_is_full(outside):
     )
 
 
-def test_a_path_merely_named_like_residential_is_not():
-    assert ci_lanes.lane(["residentialapps_notes.py"], "pull_request") == "full"
+@pytest.mark.parametrize("path", ["residentialapps_notes.py", "applydesk.py", "apps/x.py"])
+def test_a_path_merely_named_like_a_package_is_not(path):
+    assert ci_lanes.lane([path], "pull_request") == "full"
 
 
 @pytest.mark.parametrize("event", ["push", "workflow_dispatch", "merge_group", ""])
 def test_any_event_but_a_pull_request_is_full(event):
     assert ci_lanes.lane(["spec/lifecycle.md"], event) == "full"
     assert ci_lanes.lane(["residentialapps/residentialops/main.py"], event) == "full"
+    assert ci_lanes.lane(["utilityapps/main.py"], event) == "full"
 
 
 def test_the_residential_lane_runs_residential_host_and_prose_tests(capsys):
     assert ci_lanes.main(["--residential-tests"]) == 0
     targets = capsys.readouterr().out.split()
     assert targets[:2] == ["residentialapps/tests", "cordware/tests"]
-    assert set(ci_lanes.PROSE_TESTS) <= set(targets)
+    assert all(_runs(t, targets) for t in ci_lanes.PROSE_TESTS)
     for entry in targets:
         assert (REPO / entry).exists(), entry
+
+
+def _runs(target, targets):
+    """Whether a target runs: listed, or inside a folder that is."""
+    return any(target == t or target.startswith(t + "/") for t in targets)
+
+
+@pytest.mark.parametrize("name", ["residential", "applydesk", "utilities", "rrw"])
+def test_a_package_lane_runs_its_own_the_hosts_and_the_prose_tests(name):
+    targets = ci_lanes.lane_tests(name)
+    own = ci_lanes.PACKAGES[name][2]
+    assert targets[:2] == [own, "cordware/tests"]
+    assert all(_runs(t, targets) for t in ci_lanes.PROSE_TESTS)
+    for entry in targets:
+        assert (REPO / entry).exists(), entry
+
+
+@pytest.mark.parametrize("name", ["prose", "residential", "applydesk", "utilities", "rrw", "full"])
+def test_a_lane_names_each_target_once(name):
+    targets = ci_lanes.lane_tests(name)
+    assert len(targets) == len(set(targets))
+    assert not [t for t in targets if _runs(t, [o for o in targets if o != t])]
+
+
+def test_the_full_lane_runs_every_testpath():
+    source = (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    block = re.search(r"testpaths = \[(.*?)\]", source, re.S)
+    assert block, "testpaths not found in pyproject.toml"
+    assert set(re.findall(r'"([^"]+)"', block.group(1))) == set(ci_lanes.lane_tests("full"))
+
+
+@pytest.mark.parametrize("name", ["residential", "applydesk", "utilities", "rrw"])
+def test_a_package_lane_runs_every_test_that_imports_it(name):
+    """Derived, not listed: any test file outside the package's own tests
+    that imports it runs in its lane, so a new handoff test cannot be
+    left out (segment 22K)."""
+    _folder, module, own = ci_lanes.PACKAGES[name]
+    imports = re.compile(rf"^\s*(?:from|import)\s+{module}(?:\.|\s|$)", re.M)
+    targets = ci_lanes.lane_tests(name)
+    for root in ci_lanes.TEST_ROOTS:
+        for path in (REPO / root).rglob("*.py"):
+            rel = path.relative_to(REPO).as_posix()
+            if imports.search(path.read_text(encoding="utf-8")):
+                assert _runs(rel, targets), f"{rel} imports {module}; the {name} lane skips it"
+
+
+def test_the_handoff_tests_follow_applydesk_and_utilities():
+    """What the derivation finds today (2026-12-05): RRW's handoff tests
+    import the linked apps, and Apply Desk's style parity reads RRW's
+    base.html without importing app, so the rrw lane runs it."""
+    assert "tests/integration/test_handoffs.py" in ci_lanes.dependents("applydesk")
+    assert "tests/integration/test_linked_mode.py" in ci_lanes.dependents("utilities")
+    assert "applydesk/tests/test_style_parity.py" in ci_lanes.lane_tests("rrw")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'RRW = ROOT / "app" / "web" / "templates" / "base.html"',
+        "css = (REPO / 'app').rglob('*.css')",
+        'Path("app/web/templates/base.html")',
+        "from app.services import audit",
+        "import app",
+    ],
+)
+def test_a_path_into_a_package_or_an_import_marks_a_dependent(line):
+    assert ci_lanes.depends_on("app").search(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'return {"app": name}',
+        'logger="app",',
+        'review_session.linked_app = "applydesk"',
+        '"application/json"',
+        "# from app import x is a comment, not an import",
+    ],
+)
+def test_a_slug_or_a_name_alone_does_not(line):
+    assert not ci_lanes.depends_on("app").search(line)
+
+
+def test_a_new_importer_joins_its_lane(tmp_path):
+    (tmp_path / "tests" / "integration").mkdir(parents=True)
+    (tmp_path / "tests" / "integration" / "test_new.py").write_text(
+        "from utilityapps.mail_poc import service\n"
+    )
+    (tmp_path / "tests" / "integration" / "test_other.py").write_text(
+        "import utilityapps_like\n# from utilityapps import x\n"
+    )
+    assert ci_lanes.dependents("utilities", tmp_path) == ["tests/integration/test_new.py"]
+
+
+def test_the_cli_prints_the_lanes_tests(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", io.StringIO("utilityapps/main.py\nguide/todo_master.md\n"))
+    assert ci_lanes.main(["--event", "pull_request", "--tests"]) == 0
+    out, err = capsys.readouterr()
+    assert err == "lane=utilities\n"
+    assert out.split() == ci_lanes.lane_tests("utilities")
+
+
+def test_the_cli_prints_every_test_when_full(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", io.StringIO("cordware/main.py\n"))
+    assert ci_lanes.main(["--event", "pull_request", "--tests"]) == 0
+    out, err = capsys.readouterr()
+    assert err == "lane=full\n"
+    assert out.split() == list(ci_lanes.TEST_ROOTS)
 
 
 @pytest.mark.parametrize("paths", [[], [""], ["   "]])
