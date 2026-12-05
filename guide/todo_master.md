@@ -35,9 +35,11 @@ is the author's call.
 
 **Order (author, 2026-11-12):** 14G when IT answers.
 
-1. **20U — Ending a session early for one reviewer** (opened 2026-12-05
-   at the author's ask). An early end beside 20S's extension, kept through
-   revert unless its checkbox reopens them. Before 20T's bulk build.
+1. **20U — Close now and Open now for one reviewer** (opened 2026-12-05
+   at the author's ask; revised the same day). Before the session's end,
+   the reviewer's card closes them at once or reopens them; a later End
+   reopens them after it. Kept through revert unless its checkbox
+   reopens them. Before 20T's bulk build.
    **Plan:** `guide/segment_20U_reviewer_early_end.md`.
 2. **20T — Show all invitations, and bulk actions by status** (opened 2026-12-05 at the author's
    ask). *Show all* on the Invitations table, and a Bulk actions card

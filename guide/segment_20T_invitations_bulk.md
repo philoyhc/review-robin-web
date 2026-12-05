@@ -22,7 +22,7 @@ The Invitations table pages at 200 rows unfiltered, and a filtered view shows ev
 - A group means every reviewer in it, worked out on the server. It never means the rows on one page or the search, so *Show all* is for seeing the set, not for defining it.
 - **The first action: *Extend End…*** It opens an inline form with one End (the shared `datetime_field`, in the session's zone) and a line counting who it reaches, for example *Extends 38 reviewers until 12 Dec, 17:00*. Then *Extend* (Primary) and *Cancel*. It is available under 20S's rule: the session is Closed and responses are not yet releasing. Otherwise it is disabled, with the reason as its tooltip.
 - **The second: *Remove extensions*** (Outline-amber), with the same groups.
-- **Then *End early…* and *Remove early ends*,** the bulk form of segment 20U's early end (`guide/segment_20U_reviewer_early_end.md`), under its rule. They are built after 20U lands.
+- **Then *Close now* and *Open now*,** the bulk form of segment 20U's buttons (`guide/segment_20U_reviewer_early_end.md`), under its rule: before the session's end only. They are built after 20U lands. (Renamed 2026-12-05 from *End early…* / *Remove early ends*, when the author revised 20U.)
 - The card is where later bulk actions land. A bulk *Resend invitation* waits on 14G.
 
 **Rejected:**
