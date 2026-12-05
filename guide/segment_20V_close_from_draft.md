@@ -38,6 +38,8 @@ The refusal was also hard to read. The Workflow card said "Prepare session faile
 ## Judgment calls — decided
 
 - **`activated_at`, not the audit log, says the session has run.** It is stamped once on first activation and revert leaves it, so it needs no migration.
+- ***Close again* is offered only when the review's end has passed, or there is none** (author, 2026-12-05). This replaces Semantics' "the past End is not required": with an End ahead, Prepare and Activate run the session as usual. The route refuses with `end_ahead`.
+- ***Close again* warns first when closing would start a release at once** (author, 2026-12-05): a browser confirm when *Release responses from* has passed and *until* has not. Otherwise it is one click.
 - **Both parts in one segment** (author, 2026-12-05). They answer the same stuck session, and part 1 is the message part 2's refusals use.
 
 ## Blast radius (measured)
@@ -50,6 +52,13 @@ Taken 2026-12-05 at `fb1d97652`.
 | Validation rules gated on status | 1 | `grep -rn "status not in (" app/services/validation \| wc -l` |
 | Callers of `parse_super_failure` | 6 | `grep -rn "parse_super_failure(" app --include=*.py \| grep -v "def " \| wc -l` |
 | Tests naming the close route | 13 | `grep -rln "workflow/close" tests \| wc -l` |
+
+## Status
+
+**2026-12-05, rung 3 built.**
+- **Location:** the service is `app/services/close_again.py`, not `lifecycle.close_from_draft`, because it reads validation, and validation imports the lifecycle module. `lifecycle.close_locked` is the shared body of both closes.
+- **Cold read (one, cumulative from `a812e15da`):** no bugs. Fixed: a refusal code of its own (`close_again_blocked`) so the fallback and the "N more" line do not point at the Validate page; a stale test that proves the stale rule blocks; the button list in the docstring and spec. It also raised the instant release, which the author ruled on (warn first).
+- **The stale check is the `instruments.stale_generated` validation warning**, counted as blocking here, rather than a second call to `staleness_by_instrument`. Validation already runs it once.
 
 ## PR ladder
 
@@ -70,7 +79,7 @@ Taken 2026-12-05 at `fb1d97652`.
 
 ## Open questions
 
-- **The button's label (author):** *Close again* is proposed. *Return to Closed* is the alternative.
+- **The button's label:** *Close again* (author, 2026-12-05).
 
 ## Out of scope
 

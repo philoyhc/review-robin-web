@@ -43,7 +43,15 @@ from starlette import status
 
 from app.db.models import ReviewSession, User
 from app.db.session import get_db
-from app.services import assignments, audit, due_actions, invitations, linked_apps, validation
+from app.services import (
+    assignments,
+    audit,
+    close_again,
+    due_actions,
+    invitations,
+    linked_apps,
+    validation,
+)
 from app.services import session_lifecycle as lifecycle
 from app.web import urls
 from app.web.deps import (
@@ -530,6 +538,46 @@ def workflow_close(
                 super_button="close",
                 super_step="close",
                 super_error=exc.code,
+            ),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return urls.redirect(
+        request,
+        url=_redirect_url(review_session.public_id, return_to),
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/sessions/{session_id}/workflow/close-again")
+def workflow_close_again(
+    request: Request,
+    return_to: str | None = Form(default=None),
+    review_session: ReviewSession = Depends(require_session_operator),
+    user: User = Depends(get_or_create_user),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    """*Close again* (segment 20V): a Draft session that has run returns
+    to Closed, keeping its responses (``close_again.close_from_draft``).
+    A refusal redirects with its code; on ``has_errors`` the card quotes
+    what blocks it, re-read when the page renders."""
+    try:
+        close_again.close_from_draft(
+            db,
+            review_session=review_session,
+            user=user,
+            correlation_id=request_correlation_id(),
+        )
+    except lifecycle.LifecycleError as exc:
+        code = _failure_code(exc)
+        return urls.redirect(
+            request,
+            url=_redirect_url(
+                review_session.public_id,
+                return_to,
+                super_status="failed",
+                super_button="close_again",
+                super_step="validate" if code == close_again.BLOCKED else "precondition",
+                super_error=code,
             ),
             status_code=status.HTTP_303_SEE_OTHER,
         )
