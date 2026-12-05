@@ -59,15 +59,29 @@ Taken 2026-12-05 at `82c435bfd`.
 
 ## Status
 
-**Building (2026-12-05).** Rungs 2–4 were built on base `ea581ad91`. One cumulative `diff-reviewer` read was run at rung 4, and its findings were fixed there:
-- **A leftover End no longer counts once a reviewer is closed.** `reviewer_end_applies` returns none when they are closed early, so `/me`, the read-back, the table and `$deadline` all agree.
-- **Reminders:** the per-row *Send reminder* (refused, its button disabled) and the Pending reminders count skip a closed reviewer.
-- **Invitations:** the send set and *Resend invitation* skip a closed reviewer. The plan had not decided this; the reviewer's own example, "should not have been invited", settles it.
-- **Revert:** the checkbox now says "Unticked, they stay closed after the revert".
-- **Its count** is a query rather than a load of every reviewer.
-- **A closed reviewer in a Closed session** is told their own close.
-- **`set_end`'s reopen event** shares its correlation id.
-- **Tests** now cover submit, recall and clear.
+**Closed 2026-12-05.** The ladder ran as revised:
+1. The plan, and its revision before any build (#4383, #4391).
+2. *Close now* / *Open now* (#4392).
+3. The reviewer side (#4393).
+4. The revert checkbox, with the read's fixes (#4394).
+5. The close.
+
+**Decisions confirmed at build** (author, 2026-12-05):
+- *Close now* carries a browser confirm.
+- The buttons appear only before the end.
+- A later End reopens a reviewer.
+- Revert keeps a close unless its checkbox is ticked.
+
+**Reads:** one cumulative `diff-reviewer` read, from `ea581ad91` over rungs 2–4. Every fix landed in #4394:
+- A close now masks any End of the reviewer's own: `reviewer_end_applies` returns none. Codex raised the same case on #4393.
+- The per-row reminder, the Pending reminders count, the bulk invitation send and *Resend invitation* skip a closed reviewer. Codex on #4394 added the per-row *Send*. The last two were undecided in the plan; the plan's own example settled them.
+- The revert checkbox says that closes stay.
+- Its count became a query.
+- A closed reviewer in a Closed session is told their own close.
+- `set_end`'s reopen event shares the commit's correlation id.
+- Tests now cover submit, recall and clear.
+
+**`spec-writer`** at the close found no divergence of substance. It wrote the refusal as the code does: not `ready`, or the deadline has passed.
 
 ## PR ladder
 

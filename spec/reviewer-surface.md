@@ -1187,6 +1187,17 @@ one again, and a refused write reads "Your extended deadline, {their End}
 ({zone}), has passed, so {outcome}." in place of the session's deadline
 sentence.
 
+**One exception to the exception: closed early.** A reviewer an operator
+closed with *Close now* (`reviewers.closed_early_at`, `spec/lifecycle.md`
+§4.1) may not write while the session is `ready` or `expired`, whatever the
+three conditions or their own End say. Their surface renders closed (inputs
+disabled, no Save / Submit / Clear or Recall), the header reads "Your review
+was closed on {date}" in place of the deadline line, and a refused write
+reads "Your review was closed on {when} ({zone}), so {outcome}." (cause
+`closed_early`, ahead of the other causes). For their own read-back they
+follow the session's after-close window, not `while_ongoing`
+(`spec/visibility_policy.md`). Everyone else's surface is unchanged.
+
 Failing any of those three (and holding no running End of their own), or having no included assignment, refuses
 a Save / Submit / Clear POST with **HTTP 403** (`_write_refusal`). A
 session closed or reverted after that check, before the service's
