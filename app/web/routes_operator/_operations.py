@@ -499,6 +499,7 @@ def invitations_index(
     status: str = "all",
     q: str = "",
     offset: int = 0,
+    show: str = "",
     super_status: str | None = None,
     super_button: str | None = None,
     super_step: str | None = None,
@@ -528,7 +529,16 @@ def invitations_index(
     # view stays uncapped and carries no pager (see the route's
     # ``pager`` entry below).
     is_filtered = bool(status != "all" or q.strip())
-    rows, offset, pager = _page_operations_rows(matching, is_filtered=is_filtered, offset=offset)
+    # Segment 20T — *Show all*: every row of an unfiltered view, no pager.
+    # In the URL, not a cookie, so a large page is opted into each time.
+    # A filtered view is uncapped already and ignores it.
+    show_all = show == "all" and not is_filtered and len(matching) > views.PAGE_SIZE
+    if show_all:
+        rows, offset, pager = matching, 0, None
+    else:
+        rows, offset, pager = _page_operations_rows(
+            matching, is_filtered=is_filtered, offset=offset
+        )
     search_options = views.invitations_search_options(all_rows)
     invitation_rows = invitations.list_invitations_for_session(db, review_session.id)
     eligible = invitations.reviewers_eligible_for_invitation(db, review_session.id)
@@ -622,6 +632,11 @@ def invitations_index(
             # sort cookie either, which is a cookie and travels on
             # its own.
             "pager_url_base": (f"/operator/sessions/{review_session.public_id}/invitations?"),
+            # Segment 20T — *Show all N* beside the pager, or *Show 200
+            # per page* while every row shows.
+            "show_all": show_all,
+            "show_all_total": len(matching),
+            "page_size": views.PAGE_SIZE,
             # The fragment the range links land on (19J.8): the
             # table's card, so a page turn arrives showing the card's
             # top edge, the column chips, the page links and the new

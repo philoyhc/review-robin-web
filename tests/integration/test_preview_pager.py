@@ -398,3 +398,26 @@ def test_a_filtered_operations_view_renders_every_matching_row(
     body = client.get(f"/operator/sessions/{pid}/invitations?q=Reviewer").text
     assert _ops_row_count(body, "invitations") == 210
     assert '<div class="table-pager-cluster' not in body
+
+
+def test_show_all_renders_every_invitation_with_no_pager(client: TestClient, db: Session) -> None:
+    """Segment 20T: *Show all N* lifts the 200-row page; *Show 200 per
+    page* returns to paging."""
+    pid = _seed_paged_operations_session(client, db, code="ops-show-all", reviewers=210)
+
+    paged = client.get(f"/operator/sessions/{pid}/invitations").text
+    assert _ops_row_count(paged, "invitations") == 200
+    assert f'href="/operator/sessions/{pid}/invitations?show=all#invitations-table-card"' in paged
+    assert "Show all 210" in paged
+
+    everything = client.get(f"/operator/sessions/{pid}/invitations?show=all").text
+    assert _ops_row_count(everything, "invitations") == 210
+    assert '<div class="table-pager-cluster' not in everything
+    assert "Showing all 210" in everything and "Show 200 per page" in everything
+
+
+def test_show_all_leaves_a_filtered_view_alone(client: TestClient, db: Session) -> None:
+    pid = _seed_paged_operations_session(client, db, code="ops-show-all-q", reviewers=210)
+    body = client.get(f"/operator/sessions/{pid}/invitations?show=all&q=Reviewer").text
+    assert "data-show-all" not in body
+    assert _ops_row_count(body, "invitations") == 210
