@@ -411,7 +411,8 @@
                     {# 14F follow-up 1: Send once prepared; a disabled
                        button says why. #}
                     <button class="btn secondary" type="submit"
-                            {% if not is_prepared %}disabled title="Available once the session is prepared"{% endif %}>
+                            {% if not is_prepared %}disabled title="Available once the session is prepared"
+                            {% elif row.reviewer.closed_early_at %}disabled title="This reviewer is closed"{% endif %}>
                       Send
                     </button>
                   </form>
@@ -421,7 +422,8 @@
                         style="display: inline;">
                     <button class="btn secondary" type="submit"
                             {% if not is_ready %}disabled title="Available once the session is activated"
-                            {% elif not row.is_incomplete %}disabled title="This reviewer has finished"{% endif %}>
+                            {% elif not row.is_incomplete %}disabled title="This reviewer has finished"
+                            {% elif row.reviewer.closed_early_at %}disabled title="This reviewer is closed"{% endif %}>
                       Send reminder
                     </button>
                   </form>

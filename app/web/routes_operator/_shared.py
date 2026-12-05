@@ -171,6 +171,9 @@ urls.add_filters(
     # Segment 23F: whether a session's linked application takes a lock,
     # by its name (``session | linked_locks("email")``).
     linked_locks=linked_apps.locks_named,
+    # Segment 20U: reviewers closed with *Close now*, for the revert
+    # confirmation's reopen checkbox (``session | closed_early_count``).
+    closed_early_count=views.closed_early_count,
     # Canonical date / time display formatting — Segment 18B PR 1 / PR 2.
     # Context-aware: the filters resolve their display zone from the
     # ``display_timezone`` context key the processor above injects.

@@ -738,6 +738,7 @@ def session_revert_to_draft(
     request: Request,
     confirm: str | None = Form(default=None),
     return_to: str | None = Form(default=None),
+    reopen_closed_early: str | None = Form(default=None),
     review_session: ReviewSession = Depends(require_session_operator),
     user: User = Depends(get_or_create_user),
     db: Session = Depends(get_db),
@@ -749,6 +750,7 @@ def session_revert_to_draft(
             user=user,
             confirm=confirm == "true",
             correlation_id=request_correlation_id(),
+            reopen_closed_early=reopen_closed_early == "true",
         )
     except lifecycle.LifecycleError as exc:
         raise _lifecycle_error_response(exc) from exc

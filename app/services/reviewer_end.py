@@ -132,7 +132,14 @@ def set_end(
     if reviewer.closed_early_at is not None:
         # Moving their End forward reopens a reviewer closed early
         # (segment 20U, author 2026-12-05).
-        _reopen(db, review_session=review_session, reviewer=reviewer, user=user, reason="extended")
+        _reopen(
+            db,
+            review_session=review_session,
+            reviewer=reviewer,
+            user=user,
+            reason="extended",
+            correlation_id=correlation_id,
+        )
     audit.write_event(
         db,
         event_type="reviewer.end_extended",

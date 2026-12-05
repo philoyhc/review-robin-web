@@ -768,6 +768,8 @@ def list_sendable_invitations(db: Session, session_id: int) -> list[InvitationRo
             Invitation.session_id == session_id,
             Invitation.status == "pending",
             Invitation.reviewer_id.in_(eligible),
+            # Segment 20U: not one an operator closed with *Close now*.
+            Reviewer.closed_early_at.is_(None),
         )
         .order_by(Reviewer.email)
     ).all()

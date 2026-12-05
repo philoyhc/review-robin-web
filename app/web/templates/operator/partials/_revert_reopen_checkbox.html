@@ -1,0 +1,15 @@
+{# Segment 20U — revert keeps reviewers closed with *Close now* unless
+   this is ticked (author, 2026-12-05). Shown only when there are any.
+   ``reopen_form`` names the form when the checkbox sits outside it. #}
+{% set _closed_early = session | closed_early_count %}
+{% if _closed_early %}
+  <p>
+    <label style="font-weight: normal;">
+      <input type="checkbox" name="reopen_closed_early" value="true"
+             {% if reopen_form %}form="{{ reopen_form }}"{% endif %}
+             data-revert-reopen>
+      Also reopen the {{ _closed_early }} reviewer{{ '' if _closed_early == 1 else 's' }} closed early.
+      <span class="form-help">Unticked, they stay closed after the revert.</span>
+    </label>
+  </p>
+{% endif %}
