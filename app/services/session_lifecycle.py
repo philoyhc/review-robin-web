@@ -616,6 +616,24 @@ def expire_session(
             f"Session is {review_session.status}, can only expire from ready",
             code="not_ready",
         )
+    return close_locked(db, review_session=review_session, user=user, correlation_id=correlation_id)
+
+
+def close_locked(
+    db: Session,
+    *,
+    review_session: ReviewSession,
+    user: User,
+    correlation_id: str | None = None,
+    context: dict[str, str] | None = None,
+) -> ReviewSession:
+    """Move the session to ``expired`` and close every instrument; commits.
+
+    The caller holds the session lock and has checked the starting
+    state: :func:`expire_session` from ``ready``, and *Close again*
+    from ``draft`` (segment 20V, ``app/services/close_again.py``, which
+    passes ``context={"from": "draft"}``). The event carries no
+    ``reason``, so it reads as a close by hand."""
     instruments = list(
         db.execute(select(Instrument).where(Instrument.session_id == review_session.id)).scalars()
     )
@@ -636,6 +654,7 @@ def expire_session(
         payload=audit.counts(
             closed_instruments=len(closed_instrument_ids),
         ),
+        context=context,
         correlation_id=correlation_id,
     )
     db.commit()

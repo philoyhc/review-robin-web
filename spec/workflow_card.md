@@ -117,7 +117,8 @@ returns:
   `?super_status=failed&super_button=...&super_step=...&super_error=...`
   query-param set via `views.parse_super_failure`. Slots:
   `button` (one of `"prepare"`, `"activate"`, `"close"`,
-  `"release_responses"`, `"stop_release"`), `step`, `error`.
+  `"release_responses"`, `"stop_release"`, `"close_again"`), `step`,
+  `error`.
   Drives the workflow-failure signal line. On a failure at the
   `validate` step the builder re-runs validation and adds
   `first_error` (the first error's message) and `more_errors` (how
