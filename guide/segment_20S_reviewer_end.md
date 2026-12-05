@@ -34,7 +34,7 @@ The Invitation card on the per-reviewer drill-in (Invitations › reviewer) is t
 ## Semantics
 
 - **The reviewer's effective end** is their `end_at`, capped at *Release responses from* when that is set: a release that starts ends every extension, even one saved before the operator moved the release earlier. With no release date, any time after the session's End is accepted (author, 2026-12-05).
-- **A session closed by hand with no End** keeps no End (author's question, 2026-12-05). **Close session** writes no date: `expire_session` sets none, and the close time lives only in the `session.expired` audit event. A notional End is not written, because End feeds the accept gate, the `while_ongoing` window and the release-from fallback (`review_end`). The card shows End as `—` with *closed by hand 5 Dec, 14:32*, read from that event. A reviewer's new End is then compared with now, not with an End.
+- **A session closed by hand with no End** keeps no End (author's question, 2026-12-05). **Close session** writes no date: `expire_session` sets none, and the close time lives only in the `session.expired` audit event. A notional End is not written, because End feeds the accept gate, the `while_ongoing` window and the release-from fallback (`review_end`). The card shows End as `—` with *closed by hand 5 Dec, 14:32*, read from that event. A reviewer's new End is then compared with now, not with an End: an extension **reopens the session for that reviewer, with a deadline** (author, 2026-12-05).
 - **Saving is refused** when:
   - the new time is not later than the session's End (or, with no End, than now), or not before *Release responses from* (when set);
   - the session is not `expired`, or is archived;
