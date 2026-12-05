@@ -61,6 +61,9 @@ is the author's call.
    reminder already past due on every open session in one pass, after
    operators may have reminded by hand: 14G marks those skipped, not
    sent, when it turns the setting on.
+5. **22K — A CI lane per package** (author, 2026-12-04): a change to
+   one package runs that package's tests and its dependents', locally and
+   in CI. **Plan:** `guide/segment_22K_package_lanes.md`. Not gated.
 
 ### Stubs
 
