@@ -13,8 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, object_session
 
 from app.db.models import AuditEvent, Invitation, Reviewer, ReviewSession
 from app.services import invitations, reviewer_end
@@ -25,6 +25,7 @@ RESEND_NO_INVITATION = "No invitation has been created for this reviewer"
 RESEND_NOT_SENT = "The invitation has not been sent yet"
 RESEND_NOT_OPEN = "Available while the session is Activated or Closed"
 RESEND_NOT_ELIGIBLE = "This reviewer is inactive or has no included assignment"
+RESEND_CLOSED_EARLY = "This reviewer is closed; open them again first"
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,8 @@ def _resend_refusal(
         return RESEND_NOT_SENT
     if not (lifecycle.is_ready(review_session) or lifecycle.is_expired(review_session)):
         return RESEND_NOT_OPEN
+    if lifecycle.reviewer_closed_early(reviewer):
+        return RESEND_CLOSED_EARLY  # segment 20U
     if reviewer is not None and not invitations.is_reviewer_eligible_for_invitation(
         db, session_id=review_session.id, reviewer_id=reviewer.id
     ):
@@ -131,3 +134,22 @@ def running_own_ends(
         if own is not None and lifecycle.reviewer_end_open(review_session, reviewer):
             found[reviewer.id] = own
     return found
+
+
+def closed_early_count(review_session: ReviewSession) -> int:
+    """How many reviewers *Close now* has closed (segment 20U): the
+    revert confirmation's *Also reopen the N reviewers closed early*."""
+    db = object_session(review_session)
+    if db is None:
+        return 0
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(Reviewer)
+            .where(
+                Reviewer.session_id == review_session.id,
+                Reviewer.closed_early_at.is_not(None),
+            )
+        )
+        or 0
+    )

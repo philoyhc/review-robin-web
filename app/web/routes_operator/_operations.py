@@ -549,7 +549,12 @@ def invitations_index(
     invitations_sent_count = sum(1 for r in all_rows if r.email_sent_at is not None)
     reminders_sent_count = sum(1 for r in all_rows if r.last_reminder_at is not None)
     pending_reminders_count = sum(
-        1 for r in all_rows if r.is_incomplete and r.last_reminder_at is None
+        1
+        for r in all_rows
+        if r.is_incomplete
+        and r.last_reminder_at is None
+        # Segment 20U: one no reminder can go to is nothing to act on.
+        and not lifecycle.reviewer_closed_early(r.reviewer)
     )
     completed_count = sum(1 for r in all_rows if not r.is_incomplete)
     workflow_ctx = views.build_workflow_card_context(
@@ -960,6 +965,11 @@ def invitation_reviewer_resend(
                 "Reviewer is not eligible for an invitation; they must be "
                 "active with at least one included assignment."
             ),
+        )
+    if lifecycle.reviewer_closed_early(reviewer):
+        raise HTTPException(  # segment 20U
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This reviewer is closed; open them again before resending.",
         )
     mailer = _mailer_or_refusal(request, review_session.public_id)
     if isinstance(mailer, RedirectResponse):
@@ -1395,6 +1405,12 @@ def invitations_remind_one(
                 "Reviewer is not eligible for a reminder; they must be "
                 "active with at least one included assignment."
             ),
+        )
+    if lifecycle.reviewer_closed_early(reviewer):
+        # Segment 20U: no "please complete" to a reviewer who cannot write.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This reviewer is closed; open them again before reminding them.",
         )
     mailer = _mailer_or_refusal(request, review_session.public_id)
     if isinstance(mailer, RedirectResponse):

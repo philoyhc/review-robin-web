@@ -218,7 +218,7 @@ from ._refused_write import (
     write_refused_notice,
 )
 from ._responses import ResponsesRow, build_responses_rows
-from ._reviewer_dates import ReviewerDates, reviewer_dates, running_own_ends
+from ._reviewer_dates import ReviewerDates, closed_early_count, reviewer_dates, running_own_ends
 
 # What a reviewer is shown of their own roster entry (participant info
 # Item 1).
@@ -544,4 +544,5 @@ __all__ = [
     "ReviewerDates",
     "reviewer_dates",
     "running_own_ends",
+    "closed_early_count",
 ]

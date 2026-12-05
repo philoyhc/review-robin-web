@@ -421,7 +421,8 @@
                         style="display: inline;">
                     <button class="btn secondary" type="submit"
                             {% if not is_ready %}disabled title="Available once the session is activated"
-                            {% elif not row.is_incomplete %}disabled title="This reviewer has finished"{% endif %}>
+                            {% elif not row.is_incomplete %}disabled title="This reviewer has finished"
+                            {% elif row.reviewer.closed_early_at %}disabled title="This reviewer is closed"{% endif %}>
                       Send reminder
                     </button>
                   </form>

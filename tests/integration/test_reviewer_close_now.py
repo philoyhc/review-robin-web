@@ -15,10 +15,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.identity import AuthenticatedUser
-from app.db.models import AuditEvent, Reviewer, ReviewSession
-from app.services import due_actions
+from app.db.models import AuditEvent, Invitation, Reviewer, ReviewSession
+from app.services import due_actions, invitations
 
-from .test_reviewer_own_end import SAM, _save, _saved
+from ._answer_form import answer_form
+from .test_reviewer_own_end import SAM, _save, _saved, _submit_rae
 from .test_reviewer_refused_writes import RAE, _ready_session
 
 
@@ -175,3 +176,112 @@ def test_the_invitations_table_notes_a_close(client: TestClient, db: Session) ->
     row = page[page.index("<strong>Rae</strong>") :]
     row = row[: row.index("</tr>")]
     assert "data-closed-early" in row
+
+
+# --- rung 4: revert's reopen checkbox -----------------------------------------
+
+
+def _revert(client: TestClient, review_session: ReviewSession, *, reopen: bool):  # noqa: ANN202
+    data = {"confirm": "true"}
+    if reopen:
+        data["reopen_closed_early"] = "true"
+    return client.post(
+        f"/operator/sessions/{review_session.public_id}/revert",
+        data=data,
+        follow_redirects=False,
+    )
+
+
+def test_revert_keeps_a_close(client: TestClient, db: Session) -> None:
+    """Author, 2026-12-05: a reviewer closed early stays closed."""
+    review_session = _closed_rae(client, db, "close-now-revert-keep")
+    _revert(client, review_session, reopen=False)
+    db.refresh(review_session)
+    assert review_session.status == "draft"
+    assert _rae(db, review_session).closed_early_at is not None
+    assert not _events(db, review_session, "reviewer.reopened")
+
+
+def test_the_revert_checkbox_reopens(client: TestClient, db: Session) -> None:
+    review_session = _closed_rae(client, db, "close-now-revert-reopen")
+    _revert(client, review_session, reopen=True)
+    db.refresh(review_session)
+    assert review_session.status == "draft"
+    rae = _rae(db, review_session)
+    db.refresh(rae)
+    assert rae.closed_early_at is None
+    (event,) = _events(db, review_session, "reviewer.reopened")
+    assert (event.detail or {}).get("reason") == "revert"
+
+
+def test_the_checkbox_shows_only_with_a_reviewer_closed_early(
+    client: TestClient, db: Session
+) -> None:
+    review_session = _ready_session(client, db, code="close-now-revert-shown")
+    home = client.get(f"/operator/sessions/{review_session.public_id}").text
+    assert "data-revert-reopen" not in home
+    _post(client, review_session, _rae(db, review_session), "close-now")
+    home = client.get(f"/operator/sessions/{review_session.public_id}").text
+    assert "data-revert-reopen" in home and "reopen the 1 reviewer closed early" in home
+    assert 'form="next-action-pause-form"' in home
+    for page in ("reviewers", "instruments"):
+        body = client.get(f"/operator/sessions/{review_session.public_id}/{page}").text
+        assert "data-revert-reopen" in body, page
+
+
+# --- cold read (20U): every write path, the extension, the sends ---------------
+
+
+def test_submit_recall_and_clear_are_refused_when_closed(
+    client: TestClient, db: Session, make_client, alice: AuthenticatedUser
+) -> None:
+    review_session = _ready_session(client, db, code="close-now-paths")
+    _submit_rae(make_client, db, review_session)
+    make_client(alice)
+    _post(client, review_session, _rae(db, review_session), "close-now")
+    rae = make_client(RAE)
+    base = f"/me/sessions/{review_session.public_id}"
+    assert rae.post(f"{base}/recall", follow_redirects=False).status_code in (403, 409)
+    assert rae.post(f"{base}/submit", follow_redirects=False).status_code == 403
+    cleared = rae.post(
+        f"{base}/clear", data=answer_form(db, {"confirm": "true"}), follow_redirects=False
+    )
+    assert cleared.status_code == 403
+    assert _saved(db, review_session, "rae@example.edu")
+
+
+def test_a_closed_reviewer_in_a_closed_session_is_told_their_close(
+    client: TestClient, db: Session, make_client, alice: AuthenticatedUser
+) -> None:
+    review_session = _closed_rae(client, db, "close-now-expired")
+    make_client(alice)
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    refused = _save(make_client, RAE, db, review_session)
+    assert refused.status_code == 403 and "Your review was closed on" in refused.text
+
+
+def test_a_leftover_extension_does_not_reopen_a_closed_reviewer(
+    client: TestClient, db: Session, make_client
+) -> None:
+    """Cold read (20U): an End left from an earlier run must not show
+    Open on /me for a reviewer closed early."""
+    review_session = _closed_rae(client, db, "close-now-leftover")
+    rae = _rae(db, review_session)
+    rae.end_at = datetime.now(UTC) + timedelta(days=3)
+    db.commit()
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    assert '<span class="pill pill-success">Open</span>' not in make_client(RAE).get("/me").text
+
+
+def test_no_reminder_or_invitation_goes_to_a_closed_reviewer(
+    client: TestClient, db: Session
+) -> None:
+    review_session = _closed_rae(client, db, "close-now-sends")
+    rae = _rae(db, review_session)
+    invitation = db.execute(select(Invitation).where(Invitation.reviewer_id == rae.id)).scalar_one()
+    reminded = client.post(
+        f"/operator/sessions/{review_session.public_id}/invitations/{invitation.id}/remind"
+    )
+    assert reminded.status_code == 409
+    sendable = invitations.list_sendable_invitations(db, review_session.id)
+    assert rae.id not in {row.reviewer.id for row in sendable}

@@ -308,6 +308,10 @@
      state surfaces ≤ 4 visible buttons. See
      ``spec/workflow_card.md`` "Single-row button layout" for the
      gating contract. #}
+  {% if revert_visible and (is_ready or is_expired) %}
+    {% set reopen_form = "next-action-pause-form" %}
+    {% include "operator/partials/_revert_reopen_checkbox.html" %}
+  {% endif %}
   <div class="next-action-buttons next-action-buttons-row">
     {% if revert_visible %}
       {% if is_ready or is_expired %}

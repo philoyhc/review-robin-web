@@ -154,14 +154,16 @@ def _write_refusal(db: Session, review_session: ReviewSession, reviewer: Reviewe
     lifecycle.observe_deadline(db, review_session, correlation_id=request_correlation_id())
     db.refresh(review_session)
     db.refresh(reviewer)  # segment 20S: their own End may have moved
+    if lifecycle.reviewer_closed_early(reviewer) and (
+        lifecycle.is_ready(review_session) or lifecycle.is_expired(review_session)
+    ):
+        return REFUSED_CLOSED_EARLY  # segment 20U: *Close now*
     if lifecycle.is_expired(review_session) and not lifecycle.reviewer_end_open(
         review_session, reviewer
     ):
         return REFUSED_CLOSED
     if not lifecycle.is_ready(review_session) and not lifecycle.is_expired(review_session):
         return REFUSED_NOT_OPEN
-    if lifecycle.reviewer_closed_early(reviewer):
-        return REFUSED_CLOSED_EARLY  # segment 20U: *Close now*
     assignments = db.execute(
         select(Assignment).where(
             Assignment.session_id == review_session.id,

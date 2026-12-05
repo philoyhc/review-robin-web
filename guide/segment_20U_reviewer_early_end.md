@@ -57,6 +57,18 @@ Taken 2026-12-05 at `82c435bfd`.
 | Integration tests naming revert | 36 | `grep -rln "revert" tests/integration --include=*.py \| wc -l` |
 | Migrations (head `c4e2a9f7d1b3`) | 109 | `ls alembic/versions/*.py \| wc -l` |
 
+## Status
+
+**Building (2026-12-05).** Rungs 2–4 were built on base `ea581ad91`. One cumulative `diff-reviewer` read was run at rung 4, and its findings were fixed there:
+- **A leftover End no longer counts once a reviewer is closed.** `reviewer_end_applies` returns none when they are closed early, so `/me`, the read-back, the table and `$deadline` all agree.
+- **Reminders:** the per-row *Send reminder* (refused, its button disabled) and the Pending reminders count skip a closed reviewer.
+- **Invitations:** the send set and *Resend invitation* skip a closed reviewer. The plan had not decided this; the reviewer's own example, "should not have been invited", settles it.
+- **Revert:** the checkbox now says "Unticked, they stay closed after the revert".
+- **Its count** is a query rather than a load of every reviewer.
+- **A closed reviewer in a Closed session** is told their own close.
+- **`set_end`'s reopen event** shares its correlation id.
+- **Tests** now cover submit, recall and clear.
+
 ## PR ladder
 
 1. **Plan revision** (this file), and 20T's bulk pair renamed to match. Prose only.
@@ -91,10 +103,10 @@ Taken 2026-12-05 at `82c435bfd`.
 
 ## Doc impact
 
-- `spec/lifecycle.md` — §4.1 the closed-early refusal; an extension clearing a close; §2.5 revert keeps closes, and its reopen checkbox; the archive row.
+- `spec/lifecycle.md` — §4.1 the closed-early refusal; an extension clearing a close, and a close masking any End of the reviewer's own; §2.5 revert keeps closes, its reopen checkbox, and `session.reverted_to_draft`'s `reopened_reviewers` count; the archive row.
 - `spec/reviewer-surface.md` — "Lifecycle gating": the closed-early reviewer's surface and notice.
 - `spec/visibility_policy.md` — the after-close window for a reviewer closed early.
-- `spec/operations_pages.md` — *Close now* / *Open now* on the Invitation card, and the table's *closed* note.
+- `spec/operations_pages.md` — *Close now* / *Open now* on the Invitation card; the table's *closed* note; no reminder, invitation or resend to a closed reviewer, and the Pending reminders count leaving them out.
 - `spec/operator_button_audit.md` — *Close now*, *Open now* and the revert checkbox.
 - `spec/architecture.md` — `reviewers.closed_early_at`, and the two audit events' envelopes.
 
