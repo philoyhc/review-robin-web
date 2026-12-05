@@ -22,6 +22,7 @@ The Invitations table pages at 200 rows unfiltered, and a filtered view shows ev
 - A group means every reviewer in it, worked out on the server. It never means the rows on one page or the search, so *Show all* is for seeing the set, not for defining it.
 - **The first action: *Extend End…*** It opens an inline form with one End (the shared `datetime_field`, in the session's zone) and a line counting who it reaches, for example *Extends 38 reviewers until 12 Dec, 17:00*. Then *Extend* (Primary) and *Cancel*. It is available under 20S's rule: the session is Closed and responses are not yet releasing. Otherwise it is disabled, with the reason as its tooltip.
 - **The second: *Remove extensions*** (Outline-amber), with the same groups.
+- **Then *End early…* and *Remove early ends*,** the bulk form of segment 20U's early end (`guide/segment_20U_reviewer_early_end.md`), under its rule. They are built after 20U lands.
 - The card is where later bulk actions land. A bulk *Resend invitation* waits on 14G.
 
 **Rejected:**
@@ -62,7 +63,7 @@ Taken 2026-12-05 at `fb1d97652`.
 1. **Plan** (this file), a README row and a `guide/todo_master.md` entry. Prose only.
 2. **Show all:** `?show=all` on the Invitations route, *Show all N* / *Show 200 per page* in its pager cluster, and tests: the whole set renders, and a filter is unaffected. It does not touch the Responses page (rung 2 must not change `_page_operations_rows`' behavior for it).
 3. **Scaffold:** the Bulk actions card with its group checkboxes and counts, *Extend End…* opening its form, and *Remove extensions*, enabled and disabled by 20S's rule, inert. This is for the author's browser check.
-4. **The bulk service and routes:** `reviewer_end.set_end_many` and `clear_end_many`, the batch events, the routes and the result notice. This is the last build rung, which takes the `diff-reviewer` read of the cumulative diff from rung 1's base.
+4. **The bulk service and routes:** `reviewer_end.set_end_many` and `clear_end_many`, and the early-end pair after 20U, the batch events, the routes and the result notice. This is the last build rung, which takes the `diff-reviewer` read of the cumulative diff from rung 1's base.
 5. **Close:** `spec-writer` over Doc impact, `close_check`, and the archive.
 
 ## Definition of done
