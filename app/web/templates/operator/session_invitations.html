@@ -243,7 +243,8 @@
                 <div class="card-action-row">
                   <button type="submit" class="btn" data-bulk-extend-submit
                           formaction="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/bulk/extend') }}">Extend</button>
-                  <a class="btn secondary" href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}?bulk=open#{{ pager_anchor }}">Cancel</a>
+                  <a class="btn secondary" data-bulk-extend-cancel
+                     href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}?bulk=open#{{ pager_anchor }}">Cancel</a>
                 </div>
               </div>
             {% endif %}
@@ -282,6 +283,14 @@
               event.preventDefault();
               extendForm.hidden = false;
             });
+            // Cancel closes it in place too, so the ticks survive.
+            var cancel = extendForm.querySelector('[data-bulk-extend-cancel]');
+            if (cancel) {
+              cancel.addEventListener('click', function (event) {
+                event.preventDefault();
+                extendForm.hidden = true;
+              });
+            }
           }
           // Close now asks first (author, 2026-12-05).
           var close = block.querySelector('[data-bulk-close-now]');
