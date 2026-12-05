@@ -641,6 +641,19 @@ is then compared with now: the extension reopens the session for that
 reviewer, with a deadline. It may be set only while the session is
 `expired` and the release has not started (`reviewer_end_refusal`).
 
+**A bulk extension** (the Invitations page's Bulk actions block,
+`spec/operations_pages.md`) is this rule applied per reviewer, not a second
+one. It checks the phase and the End once, then for each reviewer in the
+ticked status groups: **never shortens** (a reviewer whose own End is
+already the same or later is skipped and counted), and reopens one closed
+early, with `reviewer.reopened` (`reason="extended"`), as the one-reviewer
+save does. **It reads its set at the click**, not from the page the operator
+was looking at, and acts under one session lock, under which each reviewer's
+progress is read again: a reviewer who left the ticked groups since the page
+loaded or since the click (most often by submitting) is not acted on, and
+the result says how many. A reviewer in *Not yet sent* stays in it whatever
+their progress, as the table shows them.
+
 POST routes (save / submit / clear) gate on it through
 `_write_refusal`, which also refuses a session that isn't `ready` or
 `expired` and a reviewer with no included assignment; a refusal is a

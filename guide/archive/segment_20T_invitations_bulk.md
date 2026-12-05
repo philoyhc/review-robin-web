@@ -1,6 +1,6 @@
 # Segment 20T — Show all invitations, and bulk actions by status
 
-**Opened:** 2026-12-05 · **Mockup:** `guide/segment_20T_invitations_bulk_mockup.html` (approved 2026-12-05) · **Theme:** see every invitation on one page, and act on a status group of reviewers at once, starting with the End extension · **Related:** `guide/archive/segment_20S_reviewer_end.md` (one reviewer's End), `spec/operations_pages.md`, `spec/lifecycle.md`
+**Opened:** 2026-12-05 · **Mockup:** `guide/archive/segment_20T_invitations_bulk_mockup.html` (approved 2026-12-05) · **Theme:** see every invitation on one page, and act on a status group of reviewers at once, starting with the End extension · **Related:** `guide/archive/segment_20S_reviewer_end.md` (one reviewer's End), `spec/operations_pages.md`, `spec/lifecycle.md`
 
 ## Opportunity
 
@@ -60,30 +60,35 @@ Taken 2026-12-05 at `fb1d97652`.
 
 ## Status
 
-**Placement revised before the build** (author, 2026-12-05):
-- **Not a card above the table.** The Bulk actions block sits inside the Invitations table card, at the top of the toolbar's left pane, above *Show columns*.
-- **Collapsible:** a `<details>` disclosure, closed by default, with the page guidance's triangle (`.page-guidance`) but the card's own background.
-- **Approved in the mockup:**
-  - The groups are checkboxes with counts, and every group but *Submitted* is ticked by default.
-  - A count line names who an action reaches.
-  - The actions follow the phase:
-    - *Close now* (Outline-amber, with a confirm) and *Open now* while Activated and before the end (20U, now shipped);
-    - *Extend End…* (Primary) and *Remove extensions* (Outline-amber) once Closed and before release.
-  - In any other phase the block is not shown, rather than shown disabled.
-  - A result notice follows each action.
+**Closed 2026-12-05.** The ladder ran as planned:
+1. The plan (#4383), then the mockup and the placement revision (#4396).
+2. *Show all* (#4397).
+3. The Bulk actions block (#4398).
+4. The four actions (#4399).
+5. The close.
 
-So rung 3's scaffold is that block, and rung 4 builds all four actions, since 20U has landed. They live in one service, `app/services/reviewer_end_bulk.py` (`apply`), not four functions on `reviewer_end`. Each action takes the lock once, re-reads each reviewer and their progress, and writes the one-reviewer event plus a batch event. *Extend End…* opens its form in place, without a reload, so the ticked groups survive.
+**Decisions confirmed at build** (author, 2026-12-05). These supersede the Decision above:
+- **Placement:** the block sits inside the Invitations table card, at the top of the toolbar's left pane, above *Show columns*, not on a card of its own.
+- **Disclosure:** it is a `<details>` closed by default, on the card's own background.
+- **Phases:** all four actions are built, by phase. *Close now* and *Open now* are 20U's; *Extend End…* and *Remove extensions* are 20S's. No other phase shows a block.
+- **Show all:** Invitations only.
+- **Groups are the table's own Status filter groups** (judgment call). A submitted reviewer whose invitation was never sent sits in *Not yet sent*, and a bulk action over that group reaches them. This was raised with the author.
 
-**Cold read at rung 4** (one `diff-reviewer`, cumulative from `d7865ae23`). Fixed in rung 4:
-- **Enter in the End box submitted *Remove extensions*.** The form's first submit is now *Extend*.
-- **The set is resolved at the click,** from every row, as the table's own groups. The page posts the count it showed, so the result says how many left the groups since. It replaces the under-lock re-check of "submitted meanwhile", which double-counted a submitted reviewer whose invitation is unsent, since the table lists them under *Not yet sent*.
-- **Refusals keep the ticks and the typed End,** and the codes keep released and archived apart.
-- **An empty selection is refused** and writes nothing.
-- **Close stamps one time** for the whole batch.
-- **The per-reviewer writes are shared** with the card (`reviewer_end.extend_locked`, `clear_locked`, `close_locked`).
-- **Tests added:** more than 200 reviewers; a count of the events; an extension reopening a closed reviewer; remove; an empty selection; Enter.
+**Divergences from the plan:**
+- **Who an action reaches** is resolved at the click, from every row, with each reviewer's group at that moment. Under the lock, progress is read again, and a reviewer who moved into an unticked group is left alone (Codex on #4399). The page posts the count it showed, and the result says how many left the groups. A reviewer in *Not yet sent* stays there, as the table shows them; the cold read's version of this check had double-counted that case.
+- **No count line in the Extend form.** The block's count line serves it.
+- **The service** is `app/services/reviewer_end_bulk.py` (`apply`), not four functions on `reviewer_end`. Its per-reviewer writes are the card's own (`extend_locked`, `clear_locked`, `close_locked`, `reopen`).
 
-**Groups are the table's** (judgment call): a submitted reviewer whose invitation was never sent is in *Not yet sent*, as the Status filter shows them, and a bulk action over that group reaches them.
+**Reads:** one cumulative `diff-reviewer` read, from `d7865ae23` over rungs 1–4. Everything it found was fixed in #4399:
+- Enter in the End box submitted *Remove extensions*.
+- Refusals lost the ticks and mixed up the refusal codes.
+- An empty selection wrote an event.
+- Close used several timestamps across the batch.
+- The per-reviewer writes were copies.
+- An inline style.
+- Gaps in the tests, including more than 200 reviewers.
+
+Codex raised the inline style on #4398, and on #4399 the lock race and *Remove extensions* being blocked by the End field's validation (`formnovalidate`). The close's `spec-writer` pass found that *Cancel* reset the ticks, which is fixed in #4399. It found no other divergence.
 
 ## PR ladder
 

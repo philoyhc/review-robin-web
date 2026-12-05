@@ -253,7 +253,8 @@ The table card opens with a **two-pane toolbar**
 pages and Assignments carry — `spec/setup_pages.md`, § *The table
 toolbar*, states the shape once. The left pane says what the table is
 showing: the `Show columns:` chip row, the pager cluster, and the
-preview-count line. The right pane carries the **filter strip**, a
+preview-count line. On the Invitations page the **Bulk actions** block
+(below) sits above them. The right pane carries the **filter strip**, a
 `GET` form whose submit is labeled **`Search`**.
 
 Both panes are bare — card geometry without a card's border, fill or
@@ -292,8 +293,8 @@ than at the top of the page — the same landing target the pager takes
 of the table card and above the rows it counts, in
 `.table-showing-hint` — the same helper and partial the four roster
 pages and Assignments use (`spec/setup_pages.md`, "Preview tables").
-**The whole left pane is gated on there being rows**, chips and pager
-with it, which is where these three Operations pages differ from the
+**The chips, pager and count line are gated on there being rows** (the
+Bulk actions block is gated on the phase alone), which is where these three Operations pages differ from the
 four rosters: there the pager and count line are included
 unconditionally and self-guard. The difference is kept: an empty
 pane and an absent pane look the same, and aligning it would alter what
@@ -307,6 +308,15 @@ unfiltered view pages at **200**, with the `.table-pager-cluster`
 (`spec/ui_elements.md` §10) above and below the table and `?offset=`
 clamped rather than rejected — the rosters' rules exactly, shared
 through `views.build_pager` and `_page_operations_rows`.
+
+**Show all (Invitations only).** While an unfiltered view is paged, a
+*Show all N* link follows the pager cluster and sets `?show=all`: every row
+renders, with no pager. *Showing all N · Show 200 per page* then returns
+to paging. The mode lives in the URL, never a cookie, so a large page is
+opted into each time. It overrides `?offset=`; an unknown value pages as
+before; a filtered view ignores it, being uncapped already. Sorting is
+unchanged. The Responses page has no such link and `_page_operations_rows`
+behaves as before for it.
 
 **A filtered view stays uncapped here**, which is the one place these
 two differ from the four Setup pages. Those carry a 500 filtered cap;
@@ -325,6 +335,84 @@ reviewers.`, or nothing at all.
 sentence and the pager read the same filter flag, so they cannot
 disagree about which mode the page is in, and a filter that ran and
 excluded nothing is worth saying.
+
+### Bulk actions (Invitations)
+
+A collapsible `<details class="bulk-actions">`, **closed by default**, at
+the top of the table card's left toolbar pane, above *Show columns*. It
+takes the page guidance's disclosure triangle (`.page-guidance`) on the
+card's own background. It opens itself after an action or refusal, and with
+`?bulk=…`. It is a block of the table card, not a card of its own, and not
+gated on there being rows.
+
+**The phase decides the block and its pair of actions**
+(`views.bulk_phase`); in any other phase the block is absent, not
+disabled:
+
+| Phase | Actions |
+|---|---|
+| Activated (`ready`), before the review's end (`reviewer_end.close_open_refusal`) | **Close now** (Outline-amber, browser confirm counting those it will close) / **Open now** (Secondary) |
+| Closed (`expired`), before *Release responses from* (`session_lifecycle.reviewer_end_refusal`) | **Extend End…** (Primary) / **Remove extensions** (Outline-amber) |
+
+**Groups.** Four checkboxes, each with its count over **every row** of the
+table, never the current page or the search: the Status filter's own groups
+(`INVITATIONS_STATUS_OPTIONS`: *Not yet sent*, *Sent, not started*, *In
+progress*, *Submitted*). A reviewer sits in exactly one, by the table's
+`summary_state`, so a submitted reviewer whose invitation was never sent is
+in *Not yet sent*. Inactive reviewers and those with no included assignment
+are in none. **Default: every group but *Submitted*** (everyone who hasn't
+submitted); the ticks are carried back (`groups` in the query) after an
+action or a refusal. A live count line names who the ticks reach, and how
+many of them already have the effect (closed, or an extension that counts).
+
+**Extend End…** opens an inline form in place, with no reload, so the ticks
+survive: one End (the shared `datetime_field`, in the session's zone), the
+rule in a line, **Extend** (Primary) and **Cancel**. Without script the
+button is a link to `?bulk=extend`. **Enter in the End box extends**, never
+removes.
+
+**`POST /operator/sessions/{id}/invitations/bulk/{action}`**, `action` one
+of `extend`, `remove`, `close`, `open` (any other is 404). The route
+resolves the ticked groups to reviewers **at the click**, from every row,
+each with the group they were in, and posts the page's count (`seen`)
+beside them, then calls `reviewer_end_bulk.apply` (`spec/architecture.md`).
+One session lock; the phase, and for `extend` the End, are checked once;
+each reviewer's progress is read again under it, and one whose progress has
+moved them into an unticked group since the click is left alone and counted
+(*Not yet sent* stays as the table shows it); then per reviewer the rule of
+the one-reviewer card (`spec/lifecycle.md` §4.1):
+
+- **extend** sets the End unless the reviewer's own is the same or later
+  (never shortened), and reopens one closed early;
+- **remove** clears an own End where set;
+- **close** and **open** close or reopen, one time stamp for the batch.
+
+A reviewer with nothing to do is counted as unchanged, not an error.
+
+**Refusals** write nothing and redirect with the cause above the block, the
+ticks and the typed End kept (`bulk_error`, sentences in
+`services/reviewer_end.py`): the phase codes of the one-reviewer card (not
+closed, archived, released, and for *Close now* / *Open now* "Available
+while the session is Activated, before its End."); for `extend`, not later /
+not before release / unparseable, as the Invitation card's Save refuses them (*Per-row drill-in*); and **"Tick at least
+one group."** for an empty selection.
+
+**The result notice** follows each action, above the groups, as
+*{Extended|Removed the extension of|Closed|Reopened} {done} of {selected}
+reviewers.* `selected` is the count the page showed. Then, when non-zero,
+*{n} left the ticked groups since the page loaded, most often by
+submitting.* and *{n} {already had a later End|had none|were already
+closed|were not closed}.*, for example *Extended 34 of 35 reviewers. 1 left
+the ticked groups since the page loaded, most often by submitting. 3 already
+had a later End.*
+
+**Audit.** One per-reviewer event each, as the card writes it, then one
+batch event (`reviewers.end_extended` / `reviewers.end_cleared` /
+`reviewers.closed_early` / `reviewers.reopened`;
+`spec/architecture.md` "Audit-event detail schema"). A bulk extension sends
+no email, so the linked-application email lock does not apply. Bulk
+*Resend* and reminders by group are not here; they wait on bulk email
+(14G).
 
 ### Table columns
 

@@ -1,6 +1,6 @@
 # Segment 20U — Close now and Open now for one reviewer
 
-**Opened:** 2026-12-05 · **Revised:** 2026-12-05, before any build (author) · **Theme:** an operator closes the session for one reviewer before its End, and reopens them, from that reviewer's card · **Related:** `guide/archive/segment_20S_reviewer_end.md` (one reviewer's End), `guide/segment_20T_invitations_bulk.md` (bulk actions), `spec/lifecycle.md`
+**Opened:** 2026-12-05 · **Revised:** 2026-12-05, before any build (author) · **Theme:** an operator closes the session for one reviewer before its End, and reopens them, from that reviewer's card · **Related:** `guide/archive/segment_20S_reviewer_end.md` (one reviewer's End), `guide/archive/segment_20T_invitations_bulk.md` (bulk actions), `spec/lifecycle.md`
 
 ## Opportunity
 
@@ -128,7 +128,7 @@ Taken 2026-12-05 at `82c435bfd`.
 
 The first version, merged in #4383 and replaced before any build (author, 2026-12-05). Its `Doc impact` heading is suffixed so the close reads the section above.
 
-**Opened:** 2026-12-05 · **Theme:** an operator closes the session for one reviewer before the session's End, and the early end survives revert · **Related:** `guide/archive/segment_20S_reviewer_end.md` (one reviewer's extension), `guide/segment_20T_invitations_bulk.md` (bulk actions), `spec/lifecycle.md`
+**Opened:** 2026-12-05 · **Theme:** an operator closes the session for one reviewer before the session's End, and the early end survives revert · **Related:** `guide/archive/segment_20S_reviewer_end.md` (one reviewer's extension), `guide/archive/segment_20T_invitations_bulk.md` (bulk actions), `spec/lifecycle.md`
 
 ### Opportunity
 
