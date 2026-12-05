@@ -36,6 +36,10 @@ class Reviewer(Base, TimestampMixin):
     # ``reviewers.ARRIVAL_GAP`` of surface GETs (``reviewers.mark_opened``).
     # ``Invitation.opened_at`` is the first follow of one invitation's link only.
     last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Segment 20S: this reviewer's own End, set by an operator once the
+    # session has closed and before responses release. Until it, they
+    # alone save and submit; null for everyone else.
+    end_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     session: Mapped[ReviewSession] = relationship(back_populates="reviewers")
     assignments: Mapped[list[Assignment]] = relationship(

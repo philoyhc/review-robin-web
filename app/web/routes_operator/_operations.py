@@ -10,6 +10,7 @@ monitoring redirect).
 
 from __future__ import annotations
 
+from datetime import UTC
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, status
@@ -28,10 +29,13 @@ from app.db.models import (
 from app.db.session import get_db
 from app.services import (
     assignments,
+    date_formatting,
     email_dispatch,
     invitations,
     linked_apps,
     monitoring,
+    reviewer_end,
+    sessions,
     validation,
 )
 from app.services import session_lifecycle as lifecycle
@@ -667,6 +671,9 @@ def invitation_reviewer_detail(
     request: Request,
     reviewer_id: int,
     email: str = "invitation",
+    edit: str | None = None,
+    end_error: str | None = None,
+    end_value: str | None = None,
     review_session: ReviewSession = Depends(require_session_operator),
     user: User = Depends(get_or_create_user),
     db: Session = Depends(get_db),
@@ -784,9 +791,18 @@ def invitation_reviewer_detail(
             "invite_url": invite_url,
             "invite_url_superseded": invite_url_superseded,
             "delivery_status": delivery_status,
-            # Segment 20S — the card's four dates and its End and Resend
-            # buttons (inert until rungs 3 and 4).
-            "dates": views.reviewer_dates(db, review_session, invitation),
+            # Segment 20S — the card's four dates, End's edit (rung 3) and
+            # Resend (inert until rung 4). `?edit=end` opens End's form;
+            # a refused save comes back with its code and the typed text.
+            "dates": (dates := views.reviewer_dates(db, review_session, invitation, reviewer)),
+            "end_editing": edit == "end" and dates.end_edit_refusal is None,
+            "end_error": reviewer_end.MESSAGES.get(end_error or ""),
+            "end_value": end_value
+            if end_value is not None
+            else date_formatting.format_datetime_box(
+                reviewer.end_at, sessions.resolve_session_timezone(review_session)
+            ),
+            "session_zone": sessions.resolve_session_timezone(review_session),
             "email_tabs": views.EMAIL_PREVIEW_TABS,
             "active_email_tab": active_email_tab,
             "email_body": email_body,
@@ -795,6 +811,70 @@ def invitation_reviewer_detail(
                 review_session, reviewer.name
             ),
         },
+    )
+
+
+def _detail_url(review_session: ReviewSession, reviewer: Reviewer, query: str = "") -> str:
+    base = f"/operator/sessions/{review_session.public_id}/invitations/reviewers/{reviewer.id}"
+    return f"{base}{'?' + query if query else ''}#invitation-dates"
+
+
+@router.post("/sessions/{session_id}/invitations/reviewers/{reviewer_id}/end")
+def invitation_reviewer_end_set(
+    request: Request,
+    reviewer_id: int,
+    end_at: str = Form(default=""),
+    review_session: ReviewSession = Depends(require_session_operator),
+    user: User = Depends(get_or_create_user),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    """Save one reviewer's own End (segment 20S rung 3). A refusal goes
+    back to the open form with its reason and the text as typed."""
+    reviewer = _require_reviewer_in_session(db, review_session, reviewer_id)
+    typed = date_formatting.box_text(end_at)
+    try:
+        when = date_formatting.parse_local_datetime(
+            typed, sessions.resolve_session_timezone(review_session)
+        ).replace(tzinfo=UTC)
+        reviewer_end.set_end(
+            db, review_session=review_session, reviewer=reviewer, end_at=when, user=user
+        )
+    except (ValueError, reviewer_end.ReviewerEndRefused) as exc:
+        code = (
+            exc.code if isinstance(exc, reviewer_end.ReviewerEndRefused) else reviewer_end.INVALID
+        )
+        query = urlencode({"edit": "end", "end_error": code, "end_value": typed})
+        return urls.redirect(
+            request,
+            url=_detail_url(review_session, reviewer, query),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return urls.redirect(
+        request, url=_detail_url(review_session, reviewer), status_code=status.HTTP_303_SEE_OTHER
+    )
+
+
+@router.post("/sessions/{session_id}/invitations/reviewers/{reviewer_id}/end/remove")
+def invitation_reviewer_end_remove(
+    request: Request,
+    reviewer_id: int,
+    review_session: ReviewSession = Depends(require_session_operator),
+    user: User = Depends(get_or_create_user),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    """Remove one reviewer's own End (segment 20S rung 3)."""
+    reviewer = _require_reviewer_in_session(db, review_session, reviewer_id)
+    try:
+        reviewer_end.clear_end(db, review_session=review_session, reviewer=reviewer, user=user)
+    except reviewer_end.ReviewerEndRefused as exc:
+        query = urlencode({"end_error": exc.code})
+        return urls.redirect(
+            request,
+            url=_detail_url(review_session, reviewer, query),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return urls.redirect(
+        request, url=_detail_url(review_session, reviewer), status_code=status.HTTP_303_SEE_OTHER
     )
 
 
