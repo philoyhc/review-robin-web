@@ -1225,7 +1225,8 @@ def test_resend_waits_for_a_sent_invitation(client: TestClient, db: Session) -> 
     resend = end[end.index("data-resend") :]
     resend = resend[: resend.index(">")]
     assert "disabled" not in resend
-    assert 'type="button"' in end[end.rindex("<button", 0, end.index("data-resend")) :]
+    # Rung 4: a real send, posted by its own form.
+    assert f'action="/operator/sessions/{session.public_id}/invitations/reviewers/' in end
 
 
 def _closed_by_hand(client: TestClient, db: Session, code: str) -> tuple[ReviewSession, Reviewer]:
@@ -1352,6 +1353,101 @@ def test_end_removal_clears_and_is_audited(client: TestClient, db: Session) -> N
     ).scalar_one()
     end = _end_row(_invitation_dates(_detail(client, db, session)))
     assert "data-end-remove" not in end and "<s " not in end
+
+
+def _sent(client: TestClient, db: Session, code: str) -> tuple[ReviewSession, Reviewer, Invitation]:
+    session = _ready_session(client, db, code=code)
+    invitation = db.execute(
+        select(Invitation).where(Invitation.session_id == session.id)
+    ).scalar_one()
+    client.post(f"/operator/sessions/{session.public_id}/invitations/{invitation.id}/send")
+    reviewer = db.execute(
+        select(Reviewer).where(Reviewer.id == invitation.reviewer_id)
+    ).scalar_one()
+    return session, reviewer, invitation
+
+
+def _resend(client: TestClient, session: ReviewSession, reviewer: Reviewer):  # noqa: ANN202
+    return client.post(
+        f"/operator/sessions/{session.public_id}/invitations/reviewers/{reviewer.id}/resend",
+        follow_redirects=False,
+    )
+
+
+def _invite_link(body: str) -> str:
+    match = re.search(r"https?://\S+/me/invite/[A-Za-z0-9_\-]+", body)
+    assert match is not None
+    return match.group(0)
+
+
+def test_resend_sends_the_invitation_again_with_the_same_link(
+    client: TestClient, db: Session
+) -> None:
+    """Segment 20S rung 4: Resend invitation writes a second invitation
+    email, sent as the operator, with the link already in the reviewer's
+    inbox; it is audited."""
+    session, reviewer, invitation = _sent(client, db, "resend-same")
+    first = db.execute(
+        select(EmailOutbox).where(EmailOutbox.invitation_id == invitation.id)
+    ).scalar_one()
+
+    response = _resend(client, session, reviewer)
+    assert response.status_code == 303
+    rows = (
+        db.execute(
+            select(EmailOutbox)
+            .where(EmailOutbox.invitation_id == invitation.id)
+            .order_by(EmailOutbox.id)
+        )
+        .scalars()
+        .all()
+    )
+    assert len(rows) == 2
+    second = rows[1]
+    assert second.kind == "invitation"
+    assert second.status == "sent" and second.backend == "graph"
+    assert _invite_link(second.body) == _invite_link(first.body)
+    assert db.execute(
+        select(AuditEvent).where(AuditEvent.event_type == "invitation.resent")
+    ).scalar_one()
+
+
+def test_resend_works_on_a_closed_session_and_gives_the_reviewers_end(
+    client: TestClient, db: Session
+) -> None:
+    """Segment 20S rung 4: an extended reviewer's resend goes out after the
+    close, and its `$deadline` is their own End."""
+    session, reviewer, invitation = _sent(client, db, "resend-closed")
+    client.post(f"/operator/sessions/{session.public_id}/workflow/close")
+    db.refresh(session)
+    later = datetime.now(UTC) + timedelta(days=2)
+    client.post(_end_url(session, reviewer), data={"end_at": _box(later)})
+    db.refresh(reviewer)
+    assert reviewer.end_at is not None
+
+    assert _resend(client, session, reviewer).status_code == 303
+    last = (
+        db.execute(
+            select(EmailOutbox)
+            .where(EmailOutbox.invitation_id == invitation.id)
+            .order_by(EmailOutbox.id.desc())
+        )
+        .scalars()
+        .first()
+    )
+    assert last is not None
+    assert later.strftime("%Y-%m-%d %H:%M") in last.body
+
+
+def test_resend_refuses_an_unsent_invitation(client: TestClient, db: Session) -> None:
+    """Segment 20S rung 4: nothing has been sent, so there is nothing to
+    resend; the route refuses and queues nothing."""
+    session = _ready_session(client, db, code="resend-unsent")
+    reviewer = db.execute(select(Reviewer).where(Reviewer.session_id == session.id)).scalar_one()
+    assert _resend(client, session, reviewer).status_code == 409
+    assert (
+        db.execute(select(EmailOutbox).where(EmailOutbox.session_id == session.id)).first() is None
+    )
 
 
 def test_detail_page_url_region_distinguishes_its_states(client: TestClient, db: Session) -> None:
