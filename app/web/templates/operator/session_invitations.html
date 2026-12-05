@@ -212,6 +212,17 @@
            rosters" and `spec/ui_elements.md` §10
            (`.table-card-toolbar`) put it. #}
         {% include "operator/partials/_pager_cluster.html" %}
+        {# Segment 20T — Show all: every row of an unfiltered view. #}
+        {% if pager %}
+          <p class="muted table-showing-hint" data-show-all>
+            <a href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}?show=all#{{ pager_anchor }}">Show all {{ show_all_total }}</a>
+          </p>
+        {% elif show_all %}
+          <p class="muted table-showing-hint" data-show-all>
+            Showing all {{ show_all_total }} &middot;
+            <a href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}#{{ pager_anchor }}">Show {{ page_size }} per page</a>
+          </p>
+        {% endif %}
         {% include "operator/partials/_preview_count_line.html" %}
       {% endif %}
       </div>
