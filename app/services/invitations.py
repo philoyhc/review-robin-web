@@ -39,6 +39,41 @@ log = get_logger(__name__)
 
 INVITATION_KIND = "invitation"
 
+
+def latest_invitation_outbox_by_reviewer(db: Session, session_id: int) -> dict[int, EmailOutbox]:
+    """One latest ``kind="invitation"`` outbox row per reviewer (by
+    created_at, then id, descending). Feeds the Invitations table's Email
+    Status column and the bulk actions' re-read (segment 20T)."""
+    rows = db.execute(
+        select(EmailOutbox)
+        .where(
+            EmailOutbox.session_id == session_id,
+            EmailOutbox.kind == INVITATION_KIND,
+            EmailOutbox.reviewer_id.is_not(None),
+        )
+        .order_by(EmailOutbox.created_at.desc(), EmailOutbox.id.desc())
+    ).scalars()
+    out: dict[int, EmailOutbox] = {}
+    for row in rows:
+        rid = row.reviewer_id
+        if rid is not None and rid not in out:
+            out[rid] = row
+    return out
+
+
+def invitation_email_status(invitation: Invitation | None, outbox_row: EmailOutbox | None) -> str:
+    """The invitation email's status as the Invitations table shows it:
+    the latest outbox row's status, or ``"not sent"``.
+
+    A regenerate resets the invitation to ``pending`` and clears its
+    ``sent_at`` but leaves the old token's outbox row, so the invitation's
+    own state gates what the outbox says (findings O2), the same split the
+    reviewer detail's Invitation card makes."""
+    if outbox_row is None or invitation is None or invitation.status == "pending":
+        return "not sent"
+    return outbox_row.status
+
+
 # ``email_outbox.subject`` is ``String(255)``; Postgres refuses a longer
 # value, and a long session name can push a rendered subject past it,
 # so every outbox writer cuts the subject to fit.

@@ -649,11 +649,9 @@ already the same or later is skipped and counted), and reopens one closed
 early, with `reviewer.reopened` (`reason="extended"`), as the one-reviewer
 save does. **It reads its set at the click**, not from the page the operator
 was looking at, and acts under one session lock, under which each reviewer's
-progress is read again: a reviewer who left the ticked groups since the page
-loaded or since the click (most often by submitting) is not acted on, and
-the result says how many. Submitting moves anyone into *Submitted*, invited
-or not; short of that, a reviewer in *Not yet invited* stays in it, as the
-table shows them.
+group is read again, by the table's own rule: a reviewer who left the ticked
+groups since the page loaded or since the click (most often by submitting)
+is not acted on, and the result says how many.
 
 POST routes (save / submit / clear) gate on it through
 `_write_refusal`, which also refuses a session that isn't `ready` or

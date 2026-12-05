@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.identity import AuthenticatedUser
-from app.db.models import AuditEvent, Reviewer, ReviewSession, User
+from app.db.models import Assignment, AuditEvent, Response, Reviewer, ReviewSession, User
 from app.web.views._invitations import build_invitations_rows
 
 from .test_reviewer_refused_writes import _ready_session
@@ -308,6 +308,45 @@ def test_a_reviewer_not_invited_who_submits_since_the_click_is_left_alone(
         user=db.execute(select(User).where(User.email == alice.email)).scalar_one(),
     )
     assert result.done == 0 and result.left_groups == 1
+
+
+def test_the_re_read_uses_the_tables_group_not_the_clicked_one(
+    client: TestClient, db: Session, make_client, alice: AuthenticatedUser
+) -> None:
+    """diff-reviewer on #4401: Rae, never invited, is *Submitted* at the
+    click, then changes an answer (which clears the submit). Under the lock
+    she is *Not yet invited*, as the table shows her, not *Not yet
+    submitted*: left alone with that group unticked, acted on with it
+    ticked."""
+    from app.services import reviewer_end_bulk
+
+    from .test_reviewer_own_end import _submit_rae
+
+    review_session = _ready_session(client, db, code="bulk-unsubmit")
+    rae = _reviewers(db, review_session)["rae@example.edu"]
+    _submit_rae(make_client, db, review_session)
+    for response in db.execute(
+        select(Response).join(Assignment).where(Assignment.reviewer_id == rae.id)
+    ).scalars():
+        response.submitted_at = None
+    db.commit()
+    operator = db.execute(select(User).where(User.email == alice.email)).scalar_one()
+
+    def close(groups: list[str]) -> reviewer_end_bulk.BulkResult:
+        return reviewer_end_bulk.apply(
+            db,
+            action="close",
+            review_session=review_session,
+            members={rae.id: "submitted"},
+            groups=groups,
+            seen=1,
+            user=operator,
+        )
+
+    left = close(["submitted", "in_progress"])
+    assert left.done == 0 and left.left_groups == 1
+    acted = close(["submitted", "not_sent"])
+    assert acted.done == 1 and acted.left_groups == 0
 
 
 def test_a_submitted_reviewer_never_invited_is_in_submitted(
