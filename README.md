@@ -178,7 +178,7 @@ workers stay isolated. The SQLite CI job runs `pytest -n auto`.
 it checks application code and the five test trees (segments 22C,
 22D) in strict mode (22E), with the private-name rule off and the test
 trees relaxing the strict rules they fail (`pyproject.toml`); CI's `test`
-and `residential` jobs run it after lint. Run it with the venv active: it resolves imports from the
+and `package` jobs run it after lint. Run it with the venv active: it resolves imports from the
 `python` on PATH. The SQLAlchemy floor is `>=2.1` because pyright's
 reading of `Select` and `Result` differs between 2.0 and 2.1.
 
@@ -193,10 +193,10 @@ serve the app live with fake auth and drive it with Chromium through
 Python Playwright, a dev dependency pinned to the minor whose
 Chromium build the web sandbox ships. They skip, saying why, when no
 Chromium is installed; run `python -m playwright install chromium`
-once to enable them locally. The SQLite CI job and the residential lane
+once to enable them locally. The SQLite CI job and the `package` job
 install Chromium and set `RRW_REQUIRE_BROWSER=1`, which turns that skip
-into a failure; the residential lane's is for Residential's own browser
-tests, every `*_browser.py` in `residentialapps/tests/`.
+into a failure; the `package` job's is for the packages' own browser
+tests, every `*_browser.py` in a package's `tests/`.
 `tests/integration/test_inline_scripts_parse.py` needs `node` on PATH
 and skips without it. CI's `ubuntu-latest` runners have `node`, but no
 switch turns that skip into a failure, so read the skip list rather than

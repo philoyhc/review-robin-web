@@ -118,8 +118,8 @@ in-memory SQLite database and builds the schema **directly from the ORM
 metadata** (`Base.metadata.create_all`) — the deliberate fast path, so a
 default `pytest` run does not replay the migration chain. The Alembic
 migration chain (`alembic upgrade head` **and** the full `downgrade base +
-upgrade head` round-trip) is instead exercised on every PR that changes
-more than prose by the
+upgrade head` round-trip) is instead exercised on every PR in the `rrw`
+or `full` lane (`tools/ci_lanes.py`, segment 22K) by the
 `ci-postgres` job against `postgres:16`, so model/migration drift surfaces
 in CI. The same fixture honours `TEST_DATABASE_URL` — and only that, never
 `DATABASE_URL`, because on Postgres it **drops and rebuilds the `public`
@@ -151,7 +151,9 @@ teardown, so tests do not pollute each other.
   shards (`postgres (unit)`, which also runs the migrations, and
   `tests/integration` cut in two by file name, at a point measured by time,
   `postgres (integration-a)` and `postgres (integration-b)`; segment
-  22I) on every PR that changes more than prose (`tools/ci_lanes.py`). The `engine` fixture
+  22I) on every PR in the `rrw` or `full` lane (`tools/ci_lanes.py`); a PR
+  touching only `applydesk/` or `utilityapps/` runs `postgres (<lane>)`
+  instead, that package's own chain and its lane's tests (segment 22K). The `engine` fixture
   in `tests/conftest.py` honours `TEST_DATABASE_URL` (the job sets it
   from its `DATABASE_URL`) so the same test bodies cover both dialects.
 
