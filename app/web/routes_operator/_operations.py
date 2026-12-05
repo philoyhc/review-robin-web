@@ -500,6 +500,7 @@ def invitations_index(
     q: str = "",
     offset: int = 0,
     show: str = "",
+    bulk: str | None = None,
     super_status: str | None = None,
     super_button: str | None = None,
     super_step: str | None = None,
@@ -635,6 +636,12 @@ def invitations_index(
             # Segment 20T — *Show all N* beside the pager, or *Show 200
             # per page* while every row shows.
             "show_all": show_all,
+            # Segment 20T — the Bulk actions block over every row (all
+            # groups, never one page); ``?bulk=extend`` opens its form.
+            "bulk": views.build_bulk_actions(review_session, all_rows),
+            "bulk_open": bulk is not None,
+            "bulk_extend": bulk == "extend",
+            "session_zone": sessions.resolve_session_timezone(review_session),
             "show_all_total": len(matching),
             "page_size": views.PAGE_SIZE,
             # The fragment the range links land on (19J.8): the

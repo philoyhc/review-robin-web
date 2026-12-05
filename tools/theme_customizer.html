@@ -2426,6 +2426,43 @@
       body.ui-v2 .page-guidance[open] > summary::after {
         transform: rotate(180deg);
       }
+      /* Segment 20T — the Invitations table card's Bulk actions block:
+         the page guidance's disclosure (summary, triangle, closed by
+         default) on the card's own background, inside a light frame. */
+      body.ui-v2 details.bulk-actions {
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        padding: 6px 12px;
+        margin: 0 0 10px;
+      }
+      body.ui-v2 .bulk-actions > summary {
+        cursor: pointer;
+        font-weight: 600;
+        list-style: none;
+      }
+      body.ui-v2 .bulk-actions > summary::-webkit-details-marker {
+        display: none;
+      }
+      body.ui-v2 .bulk-actions > summary::after {
+        content: "\25BE";
+        display: inline-block;
+        margin-left: 0.4em;
+        line-height: 1;
+        transition: transform 0.15s ease-out;
+      }
+      body.ui-v2 .bulk-actions[open] > summary::after {
+        transform: rotate(180deg);
+      }
+      body.ui-v2 .bulk-actions-groups {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        margin: 8px 0 0;
+      }
+      body.ui-v2 .bulk-actions-groups label {
+        font-weight: normal;
+        white-space: nowrap;
+      }
       /* 19P.1 rung 2a — two columns, but only where the card is full
          width. The four roster pages opt in (Reviewers, Reviewees,
          Observers and Relationships). The macro's other placements sit
