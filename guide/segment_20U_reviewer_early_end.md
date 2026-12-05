@@ -1,6 +1,6 @@
 # Segment 20U — Ending a session early for one reviewer
 
-**Opened:** 2026-12-05 · **Theme:** an operator closes the session for one reviewer before the session's End, and the early end survives revert · **Related:** `guide/segment_20S_reviewer_end.md` (one reviewer's extension), `guide/segment_20T_invitations_bulk.md` (bulk actions), `spec/lifecycle.md`
+**Opened:** 2026-12-05 · **Theme:** an operator closes the session for one reviewer before the session's End, and the early end survives revert · **Related:** `guide/archive/segment_20S_reviewer_end.md` (one reviewer's extension), `guide/segment_20T_invitations_bulk.md` (bulk actions), `spec/lifecycle.md`
 
 ## Opportunity
 

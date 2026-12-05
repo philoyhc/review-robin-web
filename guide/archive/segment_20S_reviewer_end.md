@@ -1,6 +1,6 @@
 # Segment 20S — A reviewer's own End
 
-**Opened:** 2026-12-05 · **Theme:** an operator extends one reviewer past the session's End, before responses are released · **Related:** `spec/lifecycle.md`, `spec/reviewer-surface.md`, `spec/operations_pages.md`, `guide/segment_20S_reviewer_end_mockup.html` (the mockup, approved 2026-12-05)
+**Opened:** 2026-12-05 · **Theme:** an operator extends one reviewer past the session's End, before responses are released · **Related:** `spec/lifecycle.md`, `spec/reviewer-surface.md`, `spec/operations_pages.md`, `guide/archive/segment_20S_reviewer_end_mockup.html` (the mockup, approved 2026-12-05)
 
 ## Opportunity
 
@@ -78,6 +78,48 @@ Taken 2026-12-05 at `f1f49add1`.
 | Tests on the close and the gate | 12 | `grep -rln "session_accepts_responses\|observe_deadline\|deadline_has_passed" tests \| wc -l` |
 | Tests on the drill-in | 8 | `grep -rln "invitations/reviewers/" tests \| wc -l` |
 | Migrations (head `b8e4f0a3c5d9`) | 109 | `ls alembic/versions \| wc -l` |
+
+## Status
+
+**Closed 2026-12-05.** The ladder ran as planned:
+1. Plan and mockup (#4378).
+2. Scaffold (#4379).
+3. The extension (#4380).
+4. Resend invitation (#4381).
+5. The reviewer side (#4382).
+6. The close.
+
+The author checked it in a browser on Azure before the close.
+
+**Decisions confirmed at build** (author, 2026-12-05):
+- A session closed by hand gains no notional End. An extension compares with now and reopens the session for that reviewer, with a deadline.
+- An extension counts only while later than the session's End (`session_lifecycle.reviewer_end_applies`). One left over from an earlier run, before a later End, reopens nothing.
+
+**Reads:** one cumulative `diff-reviewer` read at rung 5. Every finding was fixed in #4382:
+- the reviewer re-read at the gate;
+- `/me`'s status for an extended reviewer;
+- a stale extension reopening a later run;
+- the refusal notice naming the reviewer's own End;
+- the `$deadline` release cap;
+- `running_own_ends` moved into `app/web/views/`;
+- *Resend*'s eligibility and its message;
+- the archived reason.
+
+**Codex** found four issues, each fixed with a test:
+- the reviewer refreshed under the lock (#4380);
+- the summary and its CSV for an extended reviewer;
+- the banner's daylight-saving offset;
+- the archived refusal mapped in `check_end` (#4382).
+
+**Flagged at the close by `spec-writer`, left as shipped:**
+- The responses-received email's `$deadline` still reads the session's End (`email_templates.py`). The invitation and reminder emails read the reviewer's own End.
+- An End left over from an earlier run shows no extension and no *Remove extension* on the card, though the column keeps it.
+
+The specs say both.
+
+**Scope that moved:**
+- **Bulk extension** became segment 20T (`guide/segment_20T_invitations_bulk.md`).
+- **The opposite direction**, ending a session early for one reviewer, became 20U (`guide/segment_20U_reviewer_early_end.md`).
 
 ## PR ladder
 

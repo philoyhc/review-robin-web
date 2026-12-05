@@ -235,7 +235,7 @@ never an error — so a typo in an override cannot fail a send.
 |---|---|---|---|---|
 | `$reviewer_name` | ✓ | ✓ | ✓ | roster name; `""` in previews with no reviewer |
 | `$session_name` | ✓ | ✓ | ✓ | `session.name` |
-| `$deadline` | ✓ | ✓ | ✓ | `session.deadline` in the session's resolved zone (`sessions.resolve_session_timezone`, as `spec/timezone_display.md` requires): `YYYY-MM-DD HH:MM (GMT+8 Asia/Singapore)`, the zone named by `gmt_offset_zone_label`; `""` when unset |
+| `$deadline` | ✓ | ✓ | ✓ | `session.deadline` in the session's resolved zone (`sessions.resolve_session_timezone`, as `spec/timezone_display.md` requires): `YYYY-MM-DD HH:MM (GMT+8 Asia/Singapore)`, the zone named by `gmt_offset_zone_label`; `""` when unset. **In the invitation and reminder, a reviewer with an End of their own** reads that instead, as it counts (later than the session's End, capped at *Release responses from*; `session_lifecycle.reviewer_end_applies`, `spec/lifecycle.md` §4.1), so *Resend invitation* tells an extended reviewer their date. The responses-received email reads the session's End |
 | `$help_contact` | ✓ | ✓ | ✓ | `session.help_contact` trimmed; when unset or blank, `""` in a default body (whose line is then dropped) and in a subject, and `the person running this review` in an overridden body |
 | `$invite_url` | ✓ | ✓ | — | the reviewer's `/me/invite/{token}` URL; a fixed placeholder in previews |
 | `$submitted_at` | — | — | ✓ | latest `Response.submitted_at` for the reviewer in this session, `YYYY-MM-DD HH:MM (zone)` in the session's resolved zone, as `$deadline`; `"(not yet submitted)"` when none (previews only, in practice) |

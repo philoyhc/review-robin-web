@@ -1,6 +1,6 @@
 # Segment 20V — Close a reverted session again, and say why Prepare failed
 
-**Opened:** 2026-12-05 · **Theme:** a session reverted to Draft after it ran can return to Closed without reopening, and a failed Prepare names its error on the card · **Related:** `spec/lifecycle.md`, `spec/workflow_card.md`, `guide/segment_20S_reviewer_end.md`
+**Opened:** 2026-12-05 · **Theme:** a session reverted to Draft after it ran can return to Closed without reopening, and a failed Prepare names its error on the card · **Related:** `spec/lifecycle.md`, `spec/workflow_card.md`, `guide/archive/segment_20S_reviewer_end.md`
 
 ## Opportunity
 

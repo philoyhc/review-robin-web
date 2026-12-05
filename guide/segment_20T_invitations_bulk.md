@@ -1,6 +1,6 @@
 # Segment 20T — Show all invitations, and bulk actions by status
 
-**Opened:** 2026-12-05 · **Theme:** see every invitation on one page, and act on a status group of reviewers at once, starting with the End extension · **Related:** `guide/segment_20S_reviewer_end.md` (one reviewer's End), `spec/operations_pages.md`, `spec/lifecycle.md`
+**Opened:** 2026-12-05 · **Theme:** see every invitation on one page, and act on a status group of reviewers at once, starting with the End extension · **Related:** `guide/archive/segment_20S_reviewer_end.md` (one reviewer's End), `spec/operations_pages.md`, `spec/lifecycle.md`
 
 ## Opportunity
 
