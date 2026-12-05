@@ -1327,6 +1327,21 @@ def test_end_refusals_keep_the_form_open(
     assert reviewer.end_at is None
 
 
+def test_end_is_refused_on_an_archived_session(client: TestClient, db: Session) -> None:
+    """Segment 20S: an archived session refuses a reviewer's End, from a
+    form left open or a direct POST (Codex on #4382)."""
+    session, reviewer = _closed_by_hand(client, db, "end-refuse-archived")
+    session.status = "archived"
+    db.commit()
+    later = datetime.now(UTC) + timedelta(days=2)
+    response = client.post(
+        _end_url(session, reviewer), data={"end_at": _box(later)}, follow_redirects=False
+    )
+    assert "end_error=archived" in response.headers["location"]
+    db.refresh(reviewer)
+    assert reviewer.end_at is None
+
+
 def test_end_is_refused_while_the_session_is_open(client: TestClient, db: Session) -> None:
     """Segment 20S rung 3: an Activated session refuses a reviewer's End."""
     session = _ready_session(client, db, code="end-refuse-open")

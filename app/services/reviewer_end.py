@@ -27,6 +27,7 @@ from app.services.session_guard import lock_session
 #: A refusal's machine code, carried back to the card in the query string
 #: and turned into its sentence by :data:`MESSAGES`.
 NOT_CLOSED = "not_closed"
+ARCHIVED = "archived"
 RELEASED = "released"
 NOT_LATER = "not_later"
 NOT_BEFORE_RELEASE = "not_before_release"
@@ -35,6 +36,7 @@ NOT_SET = "not_set"
 
 MESSAGES: dict[str, str] = {
     NOT_CLOSED: lifecycle.REVIEWER_END_NOT_CLOSED,
+    ARCHIVED: lifecycle.REVIEWER_END_ARCHIVED,
     RELEASED: lifecycle.REVIEWER_END_RELEASED,
     NOT_LATER: (
         "The reviewer's End must be later than the session's End, or than now when it has none."
@@ -75,10 +77,14 @@ def check_end(
     *Release responses from* is set, before it."""
     current = now or datetime.now(UTC)
     refusal = lifecycle.reviewer_end_refusal(review_session, now=current)
-    if refusal == lifecycle.REVIEWER_END_NOT_CLOSED:
-        return NOT_CLOSED
-    if refusal == lifecycle.REVIEWER_END_RELEASED:
-        return RELEASED
+    if refusal is not None:
+        # Every refusal the lifecycle names maps to a code; one it adds
+        # later refuses as not closed rather than slipping through
+        # (Codex on #4382).
+        return {
+            lifecycle.REVIEWER_END_RELEASED: RELEASED,
+            lifecycle.REVIEWER_END_ARCHIVED: ARCHIVED,
+        }.get(refusal, NOT_CLOSED)
     end = end_at if end_at.tzinfo is not None else end_at.replace(tzinfo=UTC)
     floor = _as_utc(review_session.deadline) or current
     if end <= floor:
