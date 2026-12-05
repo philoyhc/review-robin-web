@@ -17,7 +17,7 @@ by a bulk extension.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -25,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import Reviewer, ReviewSession, User
-from app.services import audit
+from app.services import audit, monitoring
 from app.services import reviewer_end as one
 from app.services.session_guard import lock_session
 
@@ -53,6 +53,11 @@ class BulkResult:
     #: (extend), no extension (remove), already closed (close) or not
     #: closed (open).
     unchanged: int = 0
+
+
+#: A reviewer's progress pill, as the Invitations status group it puts
+#: them in once their invitation has gone out (`InvitationsRow.summary_state`).
+_PILL_GROUP = {"not started": "not_started", "in progress": "in_progress", "submitted": "submitted"}
 
 
 def _reviewers(db: Session, review_session: ReviewSession, ids: Sequence[int]) -> list[Reviewer]:
@@ -108,7 +113,7 @@ def apply(
     *,
     action: str,
     review_session: ReviewSession,
-    reviewer_ids: Sequence[int],
+    members: Mapping[int, str],
     groups: Sequence[str],
     seen: int,
     user: User,
@@ -116,9 +121,15 @@ def apply(
     now: datetime | None = None,
     correlation_id: str | None = None,
 ) -> BulkResult:
-    """Run one bulk ``action`` over ``reviewer_ids`` (the ticked
-    ``groups`` at the click); commits. ``seen`` is the count the page
-    showed for those groups.
+    """Run one bulk ``action`` over ``members`` (reviewer id to the
+    ticked group they were in at the click); commits. ``seen`` is the
+    count the page showed for those groups.
+
+    Under the lock, a reviewer's progress is read again: one whose
+    progress has moved them into an unticked group since the click (most
+    often by submitting) is left alone and counted (Codex on #4399). A
+    reviewer in *Not yet sent* stays there whatever their progress, as
+    the table shows them.
 
     Raises :class:`reviewer_end.ReviewerEndRefused`, before anything is
     written, when nothing is ticked, the phase refuses, or (extend) the
@@ -134,8 +145,15 @@ def apply(
         db.rollback()
         raise one.ReviewerEndRefused(code)
 
-    done = unchanged = 0
-    for reviewer in _reviewers(db, review_session, reviewer_ids):
+    progress = {
+        row.reviewer.id: _PILL_GROUP.get(row.pill_state)
+        for row in monitoring.per_reviewer_progress(db, review_session)
+    }
+    done = unchanged = moved = 0
+    for reviewer in _reviewers(db, review_session, list(members)):
+        if members[reviewer.id] != "not_sent" and progress.get(reviewer.id) not in groups:
+            moved += 1
+            continue
         if _apply_one(
             db,
             action=action,
@@ -149,12 +167,12 @@ def apply(
             done += 1
         else:
             unchanged += 1
-    acted_on = len(reviewer_ids)
+    resolved = len(members)
     result = BulkResult(
         action=action,
-        selected=max(seen, acted_on),
+        selected=max(seen, resolved),
         done=done,
-        left_groups=max(seen - acted_on, 0),
+        left_groups=max(seen - resolved, 0) + moved,
         unchanged=unchanged,
     )
     _batch_event(

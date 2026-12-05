@@ -101,11 +101,12 @@ def build_bulk_actions(
     return BulkActions(phase=phase, groups=tuple(groups))
 
 
-def bulk_group_reviewer_ids(rows: list[InvitationsRow], groups: list[str]) -> list[int]:
+def bulk_group_members(rows: list[InvitationsRow], groups: list[str]) -> dict[int, str]:
     """Every reviewer in the named groups, from every row of the table
-    (never one page's)."""
+    (never one page's), with the group they were in at the click; the
+    service re-checks it under the lock (Codex on #4399)."""
     wanted = set(bulk_groups(groups))
-    return [row.reviewer.id for row in rows if row.summary_state in wanted]
+    return {row.reviewer.id: row.summary_state for row in rows if row.summary_state in wanted}
 
 
 _VERBS = {

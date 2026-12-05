@@ -227,7 +227,7 @@
               {% else %}
                 <a class="btn" data-bulk-extend
                    href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}?bulk=extend#{{ pager_anchor }}">Extend End&hellip;</a>
-                <button type="submit" class="btn alert" data-bulk-remove
+                <button type="submit" class="btn alert" data-bulk-remove formnovalidate
                         formaction="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/bulk/remove') }}">Remove extensions</button>
               {% endif %}
             </p>

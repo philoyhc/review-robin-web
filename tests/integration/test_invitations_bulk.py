@@ -13,7 +13,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import AuditEvent, Reviewer, ReviewSession
+from app.auth.identity import AuthenticatedUser
+from app.db.models import AuditEvent, Reviewer, ReviewSession, User
 
 from .test_reviewer_refused_writes import _ready_session
 
@@ -254,3 +255,40 @@ def test_a_bulk_action_reaches_reviewers_past_the_first_page(
     done = _bulk(client, review_session, "close", groups=NOT_SUBMITTED, seen=210)
     assert "done=210" in done.headers["location"]
     assert all(r.closed_early_at for r in _reviewers(db, review_session).values())
+
+
+def test_a_reviewer_who_submitted_since_the_click_is_left_alone(
+    client: TestClient, db: Session, make_client, alice: AuthenticatedUser
+) -> None:
+    """Codex on #4399: group membership is re-read under the lock. Rae is
+    resolved as *Sent, not started* at the click, then submits before the
+    lock; with *Submitted* unticked she is not closed."""
+    from app.services import reviewer_end_bulk
+
+    from .test_reviewer_own_end import _submit_rae
+
+    review_session = _ready_session(client, db, code="bulk-race")
+    rae = _reviewers(db, review_session)["rae@example.edu"]
+    clicked = {rae.id: "not_started"}
+    _submit_rae(make_client, db, review_session)
+    result = reviewer_end_bulk.apply(
+        db,
+        action="close",
+        review_session=review_session,
+        members=clicked,
+        groups=["not_started", "in_progress"],
+        seen=1,
+        user=db.execute(select(User).where(User.email == alice.email)).scalar_one(),
+    )
+    assert result.done == 0 and result.left_groups == 1
+    db.refresh(rae)
+    assert rae.closed_early_at is None
+
+
+def test_remove_extensions_skips_the_end_fields_validation(client: TestClient, db: Session) -> None:
+    """Codex on #4399: a half-typed End must not block Remove extensions."""
+    review_session = _ready_session(client, db, code="bulk-novalidate")
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    block = _block(_page(client, review_session))
+    tag = block[block.index("data-bulk-remove") :]
+    assert "formnovalidate" in tag[: tag.index(">")]

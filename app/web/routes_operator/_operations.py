@@ -1080,7 +1080,7 @@ def invitations_bulk_action(
     base = f"/operator/sessions/{review_session.public_id}/invitations"
     groups = views.bulk_groups(groups)
     rows = views.build_invitations_rows(db, review_session)
-    ids = views.bulk_group_reviewer_ids(rows, groups)
+    members = views.bulk_group_members(rows, groups)
     typed = date_formatting.box_text(end_at)
     try:
         when = None
@@ -1092,7 +1092,7 @@ def invitations_bulk_action(
             db,
             action=action,
             review_session=review_session,
-            reviewer_ids=ids,
+            members=members,
             groups=groups,
             seen=seen,
             user=user,

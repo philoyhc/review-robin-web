@@ -79,7 +79,7 @@ from ._bulk_actions import (
     BulkActions,
     BulkGroup,
     build_bulk_actions,
-    bulk_group_reviewer_ids,
+    bulk_group_members,
     bulk_groups,
     bulk_result_notice,
 )
@@ -555,7 +555,7 @@ __all__ = [
     "BulkActions",
     "BulkGroup",
     "build_bulk_actions",
-    "bulk_group_reviewer_ids",
+    "bulk_group_members",
     "bulk_groups",
     "bulk_result_notice",
     "closed_early_count",
