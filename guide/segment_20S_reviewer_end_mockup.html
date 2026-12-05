@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reviewer End Mockup</title>
+<style>
+  :root {
+    --ink: #1f2933; --muted: #5f6b7a; --border: #6b7686; --line: #d5dae1; --bg: #f6f7f9; --card: #fff;
+    --info-bg: #dbe7fb; --info-fg: #1b2e55; --warn-bg: #fdf1c7; --warn-fg: #b3261e;
+    --ok-bg: #d8f0dd; --ok-fg: #1d5a2c; --blue: #2f5fd0; --lock-bg: #fff8e1; --lock-edge: #d9a400;
+  }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lede { color: var(--muted); margin: 0 0 24px; max-width: 780px; }
+  .state { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card { background: var(--card); border: 1.5px solid var(--border); border-radius: 10px; padding: 16px 20px; margin: 0 0 28px; }
+  .card h2 { font-size: 20px; margin: 0 0 12px; }
+  .card p { margin: 6px 0; }
+  .muted { color: var(--muted); }
+  code { overflow-wrap: anywhere; }
+  .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; text-transform: uppercase; vertical-align: 1px; }
+  .pill-count { background: var(--info-bg); color: var(--info-fg); }
+  .pill-empty { background: var(--warn-bg); color: var(--warn-fg); }
+  .pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .pill-date { text-transform: none; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+  .dates { display: grid; grid-template-columns: max-content 1fr; column-gap: 16px; row-gap: 6px; align-items: center; }
+  .dates dt { color: var(--muted); }
+  .dates dd { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sub { font-size: 13px; color: var(--muted); }
+  s { color: var(--muted); }
+  .btn { font: inherit; font-size: 14px; padding: 4px 14px; border-radius: 6px; cursor: pointer; border: 1.5px solid var(--blue); background: #fff; color: var(--blue); }
+  .btn.primary { background: var(--blue); color: #fff; }
+  .btn.danger { border-color: #b3261e; color: #b3261e; }
+  .btn[disabled] { border-color: #b8c0cc; color: #9aa4b2; cursor: not-allowed; }
+  .edit { margin: 10px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fafbfc; }
+  .edit label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .edit input { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .help { font-size: 13px; color: var(--muted); margin-top: 6px; max-width: 640px; }
+  .note { border-left: 3px solid var(--blue); background: #eef3fd; padding: 8px 12px; border-radius: 0 6px 6px 0; font-size: 14px; color: var(--muted); max-width: 900px; margin: 0 0 24px; }
+  .note b { color: var(--ink); }
+  @media (max-width: 640px) { .dates { grid-template-columns: 1fr; } .dates dt { margin-top: 6px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Invitations &rsaquo; Rae Tan &mdash; the Invitation card</h1>
+  <p class="lede">Mockup for a per-reviewer End. Invite, Sent and Last reminder share one row, and the card gains the session's four dates, each read-only, with an <b>Edit</b> on End.
+  The edit is open only after the session has ended and before responses are released. Five states follow.</p>
+
+  <p class="state">1 · Session open (Activated): End can't be edited yet</p>
+  <section class="card">
+    <h2>Invitation</h2>
+    <p>Invite: <span class="pill pill-count">created</span> · Sent: <span class="pill pill-count pill-date">1 Dec 2026, 09:00</span> · Last reminder: <span class="pill pill-empty">—</span></p>
+    <p>Invitation URL (last issued):<br><code>https://cordware.nus.edu.sg/reviewrobin/r/…</code></p>
+    <hr>
+    <dl class="dates">
+      <dt>Start</dt><dd><span class="pill pill-count pill-date">1 Dec 2026, 09:00</span></dd>
+      <dt>End</dt><dd><span class="pill pill-count pill-date">5 Dec 2026, 17:00</span>
+        <button class="btn" disabled title="Available once the session has ended, until responses are released">Edit</button></dd>
+      <dt>Release responses from</dt><dd><span class="pill pill-count pill-date">10 Dec 2026, 09:00</span></dd>
+      <dt>Release responses until</dt><dd><span class="pill pill-empty">—</span></dd>
+    </dl>
+  </section>
+
+  <p class="state">2 · Session ended, responses not yet released: Edit is open</p>
+  <section class="card">
+    <h2>Invitation</h2>
+    <p>Invite: <span class="pill pill-count">created</span> · Sent: <span class="pill pill-count pill-date">1 Dec 2026, 09:00</span> · Last reminder: <span class="pill pill-count pill-date">4 Dec 2026, 09:00</span></p>
+    <hr>
+    <dl class="dates">
+      <dt>Start</dt><dd><span class="pill pill-count pill-date">1 Dec 2026, 09:00</span></dd>
+      <dt>End</dt><dd><span class="pill pill-count pill-date">5 Dec 2026, 17:00</span> <span class="sub">ended</span>
+        <button class="btn">Edit</button></dd>
+      <dt>Release responses from</dt><dd><span class="pill pill-count pill-date">10 Dec 2026, 09:00</span></dd>
+      <dt>Release responses until</dt><dd><span class="pill pill-empty">—</span></dd>
+    </dl>
+  </section>
+
+  <p class="state">3 · Editing Rae's End</p>
+  <section class="card">
+    <h2>Invitation</h2>
+    <p>Invite: <span class="pill pill-count">created</span> · Sent: <span class="pill pill-count pill-date">1 Dec 2026, 09:00</span> · Last reminder: <span class="pill pill-count pill-date">4 Dec 2026, 09:00</span></p>
+    <hr>
+    <dl class="dates">
+      <dt>Start</dt><dd><span class="pill pill-count pill-date">1 Dec 2026, 09:00</span></dd>
+      <dt>End</dt><dd><span class="pill pill-count pill-date">5 Dec 2026, 17:00</span> <span class="sub">ended</span></dd>
+      <dt>Release responses from</dt><dd><span class="pill pill-count pill-date">10 Dec 2026, 09:00</span></dd>
+      <dt>Release responses until</dt><dd><span class="pill pill-empty">—</span></dd>
+    </dl>
+    <div class="edit">
+      <label for="e">Rae Tan's End</label>
+      <input id="e" type="datetime-local" value="2026-12-08T17:00"> <span class="sub">Asia/Singapore</span>
+      <p class="help">Later than the session's End (5 Dec, 17:00), and before responses are released (10 Dec, 09:00).
+        Until then Rae can save and submit as if the session were open. No one else is affected.</p>
+      <div class="row"><button class="btn primary">Save</button><button class="btn">Cancel</button></div>
+    </div>
+  </section>
+
+  <p class="state">4 · Rae's End extended</p>
+  <section class="card">
+    <h2>Invitation</h2>
+    <p>Invite: <span class="pill pill-count">created</span> · Sent: <span class="pill pill-count pill-date">1 Dec 2026, 09:00</span> · Last reminder: <span class="pill pill-count pill-date">4 Dec 2026, 09:00</span></p>
+    <hr>
+    <dl class="dates">
+      <dt>Start</dt><dd><span class="pill pill-count pill-date">1 Dec 2026, 09:00</span></dd>
+      <dt>End</dt><dd><s>5 Dec 2026, 17:00</s> <span class="pill pill-ok pill-date">8 Dec 2026, 17:00</span> <span class="sub">for Rae only</span>
+        <button class="btn">Edit</button> <button class="btn danger">Remove extension</button></dd>
+      <dt>Release responses from</dt><dd><span class="pill pill-count pill-date">10 Dec 2026, 09:00</span></dd>
+      <dt>Release responses until</dt><dd><span class="pill pill-empty">—</span></dd>
+    </dl>
+  </section>
+
+  <p class="state">5 · Responses released: the extension is over and End is locked</p>
+  <section class="card">
+    <h2>Invitation</h2>
+    <p>Invite: <span class="pill pill-count">created</span> · Sent: <span class="pill pill-count pill-date">1 Dec 2026, 09:00</span> · Last reminder: <span class="pill pill-count pill-date">4 Dec 2026, 09:00</span></p>
+    <hr>
+    <dl class="dates">
+      <dt>Start</dt><dd><span class="pill pill-count pill-date">1 Dec 2026, 09:00</span></dd>
+      <dt>End</dt><dd><s>5 Dec 2026, 17:00</s> <span class="pill pill-count pill-date">8 Dec 2026, 17:00</span> <span class="sub">for Rae, ended</span>
+        <button class="btn" disabled title="Responses have been released">Edit</button></dd>
+      <dt>Release responses from</dt><dd><span class="pill pill-count pill-date">10 Dec 2026, 09:00</span> <span class="sub">releasing</span></dd>
+      <dt>Release responses until</dt><dd><span class="pill pill-empty">—</span></dd>
+    </dl>
+  </section>
+
+  <p class="note"><b>Also, outside the card (not drawn):</b> the Invitations table marks an extended reviewer, for example <i>until 8 Dec</i> beside the Progress pill, so the operator sees it without opening each reviewer. Rae's own surface reads as open until their End, and its banner gives their date, not the session's.</p>
+</main>
+</body>
+</html>
