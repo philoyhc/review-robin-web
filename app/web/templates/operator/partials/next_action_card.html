@@ -465,7 +465,12 @@
               <span class="next-action-signal-icon" aria-hidden="true">✗</span>
               <span>
                 <strong>{{ _button_label }} failed{% if _step_label %} at the {{ _step_label }}{% endif %}.</strong>
-                {% if super_failure.error %}
+                {% if super_failure.first_error %}
+                  <br><span data-super-failure-first-error>{{ super_failure.first_error }}</span>
+                  {% if super_failure.more_errors %}
+                    <a href="{{ url('/operator/sessions/' ~ session.public_id ~ '/validate') }}">{{ super_failure.more_errors }} more on the Validate page</a>.
+                  {% endif %}
+                {% elif super_failure.error %}
                   <br>{{ super_failure.error }}
                 {% endif %}
               </span>
