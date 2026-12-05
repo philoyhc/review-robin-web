@@ -1,9 +1,9 @@
 """Which CI lanes a change needs (guide/archive/segment_22A_ci_lanes.md;
-the ``residential`` lane is Residential segment 1A's).
+the ``residential`` lane is Residential segment 1A's, the ``applydesk``,
+``utilities`` and ``rrw`` lanes segment 22K's).
 
-Reads the changed paths, one per line, on stdin and prints ``lane=prose``,
-``lane=residential`` or ``lane=full``, the line a workflow appends to
-``$GITHUB_OUTPUT``.
+Reads the changed paths, one per line, on stdin and prints ``lane=<name>``,
+the line a workflow appends to ``$GITHUB_OUTPUT``.
 
     git diff --name-only --no-renames HEAD^1 HEAD | python3 tools/ci_lanes.py --event pull_request
 
@@ -11,10 +11,20 @@ A change is ``prose`` only when every path is Markdown in a prose folder
 or at the root, or a README outside the shipped folders. Each Cordware app
 folder beside RRW (``APP_DIRS``) brings its own ``docs/``, ``guide/`` and
 ``spec/`` and its top README as prose; a new top-level folder fails
-``tests/unit/test_ci_lanes.py`` until it is classified here. It is
-``residential`` when every path is prose or under ``residentialapps/``.
-Anything else, an empty list, any event but ``pull_request``, or any error
-is ``full``: the classifier fails toward running everything.
+``tests/unit/test_ci_lanes.py`` until it is classified here. A change
+whose other paths all sit in one package takes that package's lane:
+``residentialapps/`` is ``residential``, ``applydesk/`` is ``applydesk``,
+``utilityapps/`` is ``utilities``, and RRW's ``app/``, ``alembic/`` and
+``tests/`` are ``rrw``. The host (``cordware/``), anything shared, two
+packages at once, an empty list, any event but ``pull_request``, or any
+error is ``full``: the classifier fails toward running everything.
+
+``--tests`` prints what the change's lane runs, the targets the local
+pre-push gate hands to pytest:
+
+    git diff --name-only --no-renames origin/main...HEAD \
+        | python3 tools/ci_lanes.py --event pull_request --tests
+
 ``--prose-tests`` and ``--residential-tests`` print what those lanes run.
 """
 
@@ -85,6 +95,23 @@ PROSE_TESTS = (
 RESIDENTIAL = "residentialapps/"
 RESIDENTIAL_TESTS = ("residentialapps/tests", "cordware/tests")
 
+# The package lanes (segment 22K): each package's folder, the module its
+# code imports as, and its own tests. A lane runs its package's tests, the
+# host's, the prose lane's, and every other test file that imports the
+# package or reads a path in its folder (`dependents`), derived from the
+# tree rather than listed, so a
+# new handoff test joins its lane with no edit here. The host's own change
+# is `full`: every package mounts on it.
+HOST_TESTS = "cordware/tests"
+PACKAGES = {
+    "residential": (RESIDENTIAL, "residentialapps", "residentialapps/tests"),
+    "applydesk": ("applydesk/", "applydesk", "applydesk/tests"),
+    "utilities": ("utilityapps/", "utilityapps", "utilityapps/tests"),
+    "rrw": ("", "app", "tests"),
+}
+# RRW is the one package not in a folder of its own.
+RRW_DIRS = ("app/", "alembic/", "tests/")
+
 # Test files outside the unit tests are scanned for any string literal naming
 # a prose path. Each file that matches must be in PROSE_TESTS or here, with
 # the reason it reads no prose: a new match forces a decision, never a skip.
@@ -133,17 +160,76 @@ def is_prose(path: str) -> bool:
     return path.startswith(PROSE_DIRS)
 
 
+def package_of(path: str) -> str:
+    """The package lane a non-prose path belongs to, or ``full``."""
+    if path.startswith(RRW_DIRS):
+        return "rrw"
+    for name, (folder, _module, _tests) in PACKAGES.items():
+        if folder and path.startswith(folder):
+            return name
+    return "full"
+
+
 def lane(paths: list[str], event: str) -> str:
-    """``prose`` when a pull request changes only prose, ``residential``
-    when it changes only prose and Residential, else ``full``."""
+    """``prose`` when a pull request changes only prose; a package's lane
+    when every other path is in that one package; else ``full``."""
     paths = [p.strip() for p in paths if p.strip()]
     if event != "pull_request" or not paths:
         return "full"
-    if all(is_prose(p) for p in paths):
+    packages = {package_of(p) for p in paths if not is_prose(p)}
+    if not packages:
         return "prose"
-    if all(is_prose(p) or p.startswith(RESIDENTIAL) for p in paths):
-        return "residential"
+    if len(packages) == 1:
+        return packages.pop()
     return "full"
+
+
+def depends_on(module: str) -> re.Pattern[str]:
+    """What marks a test file as depending on a package: an import of it,
+    or a path into its folder (``ROOT / "app" / ...``, ``"app/web/..."``),
+    since a test can read a package's file without importing it, as Apply
+    Desk's style parity reads RRW's ``base.html``. A slug such as
+    ``linked_app = "applydesk"`` is neither."""
+    name = re.escape(module)
+    return re.compile(
+        rf"^\s*(?:from|import)\s+{name}(?:\.|\s|$)"
+        rf"|/\s*[\"']{name}[\"']|[\"']{name}[\"']\s*/|[\"']{name}/[^\"'\n]*[\"']",
+        re.MULTILINE,
+    )
+
+
+def dependents(name: str, repo: Path = REPO) -> list[str]:
+    """Test files outside a package's own tests that import it or read a
+    path in its folder."""
+    _folder, module, own = PACKAGES[name]
+    marks = depends_on(module)
+    found = []
+    for root in TEST_ROOTS:
+        for path in sorted((repo / root).rglob("*.py")):
+            rel = path.relative_to(repo).as_posix()
+            if rel.startswith(own + "/"):
+                continue
+            if marks.search(path.read_text(encoding="utf-8")):
+                found.append(rel)
+    return found
+
+
+def _covered(entry: str, others: list[str]) -> bool:
+    return any(entry != o and entry.startswith(o + "/") for o in others)
+
+
+def lane_tests(name: str, repo: Path = REPO) -> list[str]:
+    """What a lane runs, as pytest targets: no entry twice, and none inside
+    a folder already listed."""
+    if name == "prose":
+        targets = list(PROSE_TESTS)
+    elif name in PACKAGES:
+        own = PACKAGES[name][2]
+        targets = [own, HOST_TESTS, *dependents(name, repo), *PROSE_TESTS]
+    else:
+        targets = list(TEST_ROOTS)
+    unique = list(dict.fromkeys(targets))
+    return [t for t in unique if not _covered(t, unique)]
 
 
 def prose_reading_tests(repo: Path = REPO) -> list[str]:
@@ -166,17 +252,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--residential-tests", action="store_true", help="print what the residential lane runs"
     )
+    parser.add_argument(
+        "--tests", action="store_true", help="print what the changed paths' lane runs"
+    )
     args = parser.parse_args(argv)
     if args.prose_tests:
         print(" ".join(PROSE_TESTS))
         return 0
     if args.residential_tests:
-        print(" ".join(RESIDENTIAL_TESTS + PROSE_TESTS))
+        print(" ".join(lane_tests("residential")))
         return 0
     try:
         result = lane(sys.stdin.read().splitlines(), args.event)
     except Exception:  # fail toward running everything
         result = "full"
+    if args.tests:
+        print(f"lane={result}", file=sys.stderr)
+        print(" ".join(lane_tests(result)))
+        return 0
     print(f"lane={result}")
     return 0
 
