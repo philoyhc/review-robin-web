@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +20,9 @@ from app.db.models import (
 )
 from app.db.models.email_outbox import EMAIL_OUTBOX_STATUSES
 from app.services import invitations as inv_service
+from app.services import session_lifecycle as lifecycle
 from app.web import views
+from app.web.views._reviewer_dates import RESEND_NOT_SENT
 
 from ._full_matrix import (
     generate_via_page_button,
@@ -1132,6 +1135,95 @@ def test_detail_page_dates_line_reports_a_sent_reminder(client: TestClient, db: 
     assert _NO_DATE not in facts
     assert "Sent:" in facts
     assert "Last reminder:" in facts
+
+
+def _invitation_dates(body: str) -> str:
+    """The `#invitation-dates` block (segment 20S): the four dates and the
+    End row's buttons."""
+    start = body.index('<dl class="dates-list" id="invitation-dates">')
+    return body[start : body.index("</dl>", start) + 5]
+
+
+def _end_row(dates: str) -> str:
+    start = dates.index("<dt>End</dt>")
+    return dates[start : dates.index("<dt>Release responses from</dt>", start)]
+
+
+def _detail(client: TestClient, db: Session, session: ReviewSession) -> str:
+    reviewer = db.execute(select(Reviewer).where(Reviewer.session_id == session.id)).scalar_one()
+    return client.get(
+        f"/operator/sessions/{session.public_id}/invitations/reviewers/{reviewer.id}"
+    ).text
+
+
+def test_detail_page_invitation_facts_share_one_line(client: TestClient, db: Session) -> None:
+    """Segment 20S: Invite, Sent and Last reminder on one line (author,
+    2026-12-05), still inside `#invitation-facts`."""
+    session = _ready_session(client, db, code="drill-oneline")
+    facts = _invitation_facts(_detail(client, db, session))
+    assert facts.count("<p>") == 1
+    assert facts.index("Invite:") < facts.index("Sent:") < facts.index("Last reminder:")
+
+
+def test_detail_page_lists_the_session_dates(client: TestClient, db: Session) -> None:
+    """Segment 20S: the card lists the session's four dates, read-only,
+    under the labels Session Home uses."""
+    session = _ready_session(client, db, code="drill-dates")
+    dates = _invitation_dates(_detail(client, db, session))
+    labels = ["Start", "End", "Release responses from", "Release responses until"]
+    positions = [dates.index(f"<dt>{label}</dt>") for label in labels]
+    assert positions == sorted(positions)
+    assert "<input" not in dates and "<form" not in dates
+
+
+def test_end_edit_waits_for_the_session_to_close(client: TestClient, db: Session) -> None:
+    """Segment 20S: Edit on End is disabled, with the reason, while the
+    session is Activated; Close session enables it, and the card says
+    the session was closed by hand."""
+    session = _ready_session(client, db, code="drill-end-edit")
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    assert "data-end-edit" in end
+    assert f'disabled title="{lifecycle.REVIEWER_END_NOT_CLOSED}"' in end
+
+    client.post(f"/operator/sessions/{session.public_id}/workflow/close")
+    db.refresh(session)
+    assert lifecycle.is_expired(session), "premise: Close session closed it"
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    edit = end[end.index("data-end-edit") :]
+    edit = edit[: edit.index(">")]
+    assert "disabled" not in edit
+    assert "closed by hand" in end
+
+
+def test_end_edit_closes_once_responses_release(client: TestClient, db: Session) -> None:
+    """Segment 20S: once *Release responses from* arrives, Edit is
+    disabled again, with that reason."""
+    session = _ready_session(client, db, code="drill-end-released")
+    client.post(f"/operator/sessions/{session.public_id}/workflow/close")
+    db.refresh(session)
+    session.responses_release_at = datetime.now(UTC) - timedelta(minutes=1)
+    db.commit()
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    assert f'disabled title="{lifecycle.REVIEWER_END_RELEASED}"' in end
+
+
+def test_resend_waits_for_a_sent_invitation(client: TestClient, db: Session) -> None:
+    """Segment 20S: Resend invitation sits after Edit, disabled until the
+    invitation has been sent; inert at this rung (a button, no form)."""
+    session = _ready_session(client, db, code="drill-resend")
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    assert end.index("data-end-edit") < end.index("data-resend")
+    assert f'disabled title="{RESEND_NOT_SENT}"' in end
+
+    invitation = db.execute(
+        select(Invitation).where(Invitation.session_id == session.id)
+    ).scalar_one()
+    client.post(f"/operator/sessions/{session.public_id}/invitations/{invitation.id}/send")
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    resend = end[end.index("data-resend") :]
+    resend = resend[: resend.index(">")]
+    assert "disabled" not in resend
+    assert 'type="button"' in end[end.rindex("<button", 0, end.index("data-resend")) :]
 
 
 def test_detail_page_url_region_distinguishes_its_states(client: TestClient, db: Session) -> None:

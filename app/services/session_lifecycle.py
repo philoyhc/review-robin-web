@@ -984,6 +984,29 @@ def deadline_has_passed(review_session: ReviewSession, *, now: datetime | None =
     return current >= end
 
 
+#: Why a reviewer's own End cannot be edited (segment 20S), shown as the
+#: disabled Edit's tooltip on the drill-in's Invitation card.
+REVIEWER_END_NOT_CLOSED = "Available once the session has ended, until responses are released"
+REVIEWER_END_RELEASED = "Responses have been released"
+
+
+def reviewer_end_refusal(
+    review_session: ReviewSession, *, now: datetime | None = None
+) -> str | None:
+    """Why a reviewer's own End cannot be set now, or ``None`` when it can
+    (segment 20S, author 2026-12-05): the session is closed (``expired``,
+    by its End or by Close session) and responses are not yet releasing,
+    so *Release responses from* is unset or still ahead. An archived
+    session is not ``expired``, so it refuses with the first reason."""
+    if not is_expired(review_session):
+        return REVIEWER_END_NOT_CLOSED
+    release = _as_utc(review_session.responses_release_at)
+    current = now or datetime.now(UTC)
+    if release is not None and current >= release:
+        return REVIEWER_END_RELEASED
+    return None
+
+
 def recall_allowed(review_session: ReviewSession, *, now: datetime | None = None) -> bool:
     """Whether a reviewer may recall their submission: the session is
     ``ready`` and its deadline hasn't passed. Past either, the form a
