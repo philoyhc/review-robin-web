@@ -175,3 +175,54 @@ def test_the_invitations_table_notes_a_close(client: TestClient, db: Session) ->
     row = page[page.index("<strong>Rae</strong>") :]
     row = row[: row.index("</tr>")]
     assert "data-closed-early" in row
+
+
+# --- rung 4: revert's reopen checkbox -----------------------------------------
+
+
+def _revert(client: TestClient, review_session: ReviewSession, *, reopen: bool):  # noqa: ANN202
+    data = {"confirm": "true"}
+    if reopen:
+        data["reopen_closed_early"] = "true"
+    return client.post(
+        f"/operator/sessions/{review_session.public_id}/revert",
+        data=data,
+        follow_redirects=False,
+    )
+
+
+def test_revert_keeps_a_close(client: TestClient, db: Session) -> None:
+    """Author, 2026-12-05: a reviewer closed early stays closed."""
+    review_session = _closed_rae(client, db, "close-now-revert-keep")
+    _revert(client, review_session, reopen=False)
+    db.refresh(review_session)
+    assert review_session.status == "draft"
+    assert _rae(db, review_session).closed_early_at is not None
+    assert not _events(db, review_session, "reviewer.reopened")
+
+
+def test_the_revert_checkbox_reopens(client: TestClient, db: Session) -> None:
+    review_session = _closed_rae(client, db, "close-now-revert-reopen")
+    _revert(client, review_session, reopen=True)
+    db.refresh(review_session)
+    assert review_session.status == "draft"
+    rae = _rae(db, review_session)
+    db.refresh(rae)
+    assert rae.closed_early_at is None
+    (event,) = _events(db, review_session, "reviewer.reopened")
+    assert (event.detail or {}).get("reason") == "revert"
+
+
+def test_the_checkbox_shows_only_with_a_reviewer_closed_early(
+    client: TestClient, db: Session
+) -> None:
+    review_session = _ready_session(client, db, code="close-now-revert-shown")
+    home = client.get(f"/operator/sessions/{review_session.public_id}").text
+    assert "data-revert-reopen" not in home
+    _post(client, review_session, _rae(db, review_session), "close-now")
+    home = client.get(f"/operator/sessions/{review_session.public_id}").text
+    assert "data-revert-reopen" in home and "reopen the 1 reviewer closed early" in home
+    assert 'form="next-action-pause-form"' in home
+    for page in ("reviewers", "instruments"):
+        body = client.get(f"/operator/sessions/{review_session.public_id}/{page}").text
+        assert "data-revert-reopen" in body, page

@@ -671,9 +671,12 @@ def revert_session_to_draft(
     user: User,
     confirm: bool,
     correlation_id: str | None = None,
+    reopen_closed_early: bool = False,
 ) -> ReviewSession:
     """Flip ready→draft (or expired→draft), close all instruments,
-    preserve responses.
+    preserve responses. Reviewers closed with *Close now* stay closed
+    unless ``reopen_closed_early`` (the confirmation's checkbox, segment
+    20U), which clears every ``closed_early_at`` in the same commit.
 
     Accepts both ``ready`` and ``expired`` as the starting state:
     from ``ready`` it's the live "Revert to draft" action mid-
@@ -715,6 +718,11 @@ def revert_session_to_draft(
         )
     )
     review_session.status = SessionStatus.draft.value
+    reopened = (
+        _reopen_closed_early(db, review_session, user=user, correlation_id=correlation_id)
+        if reopen_closed_early
+        else 0
+    )
     db.flush()
 
     audit.write_event(
@@ -726,12 +734,47 @@ def revert_session_to_draft(
         payload=audit.counts(
             closed_instruments=len(closed_instrument_ids),
             responses_at_revert=response_count,
+            reopened_reviewers=reopened,
         ),
         correlation_id=correlation_id,
     )
     db.commit()
     db.refresh(review_session)
     return review_session
+
+
+def _reopen_closed_early(
+    db: Session,
+    review_session: ReviewSession,
+    *,
+    user: User,
+    correlation_id: str | None,
+) -> int:
+    """Clear every reviewer's ``closed_early_at`` (segment 20U), one
+    ``reviewer.reopened`` each with ``reason="revert"``; the count."""
+    closed = list(
+        db.execute(
+            select(Reviewer).where(
+                Reviewer.session_id == review_session.id,
+                Reviewer.closed_early_at.is_not(None),
+            )
+        ).scalars()
+    )
+    for reviewer in closed:
+        removed = _as_utc(reviewer.closed_early_at)
+        reviewer.closed_early_at = None
+        audit.write_event(
+            db,
+            event_type="reviewer.reopened",
+            summary=f"Reviewer {reviewer.email} reopened at revert",
+            actor_user_id=user.id,
+            session=review_session,
+            payload=audit.snapshot({"closed_early_at": removed.isoformat() if removed else None}),
+            reason="revert",
+            refs={"reviewer_id": reviewer.id},
+            correlation_id=correlation_id,
+        )
+    return len(closed)
 
 
 def operator_revert(
@@ -741,6 +784,7 @@ def operator_revert(
     user: User,
     confirm: bool,
     correlation_id: str | None = None,
+    reopen_closed_early: bool = False,
 ) -> ReviewSession:
     """Session Home's Revert to draft: ``validated → draft`` by
     invalidation, ``ready`` / ``expired → draft`` by
@@ -766,6 +810,7 @@ def operator_revert(
         user=user,
         confirm=confirm,
         correlation_id=correlation_id,
+        reopen_closed_early=reopen_closed_early,
     )
 
 

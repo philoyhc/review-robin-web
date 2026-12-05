@@ -131,3 +131,9 @@ def running_own_ends(
         if own is not None and lifecycle.reviewer_end_open(review_session, reviewer):
             found[reviewer.id] = own
     return found
+
+
+def closed_early_count(review_session: ReviewSession) -> int:
+    """How many reviewers *Close now* has closed (segment 20U): the
+    revert confirmation's *Also reopen the N reviewers closed early*."""
+    return sum(1 for reviewer in review_session.reviewers if reviewer.closed_early_at is not None)
