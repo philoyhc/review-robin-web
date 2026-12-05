@@ -31,7 +31,7 @@ notation in operator-facing copy.
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import datetime
 from string import Template
 from typing import Any
 
@@ -147,20 +147,15 @@ def _format_in_session_zone(review_session: ReviewSession, value: datetime) -> s
 
 
 def _format_deadline(review_session: ReviewSession, reviewer: Reviewer | None = None) -> str:
-    """``$deadline``: the session's End, or the reviewer's own End when
-    they have one later than it (segment 20S); empty with neither."""
-    end = review_session.deadline
-    # Previews pass a stand-in reviewer with no `end_at`.
-    own: datetime | None = getattr(reviewer, "end_at", None)
-    if own is not None and (end is None or _utc(own) > _utc(end)):
-        end = own
+    """``$deadline``: the session's End, or the reviewer's own End as it
+    counts (segment 20S: later than End, capped at the release,
+    ``session_lifecycle.reviewer_end_applies``); empty with neither."""
+    from app.services.session_lifecycle import reviewer_end_applies  # local: import cycle
+
+    end = reviewer_end_applies(review_session, reviewer) or review_session.deadline
     if end is None:
         return ""
     return _format_in_session_zone(review_session, end)
-
-
-def _utc(value: datetime) -> datetime:
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 def _drop_empty_lines(template_str: str, merge: dict[str, str]) -> str:

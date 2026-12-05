@@ -1002,6 +1002,10 @@ def send_reminder(
 #: Why *Resend invitation* is refused (segment 20S rung 4).
 RESEND_NOT_SENT = "not_sent"
 RESEND_NOT_OPEN = "not_open"
+RESEND_MESSAGES: dict[str, str] = {
+    RESEND_NOT_SENT: "The invitation has not been sent yet, so there is nothing to resend.",
+    RESEND_NOT_OPEN: "Invitations can be resent while the session is Activated or Closed.",
+}
 
 
 class ResendRefused(Exception):

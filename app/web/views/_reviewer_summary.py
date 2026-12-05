@@ -377,7 +377,7 @@ def build_reviewer_summary_context(
         if instrument.id not in row_order:
             continue
         if not visibility_policies.reviewer_sees_own_responses(
-            review_session, peer_policies.get(instrument.id)
+            review_session, peer_policies.get(instrument.id), reviewer=reviewer
         ):
             hidden_count += 1
             continue

@@ -152,9 +152,12 @@ def _write_refusal(db: Session, review_session: ReviewSession, reviewer: Reviewe
     is accepting."""
     lifecycle.observe_deadline(db, review_session, correlation_id=request_correlation_id())
     db.refresh(review_session)
-    if lifecycle.is_expired(review_session):
+    db.refresh(reviewer)  # segment 20S: their own End may have moved
+    if lifecycle.is_expired(review_session) and not lifecycle.reviewer_end_open(
+        review_session, reviewer
+    ):
         return REFUSED_CLOSED
-    if not lifecycle.is_ready(review_session):
+    if not lifecycle.is_ready(review_session) and not lifecycle.is_expired(review_session):
         return REFUSED_NOT_OPEN
     assignments = db.execute(
         select(Assignment).where(
@@ -170,7 +173,7 @@ def _write_refusal(db: Session, review_session: ReviewSession, reviewer: Reviewe
     for instrument_id in instrument_ids:
         instrument = instruments.get(instrument_id)
         if instrument is None or not lifecycle.session_accepts_responses(
-            review_session, instrument
+            review_session, instrument, reviewer=reviewer
         ):
             return REFUSED_CLOSED
     return None
@@ -309,14 +312,19 @@ def _surface_context(
         instrument = instruments.get(assignment.instrument_id)
         accepting = bool(
             instrument
-            and (preview_mode or lifecycle.session_accepts_responses(review_session, instrument))
+            and (
+                preview_mode
+                or lifecycle.session_accepts_responses(
+                    review_session, instrument, reviewer=reviewer
+                )
+            )
         )
         if accepting:
             any_accepting = True
         show_values = accepting or (
             instrument is not None
             and visibility_policies.reviewer_sees_own_responses(
-                review_session, peer_policies.get(instrument.id)
+                review_session, peer_policies.get(instrument.id), reviewer=reviewer
             )
         )
         if not show_values:
@@ -714,9 +722,17 @@ def _surface_context(
             else None
         )
 
+    # Segment 20S — this reviewer's own End while it runs; the banner gives
+    # it in place of the session's, with the offset taken at that moment.
+    own_end = (
+        lifecycle.reviewer_end_applies(review_session, reviewer)
+        if not preview_mode and lifecycle.reviewer_end_open(review_session, reviewer)
+        else None
+    )
     return {
         "user": user,
         "session": review_session,
+        "reviewer_end": own_end,
         "reviewer": reviewer,
         "instrument_groups": instrument_groups,
         "rows": flat_rows,
@@ -749,7 +765,7 @@ def _surface_context(
         "next_page_url": next_page_url,
         "deadline_timezone_label": date_formatting.gmt_offset_zone_label(
             sessions_service.resolve_session_timezone(review_session),
-            at=review_session.deadline,
+            at=own_end or review_session.deadline,
         ),
         "preview_mode": preview_mode,
         # participant info Item 1 — the reviewer's own roster fields

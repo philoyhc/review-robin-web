@@ -495,14 +495,16 @@ def test_a_save_the_deadline_overtakes_mid_request_keeps_what_was_typed(
     aid = _assignment_of(db, review_session, "rae@example.edu").id
     real_gate = session_lifecycle.require_accepting_responses
 
-    def overtaken(db_: Session, session: ReviewSession) -> ReviewSession:
+    def overtaken(
+        db_: Session, session: ReviewSession, reviewer: Reviewer | None = None
+    ) -> ReviewSession:
         db_.execute(
             update(ReviewSession)
             .where(ReviewSession.id == session.id)
             .values(deadline=datetime.now(UTC) - timedelta(minutes=1))
         )
         db_.commit()
-        return real_gate(db_, session)
+        return real_gate(db_, session, reviewer)
 
     monkeypatch.setattr(session_lifecycle, "require_accepting_responses", overtaken)
     resp, text = _rae_posts(
