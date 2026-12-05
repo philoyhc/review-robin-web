@@ -539,6 +539,26 @@ def test_prepare_failure_banner_renders_in_right_column(client: TestClient, db: 
     assert "Validation reported errors. The Validate page lists them." in body
 
 
+def test_prepare_failure_quotes_the_first_validation_error(client: TestClient, db: Session) -> None:
+    """A failed Prepare quotes the first error on the card, so the
+    operator need not open the Validate page to learn why (author,
+    2026-12-05): here, an End already passed."""
+    from datetime import UTC, datetime, timedelta
+
+    review_session = _seed_pair_plus_pinned(client, db, code="banner-first-err")
+    review_session.deadline = datetime.now(UTC) - timedelta(days=1)
+    db.commit()
+    response = client.post(
+        f"/operator/sessions/{review_session.public_id}/workflow/prepare",
+        data={"return_to": "assignments"},
+    )
+    body = response.text
+    assert "Prepare session failed" in body
+    assert "data-super-failure-first-error" in body
+    assert "End has passed: activating would close the session at once." in body
+    assert "Validation reported errors. The Validate page lists them." not in body
+
+
 def test_activate_failure_banner_renders_in_right_column(client: TestClient, db: Session) -> None:
     review_session = _seed_pair_plus_pinned(client, db, code="banner-act")
     body = client.get(

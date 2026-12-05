@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
+import markupsafe
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -19,7 +21,10 @@ from app.db.models import (
 )
 from app.db.models.email_outbox import EMAIL_OUTBOX_STATUSES
 from app.services import invitations as inv_service
+from app.services import reviewer_end
+from app.services import session_lifecycle as lifecycle
 from app.web import views
+from app.web.views._reviewer_dates import RESEND_NOT_SENT
 
 from ._full_matrix import (
     generate_via_page_button,
@@ -1132,6 +1137,332 @@ def test_detail_page_dates_line_reports_a_sent_reminder(client: TestClient, db: 
     assert _NO_DATE not in facts
     assert "Sent:" in facts
     assert "Last reminder:" in facts
+
+
+def _invitation_dates(body: str) -> str:
+    """The `#invitation-dates` block (segment 20S): the four dates and the
+    End row's buttons."""
+    start = body.index('<dl class="dates-list" id="invitation-dates">')
+    return body[start : body.index("</dl>", start) + 5]
+
+
+def _end_row(dates: str) -> str:
+    start = dates.index("<dt>End</dt>")
+    return dates[start : dates.index("<dt>Release responses from</dt>", start)]
+
+
+def _detail(client: TestClient, db: Session, session: ReviewSession) -> str:
+    reviewer = db.execute(select(Reviewer).where(Reviewer.session_id == session.id)).scalar_one()
+    return client.get(
+        f"/operator/sessions/{session.public_id}/invitations/reviewers/{reviewer.id}"
+    ).text
+
+
+def test_detail_page_invitation_facts_share_one_line(client: TestClient, db: Session) -> None:
+    """Segment 20S: Invite, Sent and Last reminder on one line (author,
+    2026-12-05), still inside `#invitation-facts`."""
+    session = _ready_session(client, db, code="drill-oneline")
+    facts = _invitation_facts(_detail(client, db, session))
+    assert facts.count("<p>") == 1
+    assert facts.index("Invite:") < facts.index("Sent:") < facts.index("Last reminder:")
+
+
+def test_detail_page_lists_the_session_dates(client: TestClient, db: Session) -> None:
+    """Segment 20S: the card lists the session's four dates, read-only,
+    under the labels Session Home uses."""
+    session = _ready_session(client, db, code="drill-dates")
+    dates = _invitation_dates(_detail(client, db, session))
+    labels = ["Start", "End", "Release responses from", "Release responses until"]
+    positions = [dates.index(f"<dt>{label}</dt>") for label in labels]
+    assert positions == sorted(positions)
+    assert "<input" not in dates and "<form" not in dates
+
+
+def test_end_edit_waits_for_the_session_to_close(client: TestClient, db: Session) -> None:
+    """Segment 20S: Edit on End is disabled, with the reason, while the
+    session is Activated; Close session enables it, and the card says
+    the session was closed by hand."""
+    session = _ready_session(client, db, code="drill-end-edit")
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    assert "data-end-edit" in end
+    assert f'disabled title="{lifecycle.REVIEWER_END_NOT_CLOSED}"' in end
+
+    client.post(f"/operator/sessions/{session.public_id}/workflow/close")
+    db.refresh(session)
+    assert lifecycle.is_expired(session), "premise: Close session closed it"
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    edit = end[end.index("data-end-edit") :]
+    edit = edit[: edit.index(">")]
+    assert "disabled" not in edit
+    assert "closed by hand" in end
+
+
+def test_end_edit_closes_once_responses_release(client: TestClient, db: Session) -> None:
+    """Segment 20S: once *Release responses from* arrives, Edit is
+    disabled again, with that reason."""
+    session = _ready_session(client, db, code="drill-end-released")
+    client.post(f"/operator/sessions/{session.public_id}/workflow/close")
+    db.refresh(session)
+    session.responses_release_at = datetime.now(UTC) - timedelta(minutes=1)
+    db.commit()
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    assert f'disabled title="{lifecycle.REVIEWER_END_RELEASED}"' in end
+
+
+def test_resend_waits_for_a_sent_invitation(client: TestClient, db: Session) -> None:
+    """Segment 20S: Resend invitation sits after Edit, disabled until the
+    invitation has been sent; inert at this rung (a button, no form)."""
+    session = _ready_session(client, db, code="drill-resend")
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    assert end.index("data-end-edit") < end.index("data-resend")
+    assert f'disabled title="{RESEND_NOT_SENT}"' in end
+
+    invitation = db.execute(
+        select(Invitation).where(Invitation.session_id == session.id)
+    ).scalar_one()
+    client.post(f"/operator/sessions/{session.public_id}/invitations/{invitation.id}/send")
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    resend = end[end.index("data-resend") :]
+    resend = resend[: resend.index(">")]
+    assert "disabled" not in resend
+    # Rung 4: a real send, posted by its own form.
+    assert f'action="/operator/sessions/{session.public_id}/invitations/reviewers/' in end
+
+
+def _closed_by_hand(client: TestClient, db: Session, code: str) -> tuple[ReviewSession, Reviewer]:
+    session = _ready_session(client, db, code=code)
+    client.post(f"/operator/sessions/{session.public_id}/workflow/close")
+    db.refresh(session)
+    reviewer = db.execute(select(Reviewer).where(Reviewer.session_id == session.id)).scalar_one()
+    return session, reviewer
+
+
+def _end_url(session: ReviewSession, reviewer: Reviewer, tail: str = "") -> str:
+    return f"/operator/sessions/{session.public_id}/invitations/reviewers/{reviewer.id}/end{tail}"
+
+
+def _box(value: datetime) -> str:
+    """A UTC instant as the End box's text in the session's zone (UTC in tests)."""
+    return value.astimezone(UTC).strftime("%Y-%m-%d %H:%M")
+
+
+def test_end_edit_opens_its_form(client: TestClient, db: Session) -> None:
+    """Segment 20S rung 3: Edit is a link to `?edit=end`, which opens End's
+    form under the dates; an Activated session refuses to open it."""
+    session, reviewer = _closed_by_hand(client, db, "end-form")
+    page = _detail(client, db, session)
+    assert "?edit=end#invitation-dates" in _end_row(_invitation_dates(page))
+    assert "data-end-form" not in page
+    page = client.get(
+        f"/operator/sessions/{session.public_id}/invitations/reviewers/{reviewer.id}?edit=end"
+    ).text
+    assert "data-end-form" in page
+    assert f'action="{_end_url(session, reviewer)}"' in page
+
+    ready = _ready_session(client, db, code="end-form-ready")
+    other = db.execute(select(Reviewer).where(Reviewer.session_id == ready.id)).scalar_one()
+    page = client.get(
+        f"/operator/sessions/{ready.public_id}/invitations/reviewers/{other.id}?edit=end"
+    ).text
+    assert "data-end-form" not in page
+
+
+def test_end_saves_and_extends_one_reviewer(client: TestClient, db: Session) -> None:
+    """Segment 20S rung 3: a later End is saved, audited, and shown as the
+    session's End struck through beside the reviewer's own."""
+    session, reviewer = _closed_by_hand(client, db, "end-save")
+    later = datetime.now(UTC) + timedelta(days=2)
+    response = client.post(
+        _end_url(session, reviewer), data={"end_at": _box(later)}, follow_redirects=False
+    )
+    assert response.status_code == 303
+    db.refresh(reviewer)
+    assert reviewer.end_at is not None
+    assert _box(reviewer.end_at) == _box(later)
+    event = db.execute(
+        select(AuditEvent).where(AuditEvent.event_type == "reviewer.end_extended")
+    ).scalar_one()
+    assert event.detail is not None and event.detail["refs"] == {"reviewer_id": reviewer.id}
+
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    # No session End to strike through: closed by hand, then the reviewer's.
+    assert "closed by hand" in end and 'class="pill pill-success"' in end
+    assert "data-end-remove" in end
+
+    # With a session End, it is struck through beside the reviewer's own.
+    session.deadline = datetime.now(UTC) - timedelta(hours=1)
+    db.commit()
+    assert "<s " in _end_row(_invitation_dates(_detail(client, db, session)))
+
+
+@pytest.mark.parametrize(
+    ("case", "code"),
+    [("not_later", "not_later"), ("release", "not_before_release"), ("garbled", "invalid")],
+)
+def test_end_refusals_keep_the_form_open(
+    client: TestClient, db: Session, case: str, code: str
+) -> None:
+    """Segment 20S rung 3: a refused save goes back to the open form with
+    its reason and the text as typed, and stores nothing."""
+    session, reviewer = _closed_by_hand(client, db, f"end-refuse-{case}")
+    now = datetime.now(UTC)
+    if case == "release":
+        session.responses_release_at = now + timedelta(days=1)
+        db.commit()
+        typed = _box(now + timedelta(days=3))
+    elif case == "not_later":
+        typed = _box(now - timedelta(hours=1))
+    else:
+        typed = "next tuesday"
+    response = client.post(
+        _end_url(session, reviewer), data={"end_at": typed}, follow_redirects=False
+    )
+    assert response.status_code == 303
+    assert f"end_error={code}" in response.headers["location"]
+    page = client.get(response.headers["location"].split("#")[0]).text
+    assert "data-end-form" in page
+    assert str(markupsafe.escape(reviewer_end.MESSAGES[code])) in page
+    assert f'value="{typed}"' in page
+    db.refresh(reviewer)
+    assert reviewer.end_at is None
+
+
+def test_end_is_refused_on_an_archived_session(client: TestClient, db: Session) -> None:
+    """Segment 20S: an archived session refuses a reviewer's End, from a
+    form left open or a direct POST (Codex on #4382)."""
+    session, reviewer = _closed_by_hand(client, db, "end-refuse-archived")
+    session.status = "archived"
+    db.commit()
+    later = datetime.now(UTC) + timedelta(days=2)
+    response = client.post(
+        _end_url(session, reviewer), data={"end_at": _box(later)}, follow_redirects=False
+    )
+    assert "end_error=archived" in response.headers["location"]
+    db.refresh(reviewer)
+    assert reviewer.end_at is None
+
+
+def test_end_is_refused_while_the_session_is_open(client: TestClient, db: Session) -> None:
+    """Segment 20S rung 3: an Activated session refuses a reviewer's End."""
+    session = _ready_session(client, db, code="end-refuse-open")
+    reviewer = db.execute(select(Reviewer).where(Reviewer.session_id == session.id)).scalar_one()
+    later = datetime.now(UTC) + timedelta(days=2)
+    response = client.post(
+        _end_url(session, reviewer), data={"end_at": _box(later)}, follow_redirects=False
+    )
+    assert "end_error=not_closed" in response.headers["location"]
+    db.refresh(reviewer)
+    assert reviewer.end_at is None
+
+
+def test_end_removal_clears_and_is_audited(client: TestClient, db: Session) -> None:
+    """Segment 20S rung 3: Remove extension clears the reviewer's End."""
+    session, reviewer = _closed_by_hand(client, db, "end-remove")
+    later = datetime.now(UTC) + timedelta(days=2)
+    client.post(_end_url(session, reviewer), data={"end_at": _box(later)})
+    client.post(_end_url(session, reviewer, "/remove"))
+    db.refresh(reviewer)
+    assert reviewer.end_at is None
+    assert db.execute(
+        select(AuditEvent).where(AuditEvent.event_type == "reviewer.end_cleared")
+    ).scalar_one()
+    end = _end_row(_invitation_dates(_detail(client, db, session)))
+    assert "data-end-remove" not in end and "<s " not in end
+
+
+def _sent(client: TestClient, db: Session, code: str) -> tuple[ReviewSession, Reviewer, Invitation]:
+    session = _ready_session(client, db, code=code)
+    invitation = db.execute(
+        select(Invitation).where(Invitation.session_id == session.id)
+    ).scalar_one()
+    client.post(f"/operator/sessions/{session.public_id}/invitations/{invitation.id}/send")
+    reviewer = db.execute(
+        select(Reviewer).where(Reviewer.id == invitation.reviewer_id)
+    ).scalar_one()
+    return session, reviewer, invitation
+
+
+def _resend(client: TestClient, session: ReviewSession, reviewer: Reviewer):  # noqa: ANN202
+    return client.post(
+        f"/operator/sessions/{session.public_id}/invitations/reviewers/{reviewer.id}/resend",
+        follow_redirects=False,
+    )
+
+
+def _invite_link(body: str) -> str:
+    match = re.search(r"https?://\S+/me/invite/[A-Za-z0-9_\-]+", body)
+    assert match is not None
+    return match.group(0)
+
+
+def test_resend_sends_the_invitation_again_with_the_same_link(
+    client: TestClient, db: Session
+) -> None:
+    """Segment 20S rung 4: Resend invitation writes a second invitation
+    email, sent as the operator, with the link already in the reviewer's
+    inbox; it is audited."""
+    session, reviewer, invitation = _sent(client, db, "resend-same")
+    first = db.execute(
+        select(EmailOutbox).where(EmailOutbox.invitation_id == invitation.id)
+    ).scalar_one()
+
+    response = _resend(client, session, reviewer)
+    assert response.status_code == 303
+    rows = (
+        db.execute(
+            select(EmailOutbox)
+            .where(EmailOutbox.invitation_id == invitation.id)
+            .order_by(EmailOutbox.id)
+        )
+        .scalars()
+        .all()
+    )
+    assert len(rows) == 2
+    second = rows[1]
+    assert second.kind == "invitation"
+    assert second.status == "sent" and second.backend == "graph"
+    assert _invite_link(second.body) == _invite_link(first.body)
+    assert db.execute(
+        select(AuditEvent).where(AuditEvent.event_type == "invitation.resent")
+    ).scalar_one()
+
+
+def test_resend_works_on_a_closed_session_and_gives_the_reviewers_end(
+    client: TestClient, db: Session
+) -> None:
+    """Segment 20S rung 4: an extended reviewer's resend goes out after the
+    close, and its `$deadline` is their own End."""
+    session, reviewer, invitation = _sent(client, db, "resend-closed")
+    client.post(f"/operator/sessions/{session.public_id}/workflow/close")
+    db.refresh(session)
+    later = datetime.now(UTC) + timedelta(days=2)
+    client.post(_end_url(session, reviewer), data={"end_at": _box(later)})
+    db.refresh(reviewer)
+    assert reviewer.end_at is not None
+
+    assert _resend(client, session, reviewer).status_code == 303
+    last = (
+        db.execute(
+            select(EmailOutbox)
+            .where(EmailOutbox.invitation_id == invitation.id)
+            .order_by(EmailOutbox.id.desc())
+        )
+        .scalars()
+        .first()
+    )
+    assert last is not None
+    assert later.strftime("%Y-%m-%d %H:%M") in last.body
+
+
+def test_resend_refuses_an_unsent_invitation(client: TestClient, db: Session) -> None:
+    """Segment 20S rung 4: nothing has been sent, so there is nothing to
+    resend; the route refuses and queues nothing."""
+    session = _ready_session(client, db, code="resend-unsent")
+    reviewer = db.execute(select(Reviewer).where(Reviewer.session_id == session.id)).scalar_one()
+    assert _resend(client, session, reviewer).status_code == 409
+    assert (
+        db.execute(select(EmailOutbox).where(EmailOutbox.session_id == session.id)).first() is None
+    )
 
 
 def test_detail_page_url_region_distinguishes_its_states(client: TestClient, db: Session) -> None:

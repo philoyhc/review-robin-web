@@ -92,10 +92,10 @@ returns:
   row exists for the session.
 - `invitations_sent` — `True` iff at least one `Invitation` row
   has a non-NULL `sent_at`.
-- Nine `*_visible` flags — one per button slot (`revert_visible`,
+- Ten `*_visible` flags — one per button slot (`revert_visible`,
   `prepare_visible`,
   `send_invites_visible`, `activate_visible`,
-  `send_reminders_visible`, `close_visible`,
+  `send_reminders_visible`, `close_visible`, `close_again_visible`,
   `release_responses_visible`, `stop_release_visible`,
   `archive_visible`). The single-row layout renders only the
   visible buttons. See "Workflow stepper — single-row button
@@ -117,8 +117,28 @@ returns:
   `?super_status=failed&super_button=...&super_step=...&super_error=...`
   query-param set via `views.parse_super_failure`. Slots:
   `button` (one of `"prepare"`, `"activate"`, `"close"`,
-  `"release_responses"`, `"stop_release"`), `step`, `error`.
-  Drives the workflow-failure signal line.
+  `"release_responses"`, `"stop_release"`, `"close_again"`), `step`,
+  `error`.
+  Drives the workflow-failure signal line. On a failure at the
+  `validate` step the builder re-runs validation and adds
+  `first_error` (the first error's message) and `more_errors` (how
+  many follow, or empty). The line then quotes that error in place of
+  the generic sentence, with *N more on the Validate page* linking
+  there when there are more. The message is read from the setup as it
+  is now, never from the URL, which carries only the code (findings
+  O7). With no error left, the generic sentence stays.
+
+  A `close_again` failure at the `validate` step reads its error from
+  `close_again.blocking_errors` instead (validation without the past-End
+  rule, then the stale-assignments warning), and its first message is
+  quoted the same way. The remainder reads *N more to fix*, **unlinked**:
+  the Validate page lists the past End this action ignores and shows stale
+  assignments as a warning, so it would not show what blocks. The
+  builder marks it with `more_unlinked`.
+- `close_again_visible` / `close_again_confirm` — whether *Close again* is
+  offered (`close_again.offered`), and the browser-confirm text
+  (`close_again.RELEASE_WARNING`) when closing would start a release at
+  once, else `""`. See "Close again" below.
 - `prepare_confirm` — `dict | None`. Populated
   (`responses_lost` / `responses_deleted` / `group_responses_cleared`
   / `deleted_pairs` keys) when the builder
@@ -162,7 +182,7 @@ A companion helper `views.parse_super_failure(super_status,
 super_step, super_error, super_button)` decodes the workflow
 buttons' redirect failure params into the `super_failure` dict
 (or `None`). The `super_button` slot identifies which button
-failed (one of the five above) so the failure line's copy
+failed (one of the six above) so the failure line's copy
 varies accordingly. **The slot is optional**: when a URL omits it the
 helper falls back from the step name (`generate` / `validate` →
 `"prepare"`; `activate` → `"activate"`; `precondition` →
@@ -314,12 +334,12 @@ The body div above the buttons carries `min-height: 7.5em` (see
 height stays stable when the visible-button count drops from 4 to 0,
 and the buttons land at the same Y position in every state.
 
-The 9 conceptual button slots, in prep-then-run order, are:
+The 10 conceptual button slots, in prep-then-run order, are:
 
 ```
-1. Revert to draft   2. Prepare session   3. Send invites
-4. Activate session  5. Send reminders  6. Close session     7. Release responses
-8. Stop releasing                       9. Archive session
+1. Revert to draft   2. Prepare session   3. Close again   4. Send invites
+5. Activate session  6. Send reminders    7. Close session  8. Release responses
+9. Stop releasing                         10. Archive session
 ```
 
 ### Visibility gates
@@ -331,6 +351,7 @@ one boolean per slot. Inactive buttons are hidden:
 |---|---|
 | Revert to draft | `is_validated or is_ready or is_expired` |
 | Prepare session | `(is_draft and not is_setup_empty) or is_validated` |
+| Close again | `close_again.offered`: `is_draft`, `activated_at` set, and the review's end passed or none |
 | Send invites | `(is_validated or is_ready) and invitations_generated and not invitations_sent` |
 | Activate session | `is_validated` (warnings-detour link when `validation_summary.needs_acknowledge`) |
 | Send reminders | `is_ready and invitations_sent` |
@@ -360,6 +381,7 @@ gaps.
 | --- | - | - | - | - | ---- | - | - | - | - | - | -- | --- |
 | Revert to draft | | | | Sec | Sec | Sec | Sec | Sec | Sec | Sec | Sec | Sec |
 | Prepare session | | Pri | | Sec | Sec | Sec | Sec | | | | | |
+| Close again‡‡ | Sec | Sec | | | | | | | | | | |
 | Send invites | | | | | Pri† | Pri | | | Pri | | | |
 | Activate session | | | | Pri | Pri | Pri | Pri | | | | | |
 | Send reminders | | | | | | | | | | Pri | | |
@@ -368,6 +390,11 @@ gaps.
 | Stop releasing | | | | | | | | | | | | Sec |
 | Archive session | | | | | | | | | | | Amber | Amber |
 | **Visible total** | **0** | **1** | — | **3** | **3–4†** | **4** | **3** | **2** | **3** | **3** | **3** | **3** |
+
+‡‡ **Close again** renders in State 1 or 2 only when `close_again_visible`
+(a session that has run, its end passed or none); it adds one to that
+column's total (State 1 → 1, State 2 → 2). Its role is Secondary even
+beside State 2's Primary Prepare, since Prepare is the forward action.
 
 **The `W` overlay has no column**, because it changes no cell's visibility:
 in States 4, 5 and 6 with `needs_acknowledge`, the same buttons render and
@@ -728,7 +755,7 @@ per row on Invitations.
 
 ### Close / Release / Stop / Archive buttons
 
-The four post-activation buttons share a workflow-routes
+The post-activation buttons, and *Close again*, share a workflow-routes
 sub-module (`app/web/routes_operator/_workflow.py`):
 
 - **Close session** posts to
@@ -745,6 +772,24 @@ sub-module (`app/web/routes_operator/_workflow.py`):
   `ready` session unattended (`observe_deadline`; `spec/lifecycle.md` §4),
   with the same effect, so a session can arrive in State 10 with no
   click, and its release window can open without one.
+- **Close again** posts to
+  `/operator/sessions/{id}/workflow/close-again` via
+  `next-action-close-again-form`, labeled `Close<br>again`. Live in Draft
+  (State 1 or 2) when `close_again_visible`. It is for a Draft session that
+  has been activated before whose review's end has passed, or has none:
+  Prepare refuses the past End, so this is the way back to Closed without
+  reopening the session to reviewers. Calls
+  `close_again.close_from_draft` (`spec/lifecycle.md` §2.8) → `draft →
+  expired`, every response kept, no email sent, no regenerate. Emits
+  `session.expired` with `context={"from": "draft"}`. Refusals redirect
+  with `super_status=failed&super_button=close_again` and a code, each with
+  its fixed line in `SUPER_ERROR_MESSAGES`: `not_draft`, `never_ran`,
+  `end_ahead` (step `precondition`) and `close_again_blocked` (step
+  `validate`, which quotes the first blocking error; "Workflow-failure
+  signal"). **Confirm:** one click, except when *Release responses from* has
+  passed and *until* has not: closing would start the release at once, so
+  the form carries `data-close-again-confirm` (`close_again_confirm`) and a
+  native browser confirm asks first; cancelling submits nothing.
 - **Release responses** posts to
   `/operator/sessions/{id}/workflow/release-responses` via
   `next-action-release-responses-form`. Live in State 10 only,
@@ -908,13 +953,13 @@ Renders when `super_failure` is populated (i.e. the page was hit
 with `?super_status=failed&super_button=<button>&super_step=<step>&super_error=<code>`).
 Bold headline: **"<Button label> failed at the <step>."** — the
 label comes from `super_failure.button` through a map in the
-partial that carries **all five** values the routes pass, each
+partial that carries **all six** values the routes pass, each
 spelled as its button renders it: `prepare` → "Prepare session",
 `activate` → "Activate session", `close` → "Close session",
 `release_responses` → "Release responses", `stop_release` →
-"Stop releasing responses". An unrecognised value headlines the
+"Stop releasing responses", `close_again` → "Close again". An unrecognised value headlines the
 generic **"Action failed"** rather than any named button, so a
-sixth value added to the vocabulary reads vague instead of wrong.
+seventh value added to the vocabulary reads vague instead of wrong.
 The step maps via `_step_label_map` (`generate` → "Generate
 assignments", `validate` → "Validate setup", `invite` → "Create
 invitations", `activate` → "Activate session", `close` → "Close
@@ -924,7 +969,10 @@ session." says nothing twice. The error detail (when
 present) renders inline below the headline: fixed copy looked up by
 the `super_error` code in `SUPER_ERROR_MESSAGES`
 (`app/web/views/_workflow_card.py`), and nothing for an unlisted code,
-so a link cannot put its own words on the card. State 4Err's
+so a link cannot put its own words on the card. When `first_error` is
+set it replaces that copy: the first error's message, then *N more on the
+Validate page* (linked) after a Prepare or Activate failure, or *N more to
+fix* (unlinked) after a *Close again* failure (`super_failure`, above). State 4Err's
 validation counts and their Validate link continue to render in
 the per-state detail block — the failure signal doesn't suppress
 them.

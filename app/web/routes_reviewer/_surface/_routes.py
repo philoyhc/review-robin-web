@@ -252,6 +252,7 @@ def _refused_write_response(
             cause,
             action=action,
             closed_at_deadline=lifecycle.closed_at_deadline(db, review_session),
+            own_end=lifecycle.reviewer_end_applies(review_session, reviewer),
         ),
         "unsaved_answers": views.unsaved_answers(
             db,
@@ -635,7 +636,7 @@ def reviewer_recall(
     reviewer, review_session = reviewer_session
     lifecycle.observe_deadline(db, review_session, correlation_id=request_correlation_id())
     db.refresh(review_session)
-    if not lifecycle.recall_allowed(review_session):
+    if not lifecycle.recall_allowed(review_session, reviewer=reviewer):
         raise _recall_refused(review_session)
     try:
         responses_service.recall(

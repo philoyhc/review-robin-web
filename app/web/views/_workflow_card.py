@@ -44,6 +44,7 @@ from app.json_shapes import json_list, json_object
 from app.schemas.validation import ValidationIssue
 from app.services import (
     assignments,
+    close_again,
     csv_imports,
     date_formatting,
     due_actions,
@@ -137,6 +138,16 @@ def build_workflow_card_context(
             "info": report.info,
         }
 
+    if super_failure is not None and super_failure.get("button") == "close_again":
+        super_failure = _with_first_close_again_error(db, review_session, super_failure)
+    elif super_failure is not None and super_failure.get("step") == "validate":
+        super_failure = _with_first_validation_error(
+            db,
+            review_session,
+            super_failure,
+            errors=validation_issues_by_severity["errors"] if is_validated else None,
+        )
+
     is_setup_empty = is_draft and (reviewer_count == 0 or reviewee_count == 0 or has_unconfigured)
 
     prepare_confirm_ctx: dict[str, int] | None = None
@@ -185,6 +196,8 @@ def build_workflow_card_context(
     if linked_apps.locks(review_session, linked_apps.Lock.EMAIL):
         send_invites_visible = send_reminders_visible = False
     close_visible = is_ready
+    # Segment 20V: a Draft session that has run returns to Closed.
+    close_again_visible = close_again.offered(review_session)
     # Release / Stop release stay inert pre-close: the operator
     # only takes the manual release shortcut after a session has
     # closed or hit its deadline (is_expired). Gating on
@@ -220,6 +233,12 @@ def build_workflow_card_context(
         "activate_visible": activate_visible,
         "send_reminders_visible": send_reminders_visible,
         "close_visible": close_visible,
+        "close_again_visible": close_again_visible,
+        "close_again_confirm": (
+            close_again.RELEASE_WARNING
+            if close_again_visible and close_again.releases_at_once(review_session)
+            else ""
+        ),
         "release_responses_visible": release_responses_visible,
         "stop_release_visible": stop_release_visible,
         "archive_visible": archive_visible,
@@ -385,6 +404,10 @@ SUPER_ERROR_MESSAGES: dict[str, str] = {
     "not_validated": "Run Prepare session before activating.",
     "needs_acknowledge": "Activation requires acknowledging the warnings.",
     "not_ready": "Session must be activated before it can be closed.",
+    "not_draft": "Close again is available only while the session is in Draft.",
+    "never_ran": "Close again needs a session that has been activated before.",
+    "close_again_blocked": "Close again found something to fix first.",
+    "end_ahead": "Close again is for a session whose End has passed: this one's is still ahead.",
     "archived_release": "Archived sessions can't have responses released.",
     "archived_stop_release": "Archived sessions can't have releases stopped.",
     "open_release": "Responses can be released only once the session is closed.",
@@ -400,6 +423,54 @@ code shows no line (findings O7). The lifecycle refusals reuse their
 run's ``session.workflow_run_failed`` event."""
 
 
+def _with_first_validation_error(
+    db: Session,
+    review_session: ReviewSession,
+    super_failure: dict[str, str],
+    *,
+    errors: list[ValidationIssue] | None = None,
+) -> dict[str, str]:
+    """Quote the first validation error on a failed Prepare (author,
+    2026-12-05), so the card says why without a trip to the Validate
+    page. Re-run here, never carried in the URL: the redirect carries a
+    code and never a sentence (findings O7), and this reads the setup as
+    it is now. With no error left (fixed since), the line is unchanged."""
+    if errors is None:
+        errors = lifecycle.build_readiness_report(
+            validation.validate_session_setup(db, review_session)
+        ).errors
+    if not errors:
+        return super_failure
+    more = len(errors) - 1
+    return {
+        **super_failure,
+        "first_error": errors[0].message,
+        "more_errors": str(more) if more else "",
+    }
+
+
+def _with_first_close_again_error(
+    db: Session, review_session: ReviewSession, super_failure: dict[str, str]
+) -> dict[str, str]:
+    """*Close again*'s refusal (segment 20V) quotes what stops it now:
+    validation without the past-End rule, then stale assignments
+    (:func:`close_again.blocking_errors`), never the URL."""
+    if super_failure.get("step") != "validate":
+        return super_failure
+    errors = close_again.blocking_errors(db, review_session)
+    if not errors:
+        return super_failure
+    more = len(errors) - 1
+    return {
+        **super_failure,
+        "first_error": errors[0],
+        "more_errors": str(more) if more else "",
+        # Not the Validate page: it lists the past End this ignores and
+        # shows stale assignments as a warning (cold read, 20V rung 3).
+        "more_unlinked": "1",
+    }
+
+
 def parse_super_failure(
     super_status: str | None,
     super_step: str | None,
@@ -410,8 +481,8 @@ def parse_super_failure(
     ``super_failure`` dict the partial expects (or ``None`` when
     the URL doesn't carry a failure signal). ``super_button`` is one
     of ``"prepare"``, ``"activate"``, ``"close"``,
-    ``"release_responses"`` or ``"stop_release"`` — the five the
-    workflow routes pass. When absent (a legacy URL from before 18F
+    ``"release_responses"``, ``"stop_release"`` or ``"close_again"``
+    (segment 20V) — the six the workflow routes pass. When absent (a legacy URL from before 18F
     Part 1 carried the slot), it falls back to ``"prepare"`` for
     ``generate`` / ``validate`` steps and ``"activate"`` for
     ``activate``; that inference covers only the two buttons that

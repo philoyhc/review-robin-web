@@ -66,7 +66,9 @@ def _reviewer_can_read_back(db: Session, review_session: ReviewSession, reviewer
         return False
     policies = visibility_policies.peer_reviewer_policies(db, instrument_ids)
     return any(
-        visibility_policies.reviewer_sees_own_responses(review_session, policies.get(instrument_id))
+        visibility_policies.reviewer_sees_own_responses(
+            review_session, policies.get(instrument_id), reviewer=reviewer
+        )
         for instrument_id in instrument_ids
     )
 
@@ -85,6 +87,9 @@ def participant_session_status(
     if not (lifecycle.is_ready(review_session) or lifecycle.is_expired(review_session)):
         return NOT_OPEN_YET
     if lifecycle.is_ready(review_session) and not lifecycle.deadline_has_passed(review_session):
+        return OPEN
+    # Segment 20S — a reviewer whose own End is running.
+    if lifecycle.reviewer_end_open(review_session, reviewer):
         return OPEN
     if "reviewee" in roles:
         return AVAILABLE

@@ -35,7 +35,20 @@ is the author's call.
 
 **Order (author, 2026-11-12):** 14G when IT answers.
 
-1. **14G — Scheduled email** (gated on IT: offline sending as the
+1. **20S — A reviewer's own End** (opened 2026-12-05 at the author's
+   ask). An operator extends one reviewer past a closed session's End,
+   before release, from their Invitation card, and resends their
+   invitation from the operator's account. **Plan:**
+   `guide/segment_20S_reviewer_end.md`.
+2. **20U — Ending a session early for one reviewer** (opened 2026-12-05
+   at the author's ask). An early end beside 20S's extension, kept through
+   revert unless its checkbox reopens them. Before 20T's bulk build.
+   **Plan:** `guide/segment_20U_reviewer_early_end.md`.
+3. **20T — Show all invitations, and bulk actions by status** (opened 2026-12-05 at the author's
+   ask). *Show all* on the Invitations table, and a Bulk actions card
+   acting on status groups, first *Extend End…*. **Plan:**
+   `guide/segment_20T_invitations_bulk.md`.
+4. **14G — Scheduled email** (gated on IT: offline sending as the
    operator, else a dedicated mailbox). Sends due invitations, reminders
    and confirmations from 14E's clock, turning the offset fields from
    prompts (14F rung 5) back into sends. **Plan:**
@@ -48,7 +61,7 @@ is the author's call.
    reminder already past due on every open session in one pass, after
    operators may have reminded by hand: 14G marks those skipped, not
    sent, when it turns the setting on.
-2. **22K — A CI lane per package** (author, 2026-12-04): a change to
+5. **22K — A CI lane per package** (author, 2026-12-04): a change to
    one package runs that package's tests and its dependents', locally and
    in CI. **Plan:** `guide/segment_22K_package_lanes.md`. Not gated.
 

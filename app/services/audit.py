@@ -600,6 +600,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "invitation.regenerated": EventSchema(_IDENTITY | {"refs"}),
     "invitations.regenerated": EventSchema(_IDENTITY | {"set_changes"}),
     "invitation.sent": EventSchema(_IDENTITY | {"refs", "context"}),
+    # Segment 20S rung 4 — the drill-in's Resend invitation.
+    "invitation.resent": EventSchema(_IDENTITY | {"refs"}),
     # 14F rung 2 — the dispatcher's stamps on an outbox row it sent or
     # failed to send (``app/services/email_dispatch.py``).
     "email.sent": EventSchema(_IDENTITY | {"refs", "context"}),
@@ -674,6 +676,9 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # (decision 12).
     "reviewer.created": EventSchema(_IDENTITY | {"snapshot"}),
     "reviewer.updated": EventSchema(_IDENTITY | {"changes", "refs"}),
+    # Segment 20S: a reviewer's own End, set or removed on the drill-in.
+    "reviewer.end_extended": EventSchema(_IDENTITY | {"changes", "refs"}),
+    "reviewer.end_cleared": EventSchema(_IDENTITY | {"snapshot", "refs"}),
     "reviewer.bulk_inactivated": EventSchema(_IDENTITY | {"snapshot"}),
     "reviewer.bulk_reactivated": EventSchema(_IDENTITY | {"snapshot"}),
     # Segment 15F PR 4 — per-row reviewee authoring + bulk status

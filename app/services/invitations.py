@@ -999,6 +999,110 @@ def send_reminder(
     return ReminderResult(outbox_id=outbox.id, fell_back_to_invitation=False)
 
 
+#: Why *Resend invitation* is refused (segment 20S rung 4).
+RESEND_NOT_SENT = "not_sent"
+RESEND_NOT_OPEN = "not_open"
+RESEND_MESSAGES: dict[str, str] = {
+    RESEND_NOT_SENT: "The invitation has not been sent yet, so there is nothing to resend.",
+    RESEND_NOT_OPEN: "Invitations can be resent while the session is Activated or Closed.",
+}
+
+
+class ResendRefused(Exception):
+    """A resend the rules refuse; ``code`` is one of ``RESEND_*``."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def resend_invitation(
+    db: Session,
+    *,
+    invitation: Invitation,
+    review_session: ReviewSession,
+    reviewer: Reviewer,
+    user: User,
+    build_invite_url: Callable[[str], str],
+    correlation_id: str | None = None,
+) -> SendResult:
+    """The drill-in's *Resend invitation* (segment 20S rung 4): the
+    invitation email again, to this one reviewer, sent by the caller as
+    the signed-in operator (``_send_queued_row``).
+
+    Allowed while the session is Activated or Closed and once the
+    invitation has been sent, decided under the session lock. The
+    reviewer's current link is reused, as a reminder reuses it, so the
+    link already in their inbox keeps working; a link regenerated since
+    and never sent falls back to :func:`send_invitation`, which mints one.
+    The email is the **invitation** template; its ``$deadline`` reads the
+    reviewer's own End when they have one (``email_templates``). Commits
+    the outbox row, the stamps and ``invitation.resent`` together."""
+    lock_session(db, review_session)
+    if not (lifecycle.is_ready(review_session) or lifecycle.is_expired(review_session)):
+        db.rollback()
+        raise ResendRefused(RESEND_NOT_OPEN)
+    db.refresh(invitation)
+    if invitation.sent_at is None:
+        db.rollback()
+        raise ResendRefused(RESEND_NOT_SENT)
+    before = InvitationStamps.of(invitation)
+    existing_url = current_invite_url(
+        most_recent_invitation_url(db, invitation_id=invitation.id),
+        invitation,
+        build_invite_url,
+    )
+    if existing_url is None:
+        result = send_invitation(
+            db,
+            invitation=invitation,
+            review_session=review_session,
+            reviewer=reviewer,
+            user=user,
+            build_invite_url=build_invite_url,
+            correlation_id=correlation_id,
+            trigger="resend",
+            commit=False,
+        )
+        outbox_id = result.outbox_id
+    else:
+        subject, body = email_templates.render_invitation(review_session, reviewer, existing_url)
+        cc_emails, bcc_emails = email_templates.cc_bcc_for(review_session, INVITATION_KIND)
+        outbox = EmailOutbox(
+            session_id=review_session.id,
+            reviewer_id=reviewer.id,
+            invitation_id=invitation.id,
+            kind=INVITATION_KIND,
+            to_email=directory_accounts.recipient(reviewer),
+            cc_emails=cc_emails,
+            bcc_emails=bcc_emails,
+            subject=subject[:_SUBJECT_MAX],
+            body=body,
+            status="queued",
+        )
+        db.add(outbox)
+        db.flush()
+        invitation.sent_at = datetime.now(UTC)
+        db.flush()
+        outbox_id = outbox.id
+    audit.write_event(
+        db,
+        event_type="invitation.resent",
+        summary=f"Resent invitation #{invitation.id} to {reviewer.email}",
+        actor_user_id=user.id,
+        session=review_session,
+        refs={"invitation_id": invitation.id, "reviewer_id": reviewer.id, "outbox_id": outbox_id},
+        correlation_id=correlation_id,
+    )
+    db.commit()
+    return SendResult(
+        outbox_id=outbox_id,
+        raw_token="",
+        before=before,
+        stamped=InvitationStamps.of(invitation),
+    )
+
+
 @dataclass
 class ReminderBatchResult:
     sent_count: int

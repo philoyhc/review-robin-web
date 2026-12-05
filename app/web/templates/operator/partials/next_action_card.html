@@ -242,6 +242,16 @@
         <input type="hidden" name="confirm" value="true">
       </form>
     {% endif %}
+    {% if close_again_visible %}
+      <form method="post"
+            action="{{ url('/operator/sessions/' ~ session.public_id ~ '/workflow/close-again') }}"
+            id="next-action-close-again-form"
+            {% if close_again_confirm %}data-close-again-confirm="{{ close_again_confirm }}"{% endif %}>
+        {% if _next_action_return_to %}
+          <input type="hidden" name="return_to" value="{{ _next_action_return_to }}">
+        {% endif %}
+      </form>
+    {% endif %}
     {% if close_visible %}
       <form method="post"
             action="{{ url('/operator/sessions/' ~ session.public_id ~ '/workflow/close') }}"
@@ -317,6 +327,12 @@
         <button class="btn" type="submit"
                 form="next-action-prepare-form">Prepare<br>session</button>
       {% endif %}
+    {% endif %}
+
+    {% if close_again_visible %}
+      {# Segment 20V: a Draft session that has run returns to Closed. #}
+      <button class="btn secondary" type="submit"
+              form="next-action-close-again-form">Close<br>again</button>
     {% endif %}
 
     {% if send_invites_visible %}
@@ -445,6 +461,7 @@
               "close": "Close session",
               "release_responses": "Release responses",
               "stop_release": "Stop releasing responses",
+              "close_again": "Close again",
             } %}
             {% set _button_label = _button_label_map.get(super_failure.button, "Action") %}
             {% set _step_label_map = {
@@ -465,7 +482,14 @@
               <span class="next-action-signal-icon" aria-hidden="true">✗</span>
               <span>
                 <strong>{{ _button_label }} failed{% if _step_label %} at the {{ _step_label }}{% endif %}.</strong>
-                {% if super_failure.error %}
+                {% if super_failure.first_error %}
+                  <br><span data-super-failure-first-error>{{ super_failure.first_error }}</span>
+                  {% if super_failure.more_errors and super_failure.more_unlinked %}
+                    {{ super_failure.more_errors }} more to fix.
+                  {% elif super_failure.more_errors %}
+                    <a href="{{ url('/operator/sessions/' ~ session.public_id ~ '/validate') }}">{{ super_failure.more_errors }} more on the Validate page</a>.
+                  {% endif %}
+                {% elif super_failure.error %}
                   <br>{{ super_failure.error }}
                 {% endif %}
               </span>
@@ -615,3 +639,22 @@
   });
 })();
 </script>
+
+{# Segment 20V: *Close again* warns first when closing would start a
+   release at once (author, 2026-12-05). The same native confirm as
+   the manual-activate one above. Rendered only when it applies. #}
+{% if close_again_confirm %}
+<script>
+(function () {
+  var form = document.getElementById('next-action-close-again-form');
+  if (!form) return;
+  var msg = form.getAttribute('data-close-again-confirm');
+  if (!msg) return;
+  form.addEventListener('submit', function (event) {
+    if (!window.confirm(msg)) {
+      event.preventDefault();
+    }
+  });
+})();
+</script>
+{% endif %}

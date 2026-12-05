@@ -8,4 +8,4 @@ this differs from ``alembic heads``: a new migration updates it in the
 same change.
 """
 
-SCHEMA_HEAD = "b8e4f0a3c5d9"
+SCHEMA_HEAD = "c4e2a9f7d1b3"

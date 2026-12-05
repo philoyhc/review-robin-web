@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "operator/partials/_roster_address.html" import roster_address %}
+{% from "operator/partials/_datetime_field.html" import datetime_field %}
 
 {% block title %}{{ reviewer.name }} — Invitations — {{ session.name }}{% endblock %}
 {% block body_class %}ui-v2{% endblock %}
@@ -68,9 +69,11 @@
         {% else %}
           <span class="pill pill-empty">not created</span>
         {% endif %}
-      </p>
-      <p>
-        {# "Sent" now that a send is delivered from the operator's
+        &middot;
+        {# Segment 20S — Invite, Sent and Last reminder share one line
+           (author, 2026-12-05).
+
+           "Sent" now that a send is delivered from the operator's
            mailbox (14F; findings D2). Whether it arrived is the delivery
            pill beside the time. #}
         Sent:
@@ -182,6 +185,84 @@
         Reactivate them on <strong>Reviewers</strong>, or include an
         assignment on <strong>Assignments</strong>, first.
       </p>
+    {% endif %}
+    {# Segment 20S — the session's four dates, read-only, with Edit on End
+       and Resend invitation after it. The scaffold rung renders both
+       buttons inert; `dates` (`views.reviewer_dates`) says when each is
+       unavailable, and why, as its tooltip. #}
+    <dl class="dates-list" id="invitation-dates">
+      <dt>Start</dt>
+      <dd>{% if dates.start %}<span class="pill pill-count">{{ dates.start | format_datetime }}</span>{% else %}<span class="pill pill-empty">—</span>{% endif %}</dd>
+      <dt>End</dt>
+      <dd>
+        {% set end_pill %}{% if dates.end %}{{ dates.end | format_datetime }}{% else %}—{% endif %}{% endset %}
+        {% if dates.reviewer_end %}
+          {# Segment 20S rung 3 — extended: the session's End struck
+             through beside this reviewer's own. #}
+          {% if dates.end %}
+            <s class="form-help">{{ end_pill }}</s>
+          {% elif dates.closed_by_hand_at %}
+            <span class="form-help">closed by hand {{ dates.closed_by_hand_at | format_datetime }}</span>
+          {% endif %}
+          <span class="pill pill-success">{{ dates.reviewer_end | format_datetime }}</span>
+          <span class="form-help">for {{ reviewer.name }}{% if dates.reviewer_end_passed %}, ended{% else %} only{% endif %}</span>
+        {% else %}
+          {% if dates.end %}<span class="pill pill-count">{{ end_pill }}</span>{% else %}<span class="pill pill-empty">—</span>{% endif %}
+          {% if dates.closed_by_hand_at %}
+            <span class="form-help">closed by hand {{ dates.closed_by_hand_at | format_datetime }}</span>
+          {% elif dates.closed %}
+            <span class="form-help">ended</span>
+          {% endif %}
+        {% endif %}
+        {% if dates.end_edit_refusal %}
+          <button type="button" class="btn secondary" data-end-edit disabled title="{{ dates.end_edit_refusal }}">Edit</button>
+        {% elif not end_editing %}
+          <a class="btn secondary" data-end-edit
+             href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/reviewers/' ~ reviewer.id) }}?edit=end#invitation-dates">Edit</a>
+        {% endif %}
+        {% if not session | linked_locks("invitation_send") and not session | linked_locks("email") %}
+          {% if dates.resend_refusal %}
+            <button type="button" class="btn secondary" data-resend disabled title="{{ dates.resend_refusal }}">Resend invitation</button>
+          {% else %}
+            {# Segment 20S rung 4 — sends as the signed-in operator. #}
+            <form method="post"
+                  action="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/reviewers/' ~ reviewer.id ~ '/resend') }}">
+              <button type="submit" class="btn secondary" data-resend>Resend invitation</button>
+            </form>
+          {% endif %}
+        {% endif %}
+        {% if dates.reviewer_end and not end_editing %}
+          <form method="post"
+                action="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/reviewers/' ~ reviewer.id ~ '/end/remove') }}">
+            <button type="submit" class="btn alert" data-end-remove>Remove extension</button>
+          </form>
+        {% endif %}
+      </dd>
+      <dt>Release responses from</dt>
+      <dd>{% if dates.release_from %}<span class="pill pill-count">{{ dates.release_from | format_datetime }}</span>{% else %}<span class="pill pill-empty">—</span>{% endif %}</dd>
+      <dt>Release responses until</dt>
+      <dd>{% if dates.release_until %}<span class="pill pill-count">{{ dates.release_until | format_datetime }}</span>{% else %}<span class="pill pill-empty">—</span>{% endif %}</dd>
+    </dl>
+    {% if end_error and not end_editing %}
+      <p class="row-editor-error" role="alert">{{ end_error }}</p>
+    {% endif %}
+    {% if end_editing %}
+      {# Segment 20S rung 3 — End's inline form, opened by `?edit=end`. #}
+      <form method="post" class="dates-edit" data-end-form
+            action="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/reviewers/' ~ reviewer.id ~ '/end') }}">
+        <label for="reviewer-end-at">{{ reviewer.name }}&rsquo;s End</label>
+        {{ datetime_field("reviewer-end-at", "end_at", end_value, label=reviewer.name ~ "'s End") }}
+        <span class="form-help">{{ session_zone }}</span>
+        {% if end_error %}<p class="row-editor-error" role="alert">{{ end_error }}</p>{% endif %}
+        <p class="form-help">
+          Later than {% if dates.end %}the session&rsquo;s End ({{ dates.end | format_datetime }}){% else %}now{% endif %}{% if dates.release_from %}, and before responses are released ({{ dates.release_from | format_datetime }}){% endif %}.
+          Until then {{ reviewer.name }} can save and submit as if the session were open. No one else is affected.
+        </p>
+        <div class="card-action-row">
+          <button type="submit" class="btn">Save</button>
+          <a class="btn secondary" href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/reviewers/' ~ reviewer.id) }}#invitation-dates">Cancel</a>
+        </div>
+      </form>
     {% endif %}
   </div>
 

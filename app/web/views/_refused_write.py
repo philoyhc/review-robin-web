@@ -7,6 +7,7 @@ cause is ``_write_refusal`` in ``routes_reviewer/_surface/_context.py``.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
@@ -41,6 +42,7 @@ def write_refused_notice(
     *,
     action: str,
     closed_at_deadline: bool = False,
+    own_end: datetime | None = None,
 ) -> str:
     """The sentence a refused write shows. ``action`` is ``"save"``,
     ``"submit"`` or ``"clear"``."""
@@ -58,6 +60,13 @@ def write_refused_notice(
             "This page changed after you opened it, so "
             f"{outcome}. Check the answers below and enter them again."
         )
+    # Segment 20S — a reviewer whose own End has passed is told their
+    # date, not the session's, which they were told no longer applied.
+    if own_end is not None and lifecycle.is_expired(review_session):
+        zone = sessions_service.resolve_session_timezone(review_session)
+        when = date_formatting.format_datetime(own_end, zone)
+        label = date_formatting.gmt_offset_zone_label(zone, at=own_end)
+        return f"Your extended deadline, {when} ({label}), has passed, so {outcome}."
     # Past End the review closed at its deadline: while the session is
     # still open, or once End has closed it (segment 14E). An operator's
     # Close session before End is not named as the deadline
