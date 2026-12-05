@@ -17,12 +17,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import AuditEvent, Invitation, Reviewer, ReviewSession
+from app.services import invitations
 from app.services import session_lifecycle as lifecycle
 
 #: Why *Resend invitation* is unavailable, as its disabled tooltip.
 RESEND_NO_INVITATION = "No invitation has been created for this reviewer"
 RESEND_NOT_SENT = "The invitation has not been sent yet"
 RESEND_NOT_OPEN = "Available while the session is Activated or Closed"
+RESEND_NOT_ELIGIBLE = "This reviewer is inactive or has no included assignment"
 
 
 @dataclass(frozen=True)
@@ -66,20 +68,23 @@ def _closed_by_hand_at(db: Session, review_session: ReviewSession) -> datetime |
     return event.created_at
 
 
-def _resend_refusal(review_session: ReviewSession, invitation: Invitation | None) -> str | None:
+def _resend_refusal(
+    db: Session,
+    review_session: ReviewSession,
+    invitation: Invitation | None,
+    reviewer: Reviewer | None,
+) -> str | None:
     if invitation is None:
         return RESEND_NO_INVITATION
     if invitation.sent_at is None:
         return RESEND_NOT_SENT
     if not (lifecycle.is_ready(review_session) or lifecycle.is_expired(review_session)):
         return RESEND_NOT_OPEN
+    if reviewer is not None and not invitations.is_reviewer_eligible_for_invitation(
+        db, session_id=review_session.id, reviewer_id=reviewer.id
+    ):
+        return RESEND_NOT_ELIGIBLE
     return None
-
-
-def _utc(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 def reviewer_dates(
@@ -93,11 +98,8 @@ def reviewer_dates(
     """The Invitation card's dates block for one reviewer."""
     current = now or datetime.now(UTC)
     closed = lifecycle.is_expired(review_session)
-    own_end = _utc(reviewer.end_at) if reviewer is not None else None
-    release = _utc(review_session.responses_release_at)
-    own_end_passed = own_end is not None and (
-        current >= own_end or (release is not None and current >= release)
-    )
+    own_end = lifecycle.reviewer_end_applies(review_session, reviewer)
+    own_end_passed = own_end is not None and current >= own_end
     return ReviewerDates(
         start=review_session.scheduled_activate_at,
         end=review_session.deadline,
@@ -106,7 +108,20 @@ def reviewer_dates(
         closed=closed,
         closed_by_hand_at=_closed_by_hand_at(db, review_session) if closed else None,
         end_edit_refusal=lifecycle.reviewer_end_refusal(review_session, now=current),
-        resend_refusal=_resend_refusal(review_session, invitation),
+        resend_refusal=_resend_refusal(db, review_session, invitation, reviewer),
         reviewer_end=own_end,
         reviewer_end_passed=own_end_passed,
     )
+
+
+def running_own_ends(
+    review_session: ReviewSession, reviewers: list[Reviewer]
+) -> dict[int, datetime]:
+    """Reviewers whose own End is running, by id, with the End as it
+    counts (segment 20S): the Invitations table's "until" note."""
+    found: dict[int, datetime] = {}
+    for reviewer in reviewers:
+        own = lifecycle.reviewer_end_applies(review_session, reviewer)
+        if own is not None and lifecycle.reviewer_end_open(review_session, reviewer):
+            found[reviewer.id] = own
+    return found

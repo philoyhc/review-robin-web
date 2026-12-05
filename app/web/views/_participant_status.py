@@ -86,6 +86,9 @@ def participant_session_status(
         return NOT_OPEN_YET
     if lifecycle.is_ready(review_session) and not lifecycle.deadline_has_passed(review_session):
         return OPEN
+    # Segment 20S — a reviewer whose own End is running.
+    if lifecycle.reviewer_end_open(review_session, reviewer):
+        return OPEN
     if "reviewee" in roles:
         return AVAILABLE
     if "observer" in roles and visibility_policies.observer_has_current_grant(db, review_session):

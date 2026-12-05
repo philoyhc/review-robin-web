@@ -112,3 +112,111 @@ def test_the_extended_reviewer_submits(client: TestClient, db: Session, make_cli
     )
     assert resp.status_code != 403
     assert _saved(db, review_session, "rae@example.edu")
+
+
+def test_the_extended_reviewer_recalls_and_clears(
+    client: TestClient, db: Session, make_client
+) -> None:
+    """Recall and Clear take the same gate (`recall_allowed`,
+    `require_accepting_responses`)."""
+    review_session = _closed_with_rae_extended(client, db, "own-end-recall")
+    rae = make_client(RAE)
+    aid = _assignment_of(db, review_session, "rae@example.edu").id
+    rae.post(
+        f"/me/sessions/{review_session.public_id}/submit?page=1",
+        data=answer_form(db, {f"response[{aid}][comments]": TYPED}),
+        follow_redirects=False,
+    )
+    recalled = rae.post(f"/me/sessions/{review_session.public_id}/recall", follow_redirects=False)
+    assert recalled.status_code not in (403, 409)
+    cleared = rae.post(
+        f"/me/sessions/{review_session.public_id}/clear",
+        data=answer_form(db, {"confirm": "true"}),
+        follow_redirects=False,
+    )
+    assert cleared.status_code == 303
+    assert not _saved(db, review_session, "rae@example.edu")
+
+
+def test_an_end_closed_session_opens_for_the_extended_reviewer(
+    client: TestClient, db: Session, make_client
+) -> None:
+    """Closed by End passing (`observe_deadline` on the request), not by
+    the operator: the extension still applies."""
+    review_session = _ready_session(client, db, code="own-end-by-end")
+    review_session.deadline = datetime.now(UTC) - timedelta(minutes=5)
+    rae = db.execute(
+        select(Reviewer).where(
+            Reviewer.session_id == review_session.id, Reviewer.email == "rae@example.edu"
+        )
+    ).scalar_one()
+    rae.end_at = datetime.now(UTC) + timedelta(hours=4)
+    db.commit()
+    assert _save(make_client, RAE, db, review_session).status_code != 403
+    db.refresh(review_session)
+    assert review_session.status == "expired"
+    assert _saved(db, review_session, "rae@example.edu")
+    assert _save(make_client, SAM, db, review_session).status_code == 403
+
+
+def test_an_extension_before_the_sessions_end_does_not_count(
+    client: TestClient, db: Session, make_client
+) -> None:
+    """One left over from an earlier run, before a later End, does not
+    reopen anything (cold read, 20S rung 5)."""
+    review_session = _closed_with_rae_extended(client, db, "own-end-stale", hours=24)
+    review_session.deadline = datetime.now(UTC) + timedelta(hours=48)
+    db.commit()
+    assert _save(make_client, RAE, db, review_session).status_code == 403
+
+
+def test_revert_keeps_the_extension(client: TestClient, db: Session) -> None:
+    """Author's ruling (2026-12-05): revert to draft keeps `end_at`."""
+    review_session = _closed_with_rae_extended(client, db, "own-end-revert")
+    client.post(
+        f"/operator/sessions/{review_session.public_id}/revert",
+        data={"confirm": "true"},
+        follow_redirects=False,
+    )
+    db.refresh(review_session)
+    assert review_session.status == "draft"
+    rae = db.execute(
+        select(Reviewer).where(
+            Reviewer.session_id == review_session.id, Reviewer.email == "rae@example.edu"
+        )
+    ).scalar_one()
+    assert rae.end_at is not None
+
+
+def test_the_dashboard_says_open_to_the_extended_reviewer(
+    client: TestClient, db: Session, make_client
+) -> None:
+    _closed_with_rae_extended(client, db, "own-end-me")
+    assert '<span class="pill pill-success">Open</span>' in make_client(RAE).get("/me").text
+    assert '<span class="pill pill-success">Open</span>' not in make_client(SAM).get("/me").text
+
+
+def test_a_passed_extension_names_the_reviewers_own_end(
+    client: TestClient, db: Session, make_client
+) -> None:
+    review_session = _closed_with_rae_extended(client, db, "own-end-notice", hours=-1)
+    review_session.deadline = datetime.now(UTC) - timedelta(hours=5)
+    db.commit()
+    resp = _save(make_client, RAE, db, review_session)
+    assert resp.status_code == 403
+    assert "Your extended deadline" in resp.text
+
+
+def test_another_sessions_operator_cannot_reach_the_end_routes(
+    client: TestClient, db: Session
+) -> None:
+    mine = _ready_session(client, db, code="own-end-scope-a")
+    theirs = _ready_session(client, db, code="own-end-scope-b")
+    other = db.execute(
+        select(Reviewer).where(
+            Reviewer.session_id == theirs.id, Reviewer.email == "rae@example.edu"
+        )
+    ).scalar_one()
+    base = f"/operator/sessions/{mine.public_id}/invitations/reviewers/{other.id}"
+    for tail in ("/end", "/end/remove", "/resend"):
+        assert client.post(base + tail, data={"end_at": "2030-01-01 10:00"}).status_code == 404

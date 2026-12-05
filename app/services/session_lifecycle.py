@@ -285,13 +285,21 @@ def require_accepting_responses(
     The lock is shared: a transition waits for the write to commit, but
     reviewers saving at once do not queue behind each other. The writes
     neither update the session row nor lock it again."""
+
+    def accepts(locked: ReviewSession) -> bool:
+        if is_ready(locked) and not deadline_has_passed(locked):
+            return True
+        if reviewer is None:
+            return False
+        # Re-read under the lock: an operator may have removed or moved
+        # this reviewer's End since the request loaded it (segment 20S).
+        db.refresh(reviewer)
+        return reviewer_end_open(locked, reviewer)
+
     return session_guard.require_state(
         db,
         review_session,
-        lambda locked: (
-            (is_ready(locked) and not deadline_has_passed(locked))
-            or reviewer_end_open(locked, reviewer)
-        ),
+        accepts,
         code="not_accepting_responses",
         message="This review is no longer accepting responses.",
         shared=True,
@@ -993,6 +1001,7 @@ def deadline_has_passed(review_session: ReviewSession, *, now: datetime | None =
 #: disabled Edit's tooltip on the drill-in's Invitation card.
 REVIEWER_END_NOT_CLOSED = "Available once the session has ended, until responses are released"
 REVIEWER_END_RELEASED = "Responses have been released"
+REVIEWER_END_ARCHIVED = "The session is archived"
 
 
 def reviewer_end_refusal(
@@ -1003,6 +1012,8 @@ def reviewer_end_refusal(
     by its End or by Close session) and responses are not yet releasing,
     so *Release responses from* is unset or still ahead. An archived
     session is not ``expired``, so it refuses with the first reason."""
+    if is_archived(review_session):
+        return REVIEWER_END_ARCHIVED
     if not is_expired(review_session):
         return REVIEWER_END_NOT_CLOSED
     release = _as_utc(review_session.responses_release_at)
@@ -1012,6 +1023,24 @@ def reviewer_end_refusal(
     return None
 
 
+def reviewer_end_applies(
+    review_session: ReviewSession, reviewer: Reviewer | None
+) -> datetime | None:
+    """The reviewer's own End as it counts (segment 20S), or ``None``:
+    set, later than the session's End (one left over from an earlier
+    run, before a later End, does not count), and capped at *Release
+    responses from*, since a release that starts ends every extension.
+    Reads ``end_at`` with ``getattr`` for the previews' stand-in."""
+    own = _as_utc(getattr(reviewer, "end_at", None))
+    if own is None:
+        return None
+    end = _as_utc(review_session.deadline)
+    if end is not None and own <= end:
+        return None
+    release = _as_utc(review_session.responses_release_at)
+    return min(own, release) if release is not None else own
+
+
 def reviewer_end_open(
     review_session: ReviewSession,
     reviewer: Reviewer | None,
@@ -1019,18 +1048,14 @@ def reviewer_end_open(
     now: datetime | None = None,
 ) -> bool:
     """Whether ``reviewer``'s own End (segment 20S) keeps the closed
-    session open for them alone: the session is ``expired``, their End
-    is set and still ahead, and responses have not started releasing (a
-    release ends every extension). Revert and archive leave the column,
-    so it applies again only once the session is closed again."""
-    if reviewer is None or reviewer.end_at is None or not is_expired(review_session):
+    session open for them alone: the session is ``expired`` and their
+    End, as it counts (:func:`reviewer_end_applies`), is still ahead.
+    Revert and archive leave the column, so it applies again only once
+    the session is closed again."""
+    if not is_expired(review_session):
         return False
-    current = now or datetime.now(UTC)
-    end = _as_utc(reviewer.end_at)
-    if end is None or current >= end:
-        return False
-    release = _as_utc(review_session.responses_release_at)
-    return release is None or current < release
+    own = reviewer_end_applies(review_session, reviewer)
+    return own is not None and (now or datetime.now(UTC)) < own
 
 
 def recall_allowed(

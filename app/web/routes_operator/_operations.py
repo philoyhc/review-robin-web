@@ -574,11 +574,7 @@ def invitations_index(
             "rows": rows,
             # Segment 20S — reviewers whose own End is running, by id,
             # for the Progress cell's "until" note.
-            "own_ends": {
-                r.reviewer.id: r.reviewer.end_at
-                for r in rows
-                if lifecycle.reviewer_end_open(review_session, r.reviewer)
-            },
+            "own_ends": views.running_own_ends(review_session, [r.reviewer for r in rows]),
             # 19O Item 6 — the address `/preview-surface` could not
             # resolve, echoed back so this page can say so. Empty on
             # every other entry path, which is all of them but one.
@@ -931,7 +927,9 @@ def invitation_reviewer_resend(
             correlation_id=request_correlation_id(),
         )
     except invitations.ResendRefused as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=invitations.RESEND_MESSAGES[exc.code]
+        ) from exc
     return _send_queued_row(
         request,
         db,

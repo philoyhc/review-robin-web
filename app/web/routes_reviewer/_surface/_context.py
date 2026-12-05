@@ -152,6 +152,7 @@ def _write_refusal(db: Session, review_session: ReviewSession, reviewer: Reviewe
     is accepting."""
     lifecycle.observe_deadline(db, review_session, correlation_id=request_correlation_id())
     db.refresh(review_session)
+    db.refresh(reviewer)  # segment 20S: their own End may have moved
     if lifecycle.is_expired(review_session) and not lifecycle.reviewer_end_open(
         review_session, reviewer
     ):
@@ -726,7 +727,7 @@ def _surface_context(
         "session": review_session,
         # Segment 20S — this reviewer's own End while it runs; the banner
         # gives it in place of the session's.
-        "reviewer_end": reviewer.end_at
+        "reviewer_end": lifecycle.reviewer_end_applies(review_session, reviewer)
         if not preview_mode and lifecycle.reviewer_end_open(review_session, reviewer)
         else None,
         "reviewer": reviewer,
