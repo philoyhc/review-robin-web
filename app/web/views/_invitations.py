@@ -66,10 +66,14 @@ class InvitationsRow:
         Mirrors `spec/operations_renew.md` "Status filter values"
         (Manage Invitations) modulo the deferred "stale" bucket.
         """
-        if self.email_status == "not sent":
-            return "not_sent"
+        # Submitted wins over not invited: a reviewer who submitted by a
+        # link that didn't come from an invitation email is *Submitted*
+        # (author, 2026-12-05). Any other reviewer with no invitation sent
+        # is *Not yet invited*, whatever their progress.
         if self.review_progress_state == "submitted":
             return "submitted"
+        if self.email_status == "not sent":
+            return "not_sent"
         if self.review_progress_state == "in progress":
             return "in_progress"
         return "not_started"

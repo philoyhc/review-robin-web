@@ -56,8 +56,19 @@ class BulkResult:
 
 
 #: A reviewer's progress pill, as the Invitations status group it puts
-#: them in once their invitation has gone out (`InvitationsRow.summary_state`).
+#: them in once their invitation has gone out, and *Submitted* whether or
+#: not it has (`InvitationsRow.summary_state`).
 _PILL_GROUP = {"not started": "not_started", "in progress": "in_progress", "submitted": "submitted"}
+
+
+def _group_now(clicked: str, progress: str | None) -> str | None:
+    """The group a reviewer is in under the lock, given the one they were
+    in at the click. *Submitted* wins; otherwise one not invited at the
+    click stays *Not yet invited* (the invitation email is not re-read
+    under the lock), and anyone else follows their progress."""
+    if progress == "submitted" or clicked != "not_sent":
+        return progress
+    return clicked
 
 
 def _reviewers(db: Session, review_session: ReviewSession, ids: Sequence[int]) -> list[Reviewer]:
@@ -128,8 +139,8 @@ def apply(
     Under the lock, a reviewer's progress is read again: one whose
     progress has moved them into an unticked group since the click (most
     often by submitting) is left alone and counted (Codex on #4399). A
-    reviewer in *Not yet sent* stays there whatever their progress, as
-    the table shows them.
+    reviewer in *Not yet invited* stays there until they submit, as the
+    table shows them: submitting puts anyone in *Submitted*.
 
     Raises :class:`reviewer_end.ReviewerEndRefused`, before anything is
     written, when nothing is ticked, the phase refuses, or (extend) the
@@ -151,7 +162,7 @@ def apply(
     }
     done = unchanged = moved = 0
     for reviewer in _reviewers(db, review_session, list(members)):
-        if members[reviewer.id] != "not_sent" and progress.get(reviewer.id) not in groups:
+        if _group_now(members[reviewer.id], progress.get(reviewer.id)) not in groups:
             moved += 1
             continue
         if _apply_one(

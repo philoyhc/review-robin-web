@@ -356,10 +356,12 @@ disabled:
 
 **Groups.** Four checkboxes, each with its count over **every row** of the
 table, never the current page or the search: the Status filter's own groups
-(`INVITATIONS_STATUS_OPTIONS`: *Not yet sent*, *Sent, not started*, *In
-progress*, *Submitted*). A reviewer sits in exactly one, by the table's
-`summary_state`, so a submitted reviewer whose invitation was never sent is
-in *Not yet sent*. Inactive reviewers and those with no included assignment
+(`INVITATIONS_STATUS_OPTIONS`: *Not yet invited*, *Not yet started*, *Not
+yet submitted*, *Submitted*). A reviewer sits in exactly one, by the table's
+`summary_state`, which names the status exactly: *Submitted* is everyone
+who submitted, invited or not; *Not yet invited* is everyone else with no
+invitation email sent, whatever their progress; *Not yet started* and *Not
+yet submitted* split the invited rest by progress. Inactive reviewers and those with no included assignment
 are in none. **Default: every group but *Submitted*** (everyone who hasn't
 submitted); the ticks are carried back (`groups` in the query) after an
 action or a refusal. A live count line names who the ticks reach, and how
@@ -379,7 +381,7 @@ beside them, then calls `reviewer_end_bulk.apply` (`spec/architecture.md`).
 One session lock; the phase, and for `extend` the End, are checked once;
 each reviewer's progress is read again under it, and one whose progress has
 moved them into an unticked group since the click is left alone and counted
-(*Not yet sent* stays as the table shows it); then per reviewer the rule of
+(*Not yet invited* stays as the table shows it unless they submit); then per reviewer the rule of
 the one-reviewer card (`spec/lifecycle.md` §4.1):
 
 - **extend** sets the End unless the reviewer's own is the same or later

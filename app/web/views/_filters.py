@@ -46,9 +46,9 @@ REVIEWERS_DATALIST_CAP: int = 200
 # Status filter options for Manage Invitations. Order matters: it's the
 # dropdown order operators see. ``"all"`` (no filter) is implicit.
 INVITATIONS_STATUS_OPTIONS: tuple[tuple[str, str], ...] = (
-    ("not_sent", "Not yet sent"),
-    ("not_started", "Sent, not started"),
-    ("in_progress", "In progress"),
+    ("not_sent", "Not yet invited"),
+    ("not_started", "Not yet started"),
+    ("in_progress", "Not yet submitted"),
     ("submitted", "Submitted"),
 )
 

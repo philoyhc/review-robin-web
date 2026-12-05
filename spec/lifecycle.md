@@ -651,8 +651,9 @@ save does. **It reads its set at the click**, not from the page the operator
 was looking at, and acts under one session lock, under which each reviewer's
 progress is read again: a reviewer who left the ticked groups since the page
 loaded or since the click (most often by submitting) is not acted on, and
-the result says how many. A reviewer in *Not yet sent* stays in it whatever
-their progress, as the table shows them.
+the result says how many. Submitting moves anyone into *Submitted*, invited
+or not; short of that, a reviewer in *Not yet invited* stays in it, as the
+table shows them.
 
 POST routes (save / submit / clear) gate on it through
 `_write_refusal`, which also refuses a session that isn't `ready` or
