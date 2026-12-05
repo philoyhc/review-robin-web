@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "operator/partials/_roster_address.html" import roster_address %}
 {% from "operator/partials/_field_label_header.html" import field_label_header %}
+{% from "operator/partials/_datetime_field.html" import datetime_field %}
 
 {% block title %}Invitations — {{ session.name }}{% endblock %}
 {% block body_class %}ui-v2{% endblock %}
@@ -186,6 +187,73 @@
        pages already doing this. #}
     <div class="table-card-toolbar is-split">
       <div class="toolbar-pane toolbar-left">
+      {% if bulk %}
+        {# Segment 20T — Bulk actions over status groups (every reviewer
+           in a group, never one page's rows). Collapsed by default; the
+           phase decides the pair of actions. Scaffold: the controls are
+           inert until rung 4 wires them. #}
+        <details class="bulk-actions" data-bulk-actions{% if bulk_open %} open{% endif %}>
+          <summary>Bulk actions</summary>
+          <p class="bulk-actions-groups">
+            {% for group in bulk.groups %}
+              <label>
+                <input type="checkbox" name="groups" value="{{ group.key }}"
+                       data-bulk-group data-count="{{ group.count }}"
+                       data-closed="{{ group.closed }}" data-extended="{{ group.extended }}"
+                       {% if group.ticked %}checked{% endif %}>
+                {{ group.label }} ({{ group.count }})
+              </label>
+            {% endfor %}
+          </p>
+          <p class="card-action-row" style="justify-content: flex-start;">
+            <span data-bulk-count></span>
+            {% if bulk.phase == "open" %}
+              <button type="button" class="btn alert" data-bulk-close-now>Close now</button>
+              <button type="button" class="btn secondary" data-bulk-open-now>Open now</button>
+            {% else %}
+              <a class="btn" data-bulk-extend
+                 href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}?bulk=extend#{{ pager_anchor }}">Extend End&hellip;</a>
+              <button type="button" class="btn alert" data-bulk-remove>Remove extensions</button>
+            {% endif %}
+          </p>
+          {% if bulk.phase == "closed" and bulk_extend %}
+            <div class="dates-edit" data-bulk-extend-form>
+              <label for="bulk-end-at">End for the selected reviewers</label>
+              {{ datetime_field("bulk-end-at", "end_at", "", label="End for the selected reviewers") }}
+              <span class="form-help">{{ session_zone }}</span>
+              <p class="form-help">
+                Later than {% if session.deadline %}the session&rsquo;s End ({{ session.deadline | format_datetime }}){% else %}now{% endif %}{% if session.responses_release_at %}, and before responses are released ({{ session.responses_release_at | format_datetime }}){% endif %}.
+                A reviewer whose own End is already later keeps it; one closed with Close now is reopened.
+              </p>
+              <div class="card-action-row">
+                <button type="button" class="btn">Extend</button>
+                <a class="btn secondary" href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations') }}#{{ pager_anchor }}">Cancel</a>
+              </div>
+            </div>
+          {% endif %}
+        </details>
+        <script>
+        (function () {
+          var block = document.querySelector('[data-bulk-actions]');
+          if (!block) return;
+          var out = block.querySelector('[data-bulk-count]');
+          var phase = {{ bulk.phase | tojson }};
+          function update() {
+            var n = 0, closed = 0, extended = 0;
+            block.querySelectorAll('[data-bulk-group]').forEach(function (box) {
+              if (!box.checked) return;
+              n += +box.dataset.count; closed += +box.dataset.closed; extended += +box.dataset.extended;
+            });
+            var text = n + (n === 1 ? ' reviewer' : ' reviewers');
+            var some = phase === 'open' ? closed : extended;
+            if (some) text += ', ' + some + ' of them already ' + (phase === 'open' ? 'closed' : 'extended');
+            out.textContent = text;
+          }
+          block.addEventListener('change', update);
+          update();
+        })();
+        </script>
+      {% endif %}
       {% if rows %}
       {# Tag columns and their show/hide chips (19I Item 11 rung 3).
          The chips drive the shared primitive in ``base.html``; a slot
