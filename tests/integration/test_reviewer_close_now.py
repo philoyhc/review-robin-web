@@ -14,9 +14,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.identity import AuthenticatedUser
 from app.db.models import AuditEvent, Reviewer, ReviewSession
+from app.services import due_actions
 
-from .test_reviewer_refused_writes import _ready_session
+from .test_reviewer_own_end import SAM, _save, _saved
+from .test_reviewer_refused_writes import RAE, _ready_session
 
 
 def _rae(db: Session, review_session: ReviewSession) -> Reviewer:
@@ -120,3 +123,55 @@ def test_another_sessions_operator_cannot_reach_close_or_open(
     base = f"/operator/sessions/{mine.public_id}/invitations/reviewers/{other.id}"
     for tail in ("/close-now", "/open-now"):
         assert client.post(base + tail).status_code == 404
+
+
+# --- rung 3: the reviewer side ------------------------------------------------
+
+
+def _closed_rae(client: TestClient, db: Session, code: str) -> ReviewSession:
+    review_session = _ready_session(client, db, code=code)
+    _post(client, review_session, _rae(db, review_session), "close-now")
+    return review_session
+
+
+def test_a_reviewer_closed_early_cannot_save_and_others_can(
+    client: TestClient, db: Session, make_client, alice: AuthenticatedUser
+) -> None:
+    review_session = _closed_rae(client, db, "close-now-gate")
+    refused = _save(make_client, RAE, db, review_session)
+    assert refused.status_code == 403
+    assert "Your review was closed on" in refused.text
+    assert not _saved(db, review_session, "rae@example.edu")
+    assert _save(make_client, SAM, db, review_session).status_code != 403
+    assert _saved(db, review_session, "sam@example.edu")
+
+    make_client(alice)
+    _post(client, review_session, _rae(db, review_session), "open-now")
+    assert _save(make_client, RAE, db, review_session).status_code != 403
+    assert _saved(db, review_session, "rae@example.edu")
+
+
+def test_the_surface_and_me_say_closed(client: TestClient, db: Session, make_client) -> None:
+    review_session = _closed_rae(client, db, "close-now-surface")
+    rae = make_client(RAE)
+    page = rae.get(f"/me/sessions/{review_session.public_id}/1").text
+    assert "data-rs-closed-early" in page and "Your review was closed on" in page
+    assert '<span class="pill pill-success">Open</span>' not in rae.get("/me").text
+    assert '<span class="pill pill-success">Open</span>' in make_client(SAM).get("/me").text
+
+
+def test_reminders_skip_a_reviewer_closed_early(client: TestClient, db: Session) -> None:
+    review_session = _ready_session(client, db, code="close-now-remind")
+    before = due_actions._left_to_act_on(db, review_session, "remind")  # pyright: ignore[reportPrivateUsage]  -- the count the bulk send uses
+    _post(client, review_session, _rae(db, review_session), "close-now")
+    db.refresh(review_session)
+    after = due_actions._left_to_act_on(db, review_session, "remind")  # pyright: ignore[reportPrivateUsage]  -- as above
+    assert after == before - 1
+
+
+def test_the_invitations_table_notes_a_close(client: TestClient, db: Session) -> None:
+    review_session = _closed_rae(client, db, "close-now-table")
+    page = client.get(f"/operator/sessions/{review_session.public_id}/invitations").text
+    row = page[page.index("<strong>Rae</strong>") :]
+    row = row[: row.index("</tr>")]
+    assert "data-closed-early" in row

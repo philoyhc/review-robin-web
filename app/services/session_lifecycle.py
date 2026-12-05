@@ -287,14 +287,16 @@ def require_accepting_responses(
     neither update the session row nor lock it again."""
 
     def accepts(locked: ReviewSession) -> bool:
+        if reviewer is not None:
+            # Re-read under the lock: an operator may have moved this
+            # reviewer's End (segment 20S) or closed them (20U) since the
+            # request loaded it.
+            db.refresh(reviewer)
+            if reviewer_closed_early(reviewer):
+                return False
         if is_ready(locked) and not deadline_has_passed(locked):
             return True
-        if reviewer is None:
-            return False
-        # Re-read under the lock: an operator may have removed or moved
-        # this reviewer's End since the request loaded it (segment 20S).
-        db.refresh(reviewer)
-        return reviewer_end_open(locked, reviewer)
+        return reviewer is not None and reviewer_end_open(locked, reviewer)
 
     return session_guard.require_state(
         db,
@@ -1060,6 +1062,13 @@ def reviewer_end_applies(
     return min(own, release) if release is not None else own
 
 
+def reviewer_closed_early(reviewer: Reviewer | None) -> bool:
+    """Whether an operator's *Close now* (segment 20U) has closed the
+    session for ``reviewer`` alone. Reads ``closed_early_at`` with
+    ``getattr`` for the previews' stand-in."""
+    return getattr(reviewer, "closed_early_at", None) is not None
+
+
 def reviewer_end_open(
     review_session: ReviewSession,
     reviewer: Reviewer | None,
@@ -1088,7 +1097,9 @@ def recall_allowed(
     recall lands on is read-only and Submit is refused (participant
     audit M1). The summary's button and the Recall route both read
     this. A reviewer whose own End is running may recall too (segment
-    20S)."""
+    20S); one closed with *Close now* may not (20U)."""
+    if reviewer_closed_early(reviewer):
+        return False
     if reviewer_end_open(review_session, reviewer, now=now):
         return True
     return is_ready(review_session) and not deadline_has_passed(review_session, now=now)
@@ -1104,7 +1115,10 @@ def session_accepts_responses(
     """Whether ``instrument`` takes writes now. A reviewer whose own End
     is running writes to it in the closed session (segment 20S): the
     instruments' flags are session-wide, so the close that cleared them
-    does not speak for that reviewer (``spec/lifecycle.md`` §4)."""
+    does not speak for that reviewer (``spec/lifecycle.md`` §4). One an
+    operator closed with *Close now* writes to nothing (segment 20U)."""
+    if reviewer_closed_early(reviewer):
+        return False
     if reviewer_end_open(review_session, reviewer, now=now):
         return True
     if not is_ready(review_session):
@@ -1175,7 +1189,7 @@ def session_status_for_reviewer(
         return "closed"
     instruments = db.execute(select(Instrument).where(Instrument.id.in_(instrument_ids))).scalars()
     for instrument in instruments:
-        if session_accepts_responses(review_session, instrument, now=now):
+        if session_accepts_responses(review_session, instrument, now=now, reviewer=reviewer):
             return "open"
     return "closed"
 

@@ -34,6 +34,9 @@ REFUSED_NO_ASSIGNMENTS = "no_assignments"
 # 19V Item 2 — the page's rows changed between render and post, so the
 # answers' ordinals no longer name the rows they were typed into.
 REFUSED_PAGE_CHANGED = "page_changed"
+# Segment 20U — an operator's *Close now* closed the session for this
+# reviewer alone.
+REFUSED_CLOSED_EARLY = "closed_early"
 
 
 def write_refused_notice(
@@ -43,6 +46,7 @@ def write_refused_notice(
     action: str,
     closed_at_deadline: bool = False,
     own_end: datetime | None = None,
+    closed_early_at: datetime | None = None,
 ) -> str:
     """The sentence a refused write shows. ``action`` is ``"save"``,
     ``"submit"`` or ``"clear"``."""
@@ -60,6 +64,11 @@ def write_refused_notice(
             "This page changed after you opened it, so "
             f"{outcome}. Check the answers below and enter them again."
         )
+    if cause == REFUSED_CLOSED_EARLY and closed_early_at is not None:
+        zone = sessions_service.resolve_session_timezone(review_session)
+        when = date_formatting.format_datetime(closed_early_at, zone)
+        label = date_formatting.gmt_offset_zone_label(zone, at=closed_early_at)
+        return f"Your review was closed on {when} ({label}), so {outcome}."
     # Segment 20S — a reviewer whose own End has passed is told their
     # date, not the session's, which they were told no longer applied.
     if own_end is not None and lifecycle.is_expired(review_session):

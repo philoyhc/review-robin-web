@@ -38,6 +38,7 @@ from app.web.routes_reviewer._shared import (
 )
 from app.web.views import (
     REFUSED_CLOSED,
+    REFUSED_CLOSED_EARLY,
     REFUSED_NO_ASSIGNMENTS,
     REFUSED_NOT_OPEN,
 )
@@ -159,6 +160,8 @@ def _write_refusal(db: Session, review_session: ReviewSession, reviewer: Reviewe
         return REFUSED_CLOSED
     if not lifecycle.is_ready(review_session) and not lifecycle.is_expired(review_session):
         return REFUSED_NOT_OPEN
+    if lifecycle.reviewer_closed_early(reviewer):
+        return REFUSED_CLOSED_EARLY  # segment 20U: *Close now*
     assignments = db.execute(
         select(Assignment).where(
             Assignment.session_id == review_session.id,
@@ -722,6 +725,8 @@ def _surface_context(
             else None
         )
 
+    # Segment 20U — closed for this reviewer alone by *Close now*.
+    closed_early_at = None if preview_mode else getattr(reviewer, "closed_early_at", None)
     # Segment 20S — this reviewer's own End while it runs; the banner gives
     # it in place of the session's, with the offset taken at that moment.
     own_end = (
@@ -733,6 +738,7 @@ def _surface_context(
         "user": user,
         "session": review_session,
         "reviewer_end": own_end,
+        "reviewer_closed_early_at": closed_early_at,
         "reviewer": reviewer,
         "instrument_groups": instrument_groups,
         "rows": flat_rows,

@@ -87,7 +87,9 @@ def _left_to_act_on(db: Session, review_session: ReviewSession, kind: str) -> in
     return sum(
         1
         for row in monitoring.per_reviewer_progress(db, review_session)
-        if row.is_incomplete and row.invitation is not None
+        if row.is_incomplete
+        and row.invitation is not None
+        and not lifecycle.reviewer_closed_early(row.reviewer)  # segment 20U
     )
 
 

@@ -210,6 +210,7 @@ from ._quick_setup import (
 # audit P3).
 from ._refused_write import (
     REFUSED_CLOSED,
+    REFUSED_CLOSED_EARLY,
     REFUSED_NO_ASSIGNMENTS,
     REFUSED_NOT_OPEN,
     REFUSED_PAGE_CHANGED,
@@ -338,6 +339,7 @@ __all__ = [
     "instance_card",
     "top_line",
     "REFUSED_CLOSED",
+    "REFUSED_CLOSED_EARLY",
     "REFUSED_NO_ASSIGNMENTS",
     "REFUSED_NOT_OPEN",
     "REFUSED_PAGE_CHANGED",

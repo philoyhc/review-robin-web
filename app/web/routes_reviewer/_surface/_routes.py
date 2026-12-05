@@ -253,6 +253,7 @@ def _refused_write_response(
             action=action,
             closed_at_deadline=lifecycle.closed_at_deadline(db, review_session),
             own_end=lifecycle.reviewer_end_applies(review_session, reviewer),
+            closed_early_at=reviewer.closed_early_at,
         ),
         "unsaved_answers": views.unsaved_answers(
             db,
