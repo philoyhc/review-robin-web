@@ -103,6 +103,9 @@ def set_end(
 
     Raises :class:`ReviewerEndRefused` when :func:`check_end` refuses."""
     lock_session(db, review_session)
+    # Re-read under the lock: a concurrent save may have changed it since
+    # this request loaded the reviewer (Codex on #4380).
+    db.refresh(reviewer)
     code = check_end(review_session, end_at, now=now)
     if code is not None:
         db.rollback()
