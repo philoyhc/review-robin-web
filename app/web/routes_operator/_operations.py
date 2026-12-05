@@ -35,6 +35,7 @@ from app.services import (
     linked_apps,
     monitoring,
     reviewer_end,
+    reviewer_end_bulk,
     sessions,
     validation,
 )
@@ -501,6 +502,15 @@ def invitations_index(
     offset: int = 0,
     show: str = "",
     bulk: str | None = None,
+    bulk_error: str | None = None,
+    bulk_done: str | None = None,
+    groups: list[str] = Query(default=[]),
+    ticked: str = "",
+    sel: int = 0,
+    done: int = 0,
+    left: int = 0,
+    same: int = 0,
+    end_value: str | None = None,
     super_status: str | None = None,
     super_button: str | None = None,
     super_step: str | None = None,
@@ -638,9 +648,21 @@ def invitations_index(
             "show_all": show_all,
             # Segment 20T — the Bulk actions block over every row (all
             # groups, never one page); ``?bulk=extend`` opens its form.
-            "bulk": views.build_bulk_actions(review_session, all_rows),
+            "bulk": views.build_bulk_actions(
+                review_session,
+                all_rows,
+                # Codex on #4399: after an action or refusal the page
+                # carries the operator's ticks back (``ticked=1``), even
+                # none; only a plain load takes the default.
+                views.bulk_groups(groups) if ticked else None,
+            ),
             "bulk_open": bulk is not None,
             "bulk_extend": bulk == "extend",
+            "bulk_error": reviewer_end.MESSAGES.get(bulk_error or ""),
+            "bulk_notice": views.bulk_result_notice(
+                bulk_done or "", selected=sel, done=done, left=left, unchanged=same
+            ),
+            "bulk_end_value": end_value or "",
             "session_zone": sessions.resolve_session_timezone(review_session),
             "show_all_total": len(matching),
             "page_size": views.PAGE_SIZE,
@@ -1042,6 +1064,77 @@ def invitation_reviewer_detail_legacy(
             f"/invitations/reviewers/{invitation.reviewer_id}"
         ),
         status_code=status.HTTP_308_PERMANENT_REDIRECT,
+    )
+
+
+@router.post("/sessions/{session_id}/invitations/bulk/{action}")
+def invitations_bulk_action(
+    request: Request,
+    action: str,
+    groups: list[str] = Form(default=[]),
+    end_at: str = Form(default=""),
+    seen: int = Form(default=0),
+    review_session: ReviewSession = Depends(require_session_operator),
+    user: User = Depends(get_or_create_user),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    """A Bulk actions block action (segment 20T): ``extend``, ``remove``,
+    ``close`` or ``open``, over every reviewer in the ticked status
+    groups, read from every row of the table (never one page's)."""
+    if action not in reviewer_end_bulk.ACTIONS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    base = f"/operator/sessions/{review_session.public_id}/invitations"
+    groups = views.bulk_groups(groups)
+    rows = views.build_invitations_rows(db, review_session)
+    members = views.bulk_group_members(rows, groups)
+    typed = date_formatting.box_text(end_at)
+    try:
+        when = None
+        if action == reviewer_end_bulk.EXTEND:
+            when = date_formatting.parse_local_datetime(
+                typed, sessions.resolve_session_timezone(review_session)
+            ).replace(tzinfo=UTC)
+        result = reviewer_end_bulk.apply(
+            db,
+            action=action,
+            review_session=review_session,
+            members=members,
+            groups=groups,
+            seen=seen,
+            user=user,
+            end_at=when,
+            correlation_id=request_correlation_id(),
+        )
+    except (ValueError, reviewer_end.ReviewerEndRefused) as exc:
+        code = (
+            exc.code if isinstance(exc, reviewer_end.ReviewerEndRefused) else reviewer_end.INVALID
+        )
+        pairs: list[tuple[str, str]] = [
+            ("bulk", "extend" if action == reviewer_end_bulk.EXTEND else "open"),
+            ("bulk_error", code),
+        ]
+        if action == reviewer_end_bulk.EXTEND:
+            pairs.append(("end_value", typed))
+        pairs += [("ticked", "1"), *[("groups", g) for g in groups]]
+        return urls.redirect(
+            request,
+            url=f"{base}?{urlencode(pairs)}#invitations-table-card",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    query = urlencode(
+        [
+            ("bulk", "open"),
+            ("bulk_done", action),
+            ("sel", result.selected),
+            ("done", result.done),
+            ("left", result.left_groups),
+            ("same", result.unchanged),
+            ("ticked", "1"),
+            *[("groups", g) for g in groups],
+        ]
+    )
+    return urls.redirect(
+        request, url=f"{base}?{query}#invitations-table-card", status_code=status.HTTP_303_SEE_OTHER
     )
 
 
