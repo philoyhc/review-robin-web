@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulk Actions Mockup</title>
+<style>
+  :root {
+    --ink: #1f2933; --muted: #5f6b7a; --border: #6b7686; --line: #d5dae1; --bg: #f6f7f9; --card: #fff;
+    --info-bg: #dbe7fb; --info-fg: #1b2e55; --warn-bg: #fdf1c7; --warn-fg: #b3261e;
+    --ok-bg: #d8f0dd; --ok-fg: #1d5a2c; --blue: #2f5fd0; --amber: #a86400; --amber-bg: #fff8e1;
+  }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lede { color: var(--muted); margin: 0 0 24px; max-width: 860px; }
+  .state { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card { background: var(--card); border: 1.5px solid var(--border); border-radius: 10px; padding: 16px 20px; margin: 0 0 28px; }
+  .toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  .pane > * + * { margin-top: 10px; }
+  .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; vertical-align: 1px; }
+  .pill-count { background: var(--info-bg); color: var(--info-fg); }
+  .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .chip { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; background: var(--info-bg); color: var(--info-fg); border: 1.5px solid var(--info-fg); }
+  .muted, .sub { color: var(--muted); }
+  .sub { font-size: 13px; }
+  .btn { font: inherit; font-size: 14px; padding: 4px 14px; border-radius: 6px; cursor: pointer; border: 1.5px solid var(--blue); background: #fff; color: var(--blue); }
+  .btn.primary { background: var(--blue); color: #fff; }
+  .btn.amber { border-color: var(--amber); color: var(--amber); }
+  .btn[disabled] { border-color: #b8c0cc; color: #9aa4b2; cursor: not-allowed; }
+  .bulk { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fafbfc; }
+  .bulk-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  .bulk-head b { font-size: 14px; }
+  .groups { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
+  .groups label { white-space: nowrap; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  .count { font-size: 14px; }
+  .form { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .form label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .form input[type=text] { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; width: 170px; }
+  .notice { border-left: 3px solid #1d5a2c; background: var(--ok-bg); padding: 6px 10px; border-radius: 0 6px 6px 0; font-size: 14px; }
+  .confirm { border: 1px dashed var(--amber); background: var(--amber-bg); padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+  .pager { font-size: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pager a { color: var(--blue); }
+  .filter { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 14px; }
+  .filter select, .filter input { font: inherit; font-size: 14px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  .note { border-left: 3px solid var(--blue); background: #eef3fd; padding: 8px 12px; border-radius: 0 6px 6px 0; font-size: 14px; color: var(--muted); max-width: 900px; margin: 0 0 24px; }
+  .note b { color: var(--ink); }
+  @media (max-width: 760px) { .toolbar { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Invitations &mdash; bulk actions on the table card</h1>
+  <p class="lede">Mockup for segment 20T. The table card's toolbar keeps its two panes. A <b>Bulk actions</b> block sits at the top of the left pane, above <b>Show columns</b>. It picks reviewers by the table's status groups (every reviewer in a group, never just the rows on the page) and offers the actions of the session's phase: <b>Close now</b> / <b>Open now</b> while Activated and before End (20U), <b>Extend End…</b> / <b>Remove extensions</b> once Closed and before release (20S). In any other phase the block is not shown. The pager gains <b>Show all</b>.</p>
+
+  <div class="note"><b>Groups</b> are the Status filter's four, as checkboxes with their counts. The default is every group but <i>Submitted</i>: everyone who hasn't submitted. The count line under them says who an action reaches. The Status filter on the right only filters the table. Ticking a group does not change the filter, and the filter does not change the groups.</div>
+
+  <p class="state">1 · Activated, before End: Close now / Open now</p>
+  <section class="card">
+    <div class="toolbar">
+      <div class="pane">
+        <div class="bulk">
+          <div class="bulk-head"><b>Bulk actions:</b>
+            <span class="groups">
+              <label><input type="checkbox" checked> Not yet sent (3)</label>
+              <label><input type="checkbox" checked> Sent, not started (21)</label>
+              <label><input type="checkbox" checked> In progress (14)</label>
+              <label><input type="checkbox"> Submitted (174)</label>
+            </span>
+          </div>
+          <div class="row">
+            <span class="count">38 reviewers, 2 of them already closed</span>
+            <button class="btn amber">Close now</button>
+            <button class="btn">Open now</button>
+          </div>
+          <div class="sub">Close now closes the session for the 36 still open, at once. Open now reopens the 2 closed. Neither touches anyone outside the ticked groups.</div>
+        </div>
+        <p><span class="muted">Show columns:</span> <span class="chip">Team</span> <span class="chip">Cohort</span></p>
+        <div class="pager">‹ Prev · <b>1–200</b> of 212 · Next › · <a href="#">Show all 212</a></div>
+        <p class="sub">Showing reviewers 1–200 of 212.</p>
+      </div>
+      <div class="pane">
+        <div class="filter">Status: <select><option>All</option></select> Search: <input placeholder="Reviewer name or email"> <button class="btn">Search</button></div>
+      </div>
+    </div>
+    <p class="confirm">Close now asks first (browser confirm): <i>“Close the session now for 36 reviewers? They will not be able to save or submit until you open it again.”</i></p>
+  </section>
+
+  <p class="state">2 · Closed, before release: Extend End… / Remove extensions</p>
+  <section class="card">
+    <div class="toolbar">
+      <div class="pane">
+        <div class="bulk">
+          <div class="bulk-head"><b>Bulk actions:</b>
+            <span class="groups">
+              <label><input type="checkbox" checked> Not yet sent (0)</label>
+              <label><input type="checkbox" checked> Sent, not started (17)</label>
+              <label><input type="checkbox" checked> In progress (21)</label>
+              <label><input type="checkbox"> Submitted (174)</label>
+            </span>
+          </div>
+          <div class="row">
+            <span class="count">38 reviewers, 3 of them already extended</span>
+            <button class="btn primary">Extend End…</button>
+            <button class="btn amber">Remove extensions</button>
+          </div>
+        </div>
+        <p><span class="muted">Show columns:</span> <span class="chip">Team</span> <span class="chip">Cohort</span></p>
+        <div class="pager">‹ Prev · <b>1–200</b> of 212 · Next › · <a href="#">Show all 212</a></div>
+      </div>
+      <div class="pane">
+        <div class="filter">Status: <select><option>All</option></select> Search: <input placeholder="Reviewer name or email"> <button class="btn">Search</button></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="state">3 · Closed: Extend End… open</p>
+  <section class="card">
+    <div class="toolbar">
+      <div class="pane">
+        <div class="bulk">
+          <div class="bulk-head"><b>Bulk actions:</b>
+            <span class="groups">
+              <label><input type="checkbox" checked> Not yet sent (0)</label>
+              <label><input type="checkbox" checked> Sent, not started (17)</label>
+              <label><input type="checkbox" checked> In progress (21)</label>
+              <label><input type="checkbox"> Submitted (174)</label>
+            </span>
+          </div>
+          <div class="form">
+            <label>End for the selected reviewers</label>
+            <div class="row" style="margin-top:0"><input type="text" value="2026-12-12 17:00"> <span class="sub">Asia/Singapore</span></div>
+            <p class="count" style="margin:8px 0 0">Extends <b>35</b> reviewers until 12 Dec, 17:00 (GMT+8). 3 already have a later End and keep it.</p>
+            <p class="sub" style="margin:4px 0 0">Later than the session's End (5 Dec, 17:00), and before responses are released (15 Dec, 09:00). A reviewer closed with Close now is reopened by this.</p>
+            <div class="row"><button class="btn primary">Extend</button> <button class="btn">Cancel</button></div>
+          </div>
+        </div>
+        <p><span class="muted">Show columns:</span> <span class="chip">Team</span> <span class="chip">Cohort</span></p>
+      </div>
+      <div class="pane">
+        <div class="filter">Status: <select><option>All</option></select> Search: <input placeholder="Reviewer name or email"> <button class="btn">Search</button></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="state">4 · After Extend: the result</p>
+  <section class="card">
+    <div class="toolbar">
+      <div class="pane">
+        <p class="notice">Extended 34 of 35 until 12 Dec, 17:00: 1 submitted meanwhile. 3 already had a later End.</p>
+        <div class="bulk">
+          <div class="bulk-head"><b>Bulk actions:</b>
+            <span class="groups">
+              <label><input type="checkbox" checked> Not yet sent (0)</label>
+              <label><input type="checkbox" checked> Sent, not started (16)</label>
+              <label><input type="checkbox" checked> In progress (21)</label>
+              <label><input type="checkbox"> Submitted (175)</label>
+            </span>
+          </div>
+          <div class="row">
+            <span class="count">37 reviewers, 37 of them extended</span>
+            <button class="btn primary">Extend End…</button>
+            <button class="btn amber">Remove extensions</button>
+          </div>
+        </div>
+        <p><span class="muted">Show columns:</span> <span class="chip">Team</span> <span class="chip">Cohort</span></p>
+      </div>
+      <div class="pane">
+        <div class="filter">Status: <select><option>All</option></select> Search: <input placeholder="Reviewer name or email"> <button class="btn">Search</button></div>
+      </div>
+    </div>
+    <table>
+      <tr><th>Reviewer</th><th>Team</th><th>Progress</th><th>Required</th></tr>
+      <tr><td><b>Rae Tan</b><br><span class="sub">rae@u.nus.edu</span></td><td>A</td><td><span class="pill pill-warn">In progress (2/4) ↗</span> <span class="sub">until 12 Dec</span></td><td>50%</td></tr>
+      <tr><td><b>Sam Lee</b><br><span class="sub">sam@u.nus.edu</span></td><td>B</td><td><span class="pill pill-ok">Submitted (4/4) ↗</span></td><td>100%</td></tr>
+    </table>
+  </section>
+
+  <p class="state">5 · Show all: every row, no pager</p>
+  <section class="card">
+    <div class="toolbar">
+      <div class="pane">
+        <p class="sub">(Bulk actions block as above.)</p>
+        <p><span class="muted">Show columns:</span> <span class="chip">Team</span> <span class="chip">Cohort</span></p>
+        <div class="pager">Showing all 412 · <a href="#">Show 200 per page</a></div>
+        <p class="sub">Showing all 412 reviewers.</p>
+      </div>
+      <div class="pane">
+        <div class="filter">Status: <select><option>All</option></select> Search: <input placeholder="Reviewer name or email"> <button class="btn">Search</button></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="note"><b>Roles</b> (<code>spec/ui_elements.md</code> §6):
+    <ul>
+      <li><b>Close now</b> and <b>Remove extensions</b> are Outline-amber: serious but recoverable.</li>
+      <li><b>Extend End…</b> is Primary, because the closed phase's main act is giving the late reviewers more time.</li>
+      <li><b>Open now</b>, <b>Cancel</b> and <b>Search</b> are Secondary.</li>
+    </ul>
+    <b>No email</b> is sent by any of them. Telling extended reviewers their new date stays per reviewer (Resend invitation) until 14G's bulk email.</div>
+</main>
+</body>
+</html>
