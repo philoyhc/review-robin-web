@@ -118,7 +118,14 @@ returns:
   query-param set via `views.parse_super_failure`. Slots:
   `button` (one of `"prepare"`, `"activate"`, `"close"`,
   `"release_responses"`, `"stop_release"`), `step`, `error`.
-  Drives the workflow-failure signal line.
+  Drives the workflow-failure signal line. On a failure at the
+  `validate` step the builder re-runs validation and adds
+  `first_error` (the first error's message) and `more_errors` (how
+  many follow, or empty). The line then quotes that error in place of
+  the generic sentence, with *N more on the Validate page* linking
+  there when there are more. The message is read from the setup as it
+  is now, never from the URL, which carries only the code (findings
+  O7). With no error left, the generic sentence stays.
 - `prepare_confirm` — `dict | None`. Populated
   (`responses_lost` / `responses_deleted` / `group_responses_cleared`
   / `deleted_pairs` keys) when the builder

@@ -137,6 +137,14 @@ def build_workflow_card_context(
             "info": report.info,
         }
 
+    if super_failure is not None and super_failure.get("step") == "validate":
+        super_failure = _with_first_validation_error(
+            db,
+            review_session,
+            super_failure,
+            errors=validation_issues_by_severity["errors"] if is_validated else None,
+        )
+
     is_setup_empty = is_draft and (reviewer_count == 0 or reviewee_count == 0 or has_unconfigured)
 
     prepare_confirm_ctx: dict[str, int] | None = None
@@ -398,6 +406,32 @@ code shows no line (findings O7). The lifecycle refusals reuse their
 ``LifecycleError.code``; a failure with no listed code (an unexpected
 ``ValueError``) shows the headline alone, and its message stays in the
 run's ``session.workflow_run_failed`` event."""
+
+
+def _with_first_validation_error(
+    db: Session,
+    review_session: ReviewSession,
+    super_failure: dict[str, str],
+    *,
+    errors: list[ValidationIssue] | None = None,
+) -> dict[str, str]:
+    """Quote the first validation error on a failed Prepare (author,
+    2026-12-05), so the card says why without a trip to the Validate
+    page. Re-run here, never carried in the URL: the redirect carries a
+    code and never a sentence (findings O7), and this reads the setup as
+    it is now. With no error left (fixed since), the line is unchanged."""
+    if errors is None:
+        errors = lifecycle.build_readiness_report(
+            validation.validate_session_setup(db, review_session)
+        ).errors
+    if not errors:
+        return super_failure
+    more = len(errors) - 1
+    return {
+        **super_failure,
+        "first_error": errors[0].message,
+        "more_errors": str(more) if more else "",
+    }
 
 
 def parse_super_failure(
