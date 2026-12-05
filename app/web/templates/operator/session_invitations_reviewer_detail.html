@@ -68,9 +68,11 @@
         {% else %}
           <span class="pill pill-empty">not created</span>
         {% endif %}
-      </p>
-      <p>
-        {# "Sent" now that a send is delivered from the operator's
+        &middot;
+        {# Segment 20S — Invite, Sent and Last reminder share one line
+           (author, 2026-12-05).
+
+           "Sent" now that a send is delivered from the operator's
            mailbox (14F; findings D2). Whether it arrived is the delivery
            pill beside the time. #}
         Sent:
@@ -183,6 +185,33 @@
         assignment on <strong>Assignments</strong>, first.
       </p>
     {% endif %}
+    {# Segment 20S — the session's four dates, read-only, with Edit on End
+       and Resend invitation after it. The scaffold rung renders both
+       buttons inert; `dates` (`views.reviewer_dates`) says when each is
+       unavailable, and why, as its tooltip. #}
+    <dl class="dates-list" id="invitation-dates">
+      <dt>Start</dt>
+      <dd>{% if dates.start %}<span class="pill pill-count">{{ dates.start | format_datetime }}</span>{% else %}<span class="pill pill-empty">—</span>{% endif %}</dd>
+      <dt>End</dt>
+      <dd>
+        {% if dates.end %}<span class="pill pill-count">{{ dates.end | format_datetime }}</span>{% else %}<span class="pill pill-empty">—</span>{% endif %}
+        {% if dates.closed_by_hand_at %}
+          <span class="form-help">closed by hand {{ dates.closed_by_hand_at | format_datetime }}</span>
+        {% elif dates.closed %}
+          <span class="form-help">ended</span>
+        {% endif %}
+        <button type="button" class="btn secondary" data-end-edit
+                {% if dates.end_edit_refusal %}disabled title="{{ dates.end_edit_refusal }}"{% endif %}>Edit</button>
+        {% if not session | linked_locks("invitation_send") %}
+          <button type="button" class="btn secondary" data-resend
+                  {% if dates.resend_refusal %}disabled title="{{ dates.resend_refusal }}"{% endif %}>Resend invitation</button>
+        {% endif %}
+      </dd>
+      <dt>Release responses from</dt>
+      <dd>{% if dates.release_from %}<span class="pill pill-count">{{ dates.release_from | format_datetime }}</span>{% else %}<span class="pill pill-empty">—</span>{% endif %}</dd>
+      <dt>Release responses until</dt>
+      <dd>{% if dates.release_until %}<span class="pill pill-count">{{ dates.release_until | format_datetime }}</span>{% else %}<span class="pill pill-empty">—</span>{% endif %}</dd>
+    </dl>
   </div>
 
   {% if row and row.review_progress_total > 0 %}

@@ -784,6 +784,9 @@ def invitation_reviewer_detail(
             "invite_url": invite_url,
             "invite_url_superseded": invite_url_superseded,
             "delivery_status": delivery_status,
+            # Segment 20S — the card's four dates and its End and Resend
+            # buttons (inert until rungs 3 and 4).
+            "dates": views.reviewer_dates(db, review_session, invitation),
             "email_tabs": views.EMAIL_PREVIEW_TABS,
             "active_email_tab": active_email_tab,
             "email_body": email_body,
