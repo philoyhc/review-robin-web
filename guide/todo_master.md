@@ -35,11 +35,7 @@ is the author's call.
 
 **Order (author, 2026-11-12):** 14G when IT answers.
 
-1. **20T — Show all invitations, and bulk actions by status** (opened 2026-12-05 at the author's
-   ask). *Show all* on the Invitations table, and a Bulk actions card
-   acting on status groups, first *Extend End…*. **Plan:**
-   `guide/segment_20T_invitations_bulk.md`.
-2. **14G — Scheduled email** (gated on IT: offline sending as the
+1. **14G — Scheduled email** (gated on IT: offline sending as the
    operator, else a dedicated mailbox). Sends due invitations, reminders
    and confirmations from 14E's clock, turning the offset fields from
    prompts (14F rung 5) back into sends. **Plan:**

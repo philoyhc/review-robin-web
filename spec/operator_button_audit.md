@@ -627,8 +627,17 @@ Source: `app/web/templates/operator/session_invitations.html`.
 | 87h | Drill-in → Invitation card, End | Resend invitation | `<button type="submit">` / `<button type="button" disabled>` | `btn secondary` | Secondary (Disabled, reason as tooltip, with no invitation, an unsent one, a session that is not Activated or Closed, a reviewer closed early, or an ineligible reviewer) | `POST .../resend`; not rendered where the linked application takes the invitation-send or email lock |
 | 87i | Drill-in → Invitation card, End | Close now | `<button type="submit">` | `btn alert` | Outline-amber | Serious but recoverable (*Open now* reverses it). Shown only while the session is Activated, the review's end has not passed and the reviewer is open; `POST .../close-now`, behind a browser `confirm`. `spec/operations_pages.md` "Invitation card" |
 | 87j | Drill-in → Invitation card, End | Open now | `<button type="submit">` | `btn secondary` | Secondary | Takes *Close now*'s place once the reviewer is closed early; `POST .../open-now`, no confirm |
+| 87k | Table card → Bulk actions block (Activated, before the end) | Close now | `<button type="submit">` | `btn alert` | Outline-amber | Serious but recoverable (*Open now* reverses it). `POST .../invitations/bulk/close` over the ticked groups, behind a browser `confirm` that carries the count of reviewers it will close. `spec/operations_pages.md` "Bulk actions" |
+| 87l | Bulk actions block (Activated, before the end) | Open now | `<button type="submit">` | `btn secondary` | Secondary | `POST .../invitations/bulk/open`; no confirm |
+| 87m | Bulk actions block (Closed, before release) | Extend End… | `<a>` | `btn` | Primary | Opens the block's inline End form in place (script), or with `?bulk=extend` without script; not a submit |
+| 87n | Bulk actions block → End form | Extend | `<button type="submit">` | `btn` | Primary | `POST .../invitations/bulk/extend`. The form's first submit, so Enter in the End box extends and never removes |
+| 87o | Bulk actions block → End form | Cancel | `<a>` | `btn secondary` | Secondary | Closes the form (`?bulk=open`), keeping the block open |
+| 87p | Bulk actions block (Closed, before release) | Remove extensions | `<button type="submit">` | `btn alert` | Outline-amber | Serious but recoverable (the operator can extend again). `POST .../invitations/bulk/remove`, no confirm |
+| 87q | Table card → pager | Show all N / Show 200 per page | `<a>` in `.table-showing-hint` | — (a plain link, not a `.btn`) | **Not `.btn`** | *Show all N* (`?show=all`) follows the pager cluster while an unfiltered view is paged; once shown, *Showing all N · Show 200 per page* returns to paging. Neither renders under a filter. Invitations only |
 
-**The page body carries no bulk-action bar.** Send invites and Send
+**The page body carries no bulk-action bar**; the Bulk actions block above
+sits inside the table card and acts on reviewer End and early close only.
+Send invites and Send
 reminders belong to the Workflow card's stepper (§5a), and the outbox
 is reached from Sessions Diagnostics (§21), not from here —
 `spec/operations_pages.md`. There is no Create invites button: Prepare

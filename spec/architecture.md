@@ -654,7 +654,13 @@ the session is `expired` and before responses release, it lets that
 reviewer alone keep writing until it (`spec/lifecycle.md` §4.1). It is a
 per-run fact, not a setting, so no CSV carries it, and revert and archive
 leave it. `app/services/reviewer_end.py` sets and clears it under the
-session lock, with the two audit events below.
+session lock, with the two audit events below. The Invitations table's
+Bulk actions block (`spec/operations_pages.md`) acts on many reviewers at
+once through `app/services/reviewer_end_bulk.py`: one session lock, the
+phase and End rules checked once, then per reviewer the same
+`reviewer_end` helpers the one-reviewer card calls (`extend_locked`,
+`clear_locked`, `close_locked`, `reopen`), so each reviewer's own event
+reads the same however the End was set.
 
 `reviewers.closed_early_at` (`Reviewer.closed_early_at`, nullable
 `DateTime(timezone=True)`, Alembic `d7a3c1e9f4b2`) is the moment an operator's
@@ -1222,6 +1228,7 @@ canonical "no payload" marker.
 | `reviewer.end_cleared` | `snapshot` (`{"end_at": <the removed date>}`) + `refs` (`reviewer_id`) (+ identity); `reviewer_end.clear_end` |
 | `reviewer.closed_early` | `snapshot` (`{"closed_early_at": <ISO-8601>}`) + `refs` (`reviewer_id`) (+ identity); `reviewer_end.close_now` |
 | `reviewer.reopened` | `snapshot` (`{"closed_early_at": <the cleared time>}`) + `refs` (`reviewer_id`) + `reason` (`open_now`, `extended` or `revert`) (+ identity); `reviewer_end.open_now`, `reviewer_end.set_end` (a later End) and `revert_session_to_draft` (the checkbox) |
+| `reviewers.end_extended` / `reviewers.end_cleared` / `reviewers.closed_early` / `reviewers.reopened` | `counts` (`selected`, `done`, `left_groups`, `unchanged`) + `context` (`groups`: the ticked status-group keys, comma-joined) (+ identity); one batch event per Bulk actions click (`reviewer_end_bulk.apply`), written after the per-reviewer `reviewer.*` events and in the same commit. `selected` is the count the page showed, `done` the reviewers changed, `left_groups` those shown but no longer in the ticked groups at the click or, by their progress, under the lock, `unchanged` those with nothing to do (an End already later, no extension, already closed, not closed) |
 | `reviewer.opened` | `refs` (`reviewer_id`); the reviewer's arrival, at most once per 30 minutes |
 | `operator.email_preference_set` | `changes` (`{key: [old, new]}`), no session identity; an Email settings toggle |
 | `report.sent` | `counts` (`recipients`) + `context` (`event`, `session_code`) (+ identity); one report email to another owner, recorded after the action committed |
