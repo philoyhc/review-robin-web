@@ -1,6 +1,6 @@
 # Segment 20T — Show all invitations, and bulk actions by status
 
-**Opened:** 2026-12-05 · **Theme:** see every invitation on one page, and act on a status group of reviewers at once, starting with the End extension · **Related:** `guide/archive/segment_20S_reviewer_end.md` (one reviewer's End), `spec/operations_pages.md`, `spec/lifecycle.md`
+**Opened:** 2026-12-05 · **Mockup:** `guide/segment_20T_invitations_bulk_mockup.html` (approved 2026-12-05) · **Theme:** see every invitation on one page, and act on a status group of reviewers at once, starting with the End extension · **Related:** `guide/archive/segment_20S_reviewer_end.md` (one reviewer's End), `spec/operations_pages.md`, `spec/lifecycle.md`
 
 ## Opportunity
 
@@ -58,6 +58,22 @@ Taken 2026-12-05 at `fb1d97652`.
 | Modules reading `summary_state` | 2 | `grep -rln "summary_state" app --include=*.py \| wc -l` |
 | Integration tests naming invitations | 107 | `grep -rln "invitations" tests/integration \| wc -l` |
 
+## Status
+
+**Placement revised before the build** (author, 2026-12-05):
+- **Not a card above the table.** The Bulk actions block sits inside the Invitations table card, at the top of the toolbar's left pane, above *Show columns*.
+- **Collapsible:** a `<details>` disclosure, closed by default, with the page guidance's triangle (`.page-guidance`) but the card's own background.
+- **Approved in the mockup:**
+  - The groups are checkboxes with counts, and every group but *Submitted* is ticked by default.
+  - A count line names who an action reaches.
+  - The actions follow the phase:
+    - *Close now* (Outline-amber, with a confirm) and *Open now* while Activated and before the end (20U, now shipped);
+    - *Extend End…* (Primary) and *Remove extensions* (Outline-amber) once Closed and before release.
+  - In any other phase the block is not shown, rather than shown disabled.
+  - A result notice follows each action.
+
+So rung 3's scaffold is that block. Rung 4 builds all four actions, since 20U has landed: `reviewer_end.set_end_many`, `clear_end_many`, `close_now_many` and `open_now_many`.
+
 ## PR ladder
 
 1. **Plan** (this file), a README row and a `guide/todo_master.md` entry. Prose only.
@@ -78,8 +94,8 @@ Taken 2026-12-05 at `fb1d97652`.
 
 ## Open questions
 
-- **A mockup first? (author)** The card is a new surface, so the scaffold rung is its browser check. A mockup could come before it.
-- **Show all on the Responses page too? (author)** It shares the pager cut. The plan keeps it to Invitations.
+- **A mockup first:** yes; it was drawn and approved (author, 2026-12-05).
+- **Show all on the Responses page too? (author)** Not asked for. The plan keeps it to Invitations.
 
 ## Out of scope
 
@@ -88,7 +104,7 @@ Taken 2026-12-05 at `fb1d97652`.
 
 ## Doc impact
 
-- `spec/operations_pages.md` — the Invitations page's *Show all* mode, and the Bulk actions card: groups, forms, result notices.
+- `spec/operations_pages.md` — the Invitations page's *Show all* mode, and the Bulk actions block in the table card's toolbar: groups, the four actions by phase, forms, result notices.
 - `spec/lifecycle.md` — a bulk extension follows §4.1's per-reviewer rule, never shortens a later End, and reads its set under the lock.
-- `spec/architecture.md` — the batch audit events' envelopes.
+- `spec/architecture.md` — the batch audit events' envelopes (`reviewers.end_extended`, `reviewers.end_cleared`, `reviewers.closed_early`, `reviewers.reopened`).
 - `spec/operator_button_audit.md` — the Bulk actions card's buttons and the pager's *Show all*.
