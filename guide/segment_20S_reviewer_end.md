@@ -10,12 +10,13 @@ The Invitation card on the per-reviewer drill-in (Invitations › reviewer) is t
 
 ## Decision
 
-**A reviewer's own End, set on their Invitation card.**
+**A reviewer's own End, set on their Invitation card, and a way to tell them.**
 - **Where:** the drill-in's Invitation card.
   - **The current facts** go on one line: Invite, Sent, Last reminder.
   - **Below them**, the session's four dates, read-only: **Start**, **End**, **Release responses from** and **Release responses until**.
   - **End carries an Edit.** It opens an inline form, with a datetime input and *Save* and *Cancel*.
   - **An extended End** reads as the session's date struck through beside the reviewer's own date, with *Edit* and *Remove extension*.
+  - **After *Edit*, a *Resend invitation* button** (author, 2026-12-05). It sends the invitation email again to this one reviewer, from the signed-in operator's Microsoft account: the same send path as the Invitations table's per-row *Send* (14F, `graph.mailer_for`). The email's `$deadline` reads the reviewer's own End when they are extended, so this is how an extended reviewer learns their date.
   - The mockup draws the five states.
 - **When it is editable:**
   - the session is `expired`, closed either by its End passing or by **Close session** (author, 2026-12-05);
@@ -46,7 +47,14 @@ The Invitation card on the per-reviewer drill-in (Invitations › reviewer) is t
 - **Audit:**
   - `reviewer.end_extended` writes `changes` (`end_at` old → new) and refs the reviewer.
   - `reviewer.end_cleared` writes a `snapshot` of the removed date.
-  - Both are registered in `EVENT_SCHEMAS`.
+  - `invitation.resent` refs the invitation and the outbox row.
+  - All three are registered in `EVENT_SCHEMAS`.
+- **Resend invitation:**
+  - **When available:** the reviewer has an invitation that has been sent, and the session is Activated or Closed. Otherwise it is disabled, with the reason.
+  - **Linked sessions:** where the linked application sends its own email (the 23F email lock), it is not offered, as the table's *Send* is not.
+  - **The link:** the reviewer's current link is reused, as *Send reminder* reuses it (`send_reminder`'s link rule). A link that was regenerated and never sent gets a fresh one, as there. The email uses the **invitation** template, not the reminder's.
+  - **Outcome:** it writes one outbox row and `invitation.resent`, and the card's *Sent* updates.
+  - **No Microsoft token:** it saves nothing and asks the operator to reload, as the table's *Send* does (`_mailer_or_refusal`).
 - **The Invitations table:** an extended reviewer's Progress cell adds a small note, *until 8 Dec*, after the pill, while the extension runs.
 
 ## Judgment calls — decided
@@ -54,6 +62,7 @@ The Invitation card on the per-reviewer drill-in (Invitations › reviewer) is t
 - **The column is `end_at` on `reviewers`,** not a side table: one optional date per reviewer, read on every write, needs no join.
 - **Edit and Cancel are Secondary, Save is Primary, and *Remove extension* is Outline-amber** (`spec/ui_elements.md` §6). Removing is serious but recoverable, because the operator can set it again.
 - **The edit is inline, not a modal.** It matches the drill-in's other per-reviewer actions and keeps the dates in view while choosing one.
+- ***Resend invitation* reuses the current link** rather than minting a new one (`send_invitation` rotates the token). A resend should not break the link already in the reviewer's inbox.
 - **The form's time zone is the session's**, as on Session Home's date fields (`datetime_field`).
 
 ## Blast radius (measured)
@@ -85,14 +94,16 @@ Taken 2026-12-05 at `f1f49add1`.
      - the routes behind *Save* and *Remove extension*;
      - the card's extended state.
    - Must not touch: the reviewer surface.
-4. **The reviewer side.** The write gate's branch, the reviewer's `while_ongoing` window, the surface's banner date, and the Invitations table's *until* note. This is the last build rung, which takes the cumulative `diff-reviewer` read from rung 1's base.
-5. **Close:** `spec-writer` over Doc impact, `close_check`, and the archive.
+4. **Resend invitation.** The button after *Edit*, its route and service (the invitation template, the current link, the operator's mailer), `$deadline` reading the reviewer's own End, `invitation.resent`, and tests with the fake mailer. Must not touch: the write gate.
+5. **The reviewer side.** The write gate's branch, the reviewer's `while_ongoing` window, the surface's banner date, and the Invitations table's *until* note. This is the last build rung, which takes the cumulative `diff-reviewer` read from rung 1's base.
+6. **Close:** `spec-writer` over Doc impact, `close_check`, and the archive.
 
 ## Definition of done
 
 - On an `expired` session before release, saving a later End on a reviewer's card lets that reviewer save and submit until it, and no other reviewer. `tests/integration/` pins both, and that the release start ends it.
 - Saving is refused for each cause in Semantics, with the cause shown.
 - Revert to draft and archive leave `reviewers.end_at` in place, and it applies again after the next close.
+- *Resend invitation* sends one invitation email through the operator's mailer with the reviewer's current link and their own End as `$deadline`; tests use the fake mailer.
 - `alembic upgrade head` and the full `downgrade base` round trip pass on Postgres (`ci-postgres`).
 - `## Doc impact` section present and current
 - `python3 tools/close_check.py 20S` exits 0; any warning adjudicated
@@ -102,12 +113,13 @@ Taken 2026-12-05 at `f1f49add1`.
 
 ## Open questions
 
-- **Telling the reviewer.** Review Robin sends no email unattended (14G), and an extension is not a reminder. Is the operator's own message enough, or should the card offer *Send reminder* once extended? The author decides at rung 3.
+- None. How an extended reviewer is told was answered by the author on 2026-12-05: *Resend invitation* on the card.
 
 ## Out of scope
 
 - **Extending before the session ends.** Requested only after End; a later segment could open it.
 - **Bulk extension** from the Invitations table.
+- **Scheduled email from the shared mailbox.** It is ready (author, 2026-12-05) but is separate work: 14G. *Resend invitation* sends as the operator, by hand.
 - **Observers and reviewees:** only reviewers write, so only reviewers get an End.
 
 ## Doc impact
@@ -116,5 +128,6 @@ Taken 2026-12-05 at `f1f49add1`.
 - `spec/reviewer-surface.md` — "Lifecycle gating": the extended reviewer's surface, banner and window.
 - `spec/visibility_policy.md` — the `while_ongoing` window for a reviewer whose own End runs.
 - `spec/operations_pages.md` — the Invitation card's line, dates and End edit; the Invitations table's *until* note.
-- `spec/operator_button_audit.md` — Edit, Save, Cancel and Remove extension on the drill-in.
-- `spec/architecture.md` — `reviewers.end_at`, and the two audit events' envelopes.
+- `spec/operator_button_audit.md` — Edit, Save, Cancel, Remove extension and Resend invitation on the drill-in.
+- `spec/email_template_editor.md` — `$deadline` reads the reviewer's own End when they are extended.
+- `spec/architecture.md` — `reviewers.end_at`, and the three audit events' envelopes.

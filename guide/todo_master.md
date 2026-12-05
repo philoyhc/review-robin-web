@@ -37,7 +37,8 @@ is the author's call.
 
 1. **20S — A reviewer's own End** (opened 2026-12-05 at the author's
    ask). An operator extends one reviewer past a closed session's End,
-   before release, from their Invitation card. **Plan:**
+   before release, from their Invitation card, and resends their
+   invitation from the operator's account. **Plan:**
    `guide/segment_20S_reviewer_end.md`.
 2. **14G — Scheduled email** (gated on IT: offline sending as the
    operator, else a dedicated mailbox). Sends due invitations, reminders
