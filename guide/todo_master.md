@@ -35,24 +35,20 @@ is the author's call.
 
 **Order (author, 2026-11-12):** 14G when IT answers.
 
-1. **20V — Close a reverted session again, and say why Prepare failed**
-   (opened 2026-12-05 at the author's ask; first). The failed-Prepare
-   line quotes its error; *Close again* takes a Draft session that has
-   run back to Closed. **Plan:** `guide/segment_20V_close_from_draft.md`.
-2. **20S — A reviewer's own End** (opened 2026-12-05 at the author's
+1. **20S — A reviewer's own End** (opened 2026-12-05 at the author's
    ask). An operator extends one reviewer past a closed session's End,
    before release, from their Invitation card, and resends their
    invitation from the operator's account. **Plan:**
    `guide/segment_20S_reviewer_end.md`.
-3. **20U — Ending a session early for one reviewer** (opened 2026-12-05
+2. **20U — Ending a session early for one reviewer** (opened 2026-12-05
    at the author's ask). An early end beside 20S's extension, kept through
    revert unless its checkbox reopens them. Before 20T's bulk build.
    **Plan:** `guide/segment_20U_reviewer_early_end.md`.
-4. **20T — Show all invitations, and bulk actions by status** (opened 2026-12-05 at the author's
+3. **20T — Show all invitations, and bulk actions by status** (opened 2026-12-05 at the author's
    ask). *Show all* on the Invitations table, and a Bulk actions card
    acting on status groups, first *Extend End…*. **Plan:**
    `guide/segment_20T_invitations_bulk.md`.
-5. **14G — Scheduled email** (gated on IT: offline sending as the
+4. **14G — Scheduled email** (gated on IT: offline sending as the
    operator, else a dedicated mailbox). Sends due invitations, reminders
    and confirmations from 14E's clock, turning the offset fields from
    prompts (14F rung 5) back into sends. **Plan:**
