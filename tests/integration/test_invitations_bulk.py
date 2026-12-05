@@ -14,7 +14,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.identity import AuthenticatedUser
-from app.db.models import AuditEvent, Reviewer, ReviewSession, User
+from app.db.models import (
+    Assignment,
+    AuditEvent,
+    Invitation,
+    Response,
+    Reviewer,
+    ReviewSession,
+    User,
+)
+from app.web.views._invitations import build_invitations_rows
 
 from .test_reviewer_refused_writes import _ready_session
 
@@ -42,7 +51,7 @@ def test_activated_offers_close_and_open_collapsed(client: TestClient, db: Sessi
 def test_groups_carry_counts_and_the_default(client: TestClient, db: Session) -> None:
     review_session = _ready_session(client, db, code="bulk-groups")
     block = _block(_page(client, review_session))
-    for label in ("Not yet sent", "Sent, not started", "In progress", "Submitted"):
+    for label in ("Not yet invited", "Not yet started", "Not yet submitted", "Submitted"):
         assert label in block
     submitted = block[block.index('value="submitted"') :]
     assert "checked" not in submitted[: submitted.index(">")]
@@ -115,7 +124,7 @@ def test_bulk_extend_never_shortens_and_follows_the_ticked_groups(
     client: TestClient, db: Session
 ) -> None:
     """A later own End is kept; groups are the table's own (both reviewers
-    here sit in *Not yet sent*, since no invitation went out)."""
+    here sit in *Not yet invited*, since no invitation went out)."""
     review_session = _ready_session(client, db, code="bulk-extend")
     client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
     db.refresh(review_session)
@@ -261,7 +270,7 @@ def test_a_reviewer_who_submitted_since_the_click_is_left_alone(
     client: TestClient, db: Session, make_client, alice: AuthenticatedUser
 ) -> None:
     """Codex on #4399: group membership is re-read under the lock. Rae is
-    resolved as *Sent, not started* at the click, then submits before the
+    resolved as *Not yet started* at the click, then submits before the
     lock; with *Submitted* unticked she is not closed."""
     from app.services import reviewer_end_bulk
 
@@ -283,6 +292,127 @@ def test_a_reviewer_who_submitted_since_the_click_is_left_alone(
     assert result.done == 0 and result.left_groups == 1
     db.refresh(rae)
     assert rae.closed_early_at is None
+
+
+def test_a_reviewer_not_invited_who_submits_since_the_click_is_left_alone(
+    client: TestClient, db: Session, make_client, alice: AuthenticatedUser
+) -> None:
+    """Submitting moves a reviewer into *Submitted* even with no invitation
+    sent (author, 2026-12-05), so the re-read under the lock catches it."""
+    from app.services import reviewer_end_bulk
+
+    from .test_reviewer_own_end import _submit_rae
+
+    review_session = _ready_session(client, db, code="bulk-race-uninvited")
+    rae = _reviewers(db, review_session)["rae@example.edu"]
+    _submit_rae(make_client, db, review_session)
+    result = reviewer_end_bulk.apply(
+        db,
+        action="close",
+        review_session=review_session,
+        members={rae.id: "not_sent"},
+        groups=NOT_SUBMITTED,
+        seen=1,
+        user=db.execute(select(User).where(User.email == alice.email)).scalar_one(),
+    )
+    assert result.done == 0 and result.left_groups == 1
+
+
+def test_the_re_read_uses_the_tables_group_not_the_clicked_one(
+    client: TestClient, db: Session, make_client, alice: AuthenticatedUser
+) -> None:
+    """diff-reviewer on #4401: Rae, never invited, is *Submitted* at the
+    click, then changes an answer (which clears the submit). Under the lock
+    she is *Not yet invited*, as the table shows her, not *Not yet
+    submitted*: left alone with that group unticked, acted on with it
+    ticked."""
+    from app.services import reviewer_end_bulk
+
+    from .test_reviewer_own_end import _submit_rae
+
+    review_session = _ready_session(client, db, code="bulk-unsubmit")
+    rae = _reviewers(db, review_session)["rae@example.edu"]
+    _submit_rae(make_client, db, review_session)
+    for response in db.execute(
+        select(Response).join(Assignment).where(Assignment.reviewer_id == rae.id)
+    ).scalars():
+        response.submitted_at = None
+    db.commit()
+    operator = db.execute(select(User).where(User.email == alice.email)).scalar_one()
+
+    def close(groups: list[str]) -> reviewer_end_bulk.BulkResult:
+        return reviewer_end_bulk.apply(
+            db,
+            action="close",
+            review_session=review_session,
+            members={rae.id: "submitted"},
+            groups=groups,
+            seen=1,
+            user=operator,
+        )
+
+    left = close(["submitted", "in_progress"])
+    assert left.done == 0 and left.left_groups == 1
+    acted = close(["submitted", "not_sent"])
+    assert acted.done == 1 and acted.left_groups == 0
+
+
+def test_a_regenerate_after_the_rows_loaded_counts_under_the_lock(
+    client: TestClient, db: Session, alice: AuthenticatedUser
+) -> None:
+    """Codex on #4401: Rae is invited and *Not yet started* when the rows
+    load; her invitation is regenerated (back to ``pending``) before the
+    lock, behind the loaded objects' back. Under the lock she is *Not yet
+    invited*, unticked, so she is left alone."""
+    from sqlalchemy import text
+
+    from app.services import reviewer_end_bulk
+
+    review_session = _ready_session(client, db, code="bulk-regenerated")
+    rae = _reviewers(db, review_session)["rae@example.edu"]
+    invitation = db.execute(select(Invitation).where(Invitation.reviewer_id == rae.id)).scalar_one()
+    client.post(f"/operator/sessions/{review_session.public_id}/invitations/{invitation.id}/send")
+    states = {
+        row.reviewer.id: row.summary_state for row in build_invitations_rows(db, review_session)
+    }
+    assert states[rae.id] == "not_started"
+    db.connection().execute(
+        text("UPDATE invitations SET status = 'pending' WHERE id = :id"), {"id": invitation.id}
+    )
+    result = reviewer_end_bulk.apply(
+        db,
+        action="close",
+        review_session=review_session,
+        members={rae.id: "not_started"},
+        groups=["not_started"],
+        seen=1,
+        user=db.execute(select(User).where(User.email == alice.email)).scalar_one(),
+    )
+    assert result.done == 0 and result.left_groups == 1
+
+
+def test_a_submitted_reviewer_never_invited_is_in_submitted(
+    client: TestClient, db: Session, make_client, alice: AuthenticatedUser
+) -> None:
+    """The groups name the status exactly: Rae submitted without an
+    invitation email, so she counts as *Submitted*, not *Not yet invited*,
+    and the default ticks leave her out (author, 2026-12-05)."""
+    from .test_reviewer_own_end import _submit_rae
+
+    review_session = _ready_session(client, db, code="bulk-uninvited-submitted")
+    _submit_rae(make_client, db, review_session)
+    states = {
+        row.reviewer.email: (row.email_status, row.summary_state)
+        for row in build_invitations_rows(db, review_session)
+    }
+    assert states["rae@example.edu"] == ("not sent", "submitted")
+    assert states["sam@example.edu"] == ("not sent", "not_sent")
+    client = make_client(alice)
+    done = _bulk(client, review_session, "close", groups=NOT_SUBMITTED, seen=1)
+    assert "done=1" in done.headers["location"]
+    people = _reviewers(db, review_session)
+    assert people["rae@example.edu"].closed_early_at is None
+    assert people["sam@example.edu"].closed_early_at is not None
 
 
 def test_remove_extensions_skips_the_end_fields_validation(client: TestClient, db: Session) -> None:

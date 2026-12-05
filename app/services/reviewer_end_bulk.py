@@ -24,8 +24,8 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Reviewer, ReviewSession, User
-from app.services import audit, monitoring
+from app.db.models import Invitation, Reviewer, ReviewSession, User
+from app.services import audit, invitations, monitoring
 from app.services import reviewer_end as one
 from app.services.session_guard import lock_session
 
@@ -56,8 +56,35 @@ class BulkResult:
 
 
 #: A reviewer's progress pill, as the Invitations status group it puts
-#: them in once their invitation has gone out (`InvitationsRow.summary_state`).
+#: them in once their invitation has gone out, and *Submitted* whether or
+#: not it has (`InvitationsRow.summary_state`, `_groups_now`).
 _PILL_GROUP = {"not started": "not_started", "in progress": "in_progress", "submitted": "submitted"}
+
+
+def _groups_now(db: Session, review_session: ReviewSession) -> dict[int, str | None]:
+    """Each reviewer's status group under the lock, by the table's own rule
+    (`InvitationsRow.summary_state`): *Submitted* wins, then *Not yet
+    invited* for anyone with no invitation email sent, then progress.
+
+    The invitations are read again with ``populate_existing``: the route
+    loaded them before the lock, and a regenerate since then (back to
+    ``pending``) must count (Codex on #4401)."""
+    db.execute(
+        select(Invitation)
+        .where(Invitation.session_id == review_session.id)
+        .execution_options(populate_existing=True)
+    ).scalars().all()
+    outbox = invitations.latest_invitation_outbox_by_reviewer(db, review_session.id)
+    out: dict[int, str | None] = {}
+    for row in monitoring.per_reviewer_progress(db, review_session):
+        group = _PILL_GROUP.get(row.pill_state)
+        if group != "submitted" and (
+            invitations.invitation_email_status(row.invitation, outbox.get(row.reviewer.id))
+            == "not sent"
+        ):
+            group = "not_sent"
+        out[row.reviewer.id] = group
+    return out
 
 
 def _reviewers(db: Session, review_session: ReviewSession, ids: Sequence[int]) -> list[Reviewer]:
@@ -127,9 +154,9 @@ def apply(
 
     Under the lock, a reviewer's progress is read again: one whose
     progress has moved them into an unticked group since the click (most
-    often by submitting) is left alone and counted (Codex on #4399). A
-    reviewer in *Not yet sent* stays there whatever their progress, as
-    the table shows them.
+    often by submitting) is left alone and counted (Codex on #4399). The
+    group is the table's own (`_groups_now`), read afresh, so the group
+    they were in at the click decides nothing.
 
     Raises :class:`reviewer_end.ReviewerEndRefused`, before anything is
     written, when nothing is ticked, the phase refuses, or (extend) the
@@ -145,13 +172,10 @@ def apply(
         db.rollback()
         raise one.ReviewerEndRefused(code)
 
-    progress = {
-        row.reviewer.id: _PILL_GROUP.get(row.pill_state)
-        for row in monitoring.per_reviewer_progress(db, review_session)
-    }
+    now_in = _groups_now(db, review_session)
     done = unchanged = moved = 0
     for reviewer in _reviewers(db, review_session, list(members)):
-        if members[reviewer.id] != "not_sent" and progress.get(reviewer.id) not in groups:
+        if now_in.get(reviewer.id) not in groups:
             moved += 1
             continue
         if _apply_one(

@@ -23,10 +23,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import EmailOutbox, Invitation, Reviewer, ReviewSession
+from app.db.models import Invitation, Reviewer, ReviewSession
 from app.services import invitations as invitations_service
 from app.services import monitoring
 
@@ -63,63 +62,31 @@ class InvitationsRow:
 
         Collapses the otherwise-orthogonal Email Status + Review
         Progress columns into one bucket the operator filters on.
-        Mirrors `spec/operations_renew.md` "Status filter values"
-        (Manage Invitations) modulo the deferred "stale" bucket.
+        Mirrors `spec/operations_pages.md` "Bulk actions" (Groups),
+        whose four groups are this filter's.
         """
-        if self.email_status == "not sent":
-            return "not_sent"
+        # Submitted wins over not invited: a reviewer who submitted by a
+        # link that didn't come from an invitation email is *Submitted*
+        # (author, 2026-12-05). Any other reviewer with no invitation sent
+        # is *Not yet invited*, whatever their progress.
         if self.review_progress_state == "submitted":
             return "submitted"
+        if self.email_status == "not sent":
+            return "not_sent"
         if self.review_progress_state == "in progress":
             return "in_progress"
         return "not_started"
 
 
-def _latest_invitation_outbox_by_reviewer(db: Session, session_id: int) -> dict[int, EmailOutbox]:
-    """One latest ``kind="invitation"`` outbox row per reviewer.
-
-    Used by ``build_invitations_rows`` to populate the Email Status
-    column (the Sent column reads ``Invitation.sent_at``). Sorted descending by created_at then id,
-    then
-    the first row per reviewer wins.
-    """
-    rows = list(
-        db.execute(
-            select(EmailOutbox)
-            .where(
-                EmailOutbox.session_id == session_id,
-                EmailOutbox.kind == invitations_service.INVITATION_KIND,
-                EmailOutbox.reviewer_id.is_not(None),
-            )
-            .order_by(EmailOutbox.created_at.desc(), EmailOutbox.id.desc())
-        ).scalars()
-    )
-    out: dict[int, EmailOutbox] = {}
-    for row in rows:
-        rid = row.reviewer_id
-        if rid is not None and rid not in out:
-            out[rid] = row
-    return out
-
-
 def build_invitations_rows(db: Session, review_session: ReviewSession) -> list[InvitationsRow]:
     progress_rows = monitoring.per_reviewer_progress(db, review_session)
-    latest_outbox = _latest_invitation_outbox_by_reviewer(db, review_session.id)
+    latest_outbox = invitations_service.latest_invitation_outbox_by_reviewer(db, review_session.id)
     out: list[InvitationsRow] = []
     for p in progress_rows:
         outbox_row = latest_outbox.get(p.reviewer.id)
-        # A regenerate resets the invitation to ``pending`` and clears
-        # its ``sent_at`` but leaves the old token's outbox row, so the
-        # row's own state gates what the outbox says (findings O2) —
-        # the same split the reviewer detail's Invitation card makes:
-        # the date from ``Invitation.sent_at``, the state only once the
-        # invitation is past ``pending``.
         invitation = p.invitation
         email_sent_at: datetime | None = invitation.sent_at if invitation is not None else None
-        if outbox_row is None or invitation is None or invitation.status == "pending":
-            email_status = "not sent"
-        else:
-            email_status = outbox_row.status
+        email_status = invitations_service.invitation_email_status(invitation, outbox_row)
         out.append(
             InvitationsRow(
                 reviewer=p.reviewer,
