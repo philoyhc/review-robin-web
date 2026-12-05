@@ -383,3 +383,21 @@ def test_a_file_moved_into_a_prose_folder_is_full(tmp_path):
     changed = git("diff", "--name-only", "--no-renames", "HEAD^1", "HEAD").splitlines()
     assert sorted(changed) == ["guide/notes.md", "tools/notes.md"]
     assert ci_lanes.lane(changed, "pull_request") == "full"
+
+
+@pytest.mark.parametrize("name", ["prose", "residential", "applydesk", "utilities", "rrw", "full"])
+def test_the_cli_prints_a_named_lanes_tests(monkeypatch, capsys, name):
+    """The workflows' lane jobs ask by name; stdin is not read."""
+    monkeypatch.setattr("sys.stdin", io.StringIO("cordware/main.py\n"))
+    assert ci_lanes.main(["--lane", name, "--tests"]) == 0
+    assert capsys.readouterr().out.split() == ci_lanes.lane_tests(name)
+
+
+def test_every_lane_a_workflow_names_is_one_the_classifier_prints():
+    """A lane named in a workflow's `if:` that the classifier never prints
+    would leave that job dead (segment 22K)."""
+    for workflow in ("ci.yml", "ci-postgres.yml"):
+        text = (REPO / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+        named = set(re.findall(r"needs\.changes\.outputs\.lane [!=]= '([a-z]+)'", text))
+        assert named, f"{workflow} names no lane"
+        assert named <= {*ci_lanes.LANES, "full"}, workflow

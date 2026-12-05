@@ -25,7 +25,10 @@ pre-push gate hands to pytest:
     git diff --name-only --no-renames origin/main...HEAD \
         | python3 tools/ci_lanes.py --event pull_request --tests
 
-``--prose-tests`` and ``--residential-tests`` print what those lanes run.
+``--lane <name> --tests`` prints what a named lane runs, which is how the
+workflows' lane jobs, told the lane by the ``changes`` job, find their
+targets. ``--prose-tests`` and ``--residential-tests`` print what those
+lanes run.
 """
 
 from __future__ import annotations
@@ -111,6 +114,8 @@ PACKAGES = {
 }
 # RRW is the one package not in a folder of its own.
 RRW_DIRS = ("app/", "alembic/", "tests/")
+# Every lane but `full`, as the workflows name them.
+LANES = ("prose", *PACKAGES)
 
 # Test files outside the unit tests are scanned for any string literal naming
 # a prose path. Each file that matches must be in PROSE_TESTS or here, with
@@ -255,7 +260,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--tests", action="store_true", help="print what the changed paths' lane runs"
     )
+    parser.add_argument(
+        "--lane",
+        choices=(*LANES, "full"),
+        help="with --tests, print what this lane runs instead of reading paths",
+    )
     args = parser.parse_args(argv)
+    if args.tests and args.lane:
+        print(" ".join(lane_tests(args.lane)))
+        return 0
     if args.prose_tests:
         print(" ".join(PROSE_TESTS))
         return 0

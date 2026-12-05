@@ -38,9 +38,10 @@ jobs:
 
   test:
     needs: changes
-    # Runs unless the change is prose or Residential only; a failed
-    # classifier still runs it.
-    if: ${{ !cancelled() && needs.changes.outputs.lane != 'prose' && needs.changes.outputs.lane != 'residential' }}
+    # Runs for the full and rrw lanes: not for prose, nor for a change to
+    # one package beside RRW, which the package job takes (segment 22K). A
+    # failed classifier still runs it.
+    if: ${{ !cancelled() && needs.changes.outputs.lane != 'prose' && needs.changes.outputs.lane != 'residential' && needs.changes.outputs.lane != 'applydesk' && needs.changes.outputs.lane != 'utilities' }}
     # Pinned, not ubuntu-latest: that moved to 26.04 on 2026-11-05 and the
     # pinned Playwright (1.56) installs no Chromium there. Unpin with a
     # Playwright that supports it.
@@ -124,7 +125,21 @@ jobs:
         env:
           RRW_REQUIRE_BROWSER: "1"
           PYTEST_ARGS: ${{ matrix.shard.pytest_args }}
+          LANE: ${{ needs.changes.outputs.lane }}
+          SHARD: ${{ matrix.shard.name }}
         run: |
+          # The rrw lane skips the packages' own tests (segment 22K): this
+          # shard runs what the lane adds beside tests/, which the other
+          # shards cover, so the host's tests and the prose readers.
+          if [ "$LANE" = "rrw" ] && [ "$SHARD" = "packages" ]; then
+            read -r -a targets <<< "$(python3 tools/ci_lanes.py --lane rrw --tests)"
+            outside=()
+            for target in "${targets[@]}"; do
+              [ "$target" = "tests" ] || outside+=("$target")
+            done
+            pytest -n auto "${outside[@]}"
+            exit 0
+          fi
           # Word-split on purpose: PYTEST_ARGS is a list of paths and flags.
           # shellcheck disable=SC2086
           pytest -n auto $PYTEST_ARGS
@@ -155,13 +170,16 @@ jobs:
           read -r -a targets <<< "$(python3 tools/ci_lanes.py --prose-tests)"
           pytest -n auto "${targets[@]}"
 
-  residential:
-    # A pull request touching only prose and residentialapps/: Residential's
-    # tests, the host's (import boundaries, mounting) and the prose lane's,
-    # with lint. Chromium for Residential's own browser tests, which fail
-    # rather than skip without one here, as RRW's do in the full lane.
+  package:
+    # A pull request touching only prose and one package beside RRW
+    # (residentialapps/, applydesk/ or utilityapps/; segments 1A, 22K):
+    # that package's tests, the host's (import boundaries, mounting), the
+    # tests elsewhere that import it, and the prose lane's, with lint.
+    # Chromium for the packages' own browser tests, which fail rather than
+    # skip without one here, as RRW's do in the full lane.
     needs: changes
-    if: ${{ needs.changes.outputs.lane == 'residential' }}
+    if: ${{ needs.changes.outputs.lane == 'residential' || needs.changes.outputs.lane == 'applydesk' || needs.changes.outputs.lane == 'utilities' }}
+    name: package (${{ needs.changes.outputs.lane }})
     # Pinned for Chromium, as the test job is.
     runs-on: ubuntu-24.04
 
@@ -205,9 +223,10 @@ jobs:
       - name: Type check
         run: pyright
 
-      - name: Run the residential lane's tests
+      - name: Run the lane's tests
         env:
           RRW_REQUIRE_BROWSER: "1"
+          LANE: ${{ needs.changes.outputs.lane }}
         run: |
-          read -r -a targets <<< "$(python3 tools/ci_lanes.py --residential-tests)"
+          read -r -a targets <<< "$(python3 tools/ci_lanes.py --lane "$LANE" --tests)"
           pytest -n auto "${targets[@]}"
