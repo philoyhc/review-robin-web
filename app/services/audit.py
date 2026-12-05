@@ -600,6 +600,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "invitation.regenerated": EventSchema(_IDENTITY | {"refs"}),
     "invitations.regenerated": EventSchema(_IDENTITY | {"set_changes"}),
     "invitation.sent": EventSchema(_IDENTITY | {"refs", "context"}),
+    # Segment 20S rung 4 — the drill-in's Resend invitation.
+    "invitation.resent": EventSchema(_IDENTITY | {"refs"}),
     # 14F rung 2 — the dispatcher's stamps on an outbox row it sent or
     # failed to send (``app/services/email_dispatch.py``).
     "email.sent": EventSchema(_IDENTITY | {"refs", "context"}),

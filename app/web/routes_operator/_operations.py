@@ -878,6 +878,64 @@ def invitation_reviewer_end_remove(
     )
 
 
+@router.post("/sessions/{session_id}/invitations/reviewers/{reviewer_id}/resend")
+def invitation_reviewer_resend(
+    request: Request,
+    reviewer_id: int,
+    review_session: ReviewSession = Depends(require_session_operator),
+    user: User = Depends(get_or_create_user),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    """Resend one reviewer's invitation from the drill-in (segment 20S
+    rung 4), as the signed-in operator; the per-row Send's checks, and
+    the Invitations table's notice for how it went."""
+    refuse_locked(review_session, linked_apps.Lock.INVITATION_SEND, "Sending invitations")
+    refuse_locked(review_session, linked_apps.Lock.EMAIL, "Review Robin's email")
+    reviewer = _require_reviewer_in_session(db, review_session, reviewer_id)
+    invitation = db.execute(
+        select(Invitation).where(
+            Invitation.session_id == review_session.id,
+            Invitation.reviewer_id == reviewer.id,
+        )
+    ).scalar_one_or_none()
+    if invitation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No invitation")
+    if not invitations.is_reviewer_eligible_for_invitation(
+        db, session_id=review_session.id, reviewer_id=reviewer.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Reviewer is not eligible for an invitation; they must be "
+                "active with at least one included assignment."
+            ),
+        )
+    mailer = _mailer_or_refusal(request, review_session.public_id)
+    if isinstance(mailer, RedirectResponse):
+        return mailer
+    try:
+        sent = invitations.resend_invitation(
+            db,
+            invitation=invitation,
+            review_session=review_session,
+            reviewer=reviewer,
+            user=user,
+            build_invite_url=lambda token: str(request.url_for("reviewer_invite", token=token)),
+            correlation_id=request_correlation_id(),
+        )
+    except invitations.ResendRefused as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return _send_queued_row(
+        request,
+        db,
+        mailer=mailer,
+        outbox_id=sent.outbox_id,
+        stamps=(sent.before, sent.stamped) if sent.before and sent.stamped else None,
+        user=user,
+        review_session=review_session,
+    )
+
+
 @router.get("/sessions/{session_id}/invitations/{invitation_id}/detail")
 def invitation_reviewer_detail_legacy(
     request: Request,

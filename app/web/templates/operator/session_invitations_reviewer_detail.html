@@ -220,9 +220,16 @@
           <a class="btn secondary" data-end-edit
              href="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/reviewers/' ~ reviewer.id) }}?edit=end#invitation-dates">Edit</a>
         {% endif %}
-        {% if not session | linked_locks("invitation_send") %}
-          <button type="button" class="btn secondary" data-resend
-                  {% if dates.resend_refusal %}disabled title="{{ dates.resend_refusal }}"{% endif %}>Resend invitation</button>
+        {% if not session | linked_locks("invitation_send") and not session | linked_locks("email") %}
+          {% if dates.resend_refusal %}
+            <button type="button" class="btn secondary" data-resend disabled title="{{ dates.resend_refusal }}">Resend invitation</button>
+          {% else %}
+            {# Segment 20S rung 4 — sends as the signed-in operator. #}
+            <form method="post"
+                  action="{{ url('/operator/sessions/' ~ session.public_id ~ '/invitations/reviewers/' ~ reviewer.id ~ '/resend') }}">
+              <button type="submit" class="btn secondary" data-resend>Resend invitation</button>
+            </form>
+          {% endif %}
         {% endif %}
         {% if dates.reviewer_end and not end_editing %}
           <form method="post"

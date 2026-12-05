@@ -31,7 +31,7 @@ notation in operator-facing copy.
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from string import Template
 from typing import Any
 
@@ -146,10 +146,21 @@ def _format_in_session_zone(review_session: ReviewSession, value: datetime) -> s
     return f"{format_datetime(value, zone)} ({gmt_offset_zone_label(zone, value)})"
 
 
-def _format_deadline(review_session: ReviewSession) -> str:
-    if review_session.deadline is None:
+def _format_deadline(review_session: ReviewSession, reviewer: Reviewer | None = None) -> str:
+    """``$deadline``: the session's End, or the reviewer's own End when
+    they have one later than it (segment 20S); empty with neither."""
+    end = review_session.deadline
+    # Previews pass a stand-in reviewer with no `end_at`.
+    own: datetime | None = getattr(reviewer, "end_at", None)
+    if own is not None and (end is None or _utc(own) > _utc(end)):
+        end = own
+    if end is None:
         return ""
-    return _format_in_session_zone(review_session, review_session.deadline)
+    return _format_in_session_zone(review_session, end)
+
+
+def _utc(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 def _drop_empty_lines(template_str: str, merge: dict[str, str]) -> str:
@@ -201,7 +212,7 @@ def _merge_context(
     return {
         "reviewer_name": (reviewer.name if reviewer is not None else ""),
         "session_name": review_session.name,
-        "deadline": _format_deadline(review_session),
+        "deadline": _format_deadline(review_session, reviewer),
         "help_contact": _help_contact(review_session),
         "invite_url": invite_url,
     }
