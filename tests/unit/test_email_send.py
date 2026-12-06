@@ -294,3 +294,59 @@ def test_reply_to_reaches_the_smtp_message() -> None:
     assert _build_message(_msg(), _settings())["Reply-To"] is None
     payload = _build_message(replace(_msg(), reply_to="help@example.edu"), _settings())
     assert payload["Reply-To"] == "help@example.edu"
+
+
+# --- 14G Item 2 rung 2: as the notifications mailbox --------------------------
+
+
+def test_the_app_mail_transport_sends_as_the_mailbox_with_the_reply_to() -> None:
+    from app.services.email_send import AppMailTransport
+    from cordware.app_mail import FakeAppMailer
+
+    sender = FakeAppMailer(mailbox="notifications@example.edu")
+    transport = AppMailTransport(sender)
+    msg = EmailMessage(
+        from_addr="ignored@example.edu",
+        from_display_name="Ignored",
+        to="reviewer@example.edu",
+        subject="You are invited",
+        body="Your link",
+        cc=["cc@example.edu"],
+        bcc=["bcc@example.edu"],
+        reply_to="operator@example.edu",
+        save_to_sent_items=True,
+    )
+    result = transport.send(msg)
+    assert result.ok
+    assert transport.backend == "app_mail" and transport.mailbox == "notifications@example.edu"
+    [sent] = sender.sent
+    assert sent.to == ("reviewer@example.edu",)
+    assert (sent.subject, sent.body) == ("You are invited", "Your link")
+    assert sent.cc == ("cc@example.edu",) and sent.bcc == ("bcc@example.edu",)
+    assert sent.reply_to == "operator@example.edu"
+
+
+@pytest.mark.parametrize(
+    ("kind", "fragment"),
+    [
+        ("not_configured", "not set up"),
+        ("forbidden", "notifications mailbox"),
+        ("throttled", "was not sent"),
+        ("server", "may or may not have gone"),
+    ],
+)
+def test_the_app_mail_transport_reports_a_refusal_without_raising(kind: str, fragment: str) -> None:
+    from app.services.email_send import AppMailTransport
+    from cordware.app_mail import AppMailError, AppMessage, AppReceipt
+
+    class Refusing:
+        mailbox = "notifications@example.edu"
+
+        def send_mail(self, message: AppMessage) -> AppReceipt:
+            raise AppMailError(kind, step="send", status=403)
+
+    result = AppMailTransport(Refusing()).send(_msg())
+    assert not result.ok
+    assert result.failure_kind == kind
+    assert result.error_message is not None and fragment in result.error_message
+    assert result.transport_response is not None and result.transport_response.startswith(kind)
