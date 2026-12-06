@@ -42,7 +42,17 @@ INVITATION_KIND = "invitation"
 #: queue, which only the clock's dispatch sends (14G Item 2): the invite
 #: pass's marker, and the reminder pass's per-reviewer dedupe key.
 SCHEDULED_INVITE_PREFIX = "scheduled-invite:"
-SCHEDULED_REMINDER_PREFIX = "reminder:"
+SCHEDULED_REMINDER_PREFIX = "scheduled-reminder:"
+#: The reminder pass's key before 14G Item 2: rows carrying it were queued
+#: by earlier page-view passes and are backlog, never sent by the clock,
+#: but still read as "already reminded" (Codex on #4408).
+LEGACY_REMINDER_PREFIX = "reminder:"
+
+
+def reviewer_still_eligible(db: Session, session_id: int, reviewer_id: int) -> bool:
+    """Whether a reviewer is still one an invitation goes to: active, with
+    an included assignment (`_assigned_active_reviewer_ids`'s test)."""
+    return reviewer_id in _assigned_active_reviewer_ids(db, session_id)
 
 
 def latest_invitation_outbox_by_reviewer(db: Session, session_id: int) -> dict[int, EmailOutbox]:

@@ -1160,7 +1160,8 @@ entries and anchor both stay as stored is not checked, so a save that
 leaves the schedule alone is never refused over it. The record belongs
 to the anchor's value, so moving Start or End frees the list and moving
 it back restores that value's record. The reminder outbox
-key `reminder:{session_id}:{reviewer_id}:{offset_index}` carries no
+key `scheduled-reminder:{session_id}:{reviewer_id}:{offset_index}`
+(`reminder:…` before 14G Item 2, which still counts as reminded) carries no
 anchor, deliberately: a reviewer gets scheduled reminder *n* at most once
 per session, so moving End does not resend it (author's ruling,
 2026-10-07, findings Bc2). An operator who wants another sends it by
@@ -1287,19 +1288,22 @@ the page entirely.
   queued, oldest first, as the host's notifications mailbox
   (`email_send.AppMailTransport` over `cordware.app_mail`), through
   `email_dispatch.dispatch`, which claims each row once. Only those rows:
-  their `correlation_id` starts `scheduled-invite:` or `reminder:`
-  (`invitations.SCHEDULED_*_PREFIX`), so the backlog and every row an
-  operator queued stay as 14F left them. The Reply-To is the operator who
+  their `correlation_id` starts `scheduled-invite:` or
+  `scheduled-reminder:` (`invitations.SCHEDULED_*_PREFIX`), so the backlog
+  (the older `reminder:…` rows included) and every row an operator queued
+  stay as 14F left them. The Reply-To is the operator who
   last set that kind of schedule (`session.invite_schedule_updated` /
   `…reminder…`), else the session's creator. A row whose session is no
-  longer `validated` or `ready`, or whose reviewer was closed early,
-  fails with the reason instead of sending. A row sent stamps the
+  longer `validated` or `ready`, or whose reviewer was closed early or is
+  no longer active with an included assignment, fails with the reason
+  instead of sending. A row sent stamps the
   invitation `sent` with `invitation.sent` (`context.trigger="scheduled"`)
   if it was still `pending` and still holds the token the row's link
   carries (a regenerate during the send stamps nothing), and for a
   reminder's row (its fallback invitation included) `last_reminder_at`:
   conditional updates, no session lock, and each batch first stamps any
-  sent row whose stamp was lost. A refused row writes `email.send_failed`
+  sent row whose stamp was lost (a reminder's from its own send time, over
+  the last two days, never over a later one). A refused row writes `email.send_failed`
   with the reason. **A failed send is not retried**: the row is `failed`,
   the invitation stays `pending` (*Not yet invited*) for an operator's
   Send or a later invite entry, and a row the clock has claimed

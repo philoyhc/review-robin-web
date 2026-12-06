@@ -2,15 +2,17 @@
 rung 3), as the notifications mailbox (`email_send.AppMailTransport`).
 
 **Which rows.** Only rows a scheduled pass queued, told by their
-``correlation_id``: ``scheduled-invite:…`` (`invitations.SCHEDULED_INVITE_PREFIX`)
-or ``reminder:…`` (the scheduled reminder pass's dedupe key, carried also
-by the invitation its fallback queues). Rows queued by anything else, and
-the backlog queued before a transport existed, are never sent here: 14F's
-rule that the backlog stays queued holds.
+``correlation_id``: ``scheduled-invite:…`` or ``scheduled-reminder:…``
+(`invitations.SCHEDULED_*_PREFIX`; the reminder key is carried also by the
+invitation its fallback queues). Rows queued by anything else, and the
+backlog queued before a transport existed (the reminder pass's older
+``reminder:…`` key included), are never sent here: 14F's rule that the
+backlog stays queued holds.
 
 **Before sending,** a row whose session is no longer ``validated`` or
-``ready``, or whose reviewer was closed early (20U), fails with the
-reason, and ``email.send_failed`` records it.
+``ready``, or whose reviewer was closed early (20U) or is no longer
+active with an included assignment, fails with the reason, and
+``email.send_failed`` records it.
 
 **Each row** goes through `email_dispatch.dispatch`, which claims it once
 (``queued`` → ``sending``), sends and stamps it. The sender is the
@@ -36,7 +38,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import ColumnElement, or_, select, update
 from sqlalchemy.orm import Session
@@ -56,6 +58,7 @@ DISPATCH_PER_PASS = 20
 #: Why a scheduled row is not sent after all.
 SESSION_CLOSED_MESSAGE = "Not sent: the session was no longer open when its time came."
 REVIEWER_CLOSED_MESSAGE = "Not sent: the reviewer was closed early."
+REVIEWER_GONE_MESSAGE = "Not sent: the reviewer is no longer active with an assignment."
 
 _INVITE = invitations_service.SCHEDULED_INVITE_PREFIX
 _REMINDER = invitations_service.SCHEDULED_REMINDER_PREFIX
@@ -194,6 +197,41 @@ def _restamp_missed(db: Session, *, now: datetime) -> None:
     ).scalars()
     for row in list(rows):
         _stamp(db, row, now=now)
+    # And a reminder sent whose ``last_reminder_at`` did not land: set to
+    # the row's own send time where the invitation still holds its token and
+    # has no later reminder stamped (Codex on #4408). Only recent rows, so a
+    # pass reads few.
+    since = now - RESTAMP_WINDOW
+    reminders = db.execute(
+        select(EmailOutbox, Invitation)
+        .join(Invitation, Invitation.id == EmailOutbox.invitation_id)
+        .where(
+            EmailOutbox.status == "sent",
+            EmailOutbox.correlation_id.startswith(_REMINDER),
+            EmailOutbox.sent_at.is_not(None),
+            EmailOutbox.sent_at >= since,
+        )
+    ).all()
+    touched = False
+    for row, invitation in reminders:
+        sent_at = row.sent_at
+        if sent_at is None or invitations_service.row_token_hash(row) != invitation.token_hash:
+            continue
+        last = invitation.last_reminder_at
+        if last is not None and _aware(last) >= _aware(sent_at):
+            continue
+        invitation.last_reminder_at = sent_at
+        touched = True
+    if touched:
+        db.commit()
+
+
+#: How far back a pass looks for a reminder whose stamp was lost.
+RESTAMP_WINDOW = timedelta(days=2)
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 def dispatch_scheduled(
@@ -221,6 +259,14 @@ def dispatch_scheduled(
             reviewer = row.reviewer
             if reviewer is not None and lifecycle.reviewer_closed_early(reviewer):
                 _refuse(db, row, REVIEWER_CLOSED_MESSAGE)
+                continue
+            # Still one the scheduled pass would send to: a reviewer made
+            # inactive, or left with no included assignment, while the row
+            # waited is not sent (Codex on #4408).
+            if reviewer is not None and not invitations_service.reviewer_still_eligible(
+                db, review_session.id, reviewer.id
+            ):
+                _refuse(db, row, REVIEWER_GONE_MESSAGE)
                 continue
             result = email_dispatch.dispatch(
                 db,

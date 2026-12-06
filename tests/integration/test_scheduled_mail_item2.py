@@ -309,7 +309,7 @@ def test_a_reminder_that_falls_back_to_an_invitation_stamps_both(db: Session) ->
     db.commit()
     scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
     [row] = _rows(db, rs)
-    assert row.kind == "invitation" and (row.correlation_id or "").startswith("reminder:")
+    assert row.kind == "invitation" and (row.correlation_id or "").startswith("scheduled-reminder:")
     assert _dispatch.dispatch_scheduled(db, AppMailTransport(FakeAppMailer(MAILBOX))) == 1
     invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
     assert invitation.status == "sent" and invitation.last_reminder_at is not None
@@ -352,3 +352,56 @@ def test_a_reminder_sent_across_a_regenerate_stamps_no_reminder(db: Session) -> 
     _dispatch.dispatch_scheduled(db, AppMailTransport(RegeneratingMailer(MAILBOX)))
     db.refresh(invitation)
     assert invitation.last_reminder_at is None
+
+
+# --- Codex on #4408, second read -------------------------------------------------
+
+
+def test_an_old_reminder_row_is_backlog_and_never_sent(db: Session) -> None:
+    rs = _queued_invites(db, "item2-legacy-reminder")
+    old = EmailOutbox(
+        session_id=rs.id,
+        kind="reminder",
+        to_email="old@example.edu",
+        subject="old",
+        body="old",
+        status="queued",
+        correlation_id=f"reminder:{rs.id}:1:0",
+    )
+    db.add(old)
+    db.commit()
+    sender = FakeAppMailer(MAILBOX)
+    _dispatch.dispatch_scheduled(db, AppMailTransport(sender))
+    db.refresh(old)
+    assert old.status == "queued"
+    assert all(m.to != ("old@example.edu",) for m in sender.sent)
+
+
+def test_a_reviewer_made_inactive_while_queued_is_not_sent(db: Session) -> None:
+    rs = _queued_invites(db, "item2-inactive")
+    [row] = _rows(db, rs)
+    assert row.reviewer is not None
+    row.reviewer.status = "inactive"
+    db.commit()
+    sender = FakeAppMailer(MAILBOX)
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender)) == 0
+    db.refresh(row)
+    assert (row.status, row.error_message) == ("failed", _dispatch.REVIEWER_GONE_MESSAGE)
+    assert sender.sent == []
+
+
+def test_a_lost_reminder_stamp_is_recovered(db: Session) -> None:
+    rs = _due_reminder(db, "item2-reminder-restamp")
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    reminder = next(r for r in _rows(db, rs) if r.kind == "reminder")
+    sent_at = datetime.now(UTC) - timedelta(minutes=5)
+    reminder.status = "sent"  # sent, stamp lost
+    reminder.sent_at = sent_at
+    db.commit()
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    _dispatch.dispatch_scheduled(db, AppMailTransport(FakeAppMailer(MAILBOX)))
+    db.refresh(invitation)
+    assert invitation.last_reminder_at is not None
+    got = invitation.last_reminder_at
+    got = got if got.tzinfo else got.replace(tzinfo=UTC)
+    assert abs(got - sent_at) < timedelta(seconds=1)
