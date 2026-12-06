@@ -475,8 +475,13 @@ and gets back an `AppReceipt` or an
   `GRAPH_APP_CLIENT_ID`, `NOTIFICATIONS_MAILBOX`, and
   `GRAPH_APP_CLIENT_SECRET` or `GRAPH_APP_MI_CLIENT_ID`.
 
-Not yet exercised on Azure: the token check, a send and the scope check
-(`utilityapps/spec/utilities.md`, "Mail proof of concept").
+On Azure the scope check passed on 2026-12-06: a send as another
+mailbox is refused with `403 ErrorAccessDenied` (Cordware's IT record,
+request 7; `utilityapps/spec/utilities.md`, "Mail proof of concept").
+
+**Callers.** Utilities' mail proof of concept, and Review Robin's clock
+(segment 14G Item 2): its `email_send.AppMailTransport` sends the rows the
+scheduled passes queued, the operator as Reply-To.
 
 ## Tests
 

@@ -1,0 +1,199 @@
+"""Segment 14G Item 2 rung 3: the clock sends what the scheduled passes
+queued, as the notifications mailbox, and stamps what they left unstamped.
+
+Only rows a scheduled pass marked are sent; the backlog stays queued. A
+row whose session closed, or whose reviewer was closed early, fails with
+the reason instead. The Reply-To is the operator who set the schedule,
+else the session's creator."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from contextlib import nullcontext
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.db.models import AuditEvent, EmailOutbox, Invitation, ReviewSession, User
+from app.services import audit, scheduled_events
+from app.services import session_lifecycle as lifecycle
+from app.services.email_send import AppMailTransport
+from app.services.scheduled_events import _clock, _dispatch
+from cordware.app_mail import AppMailError, AppMessage, AppReceipt, FakeAppMailer
+
+from ._lookups import detail_of
+from .test_scheduled_mail_item1 import _builder, _due_invites, _due_reminder
+
+MAILBOX = "notifications@example.edu"
+
+
+def _factory(db: Session) -> Callable[[], nullcontext[Session]]:
+    return lambda: nullcontext(db)
+
+
+def _rows(db: Session, rs: ReviewSession) -> list[EmailOutbox]:
+    return list(
+        db.execute(
+            select(EmailOutbox).where(EmailOutbox.session_id == rs.id).order_by(EmailOutbox.id)
+        ).scalars()
+    )
+
+
+def _queued_invites(db: Session, code: str, reviewers: int = 1) -> ReviewSession:
+    rs = _due_invites(db, code, reviewers=reviewers)
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    return rs
+
+
+def test_a_scheduled_invite_goes_out_as_the_mailbox_and_stamps_the_invitation(
+    db: Session,
+) -> None:
+    rs = _queued_invites(db, "item2-invite")
+    sender = FakeAppMailer(mailbox=MAILBOX)
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender)) == 1
+
+    [row] = _rows(db, rs)
+    assert (row.status, row.backend, row.from_address) == ("sent", "app_mail", MAILBOX)
+    creator = db.get(User, rs.created_by_user_id)
+    assert creator is not None
+    [message] = sender.sent
+    assert message.reply_to == creator.email
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    assert invitation.status == "sent" and invitation.sent_at is not None
+    sent = db.execute(
+        select(AuditEvent).where(
+            AuditEvent.session_id == rs.id, AuditEvent.event_type == "invitation.sent"
+        )
+    ).scalar_one()
+    assert detail_of(sent)["context"]["trigger"] == "scheduled"
+
+
+def test_the_backlog_and_rows_not_queued_by_a_schedule_are_never_sent(db: Session) -> None:
+    rs = _queued_invites(db, "item2-backlog")
+    [scheduled] = _rows(db, rs)
+    backlog = EmailOutbox(
+        session_id=rs.id,
+        kind="invitation",
+        to_email="old@example.edu",
+        subject="old",
+        body="old",
+        status="queued",
+    )
+    db.add(backlog)
+    db.commit()
+    sender = FakeAppMailer(mailbox=MAILBOX)
+    _dispatch.dispatch_scheduled(db, AppMailTransport(sender))
+    db.refresh(backlog)
+    db.refresh(scheduled)
+    assert backlog.status == "queued"
+    assert scheduled.status == "sent"
+    assert [m.to for m in sender.sent] == [(scheduled.to_email,)]
+
+
+def test_a_scheduled_reminder_stamps_the_last_reminder(db: Session) -> None:
+    rs = _due_reminder(db, "item2-reminder")
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    before = invitation.last_reminder_at
+    sender = FakeAppMailer(mailbox=MAILBOX)
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender)) == 1
+    db.refresh(invitation)
+    assert invitation.last_reminder_at is not None and invitation.last_reminder_at != before
+    reminder = next(r for r in _rows(db, rs) if r.kind == "reminder")
+    assert reminder.status == "sent"
+
+
+def test_a_row_whose_session_closed_fails_with_the_reason(db: Session) -> None:
+    rs = _queued_invites(db, "item2-closed")
+    rs.status = lifecycle.SessionStatus.draft.value
+    db.commit()
+    sender = FakeAppMailer(mailbox=MAILBOX)
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender)) == 0
+    [row] = _rows(db, rs)
+    assert (row.status, row.error_message) == ("failed", _dispatch.SESSION_CLOSED_MESSAGE)
+    assert sender.sent == []
+
+
+def test_a_row_for_a_reviewer_closed_early_fails_with_the_reason(db: Session) -> None:
+    rs = _queued_invites(db, "item2-closed-early")
+    [row] = _rows(db, rs)
+    assert row.reviewer is not None
+    row.reviewer.closed_early_at = datetime.now(UTC)
+    db.commit()
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(FakeAppMailer(MAILBOX))) == 0
+    db.refresh(row)
+    assert (row.status, row.error_message) == ("failed", _dispatch.REVIEWER_CLOSED_MESSAGE)
+
+
+def test_a_refused_send_fails_the_row_and_leaves_the_invitation_pending(db: Session) -> None:
+    rs = _queued_invites(db, "item2-refused")
+
+    class Refusing:
+        mailbox = MAILBOX
+
+        def send_mail(self, message: AppMessage) -> AppReceipt:
+            raise AppMailError("forbidden", step="send", status=403)
+
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(Refusing())) == 0
+    [row] = _rows(db, rs)
+    assert row.status == "failed"
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    assert invitation.status == "pending"
+
+
+def test_the_reply_to_is_whoever_last_set_that_schedule(db: Session) -> None:
+    rs = _queued_invites(db, "item2-reply-to")
+    setter = User(email="setter@example.edu", display_name="Setter")
+    db.add(setter)
+    db.flush()
+    audit.write_event(
+        db,
+        event_type="session.invite_schedule_updated",
+        summary="schedule",
+        actor_user_id=setter.id,
+        session=rs,
+        payload=audit.changes({"invite_offsets": [None, ["-P2D"]]}),
+    )
+    db.commit()
+    sender = FakeAppMailer(mailbox=MAILBOX)
+    _dispatch.dispatch_scheduled(db, AppMailTransport(sender))
+    assert [m.reply_to for m in sender.sent] == ["setter@example.edu"]
+
+
+def test_the_clock_queues_and_sends_in_one_pass(db: Session) -> None:
+    rs = _due_invites(db, "item2-pass", reviewers=1)
+    sender = FakeAppMailer(mailbox=MAILBOX)
+    _clock.run_pass(
+        _factory(db),
+        now=datetime.now(UTC),
+        build_invite_url=_builder(),
+        transport=AppMailTransport(sender),
+    )
+    [row] = _rows(db, rs)
+    assert row.status == "sent" and len(sender.sent) == 1
+
+
+def test_with_sending_off_the_clock_sends_nothing(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rs = _queued_invites(db, "item2-off")
+    monkeypatch.setattr(settings, "scheduled_send", False)
+    sender = FakeAppMailer(mailbox=MAILBOX)
+    _clock.run_pass(
+        _factory(db),
+        now=datetime.now(UTC) + timedelta(minutes=1),
+        build_invite_url=_builder(),
+        transport=AppMailTransport(sender),
+    )
+    assert sender.sent == []
+    assert [r.status for r in _rows(db, rs)] == ["queued"]
+
+
+def test_a_pass_sends_at_most_its_limit(db: Session) -> None:
+    rs = _queued_invites(db, "item2-limit", reviewers=3)
+    sender = FakeAppMailer(mailbox=MAILBOX)
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender), limit=2) == 2
+    assert sorted(r.status for r in _rows(db, rs)) == ["queued", "sent", "sent"]

@@ -38,6 +38,11 @@ log = get_logger(__name__)
 
 
 INVITATION_KIND = "invitation"
+#: The ``correlation_id`` prefixes of the outbox rows the scheduled passes
+#: queue, which only the clock's dispatch sends (14G Item 2): the invite
+#: pass's marker, and the reminder pass's per-reviewer dedupe key.
+SCHEDULED_INVITE_PREFIX = "scheduled-invite:"
+SCHEDULED_REMINDER_PREFIX = "reminder:"
 
 
 def latest_invitation_outbox_by_reviewer(db: Session, session_id: int) -> dict[int, EmailOutbox]:

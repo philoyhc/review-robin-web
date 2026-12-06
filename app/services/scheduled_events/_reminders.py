@@ -313,7 +313,10 @@ def _dispatch_scheduled_reminders(
             or lifecycle.reviewer_closed_early(row.reviewer)
         ):
             continue
-        cid = f"reminder:{session.id}:{row.reviewer.id}:{offset_index}"
+        cid = (
+            f"{invitations_service.SCHEDULED_REMINDER_PREFIX}"
+            f"{session.id}:{row.reviewer.id}:{offset_index}"
+        )
         existing = db.execute(
             select(EmailOutbox.id).where(EmailOutbox.correlation_id == cid)
         ).scalar_one_or_none()

@@ -321,6 +321,10 @@ def _dispatch_pending_invitations(
             commit=False,
             # Queued, not sent, until a send of the row (findings N10).
             stamp_sent=False,
+            # Marks the row as the clock's to send (14G Item 2).
+            outbox_correlation_id=(
+                f"{invitations_service.SCHEDULED_INVITE_PREFIX}{session.id}:{row.invitation.id}"
+            ),
         )
         sent += 1
     return sent
