@@ -45,7 +45,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import AuditEvent, EmailOutbox, Invitation, ReviewSession, User
 from app.db.session import rowcount
-from app.services import audit, email_dispatch
+from app.services import audit, email_dispatch, monitoring
 from app.services import invitations as invitations_service
 from app.services import session_lifecycle as lifecycle
 from app.services.email_send import AppMailTransport
@@ -59,6 +59,7 @@ DISPATCH_PER_PASS = 20
 SESSION_CLOSED_MESSAGE = "Not sent: the session was no longer open when its time came."
 REVIEWER_CLOSED_MESSAGE = "Not sent: the reviewer was closed early."
 REVIEWER_GONE_MESSAGE = "Not sent: the reviewer is no longer active with an assignment."
+REVIEWER_DONE_MESSAGE = "Not sent: the reviewer had submitted by the time it was due to go."
 
 _INVITE = invitations_service.SCHEDULED_INVITE_PREFIX
 _REMINDER = invitations_service.SCHEDULED_REMINDER_PREFIX
@@ -165,13 +166,17 @@ def _stamp(db: Session, row: EmailOutbox, *, now: datetime) -> None:
                 refs=refs,
                 context={"trigger": "scheduled"},
             )
-    if _is_reminder(row) and token_hash is not None:
-        # Only while the invitation still holds the delivered link: a
-        # regenerate clears last_reminder_at for the new token (Codex on
-        # #4408).
+    if _is_reminder(row):
+        # While the invitation still holds the delivered link: a regenerate
+        # clears last_reminder_at for the new token (Codex on #4408). A
+        # reminder whose template carries no link has none to go dead, so it
+        # stamps as sent.
+        condition = [Invitation.id == row.invitation_id]
+        if token_hash is not None:
+            condition.append(Invitation.token_hash == token_hash)
         db.execute(
             update(Invitation)
-            .where(Invitation.id == row.invitation_id, Invitation.token_hash == token_hash)
+            .where(*condition)
             .values(last_reminder_at=now)
             .execution_options(synchronize_session=False)
         )
@@ -215,7 +220,8 @@ def _restamp_missed(db: Session, *, now: datetime) -> None:
     touched = False
     for row, invitation in reminders:
         sent_at = row.sent_at
-        if sent_at is None or invitations_service.row_token_hash(row) != invitation.token_hash:
+        token_hash = invitations_service.row_token_hash(row)
+        if sent_at is None or (token_hash is not None and token_hash != invitation.token_hash):
             continue
         last = invitation.last_reminder_at
         if last is not None and _aware(last) >= _aware(sent_at):
@@ -247,12 +253,20 @@ def dispatch_scheduled(
     current = now or datetime.now(UTC)
     _restamp_missed(db, now=current)
     sent = 0
+    # Who has submitted, per session, read once a batch (reminders only).
+    incomplete: dict[int, set[int]] = {}
     for row in scheduled_rows(db, limit=limit):
         if stop is not None and stop.is_set():
             break
         row_id = row.id
         try:
             review_session = row.session
+            # Read afresh: an operator may have closed the session, or the
+            # reviewer, while an earlier row in this batch was sending
+            # (Codex on #4408).
+            db.refresh(review_session)
+            if row.reviewer is not None:
+                db.refresh(row.reviewer)
             if not (lifecycle.is_validated(review_session) or lifecycle.is_ready(review_session)):
                 _refuse(db, row, SESSION_CLOSED_MESSAGE)
                 continue
@@ -268,6 +282,18 @@ def dispatch_scheduled(
             ):
                 _refuse(db, row, REVIEWER_GONE_MESSAGE)
                 continue
+            # A reminder to a reviewer who has since submitted would say
+            # their review is incomplete (Codex on #4408).
+            if reviewer is not None and _is_reminder(row):
+                if review_session.id not in incomplete:
+                    incomplete[review_session.id] = {
+                        progress.reviewer.id
+                        for progress in monitoring.per_reviewer_progress(db, review_session)
+                        if progress.is_incomplete
+                    }
+                if reviewer.id not in incomplete[review_session.id]:
+                    _refuse(db, row, REVIEWER_DONE_MESSAGE)
+                    continue
             result = email_dispatch.dispatch(
                 db,
                 row,

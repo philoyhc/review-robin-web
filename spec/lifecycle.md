@@ -1295,12 +1295,14 @@ the page entirely.
   last set that kind of schedule (`session.invite_schedule_updated` /
   `…reminder…`), else the session's creator. A row whose session is no
   longer `validated` or `ready`, or whose reviewer was closed early or is
-  no longer active with an included assignment, fails with the reason
-  instead of sending. A row sent stamps the
+  no longer active with an included assignment, or (a reminder) has since
+  submitted, fails with the reason instead of sending; the session and
+  reviewer are read afresh for each row. A row sent stamps the
   invitation `sent` with `invitation.sent` (`context.trigger="scheduled"`)
   if it was still `pending` and still holds the token the row's link
   carries (a regenerate during the send stamps nothing), and for a
-  reminder's row (its fallback invitation included) `last_reminder_at`:
+  reminder's row (its fallback invitation included) `last_reminder_at`,
+  matched on the same token unless the reminder's template carries no link:
   conditional updates, no session lock, and each batch first stamps any
   sent row whose stamp was lost (a reminder's from its own send time, over
   the last two days, never over a later one). A refused row writes `email.send_failed`

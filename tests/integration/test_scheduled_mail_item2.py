@@ -13,7 +13,7 @@ from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -405,3 +405,55 @@ def test_a_lost_reminder_stamp_is_recovered(db: Session) -> None:
     got = invitation.last_reminder_at
     got = got if got.tzinfo else got.replace(tzinfo=UTC)
     assert abs(got - sent_at) < timedelta(seconds=1)
+
+
+# --- Codex on #4408, third read ---------------------------------------------------
+
+
+def test_a_session_closed_mid_batch_stops_the_rest(db: Session) -> None:
+    rs = _queued_invites(db, "item2-closed-mid-batch", reviewers=2)
+
+    class ClosingMailer(FakeAppMailer):
+        def send_mail(self, message: AppMessage, trace: object = None) -> AppReceipt:
+            receipt = super().send_mail(message)
+            # Another request reverts the session while the first send runs.
+            db.execute(
+                update(ReviewSession)
+                .where(ReviewSession.id == rs.id)
+                .values(status=lifecycle.SessionStatus.draft.value)
+                .execution_options(synchronize_session=False)
+            )
+            return receipt
+
+    sender = ClosingMailer(MAILBOX)
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender)) == 1
+    assert sorted(r.status for r in _rows(db, rs)) == ["failed", "sent"]
+
+
+def test_a_reminder_without_a_link_still_stamps(db: Session) -> None:
+    rs = _due_reminder(db, "item2-no-link")
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    reminder = next(r for r in _rows(db, rs) if r.kind == "reminder")
+    reminder.body = "Please finish your review."  # a template with no $invite_url
+    db.commit()
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(FakeAppMailer(MAILBOX))) == 1
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    assert invitation.last_reminder_at is not None
+
+
+def test_a_reviewer_who_submitted_while_queued_gets_no_reminder(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services import monitoring
+
+    rs = _due_reminder(db, "item2-submitted")
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    monkeypatch.setattr(monitoring, "per_reviewer_progress", lambda _db, _rs: [])
+    sender = FakeAppMailer(MAILBOX)
+    _dispatch.dispatch_scheduled(db, AppMailTransport(sender))
+    reminder = next(r for r in _rows(db, rs) if r.kind == "reminder")
+    assert (reminder.status, reminder.error_message) == (
+        "failed",
+        _dispatch.REVIEWER_DONE_MESSAGE,
+    )
+    assert sender.sent == []
