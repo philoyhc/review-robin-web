@@ -357,12 +357,15 @@ disabled:
 **Groups.** Four checkboxes, each with its count over **every row** of the
 table, never the current page or the search: the Status filter's own groups
 (`INVITATIONS_STATUS_OPTIONS`: *Not yet invited*, *Not yet started*, *Not
-yet submitted*, *Submitted*). A reviewer sits in exactly one, by the table's
-`summary_state`, which names the status exactly: *Submitted* is everyone
-who submitted, invited or not; *Not yet invited* is everyone else whose
-Email Status reads `not sent`, whatever their progress; *Not yet started*
-and *Not yet submitted* split the invited rest by progress. Inactive
-reviewers and those with no included assignment are in none. **Default: every group but *Submitted*** (everyone who hasn't
+yet submitted*, *Submitted*). A reviewer sits in exactly one, by the
+table's `summary_state`, which names the status exactly: *Submitted* is
+everyone who submitted, invited or not; *Not yet invited* is everyone else
+whose Email Status reads `not sent`, whatever their progress, or `failed`
+unless they opened the invitation or started anyway, so a failed resend
+demotes no one (`invitations.is_invited`; `queued` and `sending` count as
+invited); *Not yet started* and *Not yet submitted* split the invited rest
+by progress. Inactive reviewers and those with no included assignment are
+in none. **Default: every group but *Submitted*** (everyone who hasn't
 submitted); the ticks are carried back (`groups` in the query) after an
 action or a refusal. A live count line names who the ticks reach, and how
 many of them already have the effect (closed, or an extension that counts).

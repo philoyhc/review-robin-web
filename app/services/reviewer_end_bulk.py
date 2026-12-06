@@ -64,7 +64,7 @@ _PILL_GROUP = {"not started": "not_started", "in progress": "in_progress", "subm
 def _groups_now(db: Session, review_session: ReviewSession) -> dict[int, str | None]:
     """Each reviewer's status group under the lock, by the table's own rule
     (`InvitationsRow.summary_state`): *Submitted* wins, then *Not yet
-    invited* for anyone with no invitation email sent, then progress.
+    invited* (`invitations.is_invited`), then progress.
 
     The invitations are read again with ``populate_existing``: the route
     loaded them before the lock, and a regenerate since then (back to
@@ -78,10 +78,9 @@ def _groups_now(db: Session, review_session: ReviewSession) -> dict[int, str | N
     out: dict[int, str | None] = {}
     for row in monitoring.per_reviewer_progress(db, review_session):
         group = _PILL_GROUP.get(row.pill_state)
-        if group != "submitted" and (
-            invitations.invitation_email_status(row.invitation, outbox.get(row.reviewer.id))
-            == "not sent"
-        ):
+        status = invitations.invitation_email_status(row.invitation, outbox.get(row.reviewer.id))
+        reached = invitations.was_reached(row.invitation, row.pill_state)
+        if group != "submitted" and not invitations.is_invited(status, reached=reached):
             group = "not_sent"
         out[row.reviewer.id] = group
     return out
