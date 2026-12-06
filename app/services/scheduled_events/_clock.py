@@ -2,12 +2,13 @@
 steps are due, so they happen on time with no page view.
 
 A pass fires what an operator set, and nothing else
-(`guide/interoperability.md` §2): a scheduled activation whose Start has
+(`guide/archive/interoperability.md` §2): a scheduled activation whose Start has
 passed, the close of an open session past its end (End, or with no End,
 Release from: ``session_lifecycle.review_end``), and the release window's
-start and end stamps. It sends no mail: invites and reminders
-stay with ``RRW_SCHEDULED_SEND`` (off until 14G), and even on, the clock
-passes no invite-URL builder until 14G gives it one.
+start and end stamps. With ``RRW_SCHEDULED_SEND`` on and an invite-URL
+builder from the host's public base URL (segment 14G Item 1), it also
+queues the invite and reminder entries that come due; it sends no mail
+itself until 14G Item 2 dispatches what it queued.
 
 The page-view trigger (``observe_scheduled_events_on_load``) stays as a
 backstop. Both run the same services under the per-session lock, so a
@@ -49,7 +50,7 @@ _log = logging.getLogger(__name__)
 
 #: RRW's own advisory-lock key for the clock's pass, so another mounted
 #: application's clock never contends with it (segment 14E;
-#: `guide/interoperability.md` §2). The bytes of "RRWclock".
+#: `guide/archive/interoperability.md` §2). The bytes of "RRWclock".
 LOCK_KEY = 0x5252_5763_6C6F_636B
 
 
@@ -77,6 +78,10 @@ class ClockStatus:
     failures: int = 0
     last_failure_at: datetime | None = None
     last_failure_type: str | None = None
+    #: Where the clock's invite links point (segment 14G Item 1): the
+    #: application's public base URL, or ``None`` when the host has no
+    #: public origin, so the clock queues no invitation or reminder.
+    invite_links_base: str | None = None
 
     def record_failure(self, exc: BaseException) -> None:
         self.failures += 1
@@ -88,6 +93,22 @@ class ClockStatus:
 # read by a request's, so every access holds the lock.
 _status_lock = threading.Lock()
 _status = ClockStatus(since=datetime.now(UTC))
+
+
+def invite_url_builder(
+    base_url: str | None, url_path_for: Callable[..., object]
+) -> Callable[[str], str] | None:
+    """The clock's invite-link builder: the application's public base URL
+    and the ``reviewer_invite`` route's path, as a page view's
+    ``request.url_for`` would give; ``None`` with no base URL."""
+    if not base_url:
+        return None
+    base = base_url.rstrip("/")
+
+    def build(token: str) -> str:
+        return f"{base}{url_path_for('reviewer_invite', token=token)}"
+
+    return build
 
 
 def clock_status() -> ClockStatus:
@@ -106,7 +127,7 @@ def _take_lock(db: Session) -> bool:
     )
 
 
-def due_session_ids(db: Session, *, now: datetime) -> list[int]:
+def due_session_ids(db: Session, *, now: datetime, include_sends: bool = False) -> list[int]:
     """Sessions with a timed step due: a scheduled Start that has passed,
     an open session past its end (End, or with no End, Release from), or
     a release-window moment crossed within ``STAMP_GRACE`` on an expired
@@ -117,7 +138,13 @@ def due_session_ids(db: Session, *, now: datetime) -> list[int]:
     :data:`RETRY_SPACING` waits, so retries keep their spacing on the
     clock rather than spending all three in a few passes; the spacing
     holds back that Start only, never a deadline or release step due on
-    the same session (Codex, #3579)."""
+    the same session (Codex, #3579).
+
+    ``include_sends`` adds the sessions with a scheduled invite or
+    reminder entry due and not yet consumed (segment 14G Item 1): those
+    fall before Start or End, so nothing above picks them. The clock
+    asks for them only when it can build invite links and sending is on.
+    An entry retried within :data:`RETRY_SPACING` waits, as a Start does."""
     since = now - STAMP_GRACE
     live = ReviewSession.status != lifecycle.SessionStatus.archived.value
     starts = db.execute(
@@ -144,8 +171,79 @@ def due_session_ids(db: Session, *, now: datetime) -> list[int]:
         )
     ).scalars()
     due = set(others)
-    due.update(i for i in starts if i not in due and not _retried_recently(db, i, now=now))
+    # A failing invite entry holds activation (``_observe_all``), so its
+    # spacing holds back the Start too, or the clock would spend its
+    # remaining attempts a pass apart once Start had passed (14G Item 1).
+    due.update(
+        i
+        for i in starts
+        if i not in due
+        and not _retried_recently(db, i, now=now)
+        and not (include_sends and _entry_retried_recently(db, i, "invite", now=now))
+    )
+    if include_sends:
+        due.update(_sends_due(db, now=now) - due)
     return sorted(due)
+
+
+#: The trigger states in which an invite or reminder entry can fire;
+#: an entry in any other is skipped by the observer, so a session there
+#: is worth a visit only while it holds an unconsumed due entry.
+_SEND_STATES = (
+    lifecycle.SessionStatus.validated.value,
+    lifecycle.SessionStatus.ready.value,
+)
+
+
+def _sends_due(db: Session, *, now: datetime) -> set[int]:
+    """Sessions with an invite or reminder entry due and not consumed on
+    its anchor, whose last entry retry is not younger than
+    :data:`RETRY_SPACING` (14G Item 1)."""
+    # Here, not at the top: the trigger modules import the package root.
+    from ._fired import fired_offsets
+    from ._invites import _resolve_invite_fires
+    from ._reminders import _resolve_reminder_fires
+
+    candidates = db.execute(
+        select(ReviewSession).where(
+            ReviewSession.status.in_(_SEND_STATES),
+            or_(
+                ReviewSession.scheduled_activate_at.is_not(None)
+                & ReviewSession.invite_offsets.is_not(None),
+                ReviewSession.deadline.is_not(None) & ReviewSession.reminder_offsets.is_not(None),
+            ),
+        )
+    ).scalars()
+    found: set[int] = set()
+    for rs in candidates:
+        for kind, fires, anchor in (
+            ("invite", _resolve_invite_fires(rs), rs.scheduled_activate_at),
+            ("reminder", _resolve_reminder_fires(rs), rs.deadline),
+        ):
+            consumed = fired_offsets(db, rs, kind, anchor)
+            if any(
+                fire_at is not None and fire_at <= now and idx not in consumed
+                for idx, _raw, fire_at in fires
+            ) and not _entry_retried_recently(db, rs.id, kind, now=now):
+                found.add(rs.id)
+                break
+    return found
+
+
+def _entry_retried_recently(db: Session, session_id: int, kind: str, *, now: datetime) -> bool:
+    from ._entry_retry import retry_event
+
+    last = db.execute(
+        select(AuditEvent.created_at)
+        .where(AuditEvent.session_id == session_id, AuditEvent.event_type == retry_event(kind))
+        .order_by(AuditEvent.id.desc())
+        .limit(1)
+    ).scalar()
+    if last is None:
+        return False
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=UTC)
+    return now - last < RETRY_SPACING
 
 
 #: The least time between two activation attempts the clock makes after
@@ -177,13 +275,18 @@ def run_pass(
     *,
     now: datetime | None = None,
     stop: threading.Event | None = None,
+    build_invite_url: Callable[[str], str] | None = None,
 ) -> int:
     """One pass of the clock. ``stop``, once set, ends the pass after the
     session in hand (shutdown). Returns how many sessions it visited, or
     ``-1`` when another process held the pass. A session that fails is
-    logged and rolled back, and the pass goes on to the next."""
+    logged and rolled back, and the pass goes on to the next.
+
+    ``build_invite_url`` builds an absolute invite link from a raw token
+    with no request (segment 14G Item 1): without it the invite and
+    reminder triggers queue nothing, as before."""
     # Imported here: the package's ``__init__`` imports this module.
-    from app.services.scheduled_events import observe_scheduled_events
+    from app.services.scheduled_events import observe_scheduled_events, scheduled_send_enabled
 
     current = now or datetime.now(UTC)
     started = datetime.now(UTC)
@@ -192,7 +295,13 @@ def run_pass(
             with _status_lock:
                 _status.held_elsewhere += 1
             return -1
-        ids = due_session_ids(gate, now=current)
+        # Invite and reminder entries only when a link can be built and
+        # sending is on (14G Item 1).
+        ids = due_session_ids(
+            gate,
+            now=current,
+            include_sends=build_invite_url is not None and scheduled_send_enabled(),
+        )
         visited = 0
         for session_id in ids:
             if stop is not None and stop.is_set():
@@ -206,7 +315,9 @@ def run_pass(
                         continue
                     # Activation, End's close, Release from's close and the
                     # release stamps, as a page view runs them.
-                    if not observe_scheduled_events(db, review_session, now=current):
+                    if not observe_scheduled_events(
+                        db, review_session, now=current, build_invite_url=build_invite_url
+                    ):
                         # A trigger met the session busy; the observer
                         # has rolled back and ends the pass for it.
                         db.rollback()
@@ -242,6 +353,8 @@ async def run_forever(
     *,
     interval: float,
     stop: threading.Event,
+    build_invite_url: Callable[[str], str] | None = None,
+    invite_links_base: str | None = None,
 ) -> None:
     """The loop RRW's lifespan starts: wait ``interval`` seconds, run a
     pass in a worker thread, repeat until ``stop`` is set. The first pass
@@ -250,8 +363,11 @@ async def run_forever(
     with _status_lock:
         _status.running = True
         _status.interval_seconds = interval
+        _status.invite_links_base = invite_links_base
     try:
-        await _loop(session_factory, interval=interval, stop=stop)
+        await _loop(
+            session_factory, interval=interval, stop=stop, build_invite_url=build_invite_url
+        )
     finally:
         with _status_lock:
             _status.running = False
@@ -262,6 +378,7 @@ async def _loop(
     *,
     interval: float,
     stop: threading.Event,
+    build_invite_url: Callable[[str], str] | None = None,
 ) -> None:
     while not stop.is_set():
         # Waits in a worker thread on ``stop`` itself, so a shutdown wakes
@@ -269,7 +386,9 @@ async def _loop(
         if await asyncio.to_thread(stop.wait, interval):
             break
         try:
-            visited = await asyncio.to_thread(run_pass, session_factory, stop=stop)
+            visited = await asyncio.to_thread(
+                run_pass, session_factory, stop=stop, build_invite_url=build_invite_url
+            )
         except Exception as exc:
             with _status_lock:
                 _status.record_failure(exc)

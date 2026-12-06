@@ -20,6 +20,7 @@ from cordware.main import (
     create_app,
     parse_apps,
     parse_public_origin,
+    public_base_url,
 )
 
 # Lifespan calls recorded by the stub applications below.
@@ -377,3 +378,31 @@ def test_small_bodies_and_archives_are_not_compressed() -> None:
     archive = client.get("/g/archive", headers={"accept-encoding": "gzip"})
     assert "content-encoding" not in archive.headers
     assert archive.content.startswith(b"PK")
+
+
+def test_each_mount_is_told_its_public_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    """14G Item 1: a link built with no request (the clock's) reads the
+    mount's public base URL off its ``state``; unset, it is ``None``."""
+    _origin_host(monkeypatch, ORIGIN + "/")
+    from starlette.routing import Mount
+
+    def mounted_app(host: FastAPI) -> FastAPI:
+        return next(
+            route.app
+            for route in host.routes
+            if isinstance(route, Mount) and route.path == "/u" and isinstance(route.app, FastAPI)
+        )
+
+    assert mounted_app(create_app(apps=("u",), registry=URL_STUB)).state.public_base_url == (
+        f"{ORIGIN}/u"
+    )
+    monkeypatch.delenv("CORDWARE_PUBLIC_ORIGIN")
+    unset = mounted_app(create_app(apps=("u",), registry=URL_STUB))
+    assert unset.state.public_base_url is None
+
+
+def test_public_base_url() -> None:
+    origin = parse_public_origin("https://apps.example.edu:8443", local=False)
+    assert public_base_url(origin, "/reviewrobin") == "https://apps.example.edu:8443/reviewrobin"
+    assert public_base_url(origin, "/") == "https://apps.example.edu:8443"
+    assert public_base_url(None, "/reviewrobin") is None

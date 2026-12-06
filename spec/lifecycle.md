@@ -894,6 +894,7 @@ The events the lifecycle transitions and the scheduled triggers write.
 | `session.scheduled_invites_fired` / `session.scheduled_reminders_fired` | the invite / reminder triggers, once per offset fired | `counts={"sent": N}` + `context={"anchor_at", "offset_index", "offset", "scheduled_at", "actual_fired_at"}` |
 | `session.scheduled_invites_skipped` / `session.scheduled_reminders_skipped` | the invite / reminder triggers, once per offset skipped (§8.2.3) | `reason=<skip code>` + `context={"anchor_at", "offset_index", "offset", "scheduled_at"}` |
 | `session.scheduled_invites_handled` / `session.scheduled_reminders_handled` | `due_actions.mark_done` (Workflow-card **Mark as done**, §8.2.6), the operator's actor | `context={"anchor_at", "offset_index", "offset", "scheduled_at"}` |
+| `session.scheduled_invites_retry` / `session.scheduled_invites_failed_persistent` (and `…reminders…`) | the invite / reminder triggers when an entry raises (§8.3, 14G Item 1) | `reason=<error text>` + `context={"anchor_at", "offset_index", "offset", "scheduled_at", "attempt" \| "attempts": N}` |
 | `session.scheduled_event_failed` | `observe_scheduled_events` when a trigger raises (§8.3) | `reason=<error text>` + `context={"trigger": "invites" \| "activation" \| "reminders" \| "deadline" \| "release"}` |
 | `instrument.opened` | `observe_deadline`'s heal (§4) | `refs={"instrument_id": id}` + `reason="session_wide"`. Older rows, from the retired per-instrument Open, carry no reason. |
 | `instrument.closed` | `observe_deadline` | `refs={"instrument_id": id}` + `reason="deadline"` + `context={"deadline": "..."}`; with no End, `reason="release"` + `context={"release_at": "..."}`. Past rows may carry `reason="manual"` from the retired per-instrument close. |
@@ -1143,7 +1144,9 @@ on a due prompt (`due_actions.mark_done`, writing
 `session.scheduled_invites_handled` / `session.scheduled_reminders_handled`),
 consumed by `scheduled_events.fired_offsets` as a sent entry is, so a
 later scheduled send never sends it and a save may not put another entry
-on its position. The observers'
+on its position. An entry that **gave up** after its retries
+(`session.scheduled_*_failed_persistent`, 14G Item 1, §8.3) is consumed
+the same way. The observers'
 `session.scheduled_*_fired` / `_skipped` / `_handled` audit rows record
 `context.offset_index` and the entry (`context.offset`), and a recorded
 position never fires again on that anchor, whatever entry sits there.
@@ -1250,15 +1253,34 @@ the page entirely.
   it, so one process runs it. It visits only sessions with a step due
   (`due_session_ids`): a Start that has passed, a `ready` session past its
   review end, an `expired` one with a release moment within `STAMP_GRACE`;
-  never an `archived` session. Each session runs in its own database
+  never an `archived` session. With sending on and invite links to build
+  (below), it also visits a `validated` or `ready` session with an invite
+  or reminder entry due and not yet consumed on its anchor (segment 14G
+  Item 1): those fall before Start or End, which nothing else picks. Each session runs in its own database
   session under the per-session lock, so one session's failure or
   contention never stops the pass. Events it writes carry
   `context.fired_by="clock"` (`audit.fired_by`; not `context.trigger`,
   which names which trigger raised in `session.activated` and
-  `session.scheduled_event_failed`). It sends no mail: with sending on and
-  no invite-URL builder (it has none) the clock holds activation for a
-  session with invite offsets, since activating would clear the Start the
-  offsets resolve against. Shutdown waits up to 30 s for a pass in flight,
+  `session.scheduled_event_failed`). **Invite links on the clock**
+  (14G Item 1): a page view builds a link from its request; the clock has
+  none, so it builds one from the application's public base URL, which the
+  host stores on RRW's `state` from `CORDWARE_PUBLIC_ORIGIN` and the mount
+  path (`cordware/spec/host.md`), and the `reviewer_invite` route's path
+  (`_clock.invite_url_builder`). With no public origin it builds none, logs
+  `scheduled_clock.no_origin` once at start when sending is on, and System
+  Status says so: with sending on and no builder the clock holds activation
+  for a session with invite offsets, since activating would clear the Start
+  the offsets resolve against. **Queued, not sent** (findings N10): what
+  either trigger's scheduled pass queues waits in the outbox until 14G
+  Item 2 dispatches it, and stamps the invitation it sent. An invitation
+  stays `pending`, unstamped, with `invitation.queued` in place of
+  `invitation.sent`, so the Invitations table reads it *not sent* and its
+  group *Not yet invited*; an operator's Send then replaces the waiting
+  row (below). A reminder leaves `last_reminder_at` alone. A later
+  invite entry does not queue an invitation whose email still waits
+  (`invitations.awaiting_dispatch_invitation_ids`), and any send of an
+  invitation fails its still-queued rows as replaced
+  (`invitations.REPLACED_MESSAGE`), since it rotates the link they carry. Shutdown waits up to 30 s for a pass in flight,
   then abandons it. The page-view trigger stays as a backstop, so a
   deployment with the clock off behaves as before.
 - **Trigger mechanism — page view.**
@@ -1377,13 +1399,23 @@ the page entirely.
   visits, with no throttle. On the clock a retry waits `RETRY_SPACING`
   (15 minutes) after the last one, so the three do not spend themselves
   in a few passes with nobody looking; the spacing holds back a Start
-  only, never a close or stamp due on the same session. **Only activation
-  implements this.** For invites and reminders the retry and
-  terminal state are work in progress awaiting Azure
-  (`guide/segment_14G_scheduled_email.md` Item 1). Until then
-  `observe_scheduled_events` runs each trigger guarded: one that
-  raises has its uncommitted work rolled back (the entry it was on,
-  sends and all; entries it already recorded stay) and is logged,
+  only, never a close or stamp due on the same session. **Invite and
+  reminder entries** (14G Item 1, `_entry_retry`) follow the same rule
+  per entry: an entry that raises while it queues or records is rolled
+  back whole and writes `session.scheduled_invites_retry` /
+  `session.scheduled_reminders_retry`, counted on the entry's anchor and
+  position, so a moved anchor starts afresh; the fourth failure writes
+  `session.scheduled_{invites,reminders}_failed_persistent`, which
+  consumes the entry on that anchor (`_fired.fired_offsets`), and the pass
+  goes on. On the clock an entry retried within `RETRY_SPACING` waits,
+  and while an invite entry waits so does the Start it holds back. An
+  invite entry that gave up no longer holds activation: the session
+  activates on its Start with that entry's invitations unqueued, for the
+  operator to send. System Status lists the entries that gave up. Below the cap, and for
+  every other trigger, `observe_scheduled_events` runs each trigger
+  guarded: one that raises has its uncommitted work rolled back (the
+  entry it was on, sends and all; entries it already recorded stay) and
+  is logged,
   `session.scheduled_event_failed` records it (`context.trigger`,
   `reason`; not repeated while that trigger's latest one says the
   same, checked under the session-row lock), the page still renders,

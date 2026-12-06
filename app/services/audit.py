@@ -478,6 +478,13 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # 14F rung 5b: an operator's Mark as done on a due invite prompt,
     # consumed on its anchor as a fired entry is (`due_actions`).
     "session.scheduled_invites_handled": EventSchema(_IDENTITY | {"context"}),
+    # Segment 14G Item 1 — a due entry that raised: ``*_retry`` per
+    # attempt, ``*_failed_persistent`` at activation's cap (consumed on
+    # its anchor, `_fired`). Context as the entry's, plus the attempt.
+    "session.scheduled_invites_retry": EventSchema(_IDENTITY | {"reason", "context"}),
+    "session.scheduled_invites_failed_persistent": EventSchema(_IDENTITY | {"reason", "context"}),
+    "session.scheduled_reminders_retry": EventSchema(_IDENTITY | {"reason", "context"}),
+    "session.scheduled_reminders_failed_persistent": EventSchema(_IDENTITY | {"reason", "context"}),
     # Segment 18G PR 2B — dedicated edit event when the operator sets /
     # changes / clears the ``invite_offsets`` JSON list via the Create
     # / Edit Session forms. The general ``session.updated`` still
@@ -600,6 +607,9 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "invitation.regenerated": EventSchema(_IDENTITY | {"refs"}),
     "invitations.regenerated": EventSchema(_IDENTITY | {"set_changes"}),
     "invitation.sent": EventSchema(_IDENTITY | {"refs", "context"}),
+    # Segment 14G Item 1 — the scheduled pass queues an invitation email
+    # without stamping the invitation sent (findings N10).
+    "invitation.queued": EventSchema(_IDENTITY | {"refs", "context"}),
     # Segment 20S rung 4 — the drill-in's Resend invitation.
     "invitation.resent": EventSchema(_IDENTITY | {"refs"}),
     # 14F rung 2 — the dispatcher's stamps on an outbox row it sent or

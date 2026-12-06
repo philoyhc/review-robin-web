@@ -376,8 +376,10 @@ route or helper that redirects takes `request`.
   helpers. The scheme and host are the request's own, or the host's
   `CORDWARE_PUBLIC_ORIGIN` when that is set: the host then rewrites every
   request to it before RRW sees it (`cordware/spec/host.md`). RRW reads no
-  base-URL setting of its own. Without a request there is no URL builder,
-  and the scheduled invite trigger does nothing.
+  base-URL setting of its own. With no request, the clock builds the link
+  from the public base URL the host stores on RRW's `state`
+  (`_clock.invite_url_builder`, 14G Item 1); with no public origin there is
+  none, and the scheduled invite and reminder triggers do nothing.
 - **A script's URL comes from the template.** A URL a route passes to an
   inline script through context still needs `url()` where the template
   emits it; the static rules cannot see that value, the crawl can.
@@ -1213,12 +1215,14 @@ canonical "no payload" marker.
 | `session.scheduled_reminders_fired` | `counts` + `context` | Same shape as `scheduled_invites_fired`, anchored on `deadline`. |
 | `session.scheduled_reminders_skipped` | `reason` + `context` | `reason ∈ {"linked_app_email_off", "not_ready", "no_invitations", "outside_response_window"}`; same context keys. |
 | `session.scheduled_invites_handled` / `session.scheduled_reminders_handled` | `context` | The Workflow card's **Mark as done** on a due prompt; same context keys as `_fired` (`anchor_at`, `offset_index`, `offset`, `scheduled_at`). Counted as fired for dedup (`spec/lifecycle.md` §8.2.6). |
+| `session.scheduled_invites_retry` / `_failed_persistent` (and `session.scheduled_reminders_…`) | `reason` + `context` | An invite or reminder entry that raised (14G Item 1); the entry's context keys plus `attempt` (`attempts` on `_failed_persistent`, which consumes the entry). |
 | `session.scheduled_event_failed` | `reason` + `context` | `{"session_id": 17, ..., "reason": "<repr(exc), first 200 characters>", "context": {"trigger": "invites" \| "activation" \| "reminders"}}`. Written by `observe_scheduled_events` when a trigger raises; not repeated while that trigger's latest one records the same reason. |
 
 **Email and send events** (registered in `EVENT_SCHEMAS`):
 
 | Event type | Envelope(s) |
 |---|---|
+| `invitation.queued` | `refs` (`invitation_id`, `reviewer_id`, `outbox_id`) + `context` (`trigger`) (+ identity); a scheduled pass queued the invitation email without stamping the invitation sent (14G Item 1, findings N10) |
 | `email.sent` | `refs` (`outbox_id`, `invitation_id`, `reviewer_id`) + `context` (`kind`, `backend`) (+ identity) |
 | `email.send_failed` | `reason` (the transport response) + `refs` + `context`, severity `warning` (+ identity) |
 | `email.test_sent` | `reason` + `context`; the composer's **Send a test to me**, no outbox row (+ identity) |

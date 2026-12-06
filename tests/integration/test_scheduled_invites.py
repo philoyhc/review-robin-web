@@ -272,7 +272,9 @@ def test_fires_pending_invitations_at_due_time(db: Session) -> None:
     assert "actual_fired_at" in detail_of(fired[0])["context"]
     assert "scheduled_at" in detail_of(fired[0])["context"]
 
-    # Every invitation should now be sent
+    # Queued, not sent (14G Item 1, findings N10): every invitation stays
+    # pending, with one queued invitation email each, until a send of
+    # the row stamps it.
     pending = (
         db.execute(
             select(Invitation).where(
@@ -283,12 +285,24 @@ def test_fires_pending_invitations_at_due_time(db: Session) -> None:
         .scalars()
         .all()
     )
-    assert pending == []
+    assert len(pending) == 3
+    assert all(inv.sent_at is None for inv in pending)
+    queued_rows = (
+        db.execute(
+            select(EmailOutbox).where(
+                EmailOutbox.session_id == rs.id, EmailOutbox.kind == "invitation"
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert [row.status for row in queued_rows] == ["queued"] * 3
 
-    # invitation.sent audit rows should carry context.trigger=scheduled
-    invite_sents = _audit_rows(db, rs, "invitation.sent")
-    assert len(invite_sents) == 3
-    for row in invite_sents:
+    # invitation.queued audit rows carry context.trigger=scheduled; none reads sent
+    assert _audit_rows(db, rs, "invitation.sent") == []
+    invite_queued = _audit_rows(db, rs, "invitation.queued")
+    assert len(invite_queued) == 3
+    for row in invite_queued:
         assert detail_of(row)["context"]["trigger"] == "scheduled"
 
 
@@ -312,8 +326,8 @@ def test_idempotent_on_repeated_observer_calls(db: Session) -> None:
 
     fired = _audit_rows(db, rs, "session.scheduled_invites_fired")
     assert len(fired) == 1
-    invite_sents = _audit_rows(db, rs, "invitation.sent")
-    assert len(invite_sents) == 2  # two reviewers, one send each
+    invite_queued = _audit_rows(db, rs, "invitation.queued")
+    assert len(invite_queued) == 2  # two reviewers, one queued email each
 
 
 def test_multi_entry_fires_in_chronological_order(db: Session) -> None:
@@ -341,8 +355,8 @@ def test_multi_entry_fires_in_chronological_order(db: Session) -> None:
     first_scheduled = detail_of(fired[0])["context"]["scheduled_at"]
     second_scheduled = detail_of(fired[1])["context"]["scheduled_at"]
     assert first_scheduled < second_scheduled
-    # The second fire dispatches zero invitations — the first already
-    # marked them all sent.
+    # The second fire queues nothing — the first's email is still
+    # waiting to be sent (14G Item 1), so it is not queued again.
     assert detail_of(fired[0])["counts"]["sent"] == 1
     assert detail_of(fired[1])["counts"]["sent"] == 0
 

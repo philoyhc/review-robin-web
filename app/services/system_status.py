@@ -21,12 +21,17 @@ from app.config import settings
 from app.db.models import AuditEvent, ReviewSession
 from app.db.schema_head import SCHEMA_HEAD
 from app.services import session_lifecycle as lifecycle
-from app.services.scheduled_events import due_session_ids
+from app.services.scheduled_events import clock_status, due_session_ids, scheduled_send_enabled
 
 #: How far back the card lists activations that failed for good.
 FAILED_ACTIVATION_WINDOW = timedelta(days=7)
 
 ACTIVATION_FAILED_PERSISTENT = "session.scheduled_activation_failed_persistent"
+#: Scheduled invite and reminder entries that gave up (14G Item 1).
+SEND_FAILED_PERSISTENT = (
+    "session.scheduled_invites_failed_persistent",
+    "session.scheduled_reminders_failed_persistent",
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -47,6 +52,7 @@ class DueNext:
     next_release_stamp: SessionAt | None
     due_now: list[SessionAt]
     failed_activations: list[SessionAt]
+    failed_sends: list[SessionAt]
 
 
 def _utc(value: datetime | None) -> datetime | None:
@@ -114,7 +120,11 @@ def due_next(db: Session, *, now: datetime | None = None) -> DueNext:
 
     # What the clock's next pass would pick: a session listed pass after
     # pass is not being moved.
-    due_ids = due_session_ids(db, now=current)
+    due_ids = due_session_ids(
+        db,
+        now=current,
+        include_sends=scheduled_send_enabled() and clock_status().invite_links_base is not None,
+    )
     due_rows: list[ReviewSession] = (
         list(db.execute(select(ReviewSession).where(ReviewSession.id.in_(due_ids))).scalars())
         if due_ids
@@ -134,12 +144,25 @@ def due_next(db: Session, *, now: datetime | None = None) -> DueNext:
     ).all()
     failed_activations = [_at(rs, _utc(event.created_at)) for event, rs in failed]
 
+    gave_up = db.execute(
+        select(AuditEvent, ReviewSession)
+        .join(ReviewSession, AuditEvent.session_id == ReviewSession.id)
+        .where(
+            live,
+            AuditEvent.event_type.in_(SEND_FAILED_PERSISTENT),
+            AuditEvent.created_at >= current - FAILED_ACTIVATION_WINDOW,
+        )
+        .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
+    ).all()
+    failed_sends = [_at(rs, _utc(event.created_at)) for event, rs in gave_up]
+
     return DueNext(
         next_start=next_start,
         next_close=next_close,
         next_release_stamp=next_release_stamp,
         due_now=due_now,
         failed_activations=failed_activations,
+        failed_sends=failed_sends,
     )
 
 

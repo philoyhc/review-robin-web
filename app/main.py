@@ -86,11 +86,32 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     if interval <= 0:
         yield
         return
+    # The host's public origin and RRW's mount (14G Item 1): without it the
+    # clock builds no invite link, and queues no invitation or reminder.
+    base_url = getattr(_app.state, "public_base_url", None)
+    build_invite_url = _clock.invite_url_builder(base_url, _app.url_path_for)
+    if build_invite_url is None and settings.scheduled_send:
+        _log.warning(
+            "scheduled clock: no public origin, so no scheduled invitation or reminder is queued",
+            extra={"event": "scheduled_clock.no_origin"},
+        )
     stop = threading.Event()
-    task = asyncio.create_task(_clock.run_forever(get_sessionmaker(), interval=interval, stop=stop))
+    task = asyncio.create_task(
+        _clock.run_forever(
+            get_sessionmaker(),
+            interval=interval,
+            stop=stop,
+            build_invite_url=build_invite_url,
+            invite_links_base=base_url if build_invite_url is not None else None,
+        )
+    )
     _log.info(
         "scheduled clock started",
-        extra={"event": "scheduled_clock.started", "interval_seconds": interval},
+        extra={
+            "event": "scheduled_clock.started",
+            "interval_seconds": interval,
+            "invite_links": build_invite_url is not None,
+        },
     )
     try:
         yield
