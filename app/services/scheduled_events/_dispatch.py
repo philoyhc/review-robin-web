@@ -3,38 +3,52 @@ rung 3), as the notifications mailbox (`email_send.AppMailTransport`).
 
 **Which rows.** Only rows a scheduled pass queued, told by their
 ``correlation_id``: ``scheduled-invite:…`` (`invitations.SCHEDULED_INVITE_PREFIX`)
-or ``reminder:…`` (the scheduled reminder pass's dedupe key). Rows queued
-by anything else, and the backlog queued before a transport existed,
-are never sent here: 14F's rule that the backlog stays queued holds.
+or ``reminder:…`` (the scheduled reminder pass's dedupe key, carried also
+by the invitation its fallback queues). Rows queued by anything else, and
+the backlog queued before a transport existed, are never sent here: 14F's
+rule that the backlog stays queued holds.
 
 **Before sending,** a row whose session is no longer ``validated`` or
 ``ready``, or whose reviewer was closed early (20U), fails with the
-reason instead: the moment it was queued for has passed.
+reason, and ``email.send_failed`` records it.
 
 **Each row** goes through `email_dispatch.dispatch`, which claims it once
 (``queued`` → ``sending``), sends and stamps it. The sender is the
 mailbox; the Reply-To is the operator who last set that kind of schedule,
-else the session's creator (author, 2026-12-06). A row sent stamps what
-the scheduled pass left unstamped (findings N10): the invitation ``sent``
-with ``invitation.sent`` (trigger ``scheduled``), or its
-``last_reminder_at``. At most :data:`DISPATCH_PER_PASS` rows a pass;
-Item 5 paces bulk sending.
+else the session's creator (author, 2026-12-06). A failed send is not
+retried: the invitation stays ``pending`` for an operator's Send or a
+later invite entry, as the host never retries a send.
+
+**A row sent stamps what the scheduled pass left unstamped** (findings
+N10): the invitation ``sent`` with ``invitation.sent`` (trigger
+``scheduled``), and for a reminder ``last_reminder_at``. The stamp is a
+conditional update, no session lock, matched on the token the row's link
+carries, so a regenerate during the send stamps nothing (the delivered
+link is dead and the invitation stays unsent). Each batch first stamps
+any sent row whose stamp was lost (:func:`_restamp_missed`), so a later
+invite entry never queues an invitation already delivered.
+
+At most :data:`DISPATCH_PER_PASS` rows a pass, checking ``stop`` between
+rows; Item 5 paces bulk sending.
 """
 
 from __future__ import annotations
 
+import logging
+import threading
 from datetime import UTC, datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import ColumnElement, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import AuditEvent, EmailOutbox, Invitation, ReviewSession, User
+from app.db.session import rowcount
 from app.services import audit, email_dispatch
 from app.services import invitations as invitations_service
 from app.services import session_lifecycle as lifecycle
 from app.services.email_send import AppMailTransport
 
-from ._shared import lock_session
+_log = logging.getLogger(__name__)
 
 #: Rows sent in one pass, until Item 5 measures and paces the mailbox.
 DISPATCH_PER_PASS = 20
@@ -43,10 +57,16 @@ DISPATCH_PER_PASS = 20
 SESSION_CLOSED_MESSAGE = "Not sent: the session was no longer open when its time came."
 REVIEWER_CLOSED_MESSAGE = "Not sent: the reviewer was closed early."
 
-_SCHEDULE_EVENT = {
-    invitations_service.INVITATION_KIND: "session.invite_schedule_updated",
-    invitations_service.REMINDER_KIND: "session.reminder_schedule_updated",
-}
+_INVITE = invitations_service.SCHEDULED_INVITE_PREFIX
+_REMINDER = invitations_service.SCHEDULED_REMINDER_PREFIX
+
+
+def _scheduled() -> ColumnElement[bool]:
+    """A row a scheduled pass queued, by its ``correlation_id``."""
+    return or_(
+        EmailOutbox.correlation_id.startswith(_INVITE),
+        EmailOutbox.correlation_id.startswith(_REMINDER),
+    )
 
 
 def scheduled_rows(db: Session, *, limit: int = DISPATCH_PER_PASS) -> list[EmailOutbox]:
@@ -54,31 +74,27 @@ def scheduled_rows(db: Session, *, limit: int = DISPATCH_PER_PASS) -> list[Email
     return list(
         db.execute(
             select(EmailOutbox)
-            .where(
-                EmailOutbox.status == "queued",
-                or_(
-                    EmailOutbox.correlation_id.startswith(
-                        invitations_service.SCHEDULED_INVITE_PREFIX
-                    ),
-                    EmailOutbox.correlation_id.startswith(
-                        invitations_service.SCHEDULED_REMINDER_PREFIX
-                    ),
-                ),
-            )
+            .where(EmailOutbox.status == "queued", _scheduled())
             .order_by(EmailOutbox.id)
             .limit(limit)
         ).scalars()
     )
 
 
-def reply_to_for(db: Session, review_session: ReviewSession, kind: str) -> str | None:
+def _is_reminder(row: EmailOutbox) -> bool:
+    """A reminder pass's row, the invitation its fallback queued included."""
+    return (row.correlation_id or "").startswith(_REMINDER)
+
+
+def reply_to_for(db: Session, review_session: ReviewSession, *, reminder: bool) -> str | None:
     """The operator a scheduled email replies to: who last set that kind
     of schedule, else the session's creator."""
+    event = "session.reminder_schedule_updated" if reminder else "session.invite_schedule_updated"
     actor_id = db.execute(
         select(AuditEvent.actor_user_id)
         .where(
             AuditEvent.session_id == review_session.id,
-            AuditEvent.event_type == _SCHEDULE_EVENT.get(kind, ""),
+            AuditEvent.event_type == event,
             AuditEvent.actor_user_id.is_not(None),
         )
         .order_by(AuditEvent.id.desc())
@@ -89,41 +105,92 @@ def reply_to_for(db: Session, review_session: ReviewSession, kind: str) -> str |
 
 
 def _refuse(db: Session, row: EmailOutbox, message: str) -> None:
+    """Fail a row the clock will not send, and record why."""
     row.status = "failed"
     row.error_message = message
+    refs: dict[str, int] = {"outbox_id": row.id}
+    if row.invitation_id is not None:
+        refs["invitation_id"] = row.invitation_id
+    if row.reviewer_id is not None:
+        refs["reviewer_id"] = row.reviewer_id
+    audit.write_event(
+        db,
+        event_type="email.send_failed",
+        summary=f"Did not send {row.kind} email #{row.id} to {row.to_email}",
+        actor_user_id=None,
+        session=row.session,
+        severity="warning",
+        reason=message,
+        refs=refs,
+        context={"kind": row.kind, "backend": "app_mail"},
+    )
     db.commit()
 
 
 def _stamp(db: Session, row: EmailOutbox, *, now: datetime) -> None:
-    """Stamp what the scheduled pass left unstamped, under the session
-    lock: the invitation sent, or its last reminder."""
+    """Stamp what the scheduled pass left unstamped, for a row sent. An
+    invitation row stamps the invitation ``sent`` only while it is
+    ``pending`` and still holds the token the row's link carries; a
+    reminder's row (and its fallback invitation) stamps
+    ``last_reminder_at``. Conditional updates, so no session lock."""
     if row.invitation_id is None:
         return
-    lock_session(db, row.session)
-    invitation = db.get(Invitation, row.invitation_id, populate_existing=True)
-    if invitation is None:
-        db.commit()
-        return
-    if row.kind == invitations_service.INVITATION_KIND:
-        if invitation.status == "pending":
-            invitation.status = "sent"
-            invitation.sent_at = now
-            invitation.opened_at = None
-            refs = {"invitation_id": invitation.id, "outbox_id": row.id}
+    token_hash = invitations_service.row_token_hash(row)
+    if row.kind == invitations_service.INVITATION_KIND and token_hash is not None:
+        stamped = rowcount(
+            db.execute(
+                update(Invitation)
+                .where(
+                    Invitation.id == row.invitation_id,
+                    Invitation.status == "pending",
+                    Invitation.token_hash == token_hash,
+                )
+                .values(status="sent", sent_at=now, opened_at=None)
+                .execution_options(synchronize_session=False)
+            )
+        )
+        if stamped == 1:
+            refs = {"invitation_id": row.invitation_id, "outbox_id": row.id}
             if row.reviewer_id is not None:
                 refs["reviewer_id"] = row.reviewer_id
             audit.write_event(
                 db,
                 event_type="invitation.sent",
-                summary=f"Sent invitation #{invitation.id} to {row.to_email}",
+                summary=f"Sent invitation #{row.invitation_id} to {row.to_email}",
                 actor_user_id=None,
                 session=row.session,
                 refs=refs,
                 context={"trigger": "scheduled"},
             )
-    else:
-        invitation.last_reminder_at = now
+    if _is_reminder(row):
+        db.execute(
+            update(Invitation)
+            .where(Invitation.id == row.invitation_id)
+            .values(last_reminder_at=now)
+            .execution_options(synchronize_session=False)
+        )
     db.commit()
+
+
+def _restamp_missed(db: Session, *, now: datetime) -> None:
+    """Stamp the invitation of any scheduled invitation row already sent
+    whose stamp was lost (a failure between the send's commit and the
+    stamp's): the invitation is still ``pending`` and holds the row's
+    token. Without it a later invite entry would queue it again and
+    rotate the link just delivered."""
+    rows = db.execute(
+        select(EmailOutbox)
+        .join(Invitation, Invitation.id == EmailOutbox.invitation_id)
+        .where(
+            EmailOutbox.status == "sent",
+            EmailOutbox.kind == invitations_service.INVITATION_KIND,
+            _scheduled(),
+            Invitation.status == "pending",
+        )
+        .order_by(EmailOutbox.id)
+    ).scalars()
+    for row in list(rows):
+        _stamp(db, row, now=now)
 
 
 def dispatch_scheduled(
@@ -132,28 +199,47 @@ def dispatch_scheduled(
     *,
     now: datetime | None = None,
     limit: int = DISPATCH_PER_PASS,
+    stop: threading.Event | None = None,
 ) -> int:
-    """Send up to ``limit`` scheduled rows; returns how many went out."""
+    """Send up to ``limit`` scheduled rows; returns how many went out. A
+    row that raises is rolled back and logged, and the batch goes on."""
+    current = now or datetime.now(UTC)
+    _restamp_missed(db, now=current)
     sent = 0
     for row in scheduled_rows(db, limit=limit):
-        review_session = row.session
-        if not (lifecycle.is_validated(review_session) or lifecycle.is_ready(review_session)):
-            _refuse(db, row, SESSION_CLOSED_MESSAGE)
-            continue
-        reviewer = row.reviewer
-        if reviewer is not None and lifecycle.reviewer_closed_early(reviewer):
-            _refuse(db, row, REVIEWER_CLOSED_MESSAGE)
-            continue
-        result = email_dispatch.dispatch(
-            db,
-            row,
-            transport,
-            backend=transport.backend,
-            actor_user_id=None,
-            options=email_dispatch.SendOptions(reply_to=reply_to_for(db, review_session, row.kind)),
-            from_address=transport.mailbox,
-        )
-        if result.outcome == "sent":
-            _stamp(db, row, now=now or datetime.now(UTC))
-            sent += 1
+        if stop is not None and stop.is_set():
+            break
+        row_id = row.id
+        try:
+            review_session = row.session
+            if not (lifecycle.is_validated(review_session) or lifecycle.is_ready(review_session)):
+                _refuse(db, row, SESSION_CLOSED_MESSAGE)
+                continue
+            reviewer = row.reviewer
+            if reviewer is not None and lifecycle.reviewer_closed_early(reviewer):
+                _refuse(db, row, REVIEWER_CLOSED_MESSAGE)
+                continue
+            result = email_dispatch.dispatch(
+                db,
+                row,
+                transport,
+                backend=transport.backend,
+                actor_user_id=None,
+                options=email_dispatch.SendOptions(
+                    reply_to=reply_to_for(db, review_session, reminder=_is_reminder(row))
+                ),
+                from_address=transport.mailbox,
+            )
+            if result.outcome == "sent":
+                sent += 1
+                _stamp(db, row, now=current)
+        except audit.AuditDetailValidationError:
+            raise
+        except Exception:  # noqa: BLE001 — one row never stops the batch
+            db.rollback()
+            _log.exception(
+                "scheduled dispatch: outbox row %s failed",
+                row_id,
+                extra={"event": "scheduled_dispatch.row_failed"},
+            )
     return sent

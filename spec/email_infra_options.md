@@ -254,14 +254,19 @@ member is a schema change with a test behind it, to say what two existing
 columns already say.
 
 The dispatcher writes `error_message` (on `failed`), `from_address`
-(the operator's address) and `backend` (`graph`) at send time.
+and `backend` at send time: the operator's address and `graph` for a send
+on a click, the notifications mailbox and `app_mail` for the clock's send
+(14G Item 2).
 `backend_message_id`, `delivered_at` and `payload_hash` are inert
 schema scaffolding that nothing writes (Graph's `202 Accepted` returns
 no id).
 `correlation_id` is already in use: scheduled reminders stamp it
 (`reminder:{session_id}:{reviewer_id}:{offset_index}`) and read it back
 to skip a reviewer already reminded at that offset
-(`app/services/scheduled_events/_reminders.py`). The stamp is written
+(`app/services/scheduled_events/_reminders.py`), and scheduled invites
+stamp `scheduled-invite:{session_id}:{invitation_id}` (14G Item 2). The
+two prefixes are how the clock's dispatch knows its own rows: it sends
+only those (`spec/lifecycle.md` §8.3). The stamp is written
 with the row, in the same commit, through `send_reminder`'s
 `outbox_correlation_id`, so a later rollback cannot lose the stamp
 and re-queue the reminder:

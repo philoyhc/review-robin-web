@@ -79,7 +79,8 @@ _SHUTDOWN_WAIT = 30
 
 def _scheduled_transport() -> AppMailTransport | None:
     """The clock's transport as the notifications mailbox, or ``None``
-    (logged once) when the host's app-only mail is not set up."""
+    when the host's app-only mail is not set up: the host logs that
+    (``app_mail.failed``), and with sending on so does this."""
     try:
         return AppMailTransport(app_mail.app_mailer())
     except app_mail.AppMailError as exc:

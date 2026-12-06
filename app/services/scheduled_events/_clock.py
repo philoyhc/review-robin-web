@@ -347,10 +347,10 @@ def run_pass(
                     _log.exception("scheduled clock: session %s failed", session_id)
         # Send what the scheduled passes queued (14G Item 2), still under
         # the pass's lock, so one process sends each row.
-        if transport is not None and scheduled_send_enabled():
+        if transport is not None and scheduled_send_enabled() and not (stop and stop.is_set()):
             with session_factory() as db, audit.fired_by("clock"):
                 try:
-                    dispatch_scheduled(db, transport, now=current)
+                    dispatch_scheduled(db, transport, now=current, stop=stop)
                 except Exception as exc:
                     db.rollback()
                     with _status_lock:

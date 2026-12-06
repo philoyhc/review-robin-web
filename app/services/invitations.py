@@ -297,13 +297,16 @@ def awaiting_dispatch_invitation_ids(db: Session, session_id: int) -> set[int]:
     """The session's invitations with an invitation email still queued:
     a scheduled send recorded but not yet sent (14G Item 1), which a
     later scheduled entry must not queue again."""
+    # ``sending`` too: a row the clock has claimed may already be in the
+    # reviewer's inbox, or stranded there mid-send (diff-reviewer on 14G
+    # Item 2); queuing again would rotate its link.
     return {
         iid
         for iid in db.execute(
             select(EmailOutbox.invitation_id).where(
                 EmailOutbox.session_id == session_id,
                 EmailOutbox.kind == INVITATION_KIND,
-                EmailOutbox.status == "queued",
+                EmailOutbox.status.in_(("queued", "sending")),
                 EmailOutbox.invitation_id.is_not(None),
             )
         ).scalars()
@@ -981,6 +984,14 @@ def current_invite_url(
     if url is None or not url_matches_current_token(url, invitation):
         return None
     return build_invite_url(url.rsplit("/", 1)[-1])
+
+
+def row_token_hash(row: EmailOutbox) -> str | None:
+    """The hash of the invite token an outbox row's body carries, or
+    ``None`` when it carries no invite link (14G Item 2: the clock stamps
+    an invitation only from a row whose link is still its own)."""
+    match = _INVITE_URL_PATTERN.search(row.body)
+    return hash_token(match.group(0).rsplit("/", 1)[-1]) if match else None
 
 
 def url_matches_current_token(url: str, invitation: Invitation) -> bool:

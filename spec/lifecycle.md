@@ -1295,7 +1295,15 @@ the page entirely.
   longer `validated` or `ready`, or whose reviewer was closed early,
   fails with the reason instead of sending. A row sent stamps the
   invitation `sent` with `invitation.sent` (`context.trigger="scheduled"`)
-  if it was still `pending`, or a reminder's `last_reminder_at`. With no
+  if it was still `pending` and still holds the token the row's link
+  carries (a regenerate during the send stamps nothing), and for a
+  reminder's row (its fallback invitation included) `last_reminder_at`:
+  conditional updates, no session lock, and each batch first stamps any
+  sent row whose stamp was lost. A refused row writes `email.send_failed`
+  with the reason. **A failed send is not retried**: the row is `failed`,
+  the invitation stays `pending` (*Not yet invited*) for an operator's
+  Send or a later invite entry, and a row the clock has claimed
+  (`sending`) keeps a later entry from queuing that invitation again. With no
   notifications mailbox configured (`AppMailError("not_configured")`),
   the clock logs `scheduled_clock.no_mailbox` once at start and the rows
   wait. Shutdown waits up to 30 s for a pass in flight,

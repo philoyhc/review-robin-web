@@ -197,3 +197,119 @@ def test_a_pass_sends_at_most_its_limit(db: Session) -> None:
     sender = FakeAppMailer(mailbox=MAILBOX)
     assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender), limit=2) == 2
     assert sorted(r.status for r in _rows(db, rs)) == ["queued", "sent", "sent"]
+
+
+# --- the cumulative read's findings (diff-reviewer on Item 2) ---------------------
+
+
+def test_a_regenerate_during_the_send_stamps_nothing(db: Session) -> None:
+    """The delivered link is dead, so the invitation must not read Sent."""
+    from app.services import invitations as invitations_service
+
+    rs = _queued_invites(db, "item2-regenerate")
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+
+    class RegeneratingMailer(FakeAppMailer):
+        def send_mail(self, message: AppMessage, trace: object = None) -> AppReceipt:
+            invitation.token_hash = invitations_service.hash_token("rotated")
+            db.flush()
+            return super().send_mail(message)
+
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(RegeneratingMailer(MAILBOX))) == 1
+    db.refresh(invitation)
+    assert invitation.status == "pending"
+
+
+def test_a_lost_stamp_is_made_on_the_next_batch(db: Session) -> None:
+    rs = _queued_invites(db, "item2-restamp")
+    [row] = _rows(db, rs)
+    row.status = "sent"  # sent, but the stamp never landed
+    db.commit()
+    _dispatch.dispatch_scheduled(db, AppMailTransport(FakeAppMailer(MAILBOX)))
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    assert invitation.status == "sent"
+
+
+def test_a_row_mid_send_keeps_a_later_entry_from_queuing_again(db: Session) -> None:
+    from app.services import invitations as invitations_service
+
+    rs = _queued_invites(db, "item2-sending")
+    [row] = _rows(db, rs)
+    row.status = "sending"
+    db.commit()
+    assert row.invitation_id in invitations_service.awaiting_dispatch_invitation_ids(db, rs.id)
+
+
+def test_a_refused_row_is_recorded(db: Session) -> None:
+    rs = _queued_invites(db, "item2-refused-audit")
+    rs.status = lifecycle.SessionStatus.draft.value
+    db.commit()
+    _dispatch.dispatch_scheduled(db, AppMailTransport(FakeAppMailer(MAILBOX)))
+    failed = db.execute(
+        select(AuditEvent).where(
+            AuditEvent.session_id == rs.id, AuditEvent.event_type == "email.send_failed"
+        )
+    ).scalar_one()
+    assert detail_of(failed)["reason"] == _dispatch.SESSION_CLOSED_MESSAGE
+
+
+def test_one_failing_row_does_not_stop_the_batch(db: Session) -> None:
+    rs = _queued_invites(db, "item2-one-fails", reviewers=2)
+
+    class FlakyMailer(FakeAppMailer):
+        calls = 0
+
+        def send_mail(self, message: AppMessage, trace: object = None) -> AppReceipt:
+            FlakyMailer.calls += 1
+            if FlakyMailer.calls == 1:
+                raise RuntimeError("socket closed")
+            return super().send_mail(message)
+
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(FlakyMailer(MAILBOX))) == 1
+    assert sorted(r.status for r in _rows(db, rs)) == ["sending", "sent"]
+
+
+def test_a_set_stop_sends_nothing(db: Session) -> None:
+    import threading
+
+    rs = _queued_invites(db, "item2-stop")
+    stop = threading.Event()
+    stop.set()
+    sender = FakeAppMailer(MAILBOX)
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender), stop=stop) == 0
+    assert [r.status for r in _rows(db, rs)] == ["queued"]
+
+
+def test_the_clock_marks_what_it_sends_as_its_own(db: Session) -> None:
+    rs = _due_invites(db, "item2-fired-by", reviewers=1)
+    _clock.run_pass(
+        _factory(db),
+        now=datetime.now(UTC),
+        build_invite_url=_builder(),
+        transport=AppMailTransport(FakeAppMailer(MAILBOX)),
+    )
+    sent = db.execute(
+        select(AuditEvent).where(
+            AuditEvent.session_id == rs.id, AuditEvent.event_type == "email.sent"
+        )
+    ).scalar_one()
+    assert detail_of(sent)["context"]["fired_by"] == "clock"
+
+
+def test_a_reminder_that_falls_back_to_an_invitation_stamps_both(db: Session) -> None:
+    """No invitation email yet, so the reminder pass queues an invitation
+    under its reminder key; sent, it stamps the invitation and the
+    reminder."""
+    rs = _due_invites(db, "item2-fallback", reviewers=1)
+    rs.invite_offsets = None
+    rs.scheduled_activate_at = None
+    rs.status = lifecycle.SessionStatus.ready.value
+    rs.deadline = datetime.now(UTC) + timedelta(days=1)
+    rs.reminder_offsets = ["-P2D"]
+    db.commit()
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    [row] = _rows(db, rs)
+    assert row.kind == "invitation" and (row.correlation_id or "").startswith("reminder:")
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(FakeAppMailer(MAILBOX))) == 1
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    assert invitation.status == "sent" and invitation.last_reminder_at is not None
