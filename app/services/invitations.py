@@ -64,6 +64,18 @@ def latest_invitation_outbox_by_reviewer(db: Session, session_id: int) -> dict[i
     return out
 
 
+#: The invitation email statuses that leave a reviewer *Not yet invited*
+#: on the Invitations page: none went out, or the latest send failed
+#: (author, 2026-12-06). ``queued`` and ``sending`` count as invited.
+NOT_INVITED_EMAIL_STATUSES = frozenset({"not sent", "failed"})
+
+
+def is_invited(email_status: str) -> bool:
+    """Whether an invitation email status (`invitation_email_status`)
+    counts as invited for the Invitations status groups."""
+    return email_status not in NOT_INVITED_EMAIL_STATUSES
+
+
 def invitation_email_status(invitation: Invitation | None, outbox_row: EmailOutbox | None) -> str:
     """The invitation email's status as the Invitations table shows it:
     the latest outbox row's status, or ``"not sent"``.

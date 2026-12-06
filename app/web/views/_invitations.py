@@ -67,11 +67,12 @@ class InvitationsRow:
         """
         # Submitted wins over not invited: a reviewer who submitted by a
         # link that didn't come from an invitation email is *Submitted*
-        # (author, 2026-12-05). Any other reviewer with no invitation sent
-        # is *Not yet invited*, whatever their progress.
+        # (author, 2026-12-05). Any other reviewer whose invitation email
+        # was not sent, or failed (2026-12-06), is *Not yet invited*,
+        # whatever their progress.
         if self.review_progress_state == "submitted":
             return "submitted"
-        if self.email_status == "not sent":
+        if not invitations_service.is_invited(self.email_status):
             return "not_sent"
         if self.review_progress_state == "in progress":
             return "in_progress"

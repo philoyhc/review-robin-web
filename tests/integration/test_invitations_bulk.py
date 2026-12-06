@@ -391,6 +391,46 @@ def test_a_regenerate_after_the_rows_loaded_counts_under_the_lock(
     assert result.done == 0 and result.left_groups == 1
 
 
+def test_a_failed_send_is_not_yet_invited(
+    client: TestClient, db: Session, alice: AuthenticatedUser
+) -> None:
+    """Failed sends count as *Not yet invited* (author, 2026-12-06), in the
+    table and in the re-read under the lock: Rae is *Not yet started* when
+    the rows load, then her send fails."""
+    from sqlalchemy import text
+
+    from app.services import reviewer_end_bulk
+
+    review_session = _ready_session(client, db, code="bulk-failed-send")
+    rae = _reviewers(db, review_session)["rae@example.edu"]
+    invitation = db.execute(select(Invitation).where(Invitation.reviewer_id == rae.id)).scalar_one()
+    client.post(f"/operator/sessions/{review_session.public_id}/invitations/{invitation.id}/send")
+    rows = build_invitations_rows(db, review_session)
+    assert {row.reviewer.id: row.summary_state for row in rows}[rae.id] == "not_started"
+    db.connection().execute(
+        text("UPDATE email_outbox SET status = 'failed' WHERE reviewer_id = :id"), {"id": rae.id}
+    )
+    operator = db.execute(select(User).where(User.email == alice.email)).scalar_one()
+
+    def close(groups: list[str]) -> reviewer_end_bulk.BulkResult:
+        return reviewer_end_bulk.apply(
+            db,
+            action="close",
+            review_session=review_session,
+            members={rae.id: "not_started"},
+            groups=groups,
+            seen=1,
+            user=operator,
+        )
+
+    left = close(["not_started"])
+    assert left.done == 0 and left.left_groups == 1
+    rows = build_invitations_rows(db, review_session)
+    by_id = {row.reviewer.id: row for row in rows}
+    assert (by_id[rae.id].email_status, by_id[rae.id].summary_state) == ("failed", "not_sent")
+    assert close(["not_sent"]).done == 1
+
+
 def test_a_submitted_reviewer_never_invited_is_in_submitted(
     client: TestClient, db: Session, make_client, alice: AuthenticatedUser
 ) -> None:
