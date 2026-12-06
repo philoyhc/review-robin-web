@@ -13,6 +13,8 @@ activation's does.
 
 from __future__ import annotations
 
+import logging
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -27,6 +29,8 @@ from ._shared import lock_session
 ENTRY_MAX_RETRIES = 3
 
 _LABEL = {"invite": "invites", "reminder": "reminders"}
+
+_log = logging.getLogger(__name__)
 
 
 def retry_event(kind: str) -> str:
@@ -69,7 +73,16 @@ def record_entry_failure(
     """Record one failed attempt at a due entry, after the caller rolled
     the entry back, and commit it. Returns ``True`` when the entry gave
     up (it is consumed now) and ``False`` when it will be tried again on
-    a later pass."""
+    a later pass. The failure is logged first, so a busy session met
+    while recording it (``SessionBusy``) loses only the count."""
+    _log.error(
+        "Scheduled %s entry %s failed for session %s",
+        kind,
+        context["offset_index"],
+        session.id,
+        exc_info=error,
+        extra={"event": "scheduled_event.entry_failed", "trigger": _LABEL[kind]},
+    )
     locked = lock_session(db, session)
     retries = _count_retries(db, locked.id, kind, context)
     error_text = repr(error)[:200]

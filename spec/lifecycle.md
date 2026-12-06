@@ -1144,7 +1144,9 @@ on a due prompt (`due_actions.mark_done`, writing
 `session.scheduled_invites_handled` / `session.scheduled_reminders_handled`),
 consumed by `scheduled_events.fired_offsets` as a sent entry is, so a
 later scheduled send never sends it and a save may not put another entry
-on its position. The observers'
+on its position. An entry that **gave up** after its retries
+(`session.scheduled_*_failed_persistent`, 14G Item 1, §8.3) is consumed
+the same way. The observers'
 `session.scheduled_*_fired` / `_skipped` / `_handled` audit rows record
 `context.offset_index` and the entry (`context.offset`), and a recorded
 position never fires again on that anchor, whatever entry sits there.
@@ -1270,9 +1272,11 @@ the page entirely.
   for a session with invite offsets, since activating would clear the Start
   the offsets resolve against. **Queued, not sent** (findings N10): what
   either trigger's scheduled pass queues waits in the outbox until 14G
-  Item 2 dispatches it, and reads queued meanwhile. An invitation stays
-  `pending`, unstamped, with `invitation.queued` in place of
-  `invitation.sent`; a reminder leaves `last_reminder_at` alone. A later
+  Item 2 dispatches it, and stamps the invitation it sent. An invitation
+  stays `pending`, unstamped, with `invitation.queued` in place of
+  `invitation.sent`, so the Invitations table reads it *not sent* and its
+  group *Not yet invited*; an operator's Send then replaces the waiting
+  row (below). A reminder leaves `last_reminder_at` alone. A later
   invite entry does not queue an invitation whose email still waits
   (`invitations.awaiting_dispatch_invitation_ids`), and any send of an
   invitation fails its still-queued rows as replaced
@@ -1403,8 +1407,11 @@ the page entirely.
   position, so a moved anchor starts afresh; the fourth failure writes
   `session.scheduled_{invites,reminders}_failed_persistent`, which
   consumes the entry on that anchor (`_fired.fired_offsets`), and the pass
-  goes on. On the clock an entry retried within `RETRY_SPACING` waits.
-  System Status lists the entries that gave up. Below the cap, and for
+  goes on. On the clock an entry retried within `RETRY_SPACING` waits,
+  and while an invite entry waits so does the Start it holds back. An
+  invite entry that gave up no longer holds activation: the session
+  activates on its Start with that entry's invitations unqueued, for the
+  operator to send. System Status lists the entries that gave up. Below the cap, and for
   every other trigger, `observe_scheduled_events` runs each trigger
   guarded: one that raises has its uncommitted work rolled back (the
   entry it was on, sends and all; entries it already recorded stay) and

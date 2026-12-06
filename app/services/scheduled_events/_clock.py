@@ -5,9 +5,10 @@ A pass fires what an operator set, and nothing else
 (`guide/archive/interoperability.md` §2): a scheduled activation whose Start has
 passed, the close of an open session past its end (End, or with no End,
 Release from: ``session_lifecycle.review_end``), and the release window's
-start and end stamps. It sends no mail: invites and reminders
-stay with ``RRW_SCHEDULED_SEND`` (off until 14G), and even on, the clock
-passes no invite-URL builder until 14G gives it one.
+start and end stamps. With ``RRW_SCHEDULED_SEND`` on and an invite-URL
+builder from the host's public base URL (segment 14G Item 1), it also
+queues the invite and reminder entries that come due; it sends no mail
+itself until 14G Item 2 dispatches what it queued.
 
 The page-view trigger (``observe_scheduled_events_on_load``) stays as a
 backstop. Both run the same services under the per-session lock, so a
@@ -170,7 +171,16 @@ def due_session_ids(db: Session, *, now: datetime, include_sends: bool = False) 
         )
     ).scalars()
     due = set(others)
-    due.update(i for i in starts if i not in due and not _retried_recently(db, i, now=now))
+    # A failing invite entry holds activation (``_observe_all``), so its
+    # spacing holds back the Start too, or the clock would spend its
+    # remaining attempts a pass apart once Start had passed (14G Item 1).
+    due.update(
+        i
+        for i in starts
+        if i not in due
+        and not _retried_recently(db, i, now=now)
+        and not (include_sends and _entry_retried_recently(db, i, "invite", now=now))
+    )
     if include_sends:
         due.update(_sends_due(db, now=now) - due)
     return sorted(due)

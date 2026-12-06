@@ -97,6 +97,8 @@ def clock_card(
             if status.invite_links_base
             else "None: no public origin (CORDWARE_PUBLIC_ORIGIN), so the clock queues "
             "no invitation or reminder"
+            if status.running
+            else "None while the clock is not running"
         ),
     )
 

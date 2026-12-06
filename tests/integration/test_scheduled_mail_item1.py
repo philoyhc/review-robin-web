@@ -239,6 +239,109 @@ def test_an_operator_send_replaces_a_queued_scheduled_row(db: Session) -> None:
 def test_system_status_says_where_the_clock_links_point() -> None:
     status = _clock.ClockStatus(since=datetime.now(UTC), invite_links_base=BASE)
     assert views.clock_card(status, interval_setting=120).invite_links_label == f"From {BASE}"
-    unset = _clock.ClockStatus(since=datetime.now(UTC))
+    unset = _clock.ClockStatus(since=datetime.now(UTC), running=True)
     label = views.clock_card(unset, interval_setting=120).invite_links_label
     assert "CORDWARE_PUBLIC_ORIGIN" in label
+
+
+# --- review follow-ups (diff-reviewer on Item 1) --------------------------------
+
+
+def _due_reminder(db: Session, code: str) -> ReviewSession:
+    """A ready session with a reminder entry due now and an invitation
+    already sent to its one reviewer (so the reminder reuses the link)."""
+    rs = _due_invites(db, code, reviewers=1)
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    reviewer = invitation.reviewer
+    assert reviewer is not None
+    invitations_service.send_invitation(
+        db,
+        invitation=invitation,
+        review_session=rs,
+        reviewer=reviewer,
+        user=_operator(db, rs),
+        build_invite_url=_builder(),
+    )
+    rs.invite_offsets = None
+    rs.scheduled_activate_at = None
+    rs.status = lifecycle.SessionStatus.ready.value
+    rs.deadline = datetime.now(UTC) + timedelta(days=1)
+    rs.reminder_offsets = ["-P2D"]
+    db.commit()
+    return rs
+
+
+def test_the_clock_queues_a_due_reminder_and_leaves_its_stamp(db: Session) -> None:
+    rs = _due_reminder(db, "item1-clock-reminder")
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    before = invitation.last_reminder_at
+    _clock.run_pass(_factory(db), now=datetime.now(UTC), build_invite_url=_builder())
+    reminders = list(
+        db.execute(
+            select(EmailOutbox).where(
+                EmailOutbox.session_id == rs.id, EmailOutbox.kind == "reminder"
+            )
+        ).scalars()
+    )
+    assert len(reminders) == 1 and f"{BASE}/me/invite/" in reminders[0].body
+    assert len(_events(db, rs, "session.scheduled_reminders_fired")) == 1
+    db.refresh(invitation)
+    assert invitation.last_reminder_at == before  # queued, not sent
+
+
+def test_the_clock_picks_a_due_send_only_when_it_can_build_links(db: Session) -> None:
+    rs = _due_invites(db, "item1-pick")
+    now = datetime.now(UTC)
+    assert rs.id not in _clock.due_session_ids(db, now=now)
+    assert rs.id in _clock.due_session_ids(db, now=now, include_sends=True)
+
+
+def test_an_invite_retry_holds_back_the_start_on_the_clock(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Once Start has passed, a failing invite entry's spacing still holds:
+    the Start pick waits for it too."""
+    rs = _due_invites(db, "item1-spacing")
+
+    def boom(*args: object, **kwargs: object) -> int:
+        raise RuntimeError("render failed")
+
+    monkeypatch.setattr(_invites, "_dispatch_pending_invitations", boom)
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    rs.scheduled_activate_at = datetime.now(UTC) - timedelta(minutes=1)
+    rs.invite_offsets = ["-PT2M"]
+    db.commit()
+    now = datetime.now(UTC)
+    # The retry is on the old anchor, but spacing reads the latest retry.
+    assert rs.id not in _clock.due_session_ids(db, now=now, include_sends=True)
+    later = now + _clock.RETRY_SPACING + timedelta(seconds=1)
+    assert rs.id in _clock.due_session_ids(db, now=later, include_sends=True)
+
+
+def test_an_invite_entry_that_gave_up_no_longer_holds_activation(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rs = _due_invites(db, "item1-activates")
+
+    def boom(*args: object, **kwargs: object) -> int:
+        raise RuntimeError("render failed")
+
+    monkeypatch.setattr(_invites, "_dispatch_pending_invitations", boom)
+    rs.scheduled_activate_at = datetime.now(UTC) - timedelta(minutes=1)
+    rs.invite_offsets = ["-PT2M"]
+    db.commit()
+    for _ in range(_entry_retry.ENTRY_MAX_RETRIES):
+        scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+        db.refresh(rs)
+        assert not lifecycle.is_ready(rs)  # held while the entry retries
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    db.refresh(rs)
+    assert len(_events(db, rs, "session.scheduled_invites_failed_persistent")) == 1
+    assert lifecycle.is_ready(rs)
+
+
+def test_the_status_label_when_the_clock_is_not_running() -> None:
+    status = _clock.ClockStatus(since=datetime.now(UTC), running=False)
+    label = views.clock_card(status, interval_setting=0).invite_links_label
+    assert label == "None while the clock is not running"

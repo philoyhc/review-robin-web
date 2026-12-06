@@ -210,7 +210,11 @@ RRW does not depend on the mailbox until it is.
    one row at a time through `email_dispatch.dispatch`, under the
    clock's advisory lock, at most a bounded number of rows a pass (Item
    5 sets the pace; until then a small constant). `RRW_SCHEDULED_SEND`
-   still gates it, so nothing sends until Item 3.
+   still gates it, so nothing sends until Item 3. **A sent scheduled row
+   stamps what Item 1 left unstamped** (diff-reviewer on Item 1): the
+   invitation `sent` with `invitation.sent` (trigger `scheduled`), or
+   `last_reminder_at`; otherwise the next invite entry would queue the
+   invitation again and rotate the link just delivered.
 4. **Close.**
 
 ### Definition of done

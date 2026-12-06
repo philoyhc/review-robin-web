@@ -447,6 +447,8 @@ def test_system_status_due_card_renders_its_rows(
         "data-due-release",
         "data-due-now",
         "data-due-failed",
+        "data-due-failed-sends",
+        "data-sending-links",
     ):
         assert row in response.text
     assert "Nothing scheduled" in response.text

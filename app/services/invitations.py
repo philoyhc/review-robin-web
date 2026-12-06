@@ -473,8 +473,9 @@ def send_invitation(
 
     ``stamp_sent=False`` is the scheduled pass's (14G Item 1, findings
     N10): it queues the row and records ``invitation.queued``, leaving
-    the invitation ``pending`` until a send of the row stamps it, so no
-    invitation reads sent before an email has gone. Either way the
+    the invitation ``pending``, so no invitation reads sent before an
+    email has gone. Nothing stamps it from the row yet: 14G Item 2's
+    dispatch of a scheduled row stamps the invitation it sent. Either way the
     invitation's other still-queued rows carry the link this send
     rotates, so they fail as replaced rather than go out dead.
 
@@ -1029,7 +1030,8 @@ def send_reminder(
     its link built again by ``build_invite_url`` (findings C1).
 
     ``stamp_sent=False`` is the scheduled pass's (14G Item 1): the row is
-    queued and ``last_reminder_at`` waits for a send of it.
+    queued and ``last_reminder_at`` is left alone, for 14G Item 2's
+    dispatch of the row to stamp.
 
     Falls back to ``send_invitation`` (rotates the token, writes a fresh
     ``kind='invitation'`` outbox row) when no invitation outbox row exists
