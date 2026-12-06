@@ -37,10 +37,9 @@ class InvitationsRow:
     email_status: str
     """The latest invitation outbox row's status, or ``"not sent"`` when
     no outbox row exists for this reviewer's invitation or the
-    invitation is back at ``pending`` (a regenerate rotated its token). Today the value
-    set is ``{"not sent", "queued"}``: rows stay ``queued`` until a
-    transport sends them, which adds ``"sending"``, ``"sent"`` and
-    ``"failed"`` (segment 14B)."""
+    invitation is back at ``pending`` (a regenerate rotated its token):
+    ``"not sent"`` or one of ``EMAIL_OUTBOX_STATUSES`` (``"queued"``,
+    ``"sending"``, ``"sent"``, ``"failed"``)."""
     email_sent_at: datetime | None
     review_progress_state: str
     """``"not started"`` / ``"in progress"`` / ``"submitted"`` —
@@ -68,11 +67,13 @@ class InvitationsRow:
         # Submitted wins over not invited: a reviewer who submitted by a
         # link that didn't come from an invitation email is *Submitted*
         # (author, 2026-12-05). Any other reviewer whose invitation email
-        # was not sent, or failed (2026-12-06), is *Not yet invited*,
-        # whatever their progress.
+        # was not sent is *Not yet invited*, whatever their progress; so is
+        # one whose send failed and who never opened it or started
+        # (2026-12-06; `invitations.is_invited`).
         if self.review_progress_state == "submitted":
             return "submitted"
-        if not invitations_service.is_invited(self.email_status):
+        reached = invitations_service.was_reached(self.invitation, self.review_progress_state)
+        if not invitations_service.is_invited(self.email_status, reached=reached):
             return "not_sent"
         if self.review_progress_state == "in progress":
             return "in_progress"

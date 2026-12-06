@@ -431,6 +431,44 @@ def test_a_failed_send_is_not_yet_invited(
     assert close(["not_sent"]).done == 1
 
 
+def test_a_failed_resend_does_not_demote_a_reviewer_it_reached(
+    client: TestClient, db: Session, alice: AuthenticatedUser
+) -> None:
+    """Option 2 (author, 2026-12-06): a failed send makes Rae *Not yet
+    invited* only if she never opened the invitation or started. Once she
+    has opened it, a failed (re)send leaves her *Not yet started*, in the
+    table and under the lock."""
+    from sqlalchemy import text
+
+    from app.services import reviewer_end_bulk
+
+    review_session = _ready_session(client, db, code="bulk-failed-resend")
+    rae = _reviewers(db, review_session)["rae@example.edu"]
+    invitation = db.execute(select(Invitation).where(Invitation.reviewer_id == rae.id)).scalar_one()
+    client.post(f"/operator/sessions/{review_session.public_id}/invitations/{invitation.id}/send")
+    db.connection().execute(
+        text(
+            "UPDATE invitations SET status = 'opened', opened_at = CURRENT_TIMESTAMP WHERE id = :id"
+        ),
+        {"id": invitation.id},
+    )
+    db.connection().execute(
+        text("UPDATE email_outbox SET status = 'failed' WHERE reviewer_id = :id"), {"id": rae.id}
+    )
+    result = reviewer_end_bulk.apply(
+        db,
+        action="close",
+        review_session=review_session,
+        members={rae.id: "not_started"},
+        groups=["not_started"],
+        seen=1,
+        user=db.execute(select(User).where(User.email == alice.email)).scalar_one(),
+    )
+    assert result.done == 1 and result.left_groups == 0
+    by_id = {row.reviewer.id: row for row in build_invitations_rows(db, review_session)}
+    assert (by_id[rae.id].email_status, by_id[rae.id].summary_state) == ("failed", "not_started")
+
+
 def test_a_submitted_reviewer_never_invited_is_in_submitted(
     client: TestClient, db: Session, make_client, alice: AuthenticatedUser
 ) -> None:

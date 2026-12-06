@@ -64,16 +64,28 @@ def latest_invitation_outbox_by_reviewer(db: Session, session_id: int) -> dict[i
     return out
 
 
-#: The invitation email statuses that leave a reviewer *Not yet invited*
-#: on the Invitations page: none went out, or the latest send failed
-#: (author, 2026-12-06). ``queued`` and ``sending`` count as invited.
-NOT_INVITED_EMAIL_STATUSES = frozenset({"not sent", "failed"})
+def is_invited(email_status: str, *, reached: bool) -> bool:
+    """Whether a reviewer counts as invited for the Invitations status
+    groups, from their invitation email's status
+    (`invitation_email_status`).
+
+    ``not sent`` is never invited, whatever the reviewer has done
+    (author, 2026-12-05). ``failed`` is not invited unless the reviewer
+    was ``reached`` anyway, by opening the invitation or starting, so a
+    failed *resend* doesn't demote them (author, 2026-12-06). ``queued``,
+    ``sending`` and ``sent`` are invited."""
+    if email_status == "not sent":
+        return False
+    if email_status == "failed":
+        return reached
+    return True
 
 
-def is_invited(email_status: str) -> bool:
-    """Whether an invitation email status (`invitation_email_status`)
-    counts as invited for the Invitations status groups."""
-    return email_status not in NOT_INVITED_EMAIL_STATUSES
+def was_reached(invitation: Invitation | None, progress_state: str) -> bool:
+    """Whether a reviewer has shown the invitation reached them: they
+    opened it, or their progress is past ``not started``."""
+    opened = invitation is not None and invitation.opened_at is not None
+    return opened or progress_state != "not started"
 
 
 def invitation_email_status(invitation: Invitation | None, outbox_row: EmailOutbox | None) -> str:
@@ -941,10 +953,9 @@ def most_recent_invitation_status(db: Session, *, invitation_id: int) -> str | N
     """The latest invitation email's delivery status, or None if unsent.
 
     The value set is the model's ``EMAIL_OUTBOX_STATUSES`` —
-    ``queued`` / ``sending`` / ``sent`` / ``failed``. Only ``queued``
-    is written today: a row stays ``queued`` until a transport sends
-    it, and segment 14B's transport stamps the rest
-    (`app/db/models/email_outbox.py`).
+    ``queued`` / ``sending`` / ``sent`` / ``failed``: a row is written
+    ``queued``, and the transport (`app/services/email_dispatch.py`)
+    stamps the rest (`app/db/models/email_outbox.py`).
 
     Callers must not enumerate the values — render what comes back, so
     the widened set needs no second edit (`constitution.md` II).
