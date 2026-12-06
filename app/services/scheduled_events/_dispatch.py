@@ -162,10 +162,13 @@ def _stamp(db: Session, row: EmailOutbox, *, now: datetime) -> None:
                 refs=refs,
                 context={"trigger": "scheduled"},
             )
-    if _is_reminder(row):
+    if _is_reminder(row) and token_hash is not None:
+        # Only while the invitation still holds the delivered link: a
+        # regenerate clears last_reminder_at for the new token (Codex on
+        # #4408).
         db.execute(
             update(Invitation)
-            .where(Invitation.id == row.invitation_id)
+            .where(Invitation.id == row.invitation_id, Invitation.token_hash == token_hash)
             .values(last_reminder_at=now)
             .execution_options(synchronize_session=False)
         )

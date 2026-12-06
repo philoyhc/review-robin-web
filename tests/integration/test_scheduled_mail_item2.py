@@ -313,3 +313,42 @@ def test_a_reminder_that_falls_back_to_an_invitation_stamps_both(db: Session) ->
     assert _dispatch.dispatch_scheduled(db, AppMailTransport(FakeAppMailer(MAILBOX))) == 1
     invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
     assert invitation.status == "sent" and invitation.last_reminder_at is not None
+
+
+# --- Codex on #4408 ---------------------------------------------------------------
+
+
+def test_a_delivered_invitation_whose_stamp_is_lost_is_not_queued_again(db: Session) -> None:
+    """A second invite entry comes due before the clock re-stamps: it must
+    not queue the invitation again and rotate the delivered link."""
+    rs = _queued_invites(db, "item2-delivered")
+    [row] = _rows(db, rs)
+    row.status = "sent"  # sent, stamp lost
+    db.commit()
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    token_before = invitation.token_hash
+    rs.invite_offsets = ["-P2D", "-P3D"]
+    db.commit()
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    db.refresh(invitation)
+    assert invitation.token_hash == token_before
+    assert len(_rows(db, rs)) == 1
+
+
+def test_a_reminder_sent_across_a_regenerate_stamps_no_reminder(db: Session) -> None:
+    from app.services import invitations as invitations_service
+
+    rs = _due_reminder(db, "item2-reminder-regenerate")
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+
+    class RegeneratingMailer(FakeAppMailer):
+        def send_mail(self, message: AppMessage, trace: object = None) -> AppReceipt:
+            invitation.token_hash = invitations_service.hash_token("rotated")
+            invitation.last_reminder_at = None
+            db.flush()
+            return super().send_mail(message)
+
+    _dispatch.dispatch_scheduled(db, AppMailTransport(RegeneratingMailer(MAILBOX)))
+    db.refresh(invitation)
+    assert invitation.last_reminder_at is None

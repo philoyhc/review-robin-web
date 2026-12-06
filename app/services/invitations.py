@@ -16,7 +16,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -300,7 +300,7 @@ def awaiting_dispatch_invitation_ids(db: Session, session_id: int) -> set[int]:
     # ``sending`` too: a row the clock has claimed may already be in the
     # reviewer's inbox, or stranded there mid-send (diff-reviewer on 14G
     # Item 2); queuing again would rotate its link.
-    return {
+    awaiting = {
         iid
         for iid in db.execute(
             select(EmailOutbox.invitation_id).where(
@@ -312,6 +312,30 @@ def awaiting_dispatch_invitation_ids(db: Session, session_id: int) -> set[int]:
         ).scalars()
         if iid is not None
     }
+    # And a scheduled row already sent whose stamp has not landed yet: the
+    # invitation still reads ``pending`` but holds the delivered link, so a
+    # later entry must not rotate it before the clock stamps it (Codex on
+    # #4408).
+    delivered = db.execute(
+        select(EmailOutbox, Invitation)
+        .join(Invitation, Invitation.id == EmailOutbox.invitation_id)
+        .where(
+            EmailOutbox.session_id == session_id,
+            EmailOutbox.kind == INVITATION_KIND,
+            EmailOutbox.status == "sent",
+            or_(
+                EmailOutbox.correlation_id.startswith(SCHEDULED_INVITE_PREFIX),
+                EmailOutbox.correlation_id.startswith(SCHEDULED_REMINDER_PREFIX),
+            ),
+            Invitation.status == "pending",
+        )
+    ).all()
+    awaiting.update(
+        invitation.id
+        for row, invitation in delivered
+        if row_token_hash(row) == invitation.token_hash
+    )
+    return awaiting
 
 
 @dataclass
