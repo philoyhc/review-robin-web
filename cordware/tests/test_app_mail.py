@@ -412,3 +412,30 @@ def test_deployed_with_settings_gets_the_real_mailer_sharing_one_source() -> Non
     assert first.mailbox == MAILBOX
     assert first._source is second._source  # pyright: ignore[reportPrivateUsage]  -- one cached token per configuration
     assert SECRET not in repr(app_mail.config_from(mail_settings(**values), {}))
+
+
+def test_the_payload_carries_cc_bcc_and_reply_to_only_when_given() -> None:
+    """14G Item 2 rung 1: a scheduled invitation replies to its operator
+    and keeps the session's Cc and Bcc."""
+    from cordware.app_mail import send_mail_payload
+
+    bare = send_mail_payload(MESSAGE)["message"]
+    assert "ccRecipients" not in bare and "bccRecipients" not in bare and "replyTo" not in bare
+    full = send_mail_payload(
+        AppMessage(
+            to=("a@example.edu",),
+            subject="s",
+            body="b",
+            cc=("c@example.edu",),
+            bcc=("d@example.edu", "e@example.edu"),
+            reply_to="operator@example.edu",
+        )
+    )
+    mail = full["message"]
+    assert mail["ccRecipients"] == [{"emailAddress": {"address": "c@example.edu"}}]
+    assert [r["emailAddress"]["address"] for r in mail["bccRecipients"]] == [
+        "d@example.edu",
+        "e@example.edu",
+    ]
+    assert mail["replyTo"] == [{"emailAddress": {"address": "operator@example.edu"}}]
+    assert full["saveToSentItems"] is False

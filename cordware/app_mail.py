@@ -86,12 +86,18 @@ def looks_like_address(value: str) -> bool:
 
 @dataclass(frozen=True)
 class AppMessage:
-    """One plain-text message from the notifications mailbox. Every
-    addressee is in *To*."""
+    """One plain-text message from the notifications mailbox: up to ten
+    addressees in *To*, and optionally *Cc*, *Bcc* and a *Reply-To*, as
+    the delegated `graph.MailMessage` carries them (segment 14G Item 2:
+    a scheduled invitation replies to its operator, and keeps the
+    session's Cc and Bcc)."""
 
     to: tuple[str, ...]
     subject: str
     body: str
+    cc: tuple[str, ...] = ()
+    bcc: tuple[str, ...] = ()
+    reply_to: str | None = None
 
     def __post_init__(self) -> None:
         if not self.to:
@@ -518,16 +524,20 @@ def _str(value: object) -> str | None:
 
 
 def send_mail_payload(message: AppMessage) -> dict[str, Any]:
-    """The `sendMail` body: plain text, every addressee in *To*, not
-    saved to Sent Items."""
-    return {
-        "message": {
-            "subject": message.subject,
-            "body": {"contentType": "Text", "content": message.body},
-            "toRecipients": [{"emailAddress": {"address": a}} for a in message.to],
-        },
-        "saveToSentItems": False,
+    """The `sendMail` body: plain text, not saved to Sent Items; *Cc*,
+    *Bcc* and *Reply-To* only when the message has them."""
+    mail: dict[str, Any] = {
+        "subject": message.subject,
+        "body": {"contentType": "Text", "content": message.body},
+        "toRecipients": [{"emailAddress": {"address": a}} for a in message.to],
     }
+    if message.cc:
+        mail["ccRecipients"] = [{"emailAddress": {"address": a}} for a in message.cc]
+    if message.bcc:
+        mail["bccRecipients"] = [{"emailAddress": {"address": a}} for a in message.bcc]
+    if message.reply_to:
+        mail["replyTo"] = [{"emailAddress": {"address": message.reply_to}}]
+    return {"message": mail, "saveToSentItems": False}
 
 
 class AppSender(Protocol):
