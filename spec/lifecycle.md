@@ -1380,7 +1380,7 @@ the page entirely.
   only, never a close or stamp due on the same session. **Only activation
   implements this.** For invites and reminders the retry and
   terminal state are work in progress awaiting Azure
-  (`guide/post_azure_todo_checklist.md` item 7). Until then
+  (`guide/segment_14G_scheduled_email.md` Item 1). Until then
   `observe_scheduled_events` runs each trigger guarded: one that
   raises has its uncommitted work rolled back (the entry it was on,
   sends and all; entries it already recorded stay) and is logged,

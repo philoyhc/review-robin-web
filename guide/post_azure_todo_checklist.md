@@ -23,10 +23,12 @@ note, not a task.
 
 **State, 2026-11-01.** The institutional host is provisioned and has
 served Review Robin since 2026-10-31 (the first release with migrations).
-Items 7, 9 and 10 wait on the email choices in
-`guide/archive/email_and_scheduling.md` rather than on the host; item 12, the dev
-slot's leftover deploy credentials, is the author's to remove; items 1, 2, 3,
-4, 5, 6, 8 and 11 are settled and removed (their numbers are not reused).
+Item 12, the dev slot's leftover deploy credentials, is the author's to
+remove; items 1, 2, 3, 4, 5, 6, 8, 10 and 11 are settled and removed, and
+items 7 (scheduled mail's trigger) and 9 (the responses-received
+confirmation) moved into `guide/segment_14G_scheduled_email.md` Items 1–4
+on 2026-12-06, once IT's answer made them 14G's (their numbers are not
+reused).
 Item 2, the Azure documents, closed 2026-11-02 (author: "move as much of
 it out of rrw repo as possible, keeping one document describing a general
 picture"): `docs/deployment.md` is that picture; the dev slot's notes,
@@ -75,103 +77,6 @@ kind leave as soon as they are settled and do not wait for the
 cutover.
 
 ---
-
-## 7. Give scheduled mail a trigger that does not wait for a page view
-
-**Status:** open, **narrowed to mail** (2026-11-04). Segment 14E built
-the trigger: an in-app clock (`app/services/scheduled_events/_clock.py`,
-`SCHEDULER_INTERVAL_SECONDS`) runs scheduled activation, the close at the
-review's end and the release stamps with no page view
-(`spec/lifecycle.md` §8.3, `guide/archive/segment_14E_clock.md`). What is
-left is mail: scheduled invitations and reminders, off behind
-`RRW_SCHEDULED_SEND` until 14G gives the clock an invite-URL builder and
-a send path. The rest of this item is for 14G.
-
-**What is wrong (before 14E).** Scheduled activation, invitations and reminders fired
-only when an operator opened a page that ran the sweep: Session Home,
-the four Operations pages and the Sessions lobby (`spec/lifecycle.md`
-§8.3, findings L4). Nothing fired while nobody had the app open, so a
-reminder scheduled for 09:00 went out whenever an operator next looked.
-
-**Why it waits here.** The real fix is a trigger that runs on a clock,
-such as a scheduled job, a timer, or an always-on worker. Which one
-depends on what the institutional App Service plan and network allow
-(recorded privately with the deployment). The page-view trigger now covers the
-Operations pages and the lobby (findings L4), which narrows the gap but
-does not close it.
-
-**What the host allows (read 2026-11-01).** Always On, one instance and
-one `uvicorn` process, so a loop inside the app (the recommendation in
-`guide/archive/email_and_scheduling.md`) would run exactly once and never idle
-out. It still wants a lock, since a later scale-out would add a second
-process.
-
-**Do, after the cutover.** Choose the trigger the deployment supports
-and run `observe_scheduled_events` from it for every session with a
-pending anchor. **Pass `build_invite_url`**, built from the deployment's
-base URL, which is the host's `CORDWARE_PUBLIC_ORIGIN` (segment 21E; today
-only `CordwareSettings` reads it, so the worker needs it moved where an
-application can; was 14B Part C, now 14G): without it the invite and reminder triggers return early
-(`_invites.py`, `_reminders.py`) and only activation runs. A page view
-gets that URL from its request; a clock does not. Keep the page-view
-sweep as a backstop. `spec/lifecycle.md` §8.3, the minimum-lead-time
-rule beside it, and the docstring then say what ships.
-
-**Fix the auto-send caption with it** (author's ruling, 2026-10-02:
-scheduled send is work in progress awaiting Azure). The Workflow
-card's caption treats `expired` and `archived` as prepared and can
-promise "System will dispatch automatically" where the trigger skips
-with `not_prepared`. `build_auto_send_invites_caption` in
-`app/web/views/_workflow_card.py` should use the trigger's own test,
-`validated` or `ready`; `spec/workflow_card.md` "Auto-send invites
-signal" records it as a known defect until then.
-
-**Give invites and reminders a retry with it** (author's ruling,
-2026-10-02, on `guide/archive/findings_2026-10-01_corpus.md` B20). Scheduled
-activation retries and marks `failed_persistent` when it keeps failing;
-scheduled invites and reminders have no retry. They can already fail
-before any transport exists, at a render or an outbox or audit write.
-Since 2026-10-02 (B20, author's second ruling) `observe_scheduled_events`
-catches that: it rolls back, logs, writes `session.scheduled_event_failed`
-and lets the page render, retrying on the next visit with no cap and no
-terminal state. A reminder already queued in a pass that then fails
-keeps its dedupe stamp, which commits with its outbox row, so the next
-visit does not queue it again (`guide/archive/findings_2026-10-01_corpus.md`
-B31, fixed 2026-10-03). Give the clock trigger the same retry and terminal state
-as activation for both, covering those queue-stage failures as well as
-transport ones.
-
-**Done when** a scheduled invitation and a scheduled reminder each go
-out at their set time on the deployed app with no operator page open.
-Both the audit events' times and the outbox rows' times show it, and the
-links in the outbox rows open on the deployed host.
-
-## 9. Send the responses-received confirmation
-
-**Status:** open, **incomplete work awaiting Azure** (author's ruling,
-2026-10-02, on `guide/archive/findings_2026-10-01_corpus.md` G4).
-
-**What is there.** A reviewer's successful submit queues one
-`responses_received` outbox row when the session's "Send this
-confirmation when a reviewer submits" box is ticked
-(`invitations.queue_responses_received`). A reviewer has at most one
-queued row (a second submit refreshes it). The row stays `queued`;
-nothing transmits it.
-
-**Settled by 14F (2026-11-06).** The dispatcher claims a row
-(`queued` → `sending`) before sending (`email_dispatch.dispatch`), and the
-invitation and reminder backlog is never sent: a per-row Send or Send
-reminder dispatches only the row it has just queued, so rows queued
-before the transport, or superseded since, stay `queued`.
-
-**Do, in 14G.** Send queued `responses_received` rows from 14E's clock.
-Decide first what happens to rows queued before then — send, drop, or
-cut off by date — since some confirm submissions made long before, and
-whether a recall, a clear-all or Delete Data drops its queued row.
-
-**Done when** a reviewer who submits on a session set to "Send response
-confirmation" receives the confirmation, and one set to "Don't send
-response confirmation" receives nothing.
 
 ## 12. Remove the dev slot's deploy credentials
 
