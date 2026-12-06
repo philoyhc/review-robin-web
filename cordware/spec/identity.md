@@ -411,9 +411,12 @@ that is only a secondary alias.
 `cordware/app_mail.py` (Utilities segment U5): mail sent with **nobody
 signed in**, as the one mailbox the host's app registration may send as,
 under IT's application `Mail.Send` grant, limited to that mailbox. The host owns the token, as it owns the delegated one: an
-application hands over an `AppMessage` (`to`, one to ten addresses, all
-in *To*, a plain `name@domain.tld` each (`looks_like_address`); `subject`;
-`body`, plain text; a message with none or more than ten raises `ValueError`)
+application hands over an `AppMessage` (`to`, one to ten addresses in
+*To*, a plain `name@domain.tld` each (`looks_like_address`); `subject`;
+`body`, plain text; a message with none or more than ten raises `ValueError`;
+optionally `cc`, `bcc` and a `reply_to`, sent as Graph's `ccRecipients`,
+`bccRecipients` and `replyTo` only when given, as `graph.MailMessage`'s are:
+segment 14G Item 2, so a scheduled invitation replies to its operator)
 and gets back an `AppReceipt` or an
 `AppMailError`, never the token.
 
