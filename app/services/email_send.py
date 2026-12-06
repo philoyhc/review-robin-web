@@ -38,7 +38,7 @@ from email.utils import formataddr
 from typing import Protocol
 
 from app.services.operator_settings import EmailSettings
-from cordware import graph
+from cordware import app_mail, graph
 
 # How long an aborted SMTP response truncates to before we stash it
 # on the outbox row. Real-world SMTP error strings can be long; a
@@ -279,6 +279,83 @@ class GraphEmailTransport:
                 error_message=failure_copy(exc.kind),
                 transport_response=exc.reason[:_RESPONSE_TRUNCATE_AT],
                 failure_kind=exc.kind,
+            )
+        return SendResult(ok=True)
+
+
+#: The operator-facing sentences for a send as the notifications mailbox
+#: (`cordware.app_mail.AppMailError.kind`, segment 14G Item 2). Nobody is
+#: signed in, so none of them tells anyone to reload a page.
+_APP_MAIL_FAILURE_COPY: dict[str, str] = {
+    "not_configured": "Scheduled mail is not set up on this deployment.",
+    "unauthorized": "The notifications mailbox could not sign in to Microsoft.",
+    "forbidden": "Microsoft refused to send this from the notifications mailbox.",
+    "throttled": "Microsoft is limiting how fast mail can be sent; it was not sent.",
+    "server": (
+        "Microsoft could not take the message. It may or may not have gone; "
+        "check before sending again."
+    ),
+    "network": (
+        "The connection to Microsoft failed. It may or may not have gone; "
+        "check before sending again."
+    ),
+    "bad_response": "Microsoft did not accept the message.",
+}
+
+
+class AppMailSender(Protocol):
+    """What the transport uses of the host's ``app_mail.AppSender``: its
+    mailbox and a send."""
+
+    @property
+    def mailbox(self) -> str: ...
+
+    def send_mail(self, message: app_mail.AppMessage) -> app_mail.AppReceipt: ...
+
+
+class AppMailTransport:
+    """Sends as the host's notifications mailbox, with nobody signed in
+    (``cordware.app_mail``, segment 14G Item 2): the clock's transport.
+    The mailbox is the sender, so ``from_addr`` and ``from_display_name``
+    are not sent; ``reply_to`` is (the operator, author's ruling
+    2026-12-06). One addressee in *To*, as every outbox row has; Cc and
+    Bcc as rendered. ``save_to_sent_items`` does not apply: the host
+    never saves to the mailbox's Sent Items. The host never retries, so
+    neither does this."""
+
+    backend = "app_mail"
+
+    def __init__(self, sender: AppMailSender) -> None:
+        self._sender = sender
+
+    @property
+    def mailbox(self) -> str:
+        return self._sender.mailbox
+
+    def send(self, msg: EmailMessage) -> SendResult:
+        try:
+            message = app_mail.AppMessage(
+                to=(msg.to,),
+                subject=msg.subject,
+                body=msg.body,
+                cc=tuple(msg.cc),
+                bcc=tuple(msg.bcc),
+                reply_to=msg.reply_to,
+            )
+            self._sender.send_mail(message)
+        except app_mail.AppMailError as exc:
+            return SendResult(
+                ok=False,
+                error_message=_APP_MAIL_FAILURE_COPY.get(exc.kind, "The send failed."),
+                transport_response=str(exc)[:_RESPONSE_TRUNCATE_AT],
+                failure_kind=exc.kind,
+            )
+        except ValueError as exc:
+            return SendResult(
+                ok=False,
+                error_message="The message could not be built, so it was not sent.",
+                transport_response=str(exc)[:_RESPONSE_TRUNCATE_AT],
+                failure_kind="bad_response",
             )
         return SendResult(ok=True)
 
