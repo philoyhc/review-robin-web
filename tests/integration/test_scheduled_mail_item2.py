@@ -457,3 +457,24 @@ def test_a_reviewer_who_submitted_while_queued_gets_no_reminder(
         _dispatch.REVIEWER_DONE_MESSAGE,
     )
     assert sender.sent == []
+
+
+def test_an_invitation_opened_before_the_stamp_still_gets_its_send_time(db: Session) -> None:
+    """Codex on #4408, fourth read: opened through the queued link before
+    the dispatch, the invitation keeps ``opened`` and gains ``sent_at``."""
+    rs = _queued_invites(db, "item2-opened-first")
+    invitation = db.execute(select(Invitation).where(Invitation.session_id == rs.id)).scalar_one()
+    opened_at = datetime.now(UTC) - timedelta(minutes=1)
+    invitation.status = "opened"
+    invitation.opened_at = opened_at
+    db.commit()
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(FakeAppMailer(MAILBOX))) == 1
+    db.refresh(invitation)
+    assert invitation.status == "opened" and invitation.opened_at is not None
+    assert invitation.sent_at is not None
+    sent = db.execute(
+        select(AuditEvent).where(
+            AuditEvent.session_id == rs.id, AuditEvent.event_type == "invitation.sent"
+        )
+    ).scalar_one()
+    assert detail_of(sent)["context"]["trigger"] == "scheduled"

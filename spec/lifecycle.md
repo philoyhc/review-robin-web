@@ -1300,7 +1300,9 @@ the page entirely.
   reviewer are read afresh for each row. A row sent stamps the
   invitation `sent` with `invitation.sent` (`context.trigger="scheduled"`)
   if it was still `pending` and still holds the token the row's link
-  carries (a regenerate during the send stamps nothing), and for a
+  carries (a regenerate during the send stamps nothing), or gives an
+  invitation already `opened` through that link its missing `sent_at`
+  and event, leaving it `opened`, and for a
   reminder's row (its fallback invitation included) `last_reminder_at`,
   matched on the same token unless the reminder's template carries no link:
   conditional updates, no session lock, and each batch first stamps any

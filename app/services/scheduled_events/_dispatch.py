@@ -153,6 +153,22 @@ def _stamp(db: Session, row: EmailOutbox, *, now: datetime) -> None:
                 .execution_options(synchronize_session=False)
             )
         )
+        # Opened through the link before the stamp landed (Codex on #4408):
+        # the send time and its event still belong to it; ``opened`` and its
+        # time stay.
+        stamped += rowcount(
+            db.execute(
+                update(Invitation)
+                .where(
+                    Invitation.id == row.invitation_id,
+                    Invitation.status == "opened",
+                    Invitation.sent_at.is_(None),
+                    Invitation.token_hash == token_hash,
+                )
+                .values(sent_at=now)
+                .execution_options(synchronize_session=False)
+            )
+        )
         if stamped == 1:
             refs = {"invitation_id": row.invitation_id, "outbox_id": row.id}
             if row.reviewer_id is not None:
@@ -196,7 +212,10 @@ def _restamp_missed(db: Session, *, now: datetime) -> None:
             EmailOutbox.status == "sent",
             EmailOutbox.kind == invitations_service.INVITATION_KIND,
             _scheduled(),
-            Invitation.status == "pending",
+            or_(
+                Invitation.status == "pending",
+                (Invitation.status == "opened") & Invitation.sent_at.is_(None),
+            ),
         )
         .order_by(EmailOutbox.id)
     ).scalars()
