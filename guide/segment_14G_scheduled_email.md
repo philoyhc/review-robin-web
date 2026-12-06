@@ -4,7 +4,7 @@
 the mail an operator schedules goes out at its time with nobody signed in ·
 **Related:** `guide/archive/segment_14F_manual_email.md` (built first),
 `guide/archive/segment_14C_email_related_ui.md`, `guide/archive/segment_14E_clock.md`,
-`guide/no_scheduling_fallback.md`, `guide/email_and_scheduling.md`,
+`guide/archive/no_scheduling_fallback.md`, `guide/archive/email_and_scheduling.md`,
 `guide/post_azure_todo_checklist.md` items 7 and 9
 
 Five items, each closing on its own (Item 5, bulk sending, added
@@ -62,7 +62,7 @@ whichever offline path IT allows.**
   and D, through Item 2's path.
 
 Rejected: *a scheduled Cordware workflow calling an internal endpoint*
-(`guide/email_and_scheduling.md`, choice 3): 14E's clock already runs in
+(`guide/archive/email_and_scheduling.md`, choice 3): 14E's clock already runs in
 the app. Rejected: *SMTP for the dedicated mailbox*: institutional tenants
 block basic SMTP AUTH under MFA (author, 2026-11-01).
 
@@ -175,7 +175,8 @@ are in; the ladder below is the shape.
 1. **The setting on:** the auto-send fields live, the past-due rows
    skipped, the Workflow caption's dispatch line back.
 2. **Close:** the Guide's "Running a session by hand" says what is now
-   automatic; `guide/no_scheduling_fallback.md` retires.
+   automatic. (`guide/archive/no_scheduling_fallback.md` retired early,
+   2026-12-06, its open questions moved here.)
 
 ### Definition of done
 
@@ -286,9 +287,19 @@ Until this item ships, operators share 14F's session link instead.
 - **Which operator's token sends under (a)** when several own a session:
   proposed the one who last set the offsets. Author, at Item 2.
 - **When to switch the setting on:** with Item 3 only, or as soon as
-  Item 2's dispatch lands (`guide/no_scheduling_fallback.md`, first open
+  Item 2's dispatch lands (`guide/archive/no_scheduling_fallback.md`, first open
   question). Author.
 - **The retry cap:** proposed activation's. Author, at Item 1.
+- **Do due-action prompts also go to the owner by email?** A manual send
+  to oneself adds little; proposed no. Author. *(From the retired
+  `guide/archive/no_scheduling_fallback.md`, 2026-12-06.)*
+- **Per deployment or per session?** Proposed per deployment: the
+  limitation is the host's. *(Same source.)*
+- **One mailbox for every mounted app:** an application `Mail.Send`
+  permission on a shared mailbox is a host-level credential every mounted
+  app could reach. Plan one per app, or rule a shared one accepted.
+  Author. *(From the retired `guide/archive/interoperability.md` §2,
+  2026-12-06.)*
 
 ## Out of scope
 

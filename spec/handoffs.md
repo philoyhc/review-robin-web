@@ -104,7 +104,7 @@ parsers and caps (`spec/csv_contracts.md`); nothing parses them twice.
   rosters are empty, which a handoff never has, so a file asking for it
   is refused before anything is made: `422 invalid_setup`, `slot`
   `settings`, `reason` `symmetric_review`. The sender is the operator's
-  own browser (one operator in both apps, `guide/interoperability.md`),
+  own browser (one operator in both apps, `guide/archive/interoperability.md`),
   so these are the operator's settings; a sender sends only what its
   session needs.
 - **Refused, the draft goes with it:** the route

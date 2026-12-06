@@ -192,7 +192,7 @@ table (encrypted at rest via Fernet, key from the
 `SMTP_ENCRYPTION_KEY` env var). No page edits them:
 `/operator/settings` carries no SMTP cards, since
 the choice of sender narrowed to Microsoft Graph (as the operator or a
-dedicated mailbox, `guide/email_and_scheduling.md`). The columns and
+dedicated mailbox, `guide/archive/email_and_scheduling.md`). The columns and
 the transport stay for a deployment with an SMTP relay.
 
 Per-deployment defaults are a future addition for backends that
@@ -645,4 +645,4 @@ so adding a backend is one class plus its configuration, and
 switching backends is a configuration change.
 
 What is pending, and the order it lands in, is plan content: it lives
-in `guide/` (`guide/email_and_scheduling.md`).
+in `guide/` (`guide/archive/email_and_scheduling.md`).

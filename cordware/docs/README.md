@@ -11,4 +11,4 @@ Review Robin and the other applications. The host's contracts are in
 | `cordware_interoperability_agent_handoff_v0.3.md` | **Proposed, 2026-11-04; parked.** The execution brief for the consolidated spec: reading order, repository pointers, phased increments, acceptance and reporting. Plans and approves slices; authorizes none. |
 
 What the parked design asks of Review Robin now, and what its unbuilt segments
-pre-position, is `guide/interoperability.md`.
+pre-position, is `guide/archive/interoperability.md`.

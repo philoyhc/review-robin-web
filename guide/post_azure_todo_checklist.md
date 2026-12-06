@@ -24,7 +24,7 @@ note, not a task.
 **State, 2026-11-01.** The institutional host is provisioned and has
 served Review Robin since 2026-10-31 (the first release with migrations).
 Items 7, 9 and 10 wait on the email choices in
-`guide/email_and_scheduling.md` rather than on the host; item 12, the dev
+`guide/archive/email_and_scheduling.md` rather than on the host; item 12, the dev
 slot's leftover deploy credentials, is the author's to remove; items 1, 2, 3,
 4, 5, 6, 8 and 11 are settled and removed (their numbers are not reused).
 Item 2, the Azure documents, closed 2026-11-02 (author: "move as much of
@@ -102,7 +102,7 @@ does not close it.
 
 **What the host allows (read 2026-11-01).** Always On, one instance and
 one `uvicorn` process, so a loop inside the app (the recommendation in
-`guide/email_and_scheduling.md`) would run exactly once and never idle
+`guide/archive/email_and_scheduling.md`) would run exactly once and never idle
 out. It still wants a lock, since a later scale-out would add a second
 process.
 

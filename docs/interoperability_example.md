@@ -71,7 +71,7 @@ concept*. This document says what to take from it and what not to.
   session.
 - **The provisional paths.** `/operator/handoffs/…` is the proof of
   concept's; ApplyDesk's segment settles the final routes
-  (`guide/interoperability.md` §4).
+  (`guide/archive/interoperability.md` §4).
 
 ## 4. Keeping it current
 
@@ -81,3 +81,18 @@ change**: a route, a code, a bundle field, or a status or CSV shape in
 test_interop_poc.py` following it, so the example never teaches a
 contract Review Robin no longer offers. Nothing checks this yet; it is
 queued in `docs/unenforced_conventions.md` §2.4.
+
+## 5. Rules for new work
+
+Any change near a cross-app seam keeps these (moved from the retired
+`guide/archive/interoperability.md` §3, 2026-12-06):
+
+- Change a CSV contract as a contract, with its spec: other apps
+  generate these files.
+- Name a new identifier by something stable (a `session_seq`, a
+  `field_key`, a public id), never a position.
+- A GET changes nothing; keep new state changes off page views.
+- A new JSON endpoint follows `_directory.py`'s envelope and posture
+  (`app/web/routes_operator/_directory.py`).
+- No import across packages (`cordware/tests/test_import_boundary.py`)
+  and no table another app reads.

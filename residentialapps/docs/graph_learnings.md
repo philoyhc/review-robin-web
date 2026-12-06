@@ -4,7 +4,7 @@
 deploying the Email Address Checker and RRW's directory features on the
 institutional host. They are not a spec: the contracts are
 `cordware/spec/identity.md` ("Graph"), `utilityapps/spec/email_check.md`
-and `guide/email_and_scheduling.md`. The institution's resource names stay
+and `guide/archive/email_and_scheduling.md`. The institution's resource names stay
 in Cordware's private records.
 
 ## 1. Use the host's client; don't write another
@@ -90,11 +90,11 @@ in Cordware's private records.
   notice to RAs, sent with nobody signed in, needs a shared mailbox under
   an application `Mail.Send` permission. IT would scope that to the one
   mailbox with an Exchange access policy. RRW's
-  `guide/email_and_scheduling.md`, choice 2, asks the same question.
+  `guide/archive/email_and_scheduling.md`, choice 2, asks the same question.
   Until IT grants it, clock mail can only wait for an operator.
 - **SMTP is out.** Institutional tenants typically block basic SMTP
   AUTH under MFA. RRW is retiring its per-operator SMTP settings
-  (`guide/email_and_scheduling.md`, "Narrowed").
+  (`guide/archive/email_and_scheduling.md`, "Narrowed").
 - **The host sends mail as the signed-in user.** `cordware/graph.py`'s
   `GraphMailer` posts `/me/sendMail` with their delegated token, and
   RRW's `GraphEmailTransport` (`app/services/email_send.py`) sends
