@@ -1160,7 +1160,8 @@ entries and anchor both stay as stored is not checked, so a save that
 leaves the schedule alone is never refused over it. The record belongs
 to the anchor's value, so moving Start or End frees the list and moving
 it back restores that value's record. The reminder outbox
-key `reminder:{session_id}:{reviewer_id}:{offset_index}` carries no
+key `scheduled-reminder:{session_id}:{reviewer_id}:{offset_index}`
+(`reminder:…` before 14G Item 2, which still counts as reminded) carries no
 anchor, deliberately: a reviewer gets scheduled reminder *n* at most once
 per session, so moving End does not resend it (author's ruling,
 2026-10-07, findings Bc2). An operator who wants another sends it by
@@ -1271,8 +1272,8 @@ the page entirely.
   Status says so: with sending on and no builder the clock holds activation
   for a session with invite offsets, since activating would clear the Start
   the offsets resolve against. **Queued, not sent** (findings N10): what
-  either trigger's scheduled pass queues waits in the outbox until 14G
-  Item 2 dispatches it, and stamps the invitation it sent. An invitation
+  either trigger's scheduled pass queues waits in the outbox until the
+  clock's dispatch sends it (below), which stamps the invitation it sent. An invitation
   stays `pending`, unstamped, with `invitation.queued` in place of
   `invitation.sent`, so the Invitations table reads it *not sent* and its
   group *Not yet invited*; an operator's Send then replaces the waiting
@@ -1280,7 +1281,40 @@ the page entirely.
   invite entry does not queue an invitation whose email still waits
   (`invitations.awaiting_dispatch_invitation_ids`), and any send of an
   invitation fails its still-queued rows as replaced
-  (`invitations.REPLACED_MESSAGE`), since it rotates the link they carry. Shutdown waits up to 30 s for a pass in flight,
+  (`invitations.REPLACED_MESSAGE`), since it rotates the link they carry.
+  **The clock sends them** (14G Item 2, `_dispatch.dispatch_scheduled`):
+  at the end of each pass, under the pass's lock and while sending is on,
+  it sends up to `DISPATCH_PER_PASS` (20) of the rows a scheduled pass
+  queued, oldest first, as the host's notifications mailbox
+  (`email_send.AppMailTransport` over `cordware.app_mail`), through
+  `email_dispatch.dispatch`, which claims each row once. Only those rows:
+  their `correlation_id` starts `scheduled-invite:` or
+  `scheduled-reminder:` (`invitations.SCHEDULED_*_PREFIX`), so the backlog
+  (the older `reminder:…` rows included) and every row an operator queued
+  stay as 14F left them. The Reply-To is the operator who
+  last set that kind of schedule (`session.invite_schedule_updated` /
+  `…reminder…`), else the session's creator. A row whose session is no
+  longer `validated` or `ready`, or whose reviewer was closed early or is
+  no longer active with an included assignment, or (a reminder) has since
+  submitted, fails with the reason instead of sending; the session and
+  reviewer are read afresh for each row. A row sent stamps the
+  invitation `sent` with `invitation.sent` (`context.trigger="scheduled"`)
+  if it was still `pending` and still holds the token the row's link
+  carries (a regenerate during the send stamps nothing), or gives an
+  invitation already `opened` through that link its missing `sent_at`
+  and event, leaving it `opened`, and for a
+  reminder's row (its fallback invitation included) `last_reminder_at`,
+  matched on the same token unless the reminder's template carries no link:
+  conditional updates, no session lock, and each batch first stamps any
+  sent row whose stamp was lost (a reminder's from its own send time, over
+  the last two days, never over a later one). A refused row writes `email.send_failed`
+  with the reason. **A failed send is not retried**: the row is `failed`,
+  the invitation stays `pending` (*Not yet invited*) for an operator's
+  Send or a later invite entry, and a row the clock has claimed
+  (`sending`) keeps a later entry from queuing that invitation again. With no
+  notifications mailbox configured (`AppMailError("not_configured")`),
+  the clock logs `scheduled_clock.no_mailbox` once at start and the rows
+  wait. Shutdown waits up to 30 s for a pass in flight,
   then abandons it. The page-view trigger stays as a backstop, so a
   deployment with the clock off behaves as before.
 - **Trigger mechanism — page view.**

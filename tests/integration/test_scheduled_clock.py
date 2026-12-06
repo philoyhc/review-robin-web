@@ -315,7 +315,7 @@ def test_the_lifespan_starts_the_loop_and_stops_it(monkeypatch: pytest.MonkeyPat
 
     calls: list[threading.Event | None] = []
 
-    def fake_pass(factory, *, now=None, stop=None, build_invite_url=None):
+    def fake_pass(factory, *, now=None, stop=None, build_invite_url=None, **_kwargs):
         calls.append(stop)
         return 0
 
@@ -358,7 +358,7 @@ def test_a_failing_pass_does_not_stop_the_loop(monkeypatch: pytest.MonkeyPatch) 
     stop = threading.Event()
     calls: list[int] = []
 
-    def flaky(factory, *, now=None, stop=None, build_invite_url=None):
+    def flaky(factory, *, now=None, stop=None, build_invite_url=None, **_kwargs):
         calls.append(1)
         if len(calls) == 1:
             raise RuntimeError("boom")
@@ -628,7 +628,7 @@ def test_the_loop_marks_itself_running_while_it_runs(
 
     seen: list[bool] = []
 
-    def fake_pass(factory, *, now=None, stop=None, build_invite_url=None):
+    def fake_pass(factory, *, now=None, stop=None, build_invite_url=None, **_kwargs):
         seen.append(_clock.clock_status().running)
         assert stop is not None
         stop.set()
@@ -650,7 +650,7 @@ def test_a_pass_that_raises_outright_is_a_failure(
 
     stop = threading.Event()
 
-    def broken_pass(factory, *, now=None, stop=stop, build_invite_url=None):
+    def broken_pass(factory, *, now=None, stop=stop, build_invite_url=None, **_kwargs):
         stop.set()
         raise LookupError("no database")
 

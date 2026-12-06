@@ -313,9 +313,12 @@ def _dispatch_scheduled_reminders(
             or lifecycle.reviewer_closed_early(row.reviewer)
         ):
             continue
-        cid = f"reminder:{session.id}:{row.reviewer.id}:{offset_index}"
+        key = f"{session.id}:{row.reviewer.id}:{offset_index}"
+        cid = f"{invitations_service.SCHEDULED_REMINDER_PREFIX}{key}"
+        # The key before 14G Item 2 counts as already reminded too.
+        legacy = f"{invitations_service.LEGACY_REMINDER_PREFIX}{key}"
         existing = db.execute(
-            select(EmailOutbox.id).where(EmailOutbox.correlation_id == cid)
+            select(EmailOutbox.id).where(EmailOutbox.correlation_id.in_((cid, legacy))).limit(1)
         ).scalar_one_or_none()
         if existing is not None:
             continue

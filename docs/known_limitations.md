@@ -44,8 +44,9 @@ missing log workspace no longer describe the service, and are struck.
   reminder send from the operator's own mailbox through delegated
   Microsoft Graph (segment 14F). Bulk sends refuse, and scheduled
   invites and reminders only prompt, until segment 14G
-  (`guide/segment_14G_scheduled_email.md`): its Item 1 lets the clock
-  queue them on time, and nothing sends a queued row until Item 2.
+  (`guide/segment_14G_scheduled_email.md`): Items 1 and 2 let the clock
+  queue them on time and send them as the notifications mailbox, but
+  `RRW_SCHEDULED_SEND` stays off until Item 3.
   Email stays optional: access is roster + sign-in, so the session
   link on Invitations (Share the session link), or the operator's own
   email pointing at the app URL, covers invitations (the in-app Guide

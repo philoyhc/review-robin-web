@@ -15,6 +15,7 @@ from starlette.types import Scope
 from app.config import settings, validate_critical_settings
 from app.db.models import User
 from app.db.session import get_sessionmaker
+from app.services.email_send import AppMailTransport
 from app.services.scheduled_events import _clock
 from app.web import urls
 from app.web.deps import OperatorAllowlistDenied, get_or_create_user
@@ -28,6 +29,7 @@ from app.web.routes_health import router as health_router
 from app.web.routes_operator import router as operator_router
 from app.web.routes_reviewer import router as reviewer_router
 from app.web.routes_templates import router as templates_router
+from cordware import app_mail
 
 
 class _RevalidatingStaticFiles(StaticFiles):
@@ -75,6 +77,22 @@ _log = logging.getLogger(__name__)
 _SHUTDOWN_WAIT = 30
 
 
+def _scheduled_transport() -> AppMailTransport | None:
+    """The clock's transport as the notifications mailbox, or ``None``
+    when the host's app-only mail is not set up: the host logs that
+    (``app_mail.failed``), and with sending on so does this."""
+    try:
+        return AppMailTransport(app_mail.app_mailer())
+    except app_mail.AppMailError as exc:
+        if settings.scheduled_send:
+            _log.warning(
+                "scheduled clock: no notifications mailbox (%s), so queued rows wait",
+                exc.kind,
+                extra={"event": "scheduled_clock.no_mailbox", "kind": exc.kind},
+            )
+        return None
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     """RRW's lifespan, entered by the Cordware host (which runs each
@@ -95,6 +113,9 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
             "scheduled clock: no public origin, so no scheduled invitation or reminder is queued",
             extra={"event": "scheduled_clock.no_origin"},
         )
+    # The notifications mailbox (14G Item 2): the host's app-only mailer,
+    # or none when it is not configured, and the queued rows wait.
+    transport = _scheduled_transport() if build_invite_url is not None else None
     stop = threading.Event()
     task = asyncio.create_task(
         _clock.run_forever(
@@ -103,6 +124,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
             stop=stop,
             build_invite_url=build_invite_url,
             invite_links_base=base_url if build_invite_url is not None else None,
+            transport=transport,
         )
     )
     _log.info(

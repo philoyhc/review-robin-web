@@ -289,7 +289,7 @@ def test_fires_to_incomplete_reviewers_at_due_time(db: Session) -> None:
     # per-reviewer correlation_id.
     reviewers = db.execute(select(Reviewer).where(Reviewer.session_id == rs.id)).scalars().all()
     for reviewer in reviewers:
-        cid = f"reminder:{rs.id}:{reviewer.id}:0"
+        cid = f"scheduled-reminder:{rs.id}:{reviewer.id}:0"
         row = db.execute(
             select(EmailOutbox).where(EmailOutbox.correlation_id == cid)
         ).scalar_one_or_none()
@@ -313,7 +313,7 @@ def test_idempotent_on_repeated_observer_calls(db: Session) -> None:
 
     # Each reviewer received exactly one reminder-correlated outbox row.
     rows = db.execute(select(EmailOutbox).where(EmailOutbox.session_id == rs.id)).scalars().all()
-    reminder_rows = [r for r in rows if (r.correlation_id or "").startswith("reminder:")]
+    reminder_rows = [r for r in rows if (r.correlation_id or "").startswith("scheduled-reminder:")]
     assert len(reminder_rows) == 2  # two reviewers, one each
 
 
@@ -384,7 +384,7 @@ def test_multi_entry_fires_in_chronological_order(db: Session) -> None:
     # Outbox rows exist under both correlation_ids.
     reviewer = db.execute(select(Reviewer).where(Reviewer.session_id == rs.id)).scalar_one()
     for idx in (0, 1):
-        cid = f"reminder:{rs.id}:{reviewer.id}:{idx}"
+        cid = f"scheduled-reminder:{rs.id}:{reviewer.id}:{idx}"
         row = db.execute(
             select(EmailOutbox).where(EmailOutbox.correlation_id == cid)
         ).scalar_one_or_none()
@@ -490,4 +490,4 @@ def test_partial_failure_does_not_requeue_sent_reminders(db: Session, monkeypatc
             f"{reviewer.email} got {len(rows)} messages; the first pass's "
             "send was queued again after the rollback"
         )
-        assert rows[0].correlation_id == f"reminder:{rs.id}:{reviewer.id}:0"
+        assert rows[0].correlation_id == f"scheduled-reminder:{rs.id}:{reviewer.id}:0"

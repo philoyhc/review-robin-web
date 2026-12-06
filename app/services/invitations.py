@@ -16,7 +16,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -38,6 +38,21 @@ log = get_logger(__name__)
 
 
 INVITATION_KIND = "invitation"
+#: The ``correlation_id`` prefixes of the outbox rows the scheduled passes
+#: queue, which only the clock's dispatch sends (14G Item 2): the invite
+#: pass's marker, and the reminder pass's per-reviewer dedupe key.
+SCHEDULED_INVITE_PREFIX = "scheduled-invite:"
+SCHEDULED_REMINDER_PREFIX = "scheduled-reminder:"
+#: The reminder pass's key before 14G Item 2: rows carrying it were queued
+#: by earlier page-view passes and are backlog, never sent by the clock,
+#: but still read as "already reminded" (Codex on #4408).
+LEGACY_REMINDER_PREFIX = "reminder:"
+
+
+def reviewer_still_eligible(db: Session, session_id: int, reviewer_id: int) -> bool:
+    """Whether a reviewer is still one an invitation goes to: active, with
+    an included assignment (`_assigned_active_reviewer_ids`'s test)."""
+    return reviewer_id in _assigned_active_reviewer_ids(db, session_id)
 
 
 def latest_invitation_outbox_by_reviewer(db: Session, session_id: int) -> dict[int, EmailOutbox]:
@@ -292,18 +307,45 @@ def awaiting_dispatch_invitation_ids(db: Session, session_id: int) -> set[int]:
     """The session's invitations with an invitation email still queued:
     a scheduled send recorded but not yet sent (14G Item 1), which a
     later scheduled entry must not queue again."""
-    return {
+    # ``sending`` too: a row the clock has claimed may already be in the
+    # reviewer's inbox, or stranded there mid-send (diff-reviewer on 14G
+    # Item 2); queuing again would rotate its link.
+    awaiting = {
         iid
         for iid in db.execute(
             select(EmailOutbox.invitation_id).where(
                 EmailOutbox.session_id == session_id,
                 EmailOutbox.kind == INVITATION_KIND,
-                EmailOutbox.status == "queued",
+                EmailOutbox.status.in_(("queued", "sending")),
                 EmailOutbox.invitation_id.is_not(None),
             )
         ).scalars()
         if iid is not None
     }
+    # And a scheduled row already sent whose stamp has not landed yet: the
+    # invitation still reads ``pending`` but holds the delivered link, so a
+    # later entry must not rotate it before the clock stamps it (Codex on
+    # #4408).
+    delivered = db.execute(
+        select(EmailOutbox, Invitation)
+        .join(Invitation, Invitation.id == EmailOutbox.invitation_id)
+        .where(
+            EmailOutbox.session_id == session_id,
+            EmailOutbox.kind == INVITATION_KIND,
+            EmailOutbox.status == "sent",
+            or_(
+                EmailOutbox.correlation_id.startswith(SCHEDULED_INVITE_PREFIX),
+                EmailOutbox.correlation_id.startswith(SCHEDULED_REMINDER_PREFIX),
+            ),
+            Invitation.status == "pending",
+        )
+    ).all()
+    awaiting.update(
+        invitation.id
+        for row, invitation in delivered
+        if row_token_hash(row) == invitation.token_hash
+    )
+    return awaiting
 
 
 @dataclass
@@ -976,6 +1018,14 @@ def current_invite_url(
     if url is None or not url_matches_current_token(url, invitation):
         return None
     return build_invite_url(url.rsplit("/", 1)[-1])
+
+
+def row_token_hash(row: EmailOutbox) -> str | None:
+    """The hash of the invite token an outbox row's body carries, or
+    ``None`` when it carries no invite link (14G Item 2: the clock stamps
+    an invitation only from a row whose link is still its own)."""
+    match = _INVITE_URL_PATTERN.search(row.body)
+    return hash_token(match.group(0).rsplit("/", 1)[-1]) if match else None
 
 
 def url_matches_current_token(url: str, invitation: Invitation) -> bool:

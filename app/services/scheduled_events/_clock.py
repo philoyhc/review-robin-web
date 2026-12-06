@@ -42,6 +42,7 @@ from sqlalchemy.orm import Session
 from app.db.models import AuditEvent, ReviewSession
 from app.services import audit
 from app.services import session_lifecycle as lifecycle
+from app.services.email_send import AppMailTransport
 from app.services.session_guard import SessionBusy
 
 from ._release import STAMP_GRACE
@@ -276,6 +277,7 @@ def run_pass(
     now: datetime | None = None,
     stop: threading.Event | None = None,
     build_invite_url: Callable[[str], str] | None = None,
+    transport: AppMailTransport | None = None,
 ) -> int:
     """One pass of the clock. ``stop``, once set, ends the pass after the
     session in hand (shutdown). Returns how many sessions it visited, or
@@ -284,9 +286,14 @@ def run_pass(
 
     ``build_invite_url`` builds an absolute invite link from a raw token
     with no request (segment 14G Item 1): without it the invite and
-    reminder triggers queue nothing, as before."""
+    reminder triggers queue nothing, as before. ``transport`` sends what
+    they queued as the notifications mailbox (14G Item 2,
+    `_dispatch.dispatch_scheduled`), while sending is on; without it the
+    rows wait."""
     # Imported here: the package's ``__init__`` imports this module.
     from app.services.scheduled_events import observe_scheduled_events, scheduled_send_enabled
+
+    from ._dispatch import dispatch_scheduled
 
     current = now or datetime.now(UTC)
     started = datetime.now(UTC)
@@ -338,6 +345,17 @@ def run_pass(
                     with _status_lock:
                         _status.record_failure(exc)
                     _log.exception("scheduled clock: session %s failed", session_id)
+        # Send what the scheduled passes queued (14G Item 2), still under
+        # the pass's lock, so one process sends each row.
+        if transport is not None and scheduled_send_enabled() and not (stop and stop.is_set()):
+            with session_factory() as db, audit.fired_by("clock"):
+                try:
+                    dispatch_scheduled(db, transport, now=current, stop=stop)
+                except Exception as exc:
+                    db.rollback()
+                    with _status_lock:
+                        _status.record_failure(exc)
+                    _log.exception("scheduled clock: dispatch failed")
         # Ends the transaction, releasing the advisory lock.
         gate.commit()
     with _status_lock:
@@ -355,6 +373,7 @@ async def run_forever(
     stop: threading.Event,
     build_invite_url: Callable[[str], str] | None = None,
     invite_links_base: str | None = None,
+    transport: AppMailTransport | None = None,
 ) -> None:
     """The loop RRW's lifespan starts: wait ``interval`` seconds, run a
     pass in a worker thread, repeat until ``stop`` is set. The first pass
@@ -366,7 +385,11 @@ async def run_forever(
         _status.invite_links_base = invite_links_base
     try:
         await _loop(
-            session_factory, interval=interval, stop=stop, build_invite_url=build_invite_url
+            session_factory,
+            interval=interval,
+            stop=stop,
+            build_invite_url=build_invite_url,
+            transport=transport,
         )
     finally:
         with _status_lock:
@@ -379,6 +402,7 @@ async def _loop(
     interval: float,
     stop: threading.Event,
     build_invite_url: Callable[[str], str] | None = None,
+    transport: AppMailTransport | None = None,
 ) -> None:
     while not stop.is_set():
         # Waits in a worker thread on ``stop`` itself, so a shutdown wakes
@@ -387,7 +411,11 @@ async def _loop(
             break
         try:
             visited = await asyncio.to_thread(
-                run_pass, session_factory, stop=stop, build_invite_url=build_invite_url
+                run_pass,
+                session_factory,
+                stop=stop,
+                build_invite_url=build_invite_url,
+                transport=transport,
             )
         except Exception as exc:
             with _status_lock:

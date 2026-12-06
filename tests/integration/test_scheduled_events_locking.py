@@ -56,7 +56,7 @@ def _reminder_rows(db: Session, session: ReviewSession) -> list[EmailOutbox]:
         for row in db.execute(
             select(EmailOutbox).where(EmailOutbox.session_id == session.id)
         ).scalars()
-        if (row.correlation_id or "").startswith("reminder:")
+        if (row.correlation_id or "").startswith("scheduled-reminder:")
     ]
 
 

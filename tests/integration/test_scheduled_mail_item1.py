@@ -105,6 +105,7 @@ def test_the_lifespan_hands_the_clock_a_builder_from_the_mounts_base_url(
         now: object = None,
         stop: threading.Event | None = None,
         build_invite_url: Callable[[str], str] | None = None,
+        **_kwargs: object,
     ) -> int:
         seen.append(build_invite_url("tok") if build_invite_url else None)
         return 0
