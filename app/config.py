@@ -106,7 +106,7 @@ class Settings(BaseSettings):
     # (`invite_offsets`, `reminder_offsets`) time the Workflow card's due
     # prompts instead (14F rung 5a), the page-view pass (and the clock, rung 1) fires no
     # scheduled invite or reminder, and no page promises automatic
-    # sending. Segment 14G turns it on (`guide/no_scheduling_fallback.md`).
+    # sending. Segment 14G turns it on (`guide/archive/no_scheduling_fallback.md`).
     # The test suite sets it on, as for Rehydrate, so the auto-send
     # machinery stays covered; `tests/integration/test_scheduled_send_off.py`
     # pins the shipped default.

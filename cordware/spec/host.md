@@ -176,8 +176,13 @@ TLS ended in front of it. Read once with `CORDWARE_APPS`.
   `X-Forwarded-Host`, `X-Forwarded-Proto`) is read, so no request can move
   the origin. Lifespan events pass through.
 
-A link built with no request has no origin to read; segment 14B's worker
-owns that when it lands.
+- **For a link built with no request** (segment 14G Item 1). A clock's
+  link has no request to read an origin from, so when the setting is set
+  the host stores each mounted application's public base URL on its
+  `state` as `public_base_url` before any lifespan runs: the origin and the
+  mount path, with no trailing slash (`public_base_url`), such as
+  `https://cordware.nus.edu.sg/reviewrobin`. Unset, the attribute is
+  `None`, and an application builds no link without a request.
 
 ## Compression
 

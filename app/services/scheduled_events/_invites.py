@@ -18,8 +18,10 @@ from app.json_shapes import json_list
 from app.services import audit, linked_apps
 from app.services import invitations as invitations_service
 from app.services import session_lifecycle as lifecycle
+from app.services.session_guard import SessionBusy
 
 from ._duration import parse_iso_duration
+from ._entry_retry import record_entry_failure
 from ._fired import fired_offsets
 from ._shared import (
     _OFFSET_MAX_MAGNITUDE,
@@ -166,18 +168,42 @@ def _observe_scheduled_invites(
             return
         fire_at, offset_index, offset_str = pending[0]
         handled.add(offset_index)
-        _fire_invite_entry(
-            db,
-            locked,
-            offset_index=offset_index,
-            offset_str=offset_str,
-            anchor_iso=anchor_iso,
-            scheduled_iso=fire_at.isoformat(),
-            now=now,
-            correlation_id=correlation_id,
-            build_invite_url=build_invite_url,
-        )
-        db.commit()
+        try:
+            _fire_invite_entry(
+                db,
+                locked,
+                offset_index=offset_index,
+                offset_str=offset_str,
+                anchor_iso=anchor_iso,
+                scheduled_iso=fire_at.isoformat(),
+                now=now,
+                correlation_id=correlation_id,
+                build_invite_url=build_invite_url,
+            )
+            db.commit()
+        except (audit.AuditDetailValidationError, SessionBusy):
+            raise
+        except Exception as exc:
+            # The entry rolls back whole (findings Bc3); the attempt is
+            # recorded, and at the cap the entry gives up for good
+            # (14G Item 1). Below it, the failure goes on to the
+            # observer, which holds activation as before.
+            db.rollback()
+            if record_entry_failure(
+                db,
+                session,
+                kind="invite",
+                context={
+                    "anchor_at": anchor_iso,
+                    "offset_index": offset_index,
+                    "offset": offset_str,
+                    "scheduled_at": fire_at.isoformat(),
+                },
+                error=exc,
+                correlation_id=correlation_id,
+            ):
+                continue
+            raise
 
 
 def _fire_invite_entry(
@@ -275,9 +301,14 @@ def _dispatch_pending_invitations(
     queries happening to match.
     """
     sendable = invitations_service.list_sendable_invitations(db, session.id)
+    # Queued by an earlier entry and not yet sent (14G Item 1): queuing it
+    # again would rotate the link under the waiting row.
+    awaiting = invitations_service.awaiting_dispatch_invitation_ids(db, session.id)
 
     sent = 0
     for row in sendable:
+        if row.invitation.id in awaiting:
+            continue
         invitations_service.send_invitation(
             db,
             invitation=row.invitation,
@@ -288,6 +319,8 @@ def _dispatch_pending_invitations(
             correlation_id=correlation_id,
             trigger="scheduled",
             commit=False,
+            # Queued, not sent, until a send of the row (findings N10).
+            stamp_sent=False,
         )
         sent += 1
     return sent

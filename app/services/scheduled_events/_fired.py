@@ -26,15 +26,19 @@ from ._shared import _ensure_aware_utc, _flushed_id, lock_session
 _EVENT_TYPES = {
     # ``_handled`` is the operator's Mark as done on a due prompt (14F
     # rung 5b): consumed like a sent entry, so 14G never sends it.
+    # ``_failed_persistent`` is an entry that gave up after its retries
+    # (14G Item 1): consumed, so it is not tried again on that anchor.
     "invite": (
         "session.scheduled_invites_fired",
         "session.scheduled_invites_skipped",
         "session.scheduled_invites_handled",
+        "session.scheduled_invites_failed_persistent",
     ),
     "reminder": (
         "session.scheduled_reminders_fired",
         "session.scheduled_reminders_skipped",
         "session.scheduled_reminders_handled",
+        "session.scheduled_reminders_failed_persistent",
     ),
 }
 

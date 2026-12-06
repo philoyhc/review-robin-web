@@ -229,9 +229,9 @@ def observe_scheduled_events(
     invite-dispatch path (``send_invitation`` in
     ``app.services.invitations``). The route-layer caller passes one
     that returns ``str(request.url_for("reviewer_invite", token=token))``.
-    When omitted the invite trigger no-ops (a stand-alone
-    background-worker dispatch path will plumb a deployment-base-URL
-    closure here).
+    When omitted the invite and reminder triggers no-op. The clock
+    passes one built from the host's public base URL (14G Item 1,
+    `_clock.invite_url_builder`).
 
     The ``(db, session, now, correlation_id, …)`` contract is what
     each trigger consumes; ``now`` is resolved once up-front so all
@@ -285,8 +285,8 @@ def _observe_all(
     # and activation, with no invites to wait for, runs as usual.
     send = scheduled_send_enabled()
     if send and build_invite_url is None and session.invite_offsets:
-        # Sending on but no invite-URL builder (the clock's pass, until
-        # 14G gives it one): the invites cannot fire here, so activation
+        # Sending on but no invite-URL builder (the clock's pass with no
+        # public origin, 14G Item 1): the invites cannot fire here, so activation
         # waits for a page view that can, rather than clearing the Start
         # their offsets resolve against.
         invites_ok = False
@@ -374,12 +374,12 @@ def _run_guarded(
     Returns whether it ran without raising.
 
     Activation has its own retry and ``failed_persistent`` terminal
-    state; invites and reminders do not yet (work in progress awaiting
-    Azure, ``guide/post_azure_todo_checklist.md`` item 7). Until then an
-    uncaught render, outbox or audit error would propagate out of this
-    observer and fail the GET that ran it — Session Home, an Operations
-    page or the lobby, on every load.
-    Here it is rolled back, logged and recorded as
+    state, and so does each invite and reminder entry since segment 14G
+    Item 1 (`_entry_retry`): an entry records its attempt, and below the
+    cap its failure still comes here. An uncaught render, outbox or
+    audit error would otherwise propagate out of this observer and fail
+    the GET that ran it — Session Home, an Operations page or the lobby,
+    on every load. Here it is rolled back, logged and recorded as
     ``session.scheduled_event_failed``; the next visit tries again.
 
     An audit-schema error is re-raised: it only ever raises in strict

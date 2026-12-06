@@ -216,6 +216,15 @@ def parse_public_origin(raw: str | None, *, local: bool) -> PublicOrigin | None:
     return PublicOrigin(scheme=scheme, host=host, port=port, netloc=netloc)
 
 
+def public_base_url(origin: PublicOrigin | None, mount_path: str) -> str | None:
+    """The absolute URL a mounted application is served from, such as
+    ``https://cordware.nus.edu.sg/reviewrobin``, with no trailing slash;
+    ``None`` when no public origin is set."""
+    if origin is None:
+        return None
+    return f"{origin.scheme}://{origin.netloc}{mount_path.rstrip('/')}"
+
+
 #: Bodies smaller than this go out as they are: compressing them saves
 #: less than the header costs.
 GZIP_MINIMUM_SIZE = 1000
@@ -498,6 +507,12 @@ def create_app(
 
     for entry, sub_app in mounted:
         host.mount(entry.path, sub_app)
+        # A link built with no request (a clock's) has no origin to read:
+        # each mounted application is told where it is served from, when
+        # the origin is set (14G Item 1).
+        state = getattr(sub_app, "state", None)
+        if state is not None:
+            state.public_base_url = public_base_url(origin, entry.path)
     add_host_error_logging(host, [entry.path for entry, _ in mounted])
     # Compression for every response the host serves: nothing in front of
     # it compresses (`docs/performance.md` Finding 5: the lobby measured

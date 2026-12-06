@@ -29,6 +29,9 @@ class ClockCard:
     last_failure_label: str
     failures: int
     skips_label: str
+    #: Where the clock's invite links point, or why it builds none
+    #: (segment 14G Item 1).
+    invite_links_label: str
 
 
 def _plural(n: int, word: str) -> str:
@@ -88,6 +91,12 @@ def clock_card(
         skips_label=(
             f"{_plural(status.busy_sessions, 'session')} busy, "
             f"{_plural(status.held_elsewhere, 'pass')} held by another process"
+        ),
+        invite_links_label=(
+            f"From {status.invite_links_base}"
+            if status.invite_links_base
+            else "None: no public origin (CORDWARE_PUBLIC_ORIGIN), so the clock queues "
+            "no invitation or reminder"
         ),
     )
 

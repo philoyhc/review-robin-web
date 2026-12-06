@@ -56,6 +56,12 @@
             {% for item in due.failed_activations %}{{ item.at | format_datetime }}, {{ session_ref(item) }}{% if not loop.last %}<br>{% endif %}{% endfor %}
           {%- else -%}None{%- endif -%}
         </dd>
+        <dt>Scheduled sends that gave up, 7 days</dt>
+        <dd data-due-failed-sends>
+          {%- if due.failed_sends -%}
+            {% for item in due.failed_sends %}{{ item.at | format_datetime }}, {{ session_ref(item) }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+          {%- else -%}None{%- endif -%}
+        </dd>
       </dl>
     </div>
   </div>
@@ -66,6 +72,8 @@
       <dl class="status-list">
         <dt>Scheduled send</dt>
         <dd data-sending-scheduled>{{ instance.scheduled_send_label }}</dd>
+        <dt>Invite links on the clock</dt>
+        <dd data-sending-links>{{ clock.invite_links_label }}</dd>
       </dl>
     </div>
 

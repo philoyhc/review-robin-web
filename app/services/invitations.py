@@ -268,9 +268,13 @@ def generate_invitations(
 
 
 SUPERSEDED_MESSAGE = "Not sent: the invitation's link was regenerated first."
+#: A queued row whose link a later send rotated (14G Item 1).
+REPLACED_MESSAGE = "Not sent: a later send replaced the invitation's link."
 
 
-def _supersede_queued(db: Session, invitation_ids: list[int]) -> None:
+def _supersede_queued(
+    db: Session, invitation_ids: list[int], message: str = SUPERSEDED_MESSAGE
+) -> None:
     """Fail the still-queued rows carrying these invitations' old links,
     so a send already queued cannot go out with a dead link: its claim
     finds nothing to claim (14F rung 3a, Codex)."""
@@ -279,9 +283,27 @@ def _supersede_queued(db: Session, invitation_ids: list[int]) -> None:
     db.execute(
         update(EmailOutbox)
         .where(EmailOutbox.invitation_id.in_(invitation_ids), EmailOutbox.status == "queued")
-        .values(status="failed", error_message=SUPERSEDED_MESSAGE)
+        .values(status="failed", error_message=message)
         .execution_options(synchronize_session=False)
     )
+
+
+def awaiting_dispatch_invitation_ids(db: Session, session_id: int) -> set[int]:
+    """The session's invitations with an invitation email still queued:
+    a scheduled send recorded but not yet sent (14G Item 1), which a
+    later scheduled entry must not queue again."""
+    return {
+        iid
+        for iid in db.execute(
+            select(EmailOutbox.invitation_id).where(
+                EmailOutbox.session_id == session_id,
+                EmailOutbox.kind == INVITATION_KIND,
+                EmailOutbox.status == "queued",
+                EmailOutbox.invitation_id.is_not(None),
+            )
+        ).scalars()
+        if iid is not None
+    }
 
 
 @dataclass
@@ -445,8 +467,16 @@ def send_invitation(
     trigger: str = "operator",
     outbox_correlation_id: str | None = None,
     commit: bool = True,
+    stamp_sent: bool = True,
 ) -> SendResult:
     """Mint a fresh token, write an outbox row, flip invitation to ``sent``.
+
+    ``stamp_sent=False`` is the scheduled pass's (14G Item 1, findings
+    N10): it queues the row and records ``invitation.queued``, leaving
+    the invitation ``pending`` until a send of the row stamps it, so no
+    invitation reads sent before an email has gone. Either way the
+    invitation's other still-queued rows carry the link this send
+    rotates, so they fail as replaced rather than go out dead.
 
     The DB only ever stores the sha256 hash, so each send rotates the token
     and the previous URL (if any) becomes stale. The raw token is preserved
@@ -471,6 +501,7 @@ def send_invitation(
     """
     raw_token, token_hash = _new_token()
     invitation.token_hash = token_hash
+    _supersede_queued(db, [invitation.id], REPLACED_MESSAGE)
 
     invite_url = build_invite_url(raw_token)
     subject, body = email_templates.render_invitation(review_session, reviewer, invite_url)
@@ -493,19 +524,24 @@ def send_invitation(
     db.flush()
 
     # The row stays ``queued`` until a transport sends it and stamps
-    # ``sent`` or ``failed`` (`guide/email_and_scheduling.md`,
+    # ``sent`` or ``failed`` (`guide/archive/email_and_scheduling.md`,
     # recommendation 1, settled 2026-11-02). The invitation records that the operator sent
     # it: ``sent`` here means the send was recorded, not delivered.
-    now = datetime.now(UTC)
-    invitation.status = "sent"
-    invitation.sent_at = now
-    invitation.opened_at = None
+    if stamp_sent:
+        now = datetime.now(UTC)
+        invitation.status = "sent"
+        invitation.sent_at = now
+        invitation.opened_at = None
     db.flush()
 
     audit.write_event(
         db,
-        event_type="invitation.sent",
-        summary=(f"Sent invitation #{invitation.id} to {reviewer.email}"),
+        event_type="invitation.sent" if stamp_sent else "invitation.queued",
+        summary=(
+            f"Sent invitation #{invitation.id} to {reviewer.email}"
+            if stamp_sent
+            else f"Queued invitation #{invitation.id} to {reviewer.email}"
+        ),
         actor_user_id=user.id if user is not None else None,
         session=review_session,
         refs={
@@ -987,9 +1023,13 @@ def send_reminder(
     correlation_id: str | None = None,
     outbox_correlation_id: str | None = None,
     commit: bool = True,
+    stamp_sent: bool = True,
 ) -> ReminderResult:
     """Send a reminder reusing the previously-issued invitation's token,
     its link built again by ``build_invite_url`` (findings C1).
+
+    ``stamp_sent=False`` is the scheduled pass's (14G Item 1): the row is
+    queued and ``last_reminder_at`` waits for a send of it.
 
     Falls back to ``send_invitation`` (rotates the token, writes a fresh
     ``kind='invitation'`` outbox row) when no invitation outbox row exists
@@ -1028,8 +1068,10 @@ def send_reminder(
             correlation_id=correlation_id,
             outbox_correlation_id=outbox_correlation_id,
             commit=commit,
+            stamp_sent=stamp_sent,
         )
-        invitation.last_reminder_at = datetime.now(UTC)
+        if stamp_sent:
+            invitation.last_reminder_at = datetime.now(UTC)
         db.flush()
         if commit:
             db.commit()
@@ -1054,8 +1096,8 @@ def send_reminder(
     db.flush()
 
     # ``queued`` until a transport sends it, as for invitations.
-    now = datetime.now(UTC)
-    invitation.last_reminder_at = now
+    if stamp_sent:
+        invitation.last_reminder_at = datetime.now(UTC)
     db.flush()
     if commit:
         db.commit()

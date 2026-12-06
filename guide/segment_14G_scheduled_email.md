@@ -137,6 +137,21 @@ questions, the shared-mailbox question, the checklist's items 7 (the
 auto-send caption, now Item 3) and 9 (the confirmation backlog, now Item
 4). Order: Item 1, then 2, 3, 5, 4. Nothing built yet.
 
+**Item 1, at build (2026-12-06).** Three things the ladder line did not
+name, each needed for its own Definition of done:
+
+- *The origin reaches the app through the host*, not a second read of
+  `CORDWARE_PUBLIC_ORIGIN`: the host stores each mount's public base URL on
+  its `state` (`cordware/spec/host.md`), so the parsing stays in one place.
+- *The clock had to learn to visit a session with a send due*: invite and
+  reminder entries fall before Start and End, which were all it picked
+  (`due_session_ids(include_sends=…)`); entry retries keep activation's
+  15-minute spacing on the clock.
+- *N10 needed a waiting-row rule*: with the invitation left `pending`, a
+  later entry would queue it again and rotate the waiting row's link, so
+  a later entry skips an invitation whose email still waits, and any send
+  of an invitation fails its still-queued rows as replaced.
+
 ## Item 1 — the clock queues on time
 
 ### PR ladder
@@ -355,17 +370,14 @@ Until this item ships, operators share 14F's session link instead.
 - ~~**Item 5's driver**~~ — (b), the clock (2026-12-06).
 - ~~**Path (a) or (b)**~~ — (b): IT granted the mailbox, 2026-12-04.
 - ~~**Which operator's token sends under (a)**~~ — moot.
-- **From and Reply-To:** the mailbox as sender, the operator who set the
-  schedule as Reply-To (proposed). For a bulk send on a click, the
-  clicking operator. Author, before Item 2.
-- **One mailbox for every mounted app:** an application `Mail.Send`
-  permission on one mailbox is a host-level credential every mounted app
-  could reach (the retired `guide/archive/interoperability.md` §2). IT
-  granted one Cordware-wide mailbox: rule it accepted, or ask IT for one
-  per app. Author, before Item 2.
+- ~~**From and Reply-To**~~ — the mailbox as sender, the operator as
+  Reply-To (author, 2026-12-06).
+- ~~**One mailbox for every mounted app**~~ — shared, accepted (author,
+  2026-12-06). The scope check passed the same day: a send as another
+  mailbox is refused (`cordware` #244).
 - **When to switch the setting on:** with Item 3 only, or as soon as
   Item 2's dispatch lands. Author.
-- **The retry cap:** proposed activation's. Author, at Item 1.
+- ~~**The retry cap**~~ — activation's, three retries (Item 1, 2026-12-06).
 - **Do due-action prompts also go to the owner by email?** Proposed no.
   Author. *(From the retired fallback note.)*
 - **Per deployment or per session?** Proposed per deployment. *(Same.)*
