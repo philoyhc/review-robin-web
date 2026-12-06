@@ -30,7 +30,8 @@ A decision without a named alternative is a description.
 A new page: its device class only if it departs from spec/visual_style_rrw.md
 "Device classes" (operator desktop-oriented, /me responsive where feasible).
 Touching a CSV contract, an identifier or a cross-app seam: check
-guide/interoperability.md first. -->
+spec/handoffs.md and docs/interoperability_example.md "Rules for new
+work" first. -->
 
 ## Semantics
 

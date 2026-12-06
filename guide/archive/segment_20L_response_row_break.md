@@ -77,7 +77,7 @@ Taken 2026-11-11 at `0af35e9`.
 - The reviewee results and observer collation pages: they keep one row per reviewee.
 - An instrument-wide one-per-line layout (that is 20K).
 
-## Doc impact
+## Doc impact — set aside, never built
 
 - `spec/reviewer-surface.md` — row breaks under *Per-instrument table*, and grouped-row sorting.
 - `spec/instruments.md` — the per-field ¶ toggle.

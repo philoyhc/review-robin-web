@@ -897,6 +897,11 @@ no new rule.
 **Ships.** A four-PR sequence that carves the three offending
 templates into per-concern partials:
 
+*Re-measured 2026-12-06: `instruments_index.html` 7,866 lines,
+`session_extract_data.html` 2,813, `base.html` 7,347, all uncarved; the
+per-band LOC targets below are from 2026-06-05 and need re-taking
+before a carve.*
+
 | Template | LOC (2026-06-05) | Carve target |
 |---|---:|---|
 | `app/web/templates/operator/instruments_index.html` | 5,342 | Per-band partials: `_band3_card.html` (PR E1, ~1,700 LOC, largest single block first), `_band1_card.html` (PR E2, ~650 LOC, includes mid-file `<script>`), `_band2_card.html` (PR E3, ~2,150 LOC including dynamic preview JS — riskiest carve because Band 2 JS reads Band 3 row state; lands last so the Band 3 partial boundary is already proven). |
@@ -1232,38 +1237,21 @@ actions. Inherited from Segment 5A
 (`guide/archive/segment_05A.md`), which provisioned dev Postgres
 with the simplest acceptable infrastructure choices.
 
-- **Move `DATABASE_URL` (and any other secrets) to Key Vault
-  references.** Segment 5A stored the connection string as a
-  plain App Service App Setting and as a GitHub Actions secret.
-  For staging/production, switch the App Setting to a Key Vault
-  reference and assign the App Service a managed identity with
-  `Get` permissions on the relevant secrets.
 - **Migration-on-deploy safety controls.** Segment 5A's
   migrate-on-deploy step fails the workflow if migration fails,
   but does not gate destructive migrations. Add: a
   manual-approval gate for staging/production deploys, a
   "long migration" detector, and a documented rollback
   playbook.
-- **Staging slot / environment.** *Superseded (author, 2026-10-24: one
-  Azure host).* Production is released privately from a chosen `main`
-  commit, not promoted through a dev or staging slot
-  (`docs/deployment.md`).
 - **Application Insights resource.** Segment 14A PR 1 ships
   structured logging that is App-Insights-ingestible;
   provisioning the resource and wiring its connection string is
   the remaining portal step.
 
-- **VNet integration / private endpoints for Postgres on the dev slot.**
-  *Superseded (author, 2026-10-24: one Azure host).* The personal dev
-  slot, left dormant, still uses public access with firewall rules.
-  The institutional environment already has VNet integration, private endpoints
-  for the Web App and Key Vault and a privately provisioned Postgres
-  (recorded privately with the deployment), and the dormant slot is not
-  revived (its notes archived with the deployment, 2026-11-02).
-
-The institutional database URLs are Key Vault references (2026-10-24); the
-Insights connection string is tracked privately with the deployment. Email dispatch is
-queued as Segment 14B (`guide/todo_master.md`).
+The institutional database URLs are Key Vault references (2026-10-24),
+and the staging slot and the dev slot's VNet were superseded by one Azure
+host (author, 2026-10-24; trimmed 2026-12-06). The Insights connection
+string is tracked privately with the deployment.
 
 ### 2. Postgres platform migrations (destructive, Postgres-only)
 
@@ -1366,10 +1354,11 @@ deployment outside Microsoft 365, or a tenant that refuses Graph sending.
 
 *Filed 2026-11-02, from 14B's appendix.* Results-ready notices and
 acknowledgement nudges to reviewees and observers; the detail is in the
-archived 14B appendix. Notifications by hand ride 14F; nudges on a clock
-wait for 14G. Magic-link landings for them (W21) are in
-`guide/magic_links.md`. **Lift trigger:** 14F shipped and an operator
-asking to notify reviewees.
+archived 14B appendix. 14F sends by hand from the operator's mailbox
+only to reviewers; notices to reviewees and observers, by hand or on a
+clock, ride 14G's send path. Magic-link landings for them (W21) are in
+`guide/magic_links.md`. **Lift trigger:** 14G's send path (its Item 2)
+lands and an operator asks to notify reviewees (re-checked 2026-12-06).
 
 ### More System Status reports (22G Item 1's later candidates)
 
@@ -1395,23 +1384,17 @@ its model, so the cards and their copy are shared.
 
 Aspirational directions deliberately *not* on the roadmap. Each entry states the idea, why it is off the roadmap, what is being done instead, and what evidence would move it back on.
 
-### Interoperability: ApplyDesk or RA Lifecycle ↔ Review Robin (author, 2026-11-04)
+### A row break after a response field (20L, set aside 2026-11-12)
 
-**The idea.** One-click initiate → observe → retrieve between Cordware
-applications: a coordinating app creates a populated RRW draft, shows
-its status, and pulls its results
-(`cordware/docs/cordware_interoperability_consolidated_spec_v0.3.md`,
-with its agent handoff).
+**The idea.** A per-field *Next row after this field*, so a reviewee's
+later response fields continue on a further line under their own headers
+(`guide/archive/segment_20L_response_row_break.md`).
 
-**Why off the roadmap.** Neither consumer exists yet: ApplyDesk is a
-functional spec, and RA Lifecycle waits on Residential's core.
+**Why off the roadmap.** 20K's stacked layout answered Review Robin's
+need (author, 2026-11-12).
 
-**Instead.** The spec is parked in `cordware/docs/` with the author's
-rulings (§13): v1 sends rosters only, and one person must be an
-operator in both apps.
-
-**What brings it back.** ApplyDesk or RA Lifecycle further along; then
-start with the handoff's §3 reconciliation report.
+**What brings it back.** Apply Desk asking for a wide form split across
+lines.
 
 ### AG Grid (or an equivalent JS data-grid) for the reviewer surface
 

@@ -40,10 +40,9 @@ is the author's call.
    and confirmations from 14E's clock, turning the offset fields from
    prompts (14F rung 5) back into sends. **Plan:**
    `guide/segment_14G_scheduled_email.md` (a draft, 2026-11-05); Item 1 can be built now,
-   Items 2–4 wait on IT. See also
-   `guide/no_scheduling_fallback.md`. A shared mailbox under an app-wide
-   permission is a credential every mounted app could reach: plan one
-   per app, or rule a shared one accepted (`guide/interoperability.md` §2).
+   Items 2–4 wait on IT. A shared mailbox under an app-wide permission is
+   a credential every mounted app could reach: plan one per app, or rule
+   a shared one accepted (14G's open questions).
    **Switching `RRW_SCHEDULED_SEND` on** (14E rung 0) would fire every
    reminder already past due on every open session in one pass, after
    operators may have reminded by hand: 14G marks those skipped, not

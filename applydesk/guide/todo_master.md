@@ -1020,7 +1020,7 @@ Segments in order; each gets a plan in this folder when it starts.
 - **The 23A open items (AD6):** ~~`reviewees.unreachable_for_results` on
   every application ID~~ (not raised under the `release` lock, RRW 23F);
   two concurrent first posts of one transfer; the
-  new-user race in `get_or_create_user` (`guide/interoperability.md` §4).
+  new-user race in `get_or_create_user` (`guide/archive/interoperability.md` §4).
 - **Unattended send (AD7):** Cordware's host sends as the signed-in
   user (`cordware/graph.py`, `/me/sendMail`); a send with no one signed
   in shares RRW segment 14G's open question for IT.
