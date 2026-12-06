@@ -1030,7 +1030,7 @@ no caption: the trigger skips every entry (`linked_app_email_off`,
 | set | set | yes | yes | ✓ "Auto-send scheduled at «X». System will dispatch automatically; you can also Send all now." |
 
 In this table **Prepared?** follows the trigger: `validated` or `ready`.
-**Known defect** (`guide/post_azure_todo_checklist.md` item 7): the
+**Known defect** (`guide/segment_14G_scheduled_email.md` Item 3): the
 caption builder tests `is_draft` and then `is_ready`, so it treats
 `expired` and `archived` as prepared — with invitations it shows those
 states the ✓ "System will dispatch automatically" row, without them the

@@ -27,22 +27,24 @@ Two sibling registers hold the open work that is not queued here:
 ### Queued segments
 
 20 is **gated on the institutional Azure deployment concluding**
-(decision 2026-09-05); 14G is gated on IT. 14B was retired 2026-11-02
-for 14E, 14F and 14G. The
-host is provisioned and serving Review Robin since 2026-10-31; whether
-the deployment has *concluded* (verified, the personal web app retired)
-is the author's call.
+(decision 2026-09-05). 14G's gate lifted on 2026-12-04, when IT granted
+the notifications mailbox. 14B was retired 2026-11-02 for 14E, 14F and
+14G. The host is provisioned and serving Review Robin since 2026-10-31;
+whether the deployment has *concluded* (verified, the personal web app
+retired) is the author's call.
 
-**Order (author, 2026-11-12):** 14G when IT answers.
+**Order (author, 2026-11-12; 2026-12-06):** 14G, revised for the
+mailbox.
 
-1. **14G — Scheduled email** (gated on IT: offline sending as the
-   operator, else a dedicated mailbox). Sends due invitations, reminders
-   and confirmations from 14E's clock, turning the offset fields from
-   prompts (14F rung 5) back into sends. **Plan:**
-   `guide/segment_14G_scheduled_email.md` (a draft, 2026-11-05); Item 1 can be built now,
-   Items 2–4 wait on IT. A shared mailbox under an app-wide permission is
-   a credential every mounted app could reach: plan one per app, or rule
-   a shared one accepted (14G's open questions).
+1. **14G — Scheduled email** (unblocked 2026-12-04: application
+   `Mail.Send` on one Cordware notifications mailbox, sent through by
+   the host's `cordware/app_mail.py`). Sends due invitations, reminders
+   and confirmations from 14E's clock, and paces bulk sends, turning the
+   offset fields from prompts (14F rung 5) back into sends and the bulk
+   buttons on. **Plan:** `guide/segment_14G_scheduled_email.md` (revised
+   2026-12-06); order Items 1, 2, 3, 5, 4. **Before Item 2:** the author
+   records U5's scope check, and rules on From / Reply-To and on one
+   mailbox for every app (14G's open questions).
    **Switching `RRW_SCHEDULED_SEND` on** (14E rung 0) would fire every
    reminder already past due on every open session in one pass, after
    operators may have reminded by hand: 14G marks those skipped, not
