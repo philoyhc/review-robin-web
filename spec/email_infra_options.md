@@ -11,7 +11,10 @@ operator's own mailbox (`cordware/spec/identity.md`, "Graph"). It is
 `EmailTransport` Protocol as `SmtpEmailTransport`, which stays for a
 deployment outside Microsoft 365 (its per-operator settings on the
 `users` table are edited by no page, `spec/settings_inventory.md` §1).
-Nothing sends on a clock: a send needs an operator's token.
+**The clock sends through the app-only path**, as the host's notifications
+mailbox with nobody signed in: `AppMailTransport` over `cordware.app_mail`
+(Option B, "As built" below). It sends only the rows a scheduled pass queued
+(`spec/lifecycle.md` §8.3).
 
 The rest of this document is the architectural target: **what the app
 needs in place so that adding any single further email backend is a
@@ -41,7 +44,8 @@ reminder paths.** Options B–D below are alternatives, not built.
 In scope:
 
 - **Delegated Graph** (in use): the signed-in operator's token and
-  mailbox, on a click. Described under "The sender abstraction" and
+  mailbox, on a click. The app-only path (Option B, in use) sends the
+  clock's rows. Described under "The sender abstraction" and
   "Delegated Graph, as built".
 - **Option A** — SMTP relay (the existing path, generalised for
   production SMTP relay use as well as the dev local server).
@@ -55,9 +59,6 @@ In scope:
 
 Not in scope:
 
-- Sending on a clock. The delegated send needs an operator's token,
-  so nothing mails without a click; a send that needs no operator
-  session is Option B's, or another backend's.
 - Logic Apps as an indirection layer. Adds operational complexity
   without enough payoff for this app's scope.
 
@@ -130,7 +131,7 @@ Each backend is a separate implementation of `EmailTransport`:
   (`cordware.graph.mailer_for`): `POST /me/sendMail` with the
   operator's token, or `FakeMailer` under fake auth, which sends
   nothing. Implemented; see "Delegated Graph, as built". The
-  application-permission flavour is Option B below.
+  application-permission flavour is `AppMailTransport` (Option B below).
 - `AcsEmailTransport` — uses Azure Communication Services. Not
   yet implemented.
 - `ThirdPartyApiEmailTransport` — uses a third-party service's
@@ -441,10 +442,20 @@ uses this transport today (delegated Graph is the one in use).
 
 ### Option B — Microsoft Graph (application permission)
 
-**Status.** Not implemented. `GraphEmailTransport` in
-`app/services/email_send.py` is the *delegated* flavour (see "Delegated
-Graph, as built"); this option is the application-permission
-alternative, which sends without an operator session.
+**Status.** In use, for the clock's scheduled invitations and reminders.
+`AppMailTransport` in `app/services/email_send.py` sends through the
+host's `cordware.app_mail` (`cordware/spec/identity.md`, "Sending as the
+notifications mailbox"), beside the *delegated* `GraphEmailTransport` (see
+"Delegated Graph, as built"), which sends on an operator's click.
+
+**As built.** The host holds the app-only credential and token; `app/`
+holds none and calls the host's mailer. The sender is the notifications
+mailbox (`from_addr` and `from_display_name` are not sent); `reply_to` is
+the operator who last set that kind of schedule, else the session's creator.
+Each message has one addressee in *To*, plus the rendered Cc and Bcc. The
+host never retries, so a refused send is stamped `failed` with its kind.
+The rest of this section describes the option as first scoped; where it
+differs, the host's spec governs.
 
 **What it is.** The app authenticates to Microsoft Entra
 (Azure AD) as a registered application, gets a token with
