@@ -16,7 +16,9 @@ from typing import Protocol
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from jinja2.runtime import Context
-from starlette.requests import HTTPConnection
+from starlette.requests import HTTPConnection, Request
+
+from cordware.identity import Identity, current_identity, fake_switch, institution_name
 
 
 def url_path(request: HTTPConnection, path: str) -> str:
@@ -49,4 +51,39 @@ def _add_globals(env: _HasGlobals, **values: object) -> None:
     env.globals.update(values)
 
 
-_add_globals(templates.env, url=_url, host_url=_host_url)
+#: The switcher's places, in order (`cordware/spec/header_chrome.md` §3).
+#: Admin joins them with the grant work (segment U7, "Semantics").
+PLACES: tuple[tuple[str, str], ...] = (("All tools", "/"),)
+
+
+def initials(label: str) -> str:
+    """The avatar's letters: the first two words' initials, as Apply Desk's."""
+    parts = [p for p in label.replace("@", " ").split() if p[:1].isalpha()]
+    return "".join(p[0] for p in parts[:2]).upper() or "?"
+
+
+def app_path(request: HTTPConnection) -> str:
+    """The request's path within the mount, ``/`` for the index."""
+    root = request.scope.get("root_path", "").rstrip("/")
+    path = request.url.path
+    return path[len(root) :] or "/" if root and path.startswith(root) else path
+
+
+def chrome(request: Request) -> dict[str, object]:
+    """What the bar needs on every page (segment U7): the viewer, or None,
+    their initials, the workspace's top line, the switcher's places with
+    the current one marked, and *Switch to …* on a local run."""
+    viewer: Identity | None = current_identity(request)
+    here = app_path(request)
+    return {
+        "viewer": viewer,
+        "initials": initials(viewer.display_label) if viewer else "?",
+        "top_line": institution_name(),
+        "places": [
+            {"label": label, "path": path, "current": here == path} for label, path in PLACES
+        ],
+        "switch": fake_switch(request),
+    }
+
+
+_add_globals(templates.env, url=_url, host_url=_host_url, chrome=chrome)

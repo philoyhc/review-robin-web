@@ -84,4 +84,7 @@ def test_the_upload_page_states_the_limits_and_the_caveats(client: TestClient) -
 
 def test_every_app_link_carries_the_mount(client: TestClient) -> None:
     for href in re.findall(r'href="(/[^"]*)"', client.get("/utilities/email-check/").text):
-        assert href in ("/", "/.auth/logout") or href.startswith("/utilities/"), href
+        # The host's own paths: the landing page, Sign out and, on a local
+        # run, the account menu's *Switch to …* (segment U7).
+        host = href in ("/", "/.auth/logout") or href.startswith("/.cordware/switch-identity")
+        assert host or href.startswith("/utilities/"), href
