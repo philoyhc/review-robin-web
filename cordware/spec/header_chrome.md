@@ -1,11 +1,11 @@
 # Header chrome: one top bar across Cordware's applications
 
 **The shared contract for the top bar** in Review Robin, Residential
-Operations, Support Logs and Apply Desk. It is Cordware's because the bar
+Operations, Support Logs, Apply Desk and Utilities. It is Cordware's because the bar
 belongs to no one application. Each application's own spec states its
 share and points here: `spec/visual_style_rrw.md` ("Top bar"),
 `residentialapps/spec/residentialops_ui.md` §2 and
-`applydesk/spec/applications.md`.
+`applydesk/spec/applications.md` and `utilityapps/spec/utilities.md`.
 
 ## 1. Why
 
@@ -25,7 +25,7 @@ One row, scrolling away with the page, at every width.
 
 | Left | Right |
 |---|---|
-| The **app icon**, 28 px, then two lines: the **institution name** (12 px, subtle) over the **app or area name** (16 px, bold) and a ▾. The whole group opens the **switcher** (§3) | The **Light/Dark toggle**, the viewer's **name** (from 960 px), and the **avatar** (initials, accent background), which opens the **account menu** (§4) |
+| The **app icon**, 28 px, then two lines: the **institution name** (12 px, subtle) over the **app or area name** (16 px, bold) and a ▾. The whole group opens the **switcher** (§3) | The **Light/Dark toggle**, the viewer's **name** (from 960 px in Review Robin and Residential, from 900 px in Apply Desk and Utilities), and the **avatar** (initials, accent background), which opens the **account menu** (§4) |
 
 - **The icon replaces Residential's colored square.** It is the
   application's favicon, the one `cordware/web/app_icons.py` copies for
@@ -65,6 +65,7 @@ needed to open it.
 | Residential Operations | Its areas |
 | Support Logs | Its areas |
 | Apply Desk | Operator Lobby (operators); User Lobby |
+| Utilities | All tools |
 
 A viewer with only one place and no other application still gets the
 menu, for All applications. A page that registers no places shows the
@@ -175,7 +176,7 @@ more than one.
 
 ## 8. Each application's share
 
-**This file is the contract for all three**; each application builds its
+**This file is the contract for all four**; each application builds its
 own bar to it.
 
 - **Review Robin**: every surface, operator and participant (§1).
@@ -187,10 +188,16 @@ own bar to it.
 - **Apply Desk**: the bar of §2–§4 in
   `applydesk/templates/applydesk/base.html`; its top line is the
   workspace default until its operators have Units.
+- **Utilities**: the bar of §2–§4 in
+  `utilityapps/templates/utilities/base.html`, built from Apply Desk's in
+  its amber; its top line is the workspace default. The switcher's places
+  are All tools, then Cordware's All applications. The account menu holds
+  who, **Switch to …** and Sign out, and Switch to … lands on the index.
+  It has no Admin entry yet.
 
 ## 9. What holds
 
-- Every page of the three applications renders the bar of §2, with its
+- Every page of the four applications renders the bar of §2, with its
   own icon.
 - Review Robin's bar shows no version, no "Signed in as", no inline
   links; everything they offered is in the account menu.
