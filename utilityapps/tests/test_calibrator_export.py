@@ -123,3 +123,12 @@ def test_the_sample_downloads_in_the_input_s_shape(client: TestClient, kind: str
 
 def test_no_other_sample_kind(client: TestClient) -> None:
     assert client.get("/utilities/calibrator/sample.pdf").status_code == 404
+
+
+def test_a_long_carried_value_is_exported_as_loaded(client: TestClient) -> None:
+    note = "n" * 5000
+    body = _body()
+    body["file"]["carried"] = [[note], ["=Lim"], ["Ong"]]
+    response = client.post(EXPORT, json=body, headers=H)
+    assert response.status_code == 200
+    assert note.encode() in response.content

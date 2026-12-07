@@ -255,8 +255,10 @@ def _download(data: bytes, name: str, kind: str) -> Response:
     )
 
 
-def _text(value: object, limit: int = 1000) -> str:
-    if not isinstance(value, str) or len(value) > limit:
+def _text(value: object) -> str:
+    """Text the page sends back as it loaded it: any length the loaded file
+    had (the body's own cap bounds the whole)."""
+    if not isinstance(value, str):
         raise ValueError
     return value
 
@@ -294,7 +296,7 @@ def parse_file(body: dict[str, Any], marks: list[list[int | None]]) -> fileio.Lo
     if len(student_ids) != len(marks):
         raise ValueError
     return fileio.Loaded(
-        filename=_text(f.get("filename"), 255),
+        filename=_text(f.get("filename")),
         id_header=_text(f.get("idHeader")),
         ids=student_ids,
         columns=names,

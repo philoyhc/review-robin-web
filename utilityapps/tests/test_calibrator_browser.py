@@ -193,3 +193,13 @@ def test_keyboard_and_a_box_with_no_usable_value(page: Page) -> None:
     weight.fill("30")
     expect(page.locator("#cal-export-xlsx")).to_be_enabled()
     expect(page.locator("#cal-held")).to_be_empty()
+
+
+def test_the_slider_repairs_a_smoothing_box_with_no_usable_value(page: Page) -> None:
+    page.goto(PAGE)
+    page.locator("#cal-smoothing").fill("x")
+    expect(page.locator("#cal-export-xlsx")).to_be_disabled()
+    page.locator("#cal-slider").fill("0.3")
+    expect(page.locator("#cal-smoothing")).to_have_value("0.30")
+    expect(page.locator("#cal-smoothing-err")).to_be_empty()
+    expect(page.locator("#cal-export-xlsx")).to_be_enabled()

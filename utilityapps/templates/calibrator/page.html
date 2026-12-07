@@ -223,6 +223,7 @@
       slider.addEventListener("input", function () {
         settings.smoothing = Number(slider.value);
         $("cal-smoothing").value = Number(slider.value).toFixed(2);
+        mark("smoothing", null);  // the slider has put a good value in the box
         schedule();
       });
 
