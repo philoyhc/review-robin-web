@@ -15,6 +15,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from utilityapps.admin.routes import router as admin_router
+from utilityapps.calibrator.routes import router as calibrator_router
 from utilityapps.db import UtilityAppsSettings
 from utilityapps.diagnostics.routes import router as diagnostics_router
 from utilityapps.email_check.routes import router as email_check_router
@@ -82,4 +83,5 @@ def create_app() -> FastAPI:
     app.include_router(photo_poc_router)
     app.include_router(mail_poc_router)
     app.include_router(admin_router)
+    app.include_router(calibrator_router)
     return app

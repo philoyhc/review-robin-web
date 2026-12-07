@@ -1,0 +1,137 @@
+{% extends "utilities/base.html" %}
+{# The Calibrator (segment U6; brief §6). Rung 4, the scaffold: the empty
+   state, and with ?sample=1 the loaded state on a synthetic cohort, every
+   control inert. #}
+{% block title %}Calibrator{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% macro num(v, places=1) %}{% if v is none %}–{% else %}{{ "%.*f"|format(places, v) }}{% endif %}{% endmacro %}
+{% macro stepper(id, value, label, step) %}
+  <span class="cal-step">
+    <input type="text" inputmode="decimal" id="{{ id }}" value="{{ value }}" aria-label="{{ label }}" disabled>
+    <span class="cal-arrows">
+      <button type="button" aria-label="Raise {{ label }} by {{ step }}" disabled>▲</button>
+      <button type="button" aria-label="Lower {{ label }} by {{ step }}" disabled>▼</button>
+    </span>
+  </span>
+{% endmacro %}
+{% block content %}
+  <p class="crumbs"><a href="{{ url('/') }}">Utilities</a> › Calibrator</p>
+  <h1>Calibrator</h1>
+  <p class="sub">Calibrate one cohort's marks: set the target mean, spread and bounds, see the calibrated marks at once, adjust any by hand, and export both.</p>
+
+  {% if not loaded %}
+    <section class="card cal-empty" aria-labelledby="cal-load-h">
+      <h2 id="cal-load-h">Load a file</h2>
+      <label class="drop" for="cal-file">
+        <span class="drop-main">Choose a file or drop it here</span>
+        <span class="note">.xlsx or .csv, up to 2 MiB and 2,000 students</span>
+        <input type="file" id="cal-file" accept=".xlsx,.csv" disabled>
+      </label>
+      <p>Row 1 holds the <strong>weights</strong>, each above its mark column. Row 2 holds the <strong>headers</strong>; the first column is the <strong>student ID</strong>. Students start at row 3. Marks are whole numbers from 0 to 100, or blank; a column with no weight is carried through to the export.</p>
+      <p class="note">Download a sample: <span aria-disabled="true">.xlsx</span> · <span aria-disabled="true">.csv</span>. The file is read for this page only and never saved.</p>
+    </section>
+  {% else %}
+    {% set L = loaded %}
+    <div class="cal-grid">
+      <div class="cal-data">
+        <section class="card" aria-labelledby="cal-file-h">
+          <h2 id="cal-file-h">{{ L.filename }}</h2>
+          <p class="note">{{ L.rows | length }} students, weights in row 1, headers in row 2, ID column: {{ L.id_header }}. Read for this page only, not saved.</p>
+          <div class="actions tight"><button type="button" class="btn secondary" disabled>Replace file</button></div>
+        </section>
+
+        <section class="card" aria-labelledby="cal-weights-h">
+          <h2 id="cal-weights-h">Components and weights</h2>
+          <div class="cal-weights">
+            {% for h in L.headers %}
+              <label class="inline-field">{{ h }}
+                <input type="text" inputmode="decimal" value="{{ L.weights[loop.index0] | int }}" disabled>
+                <span class="note">{{ "%.0f"|format(L.shares[loop.index0] * 100) }}%</span>
+              </label>
+            {% endfor %}
+            <span class="note">Total weight {{ L.weights | sum | int }}</span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="cal-marks-h">
+          <h2 id="cal-marks-h">Marks</h2>
+          <div class="cal-toolbar">
+            <input type="text" placeholder="Search by ID" aria-label="Search by ID" disabled>
+            <select aria-label="Show" disabled><option>All rows</option><option>Changed</option><option>Tweaked</option><option>Needs attention</option></select>
+            <button type="button" class="btn secondary" disabled>Reset tweaks (0)</button>
+            <button type="button" class="btn secondary" disabled>Export CSV</button>
+            <button type="button" class="btn primary" disabled>Export Excel</button>
+          </div>
+          <div class="scroll cal-table-wrap">
+            <table class="cal-table">
+              <thead>
+                <tr>
+                  <th rowspan="2" scope="col">{{ L.id_header }}</th>
+                  <th colspan="{{ L.headers | length + 1 }}" scope="colgroup">Original</th>
+                  <th colspan="{{ L.headers | length + 1 }}" scope="colgroup" class="cal-new">Calibrated</th>
+                  <th rowspan="2" scope="col" class="n">Change</th>
+                  <th rowspan="2" scope="col">Note</th>
+                </tr>
+                <tr>
+                  {% for h in L.headers %}<th scope="col" class="n">{{ h }}</th>{% endfor %}<th scope="col" class="n">Overall</th>
+                  {% for h in L.headers %}<th scope="col" class="n cal-new">{{ h }}</th>{% endfor %}<th scope="col" class="n cal-new">Overall</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in L.rows %}
+                  <tr>
+                    <th scope="row">{{ r.id }}</th>
+                    {% for m in r.marks %}<td class="n">{{ '' if m is none else m }}</td>{% endfor %}<td class="n">{{ num(r.overall) }}</td>
+                    {% for m in r.new %}<td class="n cal-new">{{ '' if m is none else m }}</td>{% endfor %}<td class="n cal-new">{{ num(r.new_overall) }}</td>
+                    <td class="n">{% if r.change > 0 %}<span class="cal-up">▲ {{ num(r.change) }}</span>{% elif r.change < 0 %}<span class="cal-down">▼ {{ num(-r.change) }}</span>{% else %}–{% endif %}</td>
+                    <td class="note">{% if not r.eligible %}Below cutoff, unchanged{% elif none in r.marks %}A blank, left blank{% elif 0 in r.marks %}A zero, left as zero{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="note">Showing {{ L.rows | length }} of {{ L.rows | length }}</p>
+        </section>
+      </div>
+
+      <aside class="cal-panel" aria-label="Calibration settings and results">
+        <section class="card" aria-labelledby="cal-set-h">
+          <h2 id="cal-set-h">Calibration</h2>
+          <table class="cal-settings">
+            <thead><tr><th scope="col">Setting</th><th scope="col" class="n">Current</th><th scope="col">Target</th><th scope="col" class="n">New</th></tr></thead>
+            <tbody>
+              {% for key, label, step in [("mean", "Mean", 1), ("sd", "SD", 1), ("lower", "Lower bound", 1), ("upper", "Upper bound", 1), ("cutoff", "Cutoff", 1)] %}
+                {% set f = L.figures[key] %}
+                <tr><th scope="row">{{ label }}</th><td class="n">{{ num(f[0]) }}</td><td>{{ stepper("cal-" ~ key, "%g"|format(f[1]), label, step) }}</td><td class="n">{{ num(f[2]) }}</td></tr>
+              {% endfor %}
+              <tr><th scope="row">Smoothing λ</th><td></td><td>{{ stepper("cal-smoothing", "%.2f"|format(L.settings.smoothing), "Smoothing", 0.01) }}</td><td></td></tr>
+            </tbody>
+          </table>
+          <div class="cal-slider">
+            <input type="range" min="0" max="1" step="0.01" value="{{ L.settings.smoothing }}" aria-label="Smoothing" disabled>
+            <div class="cal-slider-ends note"><span>0 = linear</span><span>1 = bell</span></div>
+          </div>
+          <dl class="cal-facts">
+            <dt>Scale factor</dt><dd>{{ "%.2f"|format(L.info.scale) }}</dd>
+            <dt>Status</dt><dd>{% if L.status == "OK" %}<span class="kind cal-ok">OK</span>{% else %}{{ L.status }}{% endif %}</dd>
+            <dt>Scale note</dt><dd>{{ L.scale_note or "–" }}</dd>
+          </dl>
+        </section>
+
+        <section class="card" aria-labelledby="cal-chart-h">
+          <h2 id="cal-chart-h">Overall scores</h2>
+          <div class="cal-chart" role="img" aria-label="Students per band of overall score, before and after: {% for b in L.bins %}{{ b }} {{ L.before[loop.index0] }} to {{ L.after[loop.index0] }}{{ '; ' if not loop.last }}{% endfor %}.">
+            <p class="note">The chart of Original, Calibrated and Target curves draws here (rung 5).</p>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="cal-diag-h">
+          <h2 id="cal-diag-h">Diagnostics</h2>
+          <dl class="cal-facts">
+            {% for label, value in L.diagnostics %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+          </dl>
+        </section>
+      </aside>
+    </div>
+  {% endif %}
+{% endblock %}
