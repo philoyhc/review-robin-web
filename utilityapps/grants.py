@@ -126,7 +126,9 @@ def set_grant(
         try:
             session.commit()
         except IntegrityError:
-            session.rollback()  # granted meanwhile: the same outcome
+            session.rollback()
+            # Granted meanwhile is the same outcome; deleted meanwhile is not.
+            _user(session, public_id)
             return
         _event("utilities.grant_added", actor=actor, subject=user.object_id, tool=tool_key)
     elif not granted and current is not None:

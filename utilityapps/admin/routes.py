@@ -21,7 +21,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from cordware.graph import DirectoryUser, GraphError, directory_for
-from cordware.identity import resolve_identity
+from cordware.identity import is_super_admin_email, resolve_identity
 from utilityapps import grants
 from utilityapps.access import require_super_admin
 from utilityapps.db import get_session
@@ -47,11 +47,12 @@ def _columns() -> list[Any]:
 
 def _actor(request: Request) -> str:
     viewer = resolve_identity(request)
-    return grants.normalize_object_id(viewer.principal_id) or (viewer.email or "unknown")
+    # An object ID or nothing: the change log never carries an address (Q6).
+    return grants.normalize_object_id(viewer.principal_id) or "unknown"
 
 
 def _rows(request: Request, session: Session) -> dict[str, Any]:
-    users = grants.users(session)
+    users = _listed(session)
     html = templates.env.get_template("admin/_rows.html").render(
         request=request, users=users, columns=_columns()
     )
@@ -73,7 +74,7 @@ def _directory_failure(exc: GraphError) -> JSONResponse:
 
 @router.get("", name="utilities_admin")
 def admin_page(request: Request, session: DbSession) -> Response:
-    users = grants.users(session)
+    users = _listed(session)
     return templates.TemplateResponse(
         request,
         "admin/page.html",
@@ -127,6 +128,17 @@ def _entries(body: object) -> list[tuple[str, str]] | None:
     return out
 
 
+def _is_super_admin(user: DirectoryUser) -> bool:
+    """Super-admins hold every tool by the host's list and are never listed
+    here (the author's Q7)."""
+    return is_super_admin_email(user.mail) or is_super_admin_email(user.user_principal_name)
+
+
+def _listed(session: Session) -> list[grants.UserRow]:
+    """The Users table: every listed user but a super-admin (Q7)."""
+    return [u for u in grants.users(session) if not is_super_admin_email(u.email)]
+
+
 def _choose(matches: list[DirectoryUser], picked: str) -> DirectoryUser | str:
     """The one account an address names, or why there is none."""
     if not matches:
@@ -134,9 +146,14 @@ def _choose(matches: list[DirectoryUser], picked: str) -> DirectoryUser | str:
     if picked:
         for user in matches:
             if grants.normalize_object_id(user.id) == grants.normalize_object_id(picked):
+                if _is_super_admin(user):
+                    return "a super-admin already has every tool"
                 return user
     if len(matches) == 1:
-        return matches[0]
+        chosen = matches[0]
+        if _is_super_admin(chosen):
+            return "a super-admin already has every tool"
+        return chosen
     return "more than one account has this address; pick the person from the search"
 
 
@@ -217,4 +234,4 @@ async def delete_user(request: Request, session: DbSession, public_id: str) -> R
     if request.headers.get(WRITE_HEADER) != "1":
         return _refused(403, "Refused: the request did not come from this page.")
     await run_in_threadpool(grants.delete_user, session, public_id, actor=_actor(request))
-    return JSONResponse({"count": len(grants.users(session))}, headers=_NO_STORE)
+    return JSONResponse({"count": len(_listed(session))}, headers=_NO_STORE)

@@ -208,12 +208,16 @@ def _new_public_id(session: Session) -> str:
             return candidate
 
 
-def save(session: Session, data: bytes, frame: Frame, uploaded_by: str) -> PhotoPocPhoto:
-    """Process and keep a photo; commits."""
+def save(
+    session: Session, data: bytes, frame: Frame, uploaded_by: str, owner_oid: str | None = None
+) -> PhotoPocPhoto:
+    """Process and keep a photo; commits. ``owner_oid`` is the uploader's
+    object ID, which scopes the photo to them (segment U8)."""
     jpeg = process(data, frame)
     photo = PhotoPocPhoto(
         public_id=_new_public_id(session),
         uploaded_by=uploaded_by,
+        uploaded_by_oid=owner_oid,
         content_type=CONTENT_TYPE,
         width=OUTPUT_SIZE[0],
         height=OUTPUT_SIZE[1],
@@ -231,7 +235,7 @@ def get(session: Session, public_id: str, owner: str | None = None) -> PhotoPocP
         return None
     query = select(PhotoPocPhoto).where(PhotoPocPhoto.public_id == public_id)
     if owner is not None:
-        query = query.where(PhotoPocPhoto.uploaded_by == owner)
+        query = query.where(PhotoPocPhoto.uploaded_by_oid == owner)
     return session.execute(query).scalar_one_or_none()
 
 
@@ -239,7 +243,7 @@ def list_photos(session: Session, owner: str | None = None) -> list[PhotoPocPhot
     """Every saved photo, newest first; with ``owner``, only theirs."""
     query = select(PhotoPocPhoto)
     if owner is not None:
-        query = query.where(PhotoPocPhoto.uploaded_by == owner)
+        query = query.where(PhotoPocPhoto.uploaded_by_oid == owner)
     return list(
         session.execute(
             query.order_by(PhotoPocPhoto.created_at.desc(), PhotoPocPhoto.id.desc())

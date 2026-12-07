@@ -85,10 +85,6 @@ TOOLS: tuple[Tool, ...] = (
 GRANTABLE: tuple[str, ...] = tuple(t.key for t in TOOLS if t.grantable)
 
 
-def tool(key: str) -> Tool | None:
-    return next((t for t in TOOLS if t.key == key), None)
-
-
 def tools_for(viewer: Identity, granted: frozenset[str]) -> tuple[Tool, ...]:
     """The cards a viewer is shown: every tool, built or coming, for the
     platform super-admin; for a listed user, the granted tools (segment

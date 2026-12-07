@@ -4,10 +4,10 @@
 
 ``GET`` explains and offers **Run probe**; it sends nothing. ``POST …/run``
 makes one request to Telegram and shows the classified result, nothing
-kept. Super-admin only, every response `no-store`. Runs start at least
+kept. Gated by its grant (segment U8), every response `no-store`. Runs start at least
 ``MIN_INTERVAL`` seconds apart across the process, and one runs at a time.
-There is no feature flag: Utilities reads no setting, the super-admin gate
-is the access control, and the page goes when Telegram Test replaces it.
+There is no feature flag: Utilities reads no setting, the tool's gate is
+the access control, and the page goes when Telegram Test replaces it.
 """
 
 from __future__ import annotations

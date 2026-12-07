@@ -3,7 +3,8 @@ segment U1). Upload, preview, check, result: nothing is kept between
 steps. The preview carries the file back as base64 in the page, and the
 result carries the checked CSV as its download.
 
-Every route is the platform super-admin's alone (spec §3): anyone else
+Every route is gated by the tool's grant (`require_tool("email_check")`,
+segment U8): the super-admin and anyone it is ticked for; anyone else
 signed in gets a plain `403`.
 """
 

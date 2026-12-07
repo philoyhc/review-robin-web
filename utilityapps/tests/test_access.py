@@ -156,27 +156,43 @@ def test_the_routers_and_the_registry_agree() -> None:
                 assert require_super_admin in calls, (tool.key, route.path)
 
 
+def _photo(session: Session, public_id: str, email: str, oid: str | None) -> None:
+    session.add(
+        PhotoPocPhoto(
+            public_id=public_id,
+            uploaded_by=email,
+            uploaded_by_oid=oid,
+            content_type="image/jpeg",
+            width=1,
+            height=1,
+            sha256="0" * 64,
+            content=b"x",
+        )
+    )
+    session.commit()
+
+
 def test_a_granted_user_sees_and_deletes_only_their_own_photos(
     client: TestClient, session: Session, as_jane: None
 ) -> None:
+    """Owned by object ID, never an address (`cordware/spec/identity.md`):
+    another account under Jane's very address is still another's, and a
+    photo from before U8 (no owner) is the super-admin's alone."""
     _grant(session, "photo_poc")
-    mine, theirs = "aaaaaaaaaa", "bbbbbbbbbb"
-    for owner, public_id in (("jane.tan@example.edu", mine), ("arun@example.edu", theirs)):
-        session.add(
-            PhotoPocPhoto(
-                public_id=public_id,
-                uploaded_by=owner,
-                content_type="image/jpeg",
-                width=1,
-                height=1,
-                sha256="0" * 64,
-                content=b"x",
-            )
-        )
-    session.commit()
+    mine, twin, older = "aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc"
+    _photo(session, mine, "jane.tan@example.edu", JANE_ID)
+    _photo(session, twin, "jane.tan@example.edu", "dddddddd-0000-0000-0000-000000000004")
+    _photo(session, older, "jane.tan@example.edu", None)
     page = client.get("/utilities/photo-poc/").text
-    assert mine in page and theirs not in page
-    assert client.get(f"/utilities/photo-poc/photos/{theirs}.jpg").status_code == 404
-    gone = client.delete(f"/utilities/photo-poc/photos/{theirs}", headers={"X-Photo-Poc": "1"})
+    assert mine in page and twin not in page and older not in page
+    assert client.get(f"/utilities/photo-poc/photos/{twin}.jpg").status_code == 404
+    gone = client.delete(f"/utilities/photo-poc/photos/{twin}", headers={"X-Photo-Poc": "1"})
     assert gone.status_code == 404
     assert client.get(f"/utilities/photo-poc/photos/{mine}.jpg").status_code == 200
+
+
+def test_the_super_admin_sees_every_photo(client: TestClient, session: Session) -> None:
+    _photo(session, "aaaaaaaaaa", "jane.tan@example.edu", JANE_ID)
+    _photo(session, "cccccccccc", "old@example.edu", None)
+    page = client.get("/utilities/photo-poc/").text
+    assert "aaaaaaaaaa" in page and "cccccccccc" in page
