@@ -1,40 +1,28 @@
 {% extends "utilities/base.html" %}
-{# The index, scaffold (segment U7 rung 3): the approved mock-up's six
-   cards as static markup. Rung 4 renders them from one list and by viewer. #}
+{# The index (segment U7): one card per tool the viewer may use, in
+   `utilityapps/tools.py`'s order; a coming tool's Open is inert. #}
 {% block main_class %} class="wide"{% endblock %}
 {% block content %}
   <h1>Cordware Utilities</h1>
   <p class="sub">Small tools for administrators and testers. You see the tools you have been given.</p>
-  <ul class="tools" aria-label="Tools">
-    <li class="tool">
-      <h2>Email Address Checker</h2>
-      <p>Upload a CSV of addresses; get it back with each address checked against the directory, its primary email, and the addresses that belong to the same account.</p>
-      <div class="tool-foot"><span class="kind">Tool</span><a class="open" href="{{ url('/email-check/') }}" aria-label="Open Email Address Checker">Open</a></div>
-    </li>
-    <li class="tool">
-      <h2>Calibrator</h2>
-      <p>Upload a cohort's marks with a weight per column; set a target mean, spread and bounds, see the calibrated marks live, tweak by hand, and export.</p>
-      <div class="tool-foot"><span class="kind coming">Coming</span><a class="open" aria-disabled="true" aria-label="Open Calibrator (coming)">Open</a></div>
-    </li>
-    <li class="tool">
-      <h2>Mail proof of concept</h2>
-      <p>Send as Cordware's notifications mailbox to picked people at set times, with nobody signed in; check the token and the mailbox scope.</p>
-      <div class="tool-foot"><span class="kind">Proof of concept</span><a class="open" href="{{ url('/mail-poc/') }}" aria-label="Open Mail proof of concept">Open</a></div>
-    </li>
-    <li class="tool">
-      <h2>Photo proof of concept</h2>
-      <p>Upload a photo, crop it to a 4:5 frame with zoom and rotate, and keep it in Utilities' own database.</p>
-      <div class="tool-foot"><span class="kind">Proof of concept</span><a class="open" href="{{ url('/photo-poc/') }}" aria-label="Open Photo proof of concept">Open</a></div>
-    </li>
-    <li class="tool">
-      <h2>Interop proof of concept</h2>
-      <p>A working model of an application that hands work to Review Robin.</p>
-      <div class="tool-foot"><span class="kind">Proof of concept</span><a class="open" href="{{ url('/interop-poc/') }}" aria-label="Open Interop proof of concept">Open</a></div>
-    </li>
-    <li class="tool">
-      <h2>Telegram egress probe</h2>
-      <p>Checks, from inside the running App Service, whether Telegram's API can be reached.</p>
-      <div class="tool-foot"><span class="kind">Diagnostic</span><a class="open" href="{{ url('/diagnostics/telegram-egress') }}" aria-label="Open Telegram egress probe">Open</a></div>
-    </li>
-  </ul>
+  {% if tools %}
+    <ul class="tools" aria-label="Tools">
+      {% for tool in tools %}
+        <li class="tool">
+          <h2>{{ tool.name }}</h2>
+          <p>{{ tool.blurb }}</p>
+          <div class="tool-foot">
+            <span class="kind{{ ' coming' if tool.coming }}">{{ tool.kind }}</span>
+            {% if tool.coming %}
+              <span class="open" aria-disabled="true">Open</span>
+            {% else %}
+              <a class="open" href="{{ url(tool.path) }}" aria-label="Open {{ tool.name }}">Open</a>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="note" data-no-tools>No tools have been given to you yet.</p>
+  {% endif %}
 {% endblock %}
