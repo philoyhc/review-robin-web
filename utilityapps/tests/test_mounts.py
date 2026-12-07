@@ -98,7 +98,13 @@ def test_favicon_is_the_amber_wrench_and_alerts_keep_the_status_hue() -> None:
     ):
         assert part in icon, part
     style = page[page.index("<style>") : page.index("</style>")]
-    assert "#b45309" not in style.lower()
+    # Since segment U7 (author, 2026-12-07) the accent is also the bar's:
+    # the light `--accent` token and the bar's icon, and nothing else.
+    lines = [ln for ln in style.lower().splitlines() if "#b45309" in ln or "%23b45309" in ln]
+    assert len(lines) == 2, lines
+    assert any("--accent: #b45309" in ln for ln in lines)
+    assert any(".tb-icon" in ln for ln in lines)
+    assert not re.search(r"\.alert[^{]*\{[^}]*var\(--accent\)", style)
     assert re.search(r"\.alert\s*\{[^}]*border-color:\s*var\(--warn\)", style)
     assert re.search(r"\.alert strong\s*\{[^}]*color:\s*var\(--warn\)", style)
 
