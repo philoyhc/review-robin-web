@@ -290,20 +290,24 @@ def dispatch_scheduled(
                 _refuse(db, row, SESSION_CLOSED_MESSAGE)
                 continue
             reviewer = row.reviewer
-            if reviewer is not None and lifecycle.reviewer_closed_early(reviewer):
+            # A reviewer deleted while the row waited leaves it detached
+            # (`invitations.detach_outbox`): no one to check, and its link
+            # is gone, so it is not sent (Codex on cordware#245).
+            if reviewer is None:
+                _refuse(db, row, REVIEWER_GONE_MESSAGE)
+                continue
+            if lifecycle.reviewer_closed_early(reviewer):
                 _refuse(db, row, REVIEWER_CLOSED_MESSAGE)
                 continue
             # Still one the scheduled pass would send to: a reviewer made
             # inactive, or left with no included assignment, while the row
             # waited is not sent (Codex on #4408).
-            if reviewer is not None and not invitations_service.reviewer_still_eligible(
-                db, review_session.id, reviewer.id
-            ):
+            if not invitations_service.reviewer_still_eligible(db, review_session.id, reviewer.id):
                 _refuse(db, row, REVIEWER_GONE_MESSAGE)
                 continue
             # A reminder to a reviewer who has since submitted would say
             # their review is incomplete (Codex on #4408).
-            if reviewer is not None and _is_reminder(row):
+            if _is_reminder(row):
                 if review_session.id not in incomplete:
                     incomplete[review_session.id] = {
                         progress.reviewer.id
