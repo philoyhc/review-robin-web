@@ -28,6 +28,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone
+from decimal import Decimal
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.worksheet.worksheet import Worksheet
@@ -43,9 +44,12 @@ MAX_LISTED = 20
 #: sheet whose blank rows run on past this is refused rather than read on.
 _SCAN_CEILING = 50_000
 #: A CSV cell spreadsheet software may read as a formula; a leading `'`
-#: keeps it text (as the Email Address Checker's CSV does), and reading a
-#: CSV takes that `'` off again, so an export loads back as it was. An
-#: .xlsx needs neither: its text cells are written as text.
+#: keeps it text (as the Email Address Checker's CSV does). So the guard
+#: can be undone, a cell already starting with `'` gets one too, and only
+#: an export's CSV (known by its signature) has one `'` taken off each
+#: such cell on reading: an export loads back as it was, and a source
+#: file's own apostrophes are never touched. An .xlsx needs none of this:
+#: its text cells are written as text.
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 _SGT = timezone(timedelta(hours=8), "SGT")
 
@@ -115,9 +119,25 @@ def _rows_csv(data: bytes) -> list[list[Cell]]:
     except UnicodeDecodeError:
         raise Refused(["The file is not UTF-8 text; save the CSV as UTF-8."]) from None
     try:
-        return [[_unguard(v) for v in row] for row in csv.reader(io.StringIO(text))]
+        rows: list[list[Cell]] = [list(row) for row in csv.reader(io.StringIO(text))]
     except csv.Error as exc:  # an over-long field, a stray quote
         raise Refused([f"The CSV could not be read: {exc}."]) from None
+    if len(rows) > 1 and _is_export(rows[0], rows[1]):
+        rows = [[_unguard(v) if isinstance(v, str) else v for v in row] for row in rows]
+    return rows
+
+
+def _is_export(weight_row: Sequence[Cell], header_row: Sequence[Cell]) -> bool:
+    """An export's signature: unweighted `Overall` and `Overall-N` last."""
+    filled = [i for i in range(len(header_row)) if _cell(header_row, i) is not None]
+    if len(filled) < 2:
+        return False
+    a, b = filled[-2:]
+    return (
+        [_cell(header_row, a), _cell(header_row, b)] == ["Overall", "Overall-N"]
+        and _cell(weight_row, a) is None
+        and _cell(weight_row, b) is None
+    )
 
 
 def _xlsx_value(value: object) -> Cell:
@@ -134,8 +154,8 @@ def _xlsx_value(value: object) -> Cell:
 
 
 def _unguard(value: str) -> str:
-    """A CSV cell with the export's formula guard taken off."""
-    if value.startswith("'") and value[1:].startswith(_FORMULA_START):
+    """An export's CSV cell with `_safe`'s guard taken off (its inverse)."""
+    if value.startswith("'") and value[1:].startswith((*_FORMULA_START, "'")):
         return value[1:]
     return value
 
@@ -324,8 +344,9 @@ class Export:
 
 
 def _safe(value: Cell) -> Cell:
-    """CSV text a spreadsheet would read as a formula, kept as text."""
-    if isinstance(value, str) and value.startswith(_FORMULA_START):
+    """CSV text a spreadsheet would read as a formula, kept as text; text
+    already starting with `'` gets one too, so `_unguard` undoes exactly."""
+    if isinstance(value, str) and value.startswith((*_FORMULA_START, "'")):
         return "'" + value
     return value
 
@@ -369,7 +390,9 @@ def to_csv(e: Export) -> bytes:
 
 def _number_text(value: str | int | float) -> str:
     if isinstance(value, float):
-        return str(int(value)) if value.is_integer() else repr(value)  # shortest exact
+        # The shortest exact form, as plain decimals: the reader takes no
+        # exponents (`repr` would write 0.000001 as 1e-06).
+        return str(int(value)) if value.is_integer() else format(Decimal(repr(value)), "f")
     return str(value)
 
 

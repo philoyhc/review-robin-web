@@ -313,3 +313,23 @@ def test_id_refusals_are_listed_up_to_twenty() -> None:
         parse("c.csv", (",1\r\nID,A\r\n" + rows).encode())
     assert len(caught.value.reasons) == 21
     assert caught.value.reasons[-1] == "And 5 more rows with a blank or repeated ID."
+
+
+def test_a_source_file_s_own_apostrophes_are_kept_and_round_trip() -> None:
+    text = ",1\r\nID,A\r\n'@alice,70\r\n@alice,60\r\n''x,50\r\n"
+    loaded = parse("c.csv", text.encode())  # not an export: nothing taken off
+    assert loaded.ids == ["'@alice", "@alice", "''x"]
+    export = Export(loaded, [1], [[70], [60], [50]], [70.0, 60.0, 50.0], [70.0, 60.0, 50.0])
+    for again in (
+        parse("again.csv", fileio.to_csv(export)),
+        parse("again.xlsx", fileio.to_xlsx(export)),
+    ):
+        assert again.ids == loaded.ids
+
+
+def test_a_small_weight_is_written_as_a_plain_decimal() -> None:
+    loaded = parse("c.csv", b",0.000001,1\r\nID,A,B\r\ns1,100,0\r\n")
+    export = Export(loaded, [0.000001, 1.0], [[100, 0]], [0.0], [0.0])
+    data = fileio.to_csv(export)
+    assert b"e-" not in data
+    assert parse("again.csv", data).mark_weights == [0.000001, 1.0]
