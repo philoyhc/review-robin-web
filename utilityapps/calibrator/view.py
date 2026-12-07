@@ -114,8 +114,10 @@ def compute(
     weights: Sequence[float],
     settings: Settings,
     tweaks: Sequence[Tweak] = (),
+    headers: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """Everything the page draws, as JSON-ready values."""
+    """Everything the page draws, as JSON-ready values. ``headers`` name the
+    mark columns in a tweak's note (the author's ruling, 2026-12-07)."""
     c = calibrate(marks, weights, settings)
     total = sum(weights)
     shares = [w / total for w in weights]
@@ -155,7 +157,8 @@ def compute(
             if t is None:
                 continue
             engine = c.suggested[i][col]
-            notes.append(f"Tweaked; the engine's mark is {engine}")
+            name = headers[col] if headers is not None else f"column {col + 1}"
+            notes.append(f"Tweaked {name}; the engine's mark is {engine}")
             if t.seen is not None and t.seen != engine:
                 second.append(col)
         if i in reversed_rows:

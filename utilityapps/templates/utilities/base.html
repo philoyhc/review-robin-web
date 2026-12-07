@@ -213,10 +213,26 @@
     .cal-table td.cal-tweaked { outline: 2px solid var(--new-line); outline-offset: -2px; font-weight: 600; }
     .cal-table td.cal-second { outline: 2px dashed var(--warn); outline-offset: -2px; }
     .cal-table td[data-cell][tabindex] { cursor: text; }
-    .cal-table td[data-cell] input { width: 3.2em; text-align: right; font: inherit; padding: 0 2px; }
+    /* The box fits inside the cell's least width, so opening or closing it
+       never moves a column (a click would land on the cell beside it). */
+    .cal-table td[data-cell] { min-width: 3em; }
+    .cal-table td[data-cell] input { width: 2.6em; box-sizing: border-box; text-align: right; font: inherit; padding: 0 2px; margin: 0; }
+    .cal-table th.cal-turn { vertical-align: bottom; white-space: nowrap; padding-left: 0.25rem; padding-right: 0.25rem; }
+    .cal-table th.cal-turn .cal-sort { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cal-table thead th[rowspan] { vertical-align: bottom; }
+    .cal-reset-box { position: relative; display: inline-flex; }
+    .cal-reset-box .btn[hidden] { display: none; }
+    .cal-reset-row { display: inline-flex; gap: 0.5rem; }
+    /* Beneath the buttons, flush right, taking no room in the toolbar. */
+    .cal-toolbar.cal-asking { margin-bottom: 2rem; }
+    .cal-reset-ask { position: absolute; top: 100%; right: 0; margin-top: 0.2rem; white-space: nowrap; font-size: 0.85rem; }
     .cal-sort { font: inherit; font-weight: 600; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
     th[aria-sort="ascending"] .cal-sort::after { content: " ▲"; font-size: 0.7em; }
     th[aria-sort="descending"] .cal-sort::after { content: " ▼"; font-size: 0.7em; }
+    /* A turned header's arrow comes first (at the foot), so a cut name never cuts it. */
+    th.cal-turn[aria-sort] .cal-sort::after { content: none; }
+    th.cal-turn[aria-sort="ascending"] .cal-sort::before { content: "▲ "; font-size: 0.7em; }
+    th.cal-turn[aria-sort="descending"] .cal-sort::before { content: "▼ "; font-size: 0.7em; }
     .cal-svg { display: block; }
     .cal-axis { stroke: var(--line); stroke-width: 1; }
     .cal-tick { font-size: 9px; fill: var(--muted); }

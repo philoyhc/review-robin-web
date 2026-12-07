@@ -125,7 +125,7 @@ def test_tweak_reset_and_export(page: Page) -> None:
     expect(cell).to_have_text(value)
     expect(reset).to_have_text("Reset tweaks (1)")
     expect(page.locator("#cal-rows tr").first).to_contain_text(
-        f"Tweaked; the engine's mark is {engine}"
+        f"Tweaked Exam; the engine's mark is {engine}"
     )
     page.locator("#cal-filter").select_option("tweaked")
     expect(page.locator("#cal-showing")).to_have_text("Showing 1 of 60")
@@ -154,8 +154,22 @@ def test_tweak_reset_and_export(page: Page) -> None:
     first = [c.value for c in book["Calibrated"][3]]
     assert first[0] == "S1000" and first[6] == int(value)  # Exam-N
 
+    # Reset asks first; Cancel keeps the tweak, Reset clears it.
     reset.click()
+    expect(page.locator("#cal-reset-box")).to_contain_text(
+        "Reset 1 tweak? The engine's marks come back."
+    )
+    page.locator("#cal-reset-box").get_by_role("button", name="Cancel").click()
+    expect(reset).to_have_text("Reset tweaks (1)")
+    reset.click()
+    page.keyboard.press("Escape")  # Escape cancels too
+    expect(reset).to_have_text("Reset tweaks (1)")
+    expect(page.locator("#cal-reset-yes")).to_have_count(0)
+    reset.click()
+    page.locator("#cal-reset-yes").click()
     expect(reset).to_have_text("Reset tweaks (0)")
+    expect(page.locator("#cal-said")).to_have_text("1 tweak reset.")
+    assert page.evaluate("document.activeElement !== document.body")
     expect(cell).not_to_have_class(re.compile(r"\bcal-tweaked\b"))
     # The engine's mark has moved with the mean: the cell shows it again.
     page.wait_for_function("window.calibratorState().result.rows[0].final[2] !== " + value)
@@ -217,3 +231,50 @@ def test_a_click_on_another_cell_commits_and_opens_it_in_one_go(page: Page) -> N
     expect(page.locator("#cal-reset")).to_have_text("Reset tweaks (1)")
     second.locator("input").press("Escape")
     expect(page.locator('[data-cell="0:0"]')).to_have_text("1")
+
+
+def test_the_column_headers_read_bottom_to_top(page: Page) -> None:
+    page.goto(PAGE)
+    turned = page.locator("#cal-head th.cal-turn")
+    expect(turned).to_have_count(8)  # three marks and Overall, twice
+    mode = turned.first.locator(".cal-sort").evaluate("b => getComputedStyle(b).writingMode")
+    assert mode == "vertical-rl"
+    assert turned.first.locator(".cal-sort").get_attribute("title") == "Quiz"
+
+
+def test_an_open_reset_question_keeps_its_count_true(page: Page) -> None:
+    page.goto(PAGE)
+    for cell, value in (("0:0", "1"), ("1:0", "2")):
+        page.locator(f'[data-cell="{cell}"]').focus()
+        page.keyboard.type(value)
+        page.keyboard.press("Enter")
+    page.locator("#cal-reset").click()
+    ask = page.locator("#cal-reset-ask")
+    expect(ask).to_have_text("Reset 2 tweaks? The engine's marks come back.")
+    page.locator('[data-cell="2:0"]').focus()
+    page.keyboard.type("3")
+    page.keyboard.press("Enter")
+    expect(ask).to_have_text("Reset 3 tweaks? The engine's marks come back.")
+    for cell in ("0:0", "1:0", "2:0"):
+        page.locator(f'[data-cell="{cell}"]').focus()
+        page.keyboard.press("Delete")
+    expect(ask).to_have_count(0)  # nothing left to reset: the question closes
+
+
+def test_a_reset_that_cannot_recalculate_keeps_the_last_good_figures(page: Page) -> None:
+    page.goto(PAGE)
+    cell = page.locator('[data-cell="0:0"]')
+    cell.focus()
+    page.keyboard.type("1")
+    page.keyboard.press("Enter")
+    expect(cell).to_have_text("1")
+    overall = page.locator("#cal-rows tr").first.locator("td.cal-new").last
+    expect(overall).not_to_have_text("")
+    shown = overall.inner_text()
+    page.locator("#cal-lower").fill("99")  # lower above upper: every reply is a 422
+    expect(page.locator("#cal-lower-err")).not_to_be_empty()
+    page.locator("#cal-reset").click()
+    page.locator("#cal-reset-yes").click()
+    page.wait_for_timeout(600)
+    expect(cell).to_have_text("1")  # the marks and their overall agree
+    expect(overall).to_have_text(shown)

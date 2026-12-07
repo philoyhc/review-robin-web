@@ -23,7 +23,9 @@ def test_a_tweak_replaces_the_mark_and_says_the_engine_s() -> None:
     out = compute(MARKS, W, Settings(), [Tweak(0, 2, 99, engine)])
     row = out["rows"][0]
     assert row["final"][2] == 99 and row["engine"][2] == engine
-    assert f"Tweaked; the engine's mark is {engine}" in row["notes"]
+    assert f"Tweaked column 3; the engine's mark is {engine}" in row["notes"]
+    named = compute(MARKS, W, Settings(), [Tweak(0, 2, 99, engine)], ["Quiz", "Essay", "Exam"])
+    assert f"Tweaked Exam; the engine's mark is {engine}" in named["rows"][0]["notes"]
     assert out["diagnostics"][4] == ["Marks tweaked by hand", 1]
     assert row["overall_new"] > plain["rows"][0]["overall_new"]
 
