@@ -255,3 +255,11 @@ def test_a_super_admin_is_never_listed(client: TestClient, monkeypatch: pytest.M
         {"address": "arun.kumar@example.edu", "reason": "a super-admin already has every tool"}
     ]
     assert data["count"] == 0
+
+
+def test_the_cards_take_the_full_width(client: TestClient) -> None:
+    """The author, 2026-12-07: the Admin page's cards run the width of the
+    page under the bar, uncapped."""
+    text = client.get("/utilities/admin").text
+    assert '<main class="wide">' in text
+    assert ".admin-card {" not in text
