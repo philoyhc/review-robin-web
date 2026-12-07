@@ -1,0 +1,185 @@
+"""The Calibrator's files in and out (segment U6 rung 3; brief §4).
+Synthetic data only."""
+
+from __future__ import annotations
+
+import csv
+import io
+from datetime import UTC, datetime
+
+import pytest
+from openpyxl import Workbook, load_workbook
+
+from utilityapps.calibrator import fileio
+from utilityapps.calibrator.fileio import Export, Refused, parse
+
+CSV = ",10,20,,30\r\nStudent,Quiz,Essay,Tutor,Exam\r\n0042,70,65,Tan,80\r\nA2,,0,Lim,59.5\r\n"
+
+
+def _xlsx(rows: list[list[object]]) -> bytes:
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    for row in rows:
+        sheet.append(row)
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+def test_a_csv_in_the_two_row_shape() -> None:
+    loaded = parse("cohort.csv", CSV.encode())
+    assert loaded.id_header == "Student"
+    assert loaded.ids == ["0042", "A2"]  # kept as given, leading zeros and all
+    assert loaded.columns == ["Quiz", "Essay", "Tutor", "Exam"]
+    assert loaded.weights == [10, 20, None, 30]
+    assert loaded.mark_headers == ["Quiz", "Essay", "Exam"]
+    assert loaded.marks == [[70, 65, 80], [None, 0, 60]]  # blank, zero, 59.5 rounded up
+    assert loaded.carried == [["Tan"], ["Lim"]]  # unweighted: carried (Q3)
+    assert loaded.rounded == 1
+
+
+def test_a_byte_order_mark_is_read() -> None:
+    assert parse("c.csv", ("﻿" + CSV).encode()).id_header == "Student"
+
+
+def test_an_xlsx_reads_the_first_sheet() -> None:
+    data = _xlsx([[None, 1, 1], ["ID", "A", "B"], [1001, 70, 80.4], ["x2", None, 100]])
+    loaded = parse("c.xlsx", data)
+    assert loaded.ids == ["1001", "x2"]
+    assert loaded.marks == [[70, 80], [None, 100]]
+    assert loaded.rounded == 1
+
+
+MARKS = "Marks must be whole numbers from 0 to 100, or blank: "
+SHAPE = "Row 1 holds the weights, row 2 the headers, and students start at row 3."
+NO_MARKS = "No mark columns: put a weight in row 1 above each mark column."
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        (",1\r\nID,A\r\n,70\r\n", "Row 3: the student ID is blank."),
+        (",1\r\nID,A\r\ns1,70\r\ns1,71\r\n", "Row 4: the ID s1 is also in row 3."),
+        (",1\r\nID,A\r\ns1,absent\r\n", MARKS + "B3."),
+        (
+            ",1\r\nID,A\r\ns1,-1\r\ns2,101\r\n",
+            MARKS + "B3, B4.",
+        ),
+        (",x\r\nID,A\r\ns1,70\r\n", "Cell B1: a weight must be a number above zero."),
+        (",0\r\nID,A\r\ns1,70\r\n", "Cell B1: a weight must be a number above zero."),
+        (
+            ",,\r\nID,A\r\ns1,70\r\n",
+            NO_MARKS,
+        ),
+        (
+            "ID,A\r\ns1,70\r\n",
+            SHAPE,
+        ),
+    ],
+)
+def test_each_refusal_names_what_to_fix(text: str, reason: str) -> None:
+    with pytest.raises(Refused) as caught:
+        parse("c.csv", text.encode())
+    assert reason in caught.value.reasons
+
+
+def test_bad_cells_are_listed_up_to_twenty() -> None:
+    body = "".join(f"s{i},bad\r\n" for i in range(25))
+    with pytest.raises(Refused) as caught:
+        parse("c.csv", (",1\r\nID,A\r\n" + body).encode())
+    (reason,) = caught.value.reasons
+    assert reason.endswith(" and 5 more.")
+    assert reason.count("B") == 20
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "reason"),
+    [
+        ("c.txt", b",1\r\nID,A\r\ns,1\r\n", "Choose a .csv or .xlsx file."),
+        ("c.csv", b"\xff\xfe\x00", "The file is not UTF-8 text; save the CSV as UTF-8."),
+        ("c.xlsx", b"not a workbook", "The file could not be read as an Excel workbook (.xlsx)."),
+        ("c.csv", b"x" * (fileio.MAX_BYTES + 1), "The file is over 2 MiB."),
+    ],
+)
+def test_the_file_itself_can_be_refused(name: str, data: bytes, reason: str) -> None:
+    with pytest.raises(Refused) as caught:
+        parse(name, data)
+    assert caught.value.reasons == [reason]
+
+
+def test_the_row_and_column_caps() -> None:
+    rows = "".join(f"s{i},70\r\n" for i in range(fileio.MAX_ROWS + 1))
+    with pytest.raises(Refused) as caught:
+        parse("c.csv", (",1\r\nID,A\r\n" + rows).encode())
+    assert caught.value.reasons == ["At most 2000 students in one file."]
+    k = fileio.MAX_MARK_COLUMNS + 1
+    text = "," + ",".join(["1"] * k) + "\r\nID," + ",".join(f"M{i}" for i in range(k)) + "\r\n"
+    with pytest.raises(Refused) as caught:
+        parse("c.csv", (text + "s1," + ",".join(["70"] * k) + "\r\n").encode())
+    assert "At most 12 mark columns." in caught.value.reasons
+
+
+def _export(loaded: fileio.Loaded) -> Export:
+    return Export(
+        loaded=loaded,
+        weights=[10, 20, 30],
+        calibrated=[[74, 69, 84], [None, 0, 64]],
+        overall=[74.2, 30.0],
+        overall_new=[78.2, 32.0],
+        summary=[("Target mean", 75), ("Scale factor", 1.25)],
+        tweaks=[("0042", "Exam", 83, 84)],
+    )
+
+
+def test_the_csv_export_and_its_round_trip() -> None:
+    loaded = parse("cohort.csv", CSV.encode())
+    data = fileio.to_csv(_export(loaded))
+    assert data.startswith("﻿".encode())
+    rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
+    assert rows[0] == ["", "10", "20", "", "30", "10", "20", "30", "", ""]
+    assert rows[1] == [
+        "Student",
+        "Quiz",
+        "Essay",
+        "Tutor",
+        "Exam",
+        "Quiz-N",
+        "Essay-N",
+        "Exam-N",
+        "Overall",
+        "Overall-N",
+    ]
+    assert rows[2] == ["0042", "70", "65", "Tan", "80", "74", "69", "84", "74.2", "78.2"]
+    assert rows[3] == ["A2", "", "0", "Lim", "60", "", "0", "64", "30", "32"]
+    again = parse("again.csv", data)  # an export loads back in
+    assert again.ids == loaded.ids
+    assert again.marks[0][:3] == loaded.marks[0]
+
+
+def test_the_xlsx_export_has_the_calibration_sheet() -> None:
+    loaded = parse("cohort.csv", CSV.encode())
+    when = datetime(2026, 12, 7, 2, 30, tzinfo=UTC)
+    book = load_workbook(io.BytesIO(fileio.to_xlsx(_export(loaded), now=when)))
+    assert book.sheetnames == ["Calibrated", "Calibration"]
+    data = [list(r) for r in book["Calibrated"].iter_rows(values_only=True)]
+    assert data[1][-2:] == ["Overall", "Overall-N"]
+    assert data[2][:2] == ["0042", 70]
+    sheet = [
+        [v for v in r if v is not None] for r in book["Calibration"].iter_rows(values_only=True)
+    ]
+    assert ["Source file", "cohort.csv"] in sheet
+    assert ["Exported (UTC)", "2026-12-07 02:30"] in sheet
+    assert ["Exported (SGT)", "2026-12-07 10:30"] in sheet
+    assert ["Scale factor", 1.25] in sheet
+    assert ["0042", "Exam", 83, 84] in sheet
+    again = parse("again.xlsx", fileio.to_xlsx(_export(loaded), now=when))
+    assert again.ids == ["0042", "A2"]
+
+
+def test_a_cell_that_reads_as_a_formula_is_kept_as_text() -> None:
+    text = ",1,\r\nID,A,Note\r\n=1+1,70,@sum\r\n"
+    loaded = parse("c.csv", text.encode())
+    export = Export(loaded, [1], [[70]], [70.0], [70.0])
+    rows = list(csv.reader(io.StringIO(fileio.to_csv(export).decode("utf-8-sig"))))
+    assert rows[2][0] == "'=1+1" and rows[2][2] == "'@sum"

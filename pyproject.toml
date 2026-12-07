@@ -25,6 +25,8 @@ dependencies = [
     "cryptography>=42",
     # Utilities' photo proof of concept re-encodes uploads (segment U4).
     "pillow>=11",
+    # Utilities' Calibrator reads and writes .xlsx (segment U6, author's Q1).
+    "openpyxl>=3.1",
 ]
 
 [project.optional-dependencies]

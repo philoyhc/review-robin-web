@@ -147,6 +147,9 @@ FastAPI: from 1.5, Starlette's `GZipMiddleware` leaves zip archives and
 images alone, so a Zip all download is not compressed twice
 (`cordware/spec/host.md`, "Compression").
 
+Utilities' Calibrator reads and writes `.xlsx` files, so both files also
+list **`openpyxl>=3.1`** (segment U6; it brings `et-xmlfile` with it).
+
 To sign in locally, set `ALLOW_FAKE_AUTH=true` plus
 `FAKE_AUTH_EMAIL` / `FAKE_AUTH_NAME` in your `.env` (see
 `.env.example`). In Azure, Easy Auth supplies the identity

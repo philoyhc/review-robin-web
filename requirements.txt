@@ -11,3 +11,4 @@ psycopg[binary]>=3.2
 python-multipart>=0.0.9
 cryptography>=42
 pillow>=11
+openpyxl>=3.1
