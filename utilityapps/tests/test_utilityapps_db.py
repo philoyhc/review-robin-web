@@ -34,6 +34,8 @@ def test_the_history_round_trips_and_matches_the_models(tmp_path: Path) -> None:
         "photo_poc_photos",
         "mail_poc_sends",
         "diagnostic_events",
+        "utility_users",
+        "utility_grants",
         "utilityapps_alembic_version",
     }
 
