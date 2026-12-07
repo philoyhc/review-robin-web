@@ -41,7 +41,7 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         "calibrator",
         "Calibrator",
-        None,
+        "/calibrator/",
         "Coming",
         "Upload a cohort's marks with a weight per column; set a target mean, spread and"
         " bounds, see the calibrated marks live, tweak by hand, and export.",

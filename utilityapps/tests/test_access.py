@@ -122,6 +122,7 @@ def test_the_super_admin_needs_no_database(
 
 
 def _routers() -> dict[str, list[APIRoute]]:
+    from utilityapps.calibrator.routes import router as calibrator
     from utilityapps.diagnostics.routes import router as diagnostics
     from utilityapps.email_check.routes import router as email_check
     from utilityapps.interop_poc.routes import router as interop_poc
@@ -130,6 +131,7 @@ def _routers() -> dict[str, list[APIRoute]]:
 
     by_key = {
         "email_check": email_check,
+        "calibrator": calibrator,
         "photo_poc": photo_poc,
         "telegram_egress": diagnostics,
         "mail_poc": mail_poc,

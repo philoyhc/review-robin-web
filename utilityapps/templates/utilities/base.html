@@ -31,10 +31,12 @@
   <style>
     :root { color-scheme: light; --fg: #1f2328; --muted: #59636e; --bg: #ffffff; --line: #d1d9e0; --link: #0969da; --warn: #92400e; --danger: #b91c1c;
       --accent: #b45309; --accent-tint: #fffbeb; --accent-fg: #92400e; --on-accent: #ffffff; --toggle-line: #6f7b8e; --tog-h: 30px;
-      --accent-hover: #92400e; --chip-bg: #f3f4f6; --chip-fg: #3a465c; --chip-warn-bg: #fef3c7; --chip-warn-fg: #92400e; }
+      --accent-hover: #92400e; --chip-bg: #f3f4f6; --chip-fg: #3a465c; --chip-warn-bg: #fef3c7; --chip-warn-fg: #92400e;
+      --new-tint: #eef6ff; --new-line: #0969da; --target-line: #7c3aed; --up: #166534; --down: #991b1b; --chip-ok-bg: #d1fae5; --chip-ok-fg: #166534; }
     :root[data-theme="dark"] { color-scheme: dark; --fg: #f0f6fc; --muted: #9198a1; --bg: #0d1117; --line: #3d444d; --link: #4493f8; --warn: #fcd34d; --danger: #f87171;
       --accent: #fbbf24; --accent-tint: #3a2c0a; --accent-fg: #fcd34d; --on-accent: #111827;
-      --accent-hover: #fcd34d; --chip-bg: #232c3b; --chip-fg: #a9b4c6; --chip-warn-bg: #3a2c0a; --chip-warn-fg: #fcd34d; }
+      --accent-hover: #fcd34d; --chip-bg: #232c3b; --chip-fg: #a9b4c6; --chip-warn-bg: #3a2c0a; --chip-warn-fg: #fcd34d;
+      --new-tint: #0c2140; --new-line: #4493f8; --target-line: #a78bfa; --up: #6ee7b7; --down: #fca5a5; --chip-ok-bg: #0f2e22; --chip-ok-fg: #6ee7b7; }
     /* The app's amber accent (utilityapps/README.md) is the favicon's tile
        and the bar's: its toggle, avatar and current place, and the index's
        Open buttons (segment U7, author, 2026-12-07); nothing in a tool's
@@ -173,6 +175,38 @@
        confirms it, so only confirmed addresses read as pills. */
     .entry { display: inline-flex; align-items: center; gap: 0.25rem; border: 1px dashed var(--line); border-radius: 4px; padding: 0.1rem 0.25rem 0.1rem 0.5rem; font-size: 0.9rem; }
     #users-said:not(:empty)::before { content: "· "; }
+    {# The Calibrator's (segment U6; brief §6): the data column and a
+       sticky panel of about 420 px, stacked on a narrow screen. A Jinja
+       comment, not CSS: this sheet goes to every Utilities page, and a tool
+       not granted is never named there. Calibrated is the link's blue, not
+       the accent, which no tool's page uses. #}
+    .cal-grid { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; align-items: start; }
+    .cal-panel { position: sticky; top: 16px; }
+    @media (max-width: 1099px) { .cal-grid { grid-template-columns: 1fr; } .cal-panel { position: static; } }
+    .cal-weights { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+    .inline-field { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+    .inline-field input[type=text] { width: 4.5rem; margin: 0; text-align: right; }
+    .cal-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0 0 0.75rem; }
+    .cal-toolbar input[type=text] { width: 12rem; margin: 0; }
+    .cal-table-wrap { max-height: 70vh; overflow: auto; }
+    .cal-table thead th { position: sticky; top: 0; background: var(--bg); }
+    .cal-table thead tr + tr th { top: 2rem; }
+    .cal-table .cal-new { background: var(--new-tint); }
+    .cal-up { color: var(--up); font-weight: 600; }
+    .cal-down { color: var(--down); font-weight: 600; }
+    .cal-settings th, .cal-settings td { padding: 0.25rem 0.4rem 0.25rem 0; vertical-align: middle; }
+    .cal-step { display: inline-flex; align-items: stretch; height: 26px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+    .cal-step input[type=text] { width: 4rem; height: 100%; margin: 0; border: 0; border-radius: 0; padding: 0 0.4rem; text-align: right; }
+    .cal-arrows { display: flex; flex-direction: column; border-left: 1px solid var(--line); }
+    .cal-arrows button { flex: 1; font-size: 9px; line-height: 1; padding: 0 0.35rem; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+    .cal-arrows button + button { border-top: 1px solid var(--line); }
+    .cal-slider input[type=range] { width: 100%; }
+    .cal-slider-ends { display: flex; justify-content: space-between; }
+    .cal-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0.75rem 0 0; }
+    .cal-facts dt { color: var(--muted); }
+    .cal-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+    .kind.cal-ok { background: var(--chip-ok-bg); color: var(--chip-ok-fg); }
+    .cal-chart { min-height: 180px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line); border-radius: 6px; }
     table { border-collapse: collapse; width: 100%; }
     th, td { text-align: left; padding: 0.4rem 0.5rem 0.4rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
     td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
