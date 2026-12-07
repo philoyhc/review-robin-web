@@ -42,13 +42,12 @@ def test_each_built_tool_opens_its_page() -> None:
     ]
 
 
-def test_the_calibrator_is_marked_coming_while_it_is_built() -> None:
-    """Segment U6 rung 4: the Calibrator opens (its scaffold), its chip
-    still says Coming until the segment closes."""
+def test_the_calibrator_is_a_tool() -> None:
+    """Segment U6's close: the Calibrator is a live tool, its chip Tool."""
     text = _index()
     card = text[text.index("<h2>Calibrator</h2>") :]
     card = card[: card.index("</li>")]
-    assert '<span class="kind coming">Coming</span>' in card
+    assert '<span class="kind">Tool</span>' in card
     assert 'href="/utilities/calibrator/"' in card
 
 
@@ -62,7 +61,7 @@ def test_the_cards_render_from_the_tool_list() -> None:
     from utilityapps.tools import TOOLS
 
     assert [t.name for t in TOOLS] == ORDER
-    assert [t.name for t in TOOLS if t.kind == "Coming"] == ["Calibrator"]
+    assert [t.name for t in TOOLS if t.kind == "Coming"] == []
 
 
 def test_someone_not_listed_gets_a_403(utility_db: None, monkeypatch: pytest.MonkeyPatch) -> None:

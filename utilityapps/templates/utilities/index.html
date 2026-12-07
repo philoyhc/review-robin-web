@@ -12,7 +12,7 @@
           <h2>{{ tool.name }}</h2>
           <p>{{ tool.blurb }}</p>
           <div class="tool-foot">
-            <span class="kind{{ ' coming' if tool.kind == 'Coming' }}">{{ tool.kind }}</span>
+            <span class="kind{{ ' coming' if tool.coming }}">{{ tool.kind }}</span>
             {% if tool.coming %}
               <span class="open" aria-disabled="true">Open</span>
             {% else %}
