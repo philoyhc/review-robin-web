@@ -1,6 +1,6 @@
 # Segment U8 — Utilities: the admin page and per-tool grants
 
-**Opened:** 2026-12-07 · **Closed:** 2026-12-07 · **Theme:** the super-admin grants Utilities tools to named people, from an Admin page reached through the account menu · **Related:** `utilityapps/docs/handoff_utilities_access_v0.1.md` (the brief), `utilityapps/guide/archive/segment_U7_chrome_and_landing.md` (the bar and the index this builds on), `utilityapps/guide/segment_U6_calibrator.md` (its first grantable tool), `cordware/spec/identity.md` ("Matching a person"), `applydesk/templates/applydesk/admin/operators.html` (the nearest analogue)
+**Opened:** 2026-12-07 · **Closed:** 2026-12-07 · **Theme:** the super-admin grants Utilities tools to named people, from an Admin page reached through the account menu · **Related:** `utilityapps/docs/handoff_utilities_access_v0.1.md` (the brief), `utilityapps/guide/archive/segment_U7_chrome_and_landing.md` (the bar and the index this builds on), `utilityapps/guide/archive/segment_U6_calibrator.md` (its first grantable tool), `cordware/spec/identity.md` ("Matching a person"), `applydesk/templates/applydesk/admin/operators.html` (the nearest analogue)
 
 ## Opportunity
 
