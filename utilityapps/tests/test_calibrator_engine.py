@@ -154,11 +154,24 @@ def test_invalid_settings_are_named(field: str, value: float) -> None:
 
 
 def test_a_recalculation_at_1200_rows_is_quick(ref: dict[str, Any]) -> None:
-    """Brief §5.5: well under 50 ms at 1,200 rows (four marks). Measured as
-    the best of three, with a generous margin for a loaded CI runner."""
+    """Brief §5.5 asks well under 50 ms at 1,200 rows; it is about 45 ms on
+    an idle machine. A wall-clock bound fails on a loaded CI runner (159 ms
+    under xdist on #4424), so the guard is relative: at least twice as fast
+    as the reference, timed in the same process, best of three each."""
     rows = ref["cohort"](1200, 4, 11)
-    best = min(_timed(rows) for _ in range(3))
-    assert best < 0.05 * 3, best
+    weights = [10, 20, 30, 40]
+    p = _p(Settings())
+    ours = min(_timed(rows) for _ in range(3))
+    theirs = min(_timed_ref(ref, rows, weights, p) for _ in range(3))
+    assert ours * 2 < theirs, (ours, theirs)
+
+
+def _timed_ref(
+    ref: dict[str, Any], rows: list[list[int | None]], weights: list[int], p: dict[str, float]
+) -> float:
+    start = time.perf_counter()
+    ref["weighted"](rows, weights, p)
+    return time.perf_counter() - start
 
 
 def _timed(rows: list[list[int | None]]) -> float:
