@@ -126,31 +126,17 @@ Taken 2026-11-05 at `c0cd4dcc`; re-taken 2026-12-06 at `40894c669`
 ## Status
 
 **Revised 2026-12-06, before any build.** IT answered on 2026-12-04:
-no delegated scheduled jobs, and application `Mail.Send` granted on one
-Cordware notifications mailbox, which the host's `app_mail` (Utilities
-U5) already sends from. So path (a) is struck, Item 2 is planned in full
-around `app_mail` (a Reply-To on the host's message, an app-only
-transport, the clock dispatching), Item 5's driver is the clock, and
-Item 5 gains 20T's email actions by status group. Absorbed from the
-retired guide notes and the checklist: the fallback note's open
-questions, the shared-mailbox question, the checklist's items 7 (the
-auto-send caption, now Item 3) and 9 (the confirmation backlog, now Item
-4). Order: Item 1, then 2, 3, 5, 4. Nothing built yet.
+no delegated scheduled jobs; application `Mail.Send` on one Cordware
+notifications mailbox, which the host's `app_mail` (Utilities U5)
+already sends from. Path (a) struck; Item 2 planned around `app_mail`;
+Item 5 driven by the clock and gaining 20T's email actions. Absorbed the
+retired fallback note's open questions and the checklist's items 7 (now
+Item 3) and 9 (now Item 4). Order: Items 1, 2, 3, 5, 4.
 
-**Item 1, at build (2026-12-06).** Three things the ladder line did not
-name, each needed for its own Definition of done:
-
-- *The origin reaches the app through the host*, not a second read of
-  `CORDWARE_PUBLIC_ORIGIN`: the host stores each mount's public base URL on
-  its `state` (`cordware/spec/host.md`), so the parsing stays in one place.
-- *The clock had to learn to visit a session with a send due*: invite and
-  reminder entries fall before Start and End, which were all it picked
-  (`due_session_ids(include_sends=…)`); entry retries keep activation's
-  15-minute spacing on the clock.
-- *N10 needed a waiting-row rule*: with the invitation left `pending`, a
-  later entry would queue it again and rotate the waiting row's link, so
-  a later entry skips an invitation whose email still waits, and any send
-  of an invitation fails its still-queued rows as replaced.
+**Items 1 and 2 closed 2026-12-07; the segment paused** (author): Item 3
+and the rest resume later. Nothing from Items 1–2 is imported into
+Cordware or deployed, and `RRW_SCHEDULED_SEND` stays off; Item 2's Azure
+check moved to Item 3's Definition of done.
 
 ## Item 1 — the clock queues on time
 
@@ -189,6 +175,25 @@ name, each needed for its own Definition of done:
 - `docs/deployment.md` — `CORDWARE_PUBLIC_ORIGIN` read by the application too.
 - `docs/known_limitations.md` — the scheduled-send limitation narrowed to the send.
 
+### Status
+
+**Closed 2026-12-07** (#4405). Shipped as one rung, as planned. Three
+things the ladder line did not name, each needed for its Definition of
+done:
+
+- *The origin reaches the app through the host*: the host stores each
+  mount's public base URL on its `state` (`cordware/spec/host.md`), so
+  `CORDWARE_PUBLIC_ORIGIN` is parsed in one place.
+- *The clock visits a session with a send due*
+  (`due_session_ids(include_sends=…)`); entry retries keep activation's
+  15-minute spacing.
+- *N10's waiting-row rule*: a later entry skips an invitation whose email
+  still waits, and any send of an invitation fails its still-queued rows
+  as replaced.
+
+Reads: one `diff-reviewer` read; its finding (a dispatched scheduled row
+must stamp what Item 1 left unstamped) became Item 2 rung 3.
+
 ## Item 2 — the send path: the notifications mailbox
 
 *Planned in full 2026-12-06*, as the draft said it would be once 14F and
@@ -223,9 +228,7 @@ RRW does not depend on the mailbox until it is.
   clock and dispatched on a later pass through the app-only transport,
   stamped `sent` with the mailbox as sender and the operator as Reply-To;
   a refused send is stamped `failed`, never retried by the host.
-- On Azure (the author's): with the setting on for one test session, a
-  scheduled invitation and reminder arrive at their time with no page
-  open, and their links open on the deployed host.
+- ~~On Azure (the author's)~~ — moved to Item 3 (2026-12-07).
 - `## Doc impact` section present and current
 - `python3 tools/close_check.py 14G.2` exits 0; any warning adjudicated
 - `spec-writer` run against the doc-impact specs; flags adjudicated
@@ -237,6 +240,24 @@ RRW does not depend on the mailbox until it is.
 - `spec/email_infra_options.md` — the app-only path in use, beside 14F's delegated one.
 - `cordware/spec/identity.md` — "Sending as the notifications mailbox": the Reply-To, and Review Robin as a caller.
 - `docs/security_posture.md` — what sends as the mailbox, and that no credential reaches `app/`.
+
+### Status
+
+**Closed 2026-12-07** (#4406–#4408), three rungs as planned. Rung 1 also
+gave `AppMessage` Cc and Bcc beside Reply-To. Rung 3 grew, each step
+answering a read: the dispatch refreshes the session and reviewer per
+row and refuses a closed session, a reviewer closed early, no longer
+eligible or already submitted (`email.send_failed`); the stamp is
+token-matched and conditional, also for an opened invitation; a reply
+lost between send and stamp is recovered on a later pass
+(`_restamp_missed`); a reminder with no link stamps unconditionally; the
+legacy `reminder:` prefix still dedupes. Reply-To is the last schedule
+setter, else the session's creator. A gave-up invite entry no longer
+holds activation (`spec/lifecycle.md` §8.3). The Azure line of the
+Definition of done moved to Item 3 (segment paused before deploy).
+
+Reads: one cumulative `diff-reviewer` read and four Codex rounds on
+#4408, every finding fixed with a test.
 
 ## Item 3 — switching on
 
@@ -258,6 +279,9 @@ RRW does not depend on the mailbox until it is.
 
 - `RRW_SCHEDULED_SEND` is on in the deployment, and
   `tests/integration/test_scheduled_send_off.py` still covers the off state.
+- On Azure (the author's; from Item 2): with the setting on for one test
+  session, a scheduled invitation and reminder arrive at their time with
+  no page open, and their links open on the deployed host.
 - `## Doc impact` section present and current
 - `python3 tools/close_check.py 14G.3` exits 0; any warning adjudicated
 - `spec-writer` run against the doc-impact specs; flags adjudicated
@@ -379,8 +403,8 @@ Until this item ships, operators share 14F's session link instead.
 - ~~**One mailbox for every mounted app**~~ — shared, accepted (author,
   2026-12-06). The scope check passed the same day: a send as another
   mailbox is refused (`cordware` #244).
-- **When to switch the setting on:** with Item 3 only, or as soon as
-  Item 2's dispatch lands. Author.
+- ~~**When to switch the setting on**~~ — with Item 3 (segment paused
+  after Item 2, 2026-12-07).
 - ~~**The retry cap**~~ — activation's, three retries (Item 1, 2026-12-06).
 - **Do due-action prompts also go to the owner by email?** Proposed no.
   Author. *(From the retired fallback note.)*

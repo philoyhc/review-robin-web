@@ -42,9 +42,9 @@ mailbox.
    and confirmations from 14E's clock, and paces bulk sends, turning the
    offset fields from prompts (14F rung 5) back into sends and the bulk
    buttons on. **Plan:** `guide/segment_14G_scheduled_email.md` (revised
-   2026-12-06); order Items 1, 2, 3, 5, 4. **Before Item 2:** the author
-   records U5's scope check, and rules on From / Reply-To and on one
-   mailbox for every app (14G's open questions).
+   2026-12-06); order Items 1, 2, 3, 5, 4. **Items 1 and 2 closed
+   2026-12-07; paused** (author) before Item 3, with nothing imported
+   into Cordware or deployed.
    **Switching `RRW_SCHEDULED_SEND` on** (14E rung 0) would fire every
    reminder already past due on every open session in one pass, after
    operators may have reminded by hand: 14G marks those skipped, not

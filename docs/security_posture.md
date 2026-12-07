@@ -446,7 +446,7 @@ mailbox with nobody signed in, through the host's app-only mailer
 (`cordware/app_mail.py`, "Sending as the notifications mailbox"): IT's
 application `Mail.Send`, scoped to that one mailbox and checked so
 (2026-12-06: a send as another mailbox is refused). The app-only token,
-like the delegated one, stays in the host; RRW's clock hands over a message
+like the delegated one, stays in the host, and no credential reaches `app/`; RRW's clock hands over a message
 and the operator as its Reply-To. Only rows a scheduled pass queued are
 sent, and only while `RRW_SCHEDULED_SEND` is on. Bulk sending stays off
 until 14G Item 5.

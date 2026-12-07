@@ -63,7 +63,7 @@ while the app was down fires on the next pass or request (a release-window stamp
 | `APP_ENV` | `local` | A deployment sets anything but `local`: that turns on the startup checks (`validate_critical_settings`), forbids fake auth, and logs `super_admin.unconfigured` when no super-admin is listed. |
 | `RRW_DATABASE_URL` | local SQLite file | RRW's database. `DATABASE_URL` is the older name; the environment is read before `.env`, so an exported `DATABASE_URL` beats an `RRW_DATABASE_URL` in `.env` (`spec/settings_inventory.md`). |
 | `CORDWARE_APPS` | every registered app | Which applications the host mounts, comma-separated; empty runs the host alone. |
-| `CORDWARE_PUBLIC_ORIGIN` | unset | The address users reach the host at, when a gateway sends the App Service's own host name (`cordware/spec/host.md`). The clock's invite links are built from it too (14G Item 1): unset, the clock queues no scheduled invitation or reminder. |
+| `CORDWARE_PUBLIC_ORIGIN` | unset | The address users reach the host at, when a gateway sends the App Service's own host name (`cordware/spec/host.md`). The application reads it through the host's `public_base_url` for the clock's invite links (14G Item 1): unset, the clock queues no scheduled invitation or reminder. |
 | `CORDWARE_INSTITUTION_NAME` | unset | The top bar's top line (`cordware/spec/header_chrome.md` §6); unset shows none. |
 | `OPERATOR_EMAILS` / `SYS_ADMIN_EMAILS` | empty | First-sign-in seeds for the operator and admin flags. Outside `local`, at least one must be set or RRW refuses to start (`docs/operations_runbook.md`). |
 | `SUPER_ADMIN_EMAILS` | empty | The protected top tier, derived on every request, never stored. |
