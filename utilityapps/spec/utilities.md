@@ -1,6 +1,6 @@
 # Cordware Utilities
 
-The Email Address Checker's contract is `utilityapps/spec/email_check.md`.
+The Email Address Checker's contract is `utilityapps/spec/email_check.md`; the Calibrator's is `utilityapps/spec/calibrator.md`.
 
 The contract of the Utilities application as the Cordware host sees it.
 The host's side is `cordware/spec/host.md`; this file states only what
@@ -60,15 +60,16 @@ does the other applications' probes. Cordware's deployment excluded it on
 
 | Page | Path | Reached by |
 |---|---|---|
-| Index | `/` (the bare mount) | Resolves the viewer, `401` with none. The platform super-admin sees every tool, built or coming, as a card from `utilityapps/tools.py`, in its order, four across. A listed user (see Access) sees the cards of the tools granted to them, never naming the others, or "No tools have been given to you yet." when they hold none. Anyone not listed gets `403`. Each tool gates its own routes. |
+| Index | `/` (the bare mount) | Resolves the viewer, `401` with none. The platform super-admin sees every tool as a card from `utilityapps/tools.py`, in its order, four across. A listed user (see Access) sees the cards of the tools granted to them, never naming the others, or "No tools have been given to you yet." when they hold none. Anyone not listed gets `403`. Each tool gates its own routes. |
 | Admin | `/admin`, with the routes under it | The platform super-admin only (see Admin page) |
 | Email Address Checker | `/email-check/` and the steps it posts to | The super-admin and users granted it (`utilityapps/spec/email_check.md` "Access") |
+| Calibrator | `/calibrator/` and the routes it posts to | The super-admin and users granted it (`utilityapps/spec/calibrator.md` "Access"). A card of kind "Tool" on the index, like the Email Address Checker's |
 | Telegram egress probe | `/diagnostics/telegram-egress`, and `…/run` it posts to | The super-admin and users granted it. An operator diagnostic |
 | Interop proof of concept | `/interop-poc/` | The platform super-admin only, never grantable. A working model for the next application that hands work to Review Robin |
 | Photo proof of concept | `/photo-poc/` | The super-admin and users granted it. A model for participant photos without Blob storage (segment U4, `utilityapps/guide/archive/segment_U4_photo_poc.md`) |
 | Mail proof of concept | `/mail-poc/` | The platform super-admin only, never grantable. A model for sending as Cordware's notifications mailbox at set times with nobody signed in (segment U5, `utilityapps/guide/archive/segment_U5_scheduled_mail_poc.md`) |
 
-A card links to its tool's first page; a coming tool's Open is inert.
+A card links to its tool's first page.
 
 - **Every page carries the shared bar** of `cordware/spec/header_chrome.md`
   (`utilityapps/templates/utilities/base.html`), whose switcher and account
