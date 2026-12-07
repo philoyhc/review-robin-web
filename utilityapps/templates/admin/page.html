@@ -31,9 +31,8 @@
         <thead>
           <tr>
             <th scope="col">Name</th>
-            <th scope="col">Email</th>
             {% for tool in columns %}<th scope="col" class="c">{{ tool.name }}</th>{% endfor %}
-            <th scope="col"><span class="visually-hidden">Delete</span></th>
+            <th scope="col" class="u-del"><span class="visually-hidden">Delete</span></th>
           </tr>
         </thead>
         <tbody id="users-rows">
@@ -67,7 +66,7 @@
         .then(function (reply) { return reply.json().catch(function () { return {}; }).then(function (data) { return {ok: reply.ok, data: data}; }); });
     }
     function setCount(n) { count.textContent = n + (n === 1 ? " user" : " users"); }
-    function pills() { return Array.prototype.slice.call(box.querySelectorAll(".pill")); }
+    function pills() { return Array.prototype.slice.call(box.querySelectorAll(".pill, .entry")); }
     function sync() { go.disabled = pills().length === 0; }
     function add(value, name, id) {
       var address = value.trim();
@@ -77,7 +76,9 @@
       if (have.indexOf(address.toLowerCase()) !== -1) return true;
       if (have.length >= max) { said.textContent = "At most " + max + " people at once."; return false; }
       var pill = document.createElement("span");
-      pill.className = "pill";
+      // A pill is an address the directory confirmed (a pick); a typed one
+      // is a plain entry until Add user finds it (author, 2026-12-07).
+      pill.className = id ? "pill" : "entry";
       pill.setAttribute("data-address", address);
       pill.setAttribute("data-id", id || "");
       pill.appendChild(document.createTextNode((name ? name + " <" + address + ">" : address) + " "));
@@ -224,7 +225,8 @@
         yes.type = "button"; yes.className = "btn destructive"; yes.setAttribute("data-delete-yes", ""); yes.textContent = "Delete";
         var no = document.createElement("button");
         no.type = "button"; no.className = "btn secondary"; no.setAttribute("data-delete-no", ""); no.textContent = "Cancel";
-        cell.appendChild(ask); cell.appendChild(yes); cell.appendChild(document.createTextNode(" ")); cell.appendChild(no);
+        // Delete stays last; Cancel sits to its left (author, 2026-12-07).
+        cell.appendChild(ask); cell.appendChild(no); cell.appendChild(document.createTextNode(" ")); cell.appendChild(yes);
         no.focus();
       } else if (target.matches("[data-delete-no]")) {
         cell.textContent = "";

@@ -68,15 +68,23 @@ def test_add_tick_reload_and_delete(page: Page) -> None:
     )
     box.press("Enter")
     box.press_sequentially("arun.kumar@example.edu, nobody@example.edu,")
-    expect(page.locator("#add-box .pill")).to_have_count(3)
+    # The pick is a pill (directory-confirmed); typed addresses are plain
+    # entries until Add user finds them (author, 2026-12-07).
+    expect(page.locator("#add-box .pill")).to_have_text(["Jane Tan <jane.tan@example.edu> ×"])
+    expect(page.locator("#add-box .entry")).to_have_count(2)
     expect(add).to_be_enabled()
     add.click()
     expect(page.locator("#add-said")).to_have_text(
         "2 people added. nobody@example.edu: not found in the directory."
     )
-    expect(page.locator("#add-box .pill")).to_have_count(1)  # the refused one stays
+    expect(page.locator("#add-box .pill")).to_have_count(0)
+    expect(page.locator("#add-box .entry")).to_have_text(["nobody@example.edu ×"])  # refused, kept
     expect(page.locator("[data-user-count]")).to_have_text("2 users")
     expect(page.locator("#users-rows .u-name")).to_have_text(["Arun Kumar", "Jane Tan"])
+    # The confirmed address sits under the name as a pill.
+    expect(page.locator("#users-rows .email-pill")).to_have_text(
+        ["arun.kumar@example.edu", "jane.tan@example.edu"]
+    )
 
     jane = page.locator("#users-rows tr", has_text="Jane Tan")
     jane.locator('input[data-grant="email_check"]').check()
@@ -88,6 +96,8 @@ def test_add_tick_reload_and_delete(page: Page) -> None:
 
     jane.locator("[data-delete]").click()
     expect(jane).to_contain_text("Delete Jane Tan?")
+    # Delete stays last, Cancel to its left.
+    expect(jane.locator(".u-del button")).to_have_text(["Cancel", "Delete"])
     jane.locator("[data-delete-no]").click()
     expect(jane.locator("[data-delete]")).to_be_visible()
     jane.locator("[data-delete]").click()

@@ -1,15 +1,15 @@
-{# The Users table's body (segment U8): one row per listed user, a
-   checkbox per grantable tool, Delete. Rendered for the page and again
-   after Add user. #}
+{# The Users table's body (segment U8): one row per listed user (the name,
+   its directory-confirmed address as a pill beneath), a checkbox per
+   grantable tool, and Delete last, flush right. Rendered for the page and
+   again after Add user. #}
 {% for user in users %}
   <tr data-user="{{ user.public_id }}">
-    <th scope="row" class="u-name">{{ user.name }}</th>
-    <td>{{ user.email }}</td>
+    <th scope="row" class="u-who"><span class="u-name">{{ user.name }}</span><span class="pill email-pill">{{ user.email }}</span></th>
     {% for tool in columns %}
       <td class="c"><input type="checkbox" data-grant="{{ tool.key }}" aria-label="{{ tool.name }} for {{ user.name }}"{% if tool.key in user.grants %} checked{% endif %}></td>
     {% endfor %}
-    <td class="c u-del"><button type="button" class="btn destructive" data-delete>Delete</button></td>
+    <td class="u-del"><button type="button" class="btn destructive" data-delete>Delete</button></td>
   </tr>
 {% else %}
-  <tr data-empty><td colspan="{{ columns | length + 3 }}" class="note">No users have been added.</td></tr>
+  <tr data-empty><td colspan="{{ columns | length + 2 }}" class="note">No users have been added.</td></tr>
 {% endfor %}
