@@ -17,12 +17,19 @@ the classification below (`classify`) and the `Outcome` shape live in
 
 ## Access
 
-Every checker route is the platform super-admin's alone
-(`Identity.is_super_admin`; functional spec §3). Anyone else signed in
-gets a `403` page that says the tool is not available, with no invitation
-to ask for access; nobody signed in gets the host's `401`. The Utilities
-index and `/utilities/health` are not gated. Every checker page is
+Every checker route is gated by `require_tool("email_check")`
+(`utilityapps/spec/utilities.md` "Access"): the platform super-admin, and
+a user the Admin page has granted it. Anyone else signed in gets the
+bare `403` page ("Not available"), with no invitation to ask for access;
+nobody signed in gets the host's `401`. The Utilities index and
+`/utilities/health` are not gated by it. Every checker page is
 `Cache-Control: no-store`, except the `403` page, which holds no data.
+
+A granted user's lookups use their own delegated token, as the
+super-admin's do. When the directory refuses it, the checker shows what it
+shows anyone (see Result): `unauthorized` renews the sign-in and says to
+check again, and `forbidden` says the directory refused the sign-in and to
+sign out and in again; with no token at all, the `503` below.
 
 ## Input
 
@@ -132,7 +139,7 @@ by one.
   and rely on the host's `SameSite=Lax` sign-in cookie, as every
   Cordware form does (`docs/security_posture.md`, "CSRF posture");
   `/lookup` is JSON only besides.
-- **`POST /email-check/lookup`**: super-admin only. The body is JSON
+- **`POST /email-check/lookup`**: gated as every checker route (Access). The body is JSON
   `{"keys": [...]}`, `Content-Type: application/json` and at most 16 KiB.
   It takes 1–25 keys (`check.BATCH_MAX`), each already a lookup key.
   It answers `{"outcomes": {key: outcome}}`, `no-store`, each request

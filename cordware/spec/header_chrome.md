@@ -86,6 +86,9 @@ The avatar opens it, in every application; it holds Sign out.
    - Residential: **Sys admin**, for a viewer who holds it; in Support
      Logs, **Who can see what**, its staff explainer (2026-11-07); Guide
      and About when they exist.
+   - Utilities: **Admin**, for the platform super-admin (the page that
+     grants tools to people; `utilityapps/spec/utilities.md` "Admin
+     page"), omitted on the Admin page itself.
 3. **Under 640 px**: the Light/Dark toggle and the viewer's name.
 4. **Sign out**, last, its own group: `/.auth/logout`. On a local run with
    a second fake account, **Switch to …** (the other account's name) is a
@@ -194,8 +197,7 @@ own bar to it.
   its amber; its top line is the workspace default. The switcher's places
   are All tools, then Cordware's All applications. The account menu holds
   who and Sign out; no *Switch to …*, even on a local run (author,
-  2026-12-07).
-  It has no Admin entry yet.
+  2026-12-07). *Admin* is its one application entry (§4).
 
 ## 9. What holds
 
