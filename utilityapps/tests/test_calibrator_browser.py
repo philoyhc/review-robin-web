@@ -259,3 +259,22 @@ def test_an_open_reset_question_keeps_its_count_true(page: Page) -> None:
         page.locator(f'[data-cell="{cell}"]').focus()
         page.keyboard.press("Delete")
     expect(ask).to_have_count(0)  # nothing left to reset: the question closes
+
+
+def test_a_reset_that_cannot_recalculate_keeps_the_last_good_figures(page: Page) -> None:
+    page.goto(PAGE)
+    cell = page.locator('[data-cell="0:0"]')
+    cell.focus()
+    page.keyboard.type("1")
+    page.keyboard.press("Enter")
+    expect(cell).to_have_text("1")
+    overall = page.locator("#cal-rows tr").first.locator("td.cal-new").last
+    expect(overall).not_to_have_text("")
+    shown = overall.inner_text()
+    page.locator("#cal-lower").fill("99")  # lower above upper: every reply is a 422
+    expect(page.locator("#cal-lower-err")).not_to_be_empty()
+    page.locator("#cal-reset").click()
+    page.locator("#cal-reset-yes").click()
+    page.wait_for_timeout(600)
+    expect(cell).to_have_text("1")  # the marks and their overall agree
+    expect(overall).to_have_text(shown)

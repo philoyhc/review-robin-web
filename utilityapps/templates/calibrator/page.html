@@ -509,11 +509,9 @@
         else if (e.key === "Delete" || e.key === "Backspace") {
           e.preventDefault();
           var k = td.getAttribute("data-cell");
-          if (tweaks[k]) {
-            var t = tweaks[k];
+          if (tweaks[k]) {  // the cell changes with the reply, with its row's figures
             delete tweaks[k];
-            result.rows[t.row].final[t.column] = result.rows[t.row].engine[t.column];
-            countTweaks(); drawRows(); schedule();
+            countTweaks(); schedule();
           }
         }
       });
@@ -565,12 +563,10 @@
         });
         yes.addEventListener("click", function () {
           var n = Object.keys(tweaks).length;
-          Object.keys(tweaks).forEach(function (k) {
-            var t = tweaks[k], r = result.rows[t.row];
-            r.final[t.column] = r.engine[t.column];
-            r.notes = r.notes.filter(function (s) { return s.indexOf("Tweaked") !== 0; });
-          });
-          tweaks = {}; closeAsk(); countTweaks(); drawRows(); schedule(); afterAsk();
+          // The table keeps the last good result until the reply: marks,
+          // overalls, notes and figures change together, or (if it fails)
+          // not at all, under the "last good ones" warning.
+          tweaks = {}; closeAsk(); countTweaks(); schedule(); afterAsk();
           $("cal-said").textContent = n + " tweak" + (n === 1 ? "" : "s") + " reset.";
         });
         no.focus();
