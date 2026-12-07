@@ -161,6 +161,7 @@
     /* The Admin page (segment U8). */
     .admin-card { max-width: 64rem; }
     table.grants th.c, table.grants td.c { text-align: center; }
+    #users-said:not(:empty)::before { content: "· "; }
     table { border-collapse: collapse; width: 100%; }
     th, td { text-align: left; padding: 0.4rem 0.5rem 0.4rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
     td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
