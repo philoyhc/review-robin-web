@@ -288,3 +288,43 @@ def test_weights_read_as_percentages(page: Page) -> None:
     expect(weights).to_contain_text("Total 100%")
     assert weights.inner_text().count("%") == 4  # one after each box, one in the total
     expect(page.locator("#cal-head th[colspan]").first).to_have_text("Current")
+
+
+def _calcs(page: Page) -> list[str]:
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.url) if r.url.endswith("/calculate") else None)
+    return sent
+
+
+def test_the_chart_follows_the_slider_while_it_moves(page: Page) -> None:
+    page.goto(PAGE)
+    sent = _calcs(page)
+    path = page.locator("#cal-chart path.cal-line-new")
+    before = path.get_attribute("d")
+    box = page.locator("#cal-slider").bounding_box()
+    assert box is not None
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + box["width"] * 0.5, y)
+    page.mouse.down()
+    for step in range(1, 11):  # drag left over about a second, still held
+        page.mouse.move(box["x"] + box["width"] * (0.5 - step * 0.04), y)
+        page.wait_for_timeout(100)
+    assert len(sent) >= 3, sent  # recalculated as it moved, not once at the end
+    expect(path).not_to_have_attribute("d", before or "")  # redrawn before release
+    page.mouse.up()
+    expect(page.locator("#cal-smoothing")).not_to_have_value("0.50")
+
+
+def test_a_held_arrow_steps_and_recalculates_as_it_goes(page: Page) -> None:
+    page.goto(PAGE)
+    sent = _calcs(page)
+    raise_mean = page.get_by_role("button", name="Raise Mean by 1")
+    raise_mean.hover()
+    page.mouse.down()
+    page.wait_for_timeout(1000)
+    assert len(sent) >= 2, sent  # live while held
+    page.mouse.up()
+    value = float(page.locator("#cal-mean").input_value())
+    assert value >= 80, value  # stepped many times, not once
+    # The last change is always sent: the shown result is for the final target.
+    page.wait_for_function(f"window.calibratorState().result.figures.mean[1] === {value}")

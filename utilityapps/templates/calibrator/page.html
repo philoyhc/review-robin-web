@@ -211,7 +211,7 @@
           schedule();
         });
         Array.prototype.forEach.call(box.parentNode.querySelectorAll("button"), function (b) {
-          b.addEventListener("click", function () {
+          function stepOnce() {
             var n = asNumber(box.value); if (n == null) n = settings[k];
             n = Math.round((n + step * Number(b.getAttribute("data-dir"))) * 100) / 100;
             if (n < floor) n = floor;
@@ -220,6 +220,26 @@
             mark(k, null);
             box.value = k === "smoothing" ? n.toFixed(2) : String(n);
             if (k === "smoothing") $("cal-slider").value = String(n);
+          }
+          // A click (or Enter, Space) steps once. Held down, the arrow steps
+          // again after 400 ms and then every 90 ms, recalculating live as
+          // it goes (author, 2026-12-07); the click that ends a hold adds
+          // no extra step.
+          var hold = null, repeat = null, held = false;
+          function stop() { clearTimeout(hold); clearInterval(repeat); hold = repeat = null; }
+          b.addEventListener("pointerdown", function (e) {
+            if (e.button !== 0) return;
+            held = false;
+            stop();
+            hold = setTimeout(function () {
+              held = true;
+              repeat = setInterval(function () { stepOnce(); scheduleLive(); }, 90);
+            }, 400);
+          });
+          ["pointerup", "pointerleave", "pointercancel"].forEach(function (t) { b.addEventListener(t, stop); });
+          b.addEventListener("click", function () {
+            if (held) { held = false; schedule(); return; }  // the hold already stepped
+            stepOnce();
             schedule();
           });
         });
@@ -230,7 +250,7 @@
         settings.smoothing = Number(slider.value);
         $("cal-smoothing").value = Number(slider.value).toFixed(2);
         mark("smoothing", null);  // the slider has put a good value in the box
-        schedule();
+        scheduleLive();  // the chart follows the slider as it moves (author, 2026-12-07)
       });
 
       // A box that does not hold a usable value keeps the last good one and
@@ -258,9 +278,21 @@
         clearTimeout(timer);
         timer = setTimeout(send, 200);
       }
+      // While a slider moves or an arrow is held, recalculate as it goes:
+      // at most one request every 120 ms, the last change always sent. A
+      // late reply is dropped (see send), and the table waits for the
+      // pointer to come up (see draw), so only the panel and chart move.
+      var LIVE_MS = 120, lastSent = 0;
+      function scheduleLive() {
+        clearTimeout(timer);
+        var wait = LIVE_MS - (Date.now() - lastSent);
+        if (wait <= 0) { timer = null; send(); }
+        else timer = setTimeout(send, wait);
+      }
       function pending() { return timer !== null || seq > shown; }
       function send() {
         timer = null;
+        lastSent = Date.now();
         var mine = ++seq;
         clearTimeout(busyTimer);
         busyTimer = setTimeout(function () { if (mine > shown) $("cal-busy").hidden = false; }, 500);
