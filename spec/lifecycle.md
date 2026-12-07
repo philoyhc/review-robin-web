@@ -1294,8 +1294,9 @@ the page entirely.
   stay as 14F left them. The Reply-To is the operator who
   last set that kind of schedule (`session.invite_schedule_updated` /
   `…reminder…`), else the session's creator. A row whose session is no
-  longer `validated` or `ready`, or whose reviewer was closed early or is
-  no longer active with an included assignment, or (a reminder) has since
+  longer `validated` or `ready`, or whose reviewer was closed early, is
+  no longer active with an included assignment, or was removed from the
+  roster while the row waited, or (a reminder) has since
   submitted, fails with the reason instead of sending; the session and
   reviewer are read afresh for each row. A row sent stamps the
   invitation `sent` with `invitation.sent` (`context.trigger="scheduled"`)

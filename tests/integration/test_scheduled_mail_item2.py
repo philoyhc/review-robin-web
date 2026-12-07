@@ -388,6 +388,7 @@ def test_a_reviewer_made_inactive_while_queued_is_not_sent(db: Session) -> None:
     assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender)) == 0
     db.refresh(row)
     assert (row.status, row.error_message) == ("failed", _dispatch.REVIEWER_GONE_MESSAGE)
+    assert sender.sent == []
 
 
 def test_a_row_detached_from_a_deleted_reviewer_is_not_sent(db: Session) -> None:
@@ -406,7 +407,6 @@ def test_a_row_detached_from_a_deleted_reviewer_is_not_sent(db: Session) -> None
     assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender)) == 0
     db.refresh(row)
     assert (row.status, row.error_message) == ("failed", _dispatch.REVIEWER_GONE_MESSAGE)
-    assert sender.sent == []
     assert sender.sent == []
 
 
