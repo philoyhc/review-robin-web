@@ -1,0 +1,96 @@
+"""The Admin page in a real Chromium (segment U8 rung 4): a directory
+pick and a pasted address become pills, *Add user* lists them and keeps
+the one the directory does not know, a ticked box survives a reload, and
+*Delete* asks in the row first. Served through a ``TestClient`` behind a
+routed origin, as the mail proof of concept's browser test is. Without a
+Chromium build the test skips, saying why; ``RRW_REQUIRE_BROWSER=1`` (set
+by CI) turns that skip into a failure."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from playwright.sync_api import Error, Page, Route, expect, sync_playwright
+
+from utilityapps.tests._host import host_with
+
+ORIGIN = "http://utilities.test"
+PAGE = f"{ORIGIN}/utilities/admin"
+
+
+@pytest.fixture
+def client(utility_db: None) -> TestClient:
+    return TestClient(host_with(("utilities",))[0])
+
+
+@pytest.fixture
+def page(client: TestClient) -> Iterator[Page]:
+    def serve(route: Route) -> None:
+        request = route.request
+        response = client.request(
+            request.method,
+            request.url.removeprefix(ORIGIN),
+            content=request.post_data_buffer,
+            headers=request.headers,
+        )
+        route.fulfill(
+            status=response.status_code, body=response.content, headers=dict(response.headers)
+        )
+
+    with sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch()
+        except Error as exc:
+            reason = f"Chromium could not launch: {exc.message.splitlines()[0]}"
+            if os.environ.get("RRW_REQUIRE_BROWSER") == "1":
+                pytest.fail(f"{reason}, and RRW_REQUIRE_BROWSER=1", pytrace=False)
+            pytest.skip(reason)
+        tab = browser.new_page(viewport={"width": 1200, "height": 900})
+        errors: list[str] = []
+        tab.on("pageerror", lambda exc: errors.append(str(exc)))
+        tab.route(f"{ORIGIN}/**", serve)
+        yield tab
+        browser.close()
+        assert errors == [], f"page errors: {errors}"
+
+
+def test_add_tick_reload_and_delete(page: Page) -> None:
+    page.goto(PAGE)
+    add = page.locator("#add-go")
+    expect(add).to_be_disabled()
+    box = page.locator("#add-who")
+    box.press_sequentially("jan")
+    expect(page.locator("#add-list [role=option]")).to_have_text(
+        ["Jane Tan <jane.tan@example.edu>"]
+    )
+    box.press("Enter")
+    box.press_sequentially("arun.kumar@example.edu, nobody@example.edu,")
+    expect(page.locator("#add-box .pill")).to_have_count(3)
+    expect(add).to_be_enabled()
+    add.click()
+    expect(page.locator("#add-said")).to_have_text(
+        "2 people added. nobody@example.edu: not found in the directory."
+    )
+    expect(page.locator("#add-box .pill")).to_have_count(1)  # the refused one stays
+    expect(page.locator("[data-user-count]")).to_have_text("2 users")
+    expect(page.locator("#users-rows .u-name")).to_have_text(["Arun Kumar", "Jane Tan"])
+
+    jane = page.locator("#users-rows tr", has_text="Jane Tan")
+    jane.locator('input[data-grant="email_check"]').check()
+    expect(page.locator("#users-said")).to_have_text("Saved.")
+    page.reload()
+    jane = page.locator("#users-rows tr", has_text="Jane Tan")
+    expect(jane.locator('input[data-grant="email_check"]')).to_be_checked()
+    expect(jane.locator('input[data-grant="photo_poc"]')).not_to_be_checked()
+
+    jane.locator("[data-delete]").click()
+    expect(jane).to_contain_text("Delete Jane Tan?")
+    jane.locator("[data-delete-no]").click()
+    expect(jane.locator("[data-delete]")).to_be_visible()
+    jane.locator("[data-delete]").click()
+    jane.locator("[data-delete-yes]").click()
+    expect(page.locator("#users-rows .u-name")).to_have_text(["Arun Kumar"])
+    expect(page.locator("[data-user-count]")).to_have_text("1 user")

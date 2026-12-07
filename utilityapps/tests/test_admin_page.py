@@ -1,6 +1,6 @@
-"""The Admin page (segment U8 rung 3, the scaffold): super-admin only,
-reached from the account menu, its two cards with real copy, the Users
-table's columns the grantable tools."""
+"""The Admin page (segment U8 rungs 3 and 4): super-admin only, reached
+from the account menu, the Users table's columns the grantable tools;
+adding people the directory finds, ticking tools, deleting."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from utilityapps.tests._host import host_with
 
 
 @pytest.fixture
-def client() -> TestClient:
+def client(utility_db: None) -> TestClient:
     return TestClient(host_with(("utilities",))[0])
 
 
@@ -39,13 +39,6 @@ def test_the_columns_are_the_grantable_tools(client: TestClient) -> None:
     ]
 
 
-def test_the_scaffold_s_controls_are_inert(client: TestClient) -> None:
-    text = client.get("/utilities/admin").text
-    assert 'id="add-who" autocomplete="off"' in text
-    assert re.search(r'<input[^>]+id="add-who"[^>]+disabled>', text)
-    assert '<button type="button" class="btn primary" disabled>Add user</button>' in text
-
-
 def test_someone_else_gets_a_403(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(identity_settings, "fake_auth_super_admin", False)
     page = client.get("/utilities/admin")
@@ -65,3 +58,168 @@ def test_the_account_menu_leads_to_admin_except_on_it(client: TestClient) -> Non
     assert entry in client.get("/utilities/").text
     assert entry in client.get("/utilities/email-check/").text
     assert "data-admin-entry" not in client.get("/utilities/admin").text
+
+
+H = {"X-Utilities-Admin": "1"}
+
+
+def _add(client: TestClient, *people: dict[str, str]):
+    return client.post("/utilities/admin/users", json={"people": list(people)}, headers=H)
+
+
+def test_the_search_gives_ids_names_and_addresses(client: TestClient) -> None:
+    reply = client.get("/utilities/admin/people", params={"q": "jane"})
+    assert reply.headers["cache-control"] == "no-store"
+    assert reply.json()["people"] == [
+        {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "name": "Jane Tan",
+            "address": "jane.tan@example.edu",
+        }
+    ]
+    assert client.get("/utilities/admin/people", params={"q": "j"}).json() == {"people": []}
+
+
+def test_a_directory_failure_is_said_plainly(client: TestClient) -> None:
+    reply = client.get("/utilities/admin/people", params={"q": "outage@example.edu"})
+    assert reply.status_code == 502
+    assert reply.json()["error"] == "The directory could not be reached; try again."
+
+
+def test_adding_resolves_each_address_and_refuses_the_unknown(client: TestClient) -> None:
+    reply = _add(
+        client,
+        {"address": "JANE.TAN@example.edu"},
+        {"address": "nobody@example.edu"},
+        {"address": "lab01@example.edu"},
+    )
+    data = reply.json()
+    assert reply.status_code == 200
+    assert data["added"] == 2
+    assert data["refused"] == [
+        {"address": "nobody@example.edu", "reason": "not found in the directory"}
+    ]
+    assert data["count"] == 2
+    assert "Jane Tan" in data["rows_html"] and "Lab Account" in data["rows_html"]
+    again = _add(client, {"address": "jane.tan@example.edu"}).json()
+    assert again["added"] == 0 and again["count"] == 2
+
+
+def test_an_address_two_accounts_share_needs_a_pick(client: TestClient) -> None:
+    """office@example.edu is one account's mail and another's sign-in name
+    (the fake directory models this): typed, it is refused; picked from
+    the search, the picked account is bound."""
+    typed = _add(client, {"address": "office@example.edu"}).json()
+    assert typed["added"] == 0
+    assert "more than one account" in typed["refused"][0]["reason"]
+    picked = _add(
+        client, {"address": "office@example.edu", "id": "55555555-5555-4555-8555-555555555555"}
+    ).json()
+    assert picked["added"] == 1
+    assert "Office Desk" in picked["rows_html"] and "Wei Ling Lim" not in picked["rows_html"]
+
+
+def test_an_id_the_directory_did_not_give_binds_its_own_account(client: TestClient) -> None:
+    """The page's ID only chooses among the address's own matches: an
+    unknown one binds the account the directory gives for the address."""
+    data = _add(
+        client, {"address": "jane.tan@example.edu", "id": "99999999-9999-4999-8999-999999999999"}
+    ).json()
+    assert data["added"] == 1
+    assert 'data-user="' in data["rows_html"]
+    from utilityapps import db
+    from utilityapps.models import UtilityUser
+
+    with db._sessions()() as session:  # pyright: ignore[reportPrivateUsage]  -- test read
+        assert session.query(UtilityUser).one().object_id == "11111111-1111-4111-8111-111111111111"
+
+
+def test_a_directory_failure_adds_nobody(client: TestClient) -> None:
+    reply = _add(client, {"address": "jane.tan@example.edu"}, {"address": "throttled@example.edu"})
+    assert reply.status_code == 502
+    assert client.get("/utilities/admin").text.count("data-user=") == 0
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"people": "x"}, {"people": [1]}, {"people": [{"address": 3}]}, {"people": []}],
+)
+def test_a_malformed_add_is_refused(client: TestClient, body: object) -> None:
+    assert client.post("/utilities/admin/users", json=body, headers=H).status_code == 400
+
+
+def test_more_than_fifty_at_once_is_refused(client: TestClient) -> None:
+    people = [{"address": f"p{i}@example.edu"} for i in range(51)]
+    reply = client.post("/utilities/admin/users", json={"people": people}, headers=H)
+    assert reply.status_code == 400
+    assert reply.json()["error"] == "At most 50 people at once."
+
+
+def _public_id(client: TestClient) -> str:
+    match = re.search(r'data-user="([^"]+)"', client.get("/utilities/admin").text)
+    assert match
+    return match.group(1)
+
+
+def test_ticking_and_clearing_save_at_once(client: TestClient) -> None:
+    _add(client, {"address": "jane.tan@example.edu"})
+    user = _public_id(client)
+    url = f"/utilities/admin/users/{user}/grants/email_check"
+    assert client.post(url, headers=H).json() == {"granted": True}
+    assert client.post(url, headers=H).status_code == 200  # idempotent
+    assert re.search(r'data-grant="email_check"[^>]*checked', client.get("/utilities/admin").text)
+    assert client.delete(url, headers=H).json() == {"granted": False}
+    assert not re.search(
+        r'data-grant="email_check"[^>]*checked', client.get("/utilities/admin").text
+    )
+
+
+def test_a_tool_that_cannot_be_granted_is_refused(client: TestClient) -> None:
+    _add(client, {"address": "jane.tan@example.edu"})
+    url = f"/utilities/admin/users/{_public_id(client)}/grants/mail_poc"
+    assert client.post(url, headers=H).status_code == 400
+
+
+def test_a_grant_for_a_deleted_user_says_reload(client: TestClient) -> None:
+    reply = client.post("/utilities/admin/users/gone/grants/email_check", headers=H)
+    assert reply.status_code == 404
+    assert "reload" in reply.json()["error"]
+
+
+def test_delete_removes_the_row_and_is_idempotent(client: TestClient) -> None:
+    _add(client, {"address": "jane.tan@example.edu"}, {"address": "arun.kumar@example.edu"})
+    user = _public_id(client)
+    assert client.delete(f"/utilities/admin/users/{user}", headers=H).json() == {"count": 1}
+    assert client.delete(f"/utilities/admin/users/{user}", headers=H).json() == {"count": 1}
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("post", "/utilities/admin/users"),
+        ("post", "/utilities/admin/users/x/grants/email_check"),
+        ("delete", "/utilities/admin/users/x/grants/email_check"),
+        ("delete", "/utilities/admin/users/x"),
+    ],
+)
+def test_every_write_needs_the_page_s_header(client: TestClient, method: str, path: str) -> None:
+    kwargs: dict[str, object] = (
+        {"json": {"people": [{"address": "a@example.edu"}]}} if method == "post" else {}
+    )
+    reply = getattr(client, method)(path, **kwargs)
+    assert reply.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("get", "/utilities/admin/people?q=jane"),
+        ("post", "/utilities/admin/users"),
+        ("delete", "/utilities/admin/users/x"),
+    ],
+)
+def test_the_admin_routes_answer_the_super_admin_alone(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, method: str, path: str
+) -> None:
+    monkeypatch.setattr(identity_settings, "fake_auth_super_admin", False)
+    assert getattr(client, method)(path, headers=H).status_code == 403

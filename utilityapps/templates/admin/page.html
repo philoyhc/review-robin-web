@@ -1,6 +1,7 @@
 {% extends "utilities/base.html" %}
-{# The Admin page, scaffold (segment U8 rung 3): both cards with their
-   real copy, every control inert until rung 4 wires them. #}
+{# The Admin page (segment U8): Add user (directory search, pills, typed
+   addresses) and Users (a box per grantable tool, saved when ticked;
+   Delete asks in the row). #}
 {% block title %}Admin{% endblock %}
 {% block main_class %} class="wide"{% endblock %}
 {% block content %}
@@ -11,18 +12,20 @@
   <section class="card admin-card" aria-labelledby="add-h">
     <h2 id="add-h">Add user</h2>
     <label for="add-who">Name or email</label>
-    <div class="pills" data-scaffold>
-      <input type="text" id="add-who" autocomplete="off" placeholder="Search the directory, or paste addresses separated by commas" disabled>
+    <div class="pills" id="add-box" data-max="{{ max_people }}" data-search="{{ url('/admin/people') }}">
+      <input type="text" id="add-who" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="add-list" placeholder="Search the directory, or paste addresses separated by commas">
     </div>
+    <ul class="suggest" id="add-list" role="listbox" aria-label="Directory matches" hidden></ul>
     <p class="note">Only people the directory knows can be added. They start with no tools.</p>
     <div class="actions">
-      <button type="button" class="btn primary" disabled>Add user</button>
+      <button type="button" class="btn primary" id="add-go" disabled>Add user</button>
+      <span class="note" id="add-said" role="status" aria-live="polite"></span>
     </div>
   </section>
 
   <section class="card admin-card" aria-labelledby="users-h">
     <h2 id="users-h">Users</h2>
-    <p class="note" data-user-count>0 users</p>
+    <p class="note"><span data-user-count>{{ users | length }} user{{ '' if users | length == 1 else 's' }}</span> <span id="users-said" role="status" aria-live="polite"></span></p>
     <div class="scroll">
       <table class="grants">
         <thead>
@@ -33,10 +36,213 @@
             <th scope="col"><span class="visually-hidden">Delete</span></th>
           </tr>
         </thead>
-        <tbody>
-          <tr><td colspan="{{ columns | length + 3 }}" class="note">No users have been added.</td></tr>
+        <tbody id="users-rows">
+          {% include "admin/_rows.html" %}
         </tbody>
       </table>
     </div>
   </section>
+
+  <script>
+  // Segment U8 rung 4: Add user takes pills, picked from the directory or
+  // typed; the server resolves every address. A box saves when ticked;
+  // Delete asks in the row first. Every write carries the page's header.
+  (function () {
+    var HEADER = {{ write_header | tojson }};
+    var usersUrl = {{ url('/admin/users') | tojson }};
+    var box = document.getElementById("add-box");
+    var input = document.getElementById("add-who");
+    var go = document.getElementById("add-go");
+    var said = document.getElementById("add-said");
+    var usersSaid = document.getElementById("users-said");
+    var rows = document.getElementById("users-rows");
+    var count = document.querySelector("[data-user-count]");
+    var max = Number(box.getAttribute("data-max"));
+    var plain = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
+    function write(method, url, body) {
+      var headers = {};
+      headers[HEADER] = "1";
+      if (body) headers["Content-Type"] = "application/json";
+      return fetch(url, {method: method, credentials: "same-origin", headers: headers, body: body ? JSON.stringify(body) : undefined})
+        .then(function (reply) { return reply.json().catch(function () { return {}; }).then(function (data) { return {ok: reply.ok, data: data}; }); });
+    }
+    function setCount(n) { count.textContent = n + (n === 1 ? " user" : " users"); }
+    function pills() { return Array.prototype.slice.call(box.querySelectorAll(".pill")); }
+    function sync() { go.disabled = pills().length === 0; }
+    function add(value, name, id) {
+      var address = value.trim();
+      if (!address) return true;
+      if (!plain.test(address)) { said.textContent = "\u201c" + address + "\u201d is not an email address."; return false; }
+      var have = pills().map(function (p) { return p.getAttribute("data-address").toLowerCase(); });
+      if (have.indexOf(address.toLowerCase()) !== -1) return true;
+      if (have.length >= max) { said.textContent = "At most " + max + " people at once."; return false; }
+      var pill = document.createElement("span");
+      pill.className = "pill";
+      pill.setAttribute("data-address", address);
+      pill.setAttribute("data-id", id || "");
+      pill.appendChild(document.createTextNode((name ? name + " <" + address + ">" : address) + " "));
+      var x = document.createElement("button");
+      x.type = "button";
+      x.className = "pill-x";
+      x.setAttribute("aria-label", "Remove " + address);
+      x.textContent = "\u00d7";
+      x.addEventListener("click", function () { pill.remove(); sync(); input.focus(); });
+      pill.appendChild(x);
+      box.insertBefore(pill, input);
+      said.textContent = "";
+      sync();
+      return true;
+    }
+    function takeTyped() {
+      var left = [];
+      input.value.split(/[,;\n]/).forEach(function (part) { if (!add(part)) left.push(part.trim()); });
+      input.value = left.join(", ");
+    }
+    var list = document.getElementById("add-list");
+    var searchUrl = box.getAttribute("data-search");
+    var matches = [], active = -1, timer = null, asked = 0;
+    function cancel() { clearTimeout(timer); asked++; }
+    function close() {
+      list.hidden = true; list.textContent = ""; matches = []; active = -1;
+      input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
+    }
+    function highlight(index) {
+      active = index;
+      Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute("aria-selected", i === index ? "true" : "false"); });
+      if (index >= 0) input.setAttribute("aria-activedescendant", "add-opt-" + index);
+    }
+    function pick(index) {
+      var person = matches[index];
+      cancel(); close();
+      if (person && add(person.address, person.name, person.id)) input.value = "";
+      input.focus();
+    }
+    function show(people) {
+      close();
+      matches = people;
+      if (!people.length) return;
+      people.forEach(function (person, i) {
+        var li = document.createElement("li");
+        li.id = "add-opt-" + i;
+        li.setAttribute("role", "option");
+        li.textContent = person.name + " <" + person.address + ">";
+        li.addEventListener("mousedown", function (event) { event.preventDefault(); pick(i); });
+        list.appendChild(li);
+      });
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      highlight(0);
+    }
+    function search(text, renewed) {
+      var ticket = ++asked;
+      fetch(searchUrl + "?q=" + encodeURIComponent(text), {credentials: "same-origin"})
+        .then(function (reply) { return reply.json().then(function (data) { return {ok: reply.ok, data: data}; }); })
+        .then(function (r) {
+          if (ticket !== asked) return;
+          if (r.ok) { show(r.data.people || []); return; }
+          if (!renewed && (r.data.kind === "unauthorized" || r.data.kind === "no_token") && window.cordwareRenewGraph) {
+            window.cordwareRenewGraph().then(function (ok) {
+              if (ticket !== asked) return;
+              if (ok) { search(text, true); return; }
+              close(); said.textContent = r.data.error || "The directory could not be searched.";
+            });
+            return;
+          }
+          close(); said.textContent = r.data.error || "The directory could not be searched.";
+        })
+        .catch(function () { if (ticket === asked) close(); });
+    }
+    input.addEventListener("input", function () {
+      cancel(); close();
+      var text = input.value.trim();
+      if (text.length < 2 || /[,;]/.test(text)) return;
+      timer = setTimeout(function () { search(text, false); }, 250);
+    });
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowDown" && matches.length) { event.preventDefault(); highlight((active + 1) % matches.length); }
+      else if (event.key === "ArrowUp" && matches.length) { event.preventDefault(); highlight((active - 1 + matches.length) % matches.length); }
+      else if (event.key === "Escape") { close(); }
+      else if (event.key === "Enter" && active >= 0) { event.preventDefault(); pick(active); }
+      else if (event.key === "Enter" || event.key === ",") { event.preventDefault(); cancel(); close(); takeTyped(); }
+      else if (event.key === "Backspace" && !input.value) {
+        var all = pills();
+        if (all.length) { all[all.length - 1].remove(); sync(); }
+      }
+    });
+    input.addEventListener("paste", function () { setTimeout(takeTyped, 0); });
+    input.addEventListener("blur", function () { cancel(); close(); takeTyped(); });
+    box.addEventListener("click", function (event) { if (event.target === box) input.focus(); });
+
+    go.addEventListener("click", function () {
+      takeTyped();
+      var people = pills().map(function (p) { return {address: p.getAttribute("data-address"), id: p.getAttribute("data-id")}; });
+      if (!people.length) return;
+      go.disabled = true;
+      said.textContent = "Adding\u2026";
+      write("POST", usersUrl, {people: people}).then(function (r) {
+        if (!r.ok) { said.textContent = r.data.error || "Nobody was added."; sync(); return; }
+        rows.innerHTML = r.data.rows_html;  // rendered and escaped by the server
+        setCount(r.data.count);
+        var refused = r.data.refused || [];
+        var kept = refused.map(function (x) { return x.address.toLowerCase(); });
+        pills().forEach(function (p) { if (kept.indexOf(p.getAttribute("data-address").toLowerCase()) === -1) p.remove(); });
+        var parts = [];
+        parts.push(r.data.added + (r.data.added === 1 ? " person added." : " people added."));
+        refused.forEach(function (x) { parts.push(x.address + ": " + x.reason + "."); });
+        said.textContent = parts.join(" ");
+        sync();
+      }).catch(function () { said.textContent = "Could not reach the server; nobody was added."; sync(); });
+    });
+
+    rows.addEventListener("change", function (event) {
+      var box2 = event.target;
+      if (!box2.matches || !box2.matches("input[data-grant]")) return;
+      var row = box2.closest("tr");
+      var on = box2.checked;
+      var url = usersUrl + "/" + encodeURIComponent(row.getAttribute("data-user")) + "/grants/" + encodeURIComponent(box2.getAttribute("data-grant"));
+      box2.disabled = true;
+      write(on ? "POST" : "DELETE", url).then(function (r) {
+        if (!r.ok) { box2.checked = !on; usersSaid.textContent = r.data.error || "Not saved."; return; }
+        usersSaid.textContent = "Saved.";
+      }).catch(function () { box2.checked = !on; usersSaid.textContent = "Could not reach the server; not saved."; })
+        .then(function () { box2.disabled = false; });
+    });
+
+    rows.addEventListener("click", function (event) {
+      var target = event.target;
+      if (!target.closest) return;
+      var row = target.closest("tr");
+      if (!row) return;
+      var cell = row.querySelector(".u-del");
+      if (target.matches("[data-delete]")) {
+        var name = row.querySelector(".u-name").textContent;
+        cell.textContent = "";
+        var ask = document.createElement("span");
+        ask.className = "note";
+        ask.textContent = "Delete " + name + "? ";
+        var yes = document.createElement("button");
+        yes.type = "button"; yes.className = "btn destructive"; yes.setAttribute("data-delete-yes", ""); yes.textContent = "Delete";
+        var no = document.createElement("button");
+        no.type = "button"; no.className = "btn secondary"; no.setAttribute("data-delete-no", ""); no.textContent = "Cancel";
+        cell.appendChild(ask); cell.appendChild(yes); cell.appendChild(document.createTextNode(" ")); cell.appendChild(no);
+        no.focus();
+      } else if (target.matches("[data-delete-no]")) {
+        cell.textContent = "";
+        var again = document.createElement("button");
+        again.type = "button"; again.className = "btn destructive"; again.setAttribute("data-delete", ""); again.textContent = "Delete";
+        cell.appendChild(again);
+        again.focus();
+      } else if (target.matches("[data-delete-yes]")) {
+        target.disabled = true;
+        write("DELETE", usersUrl + "/" + encodeURIComponent(row.getAttribute("data-user"))).then(function (r) {
+          if (!r.ok) { usersSaid.textContent = r.data.error || "Not deleted."; target.disabled = false; return; }
+          row.remove();
+          setCount(r.data.count);
+          usersSaid.textContent = "Deleted.";
+          if (!rows.querySelector("tr")) location.reload();
+        }).catch(function () { usersSaid.textContent = "Could not reach the server; not deleted."; target.disabled = false; });
+      }
+    });
+  })();
+  </script>
 {% endblock %}
