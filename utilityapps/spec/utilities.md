@@ -54,15 +54,26 @@ does the other applications' probes. Cordware's deployment excluded it on
 
 | Page | Path | Reached by |
 |---|---|---|
-| Index | `/` (the bare mount) | Anyone Easy Auth lets in: the route checks no identity itself, since it names tools and holds nothing about anyone. Each tool gates its own routes. |
+| Index | `/` (the bare mount) | Resolves the viewer, `401` with none. The platform super-admin sees every tool, built or coming, as a card from `utilityapps/tools.py`, in its order, four across; anyone else sees the bar and "No tools have been given to you yet." Each tool gates its own routes. |
 | Email Address Checker | `/email-check/` and the steps it posts to | The platform super-admin only (`utilityapps/spec/email_check.md` "Access") |
-| Telegram egress probe | `/diagnostics/telegram-egress`, and `…/run` it posts to | The platform super-admin only. Not on the index: an operator diagnostic, not a tool |
-| Interop proof of concept | `/interop-poc/` | The platform super-admin only. Not on the index: a working model for the next application that hands work to Review Robin |
-| Photo proof of concept | `/photo-poc/` | The platform super-admin only. Not on the index: a model for participant photos without Blob storage (segment U4, `utilityapps/guide/archive/segment_U4_photo_poc.md`) |
-| Mail proof of concept | `/mail-poc/` | The platform super-admin only. Not on the index: a model for sending as Cordware's notifications mailbox at set times with nobody signed in (segment U5, `utilityapps/guide/archive/segment_U5_scheduled_mail_poc.md`) |
+| Telegram egress probe | `/diagnostics/telegram-egress`, and `…/run` it posts to | The platform super-admin only. An operator diagnostic |
+| Interop proof of concept | `/interop-poc/` | The platform super-admin only. A working model for the next application that hands work to Review Robin |
+| Photo proof of concept | `/photo-poc/` | The platform super-admin only. A model for participant photos without Blob storage (segment U4, `utilityapps/guide/archive/segment_U4_photo_poc.md`) |
+| Mail proof of concept | `/mail-poc/` | The platform super-admin only. A model for sending as Cordware's notifications mailbox at set times with nobody signed in (segment U5, `utilityapps/guide/archive/segment_U5_scheduled_mail_poc.md`) |
 
-The index lists one card per tool, linking to its first page. Every page
-links back to the host's landing page (`/`) and to `/.auth/logout`.
+A card links to its tool's first page; a coming tool's Open is inert.
+
+- **Every page carries the shared bar** of `cordware/spec/header_chrome.md`
+  (`utilityapps/templates/utilities/base.html`), whose switcher and account
+  menu give All applications and Sign out.
+- **Layout.** `main` starts at the bar's top and left margins in a 40 rem
+  column; `main.wide` (the index) takes the full width.
+- **Theme.** A Light/Dark toggle in the bar, on Review Robin's `rrw-theme`
+  key so one choice holds across applications; tokens sit under
+  `data-theme`.
+- **Accent.** Amber is the favicon's, the bar's and the index's Open
+  buttons only; nothing in a tool's page. Status uses `--warn`, never the
+  accent.
 
 ## Telegram egress probe
 

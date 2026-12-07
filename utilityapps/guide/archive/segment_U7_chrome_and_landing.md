@@ -1,6 +1,6 @@
 # Segment U7 — Utilities: the shared top bar and a landing page of cards
 
-**Opened:** 2026-12-07 · **Theme:** Utilities takes Cordware's top bar, as Apply Desk builds it, on every page, and its index becomes a grid of tool cards · **Related:** `cordware/spec/header_chrome.md`, `utilityapps/spec/utilities.md`, `applydesk/templates/applydesk/base.html` (the bar taken as the standard), `utilityapps/guide/segment_U6_calibrator.md` (waits on this and on the admin work)
+**Opened:** 2026-12-07 · **Closed:** 2026-12-07 · **Theme:** Utilities takes Cordware's top bar, as Apply Desk builds it, on every page, and its index becomes a grid of tool cards · **Related:** `cordware/spec/header_chrome.md`, `utilityapps/spec/utilities.md`, `applydesk/templates/applydesk/base.html` (the bar taken as the standard), `utilityapps/guide/segment_U6_calibrator.md` (waits on this and on the admin work)
 
 ## Opportunity
 
@@ -74,6 +74,36 @@ Taken 2026-12-07 at `8030f917d`.
 | `prefers-color-scheme` blocks | 1 | `grep -rn prefers-color-scheme utilityapps/templates \| wc -l` |
 | Tests naming the index or its footer | 4 | `grep -rln "Cordware Utilities\|utilities_home\|tool-name\|All applications" utilityapps/tests cordware/tests tests --include=*.py` |
 | Tools on the index | 1 of 5 | `grep -c href utilityapps/templates/utilities/index.html` |
+
+## Status
+
+**Closed 2026-12-07** (#4411–#4414 and the close). Intended vs done:
+
+- **Ladder:** five rungs, as revised before the build (Codex on #4411
+  split the landing page into a static scaffold, rung 3, and its wiring,
+  rung 4). Shipped in that order; the author checked rungs 3 and 4 in a
+  browser.
+- **The bar's context** comes from one template global,
+  `chrome(request)` in `utilityapps/web.py`, so no route changed for
+  it; *Switch to …* lands both fake accounts on the index.
+- **The index now resolves identity** (`401` with none), as the bar
+  needs; cards render from `utilityapps/tools.py`.
+- **Five tests reversed**: four held the proofs of concept and the
+  probe off the index, one the old link markup; they now hold the
+  author's ruling.
+- **The accent rule widened** with the ruling: amber is the favicon's,
+  the bar's and the index's *Open* buttons
+  (`utilityapps/tests/test_mounts.py` holds the light token and the icon
+  as its only places in the stylesheet).
+- **Spec flag left open:** the viewer's name shows from 960 px in Review
+  Robin and Residential, from 900 px in Apply Desk and Utilities;
+  `cordware/spec/header_chrome.md` §2 states both until the author
+  picks one.
+
+Reads: one cumulative `diff-reviewer` read (rungs 2–4, base
+`f8ec8e434`): nothing blocking; the Open hover's contrast, the inert
+Open's markup and *Switch to …*'s landing fixed in rung 4. Codex: one
+finding (the scaffold rung), on the plan.
 
 ## PR ladder
 
