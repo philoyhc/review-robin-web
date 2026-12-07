@@ -37,7 +37,7 @@
         <div class="actions"><button type="submit" class="btn primary">Load</button></div>
       </form>
       <p>Row 1 holds the <strong>weights</strong>, each above its mark column. Row 2 holds the <strong>headers</strong>; the first column is the <strong>student ID</strong>. Students start at row 3. Marks are whole numbers from 0 to 100, or blank; a column with no weight is carried through to the export.</p>
-      <p class="note">The file is read for this page only and never saved. <a href="{{ url('/calibrator/') }}?sample=1">Try a synthetic sample</a>.</p>
+      <p class="note">The file is read for this page only and never saved. <a href="{{ url('/calibrator/') }}?sample=1">Try a synthetic sample</a>, or download it as <a href="{{ url('/calibrator/sample.xlsx') }}">.xlsx</a> or <a href="{{ url('/calibrator/sample.csv') }}">.csv</a> to see the shape.</p>
     </section>
     <script>
     // Dropping a file on the box fills the chooser and loads it.
@@ -79,6 +79,7 @@
             <button type="button" class="btn secondary" id="cal-export-csv" disabled>Export CSV</button>
             <button type="button" class="btn primary" id="cal-export-xlsx" disabled>Export Excel</button>
           </div>
+          <p class="note cal-warn" id="cal-held" aria-live="polite"></p>
           <div class="scroll cal-table-wrap">
             <table class="cal-table" id="cal-table">
               <thead id="cal-head"></thead>
@@ -86,6 +87,7 @@
             </table>
           </div>
           <p class="note" id="cal-showing"></p>
+          <p class="note">To adjust a calibrated mark, select it and type a whole number from 0 to 100; Enter keeps it, Escape cancels, and an empty box gives the engine's mark back. A dashed outline asks for a second look: the engine's mark has moved since the tweak.</p>
         </section>
       </div>
 
@@ -100,11 +102,11 @@
                 <tr data-figure="{{ key }}">
                   <th scope="row">{{ label }}</th>
                   <td class="n" data-current></td>
-                  <td>{{ stepper("cal-" ~ key, label, step, low) }}<span class="cal-err" id="cal-{{ key }}-err"></span></td>
+                  <td>{{ stepper("cal-" ~ key, label, step, low) }}<span class="cal-err" id="cal-{{ key }}-err" aria-live="polite"></span></td>
                   <td class="n" data-new></td>
                 </tr>
               {% endfor %}
-              <tr><th scope="row">Smoothing λ</th><td></td><td>{{ stepper("cal-smoothing", "Smoothing", 0.01, 0) }}<span class="cal-err" id="cal-smoothing-err"></span></td><td></td></tr>
+              <tr><th scope="row">Smoothing λ</th><td></td><td>{{ stepper("cal-smoothing", "Smoothing", 0.01, 0) }}<span class="cal-err" id="cal-smoothing-err" aria-live="polite"></span></td><td></td></tr>
             </tbody>
           </table>
           <div class="cal-slider">
@@ -142,12 +144,16 @@
       var D = JSON.parse(document.getElementById("cal-data").textContent);
       var HEADER = {{ write_header | tojson }};
       var URL_CALC = {{ url('/calibrator/calculate') | tojson }};
+      var URL_EXPORT = {{ url('/calibrator/export') | tojson }};
       var weights = D.weights.slice();
       var settings = Object.assign({}, D.settings);
       var tweaks = {};
       var result = D.result;
       var sortKey = null, sortDir = 1;
       var timer = null, seq = 0, shown = 0, busyTimer = null;
+      var editing = false;
+      var bad = {};     // boxes whose text is not a usable value, by name
+      var current = null;  // the table's one tab stop, "row:column"
       var KEYS = ["mean", "sd", "lower", "upper", "cutoff", "smoothing"];
       function $(id) { return document.getElementById(id); }
       function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -158,18 +164,22 @@
       var weightBox = $("cal-weights");
       var shareEls = [];
       D.headers.forEach(function (h, i) {
-        var label = el("label", "inline-field", h + " ");
+        var wrap = el("span", "inline-field");
+        var label = el("label", "", h + " ");
         var input = el("input");
         input.type = "text"; input.inputMode = "decimal"; input.value = String(weights[i]); input.setAttribute("data-weight", String(i));
         input.addEventListener("input", function () {
           var n = asNumber(input.value);
-          input.setAttribute("aria-invalid", n != null && n > 0 ? "false" : "true");
-          if (n != null && n > 0) { weights[i] = n; drawShares(); schedule(); }
+          var ok = n != null && n > 0;
+          input.setAttribute("aria-invalid", ok ? "false" : "true");
+          mark("w" + i, ok ? null : h + ": a weight is a number above zero.");
+          if (ok) { weights[i] = n; drawShares(); schedule(); }
         });
         var share = el("span", "note");
         shareEls.push(share);
-        label.appendChild(input); label.appendChild(share);
-        weightBox.appendChild(label);
+        label.appendChild(input);
+        wrap.appendChild(label); wrap.appendChild(share);
+        weightBox.appendChild(wrap);
       });
       var totalEl = el("span", "note");
       weightBox.appendChild(totalEl);
@@ -188,7 +198,8 @@
         var floor = Number(box.parentNode.getAttribute("data-min"));
         box.addEventListener("input", function () {
           var n = asNumber(box.value);
-          if (n == null) { $("cal-" + k + "-err").textContent = "A number."; return; }
+          mark(k, n == null ? "A number." : null);
+          if (n == null) return;
           settings[k] = n;
           if (k === "smoothing") $("cal-slider").value = String(n);
           schedule();
@@ -200,6 +211,7 @@
             if (n < floor) n = floor;
             if (k === "smoothing" && n > 1) n = 1;
             settings[k] = n;
+            mark(k, null);
             box.value = k === "smoothing" ? n.toFixed(2) : String(n);
             if (k === "smoothing") $("cal-slider").value = String(n);
             schedule();
@@ -211,8 +223,22 @@
       slider.addEventListener("input", function () {
         settings.smoothing = Number(slider.value);
         $("cal-smoothing").value = Number(slider.value).toFixed(2);
+        mark("smoothing", null);  // the slider has put a good value in the box
         schedule();
       });
+
+      // A box that does not hold a usable value keeps the last good one and
+      // says so; while any does, nothing is exported (it would not be what
+      // the boxes show).
+      function mark(name, message) {
+        if (message) bad[name] = message; else delete bad[name];
+        var err = $("cal-" + name + "-err");
+        if (err) err.textContent = message || "";
+        var names = Object.keys(bad), held = names.length > 0;
+        $("cal-held").textContent = held ? "Not exported while a box holds no usable value: " + names.map(function (n) { return n.charAt(0) === "w" ? bad[n] : $("cal-" + n).getAttribute("aria-label"); }).join("; ") + "." : "";
+        $("cal-export-csv").disabled = held;
+        $("cal-export-xlsx").disabled = held;
+      }
 
       // The recalculation.
       function payload() {
@@ -225,7 +251,9 @@
         clearTimeout(timer);
         timer = setTimeout(send, 200);
       }
+      function pending() { return timer !== null || seq > shown; }
       function send() {
+        timer = null;
         var mine = ++seq;
         clearTimeout(busyTimer);
         busyTimer = setTimeout(function () { if (mine > shown) $("cal-busy").hidden = false; }, 500);
@@ -236,18 +264,29 @@
             if (mine < shown) return;  // an older reply, arriving late
             shown = mine;
             if (mine === seq) $("cal-busy").hidden = true;
-            KEYS.forEach(function (k) { $("cal-" + k + "-err").textContent = ""; });
+            // The server's verdicts replace the last ones; a box the page
+            // itself found unusable keeps its own message.
+            KEYS.forEach(function (k) { if (!bad[k] || bad[k] !== "A number.") mark(k, null); });
             if (r.status === 422 && r.data.problems) {
-              Object.keys(r.data.problems).forEach(function (k) { $("cal-" + k + "-err").textContent = r.data.problems[k]; });
+              Object.keys(r.data.problems).forEach(function (k) { mark(k, r.data.problems[k]); });
               $("cal-error").textContent = "";
               return;
             }
             if (!r.ok) { $("cal-error").textContent = r.data.error || "The recalculation failed; the figures shown are the last good ones."; return; }
             $("cal-error").textContent = "";
             result = r.data;
+            // A tweak made while a recalculation was out saw no settled
+            // engine mark; it sees this one (brief §5.6's second look).
+            Object.keys(tweaks).forEach(function (k) {
+              var t = tweaks[k];
+              if (t.seen === null) t.seen = result.rows[t.row].engine[t.column];
+            });
             draw();
           })
           .catch(function () {
+            // An older reply landing after this must not wipe the warning
+            // and draw figures for settings the boxes no longer show.
+            if (mine > shown) shown = mine;
             if (mine === seq) { $("cal-busy").hidden = true; $("cal-error").textContent = "Could not reach the server; the figures shown are the last good ones."; }
           });
       }
@@ -283,6 +322,9 @@
         D.headers.forEach(function (h, i) { th(sub, h, {sort: "n" + i, cls: "n cal-new"}); });
         th(sub, "Overall", {sort: "overall_new", cls: "n cal-new"});
         head.appendChild(top); head.appendChild(sub);
+        // The column groups the two spanning headers name (scope="colgroup").
+        var table = $("cal-table");
+        [1, k + 1, k + 1, 1, 1].forEach(function (span) { var g = el("colgroup"); g.span = span; table.insertBefore(g, head); });
       })();
       function key(i) {
         var r = result.rows[i];
@@ -304,7 +346,11 @@
         return true;
       }
       function drawRows() {
+        if (editing) return;  // never under a box being typed in; finish() redraws
         var body = $("cal-rows");
+        // A redraw rebuilds every cell: the one with focus gets it back.
+        var active = document.activeElement;
+        var focused = active && body.contains(active) ? active.getAttribute("data-cell") : null;
         body.textContent = "";
         var order = D.ids.map(function (_, i) { return i; });
         if (sortKey) order.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
@@ -321,6 +367,12 @@
             var td = el("td", "n cal-new", m == null ? "" : String(m));
             td.setAttribute("data-cell", i + ":" + c);
             if (tweaks[i + ":" + c]) td.classList.add("cal-tweaked");
+            if (r.second_look.indexOf(c) !== -1) td.classList.add("cal-second");
+            if (D.marks[i][c] != null) {  // a blank is never tweaked
+              // One tab stop for the whole table; arrows move within it.
+              td.tabIndex = i + ":" + c === current ? 0 : -1;
+              td.setAttribute("aria-label", D.ids[i] + " " + D.headers[c] + " calibrated " + (m == null ? "blank" : m) + (tweaks[i + ":" + c] ? ", tweaked" : "") + "; type to adjust");
+            }
             tr.appendChild(td);
           });
           tr.appendChild(el("td", "n cal-new", fmt(r.overall_new)));
@@ -333,7 +385,157 @@
           body.appendChild(tr);
         });
         $("cal-showing").textContent = "Showing " + n + " of " + D.ids.length;
+        if (!body.querySelector('td[tabindex="0"]')) {
+          var first = body.querySelector("td[data-cell][tabindex]");
+          if (first) { first.tabIndex = 0; current = first.getAttribute("data-cell"); }
+        }
+        if (focused) {
+          var back = body.querySelector('[data-cell="' + focused + '"]');
+          if (back) back.focus();
+        }
       }
+      function cellAt(key) { return $("cal-rows").querySelector('[data-cell="' + key + '"]'); }
+      function move(td) {
+        var old = $("cal-rows").querySelector('td[tabindex="0"]');
+        if (old) old.tabIndex = -1;
+        td.tabIndex = 0;
+        current = td.getAttribute("data-cell");
+        td.focus();
+      }
+      // Tweaks: type into a calibrated cell (the author's Q6).
+      function edit(td, start) {
+        var parts = td.getAttribute("data-cell").split(":"), i = Number(parts[0]), c = Number(parts[1]);
+        var k = i + ":" + c, engine = result.rows[i].engine[c];
+        var box = el("input");
+        box.type = "text"; box.inputMode = "numeric"; box.setAttribute("aria-label", D.ids[i] + " " + D.headers[c] + ", calibrated mark");
+        box.value = start != null ? start : String(result.rows[i].final[c]);
+        editing = true;
+        td.textContent = ""; td.appendChild(box); box.focus();
+        if (start == null) box.select();
+        var done = false;
+        function valid(text) { return text === "" || /^\d{1,3}$/.test(text) && Number(text) <= 100; }
+        function finish(keep, refocus) {
+          if (done) return;
+          var text = box.value.trim();
+          if (keep && !valid(text)) {  // Enter on a bad value: say so and stay
+            box.setAttribute("aria-invalid", "true");
+            $("cal-error").textContent = "A mark is a whole number from 0 to 100.";
+            return;
+          }
+          done = true; editing = false;
+          $("cal-error").textContent = "";
+          if (keep) {
+            // The engine's mark now, not when the box opened: a reply may
+            // have landed while it was being typed in.
+            engine = result.rows[i].engine[c];
+            if (text === "" || Number(text) === engine) delete tweaks[k];
+            // While a recalculation is out the engine's mark is not settled:
+            // the tweak takes the next reply's (see send()).
+            else tweaks[k] = {row: i, column: c, value: Number(text), seen: pending() ? null : engine};
+            // Shown at once, not after the reply (or never, if it fails).
+            result.rows[i].final[c] = tweaks[k] ? tweaks[k].value : engine;
+            countTweaks();
+            schedule();
+          }
+          if (refocus) {
+            drawRows();
+            var again = cellAt(k);
+            if (again) move(again);
+            return;
+          }
+          // Left by a click or Tab: the table is not rebuilt under the
+          // pointer, or the clicked cell would vanish before its click and
+          // open nothing. The cell shows its value now; the redraw waits a
+          // tick, and waits on any box the click opened (drawRows).
+          var box2 = td.querySelector("input");
+          if (box2) td.removeChild(box2);
+          var shown2 = result.rows[i].final[c];
+          td.textContent = shown2 == null ? "" : String(shown2);
+          setTimeout(drawRows, 0);
+        }
+        box.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") { e.preventDefault(); finish(true, true); }
+          else if (e.key === "Escape") { e.preventDefault(); finish(false, true); }
+        });
+        // Leaving the box keeps a good value and drops a bad one.
+        box.addEventListener("blur", function () { finish(valid(box.value.trim()), false); });
+      }
+      $("cal-rows").addEventListener("click", function (e) {
+        var td = e.target.closest && e.target.closest("td[data-cell][tabindex]");
+        if (!td) return;
+        // Leaving another cell's box redrew the table under this click.
+        if (!td.isConnected) td = cellAt(td.getAttribute("data-cell"));
+        if (td && !td.querySelector("input")) { move(td); edit(td, null); }
+      });
+      $("cal-rows").addEventListener("keydown", function (e) {
+        var td = e.target;
+        if (!td.matches || !td.matches("td[data-cell][tabindex]")) return;
+        var arrows = {ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]};
+        if (arrows[e.key]) {
+          e.preventDefault();
+          var cells = Array.prototype.slice.call($("cal-rows").querySelectorAll("td[data-cell][tabindex]"));
+          var at = td.getAttribute("data-cell").split(":"), col = Number(at[1]);
+          var rows = Array.prototype.slice.call($("cal-rows").rows), r = rows.indexOf(td.parentNode);
+          var d = arrows[e.key], next = null;
+          if (d[0]) {
+            for (var y = r + d[0]; y >= 0 && y < rows.length && !next; y += d[0]) {
+              next = rows[y].querySelector('td[data-cell$=":' + col + '"][tabindex]');
+            }
+          } else {
+            var idx = cells.indexOf(td) + d[1];
+            if (idx >= 0 && idx < cells.length && cells[idx].parentNode === td.parentNode) next = cells[idx];
+          }
+          if (next) move(next);
+        }
+        else if (/^\d$/.test(e.key)) { e.preventDefault(); edit(td, e.key); }
+        else if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); edit(td, null); }
+        else if (e.key === "Delete" || e.key === "Backspace") {
+          e.preventDefault();
+          var k = td.getAttribute("data-cell");
+          if (tweaks[k]) {
+            var t = tweaks[k];
+            delete tweaks[k];
+            result.rows[t.row].final[t.column] = result.rows[t.row].engine[t.column];
+            countTweaks(); drawRows(); schedule();
+          }
+        }
+      });
+      var reset = $("cal-reset");
+      function countTweaks() {
+        var n = Object.keys(tweaks).length;
+        reset.textContent = "Reset tweaks (" + n + ")";
+        reset.disabled = n === 0;
+      }
+      reset.addEventListener("click", function () { tweaks = {}; countTweaks(); schedule(); });
+
+      // Export: the server recalculates from what the page holds.
+      function exportAs(kind, button) {
+        var body = payload();
+        body.format = kind;
+        body.file = {filename: D.filename, idHeader: D.idHeader, ids: D.ids, columns: D.columns, weights: D.fileWeights, carried: D.carried};
+        var headers = {"Content-Type": "application/json"}; headers[HEADER] = "1";
+        button.disabled = true;
+        fetch(URL_EXPORT, {method: "POST", credentials: "same-origin", headers: headers, body: JSON.stringify(body)})
+          .then(function (r) {
+            if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || "The export failed."); });
+            var cd = r.headers.get("Content-Disposition") || "";
+            var full = cd.match(/filename\*=UTF-8''([^;]+)/), plain = cd.match(/filename="([^"]+)"/);
+            var name = full ? decodeURIComponent(full[1]) : plain ? plain[1] : "calibrated." + kind;
+            return r.blob().then(function (blob) {
+              var a = el("a"); a.href = URL.createObjectURL(blob); a.download = name;
+              document.body.appendChild(a); a.click(); a.remove();
+              setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+              $("cal-error").textContent = "";
+            });
+          })
+          .catch(function (err) { $("cal-error").textContent = err.message; })
+          .then(function () { button.disabled = Object.keys(bad).length > 0; });
+      }
+      $("cal-export-csv").disabled = false;
+      $("cal-export-xlsx").disabled = false;
+      $("cal-export-csv").addEventListener("click", function () { exportAs("csv", this); });
+      $("cal-export-xlsx").addEventListener("click", function () { exportAs("xlsx", this); });
+
       $("cal-search").addEventListener("input", drawRows);
       $("cal-filter").addEventListener("change", drawRows);
 

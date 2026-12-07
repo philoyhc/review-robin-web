@@ -211,6 +211,9 @@
     .cal-warn { color: var(--warn); }
     .cal-table tr.cal-attention th { box-shadow: inset 3px 0 0 var(--warn); padding-left: 10px; }
     .cal-table td.cal-tweaked { outline: 2px solid var(--new-line); outline-offset: -2px; font-weight: 600; }
+    .cal-table td.cal-second { outline: 2px dashed var(--warn); outline-offset: -2px; }
+    .cal-table td[data-cell][tabindex] { cursor: text; }
+    .cal-table td[data-cell] input { width: 3.2em; text-align: right; font: inherit; padding: 0 2px; }
     .cal-sort { font: inherit; font-weight: 600; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
     th[aria-sort="ascending"] .cal-sort::after { content: " ▲"; font-size: 0.7em; }
     th[aria-sort="descending"] .cal-sort::after { content: " ▼"; font-size: 0.7em; }

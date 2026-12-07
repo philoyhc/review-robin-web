@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cordware.settings import identity_settings
+from utilityapps.calibrator import fileio
 from utilityapps.tests._host import host_with
 
 PAGE = "/utilities/calibrator/"
@@ -139,3 +140,36 @@ def test_someone_not_granted_gets_a_403(
     monkeypatch.setattr(identity_settings, "fake_auth_super_admin", False)
     assert client.get(PAGE).status_code == 403
     assert client.post(CALC, json=_body(), headers=H).status_code == 403
+
+
+def test_an_upload_over_the_cap_is_refused_before_it_is_read(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from starlette.requests import Request
+
+    def never(*_: object, **__: object) -> None:
+        raise AssertionError("the form was read")
+
+    monkeypatch.setattr(Request, "form", never)
+    big = b"x" * (fileio.MAX_BYTES + 1)
+    page = client.post("/utilities/calibrator/load", files={"file": ("big.csv", big)})
+    assert page.status_code == 400
+    assert "Choose a file under 1 MiB." in page.text
+
+
+@pytest.mark.parametrize("text", ['"sd": NaN', '"sd": Infinity', '"sd": 1e999'])
+def test_a_number_that_is_not_finite_is_refused(client: TestClient, text: str) -> None:
+    raw = json.dumps(_body()).replace('"sd": 8', text)
+    response = client.post(CALC, content=raw, headers={**H, "Content-Type": "application/json"})
+    assert response.status_code == 400
+
+
+def test_a_true_row_is_not_an_index(client: TestClient) -> None:
+    body = _body(tweaks=[{"row": True, "column": 0, "value": 70, "seen": None}])
+    assert client.post(CALC, json=body, headers=H).status_code == 400
+
+
+def test_a_body_over_the_limit_is_refused(client: TestClient) -> None:
+    raw = b'{"marks": [' + b" " * (4 * fileio.MAX_BYTES) + b"]}"
+    response = client.post(CALC, content=raw, headers={**H, "Content-Type": "application/json"})
+    assert response.status_code == 400

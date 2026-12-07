@@ -198,3 +198,26 @@ def test_the_super_admin_sees_every_photo(client: TestClient, session: Session) 
     _photo(session, "cccccccccc", "old@example.edu", None)
     page = client.get("/utilities/photo-poc/").text
     assert "aaaaaaaaaa" in page and "cccccccccc" in page
+
+
+def test_the_calibrator_is_reached_only_by_its_grant(
+    client: TestClient, session: Session, as_jane: None
+) -> None:
+    """Brief §10 "Access": every Calibrator route answers 403 to a listed
+    user without the tick, and works for one with it."""
+    h = {"X-Calibrator": "1"}
+    body = {
+        "marks": [[70], [60]],
+        "weights": [1],
+        "settings": {"mean": 75, "sd": 8, "lower": 50, "upper": 95, "cutoff": 50, "smoothing": 0.5},
+        "tweaks": [],
+    }
+    user = _grant(session, "email_check")
+    calls = (
+        lambda: client.get("/utilities/calibrator/"),
+        lambda: client.get("/utilities/calibrator/sample.csv"),
+        lambda: client.post("/utilities/calibrator/calculate", json=body, headers=h),
+    )
+    assert [call().status_code for call in calls] == [403, 403, 403]
+    grants.set_grant(session, user, "calibrator", True, actor=ADMIN)
+    assert [call().status_code for call in calls] == [200, 200, 200]

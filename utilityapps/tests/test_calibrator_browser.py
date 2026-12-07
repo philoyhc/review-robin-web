@@ -1,19 +1,23 @@
-"""The Calibrator in a real Chromium (segment U6 rung 5): the sample loads,
+"""The Calibrator in a real Chromium (segment U6 rungs 5 and 6): the sample loads,
 an arrow on a target recalculates and the New column follows, a typed
 weight and the smoothing slider recalculate, the box and the slider stay
 in step, search and the filter narrow the table, and the chart draws its
-three lines. Served through a ``TestClient`` behind a routed origin, as
+three lines; a typed tweak is outlined, kept across a setting change,
+exported, and reset. Served through a ``TestClient`` behind a routed origin, as
 the Admin page's browser test is. Without a Chromium build the test skips,
 saying why; ``RRW_REQUIRE_BROWSER=1`` (set by CI) turns that skip into a
 failure."""
 
 from __future__ import annotations
 
+import io
 import os
+import re
 from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 from playwright.sync_api import Error, Page, Route, expect, sync_playwright
 
 from utilityapps.tests._host import host_with
@@ -49,7 +53,7 @@ def page(client: TestClient) -> Iterator[Page]:
             if os.environ.get("RRW_REQUIRE_BROWSER") == "1":
                 pytest.fail(f"{reason}, and RRW_REQUIRE_BROWSER=1", pytrace=False)
             pytest.skip(reason)
-        tab = browser.new_page(viewport={"width": 1200, "height": 900})
+        tab = browser.new_page(accept_downloads=True, viewport={"width": 1200, "height": 900})
         errors: list[str] = []
         tab.on("pageerror", lambda exc: errors.append(str(exc)))
         tab.route(f"{ORIGIN}/**", serve)
@@ -104,3 +108,112 @@ def test_load_recalculate_and_narrow(page: Page) -> None:
     page.locator("#cal-filter").select_option("tweaked")
     expect(page.locator("#cal-showing")).to_have_text("Showing 0 of 60")
     assert _state(page, "tweaks") == {}
+
+
+def test_tweak_reset_and_export(page: Page) -> None:
+    page.goto(PAGE)
+    reset = page.locator("#cal-reset")
+    expect(reset).to_be_disabled()
+    cell = page.locator('[data-cell="0:2"]')
+    engine = cell.inner_text()
+    value = "99" if engine != "99" else "98"
+    # Typing into a selected cell starts the tweak with that digit.
+    cell.focus()
+    page.keyboard.type(value)
+    page.keyboard.press("Enter")
+    expect(cell).to_have_class(re.compile(r"\bcal-tweaked\b"))
+    expect(cell).to_have_text(value)
+    expect(reset).to_have_text("Reset tweaks (1)")
+    expect(page.locator("#cal-rows tr").first).to_contain_text(
+        f"Tweaked; the engine's mark is {engine}"
+    )
+    page.locator("#cal-filter").select_option("tweaked")
+    expect(page.locator("#cal-showing")).to_have_text("Showing 1 of 60")
+    page.locator("#cal-filter").select_option("all")
+
+    # A bad value is named and the box stays; Escape drops it.
+    other = page.locator('[data-cell="1:0"]')
+    other.click()
+    box = other.locator("input")
+    box.fill("101")
+    box.press("Enter")
+    expect(page.locator("#cal-error")).to_have_text("A mark is a whole number from 0 to 100.")
+    box.press("Escape")
+    expect(other.locator("input")).to_have_count(0)
+    expect(reset).to_have_text("Reset tweaks (1)")
+
+    # A setting change keeps the tweak; the export carries it.
+    page.get_by_role("button", name="Raise Mean by 1").click()
+    expect(page.locator('[data-figure="mean"] [data-new]')).not_to_have_text("75.0")
+    expect(cell).to_have_text(value)
+    with page.expect_download() as caught:
+        page.locator("#cal-export-xlsx").click()
+    download = caught.value
+    assert download.suggested_filename == "sample_cohort_calibrated.xlsx"
+    book = load_workbook(io.BytesIO(download.path().read_bytes()))
+    first = [c.value for c in book["Calibrated"][3]]
+    assert first[0] == "S1000" and first[6] == int(value)  # Exam-N
+
+    reset.click()
+    expect(reset).to_have_text("Reset tweaks (0)")
+    expect(cell).not_to_have_class(re.compile(r"\bcal-tweaked\b"))
+    # The engine's mark has moved with the mean: the cell shows it again.
+    page.wait_for_function("window.calibratorState().result.rows[0].final[2] !== " + value)
+    now = page.evaluate("window.calibratorState().result.rows[0].engine[2]")
+    expect(cell).to_have_text(str(now))
+
+
+def test_keyboard_and_a_box_with_no_usable_value(page: Page) -> None:
+    page.goto(PAGE)
+    # One tab stop in the table; arrows move it, typing tweaks.
+    expect(page.locator('#cal-rows td[tabindex="0"]')).to_have_count(1)
+    first = page.locator('[data-cell="0:0"]')
+    first.focus()
+    page.keyboard.press("ArrowRight")
+    expect(page.locator('[data-cell="0:1"]')).to_be_focused()
+    page.keyboard.press("ArrowDown")
+    expect(page.locator('[data-cell="1:1"]')).to_be_focused()
+    expect(page.locator('#cal-rows td[tabindex="0"]')).to_have_count(1)
+    page.keyboard.type("5")
+    page.keyboard.press("Enter")
+    cell = page.locator('[data-cell="1:1"]')
+    expect(cell).to_have_text("5")  # at once, before the reply
+    expect(cell).to_be_focused()
+    expect(page.locator("#cal-reset")).to_have_text("Reset tweaks (1)")
+    # Delete clears the tweak and keeps focus on the cell.
+    page.keyboard.press("Delete")
+    expect(page.locator("#cal-reset")).to_have_text("Reset tweaks (0)")
+    expect(cell).to_be_focused()
+
+    # A weight that is no number holds the export, and says why.
+    weight = page.locator('[data-weight="1"]')
+    weight.fill("")
+    expect(page.locator("#cal-export-xlsx")).to_be_disabled()
+    expect(page.locator("#cal-held")).to_contain_text("Essay: a weight is a number above zero.")
+    weight.fill("30")
+    expect(page.locator("#cal-export-xlsx")).to_be_enabled()
+    expect(page.locator("#cal-held")).to_be_empty()
+
+
+def test_the_slider_repairs_a_smoothing_box_with_no_usable_value(page: Page) -> None:
+    page.goto(PAGE)
+    page.locator("#cal-smoothing").fill("x")
+    expect(page.locator("#cal-export-xlsx")).to_be_disabled()
+    page.locator("#cal-slider").fill("0.3")
+    expect(page.locator("#cal-smoothing")).to_have_value("0.30")
+    expect(page.locator("#cal-smoothing-err")).to_be_empty()
+    expect(page.locator("#cal-export-xlsx")).to_be_enabled()
+
+
+def test_a_click_on_another_cell_commits_and_opens_it_in_one_go(page: Page) -> None:
+    page.goto(PAGE)
+    first = page.locator('[data-cell="0:0"]')
+    first.click()
+    first.locator("input").fill("1")
+    second = page.locator('[data-cell="2:1"]')
+    second.click()  # one click: the first box commits, the second opens
+    expect(second.locator("input")).to_have_count(1)
+    expect(second.locator("input")).to_be_focused()
+    expect(page.locator("#cal-reset")).to_have_text("Reset tweaks (1)")
+    second.locator("input").press("Escape")
+    expect(page.locator('[data-cell="0:0"]')).to_have_text("1")

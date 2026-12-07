@@ -340,3 +340,14 @@ def test_a_weight_too_large_for_a_number_is_refused() -> None:
     with pytest.raises(Refused) as caught:
         parse("c.csv", f",{huge}\r\nID,A\r\ns1,70\r\n".encode())
     assert caught.value.reasons == ["Cell B1: a weight must be a number above zero."]
+
+
+def test_a_file_with_more_text_than_the_page_takes_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(fileio, "MAX_TEXT", 100)
+    with pytest.raises(Refused) as caught:
+        parse("c.xlsx", _xlsx([[None, 1, None], ["ID", "A", "Note"], ["s1", 70, "x" * 200]]))
+    assert caught.value.reasons == [
+        "The file holds more text than the Calibrator takes (100 characters)."
+    ]

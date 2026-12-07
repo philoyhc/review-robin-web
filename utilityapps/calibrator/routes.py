@@ -9,24 +9,33 @@ and sends it back with each recalculation.
   or answers the loaded page.
 - ``POST /calibrator/calculate`` — JSON in (marks, weights, settings,
   tweaks), JSON out (`view.compute`). Takes the page's write header.
+- ``POST /calibrator/export`` — the same JSON plus the file's IDs, columns
+  and carried values and a format; recalculates and answers the `.xlsx` or
+  `.csv` (brief §4.2). Takes the write header.
+- ``GET /calibrator/sample.xlsx`` / ``sample.csv`` — the synthetic sample
+  as a file in the input's shape.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import math
 import random
+import re
 from typing import Any, cast
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends
 from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from utilityapps.access import require_tool
 from utilityapps.calibrator import fileio
 from utilityapps.calibrator.engine import Settings
-from utilityapps.calibrator.view import Tweak, compute
+from utilityapps.calibrator.view import Tweak, applied, compute, summary
 from utilityapps.web import templates
 
 router = APIRouter(prefix="/calibrator", dependencies=[Depends(require_tool("calibrator"))])
@@ -81,6 +90,9 @@ def _page(
             "idHeader": loaded.id_header,
             "ids": loaded.ids,
             "headers": loaded.mark_headers,
+            "columns": loaded.columns,
+            "fileWeights": loaded.weights,
+            "carried": loaded.carried,
             "weights": loaded.mark_weights,
             "marks": loaded.marks,
             "settings": {k: getattr(settings, k) for k in _SETTINGS},
@@ -98,7 +110,20 @@ def page(request: Request, sample: int = 0) -> Response:
 
 @router.post("/load", name="utilities_calibrator_load")
 async def load(request: Request) -> Response:
-    form = await request.form(max_files=1, max_fields=4)
+    # Bounded before the form is read, so nothing past the cap is spooled
+    # (Starlette writes a part over 1 MiB to disk; brief §7), as the Email
+    # Address Checker's upload is. The length counts the form's own lines,
+    # so a file just under the cap may be refused: said plainly.
+    length = request.headers.get("content-length", "")
+    if not length.isdecimal() or len(length) > 18 or int(length) > fileio.MAX_BYTES:
+        mib = fileio.MAX_BYTES // (1024 * 1024)
+        return _page(request, refused=[f"Choose a file under {mib} MiB."], status=400)
+    try:
+        form = await request.form(max_files=1, max_fields=4)
+    except StarletteHTTPException:
+        return _page(
+            request, refused=["The upload could not be read. Load the file again."], status=400
+        )
     upload = form.get("file")
     if not isinstance(upload, UploadFile) or not upload.filename:
         return _page(request, refused=["Choose a .csv or .xlsx file."], status=400)
@@ -134,9 +159,30 @@ def _mark(value: object) -> int | None:
 
 
 def _number(value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float):
+    """A finite JSON number (Python's JSON reader takes NaN and Infinity)."""
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
         raise ValueError
     return float(value)
+
+
+def _index(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError
+    return value
+
+
+#: What the page may send back: a loaded file's text (`fileio.MAX_TEXT`
+#: characters, up to 4 UTF-8 bytes each, plus JSON's quoting) and its marks
+#: (12 columns × 2,000 rows, twice), with room to spare.
+_JSON_LIMIT = 6 * fileio.MAX_TEXT + 1024 * 1024
+
+
+async def _json(request: Request) -> object:
+    """The page's JSON body, its size checked before it is read."""
+    length = request.headers.get("content-length", "")
+    if not length.isdecimal() or len(length) > 18 or int(length) > _JSON_LIMIT:
+        raise ValueError
+    return json.loads(await request.body())
 
 
 def parse_request(
@@ -171,9 +217,9 @@ def parse_request(
             raise ValueError
         t = cast(dict[str, object], item)
         row, column, value, seen = t.get("row"), t.get("column"), t.get("value"), t.get("seen")
-        if not isinstance(row, int) or not isinstance(column, int) or value is None:
+        if value is None:
             raise ValueError
-        tweaks.append(Tweak(row, column, cast(int, _mark(value)), _mark(seen)))
+        tweaks.append(Tweak(_index(row), _index(column), cast(int, _mark(value)), _mark(seen)))
     return marks, weights, settings, tweaks
 
 
@@ -182,7 +228,7 @@ async def calculate(request: Request) -> Response:
     if request.headers.get(WRITE_HEADER) != "1":
         return _refused(403, "Refused: the request did not come from this page.")
     try:
-        body = await request.json()
+        body = await _json(request)
         marks, weights, settings, tweaks = parse_request(body)
     except (ValueError, json.JSONDecodeError):
         return _refused(400, "The request was not understood.")
@@ -190,3 +236,124 @@ async def calculate(request: Request) -> Response:
     if problems:
         return _refused(422, "Check the settings.", problems=problems)
     return JSONResponse(compute(marks, weights, settings, tweaks), headers=_NO_STORE)
+
+
+_TYPES = {
+    "csv": "text/csv; charset=utf-8",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+
+def _download(data: bytes, name: str, kind: str) -> Response:
+    """A file download; the name ASCII-safe, with the original in
+    ``filename*`` (RFC 6266)."""
+    plain = re.sub(r"[^A-Za-z0-9._-]+", "_", name) or f"calibrated.{kind}"
+    disposition = f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
+    return Response(
+        data,
+        media_type=_TYPES[kind],
+        headers={**_NO_STORE, "Content-Disposition": disposition},
+    )
+
+
+def _text(value: object) -> str:
+    """Text the page sends back as it loaded it: any length the loaded file
+    had (the body's own cap bounds the whole)."""
+    if not isinstance(value, str):
+        raise ValueError
+    return value
+
+
+def parse_file(body: dict[str, Any], marks: list[list[int | None]]) -> fileio.Loaded:
+    """The export's file description, checked against the marks sent."""
+    raw = body.get("file")
+    if not isinstance(raw, dict):
+        raise ValueError
+    f = cast(dict[str, object], raw)
+    ids, columns, weights, carried = (
+        f.get("ids"),
+        f.get("columns"),
+        f.get("weights"),
+        f.get("carried"),
+    )
+    if not isinstance(ids, list) or not isinstance(columns, list):
+        raise ValueError
+    if not isinstance(weights, list) or not isinstance(carried, list):
+        raise ValueError
+    file_weights = [None if w is None else _number(w) for w in cast(list[object], weights)]
+    names = [_text(c) for c in cast(list[object], columns)]
+    width = len(file_weights) - sum(1 for w in file_weights if w is not None)
+    rows = cast(list[object], carried)
+    if len(names) != len(file_weights) or len(rows) != len(marks):
+        raise ValueError
+    if sum(1 for w in file_weights if w is not None) != len(marks[0]):
+        raise ValueError
+    carried_rows: list[list[str]] = []
+    for row in rows:
+        if not isinstance(row, list) or len(cast(list[object], row)) != width:
+            raise ValueError
+        carried_rows.append([_text(v) for v in cast(list[object], row)])
+    student_ids = [_text(i) for i in cast(list[object], ids)]
+    if len(student_ids) != len(marks):
+        raise ValueError
+    return fileio.Loaded(
+        filename=_text(f.get("filename")),
+        id_header=_text(f.get("idHeader")),
+        ids=student_ids,
+        columns=names,
+        weights=file_weights,
+        marks=marks,
+        carried=carried_rows,
+    )
+
+
+@router.post("/export", name="utilities_calibrator_export")
+async def export(request: Request) -> Response:
+    if request.headers.get(WRITE_HEADER) != "1":
+        return _refused(403, "Refused: the request did not come from this page.")
+    try:
+        body = await _json(request)
+        marks, weights, settings, tweaks = parse_request(body)
+        loaded = parse_file(cast(dict[str, Any], body), marks)
+        kind = cast(dict[str, Any], body).get("format")
+        if kind not in _TYPES:
+            raise ValueError
+    except (ValueError, json.JSONDecodeError):
+        return _refused(400, "The request was not understood.")
+    problems = settings.problems()
+    if problems:
+        return _refused(422, "Check the settings.", problems=problems)
+    result = compute(marks, weights, settings, tweaks)
+    rows = result["rows"]
+    headers = loaded.mark_headers
+    out = fileio.Export(
+        loaded=loaded,
+        weights=weights,
+        calibrated=[r["final"] for r in rows],
+        overall=[r["overall"] for r in rows],
+        overall_new=[r["overall_new"] for r in rows],
+        summary=summary(result, settings),
+        tweaks=[
+            (loaded.ids[t.row], headers[t.column], rows[t.row]["engine"][t.column], t.value)
+            for t in applied(marks, len(weights), tweaks).values()
+        ],
+    )
+    data = fileio.to_xlsx(out) if kind == "xlsx" else fileio.to_csv(out)
+    stem = re.sub(r"\.(xlsx|csv)$", "", loaded.filename, flags=re.IGNORECASE) or "cohort"
+    log.info(
+        "calibrator.exported",
+        extra={
+            "event": "calibrator.exported",
+            "rows": len(marks),
+            "format": kind,
+            "tweaks": len(out.tweaks),
+        },
+    )
+    return _download(data, f"{stem}_calibrated.{kind}", str(kind))
+
+
+@router.get("/sample.{kind}", name="utilities_calibrator_sample")
+def sample_file(kind: str) -> Response:
+    if kind not in _TYPES:
+        return Response(status_code=404, headers=_NO_STORE)
+    return _download(fileio.to_input(_sample(), kind), f"sample_cohort.{kind}", kind)
