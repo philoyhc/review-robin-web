@@ -24,7 +24,7 @@ point.
 
 ## Registry
 
-`REGISTRY` maps an application name to `AppEntry(path, factory, logger, title, icon)`:
+`REGISTRY` maps an application name to `AppEntry(path, factory, logger, title, icon, blurb, shown_to)`:
 
 | Field | Meaning |
 |---|---|
@@ -33,17 +33,24 @@ point.
 | `logger` | Logger-name prefix the application logs under (see Logging). |
 | `title` | How the landing page names the application. Defaults to empty, and the page then shows the registry name. |
 | `icon` | The favicon the landing page draws before the title, an inline SVG data URI (`cordware/web/app_icons.py`). Defaults to empty: no icon. Not part of an entry's equality. Each registered application's is a copy of its own templates' favicon, held to it by `cordware/tests/test_landing.py` (author, 2026-10-31). |
+| `blurb` | One line the landing page shows under the title. Defaults to empty: none. Not part of an entry's equality. |
+| `shown_to` | `"module:attribute"` naming the application's own check, `(Identity \| None) -> bool`, for who the landing page shows its card to. Defaults to empty: everyone. Not part of an entry's equality. |
 
-- Five entries, in this order, the landing page's (author, 2026-11-13). A
+- Five entries, in this order, the landing page's (author, 2026-11-13;
+  Utilities moved third 2026-12-07). A
   new application is given its place here, not the end by default:
 
   | Name | `path` | `factory` | `logger` | `title` |
   |---|---|---|---|---|
   | `reviewrobin` | `/reviewrobin` | `app.main:create_app` | `app` | `Review Robin` |
   | `applydesk` | `/applydesk` | `applydesk.main:create_app` | `applydesk` | `Apply Desk` |
+  | `utilities` | `/utilities` | `utilityapps.main:create_app` | `utilityapps` | `Cordware Utilities` |
   | `residentialops` | `/residentialops` | `residentialapps.residentialops.main:create_app` | `residentialapps.residentialops` | `Residential Operations` |
   | `supportlogs` | `/supportlogs` | `residentialapps.supportlogs.main:create_app` | `residentialapps.supportlogs` | `Support Logs` |
-  | `utilities` | `/utilities` | `utilityapps.main:create_app` | `utilityapps` | `Cordware Utilities` |
+
+  The two Residential entries name `shown_to` checks in
+  `residentialapps/web/pages.py` (`landing_shows_residentialops`,
+  `landing_shows_supportlogs`): whoever each application's home admits.
 
   The two Residential applications' own contract is
   `residentialapps/spec/applications.md`; Apply Desk's is
@@ -98,22 +105,35 @@ serve `GET /`. The host registers it before any mount, so it answers ahead of
 an application; if an application is mounted at `/`, the host registers
 nothing there and the application owns `/`.
 
-`/` answers with a page, its browser tab titled *Cordware* (author, 2026-11-13), listing each mounted application, in mount order,
-as a link to its path with its trailing slash and the request's
-`root_path` (`/reviewrobin/` for RRW), titled by its registry title
-(registry name if empty) after its registry icon (24 px, decorative, empty
-`alt`; none if empty), and a host-level `Sign out` link to
-`/.auth/logout`, preceded on a local run with a second fake account by
-*Switch to …* (`fake_switch`). With none mounted it says no applications are running.
-**One application is listed like any other** (author, 2026-10-31): the
-302 redirect a lone application took (ruled 2026-10-21) is withdrawn, as
-it hid the sign-in details on a deployment mounting only one.
+`/` answers with a page, its browser tab titled *Cordware* (author,
+2026-11-13), under the same top bar as the applications
+(`cordware/spec/header_chrome.md`; author, 2026-12-07): the Cordware icon,
+the institution name over *Cordware*, a switcher holding only *All
+applications* (marked current), the Light/Dark toggle, the viewer's name
+and an account menu with name, email, *super admin* where it holds, and
+`Sign out` (`/.auth/logout`). It offers no *Switch to …*.
 
-The page requires no sign-in and has no roles: it lists what is mounted,
-not what a viewer may use, and each application gates its own routes.
+Under the heading *Applications*, a four-column grid: the applications
+fill the first three columns as cards, **in registry order whatever
+`CORDWARE_APPS` lists**, each its registry icon (32 px, decorative, empty
+`alt`), its title as the link (to its path with its trailing slash and
+the request's `root_path`; registry name if no title) and its `blurb`
+below; the fourth column holds **Sign-in details** as one tall card.
+Narrower, the applications take two columns above the details, then one.
+With none mounted it says no applications are running here; with
+applications mounted but none shown to the viewer, that none here is
+open to this account. **One
+application is listed like any other** (author, 2026-10-31).
 
-For diagnosis (author, 2026-10-26; rows extended 2026-10-31) the page
-also shows **Sign-in details**, from `current_identity`
+**A card is shown only to those its application admits** (author,
+2026-12-07): an entry naming `shown_to` is listed when that check passes
+for the viewer, so Residential Operations and Support Logs are hidden
+from a viewer their pages would 404. A check that raises hides its card
+and logs the error; the page still answers. Hiding is the page's alone:
+each application gates its own routes.
+
+For diagnosis (author, 2026-10-26; rows extended 2026-10-31) the
+Sign-in details card shows, from `current_identity`
 (`cordware/spec/identity.md`), to everyone signed in: name; **Matched
 as** (`email`, the address the applications match on); **UPN** and
 **Mail** (`upn`, `mail`, as Entra gives them, `FAKE_AUTH_UPN` /

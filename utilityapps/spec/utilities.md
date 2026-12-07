@@ -20,8 +20,9 @@ the two differ.
 | Landing-page title | `Cordware Utilities` (author, 2026-11-13: as its pages' own title) |
 | Health | `GET /utilities/health`, route name `utilities_health` |
 
-- The registry lists it last, after Residential's two and Apply Desk, so an unset
-  `CORDWARE_APPS` mounts it last and the landing page lists it so.
+- The registry lists it third, after Review Robin and Apply Desk and
+  before Residential's two (author, 2026-12-07), and the landing page
+  lists it so whatever `CORDWARE_APPS` mounts.
 - The factory is a zero-argument callable returning a new `FastAPI`
   application with no schema pages. It reads no setting and opens no
   database.

@@ -23,13 +23,13 @@ def test_registry_entry() -> None:
         logger="applydesk",
         title="Apply Desk",
     )
-    # The landing page's order (author, 2026-11-13).
+    # The landing page's order (author, 2026-11-13; Utilities third 2026-12-07).
     assert list(REGISTRY) == [
         "reviewrobin",
         "applydesk",
+        "utilities",
         "residentialops",
         "supportlogs",
-        "utilities",
     ]
 
 
@@ -38,7 +38,7 @@ def test_runs_alone() -> None:
     assert client.get(HEALTH).json() == {"status": "ok"}
     landing = client.get("/", follow_redirects=False)
     assert landing.status_code == 200
-    assert re.search(r'<a href="/applydesk/"><img [^>]*>Apply Desk</a>', landing.text)
+    assert re.search(r'<img [^>]*><a href="/applydesk/">Apply Desk</a>', landing.text)
     assert client.get("/reviewrobin/health").status_code == 404
     assert client.get("/utilities/health").status_code == 404
 

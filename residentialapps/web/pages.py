@@ -251,6 +251,20 @@ def ra_pages_previewers(request: Request) -> None:
         raise HTTPException(status_code=404)
 
 
+def landing_shows_residentialops(identity: Identity | None) -> bool:
+    """Whether Cordware's landing page shows Residential Operations to
+    ``identity``: whoever its home admits (`ra_pages_previewers`), so a
+    card never leads to a 404 (author, 2026-12-07). Named by the host's
+    registry, which may not import this package."""
+    return is_local() or is_previewer(identity) or is_ra_previewer(identity)
+
+
+def landing_shows_supportlogs(identity: Identity | None) -> bool:
+    """Whether the landing page shows Support Logs: whoever its pages admit
+    (`placeholders_previewers_only`), as above."""
+    return is_local() or is_previewer(identity)
+
+
 def ra_preview_only(request: Request) -> bool:
     """Whether this request is an RA previewer's, who sees the landing as
     an RA and no viewer to switch to."""
