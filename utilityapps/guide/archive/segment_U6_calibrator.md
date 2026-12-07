@@ -88,35 +88,50 @@ and the root `README.md`.
 
 ## Status
 
-**Resumed 2026-12-07** after U7 and U8 (author's order). The author
-answered Q1–Q3 and Q6; Q4 takes the proposal.
+**Closed 2026-12-07.** Intended versus done:
 
-- **Rung 2, the engine** (`utilityapps/calibrator/engine.py`): ports the
-  reference's `targets` and `weighted`. The tests run the reference file
-  itself as the oracle, and the port gives the same whole marks and
-  residuals on 60 random cohorts (unequal weights, blanks, zeros, kept
-  marks, every smoothing). One change of method, not of result: the
-  common shift is solved exactly on its piecewise-linear corners rather
-  than by 60 bisection steps, landing where the bisection does (1,200 rows
-  in about 45 ms here, from about 110 ms).
-- **Rung 3, the files** (`fileio.py`), with rulings Codex's reads and the
-  cumulative read prompted: the cap is the Checker's 1 MiB (brief §4.1);
-  an earlier export is known by its signature (unweighted `Overall`,
-  `Overall-N` last) and its `<H>-N` columns weighted as `<H>` are carried,
-  so it reloads under the twelve-column cap; an .xlsx with students past
-  the row limit is refused, not trimmed; a formula with no saved value is
-  refused, not read as a blank; IDs and carried text keep their spaces;
-  a CSV cell is guarded with `'` against formulas and unguarded on reading,
-  an .xlsx writes text as text, so both round-trip exactly. Carried
-  numbers and dates come back as text (same visible value).
-- **Rung 3b, the read's engine findings**: the last-fraction step searched
-  every subset of a student's free columns, about 4 s at 1,200 rows and
-  12 columns. It now keeps each set of columns' subsets by total, sorted,
-  and weighs only those near the gap; the choice is the reference's, shown
-  against it to 12 columns. 1,200 rows: about 28 ms at 4 columns, 80 ms
-  at 12. A NaN or infinite SD or weight is refused. The speed test is
-  relative (a wall-clock bound failed under CI load on #4424): twice the
-  reference's speed at 4 columns, and 12 under 8 × 4.
+- **Ladder as planned, plus a fix rung and three author rounds.** Plan
+  `#4410`; engine `#4424`; files `#4425`; **3b** `#4426` (the first
+  cumulative read's engine and file findings); scaffold `#4427`; live page
+  `#4428`; tweaks, export and the second read's page fixes `#4429`; then,
+  from the author's localhost check, `#4430` (headers read bottom to top,
+  Reset asks first, notes name their column), `#4431` ("Current", even
+  columns, `Target` aligned, weights as %) and `#4432` (live slider and
+  held arrows); this close.
+- **Engine**: the reference's `targets` and `weighted` ported, tested
+  against the reference file itself to 12 columns. Two changes of method,
+  none of result: the common shift solved exactly on its corners, and the
+  last-fraction step weighing only the subsets near the gap (it searched
+  all of them: about 4 s at 1,200 × 12). Measured, not asserted: about
+  28 ms at 1,200 × 4, 80 ms at 12; the test is relative (a wall-clock bound
+  failed under CI load on `#4424`). **Excel agreement with the 4.1.2
+  workbook is unproven**: no workbook results were supplied, and
+  `utilityapps/spec/calibrator.md` says so.
+- **Files**: brief §4 as written, with rulings the reads prompted, all in
+  the spec: the Checker's 1 MiB cap and a 2,000,000-character text cap
+  (an .xlsx compresses); an export known by its signature and its `-N`
+  columns carried on reload; a CSV guard undone only in an export, .xlsx
+  text written as text; formulas with no saved value refused. Carried
+  numbers and dates come back as text.
+- **Page, beyond brief §6** (author, 2026-12-07): the groups read
+  "Current" and "Calibrated", headers bottom to top; weights as % with a
+  warning when they do not make 100; Reset tweaks is Destructive and asks
+  first (against RRW `spec/ui_elements.md` §6's Secondary opener, after
+  Utilities' own Delete and Clear list); a slider or held arrow
+  recalculates at most every 120 ms, besides brief §6.5's 200 ms after the
+  last change. No amber in the tool's page: calibrated is the link's blue.
+- **Reads**: two cumulative `diff-reviewer` reads at the last build rung,
+  split at the rung 3 boundary (about 2,800 lines): rungs 2–3 found the
+  12-column speed, a NaN SD, and round-trip and formula faults (`#4426`);
+  rungs 4–6 found the accent, a tool named on every page, misattributed
+  reversals, an unbounded upload, stale-reply and focus faults (`#4427`,
+  `#4429`). The two author-round PRs that changed logic took a read each
+  (`#4430`, `#4432`): stale counts and focus in the Reset question; lost
+  and swallowed presses in held arrows. Codex raised 19 findings across
+  the ladder; 18 were fixed with a test, and one (`#4428`) was already
+  fixed in the rung that followed.
+- **Out of scope, still**: storage, history, several cohorts (brief §9).
+  Cordware's import rules took the new subpackages as v20.
 
 ## PR ladder
 
@@ -165,10 +180,9 @@ All the author's, before rung 2 unless noted.
 - ~~**Q5. Name and path**~~ — Calibrator, `/utilities/calibrator/`
   (author, 2026-12-07).
 - ~~**Q6. The tweak box**~~ — type straight into the cell (author).
-- **The mock-up** (`calibration_mockup.html`) did not travel with the
-  brief: the screen follows brief §6 until it does. Author, before rung 4.
-- **Excel results** for a few equal-weight cases from the 4.1.2 workbook.
-  Before close.
+- ~~**The mock-up**~~ — never sent; the screen follows brief §6 and the
+  author's localhost check.
+- ~~**Excel results**~~ — not supplied; agreement is recorded as unproven.
 
 ## Out of scope
 

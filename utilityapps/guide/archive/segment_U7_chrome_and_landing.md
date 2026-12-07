@@ -1,6 +1,6 @@
 # Segment U7 — Utilities: the shared top bar and a landing page of cards
 
-**Opened:** 2026-12-07 · **Closed:** 2026-12-07 · **Theme:** Utilities takes Cordware's top bar, as Apply Desk builds it, on every page, and its index becomes a grid of tool cards · **Related:** `cordware/spec/header_chrome.md`, `utilityapps/spec/utilities.md`, `applydesk/templates/applydesk/base.html` (the bar taken as the standard), `utilityapps/guide/segment_U6_calibrator.md` (waits on this and on the admin work)
+**Opened:** 2026-12-07 · **Closed:** 2026-12-07 · **Theme:** Utilities takes Cordware's top bar, as Apply Desk builds it, on every page, and its index becomes a grid of tool cards · **Related:** `cordware/spec/header_chrome.md`, `utilityapps/spec/utilities.md`, `applydesk/templates/applydesk/base.html` (the bar taken as the standard), `utilityapps/guide/archive/segment_U6_calibrator.md` (waits on this and on the admin work)
 
 ## Opportunity
 
