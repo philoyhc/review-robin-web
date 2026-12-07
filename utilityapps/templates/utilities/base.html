@@ -158,6 +158,9 @@
     .tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 1rem; }
     .tile .frame { width: 100%; margin: 0 0 0.25rem; }
     .tile p { margin: 0 0 0.5rem; }
+    /* The Admin page (segment U8). */
+    .admin-card { max-width: 64rem; }
+    table.grants th.c, table.grants td.c { text-align: center; }
     table { border-collapse: collapse; width: 100%; }
     th, td { text-align: left; padding: 0.4rem 0.5rem 0.4rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
     td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -237,6 +240,9 @@
                   <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
                 </div>
               </div>
+              {% if chrome.admin_entry %}<div class="mg">
+                <a href="{{ url('/admin') }}" data-admin-entry>Admin</a>
+              </div>{% endif %}
               <div class="mg">
                 <a href="{{ host_url('/.auth/logout') }}">Sign out</a>
               </div>
