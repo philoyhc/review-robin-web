@@ -173,3 +173,18 @@ def test_a_body_over_the_limit_is_refused(client: TestClient) -> None:
     raw = b'{"marks": [' + b" " * (4 * fileio.MAX_BYTES) + b"]}"
     response = client.post(CALC, content=raw, headers={**H, "Content-Type": "application/json"})
     assert response.status_code == 400
+
+
+@pytest.mark.parametrize("headers", ["Quiz", ["Quiz", "Essay"], ["Quiz", "Essay", 3]])
+def test_malformed_headers_are_refused(client: TestClient, headers: object) -> None:
+    assert client.post(CALC, json=_body(headers=headers), headers=H).status_code == 400
+
+
+def test_a_tweak_note_names_its_column(client: TestClient) -> None:
+    tweak = [{"row": 0, "column": 2, "value": 99, "seen": None}]
+    named = client.post(
+        CALC, json=_body(tweaks=tweak, headers=["Quiz", "Essay", "Exam"]), headers=H
+    )
+    assert any(n.startswith("Tweaked Exam;") for n in named.json()["rows"][0]["notes"])
+    plain = client.post(CALC, json=_body(tweaks=tweak), headers=H)
+    assert any(n.startswith("Tweaked column 3;") for n in plain.json()["rows"][0]["notes"])

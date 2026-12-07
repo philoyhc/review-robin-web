@@ -162,8 +162,14 @@ def test_tweak_reset_and_export(page: Page) -> None:
     page.locator("#cal-reset-box").get_by_role("button", name="Cancel").click()
     expect(reset).to_have_text("Reset tweaks (1)")
     reset.click()
+    page.keyboard.press("Escape")  # Escape cancels too
+    expect(reset).to_have_text("Reset tweaks (1)")
+    expect(page.locator("#cal-reset-yes")).to_have_count(0)
+    reset.click()
     page.locator("#cal-reset-yes").click()
     expect(reset).to_have_text("Reset tweaks (0)")
+    expect(page.locator("#cal-said")).to_have_text("1 tweak reset.")
+    assert page.evaluate("document.activeElement !== document.body")
     expect(cell).not_to_have_class(re.compile(r"\bcal-tweaked\b"))
     # The engine's mark has moved with the mean: the cell shows it again.
     page.wait_for_function("window.calibratorState().result.rows[0].final[2] !== " + value)
@@ -234,3 +240,22 @@ def test_the_column_headers_read_bottom_to_top(page: Page) -> None:
     mode = turned.first.locator(".cal-sort").evaluate("b => getComputedStyle(b).writingMode")
     assert mode == "vertical-rl"
     assert turned.first.locator(".cal-sort").get_attribute("title") == "Quiz"
+
+
+def test_an_open_reset_question_keeps_its_count_true(page: Page) -> None:
+    page.goto(PAGE)
+    for cell, value in (("0:0", "1"), ("1:0", "2")):
+        page.locator(f'[data-cell="{cell}"]').focus()
+        page.keyboard.type(value)
+        page.keyboard.press("Enter")
+    page.locator("#cal-reset").click()
+    ask = page.locator("#cal-reset-ask")
+    expect(ask).to_have_text("Reset 2 tweaks? The engine's marks come back.")
+    page.locator('[data-cell="2:0"]').focus()
+    page.keyboard.type("3")
+    page.keyboard.press("Enter")
+    expect(ask).to_have_text("Reset 3 tweaks? The engine's marks come back.")
+    for cell in ("0:0", "1:0", "2:0"):
+        page.locator(f'[data-cell="{cell}"]').focus()
+        page.keyboard.press("Delete")
+    expect(ask).to_have_count(0)  # nothing left to reset: the question closes

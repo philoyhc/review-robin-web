@@ -8,7 +8,8 @@ and sends it back with each recalculation.
 - ``POST /calibrator/load`` — takes the file; refuses it with the reasons,
   or answers the loaded page.
 - ``POST /calibrator/calculate`` — JSON in (marks, weights, settings,
-  tweaks), JSON out (`view.compute`). Takes the page's write header.
+  tweaks, and the mark headers that name a tweak's column), JSON out
+  (`view.compute`). Takes the page's write header.
 - ``POST /calibrator/export`` — the same JSON plus the file's IDs, columns
   and carried values and a format; recalculates and answers the `.xlsx` or
   `.csv` (brief §4.2). Takes the write header.

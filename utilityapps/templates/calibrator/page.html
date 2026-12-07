@@ -80,6 +80,7 @@
             <button type="button" class="btn primary" id="cal-export-xlsx" disabled>Export Excel</button>
           </div>
           <p class="note cal-warn" id="cal-held" aria-live="polite"></p>
+          <p class="visually-hidden" id="cal-said" role="status"></p>
           <div class="scroll cal-table-wrap">
             <table class="cal-table" id="cal-table">
               <thead id="cal-head"></thead>
@@ -521,30 +522,56 @@
         var n = Object.keys(tweaks).length;
         reset.textContent = "Reset tweaks (" + n + ")";
         reset.disabled = n === 0;
+        // An open question keeps its count true, and closes with nothing left.
+        if (asking()) {
+          if (n === 0) closeAsk(); else $("cal-reset-ask").textContent = askText();
+        }
       }
       // Reset asks first: Cancel, then Reset last, the question beneath,
       // flush right, as the admin page's Delete does (author, 2026-12-07).
       var resetBox = $("cal-reset-box");
+      function asking() { return !!resetBox.querySelector("[data-ask]"); }
+      function askText() {
+        var n = Object.keys(tweaks).length;
+        return "Reset " + n + " tweak" + (n === 1 ? "" : "s") + "? The engine's marks come back.";
+      }
+      // Where focus goes when the question closes: the button, or, with no
+      // tweaks left to reset (it is disabled), the table's tab stop.
+      function afterAsk() {
+        if (!reset.disabled) { reset.focus(); return; }
+        var cell = $("cal-rows").querySelector('td[tabindex="0"]');
+        if (cell) cell.focus(); else $("cal-filter").focus();
+      }
       function closeAsk() {
         resetBox.querySelectorAll("[data-ask]").forEach(function (n) { n.remove(); });
         resetBox.parentNode.classList.remove("cal-asking");
         reset.hidden = false;
       }
       reset.addEventListener("click", function () {
-        var n = Object.keys(tweaks).length;
         reset.hidden = true;
         resetBox.parentNode.classList.add("cal-asking");  // room for the question
         var row = el("span", "cal-reset-row"); row.setAttribute("data-ask", "");
         var no = el("button", "btn secondary", "Cancel"); no.type = "button";
         var yes = el("button", "btn destructive", "Reset"); yes.type = "button"; yes.id = "cal-reset-yes";
+        var ask = el("span", "note cal-reset-ask", askText());
+        ask.id = "cal-reset-ask"; ask.setAttribute("data-ask", "");
+        // Both buttons carry the question, so a screen reader reads it with them.
+        no.setAttribute("aria-describedby", ask.id); yes.setAttribute("aria-describedby", ask.id);
         row.appendChild(no); row.appendChild(yes);
-        var ask = el("span", "note cal-reset-ask", "Reset " + n + " tweak" + (n === 1 ? "" : "s") + "? The engine's marks come back.");
-        ask.setAttribute("data-ask", "");
         resetBox.appendChild(row); resetBox.appendChild(ask);
-        no.addEventListener("click", function () { closeAsk(); reset.focus(); });
+        no.addEventListener("click", function () { closeAsk(); afterAsk(); });
+        row.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") { e.preventDefault(); closeAsk(); afterAsk(); }
+        });
         yes.addEventListener("click", function () {
-          Object.keys(tweaks).forEach(function (k) { var t = tweaks[k]; result.rows[t.row].final[t.column] = result.rows[t.row].engine[t.column]; });
-          tweaks = {}; closeAsk(); countTweaks(); drawRows(); schedule(); reset.focus();
+          var n = Object.keys(tweaks).length;
+          Object.keys(tweaks).forEach(function (k) {
+            var t = tweaks[k], r = result.rows[t.row];
+            r.final[t.column] = r.engine[t.column];
+            r.notes = r.notes.filter(function (s) { return s.indexOf("Tweaked") !== 0; });
+          });
+          tweaks = {}; closeAsk(); countTweaks(); drawRows(); schedule(); afterAsk();
+          $("cal-said").textContent = n + " tweak" + (n === 1 ? "" : "s") + " reset.";
         });
         no.focus();
       });
@@ -553,6 +580,7 @@
       function exportAs(kind, button) {
         var body = payload();
         body.format = kind;
+        delete body.headers;  // the export names columns from the file
         body.file = {filename: D.filename, idHeader: D.idHeader, ids: D.ids, columns: D.columns, weights: D.fileWeights, carried: D.carried};
         var headers = {"Content-Type": "application/json"}; headers[HEADER] = "1";
         button.disabled = true;
@@ -646,7 +674,12 @@
           c.bins.map(function (b, i) { return b + " " + c.original[i] + ", " + c.calibrated[i] + ", " + c.target[i].toFixed(1); }).join("; ") + ".";
       }
 
-      function draw() { drawRows(); drawPanel(); drawChart(); }
+      // A reply that lands while the pointer is down redraws the table only
+      // when it comes up (see redrawSoon), so a click is never split.
+      function draw() {
+        drawPanel(); drawChart();
+        if (pointerDown) redrawWaiting = true; else drawRows();
+      }
       draw();
       window.calibratorState = function () { return {weights: weights, settings: settings, tweaks: tweaks, result: result}; };
     })();

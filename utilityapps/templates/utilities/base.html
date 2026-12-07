@@ -229,6 +229,10 @@
     .cal-sort { font: inherit; font-weight: 600; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
     th[aria-sort="ascending"] .cal-sort::after { content: " ▲"; font-size: 0.7em; }
     th[aria-sort="descending"] .cal-sort::after { content: " ▼"; font-size: 0.7em; }
+    /* A turned header's arrow comes first (at the foot), so a cut name never cuts it. */
+    th.cal-turn[aria-sort] .cal-sort::after { content: none; }
+    th.cal-turn[aria-sort="ascending"] .cal-sort::before { content: "▲ "; font-size: 0.7em; }
+    th.cal-turn[aria-sort="descending"] .cal-sort::before { content: "▼ "; font-size: 0.7em; }
     .cal-svg { display: block; }
     .cal-axis { stroke: var(--line); stroke-width: 1; }
     .cal-tick { font-size: 9px; fill: var(--muted); }
