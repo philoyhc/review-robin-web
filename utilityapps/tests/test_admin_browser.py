@@ -162,3 +162,27 @@ def test_add_waits_for_a_save_in_flight(page: Page) -> None:
     expect(page.locator("#users-rows .u-name")).to_have_text(["Arun Kumar", "Jane Tan"])
     arun = page.locator("#users-rows tr", has_text="Arun Kumar")
     expect(arun.locator('input[data-grant="email_check"]')).to_be_checked()
+
+
+def test_one_addition_at_a_time(page: Page) -> None:
+    """While an addition is in flight, editing the box keeps Add off, so a
+    second one cannot race it (Codex on #4420)."""
+    page.goto(PAGE)
+    held: list[Route] = []
+    page.route("**/admin/users", lambda route: held.append(route))
+    box = page.locator("#add-who")
+    box.press_sequentially("arun.kumar@example.edu,")
+    page.locator("#add-go").click()
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(20)
+    assert len(held) == 1
+    box.press_sequentially("jane.tan@example.edu,")
+    expect(page.locator("#add-go")).to_be_disabled()
+    page.unroute("**/admin/users")
+    held[0].fallback()
+    expect(page.locator("#add-said")).to_have_text("1 person added.")
+    expect(page.locator("#add-go")).to_be_enabled()
+    page.locator("#add-go").click()
+    expect(page.locator("#users-rows .u-name")).to_have_text(["Arun Kumar", "Jane Tan"])

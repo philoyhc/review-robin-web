@@ -67,7 +67,10 @@
     }
     function setCount(n) { count.textContent = n + (n === 1 ? " user" : " users"); }
     function pills() { return Array.prototype.slice.call(box.querySelectorAll(".pill, .entry")); }
-    function sync() { go.disabled = pills().length === 0; }
+    // One addition at a time: Add stays off while one is in flight, however
+    // the box changes meanwhile (Codex on #4420).
+    var adding = false;
+    function sync() { go.disabled = adding || pills().length === 0; }
     function add(value, name, id) {
       var address = value.trim();
       if (!address) return true;
@@ -193,6 +196,7 @@
       Array.prototype.forEach.call(rows.querySelectorAll("input, button"), function (el) { el.disabled = locked; });
     }
     go.addEventListener("click", function () {
+      if (adding) return;
       if (saving) { said.textContent = "Wait for the table's changes to save, then add."; return; }
       takeTyped();
       // The batch sent: only these are cleared on success, so an entry
@@ -200,10 +204,12 @@
       var sent = pills();
       var people = sent.map(function (p) { return {address: p.getAttribute("data-address"), id: p.getAttribute("data-id")}; });
       if (!people.length) return;
+      adding = true;
       go.disabled = true;
       lockRows(true);
       said.textContent = "Adding\u2026";
       write("POST", usersUrl, {people: people}).then(function (r) {
+        adding = false;
         if (!r.ok) { said.textContent = r.data.error || "Nobody was added."; lockRows(false); sync(); return; }
         rows.innerHTML = r.data.rows_html;  // rendered and escaped by the server
         setCount(r.data.count);
@@ -215,7 +221,7 @@
         refused.forEach(function (x) { parts.push(x.address + ": " + x.reason + "."); });
         said.textContent = parts.join(" ");
         sync();
-      }).catch(function () { said.textContent = "Could not reach the server; nobody was added."; lockRows(false); sync(); });
+      }).catch(function () { adding = false; said.textContent = "Could not reach the server; nobody was added."; lockRows(false); sync(); });
     });
 
     rows.addEventListener("change", function (event) {
