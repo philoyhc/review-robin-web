@@ -434,9 +434,9 @@ def test_nobody_signed_in_gets_a_401(
     assert calls == []
 
 
-def test_the_index_does_not_list_it(client: TestClient) -> None:
-    index = client.get("/utilities/").text
-    assert "diagnostics" not in index and "Telegram" not in index
+def test_the_index_lists_it(client: TestClient) -> None:
+    # Every tool is on the index since segment U7 (author, 2026-12-07).
+    assert 'href="/utilities/diagnostics/telegram-egress"' in client.get("/utilities/").text
 
 
 def test_a_failed_probe_leaves_health_alone(

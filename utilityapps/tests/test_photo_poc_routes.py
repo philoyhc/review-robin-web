@@ -170,5 +170,6 @@ def test_nobody_signed_in_gets_a_401(client: TestClient, monkeypatch: pytest.Mon
     assert client.delete(f"{SAVE}/2345678923", headers=WRITE).status_code == 401
 
 
-def test_the_index_does_not_list_it(client: TestClient) -> None:
-    assert "/photo-poc/" not in client.get("/utilities/").text
+def test_the_index_lists_it(client: TestClient) -> None:
+    # Every tool is on the index since segment U7 (author, 2026-12-07).
+    assert 'href="/utilities/photo-poc/"' in client.get("/utilities/").text

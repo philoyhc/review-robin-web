@@ -107,8 +107,9 @@ def test_someone_not_super_admin_gets_a_403(
     assert client.post(SENDS, json=message(), headers=WRITE).status_code == 403
 
 
-def test_the_page_is_not_on_the_index(client: TestClient) -> None:
-    assert "/mail-poc/" not in client.get("/utilities/").text
+def test_the_page_is_on_the_index(client: TestClient) -> None:
+    # Every tool is on the index since segment U7 (author, 2026-12-07).
+    assert 'href="/utilities/mail-poc/"' in client.get("/utilities/").text
 
 
 PEOPLE = "/utilities/mail-poc/people"
