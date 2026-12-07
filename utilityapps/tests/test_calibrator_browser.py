@@ -125,7 +125,7 @@ def test_tweak_reset_and_export(page: Page) -> None:
     expect(cell).to_have_text(value)
     expect(reset).to_have_text("Reset tweaks (1)")
     expect(page.locator("#cal-rows tr").first).to_contain_text(
-        f"Tweaked; the engine's mark is {engine}"
+        f"Tweaked Exam; the engine's mark is {engine}"
     )
     page.locator("#cal-filter").select_option("tweaked")
     expect(page.locator("#cal-showing")).to_have_text("Showing 1 of 60")
@@ -154,7 +154,15 @@ def test_tweak_reset_and_export(page: Page) -> None:
     first = [c.value for c in book["Calibrated"][3]]
     assert first[0] == "S1000" and first[6] == int(value)  # Exam-N
 
+    # Reset asks first; Cancel keeps the tweak, Reset clears it.
     reset.click()
+    expect(page.locator("#cal-reset-box")).to_contain_text(
+        "Reset 1 tweak? The engine's marks come back."
+    )
+    page.locator("#cal-reset-box").get_by_role("button", name="Cancel").click()
+    expect(reset).to_have_text("Reset tweaks (1)")
+    reset.click()
+    page.locator("#cal-reset-yes").click()
     expect(reset).to_have_text("Reset tweaks (0)")
     expect(cell).not_to_have_class(re.compile(r"\bcal-tweaked\b"))
     # The engine's mark has moved with the mean: the cell shows it again.
@@ -217,3 +225,12 @@ def test_a_click_on_another_cell_commits_and_opens_it_in_one_go(page: Page) -> N
     expect(page.locator("#cal-reset")).to_have_text("Reset tweaks (1)")
     second.locator("input").press("Escape")
     expect(page.locator('[data-cell="0:0"]')).to_have_text("1")
+
+
+def test_the_column_headers_read_bottom_to_top(page: Page) -> None:
+    page.goto(PAGE)
+    turned = page.locator("#cal-head th.cal-turn")
+    expect(turned).to_have_count(8)  # three marks and Overall, twice
+    mode = turned.first.locator(".cal-sort").evaluate("b => getComputedStyle(b).writingMode")
+    assert mode == "vertical-rl"
+    assert turned.first.locator(".cal-sort").get_attribute("title") == "Quiz"

@@ -185,6 +185,16 @@ async def _json(request: Request) -> object:
     return json.loads(await request.body())
 
 
+def parse_headers(body: object, width: int) -> list[str] | None:
+    """The mark columns' headers the page sends for tweak notes, if any."""
+    raw = cast(dict[str, Any], body).get("headers") if isinstance(body, dict) else None
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or len(cast(list[object], raw)) != width:
+        raise ValueError
+    return [_text(h) for h in cast(list[object], raw)]
+
+
 def parse_request(
     body: object,
 ) -> tuple[list[list[int | None]], list[float], Settings, list[Tweak]]:
@@ -230,12 +240,13 @@ async def calculate(request: Request) -> Response:
     try:
         body = await _json(request)
         marks, weights, settings, tweaks = parse_request(body)
+        headers = parse_headers(body, len(weights))
     except (ValueError, json.JSONDecodeError):
         return _refused(400, "The request was not understood.")
     problems = settings.problems()
     if problems:
         return _refused(422, "Check the settings.", problems=problems)
-    return JSONResponse(compute(marks, weights, settings, tweaks), headers=_NO_STORE)
+    return JSONResponse(compute(marks, weights, settings, tweaks, headers), headers=_NO_STORE)
 
 
 _TYPES = {
@@ -323,7 +334,7 @@ async def export(request: Request) -> Response:
     problems = settings.problems()
     if problems:
         return _refused(422, "Check the settings.", problems=problems)
-    result = compute(marks, weights, settings, tweaks)
+    result = compute(marks, weights, settings, tweaks, loaded.mark_headers)
     rows = result["rows"]
     headers = loaded.mark_headers
     out = fileio.Export(
