@@ -1,16 +1,16 @@
 {% extends "utilities/base.html" %}
-{# The Calibrator (segment U6; brief §6). Rung 4, the scaffold: the empty
-   state, and with ?sample=1 the loaded state on a synthetic cohort, every
-   control inert. #}
+{# The Calibrator (segment U6; brief §6). The empty state takes a file;
+   the loaded state is drawn by the script below from the page's data and
+   redrawn from each recalculation, about 200 ms after the last change.
+   Directory-free: everything shown comes from the file the user loaded. #}
 {% block title %}Calibrator{% endblock %}
 {% block main_class %} class="wide"{% endblock %}
-{% macro num(v, places=1) %}{% if v is none %}–{% else %}{{ "%.*f"|format(places, v) }}{% endif %}{% endmacro %}
-{% macro stepper(id, value, label, step) %}
-  <span class="cal-step">
-    <input type="text" inputmode="decimal" id="{{ id }}" value="{{ value }}" aria-label="{{ label }}" disabled>
+{% macro stepper(id, label, step, min_value) %}
+  <span class="cal-step" data-step="{{ step }}" data-min="{{ min_value }}">
+    <input type="text" inputmode="decimal" id="{{ id }}" aria-label="{{ label }}" aria-describedby="{{ id }}-err">
     <span class="cal-arrows">
-      <button type="button" aria-label="Raise {{ label }} by {{ step }}" disabled>▲</button>
-      <button type="button" aria-label="Lower {{ label }} by {{ step }}" disabled>▼</button>
+      <button type="button" data-dir="1" aria-label="Raise {{ label }} by {{ step }}">▲</button>
+      <button type="button" data-dir="-1" aria-label="Lower {{ label }} by {{ step }}">▼</button>
     </span>
   </span>
 {% endmacro %}
@@ -22,116 +22,391 @@
   {% if not loaded %}
     <section class="card cal-empty" aria-labelledby="cal-load-h">
       <h2 id="cal-load-h">Load a file</h2>
-      <label class="drop" for="cal-file">
-        <span class="drop-main">Choose a file or drop it here</span>
-        <span class="note">.xlsx or .csv, up to 2 MiB and 2,000 students</span>
-        <input type="file" id="cal-file" accept=".xlsx,.csv" disabled>
-      </label>
+      {% if refused %}
+        <div class="card alert" role="alert" data-refused>
+          <strong>The file was not loaded.</strong>
+          <ul>{% for reason in refused %}<li>{{ reason }}</li>{% endfor %}</ul>
+        </div>
+      {% endif %}
+      <form method="post" action="{{ url('/calibrator/load') }}" enctype="multipart/form-data" id="cal-form">
+        <label class="drop" for="cal-file" id="cal-drop">
+          <span class="drop-main">Choose a file or drop it here</span>
+          <span class="note">.xlsx or .csv, up to {{ max_mb }} MiB and {{ "{:,}".format(max_rows) }} students</span>
+          <input type="file" name="file" id="cal-file" accept=".xlsx,.csv" required>
+        </label>
+        <div class="actions"><button type="submit" class="btn primary">Load</button></div>
+      </form>
       <p>Row 1 holds the <strong>weights</strong>, each above its mark column. Row 2 holds the <strong>headers</strong>; the first column is the <strong>student ID</strong>. Students start at row 3. Marks are whole numbers from 0 to 100, or blank; a column with no weight is carried through to the export.</p>
-      <p class="note">Download a sample: <span aria-disabled="true">.xlsx</span> · <span aria-disabled="true">.csv</span>. The file is read for this page only and never saved.</p>
+      <p class="note">The file is read for this page only and never saved. <a href="{{ url('/calibrator/') }}?sample=1">Try a synthetic sample</a>.</p>
     </section>
+    <script>
+    // Dropping a file on the box fills the chooser and loads it.
+    (function () {
+      var drop = document.getElementById("cal-drop"), input = document.getElementById("cal-file");
+      ["dragenter", "dragover"].forEach(function (k) { drop.addEventListener(k, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+      ["dragleave", "drop"].forEach(function (k) { drop.addEventListener(k, function () { drop.classList.remove("over"); }); });
+      drop.addEventListener("drop", function (e) {
+        e.preventDefault();
+        if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+        input.files = e.dataTransfer.files;
+        document.getElementById("cal-form").submit();
+      });
+    })();
+    </script>
   {% else %}
-    {% set L = loaded %}
     <div class="cal-grid">
       <div class="cal-data">
         <section class="card" aria-labelledby="cal-file-h">
-          <h2 id="cal-file-h">{{ L.filename }}</h2>
-          <p class="note">{{ L.rows | length }} students, weights in row 1, headers in row 2, ID column: {{ L.id_header }}. Read for this page only, not saved.</p>
-          <div class="actions tight"><button type="button" class="btn secondary" disabled>Replace file</button></div>
+          <h2 id="cal-file-h">{{ loaded.filename }}</h2>
+          <p class="note">{{ loaded.ids | length }} students, weights in row 1, headers in row 2, ID column: {{ loaded.id_header }}. Read for this page only, not saved.{% if loaded.rounded %} <strong class="cal-warn">{{ loaded.rounded }} decimal mark{{ 's' if loaded.rounded != 1 }} rounded to whole numbers.</strong>{% endif %}</p>
+          <div class="actions tight"><a class="btn secondary" href="{{ url('/calibrator/') }}">Replace file</a></div>
         </section>
 
         <section class="card" aria-labelledby="cal-weights-h">
           <h2 id="cal-weights-h">Components and weights</h2>
-          <div class="cal-weights">
-            {% for h in L.headers %}
-              <label class="inline-field">{{ h }}
-                <input type="text" inputmode="decimal" value="{{ L.weights[loop.index0] | int }}" disabled>
-                <span class="note">{{ "%.0f"|format(L.shares[loop.index0] * 100) }}%</span>
-              </label>
-            {% endfor %}
-            <span class="note">Total weight {{ L.weights | sum | int }}</span>
-          </div>
+          <div class="cal-weights" id="cal-weights"></div>
         </section>
 
         <section class="card" aria-labelledby="cal-marks-h">
           <h2 id="cal-marks-h">Marks</h2>
           <div class="cal-toolbar">
-            <input type="text" placeholder="Search by ID" aria-label="Search by ID" disabled>
-            <select aria-label="Show" disabled><option>All rows</option><option>Changed</option><option>Tweaked</option><option>Needs attention</option></select>
-            <button type="button" class="btn secondary" disabled>Reset tweaks (0)</button>
-            <button type="button" class="btn secondary" disabled>Export CSV</button>
-            <button type="button" class="btn primary" disabled>Export Excel</button>
+            <input type="text" id="cal-search" placeholder="Search by ID" aria-label="Search by ID">
+            <select id="cal-filter" aria-label="Show">
+              <option value="all">All rows</option><option value="changed">Changed</option>
+              <option value="tweaked">Tweaked</option><option value="attention">Needs attention</option>
+            </select>
+            <button type="button" class="btn secondary" id="cal-reset" disabled>Reset tweaks (0)</button>
+            <button type="button" class="btn secondary" id="cal-export-csv" disabled>Export CSV</button>
+            <button type="button" class="btn primary" id="cal-export-xlsx" disabled>Export Excel</button>
           </div>
           <div class="scroll cal-table-wrap">
-            <table class="cal-table">
-              <thead>
-                <tr>
-                  <th rowspan="2" scope="col">{{ L.id_header }}</th>
-                  <th colspan="{{ L.headers | length + 1 }}" scope="colgroup">Original</th>
-                  <th colspan="{{ L.headers | length + 1 }}" scope="colgroup" class="cal-new">Calibrated</th>
-                  <th rowspan="2" scope="col" class="n">Change</th>
-                  <th rowspan="2" scope="col">Note</th>
-                </tr>
-                <tr>
-                  {% for h in L.headers %}<th scope="col" class="n">{{ h }}</th>{% endfor %}<th scope="col" class="n">Overall</th>
-                  {% for h in L.headers %}<th scope="col" class="n cal-new">{{ h }}</th>{% endfor %}<th scope="col" class="n cal-new">Overall</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for r in L.rows %}
-                  <tr>
-                    <th scope="row">{{ r.id }}</th>
-                    {% for m in r.marks %}<td class="n">{{ '' if m is none else m }}</td>{% endfor %}<td class="n">{{ num(r.overall) }}</td>
-                    {% for m in r.new %}<td class="n cal-new">{{ '' if m is none else m }}</td>{% endfor %}<td class="n cal-new">{{ num(r.new_overall) }}</td>
-                    <td class="n">{% if r.change > 0 %}<span class="cal-up">▲ {{ num(r.change) }}</span>{% elif r.change < 0 %}<span class="cal-down">▼ {{ num(-r.change) }}</span>{% else %}–{% endif %}</td>
-                    <td class="note">{% if not r.eligible %}Below cutoff, unchanged{% elif none in r.marks %}A blank, left blank{% elif 0 in r.marks %}A zero, left as zero{% endif %}</td>
-                  </tr>
-                {% endfor %}
-              </tbody>
+            <table class="cal-table" id="cal-table">
+              <thead id="cal-head"></thead>
+              <tbody id="cal-rows"></tbody>
             </table>
           </div>
-          <p class="note">Showing {{ L.rows | length }} of {{ L.rows | length }}</p>
+          <p class="note" id="cal-showing"></p>
         </section>
       </div>
 
       <aside class="cal-panel" aria-label="Calibration settings and results">
         <section class="card" aria-labelledby="cal-set-h">
-          <h2 id="cal-set-h">Calibration</h2>
+          <h2 id="cal-set-h">Calibration <span class="note cal-busy" id="cal-busy" hidden>Updating…</span></h2>
+          <p class="error" id="cal-error" role="status" aria-live="polite"></p>
           <table class="cal-settings">
             <thead><tr><th scope="col">Setting</th><th scope="col" class="n">Current</th><th scope="col">Target</th><th scope="col" class="n">New</th></tr></thead>
             <tbody>
-              {% for key, label, step in [("mean", "Mean", 1), ("sd", "SD", 1), ("lower", "Lower bound", 1), ("upper", "Upper bound", 1), ("cutoff", "Cutoff", 1)] %}
-                {% set f = L.figures[key] %}
-                <tr><th scope="row">{{ label }}</th><td class="n">{{ num(f[0]) }}</td><td>{{ stepper("cal-" ~ key, "%g"|format(f[1]), label, step) }}</td><td class="n">{{ num(f[2]) }}</td></tr>
+              {% for key, label, step, low in [("mean", "Mean", 1, 0), ("sd", "SD", 1, 1), ("lower", "Lower bound", 1, 0), ("upper", "Upper bound", 1, 0), ("cutoff", "Cutoff", 1, 0)] %}
+                <tr data-figure="{{ key }}">
+                  <th scope="row">{{ label }}</th>
+                  <td class="n" data-current></td>
+                  <td>{{ stepper("cal-" ~ key, label, step, low) }}<span class="cal-err" id="cal-{{ key }}-err"></span></td>
+                  <td class="n" data-new></td>
+                </tr>
               {% endfor %}
-              <tr><th scope="row">Smoothing λ</th><td></td><td>{{ stepper("cal-smoothing", "%.2f"|format(L.settings.smoothing), "Smoothing", 0.01) }}</td><td></td></tr>
+              <tr><th scope="row">Smoothing λ</th><td></td><td>{{ stepper("cal-smoothing", "Smoothing", 0.01, 0) }}<span class="cal-err" id="cal-smoothing-err"></span></td><td></td></tr>
             </tbody>
           </table>
           <div class="cal-slider">
-            <input type="range" min="0" max="1" step="0.01" value="{{ L.settings.smoothing }}" aria-label="Smoothing" disabled>
+            <input type="range" id="cal-slider" min="0" max="1" step="0.01" aria-label="Smoothing">
             <div class="cal-slider-ends note"><span>0 = linear</span><span>1 = bell</span></div>
           </div>
           <dl class="cal-facts">
-            <dt>Scale factor</dt><dd>{{ "%.2f"|format(L.info.scale) }}</dd>
-            <dt>Status</dt><dd>{% if L.status == "OK" %}<span class="kind cal-ok">OK</span>{% else %}{{ L.status }}{% endif %}</dd>
-            <dt>Scale note</dt><dd>{{ L.scale_note or "–" }}</dd>
+            <dt>Scale factor</dt><dd id="cal-scale"></dd>
+            <dt>Status</dt><dd id="cal-status"></dd>
+            <dt>Scale note</dt><dd id="cal-note"></dd>
           </dl>
         </section>
 
         <section class="card" aria-labelledby="cal-chart-h">
           <h2 id="cal-chart-h">Overall scores</h2>
-          <div class="cal-chart" role="img" aria-label="Students per band of overall score, before and after: {% for b in L.bins %}{{ b }} {{ L.before[loop.index0] }} to {{ L.after[loop.index0] }}{{ '; ' if not loop.last }}{% endfor %}.">
-            <p class="note">The chart of Original, Calibrated and Target curves draws here (rung 5).</p>
-          </div>
+          <div id="cal-chart"></div>
+          <p class="visually-hidden" id="cal-chart-text"></p>
         </section>
 
         <section class="card" aria-labelledby="cal-diag-h">
           <h2 id="cal-diag-h">Diagnostics</h2>
-          <dl class="cal-facts">
-            {% for label, value in L.diagnostics %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
-          </dl>
+          <dl class="cal-facts" id="cal-diag"></dl>
         </section>
       </aside>
     </div>
+
+    <script type="application/json" id="cal-data">{{ data | tojson }}</script>
+    <script>
+    // Segment U6 rung 5: the loaded page, drawn from its data and redrawn
+    // from each recalculation (brief §6.5): one about 200 ms after the last
+    // change, a late reply never overwriting a newer one, the old figures
+    // kept while one is out, "Updating…" only after half a second, and a
+    // failure saying so in one line while the last good result stays.
+    (function () {
+      var D = JSON.parse(document.getElementById("cal-data").textContent);
+      var HEADER = {{ write_header | tojson }};
+      var URL_CALC = {{ url('/calibrator/calculate') | tojson }};
+      var weights = D.weights.slice();
+      var settings = Object.assign({}, D.settings);
+      var tweaks = {};
+      var result = D.result;
+      var sortKey = null, sortDir = 1;
+      var timer = null, seq = 0, shown = 0, busyTimer = null;
+      var KEYS = ["mean", "sd", "lower", "upper", "cutoff", "smoothing"];
+      function $(id) { return document.getElementById(id); }
+      function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+      function fmt(v, places) { return v == null ? "–" : Number(v).toFixed(places == null ? 1 : places); }
+      function asNumber(text) { var n = Number(String(text).trim()); return String(text).trim() !== "" && isFinite(n) ? n : null; }
+
+      // Components and weights.
+      var weightBox = $("cal-weights");
+      var shareEls = [];
+      D.headers.forEach(function (h, i) {
+        var label = el("label", "inline-field", h + " ");
+        var input = el("input");
+        input.type = "text"; input.inputMode = "decimal"; input.value = String(weights[i]); input.setAttribute("data-weight", String(i));
+        input.addEventListener("input", function () {
+          var n = asNumber(input.value);
+          input.setAttribute("aria-invalid", n != null && n > 0 ? "false" : "true");
+          if (n != null && n > 0) { weights[i] = n; drawShares(); schedule(); }
+        });
+        var share = el("span", "note");
+        shareEls.push(share);
+        label.appendChild(input); label.appendChild(share);
+        weightBox.appendChild(label);
+      });
+      var totalEl = el("span", "note");
+      weightBox.appendChild(totalEl);
+      function drawShares() {
+        var total = weights.reduce(function (a, b) { return a + b; }, 0);
+        shareEls.forEach(function (s, i) { s.textContent = Math.round(weights[i] / total * 100) + "%"; });
+        totalEl.textContent = "Total weight " + (Math.round(total * 100) / 100);
+      }
+      drawShares();
+
+      // Settings: each box with its two arrows; smoothing's box and slider in step.
+      KEYS.forEach(function (k) {
+        var box = $("cal-" + k);
+        box.value = k === "smoothing" ? Number(settings[k]).toFixed(2) : String(settings[k]);
+        var step = Number(box.parentNode.getAttribute("data-step"));
+        var floor = Number(box.parentNode.getAttribute("data-min"));
+        box.addEventListener("input", function () {
+          var n = asNumber(box.value);
+          if (n == null) { $("cal-" + k + "-err").textContent = "A number."; return; }
+          settings[k] = n;
+          if (k === "smoothing") $("cal-slider").value = String(n);
+          schedule();
+        });
+        Array.prototype.forEach.call(box.parentNode.querySelectorAll("button"), function (b) {
+          b.addEventListener("click", function () {
+            var n = asNumber(box.value); if (n == null) n = settings[k];
+            n = Math.round((n + step * Number(b.getAttribute("data-dir"))) * 100) / 100;
+            if (n < floor) n = floor;
+            if (k === "smoothing" && n > 1) n = 1;
+            settings[k] = n;
+            box.value = k === "smoothing" ? n.toFixed(2) : String(n);
+            if (k === "smoothing") $("cal-slider").value = String(n);
+            schedule();
+          });
+        });
+      });
+      var slider = $("cal-slider");
+      slider.value = String(settings.smoothing);
+      slider.addEventListener("input", function () {
+        settings.smoothing = Number(slider.value);
+        $("cal-smoothing").value = Number(slider.value).toFixed(2);
+        schedule();
+      });
+
+      // The recalculation.
+      function payload() {
+        return {
+          marks: D.marks, weights: weights, settings: settings,
+          tweaks: Object.keys(tweaks).map(function (k) { return tweaks[k]; })
+        };
+      }
+      function schedule() {
+        clearTimeout(timer);
+        timer = setTimeout(send, 200);
+      }
+      function send() {
+        var mine = ++seq;
+        clearTimeout(busyTimer);
+        busyTimer = setTimeout(function () { if (mine > shown) $("cal-busy").hidden = false; }, 500);
+        var headers = {"Content-Type": "application/json"}; headers[HEADER] = "1";
+        fetch(URL_CALC, {method: "POST", credentials: "same-origin", headers: headers, body: JSON.stringify(payload())})
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (data) { return {ok: r.ok, status: r.status, data: data}; }); })
+          .then(function (r) {
+            if (mine < shown) return;  // an older reply, arriving late
+            shown = mine;
+            if (mine === seq) $("cal-busy").hidden = true;
+            KEYS.forEach(function (k) { $("cal-" + k + "-err").textContent = ""; });
+            if (r.status === 422 && r.data.problems) {
+              Object.keys(r.data.problems).forEach(function (k) { $("cal-" + k + "-err").textContent = r.data.problems[k]; });
+              $("cal-error").textContent = "";
+              return;
+            }
+            if (!r.ok) { $("cal-error").textContent = r.data.error || "The recalculation failed; the figures shown are the last good ones."; return; }
+            $("cal-error").textContent = "";
+            result = r.data;
+            draw();
+          })
+          .catch(function () {
+            if (mine === seq) { $("cal-busy").hidden = true; $("cal-error").textContent = "Could not reach the server; the figures shown are the last good ones."; }
+          });
+      }
+
+      // The table.
+      var head = $("cal-head");
+      (function () {
+        var top = el("tr"), sub = el("tr");
+        function th(row, text, opts) {
+          var c = el("th", opts.cls || "", text); c.scope = opts.scope || "col";
+          if (opts.rowspan) c.rowSpan = opts.rowspan;
+          if (opts.colspan) c.colSpan = opts.colspan;
+          if (opts.sort) {
+            c.setAttribute("aria-sort", "none");
+            var b = el("button", "cal-sort", text); b.type = "button";
+            c.textContent = ""; c.appendChild(b);
+            b.addEventListener("click", function () {
+              sortDir = sortKey === opts.sort ? -sortDir : 1; sortKey = opts.sort; drawRows();
+              Array.prototype.forEach.call(head.querySelectorAll("th[aria-sort]"), function (x) { x.setAttribute("aria-sort", "none"); });
+              c.setAttribute("aria-sort", sortDir > 0 ? "ascending" : "descending");
+            });
+          }
+          row.appendChild(c);
+        }
+        var k = D.headers.length;
+        th(top, D.idHeader, {rowspan: 2, sort: "id"});
+        th(top, "Original", {colspan: k + 1, scope: "colgroup"});
+        th(top, "Calibrated", {colspan: k + 1, scope: "colgroup", cls: "cal-new"});
+        th(top, "Change", {rowspan: 2, sort: "change", cls: "n"});
+        th(top, "Note", {rowspan: 2});
+        D.headers.forEach(function (h, i) { th(sub, h, {sort: "o" + i, cls: "n"}); });
+        th(sub, "Overall", {sort: "overall", cls: "n"});
+        D.headers.forEach(function (h, i) { th(sub, h, {sort: "n" + i, cls: "n cal-new"}); });
+        th(sub, "Overall", {sort: "overall_new", cls: "n cal-new"});
+        head.appendChild(top); head.appendChild(sub);
+      })();
+      function key(i) {
+        var r = result.rows[i];
+        if (sortKey === "id") return D.ids[i];
+        if (sortKey === "change") return r.change;
+        if (sortKey === "overall") return r.overall;
+        if (sortKey === "overall_new") return r.overall_new;
+        var col = Number(sortKey.slice(1));
+        var v = sortKey[0] === "o" ? D.marks[i][col] : r.final[col];
+        return v == null ? -1 : v;
+      }
+      function visible(i) {
+        var q = $("cal-search").value.trim().toLowerCase();
+        if (q && D.ids[i].toLowerCase().indexOf(q) === -1) return false;
+        var f = $("cal-filter").value, r = result.rows[i];
+        if (f === "changed") return r.change !== 0;
+        if (f === "tweaked") return r.notes.some(function (n) { return n.indexOf("Tweaked") === 0; });
+        if (f === "attention") return r.attention;
+        return true;
+      }
+      function drawRows() {
+        var body = $("cal-rows");
+        body.textContent = "";
+        var order = D.ids.map(function (_, i) { return i; });
+        if (sortKey) order.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
+        var n = 0;
+        order.forEach(function (i) {
+          if (!visible(i)) return;
+          n++;
+          var r = result.rows[i], tr = el("tr");
+          if (r.attention) tr.className = "cal-attention";
+          var id = el("th", "", D.ids[i]); id.scope = "row"; tr.appendChild(id);
+          D.marks[i].forEach(function (m) { tr.appendChild(el("td", "n", m == null ? "" : String(m))); });
+          tr.appendChild(el("td", "n", fmt(r.overall)));
+          r.final.forEach(function (m, c) {
+            var td = el("td", "n cal-new", m == null ? "" : String(m));
+            td.setAttribute("data-cell", i + ":" + c);
+            if (tweaks[i + ":" + c]) td.classList.add("cal-tweaked");
+            tr.appendChild(td);
+          });
+          tr.appendChild(el("td", "n cal-new", fmt(r.overall_new)));
+          var ch = el("td", "n");
+          if (r.change > 0) ch.appendChild(el("span", "cal-up", "▲ " + fmt(r.change)));
+          else if (r.change < 0) ch.appendChild(el("span", "cal-down", "▼ " + fmt(-r.change)));
+          else ch.textContent = "–";
+          tr.appendChild(ch);
+          tr.appendChild(el("td", "note", r.notes.join("; ")));
+          body.appendChild(tr);
+        });
+        $("cal-showing").textContent = "Showing " + n + " of " + D.ids.length;
+      }
+      $("cal-search").addEventListener("input", drawRows);
+      $("cal-filter").addEventListener("change", drawRows);
+
+      // The panel.
+      function drawPanel() {
+        Object.keys(result.figures).forEach(function (k) {
+          var row = document.querySelector('[data-figure="' + k + '"]'), f = result.figures[k];
+          row.querySelector("[data-current]").textContent = fmt(f[0]);
+          row.querySelector("[data-new]").textContent = fmt(f[2]);
+        });
+        $("cal-scale").textContent = Number(result.scale).toFixed(2);
+        var st = $("cal-status"); st.textContent = "";
+        if (result.status === "OK") st.appendChild(el("span", "kind cal-ok", "OK")); else st.textContent = result.status;
+        $("cal-note").textContent = result.scale_note || "–";
+        var dl = $("cal-diag"); dl.textContent = "";
+        result.diagnostics.forEach(function (d) { dl.appendChild(el("dt", "", d[0])); dl.appendChild(el("dd", "", String(d[1]))); });
+      }
+
+      // The chart: smoothed curves, as the DASHBOARD's (brief §6.4).
+      var NS = "http://www.w3.org/2000/svg";
+      function svg(tag, attrs) { var e = document.createElementNS(NS, tag); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); return e; }
+      function smooth(pts) {
+        // Monotone cubic (Fritsch-Carlson): never overshoots, so never below zero.
+        var n = pts.length, d = [], m = [];
+        for (var i = 0; i < n - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
+        m.push(d[0]);
+        for (i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
+        m.push(d[n - 2]);
+        for (i = 0; i < n - 1; i++) {
+          if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+          var a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+          if (s > 9) { var t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+        }
+        var path = "M" + pts[0][0] + "," + pts[0][1];
+        for (i = 0; i < n - 1; i++) {
+          var h = (pts[i + 1][0] - pts[i][0]) / 3;
+          path += " C" + (pts[i][0] + h) + "," + (pts[i][1] + m[i] * h) + " " + (pts[i + 1][0] - h) + "," + (pts[i + 1][1] - m[i + 1] * h) + " " + pts[i + 1][0] + "," + pts[i + 1][1];
+        }
+        return path;
+      }
+      function drawChart() {
+        var c = result.chart, box = $("cal-chart");
+        var W = 380, H = 210, L = 34, R = 22, T = 10, B = 38;
+        var top = Math.max.apply(null, c.original.concat(c.calibrated, c.target, [1]));
+        top = Math.ceil(top * 1.15);
+        var x = function (i) { return L + i * (W - L - R) / (c.bins.length - 1); };
+        var y = function (v) { return T + (H - T - B) * (1 - v / top); };
+        var s = svg("svg", {viewBox: "0 0 " + W + " " + H, width: "100%", "aria-hidden": "true", "class": "cal-svg"});
+        s.appendChild(svg("line", {x1: L, y1: y(0), x2: W - R, y2: y(0), "class": "cal-axis"}));
+        s.appendChild(svg("line", {x1: L, y1: T, x2: L, y2: y(0), "class": "cal-axis"}));
+        [0, Math.round(top / 2), top].forEach(function (v) { var t = svg("text", {x: L - 4, y: y(v) + 3, "text-anchor": "end", "class": "cal-tick"}); t.textContent = String(v); s.appendChild(t); });
+        c.bins.forEach(function (b, i) { if (i % 2) return; var t = svg("text", {x: x(i), y: y(0) + 12, "text-anchor": "middle", "class": "cal-tick"}); t.textContent = b; s.appendChild(t); });
+        var xl = svg("text", {x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle", "class": "cal-tick"}); xl.textContent = "Overall score"; s.appendChild(xl);
+        var yl = svg("text", {x: 10, y: T + (H - T - B) / 2, "text-anchor": "middle", "class": "cal-tick", transform: "rotate(-90 10 " + (T + (H - T - B) / 2) + ")"}); yl.textContent = "Students"; s.appendChild(yl);
+        [["original", "cal-line-original"], ["calibrated", "cal-line-new"], ["target", "cal-line-target"]].forEach(function (pair) {
+          var pts = c[pair[0]].map(function (v, i) { return [x(i), y(v)]; });
+          s.appendChild(svg("path", {d: smooth(pts), "class": pair[1]}));
+        });
+        box.textContent = "";
+        box.appendChild(s);
+        var legend = el("div", "cal-legend");
+        [["Original", "cal-key-original"], ["Calibrated", "cal-key-new"], ["Target", "cal-key-target"]].forEach(function (k) {
+          var item = el("span"); item.appendChild(el("span", "cal-key " + k[1])); item.appendChild(document.createTextNode(k[0])); legend.appendChild(item);
+        });
+        box.appendChild(legend);
+        $("cal-chart-text").textContent = "Students per band of overall score, original then calibrated then target: " +
+          c.bins.map(function (b, i) { return b + " " + c.original[i] + ", " + c.calibrated[i] + ", " + c.target[i].toFixed(1); }).join("; ") + ".";
+      }
+
+      function draw() { drawRows(); drawPanel(); drawChart(); }
+      draw();
+      window.calibratorState = function () { return {weights: weights, settings: settings, tweaks: tweaks, result: result}; };
+    })();
+    </script>
   {% endif %}
 {% endblock %}

@@ -206,7 +206,26 @@
     .cal-facts dt { color: var(--muted); }
     .cal-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
     .kind.cal-ok { background: var(--chip-ok-bg); color: var(--chip-ok-fg); }
-    .cal-chart { min-height: 180px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line); border-radius: 6px; }
+    .cal-err { display: block; font-size: 0.8rem; color: var(--danger); }
+    .cal-busy { font-size: 0.8rem; font-weight: normal; margin-left: 0.5rem; }
+    .cal-warn { color: var(--warn); }
+    .cal-table tr.cal-attention th { box-shadow: inset 3px 0 0 var(--warn); padding-left: 10px; }
+    .cal-table td.cal-tweaked { outline: 2px solid var(--new-line); outline-offset: -2px; font-weight: 600; }
+    .cal-sort { font: inherit; font-weight: 600; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+    th[aria-sort="ascending"] .cal-sort::after { content: " ▲"; font-size: 0.7em; }
+    th[aria-sort="descending"] .cal-sort::after { content: " ▼"; font-size: 0.7em; }
+    .cal-svg { display: block; }
+    .cal-axis { stroke: var(--line); stroke-width: 1; }
+    .cal-tick { font-size: 9px; fill: var(--muted); }
+    .cal-svg path { fill: none; stroke-width: 2; }
+    .cal-line-original { stroke: var(--muted); }
+    .cal-line-new { stroke: var(--new-line); }
+    .cal-line-target { stroke: var(--target-line); stroke-dasharray: 4 3; }
+    .cal-legend { display: flex; gap: 1rem; font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; }
+    .cal-key { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 0.3rem; }
+    .cal-key-original { border-color: var(--muted); }
+    .cal-key-new { border-color: var(--new-line); }
+    .cal-key-target { border-top: 2px dashed var(--target-line); }
     table { border-collapse: collapse; width: 100%; }
     th, td { text-align: left; padding: 0.4rem 0.5rem 0.4rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
     td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
