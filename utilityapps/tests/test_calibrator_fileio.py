@@ -183,3 +183,44 @@ def test_a_cell_that_reads_as_a_formula_is_kept_as_text() -> None:
     export = Export(loaded, [1], [[70]], [70.0], [70.0])
     rows = list(csv.reader(io.StringIO(fileio.to_csv(export).decode("utf-8-sig"))))
     assert rows[2][0] == "'=1+1" and rows[2][2] == "'@sum"
+
+
+def test_headers_and_the_calibration_sheet_are_guarded_too() -> None:
+    text = ",1,\r\n=ID,=A,+Note\r\ns1,70,x\r\n"
+    loaded = parse("=c.csv", text.encode())
+    export = Export(loaded, [1], [[70]], [70.0], [70.0], tweaks=[("s1", "=A", 69, 70)])
+    rows = list(csv.reader(io.StringIO(fileio.to_csv(export).decode("utf-8-sig"))))
+    assert rows[1] == ["'=ID", "'=A", "'+Note", "'=A-N", "Overall", "Overall-N"]
+    book = load_workbook(io.BytesIO(fileio.to_xlsx(export)))
+    assert [c.value for c in book["Calibrated"][2]][:3] == ["'=ID", "'=A", "'+Note"]
+    sheet = [
+        [v for v in r if v is not None] for r in book["Calibration"].iter_rows(values_only=True)
+    ]
+    assert ["Source file", "'=c.csv"] in sheet
+    assert ["'=A", 1] in sheet and ["s1", "'=A", 69, 70] in sheet
+    assert not any(c.data_type == "f" for row in book.worksheets[1].iter_rows() for c in row)
+
+
+def test_ids_and_carried_values_keep_their_spaces() -> None:
+    loaded = parse("c.csv", b",1,\r\nID,A,Note\r\n s1 ,70, a note \r\ns1,60,x\r\n")
+    assert loaded.ids == [" s1 ", "s1"]  # distinct, not duplicates
+    assert loaded.carried == [[" a note "], ["x"]]
+
+
+def test_an_xlsx_date_is_kept_when_carried_and_refused_as_a_mark() -> None:
+    day = datetime(2026, 3, 4)
+    loaded = parse("c.xlsx", _xlsx([[None, 1, None], ["ID", "A", "Due"], ["s1", 70, day]]))
+    assert loaded.carried == [["2026-03-04"]]
+    with pytest.raises(Refused) as caught:
+        parse("c.xlsx", _xlsx([[None, 1], ["ID", "A"], ["s1", day]]))
+    assert caught.value.reasons == [MARKS + "B3."]
+
+
+def test_an_xlsx_past_the_row_limit_is_refused_after_a_blank_row() -> None:
+    students = [[f"s{i}", 70] for i in range(fileio.MAX_ROWS)]
+    rows: list[list[object]] = [[None, 1], ["ID", "A"], *students, [None, None], ["late", 70]]
+    with pytest.raises(Refused) as caught:
+        parse("c.xlsx", _xlsx(rows))
+    assert caught.value.reasons == ["At most 2000 students in one file."]
+    # Blank rows alone past the limit are trimmed: the cohort is whole.
+    assert len(parse("c.xlsx", _xlsx(rows[:-1])).ids) == fileio.MAX_ROWS

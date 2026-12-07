@@ -21,7 +21,7 @@ import io
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 
 from openpyxl import Workbook, load_workbook
 
@@ -30,6 +30,9 @@ MAX_ROWS = 2000
 MAX_MARK_COLUMNS = 12
 #: How many bad cells a refusal lists.
 MAX_LISTED = 20
+#: How far past the row limit an .xlsx is scanned for more students: a
+#: sheet whose blank rows run on past this is refused rather than read on.
+_SCAN_CEILING = 50_000
 #: A cell spreadsheet software may read as a formula; a leading `'` keeps
 #: it text (as the Email Address Checker's CSV does).
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
@@ -71,11 +74,13 @@ class Loaded:
 
 
 def _text(value: Cell) -> str:
+    """A cell as text, kept as given: IDs and carried values are opaque, so
+    their whitespace stays (a blank-only cell is already None, `_cell`)."""
     if value is None:
         return ""
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
-    return str(value).strip() if isinstance(value, str) else str(value)
+    return str(value)
 
 
 def _number(value: Cell) -> float | None:
@@ -101,18 +106,40 @@ def _rows_csv(data: bytes) -> list[list[Cell]]:
     return [list(row) for row in csv.reader(io.StringIO(text))]
 
 
+def _xlsx_value(value: object) -> Cell:
+    """An openpyxl value as a cell. A date or time becomes its ISO text, so
+    a carried date column is kept and a date under a weight is refused as a
+    mark rather than read as a blank; any other kind becomes its text."""
+    if value is None or isinstance(value, str | int | float):
+        return value  # a bool is an int here, and `_number` refuses it as a mark
+    if isinstance(value, datetime) and value.time() == time(0):
+        return value.date().isoformat()
+    if isinstance(value, date | time):
+        return value.isoformat()
+    return str(value)
+
+
+def _blank(row: Sequence[Cell]) -> bool:
+    return all(_cell(row, i) is None for i in range(len(row)))
+
+
 def _rows_xlsx(data: bytes) -> list[list[Cell]]:
     try:
         book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     except Exception:  # openpyxl raises several kinds for a bad file
         raise Refused(["The file could not be read as an Excel workbook (.xlsx)."]) from None
+    too_many = Refused([f"At most {MAX_ROWS} students in one file."])
     try:
         sheet = book.worksheets[0]
         rows: list[list[Cell]] = []
-        for row in sheet.iter_rows(values_only=True):
-            rows.append([v if isinstance(v, str | int | float) else None for v in row])
-            if len(rows) > MAX_ROWS + 2:
-                break
+        for n, row in enumerate(sheet.iter_rows(values_only=True), start=1):
+            line = [_xlsx_value(v) for v in row]
+            if n <= MAX_ROWS + 2:
+                rows.append(line)
+            elif not _blank(line) or n > MAX_ROWS + 2 + _SCAN_CEILING:
+                # Past the limit only blank rows may follow; trimming must
+                # never turn a cut-off sheet into a complete-looking cohort.
+                raise too_many
         return rows
     finally:
         book.close()
@@ -144,7 +171,7 @@ def parse(filename: str, data: bytes) -> Loaded:
         rows = _rows_csv(data)
     else:
         raise Refused(["Choose a .csv or .xlsx file."])
-    while rows and all(_cell(rows[-1], i) is None for i in range(len(rows[-1]))):
+    while rows and _blank(rows[-1]):
         rows.pop()
     if len(rows) < 3:
         raise Refused(["Row 1 holds the weights, row 2 the headers, and students start at row 3."])
@@ -165,7 +192,7 @@ def parse(filename: str, data: bytes) -> Loaded:
             weights.append(None)
         else:
             weights.append(w)
-    columns = [_text(_cell(header_row, i)) or _name(i) for i in range(1, width)]
+    columns = [_text(_cell(header_row, i)).strip() or _name(i) for i in range(1, width)]
     mark_cols = [i for i, w in enumerate(weights) if w is not None]
     if not mark_cols and not reasons:
         reasons.append("No mark columns: put a weight in row 1 above each mark column.")
@@ -215,7 +242,7 @@ def parse(filename: str, data: bytes) -> Loaded:
         raise Refused(reasons)
     return Loaded(
         filename=filename,
-        id_header=_text(_cell(header_row, 0)) or "ID",
+        id_header=_text(_cell(header_row, 0)).strip() or "ID",
         ids=ids,
         columns=columns,
         weights=weights,
@@ -240,8 +267,15 @@ class Export:
     tweaks: list[tuple[str, str, int | None, int]] = field(default_factory=lambda: [])
 
 
-def _safe(value: str) -> str:
-    return "'" + value if value.startswith(_FORMULA_START) else value
+def _safe(value: Cell) -> Cell:
+    """Text a spreadsheet would read as a formula, kept as text."""
+    if isinstance(value, str) and value.startswith(_FORMULA_START):
+        return "'" + value
+    return value
+
+
+def _guarded(row: Sequence[Cell]) -> list[Cell]:
+    return [_safe(v) for v in row]
 
 
 def _table(e: Export) -> list[list[Cell]]:
@@ -260,10 +294,11 @@ def _table(e: Export) -> list[list[Cell]]:
         marks = iter(loaded.marks[i])
         carry = iter(loaded.carried[i])
         originals: list[Cell] = [
-            next(marks) if w is not None else _safe(next(carry)) for w in loaded.weights
+            next(marks) if w is not None else next(carry) for w in loaded.weights
         ]
-        out.append([_safe(student), *originals, *e.calibrated[i], e.overall[i], e.overall_new[i]])
-    return out
+        out.append([student, *originals, *e.calibrated[i], e.overall[i], e.overall_new[i]])
+    # Every text cell is guarded, headers included: all of it came from the file.
+    return [_guarded(row) for row in out]
 
 
 def to_csv(e: Export) -> bytes:
@@ -293,21 +328,22 @@ def to_xlsx(e: Export, now: datetime | None = None) -> bytes:
     data.title = "Calibrated"
     for row in _table(e):
         data.append(row)
+    lines: list[list[Cell]] = [
+        ["Source file", e.loaded.filename],
+        ["Exported (UTC)", when.astimezone(UTC).strftime("%Y-%m-%d %H:%M")],
+        ["Exported (SGT)", when.astimezone(_SGT).strftime("%Y-%m-%d %H:%M")],
+        [],
+        *([label, value] for label, value in e.summary),
+        [],
+        ["Weights"],
+        *([h, w] for h, w in zip(e.loaded.mark_headers, e.weights, strict=True)),
+        [],
+        ["Tweaked marks", "Column", "Engine's mark", "Tweak"],
+        *([student, column, engine, tweak] for student, column, engine, tweak in e.tweaks),
+    ]
     sheet = book.create_sheet("Calibration")
-    sheet.append(["Source file", e.loaded.filename])
-    sheet.append(["Exported (UTC)", when.astimezone(UTC).strftime("%Y-%m-%d %H:%M")])
-    sheet.append(["Exported (SGT)", when.astimezone(_SGT).strftime("%Y-%m-%d %H:%M")])
-    sheet.append([])
-    for label, value in e.summary:
-        sheet.append([label, value])
-    sheet.append([])
-    sheet.append(["Weights"])
-    for header, weight in zip(e.loaded.mark_headers, e.weights, strict=True):
-        sheet.append([header, weight])
-    sheet.append([])
-    sheet.append(["Tweaked marks", "Column", "Engine's mark", "Tweak"])
-    for student, column, engine, tweak in e.tweaks:
-        sheet.append([_safe(student), column, engine, tweak])
+    for line in lines:
+        sheet.append(_guarded(line))
     buffer = io.BytesIO()
     book.save(buffer)
     return buffer.getvalue()
