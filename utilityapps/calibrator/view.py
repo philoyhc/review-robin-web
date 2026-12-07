@@ -95,6 +95,18 @@ def _reversals(old: list[float], new: list[float], rows: list[int]) -> set[int]:
     return flagged
 
 
+def applied(
+    marks: Sequence[Sequence[int | None]], width: int, tweaks: Sequence[Tweak]
+) -> dict[tuple[int, int], Tweak]:
+    """The tweaks that take effect, by cell: in range, not on a blank
+    original (a blank is never tweaked), the last one for a cell winning."""
+    out: dict[tuple[int, int], Tweak] = {}
+    for t in tweaks:
+        if 0 <= t.row < len(marks) and 0 <= t.column < width and marks[t.row][t.column] is not None:
+            out[(t.row, t.column)] = t
+    return out
+
+
 def compute(
     marks: Sequence[Sequence[int | None]],
     weights: Sequence[float],
@@ -106,12 +118,9 @@ def compute(
     total = sum(weights)
     shares = [w / total for w in weights]
     final = [list(row) for row in c.suggested]
-    tweaked: dict[tuple[int, int], Tweak] = {}
-    for t in tweaks:
-        in_range = 0 <= t.row < len(final) and 0 <= t.column < len(weights)
-        if in_range and marks[t.row][t.column] is not None:  # a blank is never tweaked
-            final[t.row][t.column] = t.value
-            tweaked[(t.row, t.column)] = t
+    tweaked = applied(marks, len(weights), tweaks)
+    for (r, col), t in tweaked.items():
+        final[r][col] = t.value
     new_overall = [_overall(row, shares) for row in final]
     eligible = [t is not None for t in c.targets]
     rows_with_tweaks = sorted({r for r, _ in tweaked})
@@ -202,3 +211,30 @@ def compute(
             ["Largest change in overall", largest],
         ],
     }
+
+
+def summary(
+    result: dict[str, Any], settings: Settings
+) -> list[tuple[str, str | int | float | None]]:
+    """The export's Calibration sheet lines (brief §4.2): the six settings,
+    current and new figures, the scale, status and note, every diagnostic."""
+    f = result["figures"]
+    lines: list[tuple[str, str | int | float | None]] = [
+        ("Target mean", settings.mean),
+        ("Target SD", settings.sd),
+        ("Lower bound", settings.lower),
+        ("Upper bound", settings.upper),
+        ("Cutoff", settings.cutoff),
+        ("Smoothing", settings.smoothing),
+    ]
+    for key, label in (("mean", "mean"), ("sd", "SD"), ("lower", "lowest"), ("upper", "highest")):
+        current, _, new = f[key]
+        lines.append((f"Current {label}", None if current is None else round(current, 2)))
+        lines.append((f"New {label}", None if new is None else round(new, 2)))
+    lines += [
+        ("Scale factor", round(result["scale"], 4)),
+        ("Status", result["status"]),
+        ("Scale note", result["scale_note"] or "–"),
+    ]
+    lines += [(label, value) for label, value in result["diagnostics"]]
+    return lines

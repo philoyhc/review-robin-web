@@ -378,15 +378,45 @@ def _table(e: Export) -> list[list[Cell]]:
     return out
 
 
-def to_csv(e: Export) -> bytes:
-    """The export as CSV (data only; brief §4.2), UTF-8 with a byte-order
-    mark so spreadsheet software reads it as UTF-8."""
+def _csv(rows: list[list[Cell]]) -> bytes:
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\r\n")
     # Every text cell is guarded, headers included: all of it came from the file.
-    for row in _table(e):
+    for row in rows:
         writer.writerow(["" if v is None else _number_text(v) for v in _guarded(row)])
     return ("\ufeff" + buffer.getvalue()).encode("utf-8")
+
+
+def to_csv(e: Export) -> bytes:
+    """The export as CSV (data only; brief §4.2), UTF-8 with a byte-order
+    mark so spreadsheet software reads it as UTF-8."""
+    return _csv(_table(e))
+
+
+def _input_rows(loaded: Loaded) -> list[list[Cell]]:
+    rows: list[list[Cell]] = [[None, *loaded.weights], [loaded.id_header, *loaded.columns]]
+    for i, student in enumerate(loaded.ids):
+        marks, carry = iter(loaded.marks[i]), iter(loaded.carried[i])
+        rows.append(
+            [student, *(next(marks) if w is not None else next(carry) for w in loaded.weights)]
+        )
+    return rows
+
+
+def to_input(loaded: Loaded, kind: str) -> bytes:
+    """A file in the input's own shape (the sample's download): ``kind`` is
+    ``"csv"`` or ``"xlsx"``."""
+    rows = _input_rows(loaded)
+    if kind == "csv":
+        return _csv(rows)
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    for row in rows:
+        _append(sheet, row)
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
 
 
 def _number_text(value: str | int | float) -> str:

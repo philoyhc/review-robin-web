@@ -5,7 +5,7 @@ series. Synthetic data only."""
 from __future__ import annotations
 
 from utilityapps.calibrator.engine import Settings
-from utilityapps.calibrator.view import BINS, Tweak, compute
+from utilityapps.calibrator.view import BINS, Tweak, applied, compute, summary
 
 MARKS: list[list[int | None]] = [
     [70, 65, 80],
@@ -79,3 +79,23 @@ def test_the_status_and_the_scale_note() -> None:
     tight: list[list[int | None]] = [[70, 70, 70], [71, 71, 71], [72, 72, 72], [73, 73, 73]]
     out = compute(tight, W, Settings(sd=8))
     assert out["status"] == "OK" and out["scale_note"].startswith("Review: scale ")
+
+
+def test_only_tweaks_that_take_effect_are_applied() -> None:
+    tweaks = [
+        Tweak(0, 2, 90, None),
+        Tweak(0, 2, 91, None),  # the last for a cell wins
+        Tweak(4, 0, 50, None),  # a blank original: never tweaked
+        Tweak(9, 0, 50, None),  # out of range
+        Tweak(1, 3, 50, None),
+    ]
+    assert applied(MARKS, 3, tweaks) == {(0, 2): Tweak(0, 2, 91, None)}
+
+
+def test_the_summary_lines_for_the_calibration_sheet() -> None:
+    settings = Settings()
+    lines = dict(summary(compute(MARKS, W, settings, [Tweak(0, 2, 99, None)]), settings))
+    assert lines["Target mean"] == settings.mean and lines["Smoothing"] == settings.smoothing
+    assert {"Current mean", "New mean", "Current SD", "New highest", "Scale factor"} <= set(lines)
+    assert lines["Status"] == "OK"
+    assert lines["Marks tweaked by hand"] == 1

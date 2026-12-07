@@ -9,6 +9,11 @@ and sends it back with each recalculation.
   or answers the loaded page.
 - ``POST /calibrator/calculate`` — JSON in (marks, weights, settings,
   tweaks), JSON out (`view.compute`). Takes the page's write header.
+- ``POST /calibrator/export`` — the same JSON plus the file's IDs, columns
+  and carried values and a format; recalculates and answers the `.xlsx` or
+  `.csv` (brief §4.2). Takes the write header.
+- ``GET /calibrator/sample.xlsx`` / ``sample.csv`` — the synthetic sample
+  as a file in the input's shape.
 """
 
 from __future__ import annotations
@@ -16,7 +21,9 @@ from __future__ import annotations
 import json
 import logging
 import random
+import re
 from typing import Any, cast
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends
 from starlette.datastructures import UploadFile
@@ -26,7 +33,7 @@ from starlette.responses import JSONResponse, Response
 from utilityapps.access import require_tool
 from utilityapps.calibrator import fileio
 from utilityapps.calibrator.engine import Settings
-from utilityapps.calibrator.view import Tweak, compute
+from utilityapps.calibrator.view import Tweak, applied, compute, summary
 from utilityapps.web import templates
 
 router = APIRouter(prefix="/calibrator", dependencies=[Depends(require_tool("calibrator"))])
@@ -81,6 +88,9 @@ def _page(
             "idHeader": loaded.id_header,
             "ids": loaded.ids,
             "headers": loaded.mark_headers,
+            "columns": loaded.columns,
+            "fileWeights": loaded.weights,
+            "carried": loaded.carried,
             "weights": loaded.mark_weights,
             "marks": loaded.marks,
             "settings": {k: getattr(settings, k) for k in _SETTINGS},
@@ -190,3 +200,122 @@ async def calculate(request: Request) -> Response:
     if problems:
         return _refused(422, "Check the settings.", problems=problems)
     return JSONResponse(compute(marks, weights, settings, tweaks), headers=_NO_STORE)
+
+
+_TYPES = {
+    "csv": "text/csv; charset=utf-8",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+
+def _download(data: bytes, name: str, kind: str) -> Response:
+    """A file download; the name ASCII-safe, with the original in
+    ``filename*`` (RFC 6266)."""
+    plain = re.sub(r"[^A-Za-z0-9._-]+", "_", name) or f"calibrated.{kind}"
+    disposition = f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}"
+    return Response(
+        data,
+        media_type=_TYPES[kind],
+        headers={**_NO_STORE, "Content-Disposition": disposition},
+    )
+
+
+def _text(value: object, limit: int = 1000) -> str:
+    if not isinstance(value, str) or len(value) > limit:
+        raise ValueError
+    return value
+
+
+def parse_file(body: dict[str, Any], marks: list[list[int | None]]) -> fileio.Loaded:
+    """The export's file description, checked against the marks sent."""
+    raw = body.get("file")
+    if not isinstance(raw, dict):
+        raise ValueError
+    f = cast(dict[str, object], raw)
+    ids, columns, weights, carried = (
+        f.get("ids"),
+        f.get("columns"),
+        f.get("weights"),
+        f.get("carried"),
+    )
+    if not isinstance(ids, list) or not isinstance(columns, list):
+        raise ValueError
+    if not isinstance(weights, list) or not isinstance(carried, list):
+        raise ValueError
+    file_weights = [None if w is None else _number(w) for w in cast(list[object], weights)]
+    names = [_text(c) for c in cast(list[object], columns)]
+    width = len(file_weights) - sum(1 for w in file_weights if w is not None)
+    rows = cast(list[object], carried)
+    if len(names) != len(file_weights) or len(rows) != len(marks):
+        raise ValueError
+    if sum(1 for w in file_weights if w is not None) != len(marks[0]):
+        raise ValueError
+    carried_rows: list[list[str]] = []
+    for row in rows:
+        if not isinstance(row, list) or len(cast(list[object], row)) != width:
+            raise ValueError
+        carried_rows.append([_text(v) for v in cast(list[object], row)])
+    student_ids = [_text(i) for i in cast(list[object], ids)]
+    if len(student_ids) != len(marks):
+        raise ValueError
+    return fileio.Loaded(
+        filename=_text(f.get("filename"), 255),
+        id_header=_text(f.get("idHeader")),
+        ids=student_ids,
+        columns=names,
+        weights=file_weights,
+        marks=marks,
+        carried=carried_rows,
+    )
+
+
+@router.post("/export", name="utilities_calibrator_export")
+async def export(request: Request) -> Response:
+    if request.headers.get(WRITE_HEADER) != "1":
+        return _refused(403, "Refused: the request did not come from this page.")
+    try:
+        body = await request.json()
+        marks, weights, settings, tweaks = parse_request(body)
+        loaded = parse_file(cast(dict[str, Any], body), marks)
+        kind = cast(dict[str, Any], body).get("format")
+        if kind not in _TYPES:
+            raise ValueError
+    except (ValueError, json.JSONDecodeError):
+        return _refused(400, "The request was not understood.")
+    problems = settings.problems()
+    if problems:
+        return _refused(422, "Check the settings.", problems=problems)
+    result = compute(marks, weights, settings, tweaks)
+    rows = result["rows"]
+    headers = loaded.mark_headers
+    out = fileio.Export(
+        loaded=loaded,
+        weights=weights,
+        calibrated=[r["final"] for r in rows],
+        overall=[r["overall"] for r in rows],
+        overall_new=[r["overall_new"] for r in rows],
+        summary=summary(result, settings),
+        tweaks=[
+            (loaded.ids[t.row], headers[t.column], rows[t.row]["engine"][t.column], t.value)
+            for t in applied(marks, len(weights), tweaks).values()
+        ],
+    )
+    data = fileio.to_xlsx(out) if kind == "xlsx" else fileio.to_csv(out)
+    stem = re.sub(r"\.(xlsx|csv)$", "", loaded.filename, flags=re.IGNORECASE) or "cohort"
+    log.info(
+        "calibrator.exported",
+        extra={
+            "event": "calibrator.exported",
+            "rows": len(marks),
+            "format": kind,
+            "tweaks": len(out.tweaks),
+        },
+    )
+    return _download(data, f"{stem}_calibrated.{kind}", str(kind))
+
+
+@router.get("/sample.{kind}", name="utilities_calibrator_sample")
+def sample_file(kind: str) -> Response:
+    if kind not in _TYPES:
+        return Response(status_code=404, headers=_NO_STORE)
+    return _download(fileio.to_input(_sample(), kind), f"sample_cohort.{kind}", kind)
