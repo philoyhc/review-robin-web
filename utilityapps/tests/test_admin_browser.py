@@ -104,3 +104,30 @@ def test_add_tick_reload_and_delete(page: Page) -> None:
     jane.locator("[data-delete-yes]").click()
     expect(page.locator("#users-rows .u-name")).to_have_text(["Arun Kumar"])
     expect(page.locator("[data-user-count]")).to_have_text("1 user")
+
+
+def test_a_pick_confirms_an_address_already_typed(page: Page) -> None:
+    """office@example.edu is two accounts': typed, it is refused and stays;
+    picking one of them from the search confirms that entry, which then
+    adds (Codex on #4420)."""
+    page.goto(PAGE)
+    box = page.locator("#add-who")
+    box.press_sequentially("office@example.edu,")
+    page.locator("#add-go").click()
+    expect(page.locator("#add-said")).to_contain_text("more than one account")
+    expect(page.locator("#add-box .entry")).to_have_count(1)
+    box.press_sequentially("office d")
+    expect(page.locator("#add-list [role=option]")).to_have_text(
+        ["Office Desk <office.desk@example.edu>"]
+    )
+    box.fill("")
+    box.press_sequentially("wei")
+    expect(page.locator("#add-list [role=option]")).to_have_text(
+        ["Wei Ling Lim <office@example.edu>"]
+    )
+    box.press("Enter")
+    expect(page.locator("#add-box .entry")).to_have_count(0)
+    expect(page.locator("#add-box .pill")).to_have_text(["Wei Ling Lim <office@example.edu> ×"])
+    page.locator("#add-go").click()
+    expect(page.locator("#add-said")).to_have_text("1 person added.")
+    expect(page.locator("#users-rows .u-name")).to_have_text(["Wei Ling Lim"])

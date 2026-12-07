@@ -73,7 +73,18 @@
       if (!address) return true;
       if (!plain.test(address)) { said.textContent = "\u201c" + address + "\u201d is not an email address."; return false; }
       var have = pills().map(function (p) { return p.getAttribute("data-address").toLowerCase(); });
-      if (have.indexOf(address.toLowerCase()) !== -1) return true;
+      var at = have.indexOf(address.toLowerCase());
+      if (at !== -1) {
+        // A pick for an address already typed confirms that entry: it
+        // takes the pick's ID and becomes a pill (Codex on #4420).
+        if (id) {
+          var old = pills()[at];
+          old.className = "pill";
+          old.setAttribute("data-id", id);
+          old.firstChild.nodeValue = (name ? name + " <" + address + ">" : address) + " ";
+        }
+        return true;
+      }
       if (have.length >= max) { said.textContent = "At most " + max + " people at once."; return false; }
       var pill = document.createElement("span");
       // A pill is an address the directory confirmed (a pick); a typed one
@@ -176,7 +187,10 @@
 
     go.addEventListener("click", function () {
       takeTyped();
-      var people = pills().map(function (p) { return {address: p.getAttribute("data-address"), id: p.getAttribute("data-id")}; });
+      // The batch sent: only these are cleared on success, so an entry
+      // added while the request waits stays (Codex on #4420).
+      var sent = pills();
+      var people = sent.map(function (p) { return {address: p.getAttribute("data-address"), id: p.getAttribute("data-id")}; });
       if (!people.length) return;
       go.disabled = true;
       said.textContent = "Adding\u2026";
@@ -186,7 +200,7 @@
         setCount(r.data.count);
         var refused = r.data.refused || [];
         var kept = refused.map(function (x) { return x.address.toLowerCase(); });
-        pills().forEach(function (p) { if (kept.indexOf(p.getAttribute("data-address").toLowerCase()) === -1) p.remove(); });
+        sent.forEach(function (p) { if (kept.indexOf(p.getAttribute("data-address").toLowerCase()) === -1) p.remove(); });
         var parts = [];
         parts.push(r.data.added + (r.data.added === 1 ? " person added." : " people added."));
         refused.forEach(function (x) { parts.push(x.address + ": " + x.reason + "."); });

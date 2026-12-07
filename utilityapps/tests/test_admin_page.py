@@ -134,6 +134,26 @@ def test_an_id_the_directory_did_not_give_binds_its_own_account(client: TestClie
         assert session.query(UtilityUser).one().object_id == "11111111-1111-4111-8111-111111111111"
 
 
+def test_no_directory_token_is_said_plainly_on_add(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no delegated token, directory_for itself raises (Codex on
+    #4420): the add answers 502 with the plain message, not a 500."""
+    from cordware.graph import GraphError
+    from utilityapps.admin import routes
+
+    def no_token(request: object) -> object:
+        raise GraphError("no_token")
+
+    monkeypatch.setattr(routes, "directory_for", no_token)
+    reply = _add(client, {"address": "jane.tan@example.edu"})
+    assert reply.status_code == 502
+    assert reply.json() == {
+        "error": "Your sign-in's directory access has expired.",
+        "kind": "no_token",
+    }
+
+
 def test_a_directory_failure_adds_nobody(client: TestClient) -> None:
     reply = _add(client, {"address": "jane.tan@example.edu"}, {"address": "throttled@example.edu"})
     assert reply.status_code == 502

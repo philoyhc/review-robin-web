@@ -155,12 +155,14 @@ async def add_users(request: Request, session: DbSession) -> Response:
         return _refused(400, "Add at least one person.")
     if len(entries) > MAX_PEOPLE:
         return _refused(400, f"At most {MAX_PEOPLE} people at once.")
-    directory = directory_for(request)
     viewer = resolve_identity(request)
     people: list[grants.Person] = []
     refused: list[dict[str, str]] = []
     try:
-        # Every lookup before any write: a directory failure adds nobody.
+        # Inside the try: with no delegated token, directory_for itself
+        # raises (Codex on #4420). Every lookup before any write: a
+        # directory failure adds nobody.
+        directory = directory_for(request)
         for address, picked in entries:
             matches = await run_in_threadpool(directory.find_users, address)
             chosen = _choose(matches, picked)
