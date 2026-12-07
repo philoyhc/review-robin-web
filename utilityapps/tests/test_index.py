@@ -46,7 +46,7 @@ def test_the_calibrator_is_coming_and_its_open_is_inert() -> None:
     card = text[text.index("<h2>Calibrator</h2>") :]
     card = card[: card.index("</li>")]
     assert '<span class="kind coming">Coming</span>' in card
-    assert 'aria-disabled="true"' in card
+    assert '<span class="open" aria-disabled="true">Open</span>' in card
     assert "href=" not in card
 
 

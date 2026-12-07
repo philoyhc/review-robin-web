@@ -84,3 +84,17 @@ def test_the_theme_is_review_robins_choice(client: TestClient) -> None:
 )
 def test_initials(label: str, expected: str) -> None:
     assert initials(label) == expected
+
+
+def test_switch_to_lands_both_accounts_on_the_index(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A local run with a second fake account offers *Switch to …* in the
+    account menu, landing on the index (the cold read on segment U7)."""
+    monkeypatch.setattr(identity_settings, "fake_auth_alt_email", "dp@example.edu")
+    monkeypatch.setattr(identity_settings, "fake_auth_alt_name", "Divya Petrova")
+    text = client.get("/utilities/email-check/").text
+    link = re.search(r'<a href="([^"]+)" data-switch-identity>Switch to Divya Petrova</a>', text)
+    assert link, "no Switch to … in the account menu"
+    assert "return_to=%2Futilities%2F" in link.group(1)
+    assert "email-check" not in link.group(1)

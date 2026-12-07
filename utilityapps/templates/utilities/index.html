@@ -14,7 +14,7 @@
           <div class="tool-foot">
             <span class="kind{{ ' coming' if tool.coming }}">{{ tool.kind }}</span>
             {% if tool.coming %}
-              <a class="open" aria-disabled="true" aria-label="Open {{ tool.name }} (coming)">Open</a>
+              <span class="open" aria-disabled="true">Open</span>
             {% else %}
               <a class="open" href="{{ url(tool.path) }}" aria-label="Open {{ tool.name }}">Open</a>
             {% endif %}

@@ -82,7 +82,9 @@ def chrome(request: Request) -> dict[str, object]:
         "places": [
             {"label": label, "path": path, "current": here == path} for label, path in PLACES
         ],
-        "switch": fake_switch(request),
+        # Both accounts land on the index: the alternate is never the
+        # super-admin, and a tool's POST result page has no GET.
+        "switch": fake_switch(request, lands=(url_path(request, "/"), url_path(request, "/"))),
     }
 
 
