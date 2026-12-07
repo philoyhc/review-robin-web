@@ -74,7 +74,7 @@
     .who strong { font-size: 15px; color: var(--fg); }
     .narrow-only { display: none; padding: 8px 14px; }
     .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    @media (max-width: 899px) { .acct-name { display: none; } }
+    @media (max-width: 959px) { .acct-name { display: none; } }  /* the name from 960 px (header_chrome.md §2) */
     @media (max-width: 639px) { .right > .theme-toggle { display: none; } .narrow-only { display: block; } }
     /* Every page starts at the bar's top and left margins (author,
        2026-12-07); a tool keeps its own narrower column, and a page that
@@ -237,9 +237,6 @@
                   <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
                 </div>
               </div>
-              {% if chrome.switch %}<div class="mg">
-                <a href="{{ host_url(chrome.switch.href) }}" data-switch-identity>{{ chrome.switch.label }}</a>
-              </div>{% endif %}
               <div class="mg">
                 <a href="{{ host_url('/.auth/logout') }}">Sign out</a>
               </div>

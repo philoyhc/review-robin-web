@@ -18,7 +18,7 @@ from jinja2 import pass_context
 from jinja2.runtime import Context
 from starlette.requests import HTTPConnection, Request
 
-from cordware.identity import Identity, current_identity, fake_switch, institution_name
+from cordware.identity import Identity, current_identity, institution_name
 
 
 def url_path(request: HTTPConnection, path: str) -> str:
@@ -72,7 +72,8 @@ def app_path(request: HTTPConnection) -> str:
 def chrome(request: Request) -> dict[str, object]:
     """What the bar needs on every page (segment U7): the viewer, or None,
     their initials, the workspace's top line, the switcher's places with
-    the current one marked, and *Switch to …* on a local run."""
+    the current one marked. No *Switch to …*: Utilities is used as the
+    super-admin alone, even on a local run (author, 2026-12-07)."""
     viewer: Identity | None = current_identity(request)
     here = app_path(request)
     return {
@@ -82,9 +83,6 @@ def chrome(request: Request) -> dict[str, object]:
         "places": [
             {"label": label, "path": path, "current": here == path} for label, path in PLACES
         ],
-        # Both accounts land on the index: the alternate is never the
-        # super-admin, and a tool's POST result page has no GET.
-        "switch": fake_switch(request, lands=(url_path(request, "/"), url_path(request, "/"))),
     }
 
 

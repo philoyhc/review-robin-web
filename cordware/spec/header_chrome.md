@@ -25,7 +25,7 @@ One row, scrolling away with the page, at every width.
 
 | Left | Right |
 |---|---|
-| The **app icon**, 28 px, then two lines: the **institution name** (12 px, subtle) over the **app or area name** (16 px, bold) and a ▾. The whole group opens the **switcher** (§3) | The **Light/Dark toggle**, the viewer's **name** (from 960 px in Review Robin and Residential, from 900 px in Apply Desk and Utilities), and the **avatar** (initials, accent background), which opens the **account menu** (§4) |
+| The **app icon**, 28 px, then two lines: the **institution name** (12 px, subtle) over the **app or area name** (16 px, bold) and a ▾. The whole group opens the **switcher** (§3) | The **Light/Dark toggle**, the viewer's **name** (from 960 px, in every application; author, 2026-12-07), and the **avatar** (initials, accent background), which opens the **account menu** (§4) |
 
 - **The icon replaces Residential's colored square.** It is the
   application's favicon, the one `cordware/web/app_icons.py` copies for
@@ -91,7 +91,8 @@ The avatar opens it, in every application; it holds Sign out.
    a second fake account, **Switch to …** (the other account's name) is a
    group of its own just above it (`fake_switch`,
    `cordware/spec/identity.md` "The second fake account"); it is absent
-   anywhere else (segment AD2X).
+   anywhere else (segment AD2X), and from Utilities altogether (author,
+   2026-12-07).
 
 - **Return to origin is kept.** Settings, Admin, Guide and About still
   carry `?return_to=` the current page.
@@ -192,7 +193,8 @@ own bar to it.
   `utilityapps/templates/utilities/base.html`, built from Apply Desk's in
   its amber; its top line is the workspace default. The switcher's places
   are All tools, then Cordware's All applications. The account menu holds
-  who, **Switch to …** and Sign out, and Switch to … lands on the index.
+  who and Sign out; no *Switch to …*, even on a local run (author,
+  2026-12-07).
   It has no Admin entry yet.
 
 ## 9. What holds
