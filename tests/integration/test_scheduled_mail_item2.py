@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db.models import AuditEvent, EmailOutbox, Invitation, ReviewSession, User
 from app.services import audit, scheduled_events
+from app.services import invitations as invitations_service
 from app.services import session_lifecycle as lifecycle
 from app.services.email_send import AppMailTransport
 from app.services.scheduled_events import _clock, _dispatch
@@ -387,6 +388,25 @@ def test_a_reviewer_made_inactive_while_queued_is_not_sent(db: Session) -> None:
     assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender)) == 0
     db.refresh(row)
     assert (row.status, row.error_message) == ("failed", _dispatch.REVIEWER_GONE_MESSAGE)
+
+
+def test_a_row_detached_from_a_deleted_reviewer_is_not_sent(db: Session) -> None:
+    """Codex on cordware#245: deleting the reviewer detaches the queued
+    row rather than deleting it; the dispatcher must not send it."""
+    rs = _queued_invites(db, "item2-detached")
+    [row] = _rows(db, rs)
+    assert row.reviewer_id is not None
+    invitations_service.detach_outbox(
+        db, session_id=rs.id, reviewer_ids=[row.reviewer_id], reviewers_deleted=True
+    )
+    db.commit()
+    db.refresh(row)
+    assert row.reviewer is None
+    sender = FakeAppMailer(MAILBOX)
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender)) == 0
+    db.refresh(row)
+    assert (row.status, row.error_message) == ("failed", _dispatch.REVIEWER_GONE_MESSAGE)
+    assert sender.sent == []
     assert sender.sent == []
 
 
