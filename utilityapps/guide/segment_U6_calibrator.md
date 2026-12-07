@@ -99,6 +99,24 @@ answered Q1–Q3 and Q6; Q4 takes the proposal.
   common shift is solved exactly on its piecewise-linear corners rather
   than by 60 bisection steps, landing where the bisection does (1,200 rows
   in about 45 ms here, from about 110 ms).
+- **Rung 3, the files** (`fileio.py`), with rulings Codex's reads and the
+  cumulative read prompted: the cap is the Checker's 1 MiB (brief §4.1);
+  an earlier export is known by its signature (unweighted `Overall`,
+  `Overall-N` last) and its `<H>-N` columns weighted as `<H>` are carried,
+  so it reloads under the twelve-column cap; an .xlsx with students past
+  the row limit is refused, not trimmed; a formula with no saved value is
+  refused, not read as a blank; IDs and carried text keep their spaces;
+  a CSV cell is guarded with `'` against formulas and unguarded on reading,
+  an .xlsx writes text as text, so both round-trip exactly. Carried
+  numbers and dates come back as text (same visible value).
+- **Rung 3b, the read's engine findings**: the last-fraction step searched
+  every subset of a student's free columns, about 4 s at 1,200 rows and
+  12 columns. It now keeps each set of columns' subsets by total, sorted,
+  and weighs only those near the gap; the choice is the reference's, shown
+  against it to 12 columns. 1,200 rows: about 28 ms at 4 columns, 80 ms
+  at 12. A NaN or infinite SD or weight is refused. The speed test is
+  relative (a wall-clock bound failed under CI load on #4424): twice the
+  reference's speed at 4 columns, and 12 under 8 × 4.
 
 ## PR ladder
 
@@ -125,6 +143,8 @@ answered Q1–Q3 and Q6; Q4 takes the proposal.
 - `pytest utilityapps/tests` covers engine, file, export, access and
   browser as rungs 2–6 name, on synthetic data only.
 - A 1,200-row recalculation measures under 50 ms in the engine test.
+  (Rung 3b: measured, not asserted — 28 ms at 4 columns, 80 ms at 12; the
+  test is relative, see `Status`.)
 - Excel agreement: asserted against the author's 4.1.2 workbook results,
   or the spec says plainly it is unproven.
 - `## Doc impact` section present and current
