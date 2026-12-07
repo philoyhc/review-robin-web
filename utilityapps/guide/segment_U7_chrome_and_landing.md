@@ -61,7 +61,7 @@ header contract already says each application builds its own bar to it
 ## Judgment calls — decided
 
 - **Mock-up kept out of the repository** (2026-12-07): approved in the
-  session; the scaffold rung is its record.
+  session; the scaffold rung (3) is its record.
 
 ## Blast radius (measured)
 
@@ -83,11 +83,18 @@ Taken 2026-12-07 at `8030f917d`.
    `data-theme`; `main` takes the bar's margins; the footer goes; the
    template context carries the viewer. Tests: the bar on every page,
    both menus' entries, the theme key. Must not touch a tool's routes.
-3. **The landing page:** the tool list module, the four-across grid, the
+3. **The landing page, scaffold** (AGENTS.md: consequential UI lands
+   scaffold-first; Codex on #4411): the four-across grid with all six
+   cards as static markup, real copy, chips and *Open* buttons (the
+   Calibrator's inert), as the approved mock-up. No tool list module, no
+   viewer test. The author checks it in a browser and the shape iterates
+   here.
+4. **The landing page, wired:** the tool list module the cards render
+   from, in the mock-up's order; the viewer-dependent rendering and the
    empty state for a viewer with no tools; tests for both viewers.
    **Last build rung: the cumulative `diff-reviewer` read** from rung 2's
-   base. The author checks both rungs in a browser.
-4. **Close:** `cordware/spec/header_chrome.md` §8 and §9 name Utilities;
+   base.
+5. **Close:** `cordware/spec/header_chrome.md` §8 and §9 name Utilities;
    `utilityapps/spec/utilities.md` "Pages" and the index section.
 
 ## Definition of done
