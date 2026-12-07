@@ -109,7 +109,8 @@ def _number(value: Cell) -> float | None:
     if isinstance(value, int | float):
         return float(value) if math.isfinite(value) else None
     if isinstance(value, str) and _DECIMAL.fullmatch(value.strip()):
-        return float(value.strip())
+        number = float(value.strip())  # a long enough decimal overflows
+        return number if math.isfinite(number) else None
     return None
 
 

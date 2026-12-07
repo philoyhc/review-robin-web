@@ -333,3 +333,10 @@ def test_a_small_weight_is_written_as_a_plain_decimal() -> None:
     data = fileio.to_csv(export)
     assert b"e-" not in data
     assert parse("again.csv", data).mark_weights == [0.000001, 1.0]
+
+
+def test_a_weight_too_large_for_a_number_is_refused() -> None:
+    huge = "9" * 309
+    with pytest.raises(Refused) as caught:
+        parse("c.csv", f",{huge}\r\nID,A\r\ns1,70\r\n".encode())
+    assert caught.value.reasons == ["Cell B1: a weight must be a number above zero."]
