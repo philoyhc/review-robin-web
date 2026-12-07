@@ -252,15 +252,15 @@
               repeat = setInterval(tick, 90);
             }, 400);
           });
-          // pointerup is followed by this button's click, which reads held;
-          // leaving or a cancelled pointer gets no click here, so held clears.
-          b.addEventListener("pointerup", stop);
-          ["pointerleave", "pointercancel"].forEach(function (t) {
-            b.addEventListener(t, function () { stop(); held = false; });
-          });
-          stopHolds.push(function () { stop(); held = false; });
-          b.addEventListener("click", function () {
-            if (held) { held = false; return; }  // the hold stepped and sent already
+          // Leaving, cancelling or releasing stops the repeat but keeps held:
+          // a touch release fires pointerleave before its click, and that
+          // click still belongs to the hold. The next pointerdown resets it.
+          ["pointerup", "pointerleave", "pointercancel"].forEach(function (t) { b.addEventListener(t, stop); });
+          stopHolds.push(stop);
+          b.addEventListener("click", function (e) {
+            // A pointer click that ends a hold adds nothing (the hold stepped
+            // and sent already); a keyboard click (detail 0) always steps.
+            if (held && e.detail !== 0) { held = false; return; }
             stepOnce();
             schedule();
           });

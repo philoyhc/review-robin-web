@@ -357,3 +357,21 @@ def test_a_hold_ended_off_the_button_leaves_the_keyboard_working(page: Page) -> 
     raise_mean.focus()
     page.keyboard.press("Enter")
     expect(page.locator("#cal-mean")).to_have_value(str(int(held + 1)))
+
+
+def test_a_hold_that_leaves_and_comes_back_adds_no_step_on_release(page: Page) -> None:
+    """A touch release fires pointerleave before its click; leaving and coming
+    back with a mouse does the same. That click still belongs to the hold."""
+    page.goto(PAGE)
+    raise_mean = page.get_by_role("button", name="Raise Mean by 1")
+    box = raise_mean.bounding_box()
+    assert box is not None
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    page.wait_for_timeout(450)  # one step, at 400 ms
+    page.mouse.move(5, 5)  # leave: the repeat stops
+    page.mouse.move(cx, cy)  # come back, then release on the button
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    expect(page.locator("#cal-mean")).to_have_value("76")
