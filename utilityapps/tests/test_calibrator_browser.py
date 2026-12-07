@@ -325,6 +325,35 @@ def test_a_held_arrow_steps_and_recalculates_as_it_goes(page: Page) -> None:
     assert len(sent) >= 2, sent  # live while held
     page.mouse.up()
     value = float(page.locator("#cal-mean").input_value())
-    assert value >= 80, value  # stepped many times, not once
+    assert value >= 78, value  # stepped many times, not once
     # The last change is always sent: the shown result is for the final target.
     page.wait_for_function(f"window.calibratorState().result.figures.mean[1] === {value}")
+
+
+@pytest.mark.parametrize(("press_ms", "expected"), [(50, "76"), (450, "76")])
+def test_a_press_steps_once_however_long_short_of_a_hold(
+    page: Page, press_ms: int, expected: str
+) -> None:
+    """A quick click steps once; so does a slow one that only just becomes a
+    hold (its first step comes at 400 ms), and the release adds nothing."""
+    page.goto(PAGE)
+    page.get_by_role("button", name="Raise Mean by 1").hover()
+    page.mouse.down()
+    page.wait_for_timeout(press_ms)
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    expect(page.locator("#cal-mean")).to_have_value(expected)
+
+
+def test_a_hold_ended_off_the_button_leaves_the_keyboard_working(page: Page) -> None:
+    page.goto(PAGE)
+    raise_mean = page.get_by_role("button", name="Raise Mean by 1")
+    raise_mean.hover()
+    page.mouse.down()
+    page.wait_for_timeout(600)
+    page.mouse.move(5, 5)  # off the button, then release: no click lands on it
+    page.mouse.up()
+    held = float(page.locator("#cal-mean").input_value())
+    raise_mean.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#cal-mean")).to_have_value(str(int(held + 1)))

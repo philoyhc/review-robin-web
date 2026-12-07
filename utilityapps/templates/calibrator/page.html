@@ -138,7 +138,8 @@
     <script>
     // Segment U6 rung 5: the loaded page, drawn from its data and redrawn
     // from each recalculation (brief §6.5): one about 200 ms after the last
-    // change, a late reply never overwriting a newer one, the old figures
+    // change (while the slider moves or an arrow is held, one every 120 ms
+    // at most, the author's ruling of 2026-12-07), a late reply never overwriting a newer one, the old figures
     // kept while one is out, "Updating…" only after half a second, and a
     // failure saying so in one line while the last good result stays.
     (function () {
@@ -196,6 +197,15 @@
       }
       drawShares();
 
+      // Every held arrow stops when the window loses focus or a pointer comes
+      // up anywhere, so a hold never runs on unseen.
+      var stopHolds = [];
+      function stopAllHolds() { stopHolds.forEach(function (f) { f(); }); }
+      window.addEventListener("blur", stopAllHolds);
+      document.addEventListener("pointerup", function (e) {
+        if (!e.target.closest || !e.target.closest(".cal-arrows")) stopAllHolds();
+      }, true);
+
       // Settings: each box with its two arrows; smoothing's box and slider in step.
       KEYS.forEach(function (k) {
         var box = $("cal-" + k);
@@ -211,8 +221,9 @@
           schedule();
         });
         Array.prototype.forEach.call(box.parentNode.querySelectorAll("button"), function (b) {
-          function stepOnce() {
+          function stepOnce() {  // true when the value moved (false at a bound)
             var n = asNumber(box.value); if (n == null) n = settings[k];
+            var was = settings[k];
             n = Math.round((n + step * Number(b.getAttribute("data-dir"))) * 100) / 100;
             if (n < floor) n = floor;
             if (k === "smoothing" && n > 1) n = 1;
@@ -220,25 +231,36 @@
             mark(k, null);
             box.value = k === "smoothing" ? n.toFixed(2) : String(n);
             if (k === "smoothing") $("cal-slider").value = String(n);
+            return n !== was;
           }
           // A click (or Enter, Space) steps once. Held down, the arrow steps
-          // again after 400 ms and then every 90 ms, recalculating live as
-          // it goes (author, 2026-12-07); the click that ends a hold adds
-          // no extra step.
+          // at 400 ms and then every 90 ms, recalculating live as it goes
+          // (author, 2026-12-07); a hold stops at a bound, and the click that
+          // ends a hold adds no extra step.
           var hold = null, repeat = null, held = false;
           function stop() { clearTimeout(hold); clearInterval(repeat); hold = repeat = null; }
+          function tick() {
+            if (stepOnce()) scheduleLive(); else stop();  // at a bound: nothing new to send
+          }
           b.addEventListener("pointerdown", function (e) {
             if (e.button !== 0) return;
             held = false;
             stop();
             hold = setTimeout(function () {
               held = true;
-              repeat = setInterval(function () { stepOnce(); scheduleLive(); }, 90);
+              tick();
+              repeat = setInterval(tick, 90);
             }, 400);
           });
-          ["pointerup", "pointerleave", "pointercancel"].forEach(function (t) { b.addEventListener(t, stop); });
+          // pointerup is followed by this button's click, which reads held;
+          // leaving or a cancelled pointer gets no click here, so held clears.
+          b.addEventListener("pointerup", stop);
+          ["pointerleave", "pointercancel"].forEach(function (t) {
+            b.addEventListener(t, function () { stop(); held = false; });
+          });
+          stopHolds.push(function () { stop(); held = false; });
           b.addEventListener("click", function () {
-            if (held) { held = false; schedule(); return; }  // the hold already stepped
+            if (held) { held = false; return; }  // the hold stepped and sent already
             stepOnce();
             schedule();
           });
@@ -440,11 +462,14 @@
       // click is mousedown, then mouseup and click a task later, and the
       // table must not be rebuilt in between.
       var pointerDown = false, redrawWaiting = false;
-      document.addEventListener("mousedown", function () { pointerDown = true; }, true);
-      document.addEventListener("mouseup", function () {
-        pointerDown = false;
-        if (redrawWaiting) { redrawWaiting = false; setTimeout(drawRows, 0); }
-      }, true);
+      // Pointer events, so a touch drag counts as well as a mouse one.
+      document.addEventListener("pointerdown", function () { pointerDown = true; }, true);
+      ["pointerup", "pointercancel"].forEach(function (t) {
+        document.addEventListener(t, function () {
+          pointerDown = false;
+          if (redrawWaiting) { redrawWaiting = false; setTimeout(drawRows, 0); }
+        }, true);
+      });
       function redrawSoon() {
         if (pointerDown) redrawWaiting = true; else setTimeout(drawRows, 0);
       }
