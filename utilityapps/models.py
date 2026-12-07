@@ -1,10 +1,19 @@
-"""Utilities' tables (segments U4 and U5)."""
+"""Utilities' tables (segments U4, U5 and U8)."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Index, Integer, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from utilityapps.db import Base
@@ -92,3 +101,50 @@ class DiagnosticEvent(Base):
     recipients: Mapped[int | None] = mapped_column(Integer, nullable=True)
     #: What the step belongs to, such as a send row's ID; never personal.
     ref: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+
+class UtilityUser(Base):
+    """A person the super-admin added on the Admin page (segment U8): bound
+    by their Entra object ID, never by an address (`cordware/spec/
+    identity.md` "Matching a person"); ``email`` and ``name`` are the
+    directory's snapshots for display. ``public_id`` names the row in
+    URLs."""
+
+    __tablename__ = "utility_users"
+    __table_args__ = (
+        UniqueConstraint("public_id", name="uq_utility_users_public_id"),
+        UniqueConstraint("object_id", name="uq_utility_users_object_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: Lower-cased and stripped, as Review Robin compares them.
+    object_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    #: The adding super-admin's object ID, or their email where none.
+    added_by: Mapped[str] = mapped_column(String(320), nullable=False)
+    added_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_now
+    )
+
+
+class UtilityGrant(Base):
+    """One tool a listed user may use: a key from `utilityapps/tools.py`.
+    A key no longer in that registry is ignored, not an error."""
+
+    __tablename__ = "utility_grants"
+    __table_args__ = (UniqueConstraint("user_id", "tool_key", name="uq_utility_grants_user_tool"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("utility_users.id", ondelete="CASCADE", name="fk_utility_grants_user_id"),
+        nullable=False,
+    )
+    tool_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    granted_by: Mapped[str] = mapped_column(String(320), nullable=False)
+    granted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_now
+    )
