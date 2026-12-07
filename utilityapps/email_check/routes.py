@@ -3,7 +3,8 @@ segment U1). Upload, preview, check, result: nothing is kept between
 steps. The preview carries the file back as base64 in the page, and the
 result carries the checked CSV as its download.
 
-Every route is the platform super-admin's alone (spec §3): anyone else
+Every route is gated by the tool's grant (`require_tool("email_check")`,
+segment U8): the super-admin and anyone it is ticked for; anyone else
 signed in gets a plain `403`.
 """
 
@@ -25,7 +26,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from cordware.graph import GraphError, directory_for
-from utilityapps.access import require_super_admin
+from utilityapps.access import require_tool
 from utilityapps.email_check import check, csvio
 from utilityapps.web import templates, url_path
 
@@ -47,7 +48,7 @@ _FORM_PART_LIMIT = _CARRIED_LIMIT
 _NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 
 
-router = APIRouter(prefix="/email-check", dependencies=[Depends(require_super_admin)])
+router = APIRouter(prefix="/email-check", dependencies=[Depends(require_tool("email_check"))])
 
 
 def _page(

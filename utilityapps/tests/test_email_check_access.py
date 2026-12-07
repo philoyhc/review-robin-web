@@ -22,7 +22,7 @@ CSV = {"content": base64.b64encode(b"email\r\njane.tan@example.edu\r\n").decode(
 
 
 @pytest.fixture
-def client() -> TestClient:
+def client(utility_db: None) -> TestClient:
     return TestClient(host_with(("utilities",))[0])
 
 
@@ -60,11 +60,13 @@ def test_a_listed_super_admin_is_let_in(
     assert client.get("/utilities/email-check/").status_code == 200
 
 
-def test_the_index_and_the_probe_are_not_gated(
+def test_health_is_open_and_the_index_refuses_anyone_not_listed(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Segment U8 (the author's Q2): someone never added gets a 403 at the
+    index; `/health` stays open."""
     monkeypatch.setattr(identity_settings, "fake_auth_super_admin", False)
-    assert client.get("/utilities/").status_code == 200
+    assert client.get("/utilities/").status_code == 403
     assert client.get("/utilities/health").status_code == 200
 
 

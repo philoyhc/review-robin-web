@@ -151,3 +151,26 @@ def test_each_change_is_logged_without_an_address(
     for record in caplog.records:
         assert record.__dict__["subject"] == JANE.object_id.lower()
         assert "@" not in repr(record.__dict__)
+
+
+def test_a_grant_for_a_user_deleted_meanwhile_says_so(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A tick racing another super-admin's delete: the insert fails on the
+    foreign key, and the answer is "no longer listed", not "saved"."""
+    from sqlalchemy.exc import IntegrityError
+
+    (jane,) = grants.add_people(session, [JANE], actor=ADMIN)
+    real_commit = session.commit
+    raised = iter([True])
+
+    def racing_commit() -> None:
+        if next(raised, False):
+            session.rollback()
+            grants.delete_user(session, jane, actor=ADMIN)
+            raise IntegrityError("insert", {}, Exception("foreign key"))
+        real_commit()
+
+    monkeypatch.setattr(session, "commit", racing_commit)
+    with pytest.raises(UnknownUser):
+        grants.set_grant(session, jane, "email_check", True, actor=ADMIN)

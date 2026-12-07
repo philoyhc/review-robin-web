@@ -34,6 +34,10 @@ class PhotoPocPhoto(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     public_id: Mapped[str] = mapped_column(String(16), nullable=False)
     uploaded_by: Mapped[str] = mapped_column(String(320), nullable=False)
+    #: The uploader's Entra object ID, lower-cased (segment U8): whose photo
+    #: it is for a granted user. Null on photos saved before U8, which only
+    #: the super-admin sees.
+    uploaded_by_oid: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_now
     )

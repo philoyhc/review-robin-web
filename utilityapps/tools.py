@@ -85,13 +85,10 @@ TOOLS: tuple[Tool, ...] = (
 GRANTABLE: tuple[str, ...] = tuple(t.key for t in TOOLS if t.grantable)
 
 
-def tool(key: str) -> Tool | None:
-    return next((t for t in TOOLS if t.key == key), None)
-
-
-def tools_for(viewer: Identity) -> tuple[Tool, ...]:
-    """The tools a viewer is shown: every one, built or coming, for the
-    platform super-admin, whose access every tool's gate checks
-    (`utilityapps/access.py`); none for anyone else until tools can be
-    granted (segment U7, "Semantics")."""
-    return TOOLS if viewer.is_super_admin else ()
+def tools_for(viewer: Identity, granted: frozenset[str]) -> tuple[Tool, ...]:
+    """The cards a viewer is shown: every tool, built or coming, for the
+    platform super-admin; for a listed user, the granted tools (segment
+    U8). A tool the viewer may not use is never named."""
+    if viewer.is_super_admin:
+        return TOOLS
+    return tuple(t for t in TOOLS if t.grantable and t.key in granted)

@@ -243,3 +243,15 @@ def test_the_admin_routes_answer_the_super_admin_alone(
 ) -> None:
     monkeypatch.setattr(identity_settings, "fake_auth_super_admin", False)
     assert getattr(client, method)(path, headers=H).status_code == 403
+
+
+def test_a_super_admin_is_never_listed(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The author's Q7: super-admins hold every tool by the host's list,
+    so adding one is refused and none shows in the table."""
+    monkeypatch.setattr(identity_settings, "super_admin_emails", ["arun.kumar@example.edu"])
+    data = _add(client, {"address": "arun.kumar@example.edu"}).json()
+    assert data["added"] == 0
+    assert data["refused"] == [
+        {"address": "arun.kumar@example.edu", "reason": "a super-admin already has every tool"}
+    ]
+    assert data["count"] == 0

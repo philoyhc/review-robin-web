@@ -4,10 +4,10 @@
 
 ``GET`` explains and offers **Run probe**; it sends nothing. ``POST …/run``
 makes one request to Telegram and shows the classified result, nothing
-kept. Super-admin only, every response `no-store`. Runs start at least
+kept. Gated by its grant (segment U8), every response `no-store`. Runs start at least
 ``MIN_INTERVAL`` seconds apart across the process, and one runs at a time.
-There is no feature flag: Utilities reads no setting, the super-admin gate
-is the access control, and the page goes when Telegram Test replaces it.
+There is no feature flag: Utilities reads no setting, the tool's gate is
+the access control, and the page goes when Telegram Test replaces it.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import Response
 
-from utilityapps.access import require_super_admin
+from utilityapps.access import require_tool
 from utilityapps.diagnostics import telegram_egress
 from utilityapps.web import templates
 
@@ -61,7 +61,7 @@ class _Gate:
 gate = _Gate()
 probe = telegram_egress.run  # replaced in tests, which never reach Telegram
 
-router = APIRouter(prefix="/diagnostics", dependencies=[Depends(require_super_admin)])
+router = APIRouter(prefix="/diagnostics", dependencies=[Depends(require_tool("telegram_egress"))])
 
 
 def _page(request: Request, context: dict[str, object], status: int = 200) -> Response:
