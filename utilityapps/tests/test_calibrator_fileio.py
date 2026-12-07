@@ -246,3 +246,18 @@ def test_a_csv_it_cannot_read_is_refused() -> None:
     with pytest.raises(Refused) as caught:
         parse("c.csv", f",1,\r\nID,A,Note\r\ns1,70,{long}\r\n".encode())
     assert caught.value.reasons[0].startswith("The CSV could not be read: field larger")
+
+
+def test_an_original_dash_n_column_is_still_a_mark_column() -> None:
+    loaded = parse("c.csv", b",1,3\r\nID,Exam,Exam-N\r\ns1,80,20\r\n")
+    assert loaded.mark_headers == ["Exam", "Exam-N"]
+    # Even with an export's tail, a differently weighted -N column is a mark.
+    text = b",1,3,,\r\nID,Exam,Exam-N,Overall,Overall-N\r\ns1,80,20,35,35\r\n"
+    assert parse("c.csv", text).mark_headers == ["Exam", "Exam-N"]
+
+
+def test_a_csv_export_keeps_each_weight_exactly() -> None:
+    loaded = parse("c.csv", b",1.002003,1\r\nID,A,B\r\ns1,100,0\r\n")
+    export = Export(loaded, [1.002003, 1.0], [[100, 0]], [50.1], [50.1])
+    again = parse("again.csv", fileio.to_csv(export))
+    assert again.mark_weights == [1.002003, 1.0]
