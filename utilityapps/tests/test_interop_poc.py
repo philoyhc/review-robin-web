@@ -93,8 +93,9 @@ def test_nobody_signed_in_gets_a_401(client: TestClient, monkeypatch: pytest.Mon
     assert client.get(PAGE).status_code == 401
 
 
-def test_the_index_does_not_list_it(client: TestClient) -> None:
-    assert "interop" not in client.get("/utilities/").text.lower()
+def test_the_index_lists_it(client: TestClient) -> None:
+    # Every tool is on the index since segment U7 (author, 2026-12-07).
+    assert 'href="/utilities/interop-poc/"' in client.get("/utilities/").text
 
 
 def test_the_sent_card_reads_review_robin_for_each_session_sent(client: TestClient) -> None:

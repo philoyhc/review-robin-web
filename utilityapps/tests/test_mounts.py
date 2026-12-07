@@ -61,7 +61,7 @@ def test_index_links_the_checker() -> None:
     page = TestClient(host_with(("utilities",))[0]).get("/utilities/")
     assert page.status_code == 200
     assert "<h1>Cordware Utilities</h1>" in page.text
-    assert 'href="/utilities/email-check/">Email Address Checker</a>' in page.text
+    assert 'href="/utilities/email-check/" aria-label="Open Email Address Checker"' in page.text
     assert 'href="/"' in page.text  # the host's landing, not the mount's
 
 
