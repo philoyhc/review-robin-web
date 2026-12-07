@@ -185,7 +185,15 @@
     input.addEventListener("blur", function () { cancel(); close(); takeTyped(); });
     box.addEventListener("click", function (event) { if (event.target === box) input.focus(); });
 
+    // The table's writes and Add user never overlap: Add waits for saves in
+    // flight, and the table is locked while Add runs, so its redraw cannot
+    // undo a save (Codex on #4420).
+    var saving = 0;
+    function lockRows(locked) {
+      Array.prototype.forEach.call(rows.querySelectorAll("input, button"), function (el) { el.disabled = locked; });
+    }
     go.addEventListener("click", function () {
+      if (saving) { said.textContent = "Wait for the table's changes to save, then add."; return; }
       takeTyped();
       // The batch sent: only these are cleared on success, so an entry
       // added while the request waits stays (Codex on #4420).
@@ -193,9 +201,10 @@
       var people = sent.map(function (p) { return {address: p.getAttribute("data-address"), id: p.getAttribute("data-id")}; });
       if (!people.length) return;
       go.disabled = true;
+      lockRows(true);
       said.textContent = "Adding\u2026";
       write("POST", usersUrl, {people: people}).then(function (r) {
-        if (!r.ok) { said.textContent = r.data.error || "Nobody was added."; sync(); return; }
+        if (!r.ok) { said.textContent = r.data.error || "Nobody was added."; lockRows(false); sync(); return; }
         rows.innerHTML = r.data.rows_html;  // rendered and escaped by the server
         setCount(r.data.count);
         var refused = r.data.refused || [];
@@ -206,7 +215,7 @@
         refused.forEach(function (x) { parts.push(x.address + ": " + x.reason + "."); });
         said.textContent = parts.join(" ");
         sync();
-      }).catch(function () { said.textContent = "Could not reach the server; nobody was added."; sync(); });
+      }).catch(function () { said.textContent = "Could not reach the server; nobody was added."; lockRows(false); sync(); });
     });
 
     rows.addEventListener("change", function (event) {
@@ -216,11 +225,12 @@
       var on = box2.checked;
       var url = usersUrl + "/" + encodeURIComponent(row.getAttribute("data-user")) + "/grants/" + encodeURIComponent(box2.getAttribute("data-grant"));
       box2.disabled = true;
+      saving++;
       write(on ? "POST" : "DELETE", url).then(function (r) {
         if (!r.ok) { box2.checked = !on; usersSaid.textContent = r.data.error || "Not saved."; return; }
         usersSaid.textContent = "Saved.";
       }).catch(function () { box2.checked = !on; usersSaid.textContent = "Could not reach the server; not saved."; })
-        .then(function () { box2.disabled = false; });
+        .then(function () { box2.disabled = false; saving--; });
     });
 
     rows.addEventListener("click", function (event) {
@@ -232,15 +242,17 @@
       if (target.matches("[data-delete]")) {
         var name = row.querySelector(".u-name").textContent;
         cell.textContent = "";
-        var ask = document.createElement("span");
-        ask.className = "note";
-        ask.textContent = "Delete " + name + "? ";
+        // The buttons, Delete last; the question below them, flush right
+        // (author, 2026-12-07).
+        var ask = document.createElement("div");
+        ask.className = "note u-ask";
+        ask.textContent = "Delete " + name + "?";
         var yes = document.createElement("button");
         yes.type = "button"; yes.className = "btn destructive"; yes.setAttribute("data-delete-yes", ""); yes.textContent = "Delete";
         var no = document.createElement("button");
         no.type = "button"; no.className = "btn secondary"; no.setAttribute("data-delete-no", ""); no.textContent = "Cancel";
         // Delete stays last; Cancel sits to its left (author, 2026-12-07).
-        cell.appendChild(ask); cell.appendChild(no); cell.appendChild(document.createTextNode(" ")); cell.appendChild(yes);
+        cell.appendChild(no); cell.appendChild(document.createTextNode(" ")); cell.appendChild(yes); cell.appendChild(ask);
         no.focus();
       } else if (target.matches("[data-delete-no]")) {
         cell.textContent = "";
@@ -250,13 +262,15 @@
         again.focus();
       } else if (target.matches("[data-delete-yes]")) {
         target.disabled = true;
+        saving++;
         write("DELETE", usersUrl + "/" + encodeURIComponent(row.getAttribute("data-user"))).then(function (r) {
+          saving--;
           if (!r.ok) { usersSaid.textContent = r.data.error || "Not deleted."; target.disabled = false; return; }
           row.remove();
           setCount(r.data.count);
           usersSaid.textContent = "Deleted.";
           if (!rows.querySelector("tr")) location.reload();
-        }).catch(function () { usersSaid.textContent = "Could not reach the server; not deleted."; target.disabled = false; });
+        }).catch(function () { saving--; usersSaid.textContent = "Could not reach the server; not deleted."; target.disabled = false; });
       }
     });
   })();

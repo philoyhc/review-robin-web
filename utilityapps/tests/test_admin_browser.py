@@ -131,3 +131,34 @@ def test_a_pick_confirms_an_address_already_typed(page: Page) -> None:
     page.locator("#add-go").click()
     expect(page.locator("#add-said")).to_have_text("1 person added.")
     expect(page.locator("#users-rows .u-name")).to_have_text(["Wei Ling Lim"])
+
+
+def test_add_waits_for_a_save_in_flight(page: Page) -> None:
+    """Add user never redraws the table over a save still on its way
+    (Codex on #4420): with a tick's request held, Add says to wait."""
+    page.goto(PAGE)
+    box = page.locator("#add-who")
+    box.press_sequentially("arun.kumar@example.edu,")
+    page.locator("#add-go").click()
+    expect(page.locator("#users-rows .u-name")).to_have_text(["Arun Kumar"])
+    held: list[Route] = []
+    page.route("**/grants/**", lambda route: held.append(route))
+    page.locator('#users-rows input[data-grant="email_check"]').check()
+    for _ in range(100):  # the tick's request reaches the route
+        if held:
+            break
+        page.wait_for_timeout(20)
+    assert len(held) == 1
+    box.press_sequentially("jane.tan@example.edu,")
+    page.locator("#add-go").click()
+    expect(page.locator("#add-said")).to_have_text(
+        "Wait for the table's changes to save, then add."
+    )
+    page.unroute("**/grants/**")
+    held[0].fallback()
+    expect(page.locator("#users-said")).to_have_text("Saved.")
+    page.locator("#add-go").click()
+    expect(page.locator("#add-said")).to_have_text("1 person added.")
+    expect(page.locator("#users-rows .u-name")).to_have_text(["Arun Kumar", "Jane Tan"])
+    arun = page.locator("#users-rows tr", has_text="Arun Kumar")
+    expect(arun.locator('input[data-grant="email_check"]')).to_be_checked()
