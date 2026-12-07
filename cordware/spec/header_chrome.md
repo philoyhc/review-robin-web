@@ -94,8 +94,8 @@ The avatar opens it, in every application; it holds Sign out.
    a second fake account, **Switch to …** (the other account's name) is a
    group of its own just above it (`fake_switch`,
    `cordware/spec/identity.md` "The second fake account"); it is absent
-   anywhere else (segment AD2X), and from Utilities altogether (author,
-   2026-12-07).
+   anywhere else (segment AD2X), and from Utilities and the host's landing
+   page altogether (author, 2026-12-07).
 
 - **Return to origin is kept.** Settings, Admin, Guide and About still
   carry `?return_to=` the current page.

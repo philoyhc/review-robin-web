@@ -387,3 +387,32 @@ def test_the_bar_is_cordware_s(monkeypatch: pytest.MonkeyPatch) -> None:
     assert 'aria-current="page">All applications' in page
     assert 'class="acct-menu"' in page and 'href="/.auth/logout">Sign out</a>' in page
     assert "<span>super admin</span>" in page
+
+
+def test_a_failing_check_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    registry = {"broken": _gated("broken", "check_that_fails")}
+    client = TestClient(create_app(apps=("broken",), registry=registry))
+    with caplog.at_level("ERROR", logger="cordware"):
+        page = client.get("/").text
+    assert "the check for Broken failed" in caplog.text
+    assert "None of the applications here is open to this account." in page
+
+
+def test_no_mount_says_none_are_running() -> None:
+    page = TestClient(create_app(apps=())).get("/").text
+    assert "No applications are running here." in page
+
+
+def test_every_registered_check_resolves() -> None:
+    import importlib
+
+    for name, entry in REGISTRY.items():
+        if entry.shown_to:
+            module, _, attribute = entry.shown_to.partition(":")
+            assert callable(getattr(importlib.import_module(module), attribute)), name
+
+
+def test_signed_out_keeps_the_toggle_at_every_width(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(identity_settings, "allow_fake_auth", False)
+    page = TestClient(create_app(apps=())).get("/").text
+    assert 'class="theme-toggle keep"' in page

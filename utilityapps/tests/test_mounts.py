@@ -17,7 +17,7 @@ HEALTH = "/utilities/health"
 
 
 def test_registry_entry() -> None:
-    assert list(REGISTRY)[-1] == "utilities"
+    assert list(REGISTRY)[2] == "utilities"  # third (author, 2026-12-07)
     assert REGISTRY["utilities"] == AppEntry(
         path="/utilities",
         factory="utilityapps.main:create_app",
@@ -34,7 +34,7 @@ def test_runs_alone() -> None:
     landing = client.get("/", follow_redirects=False)
     assert landing.status_code == 200
     assert re.search(
-        r'<a href="/utilities/"><img [^>]*>Cordware Utilities</a>', landing.text
+        r'<img [^>]*><a href="/utilities/">Cordware Utilities</a>', landing.text
     )  # its icon first
     assert client.get("/reviewrobin/health").status_code == 404
     assert client.get("/supportlogs/health").status_code == 404

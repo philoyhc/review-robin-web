@@ -84,6 +84,7 @@ def add_landing_page(host: FastAPI, links: Sequence[LandingLink]) -> None:
                     for link in links
                     if link.shown(identity)
                 ],
+                "any_mounted": bool(links),
                 "identity": identity,
                 "initials": initials(identity.display_label) if identity else "?",
                 "top_line": institution_name(),

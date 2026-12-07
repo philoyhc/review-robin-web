@@ -120,7 +120,9 @@ fill the first three columns as cards, **in registry order whatever
 the request's `root_path`; registry name if no title) and its `blurb`
 below; the fourth column holds **Sign-in details** as one tall card.
 Narrower, the applications take two columns above the details, then one.
-With none shown it says no applications are running here. **One
+With none mounted it says no applications are running here; with
+applications mounted but none shown to the viewer, that none here is
+open to this account. **One
 application is listed like any other** (author, 2026-10-31).
 
 **A card is shown only to those its application admits** (author,

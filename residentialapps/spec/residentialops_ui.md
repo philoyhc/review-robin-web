@@ -71,7 +71,7 @@ with the page.
   Events; RA Leave admin and Rosters and setup for sys admins),
   RA Leave at the viewer's own side, RA's or staff's, then one link,
   **All applications**, to the host's landing page, which lists what
-  Cordware mounts (author, 2026-10-26). An application cannot see the
+  Cordware mounts and the viewer may open (author, 2026-10-26; 2026-12-07). An application cannot see the
   host's mounts without importing `cordware.main`, which it may not, nor
   read another application's permissions; the landing page knows both. A
   page with no areas (not registered) shows the switcher static.

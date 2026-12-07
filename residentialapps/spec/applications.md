@@ -28,10 +28,10 @@ states only what Residential adds.
 - Each factory is a zero-argument callable returning a new `FastAPI`
   application, as the registry requires. It reads no setting and opens no
   database in 1A.
-- The registry lists them after `reviewrobin` and Apply Desk, in the
-  order above, then Cordware Utilities last, so an unset `CORDWARE_APPS` mounts all five
-  in that order and the landing page lists them so
-  (`cordware/spec/host.md`).
+- The registry lists them last, after `reviewrobin`, Apply Desk and
+  Cordware Utilities, in the order above, so an unset `CORDWARE_APPS`
+  mounts all five in that order; the landing page lists them in that
+  order whatever is mounted (`cordware/spec/host.md`).
 
 ## Pages
 
@@ -205,7 +205,10 @@ landing, which take `ra_pages_previewers` (RA previewers, below). A local run (`
 anyone. Deployed, a placeholder answers only a **previewer**: the
 platform super-admin, or an account whose mail, sign-in name (UPN) or
 address the preview list names, compared folded; anyone else, signed in
-or not, gets `404`. `/health` is never gated.
+or not, gets `404`. `/health` is never gated. The host's landing page
+shows each application's card to whoever its home admits, by
+`landing_shows_residentialops` and `landing_shows_supportlogs` in the
+same module (author, 2026-12-07).
 
 - **The list** is `residential_preview.md`, beside the `residentialapps/`
   package. A deployment's build puts it there; the file names real people,
