@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from sqlalchemy.orm import Session
@@ -46,6 +47,28 @@ def test_adding_binds_by_object_id_and_is_idempotent(session: Session) -> None:
         ("Jane T.", "j.tan@example.edu"),  # the snapshots refresh
     ]
     assert all(r.grants == frozenset() for r in rows)
+
+
+def test_someone_added_meanwhile_is_skipped_and_the_batch_kept(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two super-admins add Jane at once: this batch's lookup missed the
+    other's row, its insert conflicts, and the rest of the batch stands
+    (Codex on #4418)."""
+    grants.add_people(session, [JANE], actor=ADMIN)  # the other super-admin
+    real_scalar: Any = session.scalar
+    misses = iter([True])
+
+    def stale_lookup(statement: object, *args: object, **kwargs: object) -> object:
+        if next(misses, False):
+            return None  # as if read before the other insert committed
+        return real_scalar(statement, *args, **kwargs)
+
+    monkeypatch.setattr(session, "scalar", stale_lookup)
+    added = grants.add_people(session, [JANE, ALEX], actor=ADMIN)
+    monkeypatch.undo()
+    assert len(added) == 1
+    assert [r.name for r in grants.users(session)] == ["Alex Lim", "Jane Tan"]
 
 
 def test_two_people_sharing_an_address_are_not_confused(session: Session) -> None:

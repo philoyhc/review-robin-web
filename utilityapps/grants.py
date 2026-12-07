@@ -84,9 +84,13 @@ def add_people(session: Session, people: list[Person], *, actor: str) -> list[st
             name=person.name,
             added_by=actor,
         )
-        session.add(row)
+        # The row joins the session inside the savepoint: begin_nested()
+        # flushes what is pending first, so a row added before it would
+        # fail outside the savepoint and take the batch with it (Codex on
+        # #4418).
         try:
             with session.begin_nested():
+                session.add(row)
                 session.flush()
         except IntegrityError:
             # Another super-admin added them meanwhile: theirs stands.
