@@ -288,3 +288,90 @@ def test_weights_read_as_percentages(page: Page) -> None:
     expect(weights).to_contain_text("Total 100%")
     assert weights.inner_text().count("%") == 4  # one after each box, one in the total
     expect(page.locator("#cal-head th[colspan]").first).to_have_text("Current")
+
+
+def _calcs(page: Page) -> list[str]:
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.url) if r.url.endswith("/calculate") else None)
+    return sent
+
+
+def test_the_chart_follows_the_slider_while_it_moves(page: Page) -> None:
+    page.goto(PAGE)
+    sent = _calcs(page)
+    path = page.locator("#cal-chart path.cal-line-new")
+    before = path.get_attribute("d")
+    box = page.locator("#cal-slider").bounding_box()
+    assert box is not None
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + box["width"] * 0.5, y)
+    page.mouse.down()
+    for step in range(1, 11):  # drag left over about a second, still held
+        page.mouse.move(box["x"] + box["width"] * (0.5 - step * 0.04), y)
+        page.wait_for_timeout(100)
+    assert len(sent) >= 3, sent  # recalculated as it moved, not once at the end
+    expect(path).not_to_have_attribute("d", before or "")  # redrawn before release
+    page.mouse.up()
+    expect(page.locator("#cal-smoothing")).not_to_have_value("0.50")
+
+
+def test_a_held_arrow_steps_and_recalculates_as_it_goes(page: Page) -> None:
+    page.goto(PAGE)
+    sent = _calcs(page)
+    raise_mean = page.get_by_role("button", name="Raise Mean by 1")
+    raise_mean.hover()
+    page.mouse.down()
+    page.wait_for_timeout(1000)
+    assert len(sent) >= 2, sent  # live while held
+    page.mouse.up()
+    value = float(page.locator("#cal-mean").input_value())
+    assert value >= 78, value  # stepped many times, not once
+    # The last change is always sent: the shown result is for the final target.
+    page.wait_for_function(f"window.calibratorState().result.figures.mean[1] === {value}")
+
+
+@pytest.mark.parametrize(("press_ms", "expected"), [(50, "76"), (450, "76")])
+def test_a_press_steps_once_however_long_short_of_a_hold(
+    page: Page, press_ms: int, expected: str
+) -> None:
+    """A quick click steps once; so does a slow one that only just becomes a
+    hold (its first step comes at 400 ms), and the release adds nothing."""
+    page.goto(PAGE)
+    page.get_by_role("button", name="Raise Mean by 1").hover()
+    page.mouse.down()
+    page.wait_for_timeout(press_ms)
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    expect(page.locator("#cal-mean")).to_have_value(expected)
+
+
+def test_a_hold_ended_off_the_button_leaves_the_keyboard_working(page: Page) -> None:
+    page.goto(PAGE)
+    raise_mean = page.get_by_role("button", name="Raise Mean by 1")
+    raise_mean.hover()
+    page.mouse.down()
+    page.wait_for_timeout(600)
+    page.mouse.move(5, 5)  # off the button, then release: no click lands on it
+    page.mouse.up()
+    held = float(page.locator("#cal-mean").input_value())
+    raise_mean.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#cal-mean")).to_have_value(str(int(held + 1)))
+
+
+def test_a_hold_that_leaves_and_comes_back_adds_no_step_on_release(page: Page) -> None:
+    """A touch release fires pointerleave before its click; leaving and coming
+    back with a mouse does the same. That click still belongs to the hold."""
+    page.goto(PAGE)
+    raise_mean = page.get_by_role("button", name="Raise Mean by 1")
+    box = raise_mean.bounding_box()
+    assert box is not None
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    page.wait_for_timeout(450)  # one step, at 400 ms
+    page.mouse.move(5, 5)  # leave: the repeat stops
+    page.mouse.move(cx, cy)  # come back, then release on the button
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    expect(page.locator("#cal-mean")).to_have_value("76")

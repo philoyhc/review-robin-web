@@ -138,7 +138,8 @@
     <script>
     // Segment U6 rung 5: the loaded page, drawn from its data and redrawn
     // from each recalculation (brief §6.5): one about 200 ms after the last
-    // change, a late reply never overwriting a newer one, the old figures
+    // change (while the slider moves or an arrow is held, one every 120 ms
+    // at most, the author's ruling of 2026-12-07), a late reply never overwriting a newer one, the old figures
     // kept while one is out, "Updating…" only after half a second, and a
     // failure saying so in one line while the last good result stays.
     (function () {
@@ -196,6 +197,15 @@
       }
       drawShares();
 
+      // Every held arrow stops when the window loses focus or a pointer comes
+      // up anywhere, so a hold never runs on unseen.
+      var stopHolds = [];
+      function stopAllHolds() { stopHolds.forEach(function (f) { f(); }); }
+      window.addEventListener("blur", stopAllHolds);
+      document.addEventListener("pointerup", function (e) {
+        if (!e.target.closest || !e.target.closest(".cal-arrows")) stopAllHolds();
+      }, true);
+
       // Settings: each box with its two arrows; smoothing's box and slider in step.
       KEYS.forEach(function (k) {
         var box = $("cal-" + k);
@@ -211,8 +221,9 @@
           schedule();
         });
         Array.prototype.forEach.call(box.parentNode.querySelectorAll("button"), function (b) {
-          b.addEventListener("click", function () {
+          function stepOnce() {  // true when the value moved (false at a bound)
             var n = asNumber(box.value); if (n == null) n = settings[k];
+            var was = settings[k];
             n = Math.round((n + step * Number(b.getAttribute("data-dir"))) * 100) / 100;
             if (n < floor) n = floor;
             if (k === "smoothing" && n > 1) n = 1;
@@ -220,6 +231,37 @@
             mark(k, null);
             box.value = k === "smoothing" ? n.toFixed(2) : String(n);
             if (k === "smoothing") $("cal-slider").value = String(n);
+            return n !== was;
+          }
+          // A click (or Enter, Space) steps once. Held down, the arrow steps
+          // at 400 ms and then every 90 ms, recalculating live as it goes
+          // (author, 2026-12-07); a hold stops at a bound, and the click that
+          // ends a hold adds no extra step.
+          var hold = null, repeat = null, held = false;
+          function stop() { clearTimeout(hold); clearInterval(repeat); hold = repeat = null; }
+          function tick() {
+            if (stepOnce()) scheduleLive(); else stop();  // at a bound: nothing new to send
+          }
+          b.addEventListener("pointerdown", function (e) {
+            if (e.button !== 0) return;
+            held = false;
+            stop();
+            hold = setTimeout(function () {
+              held = true;
+              tick();
+              repeat = setInterval(tick, 90);
+            }, 400);
+          });
+          // Leaving, cancelling or releasing stops the repeat but keeps held:
+          // a touch release fires pointerleave before its click, and that
+          // click still belongs to the hold. The next pointerdown resets it.
+          ["pointerup", "pointerleave", "pointercancel"].forEach(function (t) { b.addEventListener(t, stop); });
+          stopHolds.push(stop);
+          b.addEventListener("click", function (e) {
+            // A pointer click that ends a hold adds nothing (the hold stepped
+            // and sent already); a keyboard click (detail 0) always steps.
+            if (held && e.detail !== 0) { held = false; return; }
+            stepOnce();
             schedule();
           });
         });
@@ -230,7 +272,7 @@
         settings.smoothing = Number(slider.value);
         $("cal-smoothing").value = Number(slider.value).toFixed(2);
         mark("smoothing", null);  // the slider has put a good value in the box
-        schedule();
+        scheduleLive();  // the chart follows the slider as it moves (author, 2026-12-07)
       });
 
       // A box that does not hold a usable value keeps the last good one and
@@ -258,9 +300,21 @@
         clearTimeout(timer);
         timer = setTimeout(send, 200);
       }
+      // While a slider moves or an arrow is held, recalculate as it goes:
+      // at most one request every 120 ms, the last change always sent. A
+      // late reply is dropped (see send), and the table waits for the
+      // pointer to come up (see draw), so only the panel and chart move.
+      var LIVE_MS = 120, lastSent = 0;
+      function scheduleLive() {
+        clearTimeout(timer);
+        var wait = LIVE_MS - (Date.now() - lastSent);
+        if (wait <= 0) { timer = null; send(); }
+        else timer = setTimeout(send, wait);
+      }
       function pending() { return timer !== null || seq > shown; }
       function send() {
         timer = null;
+        lastSent = Date.now();
         var mine = ++seq;
         clearTimeout(busyTimer);
         busyTimer = setTimeout(function () { if (mine > shown) $("cal-busy").hidden = false; }, 500);
@@ -408,11 +462,14 @@
       // click is mousedown, then mouseup and click a task later, and the
       // table must not be rebuilt in between.
       var pointerDown = false, redrawWaiting = false;
-      document.addEventListener("mousedown", function () { pointerDown = true; }, true);
-      document.addEventListener("mouseup", function () {
-        pointerDown = false;
-        if (redrawWaiting) { redrawWaiting = false; setTimeout(drawRows, 0); }
-      }, true);
+      // Pointer events, so a touch drag counts as well as a mouse one.
+      document.addEventListener("pointerdown", function () { pointerDown = true; }, true);
+      ["pointerup", "pointercancel"].forEach(function (t) {
+        document.addEventListener(t, function () {
+          pointerDown = false;
+          if (redrawWaiting) { redrawWaiting = false; setTimeout(drawRows, 0); }
+        }, true);
+      });
       function redrawSoon() {
         if (pointerDown) redrawWaiting = true; else setTimeout(drawRows, 0);
       }
