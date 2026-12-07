@@ -224,3 +224,25 @@ def test_an_xlsx_past_the_row_limit_is_refused_after_a_blank_row() -> None:
     assert caught.value.reasons == ["At most 2000 students in one file."]
     # Blank rows alone past the limit are trimmed: the cohort is whole.
     assert len(parse("c.xlsx", _xlsx(rows[:-1])).ids) == fileio.MAX_ROWS
+
+
+def test_an_export_of_twelve_columns_loads_back_in() -> None:
+    k = fileio.MAX_MARK_COLUMNS
+    heads = [f"M{i}" for i in range(k)]
+    text = "," + ",".join(["1"] * k) + "\r\nID," + ",".join(heads) + "\r\n"
+    loaded = parse("c.csv", (text + "s1," + ",".join(["70"] * k) + "\r\n").encode())
+    export = Export(loaded, [1.0] * k, [[72] * k], [70.0], [72.0])
+    for again in (
+        parse("again.csv", fileio.to_csv(export)),
+        parse("again.xlsx", fileio.to_xlsx(export)),
+    ):
+        assert again.mark_headers == heads  # the -N columns are carried
+        assert again.marks == loaded.marks
+        assert again.carried == [["72"] * k + ["70", "72"]]
+
+
+def test_a_csv_it_cannot_read_is_refused() -> None:
+    long = "x" * 140_000
+    with pytest.raises(Refused) as caught:
+        parse("c.csv", f",1,\r\nID,A,Note\r\ns1,70,{long}\r\n".encode())
+    assert caught.value.reasons[0].startswith("The CSV could not be read: field larger")

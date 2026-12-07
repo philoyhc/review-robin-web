@@ -5,7 +5,10 @@ functions over bytes: no request, nothing kept.
 each above its mark column; row 2 the headers; data from row 3. The first
 column is the student ID, opaque text kept as given, unique and never
 blank. A column with a weight is a mark column; a column without one is
-carried through to the export unchanged (the author's Q3). A mark is a
+carried through to the export unchanged (the author's Q3). A weighted
+`<H>-N` column beside a weighted `<H>` is an earlier export's calibrated
+column, so it too is carried: an export loads back in with its originals
+as the marks, under the same column cap. A mark is a
 whole number 0-100 or blank; a decimal in range is rounded half away from
 zero, and counted. Anything else refuses the whole file, naming the cells.
 
@@ -103,7 +106,10 @@ def _rows_csv(data: bytes) -> list[list[Cell]]:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise Refused(["The file is not UTF-8 text; save the CSV as UTF-8."]) from None
-    return [list(row) for row in csv.reader(io.StringIO(text))]
+    try:
+        return [list(row) for row in csv.reader(io.StringIO(text))]
+    except csv.Error as exc:  # an over-long field, a stray quote
+        raise Refused([f"The CSV could not be read: {exc}."]) from None
 
 
 def _xlsx_value(value: object) -> Cell:
@@ -193,6 +199,11 @@ def parse(filename: str, data: bytes) -> Loaded:
         else:
             weights.append(w)
     columns = [_text(_cell(header_row, i)).strip() or _name(i) for i in range(1, width)]
+    weighted = {h for h, w in zip(columns, weights, strict=True) if w is not None}
+    weights = [
+        None if w is not None and h.endswith("-N") and h[:-2] in weighted else w
+        for h, w in zip(columns, weights, strict=True)
+    ]
     mark_cols = [i for i, w in enumerate(weights) if w is not None]
     if not mark_cols and not reasons:
         reasons.append("No mark columns: put a weight in row 1 above each mark column.")
