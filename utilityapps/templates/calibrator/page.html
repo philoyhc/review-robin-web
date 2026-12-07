@@ -79,6 +79,7 @@
             <button type="button" class="btn secondary" id="cal-export-csv" disabled>Export CSV</button>
             <button type="button" class="btn primary" id="cal-export-xlsx" disabled>Export Excel</button>
           </div>
+          <p class="note cal-warn" id="cal-held" aria-live="polite"></p>
           <div class="scroll cal-table-wrap">
             <table class="cal-table" id="cal-table">
               <thead id="cal-head"></thead>
@@ -101,11 +102,11 @@
                 <tr data-figure="{{ key }}">
                   <th scope="row">{{ label }}</th>
                   <td class="n" data-current></td>
-                  <td>{{ stepper("cal-" ~ key, label, step, low) }}<span class="cal-err" id="cal-{{ key }}-err"></span></td>
+                  <td>{{ stepper("cal-" ~ key, label, step, low) }}<span class="cal-err" id="cal-{{ key }}-err" aria-live="polite"></span></td>
                   <td class="n" data-new></td>
                 </tr>
               {% endfor %}
-              <tr><th scope="row">Smoothing λ</th><td></td><td>{{ stepper("cal-smoothing", "Smoothing", 0.01, 0) }}<span class="cal-err" id="cal-smoothing-err"></span></td><td></td></tr>
+              <tr><th scope="row">Smoothing λ</th><td></td><td>{{ stepper("cal-smoothing", "Smoothing", 0.01, 0) }}<span class="cal-err" id="cal-smoothing-err" aria-live="polite"></span></td><td></td></tr>
             </tbody>
           </table>
           <div class="cal-slider">
@@ -150,7 +151,9 @@
       var result = D.result;
       var sortKey = null, sortDir = 1;
       var timer = null, seq = 0, shown = 0, busyTimer = null;
-      var editing = false, drawLater = false;
+      var editing = false;
+      var bad = {};     // boxes whose text is not a usable value, by name
+      var current = null;  // the table's one tab stop, "row:column"
       var KEYS = ["mean", "sd", "lower", "upper", "cutoff", "smoothing"];
       function $(id) { return document.getElementById(id); }
       function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -161,18 +164,22 @@
       var weightBox = $("cal-weights");
       var shareEls = [];
       D.headers.forEach(function (h, i) {
-        var label = el("label", "inline-field", h + " ");
+        var wrap = el("span", "inline-field");
+        var label = el("label", "", h + " ");
         var input = el("input");
         input.type = "text"; input.inputMode = "decimal"; input.value = String(weights[i]); input.setAttribute("data-weight", String(i));
         input.addEventListener("input", function () {
           var n = asNumber(input.value);
-          input.setAttribute("aria-invalid", n != null && n > 0 ? "false" : "true");
-          if (n != null && n > 0) { weights[i] = n; drawShares(); schedule(); }
+          var ok = n != null && n > 0;
+          input.setAttribute("aria-invalid", ok ? "false" : "true");
+          mark("w" + i, ok ? null : h + ": a weight is a number above zero.");
+          if (ok) { weights[i] = n; drawShares(); schedule(); }
         });
         var share = el("span", "note");
         shareEls.push(share);
-        label.appendChild(input); label.appendChild(share);
-        weightBox.appendChild(label);
+        label.appendChild(input);
+        wrap.appendChild(label); wrap.appendChild(share);
+        weightBox.appendChild(wrap);
       });
       var totalEl = el("span", "note");
       weightBox.appendChild(totalEl);
@@ -191,7 +198,8 @@
         var floor = Number(box.parentNode.getAttribute("data-min"));
         box.addEventListener("input", function () {
           var n = asNumber(box.value);
-          if (n == null) { $("cal-" + k + "-err").textContent = "A number."; return; }
+          mark(k, n == null ? "A number." : null);
+          if (n == null) return;
           settings[k] = n;
           if (k === "smoothing") $("cal-slider").value = String(n);
           schedule();
@@ -203,6 +211,7 @@
             if (n < floor) n = floor;
             if (k === "smoothing" && n > 1) n = 1;
             settings[k] = n;
+            mark(k, null);
             box.value = k === "smoothing" ? n.toFixed(2) : String(n);
             if (k === "smoothing") $("cal-slider").value = String(n);
             schedule();
@@ -217,6 +226,19 @@
         schedule();
       });
 
+      // A box that does not hold a usable value keeps the last good one and
+      // says so; while any does, nothing is exported (it would not be what
+      // the boxes show).
+      function mark(name, message) {
+        if (message) bad[name] = message; else delete bad[name];
+        var err = $("cal-" + name + "-err");
+        if (err) err.textContent = message || "";
+        var names = Object.keys(bad), held = names.length > 0;
+        $("cal-held").textContent = held ? "Not exported while a box holds no usable value: " + names.map(function (n) { return n.charAt(0) === "w" ? bad[n] : $("cal-" + n).getAttribute("aria-label"); }).join("; ") + "." : "";
+        $("cal-export-csv").disabled = held;
+        $("cal-export-xlsx").disabled = held;
+      }
+
       // The recalculation.
       function payload() {
         return {
@@ -228,7 +250,9 @@
         clearTimeout(timer);
         timer = setTimeout(send, 200);
       }
+      function pending() { return timer !== null || seq > shown; }
       function send() {
+        timer = null;
         var mine = ++seq;
         clearTimeout(busyTimer);
         busyTimer = setTimeout(function () { if (mine > shown) $("cal-busy").hidden = false; }, 500);
@@ -239,18 +263,29 @@
             if (mine < shown) return;  // an older reply, arriving late
             shown = mine;
             if (mine === seq) $("cal-busy").hidden = true;
-            KEYS.forEach(function (k) { $("cal-" + k + "-err").textContent = ""; });
+            // The server's verdicts replace the last ones; a box the page
+            // itself found unusable keeps its own message.
+            KEYS.forEach(function (k) { if (!bad[k] || bad[k] !== "A number.") mark(k, null); });
             if (r.status === 422 && r.data.problems) {
-              Object.keys(r.data.problems).forEach(function (k) { $("cal-" + k + "-err").textContent = r.data.problems[k]; });
+              Object.keys(r.data.problems).forEach(function (k) { mark(k, r.data.problems[k]); });
               $("cal-error").textContent = "";
               return;
             }
             if (!r.ok) { $("cal-error").textContent = r.data.error || "The recalculation failed; the figures shown are the last good ones."; return; }
             $("cal-error").textContent = "";
             result = r.data;
+            // A tweak made while a recalculation was out saw no settled
+            // engine mark; it sees this one (brief §5.6's second look).
+            Object.keys(tweaks).forEach(function (k) {
+              var t = tweaks[k];
+              if (t.seen === null) t.seen = result.rows[t.row].engine[t.column];
+            });
             draw();
           })
           .catch(function () {
+            // An older reply landing after this must not wipe the warning
+            // and draw figures for settings the boxes no longer show.
+            if (mine > shown) shown = mine;
             if (mine === seq) { $("cal-busy").hidden = true; $("cal-error").textContent = "Could not reach the server; the figures shown are the last good ones."; }
           });
       }
@@ -286,6 +321,9 @@
         D.headers.forEach(function (h, i) { th(sub, h, {sort: "n" + i, cls: "n cal-new"}); });
         th(sub, "Overall", {sort: "overall_new", cls: "n cal-new"});
         head.appendChild(top); head.appendChild(sub);
+        // The column groups the two spanning headers name (scope="colgroup").
+        var table = $("cal-table");
+        [1, k + 1, k + 1, 1, 1].forEach(function (span) { var g = el("colgroup"); g.span = span; table.insertBefore(g, head); });
       })();
       function key(i) {
         var r = result.rows[i];
@@ -307,9 +345,11 @@
         return true;
       }
       function drawRows() {
-        if (editing) { drawLater = true; return; }  // never under a box being typed in
-        drawLater = false;
+        if (editing) return;  // never under a box being typed in; finish() redraws
         var body = $("cal-rows");
+        // A redraw rebuilds every cell: the one with focus gets it back.
+        var active = document.activeElement;
+        var focused = active && body.contains(active) ? active.getAttribute("data-cell") : null;
         body.textContent = "";
         var order = D.ids.map(function (_, i) { return i; });
         if (sortKey) order.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
@@ -328,7 +368,8 @@
             if (tweaks[i + ":" + c]) td.classList.add("cal-tweaked");
             if (r.second_look.indexOf(c) !== -1) td.classList.add("cal-second");
             if (D.marks[i][c] != null) {  // a blank is never tweaked
-              td.tabIndex = 0;
+              // One tab stop for the whole table; arrows move within it.
+              td.tabIndex = i + ":" + c === current ? 0 : -1;
               td.setAttribute("aria-label", D.ids[i] + " " + D.headers[c] + " calibrated " + (m == null ? "blank" : m) + (tweaks[i + ":" + c] ? ", tweaked" : "") + "; type to adjust");
             }
             tr.appendChild(td);
@@ -343,6 +384,22 @@
           body.appendChild(tr);
         });
         $("cal-showing").textContent = "Showing " + n + " of " + D.ids.length;
+        if (!body.querySelector('td[tabindex="0"]')) {
+          var first = body.querySelector("td[data-cell][tabindex]");
+          if (first) { first.tabIndex = 0; current = first.getAttribute("data-cell"); }
+        }
+        if (focused) {
+          var back = body.querySelector('[data-cell="' + focused + '"]');
+          if (back) back.focus();
+        }
+      }
+      function cellAt(key) { return $("cal-rows").querySelector('[data-cell="' + key + '"]'); }
+      function move(td) {
+        var old = $("cal-rows").querySelector('td[tabindex="0"]');
+        if (old) old.tabIndex = -1;
+        td.tabIndex = 0;
+        current = td.getAttribute("data-cell");
+        td.focus();
       }
       // Tweaks: type into a calibrated cell (the author's Q6).
       function edit(td, start) {
@@ -356,7 +413,7 @@
         if (start == null) box.select();
         var done = false;
         function valid(text) { return text === "" || /^\d{1,3}$/.test(text) && Number(text) <= 100; }
-        function finish(keep) {
+        function finish(keep, refocus) {
           if (done) return;
           var text = box.value.trim();
           if (keep && !valid(text)) {  // Enter on a bad value: say so and stay
@@ -368,34 +425,65 @@
           $("cal-error").textContent = "";
           if (keep) {
             if (text === "" || Number(text) === engine) delete tweaks[k];
-            else tweaks[k] = {row: i, column: c, value: Number(text), seen: engine};
+            // While a recalculation is out the engine's mark is not settled:
+            // the tweak takes the next reply's (see send()).
+            else tweaks[k] = {row: i, column: c, value: Number(text), seen: pending() ? null : engine};
+            // Shown at once, not after the reply (or never, if it fails).
+            result.rows[i].final[c] = tweaks[k] ? tweaks[k].value : engine;
             countTweaks();
             schedule();
           }
           drawRows();
-          var again = document.querySelector('[data-cell="' + k + '"]');
-          if (again) again.focus();
+          // Back to the cell only from the keyboard: a click or Tab away
+          // has already put focus where it was meant to go.
+          var again = cellAt(k);
+          if (again && refocus) move(again);
         }
         box.addEventListener("keydown", function (e) {
-          if (e.key === "Enter") { e.preventDefault(); finish(true); }
-          else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+          if (e.key === "Enter") { e.preventDefault(); finish(true, true); }
+          else if (e.key === "Escape") { e.preventDefault(); finish(false, true); }
         });
         // Leaving the box keeps a good value and drops a bad one.
-        box.addEventListener("blur", function () { finish(valid(box.value.trim())); });
+        box.addEventListener("blur", function () { finish(valid(box.value.trim()), false); });
       }
       $("cal-rows").addEventListener("click", function (e) {
         var td = e.target.closest && e.target.closest("td[data-cell][tabindex]");
-        if (td && !td.querySelector("input")) edit(td, null);
+        if (!td) return;
+        // Leaving another cell's box redrew the table under this click.
+        if (!td.isConnected) td = cellAt(td.getAttribute("data-cell"));
+        if (td && !td.querySelector("input")) { move(td); edit(td, null); }
       });
       $("cal-rows").addEventListener("keydown", function (e) {
         var td = e.target;
         if (!td.matches || !td.matches("td[data-cell][tabindex]")) return;
-        if (/^\d$/.test(e.key)) { e.preventDefault(); edit(td, e.key); }
+        var arrows = {ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]};
+        if (arrows[e.key]) {
+          e.preventDefault();
+          var cells = Array.prototype.slice.call($("cal-rows").querySelectorAll("td[data-cell][tabindex]"));
+          var at = td.getAttribute("data-cell").split(":"), col = Number(at[1]);
+          var rows = Array.prototype.slice.call($("cal-rows").rows), r = rows.indexOf(td.parentNode);
+          var d = arrows[e.key], next = null;
+          if (d[0]) {
+            for (var y = r + d[0]; y >= 0 && y < rows.length && !next; y += d[0]) {
+              next = rows[y].querySelector('td[data-cell$=":' + col + '"][tabindex]');
+            }
+          } else {
+            var idx = cells.indexOf(td) + d[1];
+            if (idx >= 0 && idx < cells.length && cells[idx].parentNode === td.parentNode) next = cells[idx];
+          }
+          if (next) move(next);
+        }
+        else if (/^\d$/.test(e.key)) { e.preventDefault(); edit(td, e.key); }
         else if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); edit(td, null); }
         else if (e.key === "Delete" || e.key === "Backspace") {
           e.preventDefault();
           var k = td.getAttribute("data-cell");
-          if (tweaks[k]) { delete tweaks[k]; countTweaks(); schedule(); }
+          if (tweaks[k]) {
+            var t = tweaks[k];
+            delete tweaks[k];
+            result.rows[t.row].final[t.column] = result.rows[t.row].engine[t.column];
+            countTweaks(); drawRows(); schedule();
+          }
         }
       });
       var reset = $("cal-reset");
@@ -427,7 +515,7 @@
             });
           })
           .catch(function (err) { $("cal-error").textContent = err.message; })
-          .then(function () { button.disabled = false; });
+          .then(function () { button.disabled = Object.keys(bad).length > 0; });
       }
       $("cal-export-csv").disabled = false;
       $("cal-export-xlsx").disabled = false;

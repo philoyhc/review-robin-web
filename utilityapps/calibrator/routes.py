@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import random
 import re
 from typing import Any, cast
@@ -27,6 +28,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends
 from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
@@ -108,7 +110,20 @@ def page(request: Request, sample: int = 0) -> Response:
 
 @router.post("/load", name="utilities_calibrator_load")
 async def load(request: Request) -> Response:
-    form = await request.form(max_files=1, max_fields=4)
+    # Bounded before the form is read, so nothing past the cap is spooled
+    # (Starlette writes a part over 1 MiB to disk; brief §7), as the Email
+    # Address Checker's upload is. The length counts the form's own lines,
+    # so a file just under the cap may be refused: said plainly.
+    length = request.headers.get("content-length", "")
+    if not length.isdecimal() or len(length) > 18 or int(length) > fileio.MAX_BYTES:
+        mib = fileio.MAX_BYTES // (1024 * 1024)
+        return _page(request, refused=[f"Choose a file under {mib} MiB."], status=400)
+    try:
+        form = await request.form(max_files=1, max_fields=4)
+    except StarletteHTTPException:
+        return _page(
+            request, refused=["The upload could not be read. Load the file again."], status=400
+        )
     upload = form.get("file")
     if not isinstance(upload, UploadFile) or not upload.filename:
         return _page(request, refused=["Choose a .csv or .xlsx file."], status=400)
@@ -144,9 +159,29 @@ def _mark(value: object) -> int | None:
 
 
 def _number(value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float):
+    """A finite JSON number (Python's JSON reader takes NaN and Infinity)."""
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
         raise ValueError
     return float(value)
+
+
+def _index(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError
+    return value
+
+
+#: What the page may send: every mark and carried value of a file under
+#: the cap, as JSON, with room to spare.
+_JSON_LIMIT = 4 * fileio.MAX_BYTES
+
+
+async def _json(request: Request) -> object:
+    """The page's JSON body, its size checked before it is read."""
+    length = request.headers.get("content-length", "")
+    if not length.isdecimal() or len(length) > 18 or int(length) > _JSON_LIMIT:
+        raise ValueError
+    return json.loads(await request.body())
 
 
 def parse_request(
@@ -181,9 +216,9 @@ def parse_request(
             raise ValueError
         t = cast(dict[str, object], item)
         row, column, value, seen = t.get("row"), t.get("column"), t.get("value"), t.get("seen")
-        if not isinstance(row, int) or not isinstance(column, int) or value is None:
+        if value is None:
             raise ValueError
-        tweaks.append(Tweak(row, column, cast(int, _mark(value)), _mark(seen)))
+        tweaks.append(Tweak(_index(row), _index(column), cast(int, _mark(value)), _mark(seen)))
     return marks, weights, settings, tweaks
 
 
@@ -192,7 +227,7 @@ async def calculate(request: Request) -> Response:
     if request.headers.get(WRITE_HEADER) != "1":
         return _refused(403, "Refused: the request did not come from this page.")
     try:
-        body = await request.json()
+        body = await _json(request)
         marks, weights, settings, tweaks = parse_request(body)
     except (ValueError, json.JSONDecodeError):
         return _refused(400, "The request was not understood.")
@@ -212,7 +247,7 @@ def _download(data: bytes, name: str, kind: str) -> Response:
     """A file download; the name ASCII-safe, with the original in
     ``filename*`` (RFC 6266)."""
     plain = re.sub(r"[^A-Za-z0-9._-]+", "_", name) or f"calibrated.{kind}"
-    disposition = f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}"
+    disposition = f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
     return Response(
         data,
         media_type=_TYPES[kind],
@@ -274,7 +309,7 @@ async def export(request: Request) -> Response:
     if request.headers.get(WRITE_HEADER) != "1":
         return _refused(403, "Refused: the request did not come from this page.")
     try:
-        body = await request.json()
+        body = await _json(request)
         marks, weights, settings, tweaks = parse_request(body)
         loaded = parse_file(cast(dict[str, Any], body), marks)
         kind = cast(dict[str, Any], body).get("format")

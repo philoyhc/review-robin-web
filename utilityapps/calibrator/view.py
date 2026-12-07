@@ -84,8 +84,10 @@ def _status(c: Calibration) -> str:
 
 
 def _reversals(old: list[float], new: list[float], rows: list[int]) -> set[int]:
-    """The tweaked rows whose new overall reverses their order against
-    another student's (brief §5.6: flagged, not blocked, the author's Q4)."""
+    """The tweaked rows whose tweaks reverse their order against another
+    student's (brief §5.6: flagged, not blocked, the author's Q4). ``old``
+    is the engine's overall before any tweak, so a reversal the engine
+    itself made is never put down to a tweak."""
     flagged: set[int] = set()
     for i in rows:
         for j in range(len(old)):
@@ -124,13 +126,14 @@ def compute(
     new_overall = [_overall(row, shares) for row in final]
     eligible = [t is not None for t in c.targets]
     rows_with_tweaks = sorted({r for r, _ in tweaked})
-    reversed_rows = _reversals(c.overall, new_overall, rows_with_tweaks)
+    engine_overall = [_overall(row, shares) for row in c.suggested]
+    reversed_rows = _reversals(engine_overall, new_overall, rows_with_tweaks)
     rows: list[dict[str, Any]] = []
     for i, row in enumerate(marks):
         notes: list[str] = []
         second: list[int] = []
         if not eligible[i]:
-            notes.append("Below cutoff, unchanged")
+            notes.append("Below cutoff, not calibrated")
         else:
             if any(m is not None and m > settings.upper for m in row):
                 notes.append("A mark above the upper bound, kept")

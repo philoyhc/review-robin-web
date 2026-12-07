@@ -161,3 +161,35 @@ def test_tweak_reset_and_export(page: Page) -> None:
     page.wait_for_function("window.calibratorState().result.rows[0].final[2] !== " + value)
     now = page.evaluate("window.calibratorState().result.rows[0].engine[2]")
     expect(cell).to_have_text(str(now))
+
+
+def test_keyboard_and_a_box_with_no_usable_value(page: Page) -> None:
+    page.goto(PAGE)
+    # One tab stop in the table; arrows move it, typing tweaks.
+    expect(page.locator('#cal-rows td[tabindex="0"]')).to_have_count(1)
+    first = page.locator('[data-cell="0:0"]')
+    first.focus()
+    page.keyboard.press("ArrowRight")
+    expect(page.locator('[data-cell="0:1"]')).to_be_focused()
+    page.keyboard.press("ArrowDown")
+    expect(page.locator('[data-cell="1:1"]')).to_be_focused()
+    expect(page.locator('#cal-rows td[tabindex="0"]')).to_have_count(1)
+    page.keyboard.type("5")
+    page.keyboard.press("Enter")
+    cell = page.locator('[data-cell="1:1"]')
+    expect(cell).to_have_text("5")  # at once, before the reply
+    expect(cell).to_be_focused()
+    expect(page.locator("#cal-reset")).to_have_text("Reset tweaks (1)")
+    # Delete clears the tweak and keeps focus on the cell.
+    page.keyboard.press("Delete")
+    expect(page.locator("#cal-reset")).to_have_text("Reset tweaks (0)")
+    expect(cell).to_be_focused()
+
+    # A weight that is no number holds the export, and says why.
+    weight = page.locator('[data-weight="1"]')
+    weight.fill("")
+    expect(page.locator("#cal-export-xlsx")).to_be_disabled()
+    expect(page.locator("#cal-held")).to_contain_text("Essay: a weight is a number above zero.")
+    weight.fill("30")
+    expect(page.locator("#cal-export-xlsx")).to_be_enabled()
+    expect(page.locator("#cal-held")).to_be_empty()

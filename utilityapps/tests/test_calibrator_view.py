@@ -58,7 +58,7 @@ def test_a_tweak_that_reverses_a_rank_is_flagged_not_blocked() -> None:
 
 def test_notes_for_the_cutoff_and_a_blank() -> None:
     out = compute(MARKS, W, Settings())
-    assert "Below cutoff, unchanged" in out["rows"][3]["notes"]
+    assert "Below cutoff, not calibrated" in out["rows"][3]["notes"]
     assert "A blank, left blank" in out["rows"][4]["notes"]
 
 
@@ -99,3 +99,18 @@ def test_the_summary_lines_for_the_calibration_sheet() -> None:
     assert {"Current mean", "New mean", "Current SD", "New highest", "Scale factor"} <= set(lines)
     assert lines["Status"] == "OK"
     assert lines["Marks tweaked by hand"] == 1
+
+
+def test_a_reversal_the_engine_made_is_not_put_down_to_a_tweak() -> None:
+    """Below the cutoff a student keeps their overall, so a low target mean
+    can carry a calibrated student under them: the engine's reversal. A
+    one-mark tweak that keeps the engine's order is not flagged for it."""
+    marks: list[list[int | None]] = [[52, 52, 52], [48, 48, 48], [80, 80, 80], [70, 70, 70]]
+    s = Settings(mean=40, sd=8, lower=30, upper=95, cutoff=50, smoothing=0)
+    plain = compute(marks, W, s)
+    rows = plain["rows"]
+    assert rows[0]["overall"] > rows[1]["overall"] > rows[0]["overall_new"]  # engine's own
+    engine = rows[0]["engine"][2]
+    out = compute(marks, W, s, [Tweak(0, 2, engine + 1, engine)])
+    assert "The tweak reverses a rank" not in out["rows"][0]["notes"]
+    assert out["diagnostics"][6] == ["Rank reversals", 0]
