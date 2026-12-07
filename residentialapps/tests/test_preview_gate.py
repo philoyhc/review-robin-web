@@ -494,3 +494,32 @@ After <after@example.edu>;
     # A heading naming both is the RA section: the narrower reading.
     both = "## Staff and RA previewers\n\nA One <x@example.edu>;\n"
     assert web_pages.parse_preview_sections(both).ra == {"x@example.edu"}
+
+
+@pytest.mark.parametrize(
+    ("mail", "ops", "support"),
+    [
+        ("ra.one@example.edu", True, False),
+        ("both@example.edu", True, True),
+        ("boss@example.edu", True, True),  # the platform super-admin
+        ("nobody@example.edu", False, False),
+    ],
+)
+def test_the_landing_page_shows_a_card_to_whoever_its_home_admits(
+    sectioned_file: Path, monkeypatch: pytest.MonkeyPatch, mail: str, ops: bool, support: bool
+) -> None:
+    """The host's landing page (`cordware/spec/host.md`) hides each
+    Residential card from a viewer its home would 404 (author, 2026-12-07)."""
+    viewer = person(mail=mail)
+    assert web_pages.landing_shows_residentialops(viewer) is ops
+    assert web_pages.landing_shows_supportlogs(viewer) is support
+    signed_in(monkeypatch, viewer)
+    assert (TestClient(ops_app()).get("/").status_code == 200) is ops
+    assert (TestClient(support_app()).get("/").status_code == 200) is support
+    assert not web_pages.landing_shows_residentialops(None)
+
+
+def test_a_local_run_shows_both_cards(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(web_pages, "is_local", lambda: True)
+    assert web_pages.landing_shows_residentialops(None)
+    assert web_pages.landing_shows_supportlogs(None)

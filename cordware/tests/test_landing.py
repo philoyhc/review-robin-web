@@ -256,7 +256,7 @@ def test_an_application_s_icon_is_drawn_before_its_title() -> None:
     }
     page = TestClient(create_app(apps=("one", "two"), registry=registry)).get("/").text
     drawn = re.search(
-        r'<a href="/one/"><img src="([^"]*)" alt="" width="24" height="24">First</a>', page
+        r'<img src="([^"]*)" alt="" width="32" height="32"><a href="/one/">First</a>', page
     )
     assert drawn is not None
     assert drawn.group(1).replace("&lt;", "<").replace("&#39;", "'").replace("&gt;", ">") == icon
@@ -303,3 +303,87 @@ def test_the_host_s_tab_is_titled_cordware() -> None:
     """The root page's browser tab names the host (author, 2026-11-13)."""
     client = TestClient(create_app(apps=()))
     assert "<title>Cordware</title>" in client.get("/").text
+
+
+def shown_to_nobody(identity: object) -> bool:
+    return False
+
+
+def shown_to_super_admin(identity: object) -> bool:
+    return bool(getattr(identity, "is_super_admin", False))
+
+
+def check_that_fails(identity: object) -> bool:
+    raise RuntimeError("boom")
+
+
+def _gated(name: str, check: str) -> AppEntry:
+    return AppEntry(
+        path=f"/{name}",
+        factory=f"{__name__}:stub_factory",
+        logger="stub",
+        title=name.title(),
+        shown_to=f"{__name__}:{check}",
+    )
+
+
+def test_a_card_shows_only_to_those_its_application_admits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Author, 2026-12-07: an application whose pages answer only some
+    people names its gate, and the landing page shows its card to them
+    alone; a check that fails hides its card rather than the page."""
+    registry = {
+        "open": _entry("/open", "Open"),
+        "nobody": _gated("nobody", "shown_to_nobody"),
+        "admins": _gated("admins", "shown_to_super_admin"),
+        "broken": _gated("broken", "check_that_fails"),
+    }
+    monkeypatch.setattr(identity_settings, "allow_fake_auth", True)
+    client = TestClient(create_app(apps=tuple(registry), registry=registry))
+    page = client.get("/").text
+    assert '<a href="/open/">Open</a>' in page
+    assert "Nobody" not in page and "Broken" not in page
+    monkeypatch.setattr(identity_settings, "fake_auth_super_admin", True)
+    assert '<a href="/admins/">Admins</a>' in client.get("/").text
+    monkeypatch.setattr(identity_settings, "fake_auth_super_admin", False)
+    assert "Admins" not in client.get("/").text
+    # The gated applications still answer their own routes: hiding is the page's alone.
+    assert client.get("/nobody/").json() == {"app": "stub"}
+
+
+def test_cards_follow_the_registry_order_and_carry_their_line() -> None:
+    """Author, 2026-12-07: the registry's order, whatever CORDWARE_APPS
+    lists; each card its icon, its name (the link) and a line about it."""
+    registry = {
+        "first": AppEntry(
+            path="/first",
+            factory=f"{__name__}:stub_factory",
+            logger="stub",
+            title="First",
+            blurb="The first one.",
+        ),
+        "second": _entry("/second", "Second"),
+    }
+    page = TestClient(create_app(apps=("second", "first"), registry=registry)).get("/").text
+    assert page.index("First") < page.index("Second")
+    assert "<p>The first one.</p>" in page
+
+
+def test_the_registry_puts_utilities_third_and_gates_residential() -> None:
+    names = list(REGISTRY)
+    assert names == ["reviewrobin", "applydesk", "utilities", "residentialops", "supportlogs"]
+    assert REGISTRY["residentialops"].shown_to.endswith(":landing_shows_residentialops")
+    assert REGISTRY["supportlogs"].shown_to.endswith(":landing_shows_supportlogs")
+    assert all(not REGISTRY[n].shown_to for n in ("reviewrobin", "applydesk", "utilities"))
+    assert all(REGISTRY[n].blurb for n in REGISTRY)
+
+
+def test_the_bar_is_cordware_s(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(identity_settings, "allow_fake_auth", True)
+    monkeypatch.setattr(identity_settings, "fake_auth_super_admin", True)
+    page = TestClient(create_app(apps=())).get("/").text
+    assert '<header class="topbar">' in page and ">Cordware <span" in page
+    assert 'aria-current="page">All applications' in page
+    assert 'class="acct-menu"' in page and 'href="/.auth/logout">Sign out</a>' in page
+    assert "<span>super admin</span>" in page

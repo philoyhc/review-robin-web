@@ -145,9 +145,11 @@ def test_the_same_address_twice_is_no_switch(monkeypatch: pytest.MonkeyPatch) ->
 
 
 @pytest.mark.usefixtures("local")
-def test_the_landing_page_offers_the_switch() -> None:
+def test_the_landing_page_offers_no_switch() -> None:
+    """The landing page's account menu drops *Switch to …* (author,
+    2026-12-07); the applications that offer it still do."""
     page = TestClient(create_app(apps=())).get("/").text
-    assert "data-switch-identity>Switch to Divya Petrova</a>" in page
+    assert "Switch to" not in page and "data-switch-identity" not in page
 
 
 @pytest.mark.usefixtures("local")

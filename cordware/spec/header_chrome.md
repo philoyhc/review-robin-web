@@ -180,7 +180,7 @@ more than one.
 
 ## 8. Each application's share
 
-**This file is the contract for all four**; each application builds its
+**This file is the contract for all four, and the landing page**; each application builds its
 own bar to it.
 
 - **Review Robin**: every surface, operator and participant (§1).
@@ -198,6 +198,12 @@ own bar to it.
   are All tools, then Cordware's All applications. The account menu holds
   who and Sign out; no *Switch to …*, even on a local run (author,
   2026-12-07). *Admin* is its one application entry (§4).
+- **The host's landing page** (`cordware/spec/host.md` "Landing page"):
+  the bar of §2–§4 in `cordware/web/templates/landing.html`, in ink (the
+  Cordware icon's black, near-white in dark mode), its app name
+  *Cordware*. The switcher holds only Cordware's All applications,
+  current; the account menu holds who, *super admin* where it holds, and
+  Sign out; no *Switch to …* (author, 2026-12-07).
 
 ## 9. What holds
 

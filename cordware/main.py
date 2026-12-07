@@ -34,6 +34,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from cordware.identity import (
     FAKE_AS_COOKIE,
     SWITCH_PATH,
+    Identity,
     is_local,
     missing_header_count,
     super_admin_configured,
@@ -57,15 +58,25 @@ class AppEntry:
     ``logger`` and its children are stamped with the application's
     name. ``title`` is how the host's landing page names it; empty, the
     page uses the registry name. ``icon`` is the favicon the landing page
-    draws before that name (`cordware/web/app_icons.py`); empty, none. It is
-    presentation, not identity, so two entries differing only in it are
-    equal."""
+    draws before that name (`cordware/web/app_icons.py`); empty, none.
+    ``blurb`` is the line of copy the landing page's card shows beneath it.
+    Both are presentation, not identity, so two entries differing only in
+    them are equal.
+
+    ``shown_to`` is a ``"module:attribute"`` path to a callable taking the
+    viewer's ``Identity`` (or None) and saying whether the landing page
+    shows this application's card: an application whose pages answer only
+    some people names its own gate, so a card never leads to a 404
+    (author, 2026-12-07). Empty, the card shows to everyone. A string, as
+    ``factory`` is, so the host imports no application."""
 
     path: str
     factory: str
     logger: str
     title: str = ""
     icon: str = field(default="", compare=False)
+    blurb: str = field(default="", compare=False)
+    shown_to: str = field(default="", compare=False)
 
 
 # RRW mounts at `/reviewrobin` (segment 21D; v0.8 §3), Apply Desk at
@@ -74,10 +85,11 @@ class AppEntry:
 # Utilities at `/utilities` (Utilities segment U1). Constants, not
 # settings, so no configuration can move one by accident.
 #
-# The order is the landing page's (author, 2026-11-13): Review Robin,
-# Apply Desk, Residential Operations, Support Logs, Utilities. A new
-# application takes a place chosen for it here, not the end by default,
-# and in Cordware's `deployment/apps.toml`, whose order production mounts.
+# The order is the landing page's (author, 2026-12-07): Review Robin,
+# Apply Desk, Utilities, then the two Residential applications, so they
+# share the cards' second row. The landing page follows this order
+# whatever `CORDWARE_APPS` lists. A new application takes a place chosen
+# for it here, not the end by default.
 REGISTRY: Mapping[str, AppEntry] = {
     "reviewrobin": AppEntry(
         path="/reviewrobin",
@@ -85,6 +97,8 @@ REGISTRY: Mapping[str, AppEntry] = {
         logger="app",
         title="Review Robin",
         icon=app_icons.REVIEW_ROBIN,
+        blurb="Peer and panel reviews: set up a session, invite reviewers, collect their"
+        " ratings and share the results.",
     ),
     "applydesk": AppEntry(
         path="/applydesk",
@@ -92,20 +106,8 @@ REGISTRY: Mapping[str, AppEntry] = {
         logger="applydesk",
         title="Apply Desk",
         icon=app_icons.APPLYDESK,
-    ),
-    "residentialops": AppEntry(
-        path="/residentialops",
-        factory="residentialapps.residentialops.main:create_app",
-        logger="residentialapps.residentialops",
-        title="Residential Operations",
-        icon=app_icons.RESIDENTIAL_OPERATIONS,
-    ),
-    "supportlogs": AppEntry(
-        path="/supportlogs",
-        factory="residentialapps.supportlogs.main:create_app",
-        logger="residentialapps.supportlogs",
-        title="Support Logs",
-        icon=app_icons.SUPPORT_LOGS,
+        blurb="Applications from invitation to decision: forms, dossiers, eligibility, and"
+        " the hand-off to review.",
     ),
     "utilities": AppEntry(
         path="/utilities",
@@ -113,6 +115,26 @@ REGISTRY: Mapping[str, AppEntry] = {
         logger="utilityapps",
         title="Cordware Utilities",
         icon=app_icons.UTILITIES,
+        blurb="Small tools for administrators and testers: address checks, mark"
+        " calibration, and more.",
+    ),
+    "residentialops": AppEntry(
+        path="/residentialops",
+        factory="residentialapps.residentialops.main:create_app",
+        logger="residentialapps.residentialops",
+        title="Residential Operations",
+        icon=app_icons.RESIDENTIAL_OPERATIONS,
+        blurb="Day-to-day operations for the residential colleges and halls.",
+        shown_to="residentialapps.web.pages:landing_shows_residentialops",
+    ),
+    "supportlogs": AppEntry(
+        path="/supportlogs",
+        factory="residentialapps.supportlogs.main:create_app",
+        logger="residentialapps.supportlogs",
+        title="Support Logs",
+        icon=app_icons.SUPPORT_LOGS,
+        blurb="A residential Unit's log of student support, kept by the team that holds it.",
+        shown_to="residentialapps.web.pages:landing_shows_supportlogs",
     ),
 }
 
@@ -260,6 +282,13 @@ class PublicOriginMiddleware:
 def _load_factory(path: str) -> Callable[[], ASGIApp]:
     module_name, _, attribute = path.partition(":")
     return getattr(importlib.import_module(module_name), attribute)
+
+
+def _load_check(path: str) -> Callable[[Identity | None], bool]:
+    """A registry entry's landing-page check, by its ``"module:attribute"``
+    path (imported as its factory is, so the host imports no application)."""
+    module, _, attribute = path.partition(":")
+    return getattr(importlib.import_module(module), attribute)
 
 
 def _log_startup_failure(name: str) -> None:
@@ -497,11 +526,19 @@ def create_app(
     add_identity_switch(host)
 
     # Also ahead of the mounts; it stands aside for an application at `/`.
+    # The cards follow the registry's order, not `CORDWARE_APPS`'s.
+    by_name = dict(zip(names, (entry for entry, _ in mounted), strict=True))
     add_landing_page(
         host,
         [
-            LandingLink(title=entry.title or name, path=entry.path, icon=entry.icon)
-            for name, (entry, _) in zip(names, mounted, strict=True)
+            LandingLink(
+                title=entry.title or name,
+                path=entry.path,
+                icon=entry.icon,
+                blurb=entry.blurb,
+                shown_to=_load_check(entry.shown_to) if entry.shown_to else None,
+            )
+            for name, entry in ((n, by_name[n]) for n in registry if n in by_name)
         ],
     )
 
