@@ -203,3 +203,17 @@ def test_the_slider_repairs_a_smoothing_box_with_no_usable_value(page: Page) -> 
     expect(page.locator("#cal-smoothing")).to_have_value("0.30")
     expect(page.locator("#cal-smoothing-err")).to_be_empty()
     expect(page.locator("#cal-export-xlsx")).to_be_enabled()
+
+
+def test_a_click_on_another_cell_commits_and_opens_it_in_one_go(page: Page) -> None:
+    page.goto(PAGE)
+    first = page.locator('[data-cell="0:0"]')
+    first.click()
+    first.locator("input").fill("1")
+    second = page.locator('[data-cell="2:1"]')
+    second.click()  # one click: the first box commits, the second opens
+    expect(second.locator("input")).to_have_count(1)
+    expect(second.locator("input")).to_be_focused()
+    expect(page.locator("#cal-reset")).to_have_text("Reset tweaks (1)")
+    second.locator("input").press("Escape")
+    expect(page.locator('[data-cell="0:0"]')).to_have_text("1")

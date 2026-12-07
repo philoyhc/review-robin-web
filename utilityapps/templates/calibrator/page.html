@@ -437,11 +437,21 @@
             countTweaks();
             schedule();
           }
-          drawRows();
-          // Back to the cell only from the keyboard: a click or Tab away
-          // has already put focus where it was meant to go.
-          var again = cellAt(k);
-          if (again && refocus) move(again);
+          if (refocus) {
+            drawRows();
+            var again = cellAt(k);
+            if (again) move(again);
+            return;
+          }
+          // Left by a click or Tab: the table is not rebuilt under the
+          // pointer, or the clicked cell would vanish before its click and
+          // open nothing. The cell shows its value now; the redraw waits a
+          // tick, and waits on any box the click opened (drawRows).
+          var box2 = td.querySelector("input");
+          if (box2) td.removeChild(box2);
+          var shown2 = result.rows[i].final[c];
+          td.textContent = shown2 == null ? "" : String(shown2);
+          setTimeout(drawRows, 0);
         }
         box.addEventListener("keydown", function (e) {
           if (e.key === "Enter") { e.preventDefault(); finish(true, true); }
