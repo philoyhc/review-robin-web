@@ -97,17 +97,17 @@
           <h2 id="cal-set-h">Calibration <span class="note cal-busy" id="cal-busy" hidden>Updating…</span></h2>
           <p class="error" id="cal-error" role="status" aria-live="polite"></p>
           <table class="cal-settings">
-            <thead><tr><th scope="col">Setting</th><th scope="col" class="n">Current</th><th scope="col">Target</th><th scope="col" class="n">New</th></tr></thead>
+            <thead><tr><th scope="col">Setting</th><th scope="col" class="n">Current</th><th scope="col" class="n">Target</th><th scope="col" class="n">New</th></tr></thead>
             <tbody>
               {% for key, label, step, low in [("mean", "Mean", 1, 0), ("sd", "SD", 1, 1), ("lower", "Lower bound", 1, 0), ("upper", "Upper bound", 1, 0), ("cutoff", "Cutoff", 1, 0)] %}
                 <tr data-figure="{{ key }}">
                   <th scope="row">{{ label }}</th>
                   <td class="n" data-current></td>
-                  <td>{{ stepper("cal-" ~ key, label, step, low) }}<span class="cal-err" id="cal-{{ key }}-err" aria-live="polite"></span></td>
+                  <td class="n">{{ stepper("cal-" ~ key, label, step, low) }}<span class="cal-err" id="cal-{{ key }}-err" aria-live="polite"></span></td>
                   <td class="n" data-new></td>
                 </tr>
               {% endfor %}
-              <tr><th scope="row">Smoothing λ</th><td></td><td>{{ stepper("cal-smoothing", "Smoothing", 0.01, 0) }}<span class="cal-err" id="cal-smoothing-err" aria-live="polite"></span></td><td></td></tr>
+              <tr><th scope="row">Smoothing λ</th><td></td><td class="n">{{ stepper("cal-smoothing", "Smoothing", 0.01, 0) }}<span class="cal-err" id="cal-smoothing-err" aria-live="polite"></span></td><td></td></tr>
             </tbody>
           </table>
           <div class="cal-slider">
@@ -184,10 +184,15 @@
       });
       var totalEl = el("span", "note");
       weightBox.appendChild(totalEl);
+      // Weights read as percentages (author, 2026-12-07): a "%" after each
+      // box, and the total beneath them; when they do not make 100, each
+      // still counts as its share of the total, and the line says so.
+      shareEls.forEach(function (s) { s.textContent = "%"; });
       function drawShares() {
-        var total = weights.reduce(function (a, b) { return a + b; }, 0);
-        shareEls.forEach(function (s, i) { s.textContent = Math.round(weights[i] / total * 100) + "%"; });
-        totalEl.textContent = "Total weight " + (Math.round(total * 100) / 100);
+        var total = Math.round(weights.reduce(function (a, b) { return a + b; }, 0) * 100) / 100;
+        totalEl.textContent = total === 100 ? "Total 100%" :
+          "Total " + total + "%: each component counts as its share of the total";
+        totalEl.classList.toggle("cal-warn", total !== 100);
       }
       drawShares();
 
@@ -316,7 +321,7 @@
         }
         var k = D.headers.length;
         th(top, D.idHeader, {rowspan: 2, sort: "id"});
-        th(top, "Original", {colspan: k + 1, scope: "colgroup"});
+        th(top, "Current", {colspan: k + 1, scope: "colgroup"});
         th(top, "Calibrated", {colspan: k + 1, scope: "colgroup", cls: "cal-new"});
         th(top, "Change", {rowspan: 2, sort: "change", cls: "n"});
         th(top, "Note", {rowspan: 2});
@@ -366,7 +371,7 @@
           var r = result.rows[i], tr = el("tr");
           if (r.attention) tr.className = "cal-attention";
           var id = el("th", "", D.ids[i]); id.scope = "row"; tr.appendChild(id);
-          D.marks[i].forEach(function (m) { tr.appendChild(el("td", "n", m == null ? "" : String(m))); });
+          D.marks[i].forEach(function (m) { tr.appendChild(el("td", "n cal-mark", m == null ? "" : String(m))); });
           tr.appendChild(el("td", "n", fmt(r.overall)));
           r.final.forEach(function (m, c) {
             var td = el("td", "n cal-new", m == null ? "" : String(m));
@@ -662,11 +667,11 @@
         box.textContent = "";
         box.appendChild(s);
         var legend = el("div", "cal-legend");
-        [["Original", "cal-key-original"], ["Calibrated", "cal-key-new"], ["Target", "cal-key-target"]].forEach(function (k) {
+        [["Current", "cal-key-original"], ["Calibrated", "cal-key-new"], ["Target", "cal-key-target"]].forEach(function (k) {
           var item = el("span"); item.appendChild(el("span", "cal-key " + k[1])); item.appendChild(document.createTextNode(k[0])); legend.appendChild(item);
         });
         box.appendChild(legend);
-        $("cal-chart-text").textContent = "Students per band of overall score, original then calibrated then target: " +
+        $("cal-chart-text").textContent = "Students per band of overall score, current then calibrated then target: " +
           c.bins.map(function (b, i) { return b + " " + c.original[i] + ", " + c.calibrated[i] + ", " + c.target[i].toFixed(1); }).join("; ") + ".";
       }
 

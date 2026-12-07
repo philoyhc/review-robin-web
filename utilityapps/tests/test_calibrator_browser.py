@@ -84,7 +84,9 @@ def test_load_recalculate_and_narrow(page: Page) -> None:
     weight = page.locator('[data-weight="0"]')
     weight.fill("40")
     page.wait_for_function("window.calibratorState().result.figures.mean[2] !== null")
-    expect(page.locator("#cal-weights")).to_contain_text("Total weight 130")
+    expect(page.locator("#cal-weights")).to_contain_text(
+        "Total 130%: each component counts as its share of the total"
+    )
     page.wait_for_function("window.calibratorState().weights[0] === 40")
 
     # The smoothing box and slider stay in step, both ways.
@@ -278,3 +280,11 @@ def test_a_reset_that_cannot_recalculate_keeps_the_last_good_figures(page: Page)
     page.wait_for_timeout(600)
     expect(cell).to_have_text("1")  # the marks and their overall agree
     expect(overall).to_have_text(shown)
+
+
+def test_weights_read_as_percentages(page: Page) -> None:
+    page.goto(PAGE)
+    weights = page.locator("#cal-weights")
+    expect(weights).to_contain_text("Total 100%")
+    assert weights.inner_text().count("%") == 4  # one after each box, one in the total
+    expect(page.locator("#cal-head th[colspan]").first).to_have_text("Current")

@@ -215,8 +215,10 @@
     .cal-table td[data-cell][tabindex] { cursor: text; }
     /* The box fits inside the cell's least width, so opening or closing it
        never moves a column (a click would land on the cell beside it). */
-    .cal-table td[data-cell] { min-width: 3em; }
-    .cal-table td[data-cell] input { width: 2.6em; box-sizing: border-box; text-align: right; font: inherit; padding: 0 2px; margin: 0; }
+    /* Current and calibrated marks share one least width, so the two
+       groups space alike (author, 2026-12-07). */
+    .cal-table td[data-cell], .cal-table td.cal-mark { min-width: 2.6em; }
+    .cal-table td[data-cell] input { width: 2.4em; box-sizing: border-box; text-align: right; font: inherit; padding: 0 2px; margin: 0; }
     .cal-table th.cal-turn { vertical-align: bottom; white-space: nowrap; padding-left: 0.25rem; padding-right: 0.25rem; }
     .cal-table th.cal-turn .cal-sort { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cal-table thead th[rowspan] { vertical-align: bottom; }
