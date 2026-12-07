@@ -171,9 +171,10 @@ def _index(value: object) -> int:
     return value
 
 
-#: What the page may send: every mark and carried value of a file under
-#: the cap, as JSON, with room to spare.
-_JSON_LIMIT = 4 * fileio.MAX_BYTES
+#: What the page may send back: a loaded file's text (`fileio.MAX_TEXT`
+#: characters, up to 4 UTF-8 bytes each, plus JSON's quoting) and its marks
+#: (12 columns × 2,000 rows, twice), with room to spare.
+_JSON_LIMIT = 6 * fileio.MAX_TEXT + 1024 * 1024
 
 
 async def _json(request: Request) -> object:

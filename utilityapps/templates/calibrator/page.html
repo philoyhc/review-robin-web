@@ -425,6 +425,9 @@
           done = true; editing = false;
           $("cal-error").textContent = "";
           if (keep) {
+            // The engine's mark now, not when the box opened: a reply may
+            // have landed while it was being typed in.
+            engine = result.rows[i].engine[c];
             if (text === "" || Number(text) === engine) delete tweaks[k];
             // While a recalculation is out the engine's mark is not settled:
             // the tweak takes the next reply's (see send()).

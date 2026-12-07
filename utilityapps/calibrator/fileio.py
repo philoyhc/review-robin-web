@@ -38,6 +38,10 @@ from openpyxl.worksheet.worksheet import Worksheet
 MAX_BYTES = 1024 * 1024
 MAX_ROWS = 2000
 MAX_MARK_COLUMNS = 12
+#: The text a loaded file may hold (IDs, headers, carried values): an .xlsx
+#: compresses, so its byte cap does not bound what the page holds and
+#: sends back. The routes size their JSON cap from this.
+MAX_TEXT = 2_000_000
 #: How many bad cells a refusal lists.
 MAX_LISTED = 20
 #: How far past the row limit an .xlsx is scanned for more students: a
@@ -307,6 +311,12 @@ def parse(filename: str, data: bytes) -> Loaded:
     reasons += id_reasons[:MAX_LISTED]
     if len(id_reasons) > MAX_LISTED:
         reasons.append(f"And {len(id_reasons) - MAX_LISTED} more rows with a blank or repeated ID.")
+    text = sum(len(v) for v in ids) + sum(len(v) for row in carried for v in row)
+    text += sum(len(c) for c in columns) + len(filename)
+    if text > MAX_TEXT:
+        reasons.append(
+            f"The file holds more text than the Calibrator takes ({MAX_TEXT:,} characters)."
+        )
     if bad:
         more = f" and {len(bad) - MAX_LISTED} more" if len(bad) > MAX_LISTED else ""
         reasons.append(
