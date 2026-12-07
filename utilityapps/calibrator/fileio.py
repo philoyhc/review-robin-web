@@ -24,13 +24,18 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone
+from decimal import Decimal
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.worksheet import Worksheet
 
-MAX_BYTES = 2 * 1024 * 1024
+#: The Email Address Checker's cap (brief §4.1): a 1,200-row, 12-column
+#: workbook is well under it.
+MAX_BYTES = 1024 * 1024
 MAX_ROWS = 2000
 MAX_MARK_COLUMNS = 12
 #: How many bad cells a refusal lists.
@@ -38,8 +43,13 @@ MAX_LISTED = 20
 #: How far past the row limit an .xlsx is scanned for more students: a
 #: sheet whose blank rows run on past this is refused rather than read on.
 _SCAN_CEILING = 50_000
-#: A cell spreadsheet software may read as a formula; a leading `'` keeps
-#: it text (as the Email Address Checker's CSV does).
+#: A CSV cell spreadsheet software may read as a formula; a leading `'`
+#: keeps it text (as the Email Address Checker's CSV does). So the guard
+#: can be undone, a cell already starting with `'` gets one too, and only
+#: an export's CSV (known by its signature) has one `'` taken off each
+#: such cell on reading: an export loads back as it was, and a source
+#: file's own apostrophes are never touched. An .xlsx needs none of this:
+#: its text cells are written as text.
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 _SGT = timezone(timedelta(hours=8), "SGT")
 
@@ -88,17 +98,18 @@ def _text(value: Cell) -> str:
     return str(value)
 
 
+_DECIMAL = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)")
+
+
 def _number(value: Cell) -> float | None:
-    """A cell as a number, or None when it is not one."""
+    """A cell as a number, or None when it is not one: plain decimal text
+    only, not Python's other forms (``5_0``, ``1e2``, ``inf``)."""
     if isinstance(value, bool):
         return None
     if isinstance(value, int | float):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            number = float(value.strip())
-        except ValueError:
-            return None
+        return float(value) if math.isfinite(value) else None
+    if isinstance(value, str) and _DECIMAL.fullmatch(value.strip()):
+        number = float(value.strip())  # a long enough decimal overflows
         return number if math.isfinite(number) else None
     return None
 
@@ -109,9 +120,25 @@ def _rows_csv(data: bytes) -> list[list[Cell]]:
     except UnicodeDecodeError:
         raise Refused(["The file is not UTF-8 text; save the CSV as UTF-8."]) from None
     try:
-        return [list(row) for row in csv.reader(io.StringIO(text))]
+        rows: list[list[Cell]] = [list(row) for row in csv.reader(io.StringIO(text))]
     except csv.Error as exc:  # an over-long field, a stray quote
         raise Refused([f"The CSV could not be read: {exc}."]) from None
+    if len(rows) > 1 and _is_export(rows[0], rows[1]):
+        rows = [[_unguard(v) if isinstance(v, str) else v for v in row] for row in rows]
+    return rows
+
+
+def _is_export(weight_row: Sequence[Cell], header_row: Sequence[Cell]) -> bool:
+    """An export's signature: unweighted `Overall` and `Overall-N` last."""
+    filled = [i for i in range(len(header_row)) if _cell(header_row, i) is not None]
+    if len(filled) < 2:
+        return False
+    a, b = filled[-2:]
+    return (
+        [_cell(header_row, a), _cell(header_row, b)] == ["Overall", "Overall-N"]
+        and _cell(weight_row, a) is None
+        and _cell(weight_row, b) is None
+    )
 
 
 def _xlsx_value(value: object) -> Cell:
@@ -127,6 +154,13 @@ def _xlsx_value(value: object) -> Cell:
     return str(value)
 
 
+def _unguard(value: str) -> str:
+    """An export's CSV cell with `_safe`'s guard taken off (its inverse)."""
+    if value.startswith("'") and value[1:].startswith((*_FORMULA_START, "'")):
+        return value[1:]
+    return value
+
+
 def _blank(row: Sequence[Cell]) -> bool:
     return all(_cell(row, i) is None for i in range(len(row)))
 
@@ -134,23 +168,44 @@ def _blank(row: Sequence[Cell]) -> bool:
 def _rows_xlsx(data: bytes) -> list[list[Cell]]:
     try:
         book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        formulas = load_workbook(io.BytesIO(data), read_only=True, data_only=False)
     except Exception:  # openpyxl raises several kinds for a bad file
         raise Refused(["The file could not be read as an Excel workbook (.xlsx)."]) from None
     too_many = Refused([f"At most {MAX_ROWS} students in one file."])
+    unsaved: list[str] = []
     try:
-        sheet = book.worksheets[0]
+        values = book.worksheets[0].iter_rows(values_only=True)
+        written = formulas.worksheets[0].iter_rows(values_only=True)
         rows: list[list[Cell]] = []
-        for n, row in enumerate(sheet.iter_rows(values_only=True), start=1):
+        for n, (row, source) in enumerate(zip(values, written, strict=False), start=1):
             line = [_xlsx_value(v) for v in row]
+            # A formula's value is the one Excel saved (brief §4.1); one never
+            # calculated has none, and must not pass as a blank mark.
+            unsaved += [
+                f"{_name(c)}{n}"
+                for c, (v, f) in enumerate(zip(row, source, strict=False))
+                if v is None and isinstance(f, str) and f.startswith("=")
+            ]
             if n <= MAX_ROWS + 2:
                 rows.append(line)
             elif not _blank(line) or n > MAX_ROWS + 2 + _SCAN_CEILING:
                 # Past the limit only blank rows may follow; trimming must
                 # never turn a cut-off sheet into a complete-looking cohort.
                 raise too_many
-        return rows
     finally:
         book.close()
+        formulas.close()
+    if unsaved:
+        more = f" and {len(unsaved) - MAX_LISTED} more" if len(unsaved) > MAX_LISTED else ""
+        raise Refused(
+            [
+                "Formulas with no saved value (open and save the file in Excel): "
+                + ", ".join(unsaved[:MAX_LISTED])
+                + more
+                + "."
+            ]
+        )
+    return rows
 
 
 def _cell(row: Sequence[Cell], i: int) -> Cell:
@@ -184,6 +239,10 @@ def parse(filename: str, data: bytes) -> Loaded:
     if len(rows) < 3:
         raise Refused(["Row 1 holds the weights, row 2 the headers, and students start at row 3."])
     width = max(len(r) for r in rows)
+    # Trailing columns with nothing in them, not even a header or a weight
+    # (a CSV's trailing commas), are not columns.
+    while width > 1 and all(_cell(r, width - 1) is None for r in rows):
+        width -= 1
     weight_row, header_row, body = rows[0], rows[1], rows[2:]
     if len(body) > MAX_ROWS:
         raise Refused([f"At most {MAX_ROWS} students in one file."])
@@ -217,13 +276,14 @@ def parse(filename: str, data: bytes) -> Loaded:
     marks: list[list[int | None]] = []
     carried: list[list[str]] = []
     bad: list[str] = []
+    id_reasons: list[str] = []
     rounded = 0
     for r, row in enumerate(body, start=3):
         student = _text(_cell(row, 0))
         if not student:
-            reasons.append(f"Row {r}: the student ID is blank.")
+            id_reasons.append(f"Row {r}: the student ID is blank.")
         elif student in seen:
-            reasons.append(f"Row {r}: the ID {student} is also in row {seen[student]}.")
+            id_reasons.append(f"Row {r}: the ID {student} is also in row {seen[student]}.")
         else:
             seen[student] = r
         ids.append(student)
@@ -244,6 +304,9 @@ def parse(filename: str, data: bytes) -> Loaded:
             line.append(whole)
         marks.append(line)
         carried.append([_text(_cell(row, c + 1)) for c, w in enumerate(weights) if w is None])
+    reasons += id_reasons[:MAX_LISTED]
+    if len(id_reasons) > MAX_LISTED:
+        reasons.append(f"And {len(id_reasons) - MAX_LISTED} more rows with a blank or repeated ID.")
     if bad:
         more = f" and {len(bad) - MAX_LISTED} more" if len(bad) > MAX_LISTED else ""
         reasons.append(
@@ -282,8 +345,9 @@ class Export:
 
 
 def _safe(value: Cell) -> Cell:
-    """Text a spreadsheet would read as a formula, kept as text."""
-    if isinstance(value, str) and value.startswith(_FORMULA_START):
+    """CSV text a spreadsheet would read as a formula, kept as text; text
+    already starting with `'` gets one too, so `_unguard` undoes exactly."""
+    if isinstance(value, str) and value.startswith((*_FORMULA_START, "'")):
         return "'" + value
     return value
 
@@ -311,8 +375,7 @@ def _table(e: Export) -> list[list[Cell]]:
             next(marks) if w is not None else next(carry) for w in loaded.weights
         ]
         out.append([student, *originals, *e.calibrated[i], e.overall[i], e.overall_new[i]])
-    # Every text cell is guarded, headers included: all of it came from the file.
-    return [_guarded(row) for row in out]
+    return out
 
 
 def to_csv(e: Export) -> bytes:
@@ -320,15 +383,27 @@ def to_csv(e: Export) -> bytes:
     mark so spreadsheet software reads it as UTF-8."""
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\r\n")
+    # Every text cell is guarded, headers included: all of it came from the file.
     for row in _table(e):
-        writer.writerow(["" if v is None else _number_text(v) for v in row])
-    return ("﻿" + buffer.getvalue()).encode("utf-8")
+        writer.writerow(["" if v is None else _number_text(v) for v in _guarded(row)])
+    return ("\ufeff" + buffer.getvalue()).encode("utf-8")
 
 
 def _number_text(value: str | int | float) -> str:
     if isinstance(value, float):
-        return str(int(value)) if value.is_integer() else repr(value)  # shortest exact
+        # The shortest exact form, as plain decimals: the reader takes no
+        # exponents (`repr` would write 0.000001 as 1e-06).
+        return str(int(value)) if value.is_integer() else format(Decimal(repr(value)), "f")
     return str(value)
+
+
+def _append(sheet: Worksheet, row: Sequence[Cell]) -> None:
+    """A row whose text cells are text: openpyxl would otherwise write one
+    starting with ``=`` as a formula (file data, so never one)."""
+    sheet.append(list(row))
+    for cell in sheet[sheet.max_row]:
+        if isinstance(cell.value, str):
+            cell.data_type = "s"
 
 
 def to_xlsx(e: Export, now: datetime | None = None) -> bytes:
@@ -341,7 +416,7 @@ def to_xlsx(e: Export, now: datetime | None = None) -> bytes:
     assert data is not None
     data.title = "Calibrated"
     for row in _table(e):
-        data.append(row)
+        _append(data, row)
     lines: list[list[Cell]] = [
         ["Source file", e.loaded.filename],
         ["Exported (UTC)", when.astimezone(UTC).strftime("%Y-%m-%d %H:%M")],
@@ -357,7 +432,7 @@ def to_xlsx(e: Export, now: datetime | None = None) -> bytes:
     ]
     sheet = book.create_sheet("Calibration")
     for line in lines:
-        sheet.append(_guarded(line))
+        _append(sheet, line)
     buffer = io.BytesIO()
     book.save(buffer)
     return buffer.getvalue()

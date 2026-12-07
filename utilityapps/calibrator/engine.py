@@ -48,8 +48,8 @@ class Settings:
         for name in ("mean", "lower", "upper", "cutoff"):
             if not 0 <= getattr(self, name) <= 100:
                 out[name] = "Between 0 and 100."
-        if self.sd <= 0:
-            out["sd"] = "Above zero."
+        if not (0 < self.sd <= 100):  # NaN and infinity fail this too
+            out["sd"] = "Above zero, at most 100."
         if not 0 <= self.smoothing <= 1:
             out["smoothing"] = "Between 0 and 1."
         if self.lower >= self.upper and "lower" not in out and "upper" not in out:
@@ -179,19 +179,74 @@ def _shift(
             if -_SPAN < c < _SPAN
         }
     )
-    values = [tot(c) for c in corners]
-    if values[-1] <= target:
+    # tot never decreases (each term is a clamp of x + c, summed in a fixed
+    # order), so the last corner at or under the target is found by halving.
+    if tot(corners[-1]) <= target:
         return _SPAN - _BELOW
-    j = max(i for i, v in enumerate(values) if v <= target) if values[0] <= target else 0
-    if values[0] > target:
+    if tot(corners[0]) > target:
         return -_SPAN
-    c0, c1, v0, v1 = corners[j], corners[j + 1], values[j], values[j + 1]
+    j, k = 0, len(corners) - 1  # tot(corners[j]) <= target < tot(corners[k])
+    while k - j > 1:
+        mid = (j + k) // 2
+        if tot(corners[mid]) <= target:
+            j = mid
+        else:
+            k = mid
+    c0, c1 = corners[j], corners[j + 1]
+    v0, v1 = tot(c0), tot(c1)
     exact = c0 + (target - v0) * (c1 - c0) / (v1 - v0)
     return exact - _BELOW
 
 
+#: For a student's free columns, by their indices: each distinct total share
+#: a subset of them can make, sorted, with every subset that makes it.
+Subsets = dict[tuple[int, ...], tuple[list[float], list[list[tuple[int, ...]]]]]
+
+
+def _down(sub: tuple[int, ...]) -> tuple[int, ...]:
+    return tuple(-i for i in reversed(sub))
+
+
+def _subsets(
+    cand: tuple[int, ...], wa: Sequence[float], cache: Subsets
+) -> tuple[list[float], list[list[tuple[int, ...]]]]:
+    if cand not in cache:
+        by_total: dict[float, list[tuple[int, ...]]] = {}
+        for size in range(len(cand) + 1):
+            for sub in itertools.combinations(cand, size):
+                # Summed as the reference sums it, so equal totals are equal.
+                by_total.setdefault(sum(wa[i] for i in sub), []).append(sub)
+        totals = sorted(by_total)
+        cache[cand] = (totals, [by_total[t] for t in totals])
+    return cache[cand]
+
+
+def _nearest(gap: float, totals: list[float]) -> list[int]:
+    """The positions of every total that could win: those within 2e-9 of
+    the nearest total to ``gap``, so a tie under the reference's rounding
+    to nine places is never missed."""
+    at = bisect_left(totals, gap)
+    near = min(abs(gap - totals[j]) for j in (at - 1, at) if 0 <= j < len(totals))
+    reach = near + 2e-9
+    out: list[int] = []
+    j = at - 1
+    while j >= 0 and gap - totals[j] <= reach:
+        out.append(j)
+        j -= 1
+    j = at
+    while j < len(totals) and totals[j] - gap <= reach:
+        out.append(j)
+        j += 1
+    return out
+
+
 def _suggest(
-    row: Sequence[Mark], w: Sequence[float], t: float, lo: float, hi: float
+    row: Sequence[Mark],
+    w: Sequence[float],
+    t: float,
+    lo: float,
+    hi: float,
+    cache: Subsets | None = None,
 ) -> tuple[list[Mark], float]:
     """One eligible student's whole marks for target overall ``t`` (brief
     §5.4): one common shift, then the last fraction on the freely moving
@@ -215,15 +270,20 @@ def _suggest(
     gap = target - sum(a * b for a, b in zip(wa, base, strict=True))
     cand = [i for i in range(k) if active[i] and base[i] < hi and lo <= raw[i] + a_ < hi]
     up = target >= sum(a * x for a, x in zip(wa, raw, strict=True))
+    # The reference tries every subset and keeps the least key; each key is
+    # distinct (its last part names the subset), so the least key among the
+    # subsets near the gap is the reference's choice (brief §5.5's speed).
+    totals, groups = _subsets(tuple(cand), wa, {} if cache is None else cache)
     best_key: tuple[float, float, tuple[int, ...]] | None = None
     best: tuple[int, ...] = ()
-    for size in range(len(cand) + 1):
-        for sub in itertools.combinations(cand, size):
-            total = sum(wa[i] for i in sub)
-            order = sub if up else tuple(-i for i in reversed(sub))
-            key = (round(abs(gap - total), 9), -round(total, 9), order)
-            if best_key is None or key < best_key:
-                best_key, best = key, sub
+    for j in _nearest(gap, totals):
+        total = totals[j]
+        # Among subsets of one total only the key's last part differs.
+        sub = min(groups[j]) if up else min(groups[j], key=_down)
+        order = sub if up else _down(sub)
+        key = (round(abs(gap - total), 9), -round(total, 9), order)
+        if best_key is None or key < best_key:
+            best_key, best = key, sub
     out: list[Mark] = []
     for i in range(k):
         if row[i] is None:
@@ -243,7 +303,7 @@ def calibrate(
     or a row whose length is not the weights'."""
     if s.problems():
         raise ValueError(f"invalid settings: {s.problems()}")
-    if not weights or any(w <= 0 for w in weights):
+    if not weights or any(not (0 < w < math.inf) for w in weights):
         raise ValueError("every weight must be above zero")
     if any(len(row) != len(weights) for row in marks):
         raise ValueError("every row needs one mark per weight")
@@ -251,6 +311,7 @@ def calibrate(
     overall = overalls(marks, weights)
     goal, info = targets(overall, s)
     memo: dict[tuple[tuple[Mark, ...], float], tuple[list[Mark], float]] = {}
+    cache: Subsets = {}
     suggested: list[list[Mark]] = []
     residual: list[float] = []
     for row, t in zip(marks, goal, strict=True):
@@ -260,7 +321,7 @@ def calibrate(
             continue
         key = (tuple(row), t)
         if key not in memo:
-            memo[key] = _suggest(row, w, t, s.lower, s.upper)
+            memo[key] = _suggest(row, w, t, s.lower, s.upper, cache)
         sug, res = memo[key]
         suggested.append(list(sug))
         residual.append(res)

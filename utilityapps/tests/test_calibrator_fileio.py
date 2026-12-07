@@ -40,7 +40,7 @@ def test_a_csv_in_the_two_row_shape() -> None:
 
 
 def test_a_byte_order_mark_is_read() -> None:
-    assert parse("c.csv", ("﻿" + CSV).encode()).id_header == "Student"
+    assert parse("c.csv", ("\ufeff" + CSV).encode()).id_header == "Student"
 
 
 def test_an_xlsx_reads_the_first_sheet() -> None:
@@ -99,7 +99,7 @@ def test_bad_cells_are_listed_up_to_twenty() -> None:
         ("c.txt", b",1\r\nID,A\r\ns,1\r\n", "Choose a .csv or .xlsx file."),
         ("c.csv", b"\xff\xfe\x00", "The file is not UTF-8 text; save the CSV as UTF-8."),
         ("c.xlsx", b"not a workbook", "The file could not be read as an Excel workbook (.xlsx)."),
-        ("c.csv", b"x" * (fileio.MAX_BYTES + 1), "The file is over 2 MiB."),
+        ("c.csv", b"x" * (fileio.MAX_BYTES + 1), "The file is over 1 MiB."),
     ],
 )
 def test_the_file_itself_can_be_refused(name: str, data: bytes, reason: str) -> None:
@@ -135,7 +135,7 @@ def _export(loaded: fileio.Loaded) -> Export:
 def test_the_csv_export_and_its_round_trip() -> None:
     loaded = parse("cohort.csv", CSV.encode())
     data = fileio.to_csv(_export(loaded))
-    assert data.startswith("﻿".encode())
+    assert data.startswith("\ufeff".encode())
     rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
     assert rows[0] == ["", "10", "20", "", "30", "10", "20", "30", "", ""]
     assert rows[1] == [
@@ -191,14 +191,16 @@ def test_headers_and_the_calibration_sheet_are_guarded_too() -> None:
     export = Export(loaded, [1], [[70]], [70.0], [70.0], tweaks=[("s1", "=A", 69, 70)])
     rows = list(csv.reader(io.StringIO(fileio.to_csv(export).decode("utf-8-sig"))))
     assert rows[1] == ["'=ID", "'=A", "'+Note", "'=A-N", "Overall", "Overall-N"]
+    # The .xlsx writes text as text, so it needs no prefix and keeps each value.
     book = load_workbook(io.BytesIO(fileio.to_xlsx(export)))
-    assert [c.value for c in book["Calibrated"][2]][:3] == ["'=ID", "'=A", "'+Note"]
+    assert [c.value for c in book["Calibrated"][2]][:3] == ["=ID", "=A", "+Note"]
     sheet = [
         [v for v in r if v is not None] for r in book["Calibration"].iter_rows(values_only=True)
     ]
-    assert ["Source file", "'=c.csv"] in sheet
-    assert ["'=A", 1] in sheet and ["s1", "'=A", 69, 70] in sheet
-    assert not any(c.data_type == "f" for row in book.worksheets[1].iter_rows() for c in row)
+    assert ["Source file", "=c.csv"] in sheet
+    assert ["=A", 1] in sheet and ["s1", "=A", 69, 70] in sheet
+    for ws in book.worksheets:
+        assert not any(c.data_type == "f" for row in ws.iter_rows() for c in row)
 
 
 def test_ids_and_carried_values_keep_their_spaces() -> None:
@@ -261,3 +263,80 @@ def test_a_csv_export_keeps_each_weight_exactly() -> None:
     export = Export(loaded, [1.002003, 1.0], [[100, 0]], [50.1], [50.1])
     again = parse("again.csv", fileio.to_csv(export))
     assert again.mark_weights == [1.002003, 1.0]
+
+
+def test_an_export_loads_back_with_every_value_as_it_was() -> None:
+    """IDs and carried text a spreadsheet could read as a formula: guarded
+    in the CSV and unguarded on reading it back; written as text in the
+    .xlsx, so nothing is added (brief §10: the originals match)."""
+    text = ",1,\r\nID,A,Penalty\r\n-007,70,-5\r\n+65,60,=x\r\n@a,50,'quoted\r\n"
+    loaded = parse("c.csv", text.encode())
+    export = Export(loaded, [1], [[70], [60], [50]], [70.0, 60.0, 50.0], [70.0, 60.0, 50.0])
+    for again in (
+        parse("again.csv", fileio.to_csv(export)),
+        parse("again.xlsx", fileio.to_xlsx(export)),
+    ):
+        assert again.ids == ["-007", "+65", "@a"]
+        assert [row[0] for row in again.carried] == ["-5", "=x", "'quoted"]
+
+
+def test_a_formula_with_no_saved_value_is_refused() -> None:
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    for row in ([None, 1], ["ID", "A"], ["s1", "=60+10"], ["s2", 70]):
+        sheet.append(row)
+    buffer = io.BytesIO()
+    book.save(buffer)  # openpyxl saves no cached value: never calculated
+    with pytest.raises(Refused) as caught:
+        parse("c.xlsx", buffer.getvalue())
+    assert caught.value.reasons == [
+        "Formulas with no saved value (open and save the file in Excel): B3."
+    ]
+
+
+def test_trailing_empty_columns_are_not_columns() -> None:
+    loaded = parse("c.csv", b",1,,\r\nID,A,,\r\ns1,70,,\r\n")
+    assert loaded.columns == ["A"] and loaded.carried == [[]]
+
+
+@pytest.mark.parametrize("mark", ["5_0", "1e2", "inf", "0x10"])
+def test_only_plain_decimals_are_marks(mark: str) -> None:
+    with pytest.raises(Refused) as caught:
+        parse("c.csv", f",1\r\nID,A\r\ns1,{mark}\r\n".encode())
+    assert caught.value.reasons == [MARKS + "B3."]
+
+
+def test_id_refusals_are_listed_up_to_twenty() -> None:
+    rows = "".join(f",{70}\r\n" for _ in range(25))
+    with pytest.raises(Refused) as caught:
+        parse("c.csv", (",1\r\nID,A\r\n" + rows).encode())
+    assert len(caught.value.reasons) == 21
+    assert caught.value.reasons[-1] == "And 5 more rows with a blank or repeated ID."
+
+
+def test_a_source_file_s_own_apostrophes_are_kept_and_round_trip() -> None:
+    text = ",1\r\nID,A\r\n'@alice,70\r\n@alice,60\r\n''x,50\r\n"
+    loaded = parse("c.csv", text.encode())  # not an export: nothing taken off
+    assert loaded.ids == ["'@alice", "@alice", "''x"]
+    export = Export(loaded, [1], [[70], [60], [50]], [70.0, 60.0, 50.0], [70.0, 60.0, 50.0])
+    for again in (
+        parse("again.csv", fileio.to_csv(export)),
+        parse("again.xlsx", fileio.to_xlsx(export)),
+    ):
+        assert again.ids == loaded.ids
+
+
+def test_a_small_weight_is_written_as_a_plain_decimal() -> None:
+    loaded = parse("c.csv", b",0.000001,1\r\nID,A,B\r\ns1,100,0\r\n")
+    export = Export(loaded, [0.000001, 1.0], [[100, 0]], [0.0], [0.0])
+    data = fileio.to_csv(export)
+    assert b"e-" not in data
+    assert parse("again.csv", data).mark_weights == [0.000001, 1.0]
+
+
+def test_a_weight_too_large_for_a_number_is_refused() -> None:
+    huge = "9" * 309
+    with pytest.raises(Refused) as caught:
+        parse("c.csv", f",{huge}\r\nID,A\r\ns1,70\r\n".encode())
+    assert caught.value.reasons == ["Cell B1: a weight must be a number above zero."]

@@ -9,6 +9,7 @@ from __future__ import annotations
 import random
 import statistics
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -144,7 +145,16 @@ def test_spread_never_shrinks_and_order_is_kept(ref: dict[str, Any], smoothing: 
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("mean", 101), ("sd", 0), ("lower", 96), ("cutoff", -1), ("smoothing", 1.5)],
+    [
+        ("mean", 101),
+        ("sd", 0),
+        ("sd", float("nan")),
+        ("sd", float("inf")),
+        ("lower", 96),
+        ("cutoff", -1),
+        ("cutoff", float("nan")),
+        ("smoothing", 1.5),
+    ],
 )
 def test_invalid_settings_are_named(field: str, value: float) -> None:
     s = Settings(**{field: value})  # pyright: ignore[reportArgumentType]  -- one field at a time
@@ -174,7 +184,46 @@ def _timed_ref(
     return time.perf_counter() - start
 
 
-def _timed(rows: list[list[int | None]]) -> float:
+def _timed(rows: list[list[int | None]], weights: Sequence[float] | None = None) -> float:
     start = time.perf_counter()
-    calibrate(rows, [10, 20, 30, 40], Settings())
+    calibrate(rows, weights or [10, 20, 30, 40], Settings())
     return time.perf_counter() - start
+
+
+@pytest.mark.parametrize("weight", [0, -1, float("nan"), float("inf")])
+def test_a_weight_must_be_a_finite_number_above_zero(weight: float) -> None:
+    with pytest.raises(ValueError, match="every weight"):
+        calibrate([[70, 60]], [1, weight], Settings())
+
+
+def test_an_empty_cohort() -> None:
+    out = calibrate([], [1, 2], Settings())
+    assert out.suggested == [] and out.info.eligible == 0
+
+
+@pytest.mark.parametrize("seed", range(16))
+def test_the_port_agrees_at_many_columns(ref: dict[str, Any], seed: int) -> None:
+    """Up to the twelve-column cap, equal weights among them (where many
+    subsets tie on their total), with the reference's planted rows."""
+    rnd = random.Random(seed)
+    k = rnd.choice([6, 8, 10, 12])
+    weights = [10] * k if seed % 2 else [rnd.choice([1, 2.5, 5, 7.3, 10, 25]) for _ in range(k)]
+    rows: list[list[int | None]] = ref["cohort"](40, k, seed, mean=rnd.choice([55, 71, 88]))
+    rows[0][0] = 0
+    rows[1][k - 1] = None
+    rows[2] = [30] * k
+    rows[3][0] = 97
+    s = Settings(smoothing=rnd.choice([0, 0.5, 1]), upper=rnd.choice([90, 95]))
+    _, _, res, _ = ref["weighted"](rows, weights, _p(s))
+    assert calibrate(rows, weights, s).suggested == [r[0] for r in res]
+
+
+def test_twelve_columns_cost_about_what_four_do(ref: dict[str, Any]) -> None:
+    """The last-fraction step looks only at subsets near the gap, so twelve
+    columns cost a few times four, not the 2**k the plain search costs
+    (about 4 s at 1,200 rows before; about 80 ms now, 28 ms for four)."""
+    four = ref["cohort"](1200, 4, 11)
+    twelve = ref["cohort"](1200, 12, 11)
+    t4 = min(_timed(four) for _ in range(3))
+    t12 = min(_timed(twelve, [5, 10, 15, 20, 25, 40] * 2) for _ in range(3))
+    assert t12 < 8 * t4, (t4, t12)
