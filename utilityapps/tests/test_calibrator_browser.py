@@ -1,0 +1,106 @@
+"""The Calibrator in a real Chromium (segment U6 rung 5): the sample loads,
+an arrow on a target recalculates and the New column follows, a typed
+weight and the smoothing slider recalculate, the box and the slider stay
+in step, search and the filter narrow the table, and the chart draws its
+three lines. Served through a ``TestClient`` behind a routed origin, as
+the Admin page's browser test is. Without a Chromium build the test skips,
+saying why; ``RRW_REQUIRE_BROWSER=1`` (set by CI) turns that skip into a
+failure."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from playwright.sync_api import Error, Page, Route, expect, sync_playwright
+
+from utilityapps.tests._host import host_with
+
+ORIGIN = "http://utilities.test"
+PAGE = f"{ORIGIN}/utilities/calibrator/?sample=1"
+
+
+@pytest.fixture
+def client(utility_db: None) -> TestClient:
+    return TestClient(host_with(("utilities",))[0])
+
+
+@pytest.fixture
+def page(client: TestClient) -> Iterator[Page]:
+    def serve(route: Route) -> None:
+        request = route.request
+        response = client.request(
+            request.method,
+            request.url.removeprefix(ORIGIN),
+            content=request.post_data_buffer,
+            headers=request.headers,
+        )
+        route.fulfill(
+            status=response.status_code, body=response.content, headers=dict(response.headers)
+        )
+
+    with sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch()
+        except Error as exc:
+            reason = f"Chromium could not launch: {exc.message.splitlines()[0]}"
+            if os.environ.get("RRW_REQUIRE_BROWSER") == "1":
+                pytest.fail(f"{reason}, and RRW_REQUIRE_BROWSER=1", pytrace=False)
+            pytest.skip(reason)
+        tab = browser.new_page(viewport={"width": 1200, "height": 900})
+        errors: list[str] = []
+        tab.on("pageerror", lambda exc: errors.append(str(exc)))
+        tab.route(f"{ORIGIN}/**", serve)
+        yield tab
+        browser.close()
+        assert errors == [], f"page errors: {errors}"
+
+
+def _state(page: Page, key: str) -> object:
+    return page.evaluate(f"window.calibratorState().{key}")
+
+
+def test_load_recalculate_and_narrow(page: Page) -> None:
+    page.goto(PAGE)
+    expect(page.locator("#cal-file-h")).to_have_text("sample_cohort.xlsx")
+    expect(page.locator("#cal-rows tr")).to_have_count(60)
+    expect(page.locator("#cal-showing")).to_have_text("Showing 60 of 60")
+    expect(page.locator("#cal-chart path")).to_have_count(3)
+    new_mean = page.locator('[data-figure="mean"] [data-new]')
+    expect(new_mean).to_have_text("75.0")
+
+    # An arrow raises the target; the recalculation moves New with it.
+    page.get_by_role("button", name="Raise Mean by 1").click()
+    expect(page.locator("#cal-mean")).to_have_value("76")
+    expect(new_mean).to_have_text("76.0")
+
+    # A typed weight recalculates too, and its share is redrawn.
+    weight = page.locator('[data-weight="0"]')
+    weight.fill("40")
+    page.wait_for_function("window.calibratorState().result.figures.mean[2] !== null")
+    expect(page.locator("#cal-weights")).to_contain_text("Total weight 130")
+    page.wait_for_function("window.calibratorState().weights[0] === 40")
+
+    # The smoothing box and slider stay in step, both ways.
+    page.locator("#cal-slider").fill("0.2")
+    expect(page.locator("#cal-smoothing")).to_have_value("0.20")
+    page.locator("#cal-smoothing").fill("0.8")
+    expect(page.locator("#cal-slider")).to_have_value("0.8")
+    page.wait_for_function("window.calibratorState().settings.smoothing === 0.8")
+
+    # An invalid setting is named beside its box, and the table stays put.
+    page.locator("#cal-lower").fill("99")
+    expect(page.locator("#cal-lower-err")).not_to_be_empty()
+    page.locator("#cal-lower").fill("50")
+    expect(page.locator("#cal-lower-err")).to_be_empty()
+
+    # Search and the filter narrow the table.
+    page.locator("#cal-search").fill("S1011")
+    expect(page.locator("#cal-rows tr:visible")).to_have_count(1)
+    expect(page.locator("#cal-showing")).to_have_text("Showing 1 of 60")
+    page.locator("#cal-search").fill("")
+    page.locator("#cal-filter").select_option("tweaked")
+    expect(page.locator("#cal-showing")).to_have_text("Showing 0 of 60")
+    assert _state(page, "tweaks") == {}

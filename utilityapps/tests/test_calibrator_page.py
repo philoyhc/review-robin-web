@@ -1,10 +1,12 @@
-"""The Calibrator's page (segment U6 rung 4, the scaffold): gated by its
-grant, the empty state, and the loaded state on a synthetic sample with
-every control inert."""
+"""The Calibrator's page and routes (segment U6 rungs 4 and 5): gated by
+its grant, the empty state, loading a file (or refusing it), and the JSON
+recalculation. Synthetic data only."""
 
 from __future__ import annotations
 
+import json
 import re
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +15,9 @@ from cordware.settings import identity_settings
 from utilityapps.tests._host import host_with
 
 PAGE = "/utilities/calibrator/"
+CALC = "/utilities/calibrator/calculate"
+H = {"X-Calibrator": "1"}
+CSV = b",10,30,60\r\nStudent,Quiz,Essay,Exam\r\nA1,70,65,80\r\nA2,60,62,58\r\nA3,85,80,88\r\n"
 
 
 @pytest.fixture
@@ -20,50 +25,112 @@ def client(utility_db: None) -> TestClient:
     return TestClient(host_with(("utilities",))[0])
 
 
-def test_the_empty_state(client: TestClient) -> None:
+def _data(text: str) -> dict[str, Any]:
+    match = re.search(r'<script type="application/json" id="cal-data">(.*?)</script>', text, re.S)
+    assert match
+    return json.loads(match.group(1))
+
+
+def _body(**over: Any) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "marks": [[70, 65, 80], [60, 62, 58], [85, 80, 88]],
+        "weights": [10, 30, 60],
+        "settings": {"mean": 75, "sd": 8, "lower": 50, "upper": 95, "cutoff": 50, "smoothing": 0.5},
+        "tweaks": [],
+    }
+    body.update(over)
+    return body
+
+
+def test_the_empty_state_takes_a_file(client: TestClient) -> None:
     page = client.get(PAGE)
     assert page.status_code == 200
     assert page.headers["cache-control"] == "no-store"
     text = page.text
-    assert "<h1>Calibrator</h1>" in text
+    assert '<form method="post" action="/utilities/calibrator/load"' in text
+    assert 'name="file" id="cal-file" accept=".xlsx,.csv"' in text
     assert "Row 1 holds the <strong>weights</strong>" in text
-    assert re.search(r'<input type="file" id="cal-file"[^>]*disabled>', text)
-    assert 'class="cal-grid"' not in text
+    assert 'href="/utilities/calibrator/?sample=1"' in text
 
 
-def test_the_loaded_state_on_the_sample(client: TestClient) -> None:
-    text = client.get(PAGE, params={"sample": 1}).text
-    assert "sample_cohort.xlsx" in text
-    assert "24 students" in text
-    for heading in (
-        "Components and weights",
-        "Marks",
-        "Calibration",
-        "Overall scores",
-        "Diagnostics",
-    ):
-        assert f">{heading}</h2>" in text, heading
-    for label in ("Mean", "SD", "Lower bound", "Upper bound", "Cutoff", "Smoothing λ"):
-        assert f'<th scope="row">{label}</th>' in text, label
-    assert 'aria-label="Raise Mean by 1"' in text
-    assert "0 = linear" in text and "1 = bell" in text
-    assert "Below cutoff, unchanged" in text  # the sample's student under 50
-    assert "Showing 24 of 24" in text
-    assert "<button" in text and "disabled>Export Excel</button>" in text
+def test_loading_a_csv_answers_the_loaded_page(client: TestClient) -> None:
+    page = client.post("/utilities/calibrator/load", files={"file": ("cohort.csv", CSV)})
+    assert page.status_code == 200
+    data = _data(page.text)
+    assert data["ids"] == ["A1", "A2", "A3"]
+    assert data["headers"] == ["Quiz", "Essay", "Exam"]
+    assert data["weights"] == [10, 30, 60]
+    assert data["settings"] == {
+        "mean": 75,
+        "sd": 8,
+        "lower": 50,
+        "upper": 95,
+        "cutoff": 50,
+        "smoothing": 0.5,
+    }  # the author's defaults (Q2)
+    assert len(data["result"]["rows"]) == 3
+    assert "cohort.csv" in page.text and "3 students" in page.text
 
 
-def test_the_defaults_are_the_author_s(client: TestClient) -> None:
-    """Q2 (author, 2026-12-07): 75, 8, 50, 95, 50 and 0.50."""
-    text = client.get(PAGE, params={"sample": 1}).text
-    for field, value in (
-        ("mean", "75"),
-        ("sd", "8"),
-        ("lower", "50"),
-        ("upper", "95"),
-        ("cutoff", "50"),
-        ("smoothing", "0.50"),
-    ):
-        assert f'id="cal-{field}" value="{value}"' in text, field
+def test_a_refused_file_lists_its_reasons(client: TestClient) -> None:
+    bad = b",1\r\nID,A\r\ns1,absent\r\ns1,70\r\n"
+    page = client.post("/utilities/calibrator/load", files={"file": ("c.csv", bad)})
+    assert page.status_code == 400
+    assert "The file was not loaded." in page.text
+    assert "Row 4: the ID s1 is also in row 3." in page.text
+    assert "B3" in page.text
+
+
+def test_no_file_is_refused(client: TestClient) -> None:
+    page = client.post("/utilities/calibrator/load", data={"x": "1"})
+    assert page.status_code == 400
+    assert "Choose a .csv or .xlsx file." in page.text
+
+
+def test_the_sample_loads(client: TestClient) -> None:
+    data = _data(client.get(PAGE, params={"sample": 1}).text)
+    assert len(data["ids"]) == 60
+    assert data["filename"] == "sample_cohort.xlsx"
+
+
+def test_the_recalculation(client: TestClient) -> None:
+    reply = client.post(CALC, json=_body(), headers=H)
+    assert reply.status_code == 200
+    assert reply.headers["cache-control"] == "no-store"
+    out = reply.json()
+    assert set(out) >= {"rows", "figures", "scale", "status", "scale_note", "chart", "diagnostics"}
+    assert out["figures"]["mean"][1] == 75
+    assert len(out["chart"]["bins"]) == 13
+
+
+def test_the_recalculation_needs_the_page_s_header(client: TestClient) -> None:
+    assert client.post(CALC, json=_body()).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        _body(marks="x"),
+        _body(marks=[[70, 65]]),  # a row short of the weights
+        _body(marks=[[70, 65, 101]]),
+        _body(marks=[[70, 65, 7.5]]),
+        _body(weights=[10, 0, 60]),
+        _body(settings={"mean": 75}),
+        _body(tweaks=[{"row": 0, "column": 0, "value": 120}]),
+    ],
+)
+def test_a_malformed_recalculation_is_refused(client: TestClient, body: Any) -> None:
+    assert client.post(CALC, json=body, headers=H).status_code == 400
+
+
+def test_invalid_settings_name_their_fields(client: TestClient) -> None:
+    body = _body(
+        settings={"mean": 75, "sd": 0, "lower": 80, "upper": 60, "cutoff": 50, "smoothing": 2}
+    )
+    reply = client.post(CALC, json=body, headers=H)
+    assert reply.status_code == 422
+    assert set(reply.json()["problems"]) == {"sd", "lower", "smoothing"}
 
 
 def test_someone_not_granted_gets_a_403(
@@ -71,3 +138,4 @@ def test_someone_not_granted_gets_a_403(
 ) -> None:
     monkeypatch.setattr(identity_settings, "fake_auth_super_admin", False)
     assert client.get(PAGE).status_code == 403
+    assert client.post(CALC, json=_body(), headers=H).status_code == 403
