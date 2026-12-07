@@ -37,8 +37,9 @@ brief's D1–D13 as settled:
 - **The DASHBOARD's panel** (D9–D12): settings grid with Current, Target
   and New; smoothing box and slider in step; a smoothed inline-SVG chart
   with no library; diagnostics.
-- **Access:** the platform super-admin (D2), through `require_super_admin`
-  until the grant work lands; then it registers as grantable.
+- **Access:** grantable like any tool (D2), through
+  `require_tool("calibrator")` (segment U8 landed first: the registry
+  entry exists, grantable).
 
 **Rejected:**
 - **A JavaScript engine for instant feedback:** two implementations to
@@ -85,6 +86,20 @@ template (a wide variant), `utilityapps/spec/utilities.md`,
 `utilityapps/README.md`; with Q1, `pyproject.toml`, `requirements.txt`
 and the root `README.md`.
 
+## Status
+
+**Resumed 2026-12-07** after U7 and U8 (author's order). The author
+answered Q1–Q3 and Q6; Q4 takes the proposal.
+
+- **Rung 2, the engine** (`utilityapps/calibrator/engine.py`): ports the
+  reference's `targets` and `weighted`. The tests run the reference file
+  itself as the oracle, and the port gives the same whole marks and
+  residuals on 60 random cohorts (unequal weights, blanks, zeros, kept
+  marks, every smoothing). One change of method, not of result: the
+  common shift is solved exactly on its piecewise-linear corners rather
+  than by 60 bisection steps, landing where the bisection does (1,200 rows
+  in about 45 ms here, from about 110 ms).
+
 ## PR ladder
 
 1. **Plan and brief** (this PR): the two handoffs and the reference in
@@ -122,20 +137,16 @@ and the root `README.md`.
 
 All the author's, before rung 2 unless noted.
 
-- **Q1. openpyxl** as a dependency for `.xlsx` (proposed yes). Without it,
-  CSV only. Before rung 3.
-- **Q2. Defaults** 75, 8, 50, 95, 50, 0.50 — or targets blank until typed.
-  Before rung 4.
-- **Q3. Unweighted columns:** carried through to the export (proposed),
-  or refused. Before rung 3.
-- **Q4. A tweak that reverses a rank:** flagged, not blocked (proposed).
-  Before rung 6.
+- ~~**Q1. openpyxl**~~ — added (author, 2026-12-07).
+- ~~**Q2. Defaults**~~ — 75, 8, 50, 95, 50, 0.50 (author).
+- ~~**Q3. Unweighted columns**~~ — carried through to the export (author).
+- ~~**Q4. A tweak that reverses a rank**~~ — flagged, not blocked (the
+  proposal, taken 2026-12-07).
 - ~~**Q5. Name and path**~~ — Calibrator, `/utilities/calibrator/`
   (author, 2026-12-07).
-- **Q6. The tweak box:** type straight into the cell (proposed), or a
-  small editor showing the engine's value. Before rung 4.
+- ~~**Q6. The tweak box**~~ — type straight into the cell (author).
 - **The mock-up** (`calibration_mockup.html`) did not travel with the
-  brief. Needed by rung 4.
+  brief: the screen follows brief §6 until it does. Author, before rung 4.
 - **Excel results** for a few equal-weight cases from the 4.1.2 workbook.
   Before close.
 

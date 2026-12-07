@@ -85,6 +85,9 @@ PROSE_TESTS = (
     "residentialapps/tests/test_supportlogs_explainer.py",
     # The desktop-oriented pages follow the page map (2026-11-08).
     "residentialapps/tests/test_desktop_pages.py",
+    # The calibration engine is checked against the rules of record, which
+    # live in utilityapps/docs (segment U6, 2026-12-07).
+    "utilityapps/tests/test_calibrator_engine.py",
 )
 
 # What the residential lane runs beside the prose lane's tests: Residential's
