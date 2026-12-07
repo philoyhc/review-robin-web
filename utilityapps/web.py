@@ -80,6 +80,9 @@ def chrome(request: Request) -> dict[str, object]:
         "viewer": viewer,
         "initials": initials(viewer.display_label) if viewer else "?",
         "top_line": institution_name(),
+        # The account menu's Admin (`cordware/spec/header_chrome.md` §4):
+        # the super-admin's, omitted on the Admin page itself.
+        "admin_entry": bool(viewer and viewer.is_super_admin) and not here.startswith("/admin"),
         "places": [
             {"label": label, "path": path, "current": here == path} for label, path in PLACES
         ],

@@ -1,0 +1,42 @@
+{% extends "utilities/base.html" %}
+{# The Admin page, scaffold (segment U8 rung 3): both cards with their
+   real copy, every control inert until rung 4 wires them. #}
+{% block title %}Admin{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+  <p class="crumbs"><a href="{{ url('/') }}">Utilities</a> › Admin</p>
+  <h1>Admin</h1>
+  <p class="sub">Add people from the directory, then tick the tools each may use. Super-admins have every tool and are not listed.</p>
+
+  <section class="card admin-card" aria-labelledby="add-h">
+    <h2 id="add-h">Add user</h2>
+    <label for="add-who">Name or email</label>
+    <div class="pills" data-scaffold>
+      <input type="text" id="add-who" autocomplete="off" placeholder="Search the directory, or paste addresses separated by commas" disabled>
+    </div>
+    <p class="note">Only people the directory knows can be added. They start with no tools.</p>
+    <div class="actions">
+      <button type="button" class="btn primary" disabled>Add user</button>
+    </div>
+  </section>
+
+  <section class="card admin-card" aria-labelledby="users-h">
+    <h2 id="users-h">Users</h2>
+    <p class="note" data-user-count>0 users</p>
+    <div class="scroll">
+      <table class="grants">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Email</th>
+            {% for tool in columns %}<th scope="col" class="c">{{ tool.name }}</th>{% endfor %}
+            <th scope="col"><span class="visually-hidden">Delete</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td colspan="{{ columns | length + 3 }}" class="note">No users have been added.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}
