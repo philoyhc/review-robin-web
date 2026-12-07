@@ -1,6 +1,6 @@
 # Segment U8 — Utilities: the admin page and per-tool grants
 
-**Opened:** 2026-12-07 · **Theme:** the super-admin grants Utilities tools to named people, from an Admin page reached through the account menu · **Related:** `utilityapps/docs/handoff_utilities_access_v0.1.md` (the brief), `utilityapps/guide/archive/segment_U7_chrome_and_landing.md` (the bar and the index this builds on), `utilityapps/guide/segment_U6_calibrator.md` (its first grantable tool), `cordware/spec/identity.md` ("Matching a person"), `applydesk/templates/applydesk/admin/operators.html` (the nearest analogue)
+**Opened:** 2026-12-07 · **Closed:** 2026-12-07 · **Theme:** the super-admin grants Utilities tools to named people, from an Admin page reached through the account menu · **Related:** `utilityapps/docs/handoff_utilities_access_v0.1.md` (the brief), `utilityapps/guide/archive/segment_U7_chrome_and_landing.md` (the bar and the index this builds on), `utilityapps/guide/segment_U6_calibrator.md` (its first grantable tool), `cordware/spec/identity.md` ("Matching a person"), `applydesk/templates/applydesk/admin/operators.html` (the nearest analogue)
 
 ## Opportunity
 
@@ -64,6 +64,36 @@ Taken 2026-12-07 at `f20154323`.
 | Utilities migrations | 3 | `ls utilityapps/alembic/versions \| wc -l` |
 | Utilities tables | 3 | `grep -n __tablename__ utilityapps/models.py` |
 
+## Status
+
+**Closed 2026-12-07** (#4417–#4421 and the close). Intended vs done:
+
+- **Ladder:** as planned, six rungs. The author's layout review at rung 4
+  put the name and its confirmed address (a pill) in one column, Delete
+  last and flush right with Cancel to its left and the question below,
+  and made only directory-confirmed addresses read as pills in the Add
+  box.
+- **Built beyond the brief:** the Photo proof of concept is scoped per
+  owner by Entra object ID (`uploaded_by_oid`, migration `u8a2photooid01`)
+  before it became grantable (brief §5); a pre-U8 photo is the
+  super-admin's alone.
+- **Diverged from the brief:** the binding is by object ID alone, unique on
+  `object_id`; the stored `tenant_id` is the adding super-admin's
+  (single-tenant). The rows partial reaches the page by `innerHTML`,
+  server-rendered and escaped, not by `textContent`. A pill for someone
+  already listed is not marked "already added": adding them refreshes
+  their snapshot.
+- **Gave-up on nothing; deferred nothing new.** Cordware: the release runs
+  `u8a1grants01` and `u8a2photooid01`; the import rules need `tools.py`,
+  `grants.py`, `access.py` changes and `admin/`.
+
+Reads: one cumulative `diff-reviewer` read (rungs 2–5, base
+`4c41a5f52`): no gate bypass; photo ownership by address, Q7 unenforced,
+a grant racing a delete, and an address in the change log fixed at rung
+5. Codex: one finding at rung 2 (a savepoint), five at rung 4 (a missing
+token, a pick over a typed entry, pills added mid-request, the table
+redraw racing saves, two additions racing), each fixed with a test.
+
 ## PR ladder
 
 1. **Plan** (this PR). Prose only.
@@ -110,9 +140,10 @@ Answered by the author on 2026-12-07; the brief's numbers.
   Users table as the current list of who holds what; no audit table
   (author).
 - ~~**Q7. Super-admins in the table**~~ — hidden (author).
-- **Graph for a granted user** (brief §5): what the checker and the
-  admin search do when the directory refuses an ordinary account's
-  token. Found at rung 4; the plan says what they see.
+- ~~**Graph for a granted user**~~ — the checker shows its existing
+  directory messages (renew and check again; "sign out and in again";
+  a `503` with no token), `utilityapps/spec/email_check.md` "Access"; the
+  Admin search is the super-admin's alone.
 
 ## Out of scope
 

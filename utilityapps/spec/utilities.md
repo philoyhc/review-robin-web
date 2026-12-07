@@ -33,13 +33,19 @@ the two differ.
     (`utilityapps/models.py`); no RRW, Residential or Apply Desk model is
     shared. Tables: `photo_poc_photos` (`PhotoPocPhoto`), `mail_poc_sends`
     (`MailPocSend`) and `diagnostic_events` (`DiagnosticEvent`), the last
-    shared by every tool's diagnostics log through its `source` column.
+    shared by every tool's diagnostics log through its `source` column;
+    `utility_users` (`UtilityUser`) and `utility_grants` (`UtilityGrant`),
+    the Admin page's people and their tools (segment U8). `utility_users`
+    is unique on `public_id` and on `object_id` (lower-cased); a grant is
+    unique on `(user_id, tool_key)`. `photo_poc_photos.uploaded_by_oid`
+    (nullable) holds the uploader's object ID.
   - **Migrations** are Utilities' own history, `utilityapps/alembic/`,
     run with `alembic -c utilityapps/alembic.ini`. Its version table is
     `utilityapps_alembic_version`, so it is never mistaken for RRW's, and
     its autogenerate compares only Utilities' own tables. `u4a1photopoc01`
     creates `photo_poc_photos`; `u5a1mailpoc01` creates `mail_poc_sends`
-    and `diagnostic_events`.
+    and `diagnostic_events`; `u8a1grants01` creates `utility_users` and
+    `utility_grants`; `u8a2photooid01` adds `uploaded_by_oid`.
 - Each tool is a feature module inside this one application. A tool with
   a materially different trust boundary becomes its own mount instead.
 
@@ -54,12 +60,13 @@ does the other applications' probes. Cordware's deployment excluded it on
 
 | Page | Path | Reached by |
 |---|---|---|
-| Index | `/` (the bare mount) | Resolves the viewer, `401` with none. The platform super-admin sees every tool, built or coming, as a card from `utilityapps/tools.py`, in its order, four across; anyone else sees the bar and "No tools have been given to you yet." Each tool gates its own routes. |
-| Email Address Checker | `/email-check/` and the steps it posts to | The platform super-admin only (`utilityapps/spec/email_check.md` "Access") |
-| Telegram egress probe | `/diagnostics/telegram-egress`, and `…/run` it posts to | The platform super-admin only. An operator diagnostic |
-| Interop proof of concept | `/interop-poc/` | The platform super-admin only. A working model for the next application that hands work to Review Robin |
-| Photo proof of concept | `/photo-poc/` | The platform super-admin only. A model for participant photos without Blob storage (segment U4, `utilityapps/guide/archive/segment_U4_photo_poc.md`) |
-| Mail proof of concept | `/mail-poc/` | The platform super-admin only. A model for sending as Cordware's notifications mailbox at set times with nobody signed in (segment U5, `utilityapps/guide/archive/segment_U5_scheduled_mail_poc.md`) |
+| Index | `/` (the bare mount) | Resolves the viewer, `401` with none. The platform super-admin sees every tool, built or coming, as a card from `utilityapps/tools.py`, in its order, four across. A listed user (see Access) sees the cards of the tools granted to them, never naming the others, or "No tools have been given to you yet." when they hold none. Anyone not listed gets `403`. Each tool gates its own routes. |
+| Admin | `/admin`, with the routes under it | The platform super-admin only (see Admin page) |
+| Email Address Checker | `/email-check/` and the steps it posts to | The super-admin and users granted it (`utilityapps/spec/email_check.md` "Access") |
+| Telegram egress probe | `/diagnostics/telegram-egress`, and `…/run` it posts to | The super-admin and users granted it. An operator diagnostic |
+| Interop proof of concept | `/interop-poc/` | The platform super-admin only, never grantable. A working model for the next application that hands work to Review Robin |
+| Photo proof of concept | `/photo-poc/` | The super-admin and users granted it. A model for participant photos without Blob storage (segment U4, `utilityapps/guide/archive/segment_U4_photo_poc.md`) |
+| Mail proof of concept | `/mail-poc/` | The platform super-admin only, never grantable. A model for sending as Cordware's notifications mailbox at set times with nobody signed in (segment U5, `utilityapps/guide/archive/segment_U5_scheduled_mail_poc.md`) |
 
 A card links to its tool's first page; a coming tool's Open is inert.
 
@@ -74,6 +81,67 @@ A card links to its tool's first page; a coming tool's Open is inert.
 - **Accent.** Amber is the favicon's, the bar's and the index's Open
   buttons only; nothing in a tool's page. Status uses `--warn`, never the
   accent.
+
+## Access
+
+Segment U8 (`utilityapps/guide/archive/segment_U8_admin_and_grants.md`).
+
+- **The gate** is `require_tool("<key>")` (`utilityapps/access.py`) on each
+  grantable tool's router, `key` being the tool's stable key in
+  `utilityapps/tools.py`; a test holds the gated routers and the registry
+  together. `require_super_admin` gates the Admin page and the tools that
+  are never grantable (`grantable=False`: the Interop and Mail proofs of
+  concept). Nobody signed in gets `401`; anyone signed in and not allowed
+  gets a bare `403` page ("Not available"), with no invitation to ask.
+- **The super-admin** passes every gate with no database read, so a
+  database fault cannot lock them out.
+- **A listed user** is a row of `utility_users` and passes a tool's gate
+  when a `utility_grants` row names its key. A grant for a key no longer
+  grantable is ignored. A deleted user is refused on their next request.
+- **Binding is by Entra object ID** (`Identity.principal_id`, compared
+  lower-cased), never by an address (`cordware/spec/identity.md` "Matching
+  a person"). The name and address kept on a row are display snapshots.
+
+## Admin page
+
+`/admin`, the platform super-admin only (`require_super_admin`), reached
+from the account menu's *Admin* entry (`cordware/spec/header_chrome.md`
+§4). Every response is `no-store`.
+
+- **Add user**: a box that searches the directory after two characters
+  (`GET /admin/people?q=…`, as the signed-in super-admin; a failure is a
+  `502` whose message says whether the directory access expired) and takes
+  typed or pasted addresses as pills, up to 50 at once. *Add user* posts
+  `POST /admin/users` (JSON `{"people": [{"address", "id"}]}`).
+- **The server resolves every address** exactly against the directory
+  (`find_users`), all lookups before any write, so a directory failure adds
+  nobody. A pick's object ID is used only if the lookup returns it; the
+  object ID the directory gives is what is stored. Someone already listed
+  keeps their row (their snapshots refresh); a new row starts with no tools.
+- **Refused, with the reason beside the address** and the rest still added:
+  an address the directory does not know (the list holds only real
+  accounts), one that more than one account has and the page did not pick,
+  and a super-admin, who holds every tool and is never listed (they are
+  also hidden from the Users table).
+- **Users**: Name (with the address), one checkbox per grantable tool, and
+  *Delete*. A checkbox saves at once: `POST` ticks and `DELETE` clears
+  `/admin/users/{public_id}/grants/{tool_key}`; a failure restores the box.
+  *Delete* asks in the row, then `DELETE /admin/users/{public_id}`, which
+  removes the user and their grants. Every write is idempotent.
+- **Every write carries the header `X-Utilities-Admin: 1`**, which only the
+  page's script sends (as the photo and mail proofs of concept's); without
+  it, `403`. An unknown tool key is `400`, an unlisted user on a grant `404`.
+- **The Users rows** come back from `POST /admin/users` as `rows_html`,
+  rendered and escaped by the server (`admin/_rows.html`); the page
+  inserts that, and directory text elsewhere reaches the page by
+  `textContent` only.
+- **The change log**: structured events on `utilityapps.grants`,
+  `utilities.user_added`, `utilities.grant_added`,
+  `utilities.grant_removed` and `utilities.user_deleted`, carrying the
+  acting super-admin's and the subject's object IDs and, for a grant, the
+  tool key; never an address. A change that changes nothing logs nothing.
+  The Users table is the current record of who holds what; there is no audit
+  table.
 
 ## Telegram egress probe
 
@@ -105,8 +173,8 @@ Test replaces it.
   Cordware form (`docs/security_posture.md`, "CSRF posture"), so no token:
   that is a platform property no in-app test can show. No Easy Auth
   exclusion: the probe is behind sign-in like every other page.
-- **No feature flag:** the probe reads no setting, and the
-  super-admin gate is the access control.
+- **No feature flag:** the probe reads no setting, and its grant
+  (`require_tool("telegram_egress")`) is the access control.
 
 ## Interop proof of concept
 
@@ -230,8 +298,12 @@ Utilities' own database, with no Blob storage.
 - **The writes carry the header `X-Photo-Poc: 1`**, which only the page's
   own script sends: a cross-site form cannot set it, and a cross-site
   script would need a preflight the host never answers. Without it, `403`.
-- **Every route**, the image included, is the platform super-admin's
-  alone: anyone else `403`, nobody signed in `401`.
+- **Every route**, the image included, is gated by the tool's grant
+  (Access): `403` for anyone without it, `401` for nobody signed in.
+- **Per owner.** A photo is saved with its uploader's object ID
+  (`uploaded_by_oid`); a granted user lists, reads and deletes only their
+  own, and another's is a `404`. The super-admin sees and deletes every
+  photo. A photo saved with no object ID belongs to no granted user.
 - **Retention.** A proof of concept on the author's own test photos:
   each can be deleted. Real participant photos need a retention rule
   first (PDPA).
