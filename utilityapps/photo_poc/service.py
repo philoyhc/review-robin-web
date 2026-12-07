@@ -225,26 +225,32 @@ def save(session: Session, data: bytes, frame: Frame, uploaded_by: str) -> Photo
     return photo
 
 
-def get(session: Session, public_id: str) -> PhotoPocPhoto | None:
+def get(session: Session, public_id: str, owner: str | None = None) -> PhotoPocPhoto | None:
+    """A photo by its public ID; with ``owner``, only one they saved."""
     if len(public_id) != _ID_LENGTH or any(c not in _ALPHABET for c in public_id):
         return None
-    return session.execute(
-        select(PhotoPocPhoto).where(PhotoPocPhoto.public_id == public_id)
-    ).scalar_one_or_none()
+    query = select(PhotoPocPhoto).where(PhotoPocPhoto.public_id == public_id)
+    if owner is not None:
+        query = query.where(PhotoPocPhoto.uploaded_by == owner)
+    return session.execute(query).scalar_one_or_none()
 
 
-def list_photos(session: Session) -> list[PhotoPocPhoto]:
-    """Every saved photo, newest first."""
+def list_photos(session: Session, owner: str | None = None) -> list[PhotoPocPhoto]:
+    """Every saved photo, newest first; with ``owner``, only theirs."""
+    query = select(PhotoPocPhoto)
+    if owner is not None:
+        query = query.where(PhotoPocPhoto.uploaded_by == owner)
     return list(
         session.execute(
-            select(PhotoPocPhoto).order_by(PhotoPocPhoto.created_at.desc(), PhotoPocPhoto.id.desc())
+            query.order_by(PhotoPocPhoto.created_at.desc(), PhotoPocPhoto.id.desc())
         ).scalars()
     )
 
 
-def delete(session: Session, public_id: str) -> bool:
-    """Delete a photo; whether one was there. Commits."""
-    photo = get(session, public_id)
+def delete(session: Session, public_id: str, owner: str | None = None) -> bool:
+    """Delete a photo (with ``owner``, only one they saved); whether one
+    was there. Commits."""
+    photo = get(session, public_id, owner)
     if photo is None:
         return False
     session.delete(photo)

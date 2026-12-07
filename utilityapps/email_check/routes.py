@@ -25,7 +25,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from cordware.graph import GraphError, directory_for
-from utilityapps.access import require_super_admin
+from utilityapps.access import require_tool
 from utilityapps.email_check import check, csvio
 from utilityapps.web import templates, url_path
 
@@ -47,7 +47,7 @@ _FORM_PART_LIMIT = _CARRIED_LIMIT
 _NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 
 
-router = APIRouter(prefix="/email-check", dependencies=[Depends(require_super_admin)])
+router = APIRouter(prefix="/email-check", dependencies=[Depends(require_tool("email_check"))])
 
 
 def _page(

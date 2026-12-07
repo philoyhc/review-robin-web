@@ -22,13 +22,13 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from cordware.identity import resolve_identity
-from utilityapps.access import require_super_admin
+from utilityapps.access import require_tool
 from utilityapps.db import get_session
 from utilityapps.models import PhotoPocPhoto
 from utilityapps.photo_poc import service
 from utilityapps.web import templates, url_path
 
-router = APIRouter(prefix="/photo-poc", dependencies=[Depends(require_super_admin)])
+router = APIRouter(prefix="/photo-poc", dependencies=[Depends(require_tool("photo_poc"))])
 
 DbSession = Annotated[Session, Depends(get_session)]
 
@@ -52,6 +52,16 @@ def _tile(request: Request, photo: PhotoPocPhoto) -> dict[str, str]:
     }
 
 
+def _owner(request: Request) -> str | None:
+    """Whose photos the viewer sees and may delete: their own, by the
+    address they saved them under; every photo for the super-admin (segment
+    U8: a granted user never sees another's)."""
+    identity = resolve_identity(request)
+    if identity.is_super_admin:
+        return None
+    return identity.email or identity.name or "unknown"
+
+
 def _refused(status: int, message: str) -> JSONResponse:
     return JSONResponse({"error": message}, status_code=status, headers=_NO_STORE)
 
@@ -69,7 +79,7 @@ def page(request: Request, session: DbSession) -> Response:
             "width": width,
             "height": height,
             "write_header": WRITE_HEADER,
-            "tiles": [_tile(request, p) for p in service.list_photos(session)],
+            "tiles": [_tile(request, p) for p in service.list_photos(session, _owner(request))],
         },
         headers=_NO_STORE,
     )
@@ -126,7 +136,7 @@ async def save(request: Request, session: DbSession) -> Response:
 
 @router.get("/photos/{public_id}.jpg", name="utilities_photo_poc_photo")
 def photo(request: Request, public_id: str, session: DbSession) -> Response:
-    found = service.get(session, public_id)
+    found = service.get(session, public_id, _owner(request))
     if found is None:
         raise StarletteHTTPException(status_code=404)
     etag = f'"{found.sha256}"'
@@ -140,6 +150,6 @@ def photo(request: Request, public_id: str, session: DbSession) -> Response:
 def delete(request: Request, public_id: str, session: DbSession) -> Response:
     if request.headers.get(WRITE_HEADER) != "1":
         return _refused(403, "This page's own script deletes photos.")
-    if not service.delete(session, public_id):
+    if not service.delete(session, public_id, _owner(request)):
         return _refused(404, "That photo is not there any more.")
     return Response(status_code=204, headers=_NO_STORE)

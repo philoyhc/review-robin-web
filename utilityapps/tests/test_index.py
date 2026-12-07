@@ -63,16 +63,13 @@ def test_the_cards_render_from_the_tool_list() -> None:
     assert [t.name for t in TOOLS if t.coming] == ["Calibrator"]
 
 
-def test_someone_without_access_sees_the_bar_and_no_tools(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_someone_not_listed_gets_a_403(utility_db: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The author's Q2: the index is for those with access."""
     monkeypatch.setattr(identity_settings, "fake_auth_super_admin", False)
     page = TestClient(host_with(("utilities",))[0]).get("/utilities/")
-    assert page.status_code == 200
+    assert page.status_code == 403
     assert '<header class="topbar">' in page.text
-    assert "No tools have been given to you yet." in page.text
     assert 'class="tool"' not in page.text
-    assert 'class="open"' not in page.text
 
 
 def test_nobody_signed_in_gets_a_401(monkeypatch: pytest.MonkeyPatch) -> None:

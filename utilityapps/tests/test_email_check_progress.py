@@ -58,7 +58,7 @@ class Recording:
 
 
 @pytest.fixture
-def client() -> TestClient:
+def client(utility_db: None) -> TestClient:
     return TestClient(host_with(("utilities",))[0])
 
 

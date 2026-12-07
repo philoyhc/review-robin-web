@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import Response
 
-from utilityapps.access import require_super_admin
+from utilityapps.access import require_tool
 from utilityapps.diagnostics import telegram_egress
 from utilityapps.web import templates
 
@@ -61,7 +61,7 @@ class _Gate:
 gate = _Gate()
 probe = telegram_egress.run  # replaced in tests, which never reach Telegram
 
-router = APIRouter(prefix="/diagnostics", dependencies=[Depends(require_super_admin)])
+router = APIRouter(prefix="/diagnostics", dependencies=[Depends(require_tool("telegram_egress"))])
 
 
 def _page(request: Request, context: dict[str, object], status: int = 200) -> Response:
