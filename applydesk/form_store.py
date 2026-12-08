@@ -57,6 +57,8 @@ _FLAGS = ("exclusive", "required", "shown")
 #: How a question draws on a dossier field (segment AD4G): pre-filled and
 #: editable, or shown only; "" for none.
 PREFILL_MODES = ("", "edit", "show")
+#: How a photo is kept (segment AD4E): ``photo`` or ``document``.
+KEPT_AS = ("photo", "document")
 
 
 @dataclass(frozen=True)
@@ -97,6 +99,7 @@ def _card(row: CardRow) -> FormCard:
         exclusive=row.exclusive,
         ratio_w=row.ratio_w,
         ratio_h=row.ratio_h,
+        kept_as=row.kept_as,
         pool=row.pool,
         required=row.required,
         shown=row.shown,
@@ -242,6 +245,12 @@ def parse(sent: Any, pools: Collection[str], renamed: Mapping[str, str]) -> dict
             raise Refused(f"Card {n} chooses from no panel this exercise has.")
         out["ratio_w"] = out["ratio_w"] or "4"
         out["ratio_h"] = out["ratio_h"] or "5"
+        # Segment AD4E: how a photo is kept; optional, so a page from before
+        # sends none and keeps a photo.
+        kept_as = card.get("kept_as", "photo") or "photo"
+        if kept_as not in KEPT_AS:
+            raise Refused(f"Card {n}'s Kept as is not one of the choices.")
+        out["kept_as"] = kept_as
         # Segment AD4G: the dossier field it draws on, and how; optional,
         # so a page from before sends none.
         prefill, mode = card.get("prefill", ""), card.get("prefill_mode", "")
@@ -305,6 +314,7 @@ def _write(session: Session, exercise: Exercise, cards: list[dict[str, Any]]) ->
             "options",
             "ratio_w",
             "ratio_h",
+            "kept_as",
             "pool",
             "prefill",
             "prefill_mode",

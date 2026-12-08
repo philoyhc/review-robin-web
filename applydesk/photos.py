@@ -65,7 +65,7 @@ MAX_ANGLE = 360.0
 #: The longest file name kept (`ApplicationPhoto.file_name`).
 MAX_NAME = 255
 
-_DIGITS = re.compile(r"[0-9]{1,4}")
+_DIGITS = re.compile(r"[0-9]{1,6}")
 
 
 class PhotoRefused(ValueError):

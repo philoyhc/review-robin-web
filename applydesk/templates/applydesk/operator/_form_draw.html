@@ -159,7 +159,8 @@
       var frame = el("span", "fb-pv-frame");
       if (k) frame.style.aspectRatio = k[0] + " / " + k[1];
       input.appendChild(frame);
-      input.appendChild(el("span", "muted", "Choose a photo and frame it here" + (k ? " (kept " + k[0] + " × " + k[1] + ")." : ".")));
+      var doc = c.kept_as === "document";
+      input.appendChild(el("span", "muted", (doc ? "Photograph the page and frame it here" : "Choose a photo and frame it here") + (k ? " (kept " + k[0] + " × " + k[1] + ")." : ".")));
     }
     if (t === "people") {
       // The label names the box's own input; help, the count and any

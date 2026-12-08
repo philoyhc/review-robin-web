@@ -122,12 +122,16 @@
     if (lo) return "at least " + lo + u;
     return "";
   }
-  function kept(w, h) {
+  // As photos.kept_size: a photo 600 px on its longer side, a document
+  // 1754 px, a readable A4 page (segment AD4E).
+  function kept(w, h, as) {
     if (!/^\d+$/.test(w) || !/^\d+$/.test(h)) return null;
     var a = parseInt(w, 10), b = parseInt(h, 10);
     if (a <= 0 || b <= 0) return null;
-    return a >= b ? [600, Math.round(600 * b / a)] : [Math.round(600 * a / b), 600];
+    var n = as === "document" ? 1754 : 600;
+    return a >= b ? [n, Math.round(n * b / a)] : [Math.round(n * a / b), n];
   }
+  function keptAs(card) { return pressedV(card, "kept_as") || "photo"; }
   // As sample_data.card_summary: the two must read the same.
   function summary(card) {
     var t = card.dataset.type, s;
@@ -148,8 +152,9 @@
       return "Select people · " + [who, chosen ? chosen.textContent : "Institution-wide"].filter(Boolean).join(" · ");
     }
     if (t === "photo") {
-      var k = kept(val(card, "ratio_w"), val(card, "ratio_h"));
-      return k ? "Photo · " + val(card, "ratio_w") + ":" + val(card, "ratio_h") + ", kept " + k[0] + " × " + k[1] : "Photo · ratio not set";
+      var as = keptAs(card), kind = as === "document" ? "Document" : "Photo";
+      var k = kept(val(card, "ratio_w"), val(card, "ratio_h"), as);
+      return k ? kind + " · " + val(card, "ratio_w") + ":" + val(card, "ratio_h") + ", kept " + k[0] + " × " + k[1] : kind + " · ratio not set";
     }
     return "Title and Description · display only";
   }
@@ -173,9 +178,10 @@
     var v = card.querySelector('[data-sum="shown"]');
     v.textContent = shown ? "Shown to evaluators" : "Not shown";
     v.className = "chip " + (shown ? "chip-info" : "chip-mute");
-    var k = kept(val(card, "ratio_w"), val(card, "ratio_h"));
+    var as = keptAs(card);
+    var k = kept(val(card, "ratio_w"), val(card, "ratio_h"), as);
     card.querySelector('[data-sum="kept"]').textContent = k
-      ? "Kept as a " + k[0] + " × " + k[1] + " JPEG: 600 px on its longer side."
+      ? "Kept as a " + k[0] + " × " + k[1] + " JPEG: " + (as === "document" ? "1754 px on its longer side, a readable A4 page." : "600 px on its longer side.")
       : "Enter the ratio as two whole numbers.";
   }
   function el(tag, cls, text) {
@@ -344,6 +350,13 @@
     var b = e.target.closest("button[data-f]");
     if (!b) return;
     if (b.dataset.v) {
+      // Kept as sets the ratio it suits: A4 for a document, 4:5 for a photo
+      // (segment AD4E); the operator may change it after.
+      if (b.dataset.f === "kept_as" && b.getAttribute("aria-pressed") !== "true") {
+        var a4 = b.dataset.v === "document";
+        card.querySelector('[data-f="ratio_w"]').value = a4 ? "210" : "4";
+        card.querySelector('[data-f="ratio_h"]').value = a4 ? "297" : "5";
+      }
       card.querySelectorAll('[data-f="' + b.dataset.f + '"]').forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
     } else {
       b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true");
@@ -364,6 +377,7 @@
     card.querySelectorAll("[data-g], [data-f=options]").forEach(function (i) { i.value = ""; });
     card.querySelector('[data-f="ratio_w"]').value = "4";
     card.querySelector('[data-f="ratio_h"]').value = "5";
+    card.querySelectorAll('[data-f="kept_as"]').forEach(function (x) { x.setAttribute("aria-pressed", x.dataset.v === "photo" ? "true" : "false"); });
     var pool = card.querySelector('[data-f="pool"]');
     pool.value = pool.dataset.prev = "institution";  // the picker goes back to this
     if (window.applydeskPickRefresh) window.applydeskPickRefresh(pool);  // and its Edit link hides
@@ -399,7 +413,8 @@
           exclusive: pressed(card, "exclusive"), required: pressed(card, "required"), shown: pressed(card, "shown"),
           pool: card.querySelector('[data-f="pool"]').value,
           prefill: prefillOf(card), prefill_mode: prefillOf(card) ? (pressedV(card, "prefill_mode") || "edit") : "",
-          ratio_w: val(card, "ratio_w"), ratio_h: val(card, "ratio_h"), kept: kept(val(card, "ratio_w"), val(card, "ratio_h"))
+          ratio_w: val(card, "ratio_w"), ratio_h: val(card, "ratio_h"), kept_as: keptAs(card),
+          kept: kept(val(card, "ratio_w"), val(card, "ratio_h"), keptAs(card))
         };
       }),
       // Panels made on this page (ruling 19), for the preview tab.

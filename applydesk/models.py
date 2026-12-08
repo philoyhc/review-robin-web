@@ -941,6 +941,11 @@ class FormCard(Base):
     exclusive: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     ratio_w: Mapped[str] = mapped_column(String(6), nullable=False, default="4")
     ratio_h: Mapped[str] = mapped_column(String(6), nullable=False, default="5")
+    # Segment AD4E: a photo's *Kept as*, ``photo`` (600 px on the longer
+    # side) or ``document`` (1754 px, a readable A4 page).
+    kept_as: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="photo", server_default="photo"
+    )
     pool: Mapped[str] = mapped_column(String(80), nullable=False, default="institution")
     required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     shown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
