@@ -5,7 +5,6 @@ public-ID shape (`applydesk/ids.py`)."""
 
 from __future__ import annotations
 
-import math
 import random
 import re
 from collections.abc import Iterable, Sequence
@@ -576,6 +575,9 @@ class FormCard:
     exclusive: bool = True  # a list: choose one, else choose any
     ratio_w: str = "4"
     ratio_h: str = "5"
+    # Segment AD4E: a photo kept as a ``photo`` (600 px on the longer side)
+    # or a ``document`` (1754 px, a readable A4 page).
+    kept_as: str = "photo"
     pool: str = "institution"  # Select people: "institution" or a Panel key
     required: bool = False
     shown: bool = False  # shown to evaluators; a new card is not
@@ -817,24 +819,18 @@ def form_snapshot(exercise_id: str) -> dict[str, object]:
         "title": title,
         "description": description,
         "cards": [
-            {**asdict(c), "kept": kept_size(c.ratio_w, c.ratio_h)} for c in form_cards(exercise_id)
+            {**asdict(c), "kept": kept_size(c.ratio_w, c.ratio_h, c.kept_as)}
+            for c in form_cards(exercise_id)
         ],
     }
 
 
-def kept_size(ratio_w: str, ratio_h: str) -> tuple[int, int] | None:
-    """A photo's kept size: 600 px on its longer side, the other by the
-    ratio; None for a ratio that is not two positive whole numbers."""
-    if not (_DIGITS.fullmatch(ratio_w) and _DIGITS.fullmatch(ratio_h)):
-        return None
-    w, h = int(ratio_w), int(ratio_h)
-    if w <= 0 or h <= 0:
-        return None
-    # Half up, as the page's Math.round: Python's round() takes a half
-    # to the even side (16:7 is 262.5, kept 263 on both).
-    if w >= h:
-        return 600, math.floor(600 * h / w + 0.5)
-    return math.floor(600 * w / h + 0.5), 600
+def kept_size(ratio_w: str, ratio_h: str, kept_as: str = "photo") -> tuple[int, int] | None:
+    """A photo question's kept size (segment AD4E): `photos.kept_size`,
+    600 px on the longer side for a photo, 1754 px for a document."""
+    from applydesk import photos  # the pipeline's own rule; imported late, as it reads the models
+
+    return photos.kept_size(ratio_w, ratio_h, kept_as)
 
 
 def _span(lo: str, hi: str, unit: str = "") -> str:
@@ -1075,10 +1071,11 @@ def card_summary(c: FormCard, pools: dict[str, Pool] | None = None) -> str:
         choose = "choose one" if c.exclusive else "choose any"
         return f"List · {choose} · {options or 'no options yet'}"
     if c.type == "photo":
-        size = kept_size(c.ratio_w, c.ratio_h)
+        kind = "Document" if c.kept_as == "document" else "Photo"
+        size = kept_size(c.ratio_w, c.ratio_h, c.kept_as)
         if size is None:
-            return "Photo · ratio not set"
-        return f"Photo · {c.ratio_w}:{c.ratio_h}, kept {size[0]} × {size[1]}"
+            return f"{kind} · ratio not set"
+        return f"{kind} · {c.ratio_w}:{c.ratio_h}, kept {size[0]} × {size[1]}"
     if c.type == "people":
         pool = (pools or {}).get(c.pool)
         parts = [p for p in (_people(c.min, c.max), pool["name"] if pool else INSTITUTION) if p]

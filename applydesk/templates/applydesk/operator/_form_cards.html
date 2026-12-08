@@ -19,7 +19,7 @@
 {% import "applydesk/operator/_panel_pick.html" as pick %}
 
 {% macro field(c, summary, kept_size, card_types, pools, panels_url, open=False, dfields=()) %}
-{% set size = kept_size(c.ratio_w, c.ratio_h) %}
+{% set size = kept_size(c.ratio_w, c.ratio_h, c.kept_as) %}{% set longer = 1754 if c.kept_as == "document" else 600 %}
 <article class="fc" data-kind="field" data-type="{{ c.type }}"{% if open %} data-open{% endif %} data-key="{{ c.key }}">
   <div class="fc-head">
     {{ grip() }}
@@ -70,10 +70,17 @@
       {{ pick.new_box() }}
     </div>
     <div class="fc-row g-photo">
+      {# Segment AD4E: Document keeps a readable A4 page; choosing it sets the ratio to A4. #}
+      <div class="fc-l"><span>Kept as</span>
+        <span class="seg" role="group" aria-label="Kept as">
+          <button type="button" data-f="kept_as" data-v="photo" aria-pressed="{{ 'false' if c.kept_as == 'document' else 'true' }}">Photo</button>
+          <button type="button" data-f="kept_as" data-v="document" aria-pressed="{{ 'true' if c.kept_as == 'document' else 'false' }}">Document</button>
+        </span>
+      </div>
       <label class="fc-l fc-narrow">Ratio width<input class="fc-in" data-f="ratio_w" inputmode="numeric" value="{{ c.ratio_w }}"></label>
       <span class="fc-colon" aria-hidden="true">:</span>
       <label class="fc-l fc-narrow">Ratio height<input class="fc-in" data-f="ratio_h" inputmode="numeric" value="{{ c.ratio_h }}"></label>
-      <p class="muted fc-note" data-sum="kept">{% if size %}Kept as a {{ size[0] }} × {{ size[1] }} JPEG: 600 px on its longer side.{% else %}Enter the ratio as two whole numbers.{% endif %}</p>
+      <p class="muted fc-note" data-sum="kept">{% if size %}Kept as a {{ size[0] }} × {{ size[1] }} JPEG: {{ longer }} px on its longer side{{ ", a readable A4 page" if c.kept_as == "document" }}.{% else %}Enter the ratio as two whole numbers.{% endif %}</p>
     </div>
     {# Segment AD4G: the dossier field a question draws on, of its own
        type, and how; offered where Create dossiers defines fields. #}
