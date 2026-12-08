@@ -523,6 +523,52 @@ def envelope(session: Session, row: GateTransfer) -> Envelope:
     return Envelope("sessions", body, creates=True)
 
 
+def set_up_only(session: Session, public_id: str) -> dict[int, str]:
+    """A real exercise's live gates set up in Review Robin, rosters not
+    sent (ruling 80), each to the transfer that created its draft, which a
+    discard names (§6b). Read before Process saves, so a gate it removes
+    can have its empty draft discarded (segment AD6 rung 5b)."""
+    if simulated(public_id):
+        return {}
+    gates = session.scalars(
+        select(Gate)
+        .join(Exercise, Exercise.id == Gate.exercise_id)
+        .where(
+            Exercise.public_id == public_id,
+            Gate.retired_at.is_(None),
+            Gate.rr_state == "set_up",
+        )
+    ).all()
+    held = {g.id: _creator(session, g) for g in gates}
+    return {gate_id: creator for gate_id, creator in held.items() if creator}
+
+
+def discards(session: Session, held: dict[int, str]) -> list[dict[str, object]]:
+    """For each gate in ``held`` that Process's save just removed, the
+    discard of its empty draft (§6b) for the page to send: the path under
+    Review Robin's handoff routes, the envelope with its own new transfer,
+    and the session's code to name it by. Flushed state is read."""
+    out: list[dict[str, object]] = []
+    for gate_id, creator in held.items():
+        gate = session.get(Gate, gate_id)
+        if gate is None or gate.retired_at is None:
+            continue
+        out.append(
+            {
+                "path": f"{creator}/discard",
+                "code": _code_of(session, gate),
+                "body": {
+                    "protocol": handoff.PROTOCOL,
+                    "protocol_version": 1,
+                    "transfer_id": str(uuid.uuid4()),
+                    "source_app": handoff.SOURCE_APP,
+                    "operation": "reviewrobin.discard_draft_session",
+                },
+            }
+        )
+    return out
+
+
 #: What the card says of each refusal Review Robin may answer (§5–§7).
 REFUSED_SAID = {
     "not_authorized": "Review Robin refused: you are not an operator there. Ask for operator"

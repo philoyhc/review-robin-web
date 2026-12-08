@@ -7,7 +7,10 @@
    kept) reloads the page, which says it saved once back; a page naming
    `data-fb-strict` says that instead when edits made meanwhile cannot be
    saved before the reload. The page counts as saved only if
-   nothing changed while the save was on its way. #}
+   nothing changed while the save was on its way. A page naming
+   `data-fb-after` (a global function's name) has it run on the saved
+   reply first; what its promise gives is said after *Saved.* (Process's
+   discards, segment AD6 rung 5b). #}
 <script>
 (function () {
   var NOTE = "applydesk-page-saved";
@@ -36,7 +39,16 @@
       fetch(btn.dataset.fbSave, { method: "POST", headers: { "Content-Type": "application/json" }, body: sent, credentials: "same-origin" })
         .then(function (r) { return r.json().then(function (got) { return [r.ok, got]; }, function () { return [false, null]; }); })
         .then(function (got) {
+          var after = window[btn.dataset.fbAfter || ""];
+          if (!got[0] || typeof after !== "function") return got;
+          return Promise.resolve(after(got[1])).then(
+            function (more) { return [got[0], got[1], more || ""]; },
+            function () { return got; }
+          );
+        })
+        .then(function (got) {
           btn.disabled = false;
+          var done = got[2] ? (btn.dataset.fbSaved || "Saved.") + " " + got[2] : (btn.dataset.fbSaved || "Saved.");
           if (got[0]) {
             // Edits made while the save was on its way are not in it (Codex):
             // the page stays unsaved until a later Save carries them.
