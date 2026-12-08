@@ -1,0 +1,2 @@
+{# An answer as a page reads it: a photo question's picture where it holds
+   one, at its own route (segment AD4E), else the answer's text. #}{% if pictures and key in pictures %}<img class="ap-photo-shown" src="{{ pictures[key] }}" alt="{{ label }}: {{ value }}" loading="lazy">{% else %}{{ value }}{% endif %}

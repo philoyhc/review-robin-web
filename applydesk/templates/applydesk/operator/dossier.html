@@ -57,7 +57,7 @@
 <section class="card" data-od-card="shown">
   <h2>Shown to evaluators</h2>
   <p class="muted em-help">The answers evaluators read{% if exercise.blind %}, the applicant's name redacted{% endif %}.</p>
-  <dl class="facts">{% for label, value in shown %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{{ value }}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl>
+  <dl class="facts">{% for label, value, key in shown %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{% include "applydesk/_answer_value.html" %}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl>
 </section>
 {% else %}
 {% for heading, flag, help in (("Shown to evaluators", true, "The dossier fields evaluators read."), ("Not shown", false, "The dossier fields kept from evaluators.")) %}

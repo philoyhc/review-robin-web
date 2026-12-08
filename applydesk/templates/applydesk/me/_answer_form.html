@@ -53,7 +53,7 @@
         {% set doc = c.kept_as == "document" %}
         {% set have = held.get(c.key) %}
         <div class="ap-photo" data-ap-photo data-ratio="{{ c.ratio_w }}/{{ c.ratio_h }}" data-max="{{ photo_limits[c.kept_as] * 1024 * 1024 }}" data-mb="{{ photo_limits[c.kept_as] }}">
-          {% if have %}<p class="ap-photo-held" data-ap-held>Kept: <strong>{{ have.file_name or "picture" }}</strong> <span class="muted">({{ have.width }} × {{ have.height }})</span></p>{% endif %}
+          {% if have %}<p class="ap-photo-held" data-ap-held>{% if pictures.get(c.key) %}<img src="{{ pictures[c.key] }}" alt="">{% endif %}Kept: <strong>{{ have.file_name or "picture" }}</strong> <span class="muted">({{ have.width }} × {{ have.height }})</span></p>{% endif %}
           <label class="ap-photo-drop" data-ap-drop>
             <strong>{% if have %}Choose another {{ "picture" if doc else "photo" }}{% else %}Choose a {{ "picture of the page" if doc else "photo" }}{% endif %}, or drop it here</strong>
             <span class="muted">JPEG, PNG or WebP · {{ photo_limits[c.kept_as] }} MB at most</span>
