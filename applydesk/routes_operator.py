@@ -2457,6 +2457,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
     if app.state == "Draft":  # no dossier until it is submitted (ruling 32)
         raise HTTPException(status_code=404)
     row = next((r for r in plan.rows if r.dossier.key == app.public_id), None)
+    answered = extract.answered_by(exercise, app)
     return render(
         request,
         "applydesk/operator/dossier.html",
@@ -2470,7 +2471,8 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
         columns=plan.columns,
         cells=row.cells if row else {},
         going_on=stages.going_on,
-        shown=extract.answered_by(exercise, app)[0],
+        shown=answered[0],
+        not_shown=answered[1],
         pictures={
             key: url_path(
                 request,

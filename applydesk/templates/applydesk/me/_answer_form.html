@@ -248,7 +248,11 @@
         e.preventDefault();
         drop.classList.remove("over");
         if (!e.dataTransfer || !e.dataTransfer.files.length) return;
-        input.files = e.dataTransfer.files;
+        // One file only: the input takes one, and the server one per
+        // question (the cumulative read: several dropped failed the post).
+        var one = new DataTransfer();
+        one.items.add(e.dataTransfer.files[0]);
+        input.files = one.files;
         choose(input.files[0]);
       });
       zoom.addEventListener("input", function () { if (img) { z = Math.min(4, Math.max(1, parseFloat(zoom.value))); draw(); } });

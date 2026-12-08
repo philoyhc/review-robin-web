@@ -72,6 +72,15 @@ class PhotoRefused(ValueError):
     """An upload or a frame that is not kept; the message is the applicant's."""
 
 
+def ratio_of(ratio_w: str, ratio_h: str) -> tuple[int, int] | None:
+    """A question's ratio as two positive whole numbers, or None (ASCII
+    digits only: "²" is a digit to `isdigit` but not to `int`)."""
+    if not (_DIGITS.fullmatch(ratio_w) and _DIGITS.fullmatch(ratio_h)):
+        return None
+    w, h = int(ratio_w), int(ratio_h)
+    return (w, h) if w > 0 and h > 0 else None
+
+
 def kept_size(ratio_w: str, ratio_h: str, kept_as: str = "photo") -> tuple[int, int] | None:
     """The kept size for a ratio and a *Kept as*: the longer side
     `LONGER_SIDE`, the other by the ratio, rounded half up as the page's

@@ -114,3 +114,56 @@ def test_a_draft_holds_its_picture_as_a_thumbnail(open_form: str) -> None:
         f'<img src="/applydesk/me/exercises/{open_form}/applications/{draft_id}/photos/{PHOTO}.jpg"'
         in page
     )
+
+
+def _redrafted(app_id: str) -> None:
+    session = db.new_session()
+    try:
+        row = session.scalars(select(Application).where(Application.public_id == app_id)).one()
+        row.state, row.submitted_at = "draft", None
+        session.commit()
+    finally:
+        session.close()
+
+
+def test_a_returned_to_draft_application_has_no_dossier_pictures(open_form: str) -> None:
+    """The cumulative read: a dossier whose application is a draft again
+    shows no picture, to evaluators or to operators (ruling 32)."""
+    client, app_id, dossier_id = _submitted(open_form)
+    _redrafted(app_id)
+    me = f"/applydesk/me/exercises/{open_form}/dossiers/{dossier_id}/photos/{SCAN}.jpg"
+    operator = f"/applydesk/operator/exercises/{open_form}/dossiers/{dossier_id}/photos/{SCAN}.jpg"
+    assert client.get(me).status_code == 404
+    assert client.get(operator).status_code == 404
+
+
+def test_a_viewer_the_dossier_page_refuses_reads_no_picture(
+    open_form: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _, dossier_id = _submitted(open_form)
+    from applydesk import gate
+
+    monkeypatch.setattr(gate, "reaches_placeholders", lambda request: False)
+    url = f"/applydesk/me/exercises/{open_form}/dossiers/{dossier_id}/photos/{SCAN}.jpg"
+    assert client.get(url).status_code == 404
+
+
+def test_operators_see_a_picture_kept_from_evaluators(open_form: str) -> None:
+    """The cumulative read: a scan marked *Not shown* is still read by the
+    exercise's operators, on the dossier's *Not shown to evaluators* card."""
+    client, _, dossier_id = _submitted(open_form)
+    base = f"/applydesk/operator/exercises/{open_form}/dossiers/{dossier_id}"
+    page = client.get(base).text
+    not_shown = page.split('data-od-card="not-shown"', 1)[1]
+    assert f'src="{base}/photos/{PHOTO}.jpg"' in not_shown
+    assert 'alt="Photo"' in not_shown  # the question, never the file's name
+
+
+def test_someone_else_cannot_post_to_an_application(
+    open_form: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cumulative read: ownership is checked before the body is read."""
+    client, app_id, _ = _submitted(open_form)
+    monkeypatch.setattr(participant, "owns", lambda person, public_id: False)
+    reply = client.post(_url(open_form, app_id), data={"revision": "0", "action": "save"})
+    assert reply.status_code == 404

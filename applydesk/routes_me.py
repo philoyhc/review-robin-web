@@ -231,7 +231,7 @@ async def save_application(request: Request, exercise_id: str, application_id: s
     photo question's picture comes as a file with its frame (segment AD4E),
     so the body is bounded by the version's photo questions first."""
     same_site(request)
-    asked = await run_in_threadpool(_photo_questions, application_id)
+    asked = await run_in_threadpool(_photo_questions, request, exercise_id, application_id)
     limit = _BODY_BASE + sum(photos.MAX_UPLOAD_BYTES.get(c.kept_as, 0) for c in asked.values())
     length = request.headers.get("content-length", "")
     # A version with photo questions takes a body only of a stated size, as
@@ -264,8 +264,16 @@ _FILE, _FRAME, _REMOVE = "__file", "__frame", "__remove"
 _FRAME_TEXT = re.compile(r"-?[0-9]{1,6}(?:\.[0-9]{1,6})?(?:,-?[0-9]{1,6}(?:\.[0-9]{1,6})?){3}")
 
 
-def _photo_questions(application_id: str) -> dict[str, sample_data.FormCard]:
-    """The photo questions the application's version asks, by key."""
+def _photo_questions(
+    request: Request, exercise_id: str, application_id: str
+) -> dict[str, sample_data.FormCard]:
+    """The photo questions the application's version asks, by key: 404
+    unless the viewer owns it in this exercise, checked before the body is
+    read (the cumulative read, AD4E)."""
+    found = exercise_or_404(exercise_id)
+    app = application_or_404(found, application_id)
+    if not participant.owns(_person(request), app.public_id):
+        raise HTTPException(status_code=404)
     session = db.new_session()
     try:
         row = session.scalar(select(Application).where(Application.public_id == application_id))
@@ -279,8 +287,11 @@ def _frame(text: object, card: sample_data.FormCard) -> photos.Frame | None:
     not four plain decimals: the picture is then fitted, centered)."""
     if not isinstance(text, str) or _FRAME_TEXT.fullmatch(text) is None:
         return None
+    ratio = photos.ratio_of(card.ratio_w, card.ratio_h)
+    if ratio is None:
+        return None
     cx, cy, width, angle = (float(v) for v in text.split(","))
-    return photos.Frame(cx, cy, width, angle, ratio=(int(card.ratio_w), int(card.ratio_h)))
+    return photos.Frame(cx, cy, width, angle, ratio=ratio)
 
 
 def _pictures(
@@ -299,11 +310,7 @@ def _pictures(
         try:
             if key in pictures:
                 name, data = pictures[key]
-                ratio = (
-                    (int(card.ratio_w), int(card.ratio_h))
-                    if card.ratio_w.isdigit() and card.ratio_h.isdigit()
-                    else None
-                )
+                ratio = photos.ratio_of(card.ratio_w, card.ratio_h)
                 photos.keep(
                     session,
                     exercise,
@@ -508,6 +515,8 @@ def application_photo(
     """A picture an applicant's application holds (segment AD4E): to its
     applicant only, as the application page itself."""
     found = exercise_or_404(exercise_id)
+    if not _on_me(found):  # as the application page (the cumulative read)
+        raise HTTPException(status_code=404)
     app = application_or_404(found, application_id)
     if not participant.owns(_person(request), app.public_id):
         raise HTTPException(status_code=404)
