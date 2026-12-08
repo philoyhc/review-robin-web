@@ -56,6 +56,14 @@ Taken 2026-12-08 at `5a16108`.
 | Non-test writers of `GateResultValue` | 2 | `grep -rln 'GateResultValue(' applydesk --include=*.py \| grep -v tests` |
 | "simulated" in `applications.md` | 5 | `grep -ci simulated applydesk/spec/applications.md` |
 
+## Status
+
+Open; the cumulative read's base is `2e17723`.
+- Rungs 2 and 3 land as one PR (2026-12-08): prepare/record without the card's send would leave every real gate pending on `main` between them.
+- The browser test answers Review Robin's handoff routes with a stub that follows the contract; a real draft made across both applications is the close's end-to-end check, since no test yet runs both packages' databases on one host.
+- A gate's name and code lock once its session is made (Codex on #4444): Review Robin's update keeps both (its name and code rows are fill-blanks), so a rename re-sent would be recorded and never land. A step with another name or code is refused `renamed`; the operator renames the session in Review Robin.
+- A re-send carries the gate's instrument too (Codex on #4444): Apply Desk's profile takes the instrument lock, so the instrument's rows are its to send (`handoff.owned`, matching Review Robin's `linked_settings.is_owned`); a changed field or mode reaches the draft.
+
 ## PR ladder
 
 1. **Plan** (this file), its README row and the roadmap row's pointer. Prose only.
@@ -80,8 +88,8 @@ Taken 2026-12-08 at `5a16108`.
 
 ## Open questions
 
-- **The operator's rights in Review Robin.** A real send needs the Apply Desk operator to be a Review Robin operator too (`require_operator`). Recommended: say so on the card when Review Robin refuses, and grant rights by hand for the live test; nothing automatic. The author decides.
-- **Results a pull relays.** The browser relays what Review Robin answered (Rejected, above). Recommended: accept this for the MVP. The author decides.
+- Answered (author, 2026-12-08): Review Robin operator rights are granted by hand for the live test; the card says so when Review Robin refuses.
+- Answered (author, 2026-12-08): what the browser relays from Review Robin is accepted for the MVP.
 
 ## Out of scope
 

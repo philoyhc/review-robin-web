@@ -82,10 +82,13 @@
   function draw() {
     var head = document.querySelector(".ev-head [data-gate-state]"), why = document.querySelector(".ev-head [data-gate-why]");
     var fixed = DATA.opened ? (DATA.state === "Detached" ? "Detached: unlinked in Review Robin" : "Opened in Review Robin: it is Review Robin's to change now") : "";
+    // Once its session is made, its name and code are Review Robin's: an
+    // update cannot rename it (Codex on #4444).
+    var named = fixed || (rec || setUp() ? "Named in Review Robin: rename it there" : "");
     [nameIn, codeIn].forEach(function (el) {
-      el.disabled = !!fixed;
+      el.disabled = !!named;
       el.removeAttribute("data-rr-wait");
-      if (fixed) el.title = fixed; else el.removeAttribute("title");
+      if (named) el.title = named; else el.removeAttribute("title");
     });
     sendBtn.removeAttribute("data-rr-wait");
     resendBtn.removeAttribute("data-rr-wait");
@@ -218,9 +221,83 @@
   // reloads to draw it, saying what was saved once it has.
   var SAID = "applydesk-rr-said:" + DATA.ex + ":" + DATA.key;
   var busy = false;
+  function done(text) {
+    busy = false;
+    said.textContent = text;
+    draw();
+  }
+  // Segment AD6: a real gate's step is prepared on Apply Desk's server,
+  // sent from here to Review Robin (`spec/handoffs.md` §1: the operator's
+  // own browser, one origin), and Review Robin's answer brought back to be
+  // recorded. The answer's word decides: received, retried with the same
+  // transfer, or refused (§7).
+  function relay(p, tab) {
+    said.textContent = "Sending to Review Robin…";
+    fetch(DATA.rrHandoffs + p.path, {
+      method: "POST",
+      credentials: "same-origin",
+      redirect: "manual",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(p.body)
+    }).then(function (res) {
+      // Not an operator in Review Robin: its gate redirects (§2).
+      if (res.type === "opaqueredirect") return { answer: "not_authorized" };
+      if (res.status >= 500) return { answer: "server_error" };
+      return res.json().then(function (got) {
+        var word = got.status || got.error;
+        return { answer: typeof word === "string" && word ? word : "unreadable", home: got.session_home_url };
+      }, function () { return { answer: "unreadable" }; });
+    }, function () { return { answer: "network" }; }).then(function (out) {
+      return fetch(POST + "/answer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ transfer: p.transfer, answer: out.answer })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (got) {
+          if (!res.ok) {
+            if (tab) tab.close();
+            done(got.error || "Not recorded: reload and try again.");
+            return;
+          }
+          DATA.revision = got.revision;
+          DATA.setUp = got.setUp;
+          DATA.sent = got.sent;
+          if (DATA.sent) rec = DATA.sent;
+          named();
+          if (got.received && tab && typeof out.home === "string" && out.home.charAt(0) === "/") {
+            tab.location.href = out.home;
+          } else if (tab) {
+            tab.close();
+          }
+          var text = got.said || "";
+          if (got.received && p.creates && !tab) text += " The new tab was blocked: Open in Review Robin ↗ opens it.";
+          done(text);
+        });
+      });
+    }).catch(function () {
+      if (tab) tab.close();
+      done("Not recorded: Apply Desk could not be reached. Press the step again to send the same transfer.");
+    });
+  }
+  // The fields show the name and code the session was made with, which
+  // may be a retried transfer's rather than what was typed since a reload
+  // (Codex on #4444): they lock once it is made, and a step with others is
+  // refused `renamed`.
+  function named() {
+    var made = rec || setUp();
+    if (made) { nameIn.value = made.name; codeIn.value = made.code; }
+  }
   function post(step) {
     if (busy) return;
     busy = true;
+    // A create opens its tab during the click, so a pop-up blocker lets it
+    // through (§1); it shows Review Robin's holding page until the draft is
+    // made, and closes if nothing is.
+    var tab = null;
+    if (DATA.live && !DATA.setUp && !DATA.sent && (step === "set_up" || step === "send")) {
+      tab = window.open(DATA.rrHandoffs + "new", "_blank");
+    }
     [setupBtn, sendBtn, resendBtn, pullBtn, concludeBtn].forEach(function (b) { b.disabled = true; b.setAttribute("data-rr-wait", ""); });
     said.textContent = "Saving…";
     fetch(POST, {
@@ -231,6 +308,12 @@
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (got) { return { ok: res.ok, got: got }; });
     }).then(function (r) {
+      if (r.ok && r.got.pending) {
+        DATA.revision = r.got.revision;
+        relay(r.got.pending, tab);
+        return;
+      }
+      if (tab) tab.close();
       busy = false;
       if (!r.ok) {
         said.textContent = r.got.error || "Not saved: reload and try again.";
@@ -247,9 +330,11 @@
       DATA.setUp = r.got.setUp;
       DATA.sent = r.got.sent;
       if (DATA.sent) rec = DATA.sent;
+      named();
       draw();
       said.textContent = r.got.said;
     }, function () {
+      if (tab) tab.close();
       busy = false;
       said.textContent = "Not saved: Apply Desk could not be reached. Try again.";
       draw();

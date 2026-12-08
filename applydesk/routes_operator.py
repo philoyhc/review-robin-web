@@ -8,7 +8,7 @@ import json
 import re
 from collections.abc import Callable
 from typing import Any, cast
-from urllib.parse import parse_qs, urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -2064,6 +2064,15 @@ def _rr_data(
         "gate": gate.label or f"Gate {gate.number}",
         "help": sample_data.help_contact(exercise),
         "rrMe": rr_me,
+        # Segment AD6: a real gate's steps are sent from the browser to
+        # Review Robin's handoff routes, beside Apply Desk on the host; a
+        # sample gate's answer from the stand-in, on the server.
+        "live": not rr_store.simulated(exercise.public_id),
+        # A path on this origin, never an absolute URL: the handoff is
+        # same-origin only (`spec/handoffs.md` §1).
+        "rrHandoffs": urlsplit(rr_me).path.removesuffix("/me") + "/operator/handoffs/"
+        if rr_me
+        else "",
     }
 
 
@@ -2251,6 +2260,18 @@ _STEP_SAID = {
 }
 
 
+#: What the card says once Review Robin has received a step (segment AD6).
+_SENT_SAID = {
+    "set_up": "Set up: Review Robin holds an empty draft, {code}, with the gate's settings and"
+    " response fields; Open in Review Robin ↗ opens it. Its rosters follow once the gate is"
+    " ready.",
+    "send": "Sent: Review Robin holds the draft session {code}, its Session Home open in the new"
+    " tab.",
+    "rosters": "Rosters sent: the draft {code} now holds its evaluators, dossiers and pairs.",
+    "resend": "Re-sent: the draft {code} now holds the files as they stand.",
+}
+
+
 #: What the card says once a pull is saved, by the state it left the
 #: gate in (segment AD2T rung 5), and once a detached gate is concluded.
 _PULL_SAID = {
@@ -2320,8 +2341,18 @@ def _gate_rr(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Re
             lambda: _bundle(request, exercise, _gate_or_404(exercise, gate_key)),
             actor,
         )
+        pending: dict[str, Any] | None = None
+        if row.status == rr_store.PENDING:
+            sent_as = rr_store.envelope(session, row)
+            pending = {
+                "transfer": row.transfer_id,
+                "path": sent_as.path,
+                "body": sent_as.body,
+                "creates": sent_as.creates,
+            }
         session.commit()
         code = row.session_code
+        now_revision = rr_store.card(exercise.public_id, found.key).revision
     except rr_store.Refused as why:
         session.rollback()
         return JSONResponse({"error": str(why), "key": why.key}, status_code=409)
@@ -2335,6 +2366,10 @@ def _gate_rr(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Re
         )
     finally:
         session.close()
+    if pending is not None:
+        # Segment AD6: the browser sends it and brings Review Robin's
+        # answer back to `gate_rr_answer`.
+        return JSONResponse({"pending": pending, "revision": now_revision})
     now = rr_store.card(exercise.public_id, found.key)
     said = "rosters" if kind == "send" and was.set_up is not None else kind
     return JSONResponse(
@@ -2345,6 +2380,67 @@ def _gate_rr(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Re
             "sent": _made_json(now.sent),
         }
     )
+
+
+@router.post(
+    "/exercises/{exercise_id}/evaluations/{gate}/rr/answer", name="applydesk_gate_rr_answer"
+)
+async def gate_rr_answer(request: Request, exercise_id: str, gate: str) -> Response:
+    """Review Robin's answer to a step the browser sent (segment AD6),
+    brought back by the card's script: recorded, the gate moved or left,
+    and what the card now shows."""
+    sent = await _page_json(request)
+    return await run_in_threadpool(_gate_rr_answer, request, exercise_id, gate, sent)
+
+
+def _gate_rr_answer(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Response:
+    exercise = exercise_or_404(exercise_id)
+    found = _gate_or_404(exercise, gate_key)
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
+    transfer, answer = got.get("transfer"), got.get("answer")
+    if (
+        not isinstance(transfer, str)
+        or not isinstance(answer, str)
+        or not 0 < len(transfer) <= 36
+        or not 0 < len(answer) <= 64
+    ):
+        return JSONResponse({"error": "Not saved: the page sent nothing to save."}, status_code=400)
+    was = rr_store.card(exercise.public_id, found.key)
+    session = db.new_session()
+    try:
+        actor = people.resolve(session, identity)
+        recorded, kind = rr_store.receive(session, exercise, found.key, transfer, answer, actor)
+        session.commit()
+    except rr_store.Refused as why:
+        session.rollback()
+        return JSONResponse({"error": str(why), "key": why.key}, status_code=409)
+    finally:
+        session.close()
+    now = rr_store.card(exercise.public_id, found.key)
+    reply: dict[str, Any] = {
+        "revision": now.revision,
+        "setUp": _made_json(now.set_up),
+        "sent": _made_json(now.sent),
+        "answer": recorded,
+    }
+    if recorded in rr_store.RECEIVED:
+        said = "rosters" if kind == "send" and was.set_up is not None else kind
+        made = now.sent if kind != "set_up" else now.set_up
+        reply["said"] = _SENT_SAID[said].format(code=made.code if made else "")
+        reply["received"] = True
+    elif recorded in rr_store.RETRY:
+        reply["said"] = (
+            "Review Robin did not answer in full; nothing has changed. Press the step again"
+            " to send the same transfer."
+        )
+    else:
+        reply["said"] = rr_store.REFUSED_SAID.get(
+            recorded, f"Review Robin refused it ({recorded}); nothing has changed."
+        )
+    return JSONResponse(reply)
 
 
 def _gate_rr_pulled(

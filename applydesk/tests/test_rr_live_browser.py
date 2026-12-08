@@ -1,0 +1,134 @@
+"""A real gate's Review Robin step in a real Chromium (segment AD6 rung 2):
+the tab opens during the click on Review Robin's holding page, the card
+posts the envelope to Review Robin's handoff route and brings its answer
+back to Apply Desk, and the tab moves to the new draft's Session Home or
+closes on a refusal. Apply Desk is served for real; Review Robin's
+handoff routes answer as `spec/handoffs.md` says they do. Skips without a
+Chromium build, as `test_form_browser.py`'s."""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Callable
+
+import pytest
+from playwright.sync_api import Page, Route, expect
+
+from applydesk import rr_store
+from applydesk.tests.test_form_browser import ORIGIN
+from applydesk.tests.test_form_browser import page as page  # the fixture, re-exported
+from applydesk.tests.test_rr_browser import INTERVIEW, _card, _said, _transfers
+
+pytestmark = pytest.mark.usefixtures("applydesk_db")
+
+HOME = "/reviewrobin/operator/sessions/s1"
+
+
+@pytest.fixture(autouse=True)
+def _live(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rr_store, "simulated", lambda public_id: False)
+
+
+def _review_robin(page: Page, create: Callable[[Route], None]) -> list[dict[str, object]]:
+    """Review Robin's handoff routes on this origin, the create answered by
+    ``create``; the bodies posted to it, in order."""
+    posted: list[dict[str, object]] = []
+
+    def serve(route: Route) -> None:
+        request = route.request
+        if request.url.endswith("/operator/handoffs/new"):
+            route.fulfill(status=200, body="<p>Holding</p>", content_type="text/html")
+        elif request.url.endswith("/operator/handoffs/sessions"):
+            posted.append(json.loads(request.post_data or "{}"))
+            create(route)
+        else:
+            route.fulfill(status=200, body="<p>Session Home</p>", content_type="text/html")
+
+    page.context.route(f"{ORIGIN}/reviewrobin/**", serve)
+    return posted
+
+
+def _created(route: Route) -> None:
+    route.fulfill(
+        status=201,
+        content_type="application/json",
+        body=json.dumps(
+            {
+                "status": "created",
+                "session_ref": "s1",
+                "session_code": "wa9juxbc2t-g3",
+                "session_home_url": HOME,
+            }
+        ),
+    )
+
+
+def test_a_set_up_reaches_review_robin_and_its_tab_opens_the_draft(page: Page) -> None:
+    posted = _review_robin(page, _created)
+    page.goto(INTERVIEW)
+    card = _card(page)
+    with page.expect_popup() as opened:
+        card.locator('[data-rr-act="setup"]').click()
+    tab = opened.value
+    expect(_said(page)).to_have_text(re.compile(r"^Set up: Review Robin holds an empty draft"))
+    tab.wait_for_url(f"**{HOME}")
+    assert len(posted) == 1
+    body = posted[0]
+    assert body["operation"] == "reviewrobin.create_draft_session"
+    assert body["source_app"] == "applydesk"
+    assert set(body["files"]) == {"settings"}  # pyright: ignore[reportArgumentType]  -- JSON
+    assert [(t.kind, t.status) for t in _transfers()] == [("set_up", "created")]
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "set_up"
+
+
+def test_not_an_operator_in_review_robin_closes_the_tab_and_says_why(page: Page) -> None:
+    def refused(route: Route) -> None:
+        # Review Robin's gate redirects someone who is not its operator (§2).
+        route.fulfill(status=303, headers={"location": "/reviewrobin/me"})
+
+    _review_robin(page, refused)
+    page.goto(INTERVIEW)
+    card = _card(page)
+    with page.expect_popup() as opened:
+        card.locator('[data-rr-act="setup"]').click()
+    tab = opened.value
+    expect(_said(page)).to_have_text(re.compile("you are not an operator there"))
+    # Closed by the card once the refusal is recorded (it may already be).
+    for _ in range(50):
+        if tab.is_closed():
+            break
+        page.wait_for_timeout(100)
+    assert tab.is_closed()
+    assert [(t.kind, t.status) for t in _transfers()] == [("set_up", "not_authorized")]
+    assert rr_store.kept("wa9juxbc2t", "g3").state == ""
+
+
+def test_a_retried_set_up_shows_the_name_and_code_it_was_made_with(page: Page) -> None:
+    """A lost answer is retried with the stored transfer; the card shows
+    that transfer's name and code once it is received, even though the
+    fields reverted on the reload between (Codex on #4444)."""
+    answers = iter(("lost", "created"))
+
+    def create(route: Route) -> None:
+        if next(answers) == "lost":
+            route.fulfill(status=502, body="Bad gateway", content_type="text/plain")
+        else:
+            _created(route)
+
+    posted = _review_robin(page, create)
+    page.goto(INTERVIEW)
+    card = _card(page)
+    card.locator("[data-rr-code]").fill("RA-INTERVIEWS")
+    with page.expect_popup():
+        card.locator('[data-rr-act="setup"]').click()
+    expect(_said(page)).to_have_text(re.compile("Press the step again"))
+    page.reload()
+    card = _card(page)
+    assert card.locator("[data-rr-code]").input_value() != "RA-INTERVIEWS"
+    with page.expect_popup():
+        card.locator('[data-rr-act="setup"]').click()
+    expect(_said(page)).to_have_text(re.compile(r"^Set up: Review Robin holds an empty draft"))
+    expect(card.locator("[data-rr-code]")).to_have_value("RA-INTERVIEWS")
+    expect(card.locator("[data-rr-code]")).to_be_disabled()
+    assert len(posted) == 2 and posted[0] == posted[1]

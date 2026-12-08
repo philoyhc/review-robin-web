@@ -372,8 +372,9 @@ contract (`applydesk/spec/applications.md`, *The Evaluations page*).
   also writes its `gate_transfer` row, in the caller's transaction with the
   audit event. `make_bundle` runs once both locks are held, so a Process or
   pairs save, which takes the exercise's lock too, cannot land between the
-  files read and the send recorded. A re-send compares digest, name and code
-  with the latest send's row. Each transfer has its own `transfer_id`; a send
+  files read and the send recorded. A re-send compares its digest with the
+  latest send's row; once the session is made, a step with another name or
+  code is refused `renamed`, Review Robin's update keeping both. Each transfer has its own `transfer_id`; a send
   after a set-up, and a re-send, name the first set-up or send's (`creating`).
 - **`record`** applies a report: sets `rr_state`, stamps each step the gate
   passed once, and replaces the gate's `gate_progress` rows, one per paired

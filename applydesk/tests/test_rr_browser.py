@@ -110,14 +110,11 @@ def test_a_change_since_sent_is_re_sent(page: Page) -> None:
     card.locator('[data-rr-act="send"]').click()
     expect(_said(page)).to_have_text(_starts("Sent (simulated)"))
     resend = card.locator('[data-rr-act="resend"]')
-    card.locator("[data-rr-name]").fill("RA interviews 2026")
-    expect(card.locator("[data-rr-changed]")).to_be_visible()
-    expect(resend).to_be_enabled()
-    resend.click()
-    expect(_said(page)).to_have_text(_starts("Re-sent (simulated): the draft"))
-    expect(card.locator("[data-rr-changed]")).to_be_hidden()
+    # Its session made, its name and code are Review Robin's (Codex on #4444).
+    expect(card.locator("[data-rr-name]")).to_be_disabled()
+    expect(card.locator("[data-rr-code]")).to_be_disabled()
     expect(resend).to_be_disabled()
-    # The files changing since (here the stored digest) marks it too.
+    # The files changing since (here the stored digest) marks it.
     session = db.new_session()
     try:
         last = session.get(GateTransfer, _transfers()[-1].id)
@@ -129,7 +126,12 @@ def test_a_change_since_sent_is_re_sent(page: Page) -> None:
     page.reload()
     card = _card(page)
     assert card.locator("[data-rr-changed]").is_visible()
-    assert card.locator("[data-rr-name]").input_value() == "RA interviews 2026"
+    resend = card.locator('[data-rr-act="resend"]')
+    expect(resend).to_be_enabled()
+    resend.click()
+    expect(_said(page)).to_have_text(_starts("Re-sent (simulated): the draft"))
+    expect(card.locator("[data-rr-changed]")).to_be_hidden()
+    expect(resend).to_be_disabled()
 
 
 def test_a_taken_code_is_refused(page: Page) -> None:

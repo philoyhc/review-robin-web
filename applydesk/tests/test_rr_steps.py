@@ -63,6 +63,18 @@ def _transfers() -> list[GateTransfer]:
         session.close()
 
 
+def _age_last_send() -> None:
+    """The files changed since the latest send: its stored digest made old."""
+    session = db.new_session()
+    try:
+        last = session.get(GateTransfer, _transfers()[-1].id)
+        assert last is not None
+        last.digest = "older"
+        session.commit()
+    finally:
+        session.close()
+
+
 def test_set_up_then_send_then_re_send_are_kept() -> None:
     client = _client()
     got = _post(client, "set_up")
@@ -86,8 +98,14 @@ def test_set_up_then_send_then_re_send_are_kept() -> None:
     assert not workflow.gate_opened(*workflow.gate_sent(EX, "g3"))
     unchanged = _post(client, "resend")
     assert unchanged.json()["key"] == "unchanged"
+    # Its session made, its name and code are Review Robin's (Codex on #4444).
     renamed = _post(client, "resend", name="RA interviews 2026")
-    assert renamed.status_code == 200 and renamed.json()["sent"]["name"] == "RA interviews 2026"
+    assert renamed.status_code == 409 and renamed.json()["key"] == "renamed"
+    _age_last_send()
+    resent = _post(client, "resend")
+    assert (
+        resent.status_code == 200 and resent.json()["sent"]["name"] == sent.json()["sent"]["name"]
+    )
     kinds = [(t.kind, t.status) for t in _transfers()]
     assert kinds == [("set_up", "created"), ("send", "updated"), ("resend", "updated")]
     first, send, resend = _transfers()
@@ -241,7 +259,8 @@ def test_each_update_names_the_transfer_that_created_the_draft(
     assert _post(client, "set_up").status_code == 200
     _approve_g3(client)
     assert _post(client, "send").status_code == 200
-    assert _post(client, "resend", name="RA interviews, renamed").status_code == 200
+    _age_last_send()
+    assert _post(client, "resend").status_code == 200
     set_up = _transfers()[0]
     assert seen == [
         ("set_up", "", ("settings",)),
