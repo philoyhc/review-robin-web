@@ -263,6 +263,7 @@
           DATA.revision = got.revision;
           DATA.setUp = got.setUp;
           DATA.sent = got.sent;
+          if (typeof got.creating === "string") DATA.creating = got.creating;
           if (DATA.sent) rec = DATA.sent;
           named();
           if (got.received && tab && typeof out.home === "string" && out.home.charAt(0) === "/") {
@@ -288,7 +289,43 @@
     var made = rec || setUp();
     if (made) { nameIn.value = made.name; codeIn.value = made.code; }
   }
-  function post(step) {
+  // Segment AD6: a real gate's pull reads Review Robin's status for its
+  // session (§10, named by the transfer that created it) and sends what it
+  // read with the pull: the lifecycle state and each reviewer's completed
+  // assignments, or that Review Robin no longer links it.
+  function readStatus() {
+    if (!DATA.creating) return Promise.resolve({ refused: "Not pulled: reload the page, then pull again." });
+    return fetch(DATA.rrHandoffs + encodeURIComponent(DATA.creating) + "/status", {
+      credentials: "same-origin",
+      redirect: "manual",
+      cache: "no-store",
+      headers: { "Accept": "application/json" }
+    }).then(function (res) {
+      if (res.type === "opaqueredirect") return { refused: "Review Robin refused: you are not an operator there. Ask for operator rights in Review Robin." };
+      return res.json().then(function (got) {
+        if (res.status === 404 && got.error === "not_linked") return { reported: { notLinked: true } };
+        if (!res.ok || typeof got.state !== "string") return { refused: "Not pulled: Review Robin answered " + (got.error || res.status) + ". Try again." };
+        // Unlinked there, the transfer still reads: its status says the
+        // session is no longer Apply Desk's (Codex on #4445).
+        if ("linked_app" in got && got.linked_app !== "applydesk") return { reported: { notLinked: true } };
+        var rows = (got.reviewers || []).filter(function (r) { return r && typeof r.email === "string"; })
+          .map(function (r) { return [r.email, Number(r.completed) || 0]; });
+        return { reported: { state: got.state, reviewers: rows } };
+      }, function () { return { refused: "Not pulled: Review Robin's answer could not be read. Try again." }; });
+    }, function () { return { refused: "Not pulled: Review Robin could not be reached. Try again." }; });
+  }
+  function post(step, reported) {
+    if (DATA.live && step === "pull" && reported === undefined) {
+      if (busy) return;
+      busy = true;
+      said.textContent = "Reading Review Robin…";
+      readStatus().then(function (r) {
+        busy = false;
+        if (r.refused) { said.textContent = r.refused; draw(); return; }
+        post("pull", r.reported);
+      });
+      return;
+    }
     if (busy) return;
     busy = true;
     // A create opens its tab during the click, so a pop-up blocker lets it
@@ -304,7 +341,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ step: step, revision: DATA.revision, name: nameIn.value.trim(), code: codeIn.value.trim() })
+      body: JSON.stringify({ step: step, revision: DATA.revision, name: nameIn.value.trim(), code: codeIn.value.trim(), reported: reported || null })
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (got) { return { ok: res.ok, got: got }; });
     }).then(function (r) {

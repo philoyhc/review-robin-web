@@ -77,6 +77,7 @@ def test_a_received_answer_records_the_step() -> None:
     assert "(simulated)" not in got["said"]
     assert rr_store.kept(EX, "g3").state == "set_up" and _events("gate.set_up") == 1
     assert got["setUp"]["code"] == f"{EX}-g3"
+    assert got["creating"] == pending["transfer"]  # what a pull's reads name (§10)
     # Recorded once: the same answer again is stale.
     assert _answer(client, pending["transfer"], "created").status_code == 409
 
@@ -147,3 +148,138 @@ def test_the_card_knows_where_review_robin_takes_a_handoff() -> None:
     page = _client().get(f"{PAGE}/g3").text
     assert '"live": true' in page
     assert '"rrHandoffs": "/reviewrobin/operator/handoffs/"' in page
+
+
+def _sent(client: TestClient) -> list[str]:
+    """g3 sent to Review Robin and received; its paired evaluators' emails."""
+    from applydesk.tests.test_rr_steps import _approve_g3
+
+    _approve_g3(client)
+    pending = _post(client, "send").json()["pending"]
+    assert _answer(client, pending["transfer"], "created").status_code == 200
+    assert rr_store.kept(EX, "g3").state == "sent"
+    from applydesk.models import Exercise, Gate, Person
+
+    session = db.new_session()
+    try:
+        gate = session.scalars(
+            select(Gate)
+            .join(Exercise, Exercise.id == Gate.exercise_id)
+            .where(Exercise.public_id == EX, Gate.key == "g3")
+        ).one()
+        held = rr_store.held_pairs(session, gate.id)
+        emails = session.scalars(select(Person.email).where(Person.id.in_(list(held)))).all()
+    finally:
+        session.close()
+    assert len(emails) >= 2
+    return sorted((e or "").casefold() for e in emails)
+
+
+def _pull(client: TestClient, reported: object) -> Any:
+    return _post(client, "pull", reported=reported)
+
+
+def test_a_real_pull_needs_review_robin_read() -> None:
+    client = _client()
+    _sent(client)
+    got = _pull(client, None)
+    assert got.status_code == 409 and got.json()["key"] == "unreadable"
+    assert rr_store.kept(EX, "g3").state == "sent" and _events("gate.pulled") == 0
+
+
+@pytest.mark.parametrize(
+    "reported",
+    [
+        "draft",
+        {"state": 3, "reviewers": []},
+        {"state": "ready"},
+        {"state": "ready", "reviewers": [["a@x.org"]]},
+        {"state": "ready", "reviewers": [["a@x.org", -1]]},
+        {"state": "ready", "reviewers": [["a@x.org", True]]},
+        {"state": "opened", "reviewers": []},  # not one of Review Robin's states
+    ],
+)
+def test_a_reading_it_cannot_place_is_refused(reported: object) -> None:
+    client = _client()
+    _sent(client)
+    got = _pull(client, reported)
+    assert got.status_code == 409 and got.json()["key"] == "unreadable"
+    assert rr_store.kept(EX, "g3").state == "sent"
+
+
+def test_an_activated_session_opens_the_gate_with_each_evaluators_progress() -> None:
+    client = _client()
+    emails = _sent(client)
+    first, *rest = emails
+    # Review Robin's table, its emails in another case, one reviewer not
+    # paired here and one paired evaluator it does not list.
+    reviewers = [[first.upper(), 2], ["stranger@example.org", 9]]
+    reviewers += [[e, 1] for e in rest[:-1]]
+    got = _pull(client, {"state": "ready", "reviewers": reviewers})
+    assert got.status_code == 200, got.json()
+    assert "(simulated)" not in got.json()["said"]
+    kept = rr_store.kept(EX, "g3")
+    assert kept.state == "opened" and kept.done is not None
+    assert kept.done[first] == min(2, _pairs_of(first))
+    assert kept.done[rest[-1]] == 0
+    assert "stranger@example.org" not in kept.done
+    assert _events("gate.pulled") == 1
+
+
+def _pairs_of(email: str) -> int:
+    from applydesk.models import Exercise, Gate, GateProgress, Person
+
+    session = db.new_session()
+    try:
+        return session.scalars(
+            select(GateProgress.pairs)
+            .join(Person, Person.id == GateProgress.person_id)
+            .join(Gate, Gate.id == GateProgress.gate_id)
+            .join(Exercise, Exercise.id == Gate.exercise_id)
+            .where(Exercise.public_id == EX, Gate.key == "g3", func.lower(Person.email) == email)
+        ).one()
+    finally:
+        session.close()
+
+
+def test_a_session_reverted_to_draft_reads_sent_again() -> None:
+    client = _client()
+    _sent(client)
+    assert _pull(client, {"state": "ready", "reviewers": []}).status_code == 200
+    assert rr_store.kept(EX, "g3").state == "opened"
+    assert _pull(client, {"state": "draft", "reviewers": []}).status_code == 200
+    assert rr_store.kept(EX, "g3").state == "sent"
+
+
+def test_an_ended_session_closes_the_gate() -> None:
+    client = _client()
+    _sent(client)
+    assert _pull(client, {"state": "expired", "reviewers": []}).status_code == 200
+    assert rr_store.kept(EX, "g3").state == "closed"
+
+
+def test_not_linked_before_it_opens_is_refused_and_after_it_detaches() -> None:
+    client = _client()
+    emails = _sent(client)
+    refused = _pull(client, {"notLinked": True})
+    assert refused.status_code == 409 and refused.json()["key"] == "not_linked"
+    assert rr_store.kept(EX, "g3").state == "sent"
+    opened = _pull(client, {"state": "ready", "reviewers": [[emails[0], 1]]})
+    assert opened.status_code == 200
+    got = _pull(client, {"notLinked": True})
+    assert got.status_code == 200, got.json()
+    kept = rr_store.kept(EX, "g3")
+    # Detached keeps what was last pulled (the cumulative read).
+    assert kept.state == "detached" and kept.done is not None
+    assert kept.done[emails[0]] == 1
+
+
+def test_the_card_knows_the_transfer_its_reads_name() -> None:
+    client = _client()
+    assert rr_store.creating(EX, "g3") == ""
+    pending = _post(client, "set_up").json()["pending"]
+    assert rr_store.creating(EX, "g3") == ""  # pending: no draft yet
+    _answer(client, pending["transfer"], "created")
+    assert rr_store.creating(EX, "g3") == pending["transfer"]
+    page = client.get(f"{PAGE}/g3").text
+    assert pending["transfer"] in page

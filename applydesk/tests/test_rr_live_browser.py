@@ -18,7 +18,7 @@ from playwright.sync_api import Page, Route, expect
 from applydesk import rr_store
 from applydesk.tests.test_form_browser import ORIGIN
 from applydesk.tests.test_form_browser import page as page  # the fixture, re-exported
-from applydesk.tests.test_rr_browser import INTERVIEW, _card, _said, _transfers
+from applydesk.tests.test_rr_browser import INTERVIEW, _approve_all, _card, _said, _transfers
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
 
@@ -132,3 +132,80 @@ def test_a_retried_set_up_shows_the_name_and_code_it_was_made_with(page: Page) -
     expect(card.locator("[data-rr-code]")).to_have_value("RA-INTERVIEWS")
     expect(card.locator("[data-rr-code]")).to_be_disabled()
     assert len(posted) == 2 and posted[0] == posted[1]
+
+
+def test_a_pull_reads_review_robins_status_for_the_session(page: Page) -> None:
+    """Rung 4: *Pull results* on a real gate reads Review Robin's status
+    route, named by the transfer that created the draft, and records the
+    state and each evaluator's progress it read."""
+    read: list[str] = []
+
+    def status(route: Route) -> None:
+        read.append(route.request.url)
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"state": "ready", "state_label": "Activated", "reviewers": []}),
+        )
+
+    _review_robin(page, _created)
+    page.context.route(f"{ORIGIN}/reviewrobin/operator/handoffs/*/status", status)
+    page.on("dialog", lambda d: d.accept())
+    page.goto(INTERVIEW)
+    card = _approve_all(page)
+    with page.expect_popup():
+        card.locator('[data-rr-act="send"]').click()
+    expect(_said(page)).to_have_text(re.compile(r"^Sent: Review Robin holds"))
+    creating = _transfers()[0].transfer_id
+    with page.expect_event("load"):
+        card.locator('[data-rr-act="pull"]').click()
+    assert read == [f"{ORIGIN}/reviewrobin/operator/handoffs/{creating}/status"]
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "opened"
+    expect(_said(page)).not_to_contain_text("simulated")
+
+
+def test_a_pull_review_robin_refuses_changes_nothing(page: Page) -> None:
+    def status(route: Route) -> None:
+        route.fulfill(
+            status=403,
+            content_type="application/json",
+            body=json.dumps({"error": "not_authorized"}),
+        )
+
+    _review_robin(page, _created)
+    page.context.route(f"{ORIGIN}/reviewrobin/operator/handoffs/*/status", status)
+    page.on("dialog", lambda d: d.accept())
+    page.goto(INTERVIEW)
+    card = _approve_all(page)
+    with page.expect_popup():
+        card.locator('[data-rr-act="send"]').click()
+    expect(_said(page)).to_have_text(re.compile(r"^Sent: Review Robin holds"))
+    card.locator('[data-rr-act="pull"]').click()
+    expect(_said(page)).to_have_text("Not pulled: Review Robin answered not_authorized. Try again.")
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "sent"
+
+
+def test_a_session_unlinked_in_review_robin_is_detached(page: Page) -> None:
+    """Unlinking keeps the transfer readable, its status 200 with
+    ``linked_app`` null: the gate is detached (Codex on #4445)."""
+    linked = iter(("applydesk", None))
+
+    def status(route: Route) -> None:
+        body = {"state": "ready", "linked_app": next(linked), "reviewers": []}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    _review_robin(page, _created)
+    page.context.route(f"{ORIGIN}/reviewrobin/operator/handoffs/*/status", status)
+    page.on("dialog", lambda d: d.accept())
+    page.goto(INTERVIEW)
+    card = _approve_all(page)
+    with page.expect_popup():
+        card.locator('[data-rr-act="send"]').click()
+    expect(_said(page)).to_have_text(re.compile(r"^Sent: Review Robin holds"))
+    with page.expect_event("load"):
+        card.locator('[data-rr-act="pull"]').click()
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "opened"
+    card = _card(page)
+    with page.expect_event("load"):
+        card.locator('[data-rr-act="pull"]').click()
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "detached"
