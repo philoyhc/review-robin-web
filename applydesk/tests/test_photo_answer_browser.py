@@ -1,0 +1,88 @@
+"""The photo answer's cropper in a real Chromium (segment AD4E rung 4): a
+picture chosen shows in the frame, the frame it sends is the picture's
+whole width at its ratio, the zoom narrows it, and *Save draft* keeps it.
+Without a Chromium build the test skips, saying why;
+``RRW_REQUIRE_BROWSER=1`` (set by CI) turns that skip into a failure."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from playwright.sync_api import Error, Page, Route, sync_playwright
+
+from applydesk.tests._host import host_with
+from applydesk.tests.test_photo_answer import PHOTO, _held, _picture, _started, _url
+from applydesk.tests.test_submissions import open_form as open_form  # the fixture
+
+pytestmark = pytest.mark.usefixtures("applydesk_db")
+
+ORIGIN = "http://applydesk.test"
+
+
+@pytest.fixture
+def page() -> Iterator[Page]:
+    client = TestClient(
+        host_with(("applydesk",))[0], follow_redirects=False
+    )  # the save's 303 as sent
+
+    def serve(route: Route) -> None:
+        request = route.request
+        headers = {
+            k: v
+            for k, v in request.headers.items()
+            if k.lower() in ("content-type", "sec-fetch-site")
+        }
+        response = client.request(
+            request.method,
+            request.url.removeprefix(ORIGIN),
+            content=request.post_data_buffer,
+            headers=headers,
+        )
+        route.fulfill(
+            status=response.status_code,
+            body=response.content,
+            headers={"content-type": response.headers.get("content-type", "text/html")},
+        )
+
+    with sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch()
+        except Error as exc:
+            reason = f"Chromium could not launch: {exc.message.splitlines()[0]}"
+            if os.environ.get("RRW_REQUIRE_BROWSER") == "1":
+                pytest.fail(f"{reason}, and RRW_REQUIRE_BROWSER=1", pytrace=False)
+            pytest.skip(reason)
+        tab = browser.new_page(viewport={"width": 1280, "height": 900})
+        errors: list[str] = []
+        tab.on("pageerror", lambda exc: errors.append(str(exc)))
+        tab.context.route(f"{ORIGIN}/**", serve)
+        yield tab
+        browser.close()
+        assert errors == [], f"page errors: {errors}"
+
+
+def test_a_chosen_picture_is_framed_and_kept(page: Page, open_form: str) -> None:
+    _, draft_id, _ = _started(open_form)
+    page.goto(ORIGIN + _url(open_form, draft_id))
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    assert field.locator("[data-ap-tools]").is_hidden()
+    field.locator('input[type="file"]').set_input_files(
+        {"name": "me.jpg", "mimeType": "image/jpeg", "buffer": _picture()}
+    )
+    field.locator("[data-ap-win] img").wait_for()
+    frame = field.locator("[data-ap-frame]")
+    # An 800 x 1000 picture under a 4:5 frame: the whole picture, centered.
+    cx, cy, width, angle = (float(v) for v in frame.input_value().split(","))
+    assert (round(cx), round(cy), round(width), angle) == (400, 500, 800, 0.0)
+    field.locator("[data-ap-zoom]").fill("2")
+    assert round(float(frame.input_value().split(",")[2])) == 400
+    # The save answers 303; a fulfilled redirect is not followed here, so
+    # the reply is awaited rather than the next page.
+    with page.expect_response(lambda r: r.request.method == "POST") as posted:
+        page.get_by_role("button", name="Save draft").click()
+    assert posted.value.status == 303
+    held = _held(draft_id)[PHOTO]
+    assert (held.file_name, held.width, held.height) == ("me.jpg", 480, 600)

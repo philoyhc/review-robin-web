@@ -5,12 +5,13 @@ opens from Review Robin. Placeholders on sample data."""
 from __future__ import annotations
 
 import functools
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
-from starlette.datastructures import FormData
+from starlette.datastructures import FormData, UploadFile
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from applydesk import (
@@ -21,6 +22,7 @@ from applydesk import (
     extract,
     me_lobby,
     participant,
+    photos,
     sample_data,
     stages,
     submissions,
@@ -149,6 +151,8 @@ def _application_page(
         problems=problems or {},
         said=said,
         pool_members=functools.partial(submissions.pool_members, found.public_id),
+        held=photos.held_by(app.public_id),
+        photo_limits={k: v // (1024 * 1024) for k, v in photos.MAX_UPLOAD_BYTES.items()},
         answered=extract.form_answers(found, app, asked.cards if asked else None),
         form_state=workflow.form_state(found),
         withdrawal_closed_by=workflow.withdrawal_closed_by(found.public_id, app.public_id),
@@ -218,13 +222,103 @@ def _start(request: Request, exercise_id: str) -> Response:
 )
 async def save_application(request: Request, exercise_id: str, application_id: str) -> Response:
     """*Save draft* and *Submit* (segment AD4C): the answers kept, and on
-    *Submit* checked against the version's rules; refused ones redrawn."""
+    *Submit* checked against the version's rules; refused ones redrawn. A
+    photo question's picture comes as a file with its frame (segment AD4E),
+    so the body is bounded by the version's photo questions first."""
     same_site(request)
-    form = await request.form()
-    return await run_in_threadpool(_save, request, exercise_id, application_id, form)
+    asked = await run_in_threadpool(_photo_questions, application_id)
+    limit = _BODY_BASE + sum(photos.MAX_UPLOAD_BYTES.get(c.kept_as, 0) for c in asked.values())
+    length = request.headers.get("content-length", "")
+    if length and (not length.isdecimal() or len(length) > 18 or int(length) > limit):
+        raise HTTPException(status_code=413, detail="The pictures are too large to send.")
+    form = await request.form(max_files=max(len(asked), 1), max_fields=_MAX_FIELDS)
+    pictures: dict[str, tuple[str, bytes]] = {}
+    for key, card in asked.items():
+        upload = form.get(f"{key}{_FILE}")
+        if isinstance(upload, UploadFile) and upload.filename:
+            cap = photos.MAX_UPLOAD_BYTES.get(card.kept_as, 0)
+            pictures[key] = (upload.filename, await upload.read(cap + 1))
+    return await run_in_threadpool(_save, request, exercise_id, application_id, form, pictures)
 
 
-def _save(request: Request, exercise_id: str, application_id: str, form: FormData) -> Response:
+#: What a form post may hold beside its pictures (segment AD4E).
+_BODY_BASE = 1024 * 1024
+#: The most fields a form post may carry: a long form's answers, each list
+#: choice its own field.
+_MAX_FIELDS = 5000
+#: A photo question's file, frame and *Remove* fields, after its key.
+_FILE, _FRAME, _REMOVE = "__file", "__frame", "__remove"
+#: A frame as the page's script sends it: center x, center y, width and turn,
+#: plain decimals (as U4's).
+_FRAME_TEXT = re.compile(r"-?[0-9]{1,6}(?:\.[0-9]{1,6})?(?:,-?[0-9]{1,6}(?:\.[0-9]{1,6})?){3}")
+
+
+def _photo_questions(application_id: str) -> dict[str, sample_data.FormCard]:
+    """The photo questions the application's version asks, by key."""
+    session = db.new_session()
+    try:
+        row = session.scalar(select(Application).where(Application.public_id == application_id))
+        return submissions.photo_cards(submissions.cards(session, row)) if row is not None else {}
+    finally:
+        session.close()
+
+
+def _frame(text: object, card: sample_data.FormCard) -> photos.Frame | None:
+    """The frame the page sent for a photo question, or None (none sent, or
+    not four plain decimals: the picture is then fitted, centered)."""
+    if not isinstance(text, str) or _FRAME_TEXT.fullmatch(text) is None:
+        return None
+    cx, cy, width, angle = (float(v) for v in text.split(","))
+    return photos.Frame(cx, cy, width, angle, ratio=(int(card.ratio_w), int(card.ratio_h)))
+
+
+def _pictures(
+    session: Session,
+    exercise: ExerciseRow,
+    row: Application,
+    person: Person | None,
+    form: FormData,
+    pictures: dict[str, tuple[str, bytes]],
+) -> dict[str, str]:
+    """Keep each picture sent and remove each one ticked off, before the
+    answers are saved (segment AD4E); a refused picture's reason by key,
+    the one held kept."""
+    refused: dict[str, str] = {}
+    for key, card in submissions.photo_cards(submissions.cards(session, row)).items():
+        try:
+            if key in pictures:
+                name, data = pictures[key]
+                ratio = (
+                    (int(card.ratio_w), int(card.ratio_h))
+                    if card.ratio_w.isdigit() and card.ratio_h.isdigit()
+                    else None
+                )
+                photos.keep(
+                    session,
+                    exercise,
+                    row,
+                    key,
+                    data,
+                    _frame(form.get(f"{key}{_FRAME}"), card),
+                    kept_as=card.kept_as,
+                    file_name=name,
+                    actor=person,
+                    ratio=ratio,
+                )
+            elif form.get(f"{key}{_REMOVE}") == "1":
+                photos.remove(session, exercise, row, key, actor=person)
+        except photos.PhotoRefused as why:
+            refused[key] = str(why)
+    return refused
+
+
+def _save(
+    request: Request,
+    exercise_id: str,
+    application_id: str,
+    form: FormData,
+    pictures: dict[str, tuple[str, bytes]] | None = None,
+) -> Response:
     found = exercise_or_404(exercise_id)
     app = application_or_404(found, application_id)
     if not participant.owns(_person(request), app.public_id):
@@ -235,6 +329,7 @@ def _save(request: Request, exercise_id: str, application_id: str, form: FormDat
     opened_text = str(form.get("revision", ""))
     if not opened_text.isdigit():
         raise HTTPException(status_code=400)
+    refused: dict[str, str] = {}
     session = db.new_session()
     try:
         row = session.scalar(select(Application).where(Application.public_id == application_id))
@@ -247,6 +342,11 @@ def _save(request: Request, exercise_id: str, application_id: str, form: FormDat
             lambda key: [str(v) for v in form.getlist(key)],
         )
         try:
+            # Pictures first, so the save's answers name them; a refused one
+            # keeps the draft from being submitted (segment AD4E).
+            refused = _pictures(session, exercise, row, person, form, pictures or {})
+            if refused:
+                action = "save"
             if action == "submit":
                 known = submissions.known_in(exercise_id, _finder(request))
                 problems = submissions.submit(
@@ -271,6 +371,9 @@ def _save(request: Request, exercise_id: str, application_id: str, form: FormDat
         session.commit()
     finally:
         session.close()
+    if refused:
+        said = "Saved, but a picture was not kept: see the questions marked below."
+        return _application_page(request, found, app, problems=refused, said=said, status_code=422)
     if problems:
         said = "Not submitted: see the questions marked below. Your answers are saved."
         return _application_page(request, found, app, problems=problems, said=said)
