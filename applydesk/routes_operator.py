@@ -40,6 +40,7 @@ from applydesk import (
     paging,
     panels_store,
     people,
+    photos,
     process_save,
     process_store,
     rr_store,
@@ -63,6 +64,7 @@ from applydesk.web import (
     OPERATOR_LOBBY,
     SETUP_PAGES,
     exercise_nav,
+    picture_response,
     render,
     root_path,
     url_path,
@@ -2455,6 +2457,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
     if app.state == "Draft":  # no dossier until it is submitted (ruling 32)
         raise HTTPException(status_code=404)
     row = next((r for r in plan.rows if r.dossier.key == app.public_id), None)
+    answered = extract.answered_by(exercise, app)
     return render(
         request,
         "applydesk/operator/dossier.html",
@@ -2468,8 +2471,32 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
         columns=plan.columns,
         cells=row.cells if row else {},
         going_on=stages.going_on,
-        shown=extract.form_answers(exercise, app)[0],
+        shown=answered[0],
+        not_shown=answered[1],
+        pictures={
+            key: url_path(
+                request,
+                f"/operator/exercises/{exercise.public_id}/dossiers/{dossier_id}/photos/{key}.jpg",
+            )
+            for key in photos.held_by(app.public_id)
+        },
     )
+
+
+@router.get(
+    "/exercises/{exercise_id}/dossiers/{dossier_id}/photos/{key}.jpg",
+    name="applydesk_operator_dossier_photo",
+)
+def operator_dossier_photo(
+    request: Request, exercise_id: str, dossier_id: str, key: str
+) -> Response:
+    """A picture on a dossier, to the exercise's operators, who open every
+    dossier (ruling 9; segment AD4E): shown or not."""
+    exercise = exercise_or_404(exercise_id)
+    app = dossier_or_404(exercise, dossier_id)
+    if app.state == "Draft":  # no dossier until it is submitted (ruling 32)
+        raise HTTPException(status_code=404)
+    return picture_response(request, photos.read(app.public_id, key))
 
 
 @router.get("/exercises/{exercise_id}/extract/{file}", name="applydesk_extract_file")

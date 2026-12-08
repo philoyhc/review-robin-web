@@ -54,6 +54,26 @@ Taken 2026-12-08 at `aa449fa`.
 | Spec lines naming a photo | 9 (`applications.md`) | `grep -ci photo applydesk/spec/applications.md` |
 | U4's pipeline to copy | 262 lines (`service.py`) | `wc -l utilityapps/photo_poc/service.py` |
 
+## Status
+
+Open; the cumulative read's base is `656bbfc`. Rungs 2–4 merged (#4438, #4439, #4440); rung 5 is the last build rung.
+- Codex found five on rungs 2 and 4, all fixed with tests: a ratio or crop rounding to no pixels, an oversized intermediate crop, a body with no `Content-Length`, and pictures written before the application's lock.
+- Cumulative read of rungs 2–5 (`656bbfc..`, 2026-12-08): thirteen findings, no access hole. Fixed in rung 5:
+  - a photo's ratio is refused at *Save* unless two whole numbers (a `4.5` crashed a save);
+  - U4's pipeline tests ported (`test_photos_pipeline.py`);
+  - a drop of several files keeps the first;
+  - operators get a *Not shown to evaluators* card, so a scan kept from evaluators is read somewhere;
+  - the picture's alt is the question, never the file's name (blind exercises);
+  - ownership is checked before the body is read;
+  - the applicant's image route follows the application page off `/me`;
+  - access tests for a redrafted application and a refused viewer.
+- Left, as built:
+  - the answer holds the file name, not the row ID the Decision names (Extract's cell and *Required* need no more);
+  - choosing *Photo* resets the ratio to 4:5;
+  - a crop of up to 80 Mpx is allowed, bounded but heavy;
+  - the `/me` dossier page itself still opens for a redrafted application (pre-AD4E).
+- Diverged: the dossier pages read the version the application answers (`extract.answered_by`), not the live form, for every answer, not only photos.
+
 ## PR ladder
 
 1. **Plan** (this file), its README row and the series' AD4E row. Prose only.
@@ -78,6 +98,7 @@ Taken 2026-12-08 at `aa449fa`.
 
 ## Open questions
 
+- **A redrafted application's photo, replaced.** After *Return to draft* (AD4D) the picture held was submitted; replacing it now overwrites it, as a draft's (Judgment calls). Recommended: keep that overwrite, since the operator chose to reopen the application and the audit records the replacement. The author decides.
 - **Retention, before any real applicant's photo is kept** (PDPA; U4 and `photo_field_design.md` both left it open). Recommended: an exercise's photos are deleted a set time after it is archived, with that time set by the institution. The author decides, with whoever owns the data protection policy, before the live test.
 - Answered (author, 2026-12-08): scans are kept large enough to read an A4 page; evaluators may see them, by the question's visibility.
 
@@ -90,6 +111,7 @@ Taken 2026-12-08 at `aa449fa`.
 ## Doc impact
 
 - `applydesk/spec/applications.md` — "The Form page": the photo's *Kept as* (*Photo* / *Document*), the kept sizes and A4 default; "The lobbies and the applicant's application": answering a photo, replacing, *Remove photo*, *Required*; who reads a photo; Extract's photo cell unchanged.
+- `applydesk/spec/applications.md` — "The Dossiers page" and the dossier pages: they read the version the application answers (`extract.answered_by`); the operator's *Not shown to evaluators* card; a photo's ratio refused unless two whole numbers.
 - `applydesk/spec/architecture.md` — `application_photo`, the photo pipeline module, the image route and its access rule, the new audit events.
 - `applydesk/docs/photo_field_design.md` — its open questions on storage, *Required* and removing settled, pointing at the spec.
 - `applydesk/guide/ad4_series.md` — the AD4E row's plan pointer, then its archive pointer (at close).

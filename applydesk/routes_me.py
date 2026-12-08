@@ -34,7 +34,7 @@ from applydesk.gate import placeholders_only, same_site, signed_in
 from applydesk.lookups import application_or_404, dossier_or_404, exercise_or_404
 from applydesk.models import Application, Person
 from applydesk.models import Exercise as ExerciseRow
-from applydesk.web import USER_LOBBY, render, url_path
+from applydesk.web import USER_LOBBY, picture_response, render, url_path
 from cordware.graph import Directory, GraphError
 from cordware.identity import current_identity
 
@@ -153,7 +153,12 @@ def _application_page(
         pool_members=functools.partial(submissions.pool_members, found.public_id),
         held=photos.held_by(app.public_id),
         photo_limits={k: v // (1024 * 1024) for k, v in photos.MAX_UPLOAD_BYTES.items()},
-        answered=extract.form_answers(found, app, asked.cards if asked else None),
+        answered=extract.keyed_answers(found, app, asked.cards if asked else None),
+        pictures=_pictures_at(
+            request,
+            app.public_id,
+            f"/me/exercises/{found.public_id}/applications/{app.public_id}/photos/",
+        ),
         form_state=workflow.form_state(found),
         withdrawal_closed_by=workflow.withdrawal_closed_by(found.public_id, app.public_id),
         closes=stages.closes_text(found.public_id),
@@ -226,7 +231,7 @@ async def save_application(request: Request, exercise_id: str, application_id: s
     photo question's picture comes as a file with its frame (segment AD4E),
     so the body is bounded by the version's photo questions first."""
     same_site(request)
-    asked = await run_in_threadpool(_photo_questions, application_id)
+    asked = await run_in_threadpool(_photo_questions, request, exercise_id, application_id)
     limit = _BODY_BASE + sum(photos.MAX_UPLOAD_BYTES.get(c.kept_as, 0) for c in asked.values())
     length = request.headers.get("content-length", "")
     # A version with photo questions takes a body only of a stated size, as
@@ -259,8 +264,16 @@ _FILE, _FRAME, _REMOVE = "__file", "__frame", "__remove"
 _FRAME_TEXT = re.compile(r"-?[0-9]{1,6}(?:\.[0-9]{1,6})?(?:,-?[0-9]{1,6}(?:\.[0-9]{1,6})?){3}")
 
 
-def _photo_questions(application_id: str) -> dict[str, sample_data.FormCard]:
-    """The photo questions the application's version asks, by key."""
+def _photo_questions(
+    request: Request, exercise_id: str, application_id: str
+) -> dict[str, sample_data.FormCard]:
+    """The photo questions the application's version asks, by key: 404
+    unless the viewer owns it in this exercise, checked before the body is
+    read (the cumulative read, AD4E)."""
+    found = exercise_or_404(exercise_id)
+    app = application_or_404(found, application_id)
+    if not participant.owns(_person(request), app.public_id):
+        raise HTTPException(status_code=404)
     session = db.new_session()
     try:
         row = session.scalar(select(Application).where(Application.public_id == application_id))
@@ -274,8 +287,11 @@ def _frame(text: object, card: sample_data.FormCard) -> photos.Frame | None:
     not four plain decimals: the picture is then fitted, centered)."""
     if not isinstance(text, str) or _FRAME_TEXT.fullmatch(text) is None:
         return None
+    ratio = photos.ratio_of(card.ratio_w, card.ratio_h)
+    if ratio is None:
+        return None
     cx, cy, width, angle = (float(v) for v in text.split(","))
-    return photos.Frame(cx, cy, width, angle, ratio=(int(card.ratio_w), int(card.ratio_h)))
+    return photos.Frame(cx, cy, width, angle, ratio=ratio)
 
 
 def _pictures(
@@ -294,11 +310,7 @@ def _pictures(
         try:
             if key in pictures:
                 name, data = pictures[key]
-                ratio = (
-                    (int(card.ratio_w), int(card.ratio_h))
-                    if card.ratio_w.isdigit() and card.ratio_h.isdigit()
-                    else None
-                )
+                ratio = photos.ratio_of(card.ratio_w, card.ratio_h)
                 photos.keep(
                     session,
                     exercise,
@@ -486,5 +498,53 @@ def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
         area=USER_LOBBY,
         exercise=found,
         application=app,
-        shown=extract.form_answers(found, app)[0],
+        shown=extract.answered_by(found, app)[0],
+        pictures=_pictures_at(
+            request, app.public_id, f"/me/exercises/{found.public_id}/dossiers/{dossier_id}/photos/"
+        ),
     )
+
+
+@router.get(
+    "/exercises/{exercise_id}/applications/{application_id}/photos/{key}.jpg",
+    name="applydesk_me_application_photo",
+)
+def application_photo(
+    request: Request, exercise_id: str, application_id: str, key: str
+) -> Response:
+    """A picture an applicant's application holds (segment AD4E): to its
+    applicant only, as the application page itself."""
+    found = exercise_or_404(exercise_id)
+    if not _on_me(found):  # as the application page (the cumulative read)
+        raise HTTPException(status_code=404)
+    app = application_or_404(found, application_id)
+    if not participant.owns(_person(request), app.public_id):
+        raise HTTPException(status_code=404)
+    return picture_response(request, photos.read(app.public_id, key))
+
+
+@router.get(
+    "/exercises/{exercise_id}/dossiers/{dossier_id}/photos/{key}.jpg",
+    name="applydesk_me_dossier_photo",
+    dependencies=[Depends(placeholders_only)],
+)
+def dossier_photo(request: Request, exercise_id: str, dossier_id: str, key: str) -> Response:
+    """A picture on a dossier, to whoever its page admits (segment AD4E),
+    only where its question is *Shown to evaluators* and the application
+    submitted, as the page shows its answers."""
+    found = exercise_or_404(exercise_id)
+    if not _on_me(found):
+        raise HTTPException(status_code=404)
+    app = dossier_or_404(found, dossier_id)
+    if app.state == "Draft":
+        raise HTTPException(status_code=404)
+    shown = {k for _, _, k in extract.answered_by(found, app)[0]}
+    if key not in shown:
+        raise HTTPException(status_code=404)
+    return picture_response(request, photos.read(app.public_id, key))
+
+
+def _pictures_at(request: Request, application_id: str, base: str) -> dict[str, str]:
+    """Each picture the application holds, by question key, at its route
+    under ``base`` (segment AD4E)."""
+    return {key: url_path(request, f"{base}{key}.jpg") for key in photos.held_by(application_id)}

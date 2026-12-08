@@ -1,0 +1,4 @@
+{# An answer as a page reads it: a photo question's picture where it holds
+   one, at its own route (segment AD4E), else the answer's text. The alt is
+   the question alone: the file's name could name a blind exercise's
+   applicant (the cumulative read). #}{% if pictures and key in pictures %}<img class="ap-photo-shown" src="{{ pictures[key] }}" alt="{{ label }}" loading="lazy">{% else %}{{ value }}{% endif %}

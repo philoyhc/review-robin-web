@@ -31,7 +31,7 @@ from typing import Any, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, panels_store, sample_data
+from applydesk import audit, db, panels_store, photos, sample_data
 from applydesk.models import Exercise, FormVersion, Person
 from applydesk.models import FormCard as CardRow
 from applydesk.sample_data import FormCard
@@ -251,6 +251,10 @@ def parse(sent: Any, pools: Collection[str], renamed: Mapping[str, str]) -> dict
         if kept_as not in KEPT_AS:
             raise Refused(f"Card {n}'s Kept as is not one of the choices.")
         out["kept_as"] = kept_as
+        # A photo's ratio is two positive whole numbers: anything else could
+        # be published and never answered (cold read, AD4E).
+        if out["type"] == "photo" and photos.ratio_of(out["ratio_w"], out["ratio_h"]) is None:
+            raise Refused(f"Card {n}'s ratio is not two whole numbers.")
         # Segment AD4G: the dossier field it draws on, and how; optional,
         # so a page from before sends none.
         prefill, mode = card.get("prefill", ""), card.get("prefill_mode", "")

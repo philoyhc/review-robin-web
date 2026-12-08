@@ -24,7 +24,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from applydesk import clock, dossier_fields, locks, sample_data, stages, workflow
-from applydesk.applications import stored_answers
+from applydesk.applications import answered_form, stored_answers
 from applydesk.sample_data import Exercise
 
 #: Every application file's first columns: who and when.
@@ -319,26 +319,48 @@ def _answers(
     return [known.get(c.key) or _form_answer(e, a, c, asked) for c in questions]
 
 
+def answered_by(
+    e: Exercise, a: sample_data.Application
+) -> tuple[tuple[tuple[str, str, str], ...], tuple[tuple[str, str, str], ...]]:
+    """`keyed_answers` on the version the application answers (segment
+    AD4B), else the live form's: what a dossier page reads, so a question a
+    later version added is read where it was answered (segment AD4E)."""
+    asked = answered_form(a.public_id)
+    return keyed_answers(e, a, asked.cards if asked else None)
+
+
 def form_answers(
     e: Exercise,
     a: sample_data.Application,
     cards: tuple[sample_data.FormCard, ...] | None = None,
 ) -> tuple[tuple[tuple[str, str], ...], tuple[tuple[str, str], ...]]:
+    """`keyed_answers` without the keys: (question, answer) pairs."""
+    shown, hidden = keyed_answers(e, a, cards)
+    return tuple((q, v) for q, v, _ in shown), tuple((q, v) for q, v, _ in hidden)
+
+
+def keyed_answers(
+    e: Exercise,
+    a: sample_data.Application,
+    cards: tuple[sample_data.FormCard, ...] | None = None,
+) -> tuple[tuple[tuple[str, str, str], ...], tuple[tuple[str, str, str], ...]]:
     """The application as its form asks it (AD-26), the same answers
     Extract writes: each question of the Form's cards, in order, "—" where
     it has none; split into shown to evaluators and not shown. Text blocks
     and unlabeled questions are not questions; the title is the page's own.
     ``cards`` is the version the application answers (segment AD4B), else
     the live form's."""
-    shown: list[tuple[str, str]] = []
-    hidden: list[tuple[str, str]] = []
+    shown: list[tuple[str, str, str]] = []
+    hidden: list[tuple[str, str, str]] = []
     asked = tuple(
         c
         for c in (sample_data.form_cards(e.public_id) if cards is None else cards)
         if c.kind == "field" and c.type != "text" and c.label
     )
     for c, value in zip(asked, _answers(e, a, asked, cards), strict=True):
-        (shown if c.shown else hidden).append((c.label, value or "—"))
+        # Each with its question's key, so a page draws a photo's picture
+        # where its file name would be (segment AD4E).
+        (shown if c.shown else hidden).append((c.label, value or "—", c.key))
     return tuple(shown), tuple(hidden)
 
 

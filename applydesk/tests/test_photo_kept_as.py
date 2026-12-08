@@ -115,3 +115,15 @@ def test_the_card_offers_kept_as_with_its_note(session: Session) -> None:
     assert 'data-f="kept_as" data-v="document" aria-pressed="true"' in page
     assert 'data-f="kept_as" data-v="photo" aria-pressed="false"' in page
     assert "Kept as a 1240 × 1754 JPEG: 1754 px on its longer side, a readable A4 page." in page
+
+
+@pytest.mark.parametrize(("w", "h"), [("4.5", "5"), ("²", "5"), ("0", "5"), ("4", "")])
+def test_a_photo_ratio_that_is_not_two_whole_numbers_is_refused(w: str, h: str) -> None:
+    """The cumulative read: such a ratio could be published and never answered."""
+    card = _photo(ratio_w=w, ratio_h=h)
+    if h == "":
+        # A blank side is filled in (a page from before the box); "4" with it is 4:5.
+        form_store.parse({"title": "", "description": "", "cards": [card]}, ("institution",), {})
+        return
+    with pytest.raises(Refused, match="ratio is not two whole numbers"):
+        form_store.parse({"title": "", "description": "", "cards": [card]}, ("institution",), {})

@@ -220,3 +220,18 @@ def render(
         },
         status_code=status_code,
     )
+
+
+def picture_response(request: Request, kept: Any) -> Response:
+    """A kept picture (segment AD4E, `photos.Kept`), never cached and never
+    at a public URL: each route decides who reads it. An unchanged one
+    answers 304 to its ETag."""
+    if kept is None:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=404)
+    etag = f'"{kept.sha256}"'
+    headers = {"Cache-Control": "private, no-store", "ETag": etag}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(kept.content, media_type=kept.content_type, headers=headers)

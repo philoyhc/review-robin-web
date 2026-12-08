@@ -53,7 +53,7 @@
         {% set doc = c.kept_as == "document" %}
         {% set have = held.get(c.key) %}
         <div class="ap-photo" data-ap-photo data-ratio="{{ c.ratio_w }}/{{ c.ratio_h }}" data-max="{{ photo_limits[c.kept_as] * 1024 * 1024 }}" data-mb="{{ photo_limits[c.kept_as] }}">
-          {% if have %}<p class="ap-photo-held" data-ap-held>Kept: <strong>{{ have.file_name or "picture" }}</strong> <span class="muted">({{ have.width }} × {{ have.height }})</span></p>{% endif %}
+          {% if have %}<p class="ap-photo-held" data-ap-held>{% if pictures.get(c.key) %}<img src="{{ pictures[c.key] }}" alt="">{% endif %}Kept: <strong>{{ have.file_name or "picture" }}</strong> <span class="muted">({{ have.width }} × {{ have.height }})</span></p>{% endif %}
           <label class="ap-photo-drop" data-ap-drop>
             <strong>{% if have %}Choose another {{ "picture" if doc else "photo" }}{% else %}Choose a {{ "picture of the page" if doc else "photo" }}{% endif %}, or drop it here</strong>
             <span class="muted">JPEG, PNG or WebP · {{ photo_limits[c.kept_as] }} MB at most</span>
@@ -248,7 +248,11 @@
         e.preventDefault();
         drop.classList.remove("over");
         if (!e.dataTransfer || !e.dataTransfer.files.length) return;
-        input.files = e.dataTransfer.files;
+        // One file only: the input takes one, and the server one per
+        // question (the cumulative read: several dropped failed the post).
+        var one = new DataTransfer();
+        one.items.add(e.dataTransfer.files[0]);
+        input.files = one.files;
         choose(input.files[0]);
       });
       zoom.addEventListener("input", function () { if (img) { z = Math.min(4, Math.max(1, parseFloat(zoom.value))); draw(); } });

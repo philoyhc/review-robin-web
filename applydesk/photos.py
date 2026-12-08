@@ -72,6 +72,15 @@ class PhotoRefused(ValueError):
     """An upload or a frame that is not kept; the message is the applicant's."""
 
 
+def ratio_of(ratio_w: str, ratio_h: str) -> tuple[int, int] | None:
+    """A question's ratio as two positive whole numbers, or None (ASCII
+    digits only: "²" is a digit to `isdigit` but not to `int`)."""
+    if not (_DIGITS.fullmatch(ratio_w) and _DIGITS.fullmatch(ratio_h)):
+        return None
+    w, h = int(ratio_w), int(ratio_h)
+    return (w, h) if w > 0 and h > 0 else None
+
+
 def kept_size(ratio_w: str, ratio_h: str, kept_as: str = "photo") -> tuple[int, int] | None:
     """The kept size for a ratio and a *Kept as*: the longer side
     `LONGER_SIDE`, the other by the ratio, rounded half up as the page's
@@ -385,3 +394,40 @@ def held_by(application_public_id: str) -> dict[str, Held]:
     finally:
         session.close()
     return {key: Held(name, w, h) for key, name, w, h in rows}
+
+
+#: A question key as the image routes take it (``q<n>``); anything else is
+#: no picture.
+_KEY = re.compile(r"q[0-9]{1,8}")
+
+
+@dataclass(frozen=True)
+class Kept:
+    """A kept picture's bytes, as an image route serves them."""
+
+    content: bytes
+    content_type: str
+    sha256: str
+
+
+def read(application_public_id: str, key: str) -> Kept | None:
+    """The picture an application holds for question ``key``, read in a
+    session of its own; None for none, or a key that is no question's.
+    Who may read it is the route's (segment AD4E)."""
+    if _KEY.fullmatch(key) is None:
+        return None
+    from applydesk import db  # the pages' sessions; the services take one
+
+    session = db.new_session()
+    try:
+        row = session.scalar(
+            select(ApplicationPhoto)
+            .join(Application, Application.id == ApplicationPhoto.application_id)
+            .where(
+                Application.public_id == application_public_id,
+                ApplicationPhoto.question_key == key,
+            )
+        )
+        return None if row is None else Kept(row.content, row.content_type, row.sha256)
+    finally:
+        session.close()
