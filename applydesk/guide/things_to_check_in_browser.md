@@ -110,6 +110,36 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
+## The photo answer and document scans (AD4E: #4438–#4441)
+
+Reseed first (`python -m applydesk.seed --reset`): *Community Project Grant
+2027*'s form now ends with *Photo* (shown to evaluators) and *Proof of
+residence* (a document, kept from them). As Local Operator, who has not
+applied.
+
+- [ ] **The builder.** On the exercise's Form page (unpublished, on a new
+  exercise), a photo question's *Kept as*: *Document* sets the ratio to
+  210 : 297 and the note reads 1240 × 1754, a readable A4 page; *Photo*
+  sets 4 : 5 and 480 × 600. A ratio of `4.5` is refused at *Save*.
+- [ ] **Framing.** From `/applydesk/me`, *Start*. Choose a photo: the frame
+  shows it, drag moves it, the bars zoom and rotate (snapping at −90°, 0°,
+  90°), the arrow keys nudge it. *Save draft*: the field reads *Kept:* with
+  a thumbnail of exactly what the frame showed.
+- [ ] **A phone and an A4 page.** On a phone, *Proof of residence*: take a
+  picture of a printed A4 page, pinch and twist to fit it, *Save draft*.
+  Open the kept picture: the body text is readable.
+- [ ] **Refusals.** A GIF, a file over the limit (5 MB for *Photo*, 10 MB
+  for the document) and a non-picture renamed `.jpg` are each refused with
+  their reason under the question; the rest of the draft is saved.
+- [ ] **Replace and remove.** Choose another photo and save: the thumbnail
+  changes. Tick *Remove this photo* and save: it goes.
+- [ ] **Submitted, and read back.** Submit with both. The application page
+  shows each picture. On the operator's Dossiers, open the dossier: *Shown
+  to evaluators* shows the photo, *Not shown to evaluators* the scan. *View
+  as evaluators see it*: the photo only.
+- [ ] **Widths and themes.** The field, the cropper and the dossier cards at
+  1300px and 390px, light and dark.
+
 ## Dossiers from submissions, and withdrawing (AD4D: #4328–#4331)
 
 Reseed first (`python -m applydesk.seed --reset`). On *Community Project
