@@ -62,3 +62,9 @@ def test_a_mean_s_note_says_who_a_branch_never_asked() -> None:
     got = derive("mean", ["4", "5"], of=3, not_asked=1)
     assert got == Derived(4.5, "4.5 from 2 of 3 · 1 not asked")
     assert derive("mean", ["4", "5"], not_asked=1) == Derived(4.5, "4.5 from 2 of 3 · 1 not asked")
+
+
+def test_a_sum_keeps_its_places() -> None:
+    """Codex on #4446: never rounded to two places, and exact in decimal."""
+    assert derive("sum", ["0.001", "0.002"]) == Derived(0.003, "")
+    assert derive("sum", ["0.1", "0.2"]) == Derived(0.3, "")

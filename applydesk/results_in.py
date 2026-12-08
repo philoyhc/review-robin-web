@@ -19,6 +19,7 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -58,6 +59,12 @@ class Derived:
 
     number: float | None
     text: str
+
+
+def _exact(text: str) -> Decimal:
+    """An answer read as an exact decimal; only called on one that reads
+    as a finite number (``_number``)."""
+    return Decimal(text.strip())
 
 
 def _number(text: str) -> float | None:
@@ -111,7 +118,10 @@ def derive(
     if how == "max":
         return Derived(max(numbers), "")
     if how == "sum":
-        return Derived(round(sum(numbers), 2), "")
+        # Exact in decimal, never rounded: a Decimal field may carry more
+        # places than two (Codex on #4446), and 0.1 + 0.2 stays 0.3.
+        total = sum((_exact(a) for a in answers if _number(a) is not None), Decimal(0))
+        return Derived(float(total), "")
     return None
 
 
