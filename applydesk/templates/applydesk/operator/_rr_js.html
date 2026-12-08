@@ -305,6 +305,9 @@
       return res.json().then(function (got) {
         if (res.status === 404 && got.error === "not_linked") return { reported: { notLinked: true } };
         if (!res.ok || typeof got.state !== "string") return { refused: "Not pulled: Review Robin answered " + (got.error || res.status) + ". Try again." };
+        // Unlinked there, the transfer still reads: its status says the
+        // session is no longer Apply Desk's (Codex on #4445).
+        if ("linked_app" in got && got.linked_app !== "applydesk") return { reported: { notLinked: true } };
         var rows = (got.reviewers || []).filter(function (r) { return r && typeof r.email === "string"; })
           .map(function (r) { return [r.email, Number(r.completed) || 0]; });
         return { reported: { state: got.state, reviewers: rows } };

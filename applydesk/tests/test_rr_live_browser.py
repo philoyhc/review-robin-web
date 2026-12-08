@@ -183,3 +183,29 @@ def test_a_pull_review_robin_refuses_changes_nothing(page: Page) -> None:
     card.locator('[data-rr-act="pull"]').click()
     expect(_said(page)).to_have_text("Not pulled: Review Robin answered not_authorized. Try again.")
     assert rr_store.kept("wa9juxbc2t", "g3").state == "sent"
+
+
+def test_a_session_unlinked_in_review_robin_is_detached(page: Page) -> None:
+    """Unlinking keeps the transfer readable, its status 200 with
+    ``linked_app`` null: the gate is detached (Codex on #4445)."""
+    linked = iter(("applydesk", None))
+
+    def status(route: Route) -> None:
+        body = {"state": "ready", "linked_app": next(linked), "reviewers": []}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    _review_robin(page, _created)
+    page.context.route(f"{ORIGIN}/reviewrobin/operator/handoffs/*/status", status)
+    page.on("dialog", lambda d: d.accept())
+    page.goto(INTERVIEW)
+    card = _approve_all(page)
+    with page.expect_popup():
+        card.locator('[data-rr-act="send"]').click()
+    expect(_said(page)).to_have_text(re.compile(r"^Sent: Review Robin holds"))
+    with page.expect_event("load"):
+        card.locator('[data-rr-act="pull"]').click()
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "opened"
+    card = _card(page)
+    with page.expect_event("load"):
+        card.locator('[data-rr-act="pull"]').click()
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "detached"
