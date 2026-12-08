@@ -328,15 +328,6 @@ def step(
             f"{no} (invalid_package): the session code must be 1 to 64 characters.",
             "invalid_package",
         )
-    # Once its session is made, the name and code are Review Robin's: an
-    # update's settings rows for them are fill-blanks (§4), so a changed
-    # name or code would be recorded as sent and never land (Codex on #4444).
-    named = _latest(session, gate.id, TRANSFERS) if gate.rr_state else None
-    if named is not None and (named.session_name, named.session_code) != (name, code):
-        raise Refused(
-            f"{no}: its session is named {named.session_code} in Review Robin. Rename it there.",
-            "renamed",
-        )
     plan = stages.plan_of(sample.public_id)
     rows = {
         g.key: g
@@ -384,7 +375,9 @@ def step(
     # settings the profile owns (§6a).
     files = {"settings": bundle.files["settings"]} if kind == "set_up" else dict(bundle.files)
     if creator:
-        files["settings"] = handoff.owned_settings(files["settings"])
+        # §6a writes name and code on an update (not only when blank), so
+        # the name and code the card shows go with it (Codex on #4444).
+        files["settings"] = handoff.named(handoff.owned_settings(files["settings"]), name, code)
     now = datetime.now(UTC)
     if simulated(sample.public_id):
         status = review_robin.transfer(kind, transfer_id, creator, name, code, files).status

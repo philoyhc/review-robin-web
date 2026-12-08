@@ -102,6 +102,10 @@ def test_the_rosters_go_as_an_update_naming_the_creating_transfer() -> None:
     fields = _fields(body["files"]["settings"])
     assert fields and all(handoff.owned(f) for f in fields)
     assert "instruments[1].linked_mode" in fields
+    # Name and code are written on an update (§6a), so a rename lands
+    # (Codex on #4444; the cumulative read).
+    rows = {r[0]: r[1] for r in csv.reader(io.StringIO(body["files"]["settings"]))}
+    assert rows["session.name"] == "RA interviews" and rows["session.code"] == f"{EX}-g3"
     assert _answer(client, update["transfer"], "updated").json()["received"] is True
     assert rr_store.kept(EX, "g3").state == "sent"
 

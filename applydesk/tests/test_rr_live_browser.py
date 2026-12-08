@@ -132,7 +132,6 @@ def test_a_retried_set_up_shows_the_name_and_code_it_was_made_with(page: Page) -
         card.locator('[data-rr-act="setup"]').click()
     expect(_said(page)).to_have_text(re.compile(r"^Set up: Review Robin holds an empty draft"))
     expect(card.locator("[data-rr-code]")).to_have_value("RA-INTERVIEWS")
-    expect(card.locator("[data-rr-code]")).to_be_disabled()
     assert len(posted) == 2 and posted[0] == posted[1]
 
 
