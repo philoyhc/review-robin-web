@@ -314,12 +314,67 @@
       }, function () { return { refused: "Not pulled: Review Robin's answer could not be read. Try again." }; });
     }, function () { return { refused: "Not pulled: Review Robin could not be reached. Try again." }; });
   }
+  // RFC 4180 CSV: quoted fields, doubled quotes, CRLF or LF.
+  function csvRows(text) {
+    var rows = [], row = [], cell = "", quoted = false, i = 0, c;
+    if (text.charCodeAt(0) === 0xfeff) i = 1;
+    for (; i < text.length; i++) {
+      c = text[i];
+      if (quoted) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+        else cell += c;
+      } else if (c === '"') quoted = true;
+      else if (c === ",") { row.push(cell); cell = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(cell); rows.push(row); row = []; cell = "";
+      } else cell += c;
+    }
+    if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  // At *Pull final results*, the submitted answers (§10's results.csv),
+  // each as [reviewee key, field key, value] (segment AD6 rung 5).
+  function readResults() {
+    return fetch(DATA.rrHandoffs + encodeURIComponent(DATA.creating) + "/results.csv", {
+      credentials: "same-origin",
+      redirect: "manual",
+      cache: "no-store"
+    }).then(function (res) {
+      if (res.type === "opaqueredirect") return { refused: "Review Robin refused: you are not an operator there. Ask for operator rights in Review Robin." };
+      if (!res.ok) return { refused: "Not pulled: Review Robin answered " + res.status + " for its results. Try again." };
+      return res.text().then(function (text) {
+        var rows = csvRows(text), head = rows.shift() || [];
+        var at = function (name) { return head.indexOf(name); };
+        var who = at("RevieweeEmail"), key = at("FieldKey"), value = at("Value"), answer = at("Answer");
+        if (who < 0 || key < 0 || value < 0) return { refused: "Not pulled: Review Robin's results could not be read. Try again." };
+        var out = [];
+        rows.forEach(function (r) {
+          if (r.length < head.length) return;
+          // A row a branch never asked is sent marked, so the note can say
+          // so (Codex on #4446); any other non-answer is left out.
+          if (answer >= 0 && r[answer] === "not_asked") { out.push([r[who], r[key], "", false]); return; }
+          if (answer >= 0 && r[answer] !== "answered") return;
+          out.push([r[who], r[key], r[value]]);
+        });
+        return { results: out };
+      });
+    }, function () { return { refused: "Not pulled: Review Robin could not be reached. Try again." }; });
+  }
   function post(step, reported) {
     if (DATA.live && step === "pull" && reported === undefined) {
       if (busy) return;
       busy = true;
       said.textContent = "Reading Review Robin…";
+      var final = DATA.state === "Closed";
       readStatus().then(function (r) {
+        if (r.refused || !final || r.reported.notLinked) return r;
+        return readResults().then(function (got) {
+          if (got.refused) return got;
+          r.reported.results = got.results;
+          return r;
+        });
+      }).then(function (r) {
         busy = false;
         if (r.refused) { said.textContent = r.refused; draw(); return; }
         post("pull", r.reported);

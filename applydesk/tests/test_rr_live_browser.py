@@ -14,8 +14,10 @@ from collections.abc import Callable
 
 import pytest
 from playwright.sync_api import Page, Route, expect
+from sqlalchemy import select
 
-from applydesk import rr_store
+from applydesk import db, rr_store
+from applydesk.models import GateResultValue
 from applydesk.tests.test_form_browser import ORIGIN
 from applydesk.tests.test_form_browser import page as page  # the fixture, re-exported
 from applydesk.tests.test_rr_browser import INTERVIEW, _approve_all, _card, _said, _transfers
@@ -209,3 +211,57 @@ def test_a_session_unlinked_in_review_robin_is_detached(page: Page) -> None:
     with page.expect_event("load"):
         card.locator('[data-rr-act="pull"]').click()
     assert rr_store.kept("wa9juxbc2t", "g3").state == "detached"
+
+
+def test_pull_final_results_reads_the_answers_and_fills_the_gate(page: Page) -> None:
+    """Rung 5: *Pull final results* reads results.csv for the creating
+    transfer and the gate's results are derived from its answered rows."""
+    states = iter(("ready", "expired", "expired"))
+    fetched: list[str] = []
+
+    def status(route: Route) -> None:
+        body = {"state": next(states), "linked_app": "applydesk", "reviewers": []}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    def results(route: Route) -> None:
+        fetched.append(route.request.url)
+        sent = next(t for t in _transfers() if t.kind == "send")
+        first = sent.reviewees_csv.splitlines()[1].split(",")[1]
+        head = "ReviewerEmail,RevieweeEmail,InstrumentSeq,FieldKey,Value,Answer"
+        lines = [
+            head,
+            f"a@x.org,{first},1,score,4,answered",
+            f"b@x.org,{first},1,score,5,answered",
+            f'a@x.org,{first},1,comment,"Clear, ""strong""",answered',
+            f"c@x.org,{first},1,score,1,not_asked",
+        ]
+        route.fulfill(status=200, content_type="text/csv", body="\r\n".join(lines) + "\r\n")
+
+    _review_robin(page, _created)
+    page.context.route(f"{ORIGIN}/reviewrobin/operator/handoffs/*/status", status)
+    page.context.route(f"{ORIGIN}/reviewrobin/operator/handoffs/*/results.csv", results)
+    page.on("dialog", lambda d: d.accept())
+    page.goto(INTERVIEW)
+    card = _approve_all(page)
+    with page.expect_popup():
+        card.locator('[data-rr-act="send"]').click()
+    expect(_said(page)).to_have_text(re.compile(r"^Sent: Review Robin holds"))
+    for _ in range(2):  # opened, then closed
+        with page.expect_event("load"):
+            card.locator('[data-rr-act="pull"]').click()
+        card = _card(page)
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "closed"
+    expect(card.locator('[data-rr-act="pull"]')).to_have_text("Pull final results")
+    with page.expect_event("load"):
+        card.locator('[data-rr-act="pull"]').click()
+    creating = _transfers()[0].transfer_id
+    assert fetched == [f"{ORIGIN}/reviewrobin/operator/handoffs/{creating}/results.csv"]
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "results_in"
+    session = db.new_session()
+    try:
+        texts = set(session.scalars(select(GateResultValue.text)).all())
+    finally:
+        session.close()
+    # c@x.org's row was not asked: counted apart, never as a score.
+    assert any(t.startswith("4.5 from 2 of") and t.endswith("· 1 not asked") for t in texts)
+    assert 'Clear, "strong"' in texts
