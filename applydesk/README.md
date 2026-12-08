@@ -23,7 +23,9 @@ by posting what the pages post:
 - **Community Project Grant 2027**: a published Form, opened 10 days before
   the seeding and open for 30 days after it, that anyone signed in may apply to; six applications, four
   submitted and two drafts, answering the form's version 1 (their answers are
-  derived; an applicant's own are stored, AD4C).
+  derived; an applicant's own are stored, AD4C). Its form ends with a photo
+  shown to evaluators and a document scan, *Proof of residence*, kept from
+  them (AD4E).
 - **Peer Mentor Nominations 2027**: *Create dossiers* alone, two dossiers a
   person; five people, Local Operator among them, ten dossiers in all.
 - Each has two panels, *Readers* (Local Operator among them) and *Mentors*.

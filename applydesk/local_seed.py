@@ -282,6 +282,19 @@ def open_form(client: TestClient, owner: Person, settings: IdentitySettings) -> 
         ),
         _field("Weeks it will run", "integer", min="1", max="12", step="1"),
         _field("Mentor", "people", help="A mentor from the panel.", min="1", max="1", pool=mentors),
+        # Segment AD4E: a photo shown to evaluators, and a document scan
+        # kept from them, so both dossier cards hold a picture.
+        {"kind": "section", "label": "About you"},
+        _field("Photo", "photo", help="A recent head-and-shoulders photo."),
+        _field(
+            "Proof of residence",
+            "photo",
+            help="A photo of your residence letter: the whole page, readable.",
+            kept_as="document",
+            ratio_w="210",
+            ratio_h="297",
+            shown=False,
+        ),
     ]
     form: dict[str, object] = {
         "revision": form_store.revision(public_id),
