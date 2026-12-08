@@ -126,6 +126,19 @@ def owned_settings(settings: str) -> str:
     return _csv(rows[0], [r for r in rows[1:] if r and owned(r[0])])
 
 
+def named(settings: str, name: str, code: str) -> str:
+    """A re-send's settings with the session's name and code as rows (§6a:
+    written on an update, not filled only when blank), replacing any the
+    file held (segment AD6)."""
+    rows = list(csv.reader(io.StringIO(settings)))
+    if not rows:
+        return settings
+    kept = [r for r in rows[1:] if r and r[0] not in ("session.name", "session.code")]
+    return _csv(
+        rows[0], [["session.name", name, "string"], ["session.code", code, "string"], *kept]
+    )
+
+
 def session_name(exercise: sample_data.Exercise, gate: stages.Gate) -> str:
     """Ruling 56: *exercise name — gate label*, at most 255 characters."""
     return f"{exercise.name} — {gate.label or f'Gate {gate.number}'}"[:255]

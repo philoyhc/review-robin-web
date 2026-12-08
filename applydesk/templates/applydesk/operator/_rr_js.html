@@ -82,13 +82,10 @@
   function draw() {
     var head = document.querySelector(".ev-head [data-gate-state]"), why = document.querySelector(".ev-head [data-gate-why]");
     var fixed = DATA.opened ? (DATA.state === "Detached" ? "Detached: unlinked in Review Robin" : "Opened in Review Robin: it is Review Robin's to change now") : "";
-    // Once its session is made, its name and code are Review Robin's: an
-    // update cannot rename it (Codex on #4444).
-    var named = fixed || (rec || setUp() ? "Named in Review Robin: rename it there" : "");
     [nameIn, codeIn].forEach(function (el) {
-      el.disabled = !!named;
+      el.disabled = !!fixed;
       el.removeAttribute("data-rr-wait");
-      if (named) el.title = named; else el.removeAttribute("title");
+      if (fixed) el.title = fixed; else el.removeAttribute("title");
     });
     sendBtn.removeAttribute("data-rr-wait");
     resendBtn.removeAttribute("data-rr-wait");
@@ -281,10 +278,9 @@
       done("Not recorded: Apply Desk could not be reached. Press the step again to send the same transfer.");
     });
   }
-  // The fields show the name and code the session was made with, which
-  // may be a retried transfer's rather than what was typed since a reload
-  // (Codex on #4444): they lock once it is made, and a step with others is
-  // refused `renamed`.
+  // The fields show the name and code last sent, which may be a retried
+  // transfer's rather than what was typed since a reload (Codex on #4444),
+  // so *Changed since sent* reads against what Review Robin holds.
   function named() {
     var made = rec || setUp();
     if (made) { nameIn.value = made.name; codeIn.value = made.code; }

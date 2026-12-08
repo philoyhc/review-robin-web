@@ -194,6 +194,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "gate.sent": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
     # Rung 5: a gate's session pulled, and a detached gate concluded by hand.
     "gate.pulled": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
+    # Segment AD6: a transfer Review Robin refused, closed with its answer.
+    "gate.refused": EventSchema(_EXERCISE | {"changes", "refs", "context"}),
     "gate.concluded": EventSchema(_EXERCISE | {"changes", "refs", "context"}),
     # Segment AD2F: Create dossiers' dossiers minted, and retired (AD2K: one per entry).
     "dossier.minted": EventSchema(_EXERCISE | {"counts"}),

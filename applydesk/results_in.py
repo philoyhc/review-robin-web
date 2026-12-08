@@ -110,6 +110,10 @@ def derive(
         return None
     if how in ("mean", "median"):
         got, taken = stages.averaged(tuple(numbers), how, ignore_zero)
+        # *At least* counts the scores it takes (ruling 30's 0s left out),
+        # though all 0s still read *No view* (the cumulative read).
+        if got is not None and taken < max(at_least, 1):
+            return None
         # "4.5 from 2 of 3": of its paired evaluators (Codex on #4446).
         of = max(of, len(numbers) + not_asked)
         return Derived(got, stages.mean_note(got, taken, of, not_asked))
@@ -186,7 +190,9 @@ def fill(
     written = 0
     for r in results:
         field = fields.get(r.field_id) if r.field_id is not None else None
-        key = field.key if field is not None else f"f{r.position}"
+        if field is None:
+            continue  # a result with no field chosen collates nothing
+        key = field.key
         if key not in carried:
             if key not in missing:
                 missing.append(key)
@@ -233,9 +239,7 @@ def _headline(got: Derived, how: str) -> str:
     return f"{got.number:g}%" if how == "share" else f"{got.number:g}"
 
 
-def _first_option(field: GateField | None) -> str:
+def _first_option(field: GateField) -> str:
     """A share's option when none is chosen: the field's first, as the
     page's menu shows it (``stages.derivation_text``)."""
-    if field is None:
-        return ""
     return next((o.strip() for o in field.options.split(",") if o.strip()), "")

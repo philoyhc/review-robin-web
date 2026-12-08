@@ -585,6 +585,9 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
         # Cold read: archived or stale is said before anything the fields
         # would refuse.
         process_store.precheck(session, exercise.public_id, opened)
+        # Its gates set up in Review Robin, read before the save removes
+        # any (segment AD6 rung 5b, §6b).
+        set_up = rr_store.set_up_only(session, exercise.public_id)
         # Codex on #4336: fixed only if Create dossiers is published before
         # this save and after it, so a save reverting it to draft may change
         # them; fields first while it is not yet published, else after the
@@ -617,6 +620,10 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
             exercise_store.set_eligibility(session, exercise, who, actor)
         # The emails each item ticks, kept with the timeline (segment AD2L).
         email_store.save_sends(session, exercise.public_id, ticks)
+        session.flush()
+        # A set-up gate it removed has an empty draft there to discard: the
+        # page sends each (ruling 80), as the card sends a set-up.
+        discards = rr_store.discards(session, set_up)
         session.commit()
     except (
         process_save.Refused,
@@ -644,7 +651,11 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
         session.close()
     # A column the page added took the server's key, and a panel it
     # adopted keyed anew: the page reloads to hold the keys kept.
-    return JSONResponse({"saved": True, "reload": True, "strict": True})
+    reply: dict[str, Any] = {"saved": True, "reload": True, "strict": True}
+    if discards:
+        reply["discards"] = discards
+        reply["rrHandoffs"] = _rr_handoffs(request)
+    return JSONResponse(reply)
 
 
 @router.post("/exercises/{exercise_id}/process/problems", name="applydesk_process_problems")
@@ -1987,6 +1998,17 @@ def _rr_me(request: Request) -> str:
     return f"{request.url.scheme}://{request.url.netloc}{host}/reviewrobin/me"
 
 
+def _rr_handoffs(request: Request) -> str:
+    """Review Robin's handoff routes, a path on this origin (§1)."""
+    return _rr_handoffs_of(_rr_me(request))
+
+
+def _rr_handoffs_of(rr_me: str) -> str:
+    """Review Robin's handoff routes beside its ``/me``, as a path only:
+    the handoff is same-origin (`spec/handoffs.md` §1)."""
+    return urlsplit(rr_me).path.removesuffix("/me") + "/operator/handoffs/"
+
+
 def _rr_by_code(request: Request) -> str:
     """Where *Open in Review Robin* goes, less the session's code (segment
     23J, amended): Review Robin's ``/operator/sessions/by-code/`` beside
@@ -2074,9 +2096,7 @@ def _rr_data(
         "creating": rr_store.creating(exercise.public_id, gate.key),
         # A path on this origin, never an absolute URL: the handoff is
         # same-origin only (`spec/handoffs.md` §1).
-        "rrHandoffs": urlsplit(rr_me).path.removesuffix("/me") + "/operator/handoffs/"
-        if rr_me
-        else "",
+        "rrHandoffs": _rr_handoffs_of(rr_me) if rr_me else "",
     }
 
 
@@ -2478,7 +2498,9 @@ def _reported(sent: Any) -> rr_store.Reported | None:
     if not isinstance(state, str) or len(state) > 16 or not isinstance(rows, list):
         return None
     completed: dict[str, int] = {}
-    for row in cast(list[Any], rows)[:_MOST_REVIEWERS]:
+    if len(cast(list[Any], rows)) > _MOST_REVIEWERS:
+        return None  # refused, never cut short (the cumulative read)
+    for row in cast(list[Any], rows):
         if not isinstance(row, list) or len(cast(list[Any], row)) != 2:
             return None
         email, n = cast(list[Any], row)

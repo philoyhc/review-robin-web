@@ -91,3 +91,12 @@ def test_a_text_headline_is_what_a_rule_reads() -> None:
     cell = stages.Cell("Entered", "Yes", None, head="Yes")
     assert rules._results(cell) == {"r1": "Yes"}  # pyright: ignore[reportPrivateUsage]  -- the adapter under test
     assert rules._results(stages.Cell("Entered", "No view from 2")) == {}  # pyright: ignore[reportPrivateUsage]  -- a note is no value
+
+
+def test_at_least_counts_the_scores_taken_once_0s_are_left_out() -> None:
+    """The cumulative read: [0, 4] with *ignore 0* is one score taken, so a
+    mean of 2 or more is blank; all 0s still read *No view*."""
+    assert derive("mean", ["0", "4"], at_least=2, ignore_zero=True) is None
+    assert derive("mean", ["0", "0"], at_least=2, ignore_zero=True) == Derived(
+        None, "No view from 2"
+    )
