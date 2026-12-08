@@ -262,4 +262,6 @@ def test_pull_final_results_reads_the_answers_and_fills_the_gate(page: Page) -> 
         texts = set(session.scalars(select(GateResultValue.text)).all())
     finally:
         session.close()
-    assert "4.5 from 2 of 2" in texts and 'Clear, "strong"' in texts
+    # c@x.org's row was not asked: counted apart, never as a score.
+    assert any(t.startswith("4.5 from 2 of") and t.endswith("· 1 not asked") for t in texts)
+    assert 'Clear, "strong"' in texts

@@ -423,3 +423,24 @@ def test_long_answers_come_in_whole() -> None:
     assert got.status_code == 200, got.text
     text = _values()[("r2", _dossier_of(first))][1]
     assert text.startswith(comment + " · ") and len(text) > 400_000
+
+
+def test_not_asked_rows_are_counted_apart_from_the_scores() -> None:
+    """Codex on #4446: a row a branch never asked is no score, but the
+    headline's note says it."""
+    client = _client()
+    first, *_ = _closed(client)
+    results = [
+        [first, "score", "4"],
+        [first, "score", "5"],
+        [first, "score", "", False],
+        [first, "comment", "Fine"],
+    ]
+    got = _pull(client, {"state": "expired", "reviewers": [], "results": results})
+    assert got.status_code == 200, got.json()
+    number, text = _values()[("r1", _dossier_of(first))]
+    assert number == 4.5 and text.endswith("· 1 not asked")
+    bad = _pull(
+        client, {"state": "expired", "reviewers": [], "results": [[first, "score", "", "no"]]}
+    )
+    assert bad.status_code == 409

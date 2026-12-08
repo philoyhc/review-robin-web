@@ -351,6 +351,9 @@
         var out = [];
         rows.forEach(function (r) {
           if (r.length < head.length) return;
+          // A row a branch never asked is sent marked, so the note can say
+          // so (Codex on #4446); any other non-answer is left out.
+          if (answer >= 0 && r[answer] === "not_asked") { out.push([r[who], r[key], "", false]); return; }
           if (answer >= 0 && r[answer] !== "answered") return;
           out.push([r[who], r[key], r[value]]);
         });

@@ -46,6 +46,9 @@ class Answer:
     reviewee: str
     field_key: str
     value: str
+    # False for ``results.csv``'s ``not_asked``: a branch never asked this
+    # evaluator, told apart from one who left it blank (segment 23G).
+    asked: bool = True
 
 
 @dataclass(frozen=True)
@@ -73,11 +76,13 @@ def derive(
     at_least: int = 1,
     ignore_zero: bool = False,
     of: int = 0,
+    not_asked: int = 0,
 ) -> Derived | None:
     """One result for one dossier from its answers (ruling 21); None for
     fewer than ``at_least`` (or none at all). ``of`` is how many evaluators
     the dossier was paired with, which a mean's note counts against; never
-    fewer than answered."""
+    fewer than answered. ``not_asked`` is how many a branch never asked,
+    which the note says (Codex on #4446)."""
     answers = [v.strip() for v in values if v.strip()]
     if len(answers) < max(at_least, 1):
         return None
@@ -99,7 +104,8 @@ def derive(
     if how in ("mean", "median"):
         got, taken = stages.averaged(tuple(numbers), how, ignore_zero)
         # "4.5 from 2 of 3": of its paired evaluators (Codex on #4446).
-        return Derived(got, stages.mean_note(got, taken, max(of, len(numbers))))
+        of = max(of, len(numbers) + not_asked)
+        return Derived(got, stages.mean_note(got, taken, of, not_asked))
     if how == "min":
         return Derived(min(numbers), "")
     if how == "max":
@@ -152,12 +158,17 @@ def fill(
         )
     }
     by: dict[tuple[str, int], list[str]] = {}
+    unasked: dict[tuple[str, int], int] = {}
     carried: set[str] = set()
     for a in answers:
         carried.add(a.field_key)
         dossier_id = dossiers.get(a.reviewee)
-        if dossier_id is not None:
+        if dossier_id is None:
+            continue
+        if a.asked:
             by.setdefault((a.field_key, dossier_id), []).append(a.value)
+        else:
+            unasked[(a.field_key, dossier_id)] = unasked.get((a.field_key, dossier_id), 0) + 1
     session.execute(
         delete(GateResultValue).where(GateResultValue.gate_result_id.in_([r.id for r in results]))
     )
@@ -178,6 +189,7 @@ def fill(
                 at_least=r.at_least,
                 ignore_zero=r.ignore_zero,
                 of=paired.get(dossier_id, 0),
+                not_asked=unasked.get((key, dossier_id), 0),
             )
             if got is None:
                 continue

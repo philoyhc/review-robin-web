@@ -54,3 +54,11 @@ def test_a_mean_s_note_counts_against_the_evaluators_paired() -> None:
     scored; never fewer than answered."""
     assert derive("mean", ["4", "5"], of=3) == Derived(4.5, "4.5 from 2 of 3")
     assert derive("mean", ["4", "5"], of=1) == Derived(4.5, "4.5 from 2 of 2")
+
+
+def test_a_mean_s_note_says_who_a_branch_never_asked() -> None:
+    """Codex on #4446: two scores and one evaluator a branch never asked
+    read "4.5 from 2 of 3 · 1 not asked"."""
+    got = derive("mean", ["4", "5"], of=3, not_asked=1)
+    assert got == Derived(4.5, "4.5 from 2 of 3 · 1 not asked")
+    assert derive("mean", ["4", "5"], not_asked=1) == Derived(4.5, "4.5 from 2 of 3 · 1 not asked")

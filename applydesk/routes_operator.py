@@ -2494,18 +2494,22 @@ _MOST_ANSWERS = 200_000
 
 def _answers(sent: Any) -> tuple[results_in.Answer, ...] | None:
     """``results.csv``'s submitted answers as the card sent them, each
-    [reviewee key, field key, value]; None for anything else."""
+    [reviewee key, field key, value], or with a fourth ``false`` for one a
+    branch never asked; None for anything else."""
     if not isinstance(sent, list) or len(cast(list[Any], sent)) > _MOST_ANSWERS:
         return None
     answers: list[results_in.Answer] = []
     for row in cast(list[Any], sent):
-        if not isinstance(row, list) or len(cast(list[Any], row)) != 3:
+        if not isinstance(row, list) or len(cast(list[Any], row)) not in (3, 4):
             return None
-        reviewee, key, value = cast(list[Any], row)
+        reviewee, key, value, *rest = cast(list[Any], row)
         if not all(isinstance(x, str) for x in (reviewee, key, value)):
             return None
+        if rest and not isinstance(rest[0], bool):
+            return None
+        asked = rest[0] if rest else True
         # Kept whole: a joined result reads every comment (Codex on #4446).
-        answers.append(results_in.Answer(reviewee, key, value))
+        answers.append(results_in.Answer(reviewee, key, value, asked))
     return tuple(answers)
 
 
