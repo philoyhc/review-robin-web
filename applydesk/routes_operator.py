@@ -2000,7 +2000,13 @@ def _rr_me(request: Request) -> str:
 
 def _rr_handoffs(request: Request) -> str:
     """Review Robin's handoff routes, a path on this origin (§1)."""
-    return urlsplit(_rr_me(request)).path.removesuffix("/me") + "/operator/handoffs/"
+    return _rr_handoffs_of(_rr_me(request))
+
+
+def _rr_handoffs_of(rr_me: str) -> str:
+    """Review Robin's handoff routes beside its ``/me``, as a path only:
+    the handoff is same-origin (`spec/handoffs.md` §1)."""
+    return urlsplit(rr_me).path.removesuffix("/me") + "/operator/handoffs/"
 
 
 def _rr_by_code(request: Request) -> str:
@@ -2090,9 +2096,7 @@ def _rr_data(
         "creating": rr_store.creating(exercise.public_id, gate.key),
         # A path on this origin, never an absolute URL: the handoff is
         # same-origin only (`spec/handoffs.md` §1).
-        "rrHandoffs": urlsplit(rr_me).path.removesuffix("/me") + "/operator/handoffs/"
-        if rr_me
-        else "",
+        "rrHandoffs": _rr_handoffs_of(rr_me) if rr_me else "",
     }
 
 
@@ -2494,7 +2498,9 @@ def _reported(sent: Any) -> rr_store.Reported | None:
     if not isinstance(state, str) or len(state) > 16 or not isinstance(rows, list):
         return None
     completed: dict[str, int] = {}
-    for row in cast(list[Any], rows)[:_MOST_REVIEWERS]:
+    if len(cast(list[Any], rows)) > _MOST_REVIEWERS:
+        return None  # refused, never cut short (the cumulative read)
+    for row in cast(list[Any], rows):
         if not isinstance(row, list) or len(cast(list[Any], row)) != 2:
             return None
         email, n = cast(list[Any], row)

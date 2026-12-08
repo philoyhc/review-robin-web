@@ -130,6 +130,7 @@ def test_a_refusal_closes_the_transfer_and_the_next_press_is_new() -> None:
     assert rr_store.kept(EX, "g3").state == ""
     rows = _transfers()
     assert [r.status for r in rows] == ["not_authorized"]
+    assert _events("gate.refused") == 1  # audited (the cumulative read)
     fresh = _post(client, "set_up").json()["pending"]
     assert fresh["transfer"] != pending["transfer"]
 
@@ -448,3 +449,51 @@ def test_not_asked_rows_are_counted_apart_from_the_scores() -> None:
         client, {"state": "expired", "reviewers": [], "results": [[first, "score", "", "no"]]}
     )
     assert bad.status_code == 409
+
+
+def test_a_code_conflict_says_to_choose_another() -> None:
+    client = _client()
+    pending = _post(client, "set_up").json()["pending"]
+    got = _answer(client, pending["transfer"], "session_code_conflict").json()
+    assert "another of its sessions has that code" in got["said"]
+
+
+def test_an_answer_for_a_gate_removed_meanwhile_is_refused() -> None:
+    """The cumulative read: a set-up answered after Process removed its
+    gate records nothing on the retired gate."""
+    from datetime import UTC, datetime
+
+    from applydesk.models import Exercise, Gate
+
+    client = _client()
+    pending = _post(client, "set_up").json()["pending"]
+    session = db.new_session()
+    try:
+        gate = session.scalars(
+            select(Gate)
+            .join(Exercise, Exercise.id == Gate.exercise_id)
+            .where(Exercise.public_id == EX, Gate.key == "g3")
+        ).one()
+        gate.retired_at = datetime.now(UTC)
+        session.commit()
+    finally:
+        session.close()
+    from applydesk import sample_data
+
+    sample = next(e for e in sample_data.EXERCISES if e.public_id == EX)
+    session = db.new_session()
+    try:
+        with pytest.raises(rr_store.Refused, match="removed on Process"):
+            rr_store.receive(session, sample, "g3", pending["transfer"], "created", None)
+    finally:
+        session.rollback()
+        session.close()
+    assert _events("gate.set_up") == 0
+
+
+def test_too_many_reviewers_are_refused_not_cut() -> None:
+    client = _client()
+    _sent(client)
+    rows = [[f"r{i}@x.org", 0] for i in range(5001)]
+    got = _pull(client, {"state": "ready", "reviewers": rows})
+    assert got.status_code == 409 and got.json()["key"] == "unreadable"

@@ -180,8 +180,9 @@ class Made:
 
 
 def _latest(session: Session, gate_id: int, kinds: tuple[str, ...]) -> GateTransfer | None:
-    """A gate's latest transfer of ``kinds`` that Review Robin received: a
-    pending one, or one it refused, made and updated nothing (AD6)."""
+    """A gate's latest transfer of ``kinds`` that Review Robin received;
+    one pending, or refused, made and updated nothing, so is passed over
+    (AD6)."""
     return session.scalars(
         select(GateTransfer)
         .where(
@@ -568,8 +569,13 @@ REFUSED_SAID = {
     " rights in Review Robin, then send it again.",
     "duplicate_conflict": "Review Robin refused it as another sender's transfer. Send it again.",
     "session_discarded": "Review Robin refused: its draft was discarded there.",
-    "transfer_incomplete": "Review Robin holds an unfinished draft from this transfer; open it"
-    " there, then send it again.",
+    "transfer_incomplete": "Review Robin holds an unfinished draft from this transfer, under"
+    " its code: delete that draft in Review Robin, then send it again.",
+    "session_code_conflict": "Review Robin refused: another of its sessions has that code."
+    " Choose another, then send it again.",
+    "invalid_setup": "Review Robin refused the files as they stand: fix what it names on"
+    " Process or the gate, then send it again.",
+    "invalid_package": "Review Robin refused the name or code: change it, then send it again.",
     "not_linked": "Review Robin refused: the session is no longer linked to Apply Desk.",
     "session_opened": "Review Robin refused: the session has opened; it is Review Robin's now.",
     "session_has_responses": "Review Robin refused: the session already has responses.",
@@ -615,6 +621,15 @@ def receive(
     )
     if exercise is None or gate is None or row is None or row.status != PENDING:
         raise Refused("That transfer is no longer waiting for an answer. Reload.", "stale")
+    if gate.retired_at is not None:
+        # Removed on Process while its answer was on its way: nothing is
+        # recorded on it, and a draft Review Robin made is the operator's
+        # to delete there (the cumulative read).
+        raise Refused(
+            "Its gate was removed on Process meanwhile; if Review Robin made a draft"
+            f" ({row.session_code}), delete it there.",
+            "stale",
+        )
     if answer in RETRY:
         return answer, row.kind
     if answer in RECEIVED:
@@ -627,6 +642,15 @@ def receive(
     row.status = "".join(c for c in answer if c.isalnum() or c == "_")[:32] or "refused"
     gate.rr_revision += 1
     session.flush()
+    audit.write_event(
+        session,
+        event_type="gate.refused",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.changes({"status": [PENDING, row.status]}),
+        refs={"gate_id": gate.id},
+        context={"gate": gate_key, "kind": row.kind, "transfer_id": row.transfer_id},
+    )
     return row.status, row.kind
 
 
@@ -728,7 +752,7 @@ def pull(
     gate's state before and after, and the field keys no answer carried.
     Flushed, not committed."""
     no = "Not pulled"
-    exercise, gate, _ = _locked(session, sample, gate_key, revision, no)
+    exercise, gate, planned = _locked(session, sample, gate_key, revision, no)
     if gate.rr_state in ("", "set_up"):
         raise Refused(f"{no}: it is not sent yet.", "not_sent")
     if gate.rr_state == "detached":
@@ -770,7 +794,7 @@ def pull(
         gate.rr_state, gate.concluded_at = "results_in", now
         if reported is not None and reported.results is not None:
             # Results come back now, never before (ruling 24, segment AD6).
-            hidden = handoff.confidential(sample, _plan_gate(sample, gate_key))
+            hidden = handoff.confidential(sample, planned)
             written, missing = results_in.fill(session, gate, hidden, reported.results, now)
     gate.rr_revision += 1
     session.flush()
@@ -791,16 +815,6 @@ def pull(
         context=context,
     )
     return was, gate.rr_state, missing
-
-
-def _plan_gate(sample: sample_data.Exercise, gate_key: str) -> stages.Gate:
-    """The gate as the exercise's plan holds it, which says whether it is
-    confidential (ruling 43)."""
-    return next(
-        c
-        for c in stages.plan_of(sample.public_id).columns
-        if isinstance(c, stages.Gate) and c.key == gate_key
-    )
 
 
 def conclude(

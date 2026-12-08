@@ -23,8 +23,6 @@
     }
     var root = btn.closest("[data-unsaved-root]") || document;
     var said = root.querySelector("[data-fb-said]");
-    // A page saved to the database names its own words (Process, Panels).
-    var done = btn.dataset.fbSaved || "Saved.";
     btn.addEventListener("click", function () {
       if (btn.dataset.fbStale) {
         if (said) said.textContent = "Reload the page before saving again: it was saved with new keys while you were editing.";
@@ -48,6 +46,8 @@
         })
         .then(function (got) {
           btn.disabled = false;
+          // A page saved to the database names its own words (Process,
+          // Panels); its after-save hook's, if any, follow.
           var done = got[2] ? (btn.dataset.fbSaved || "Saved.") + " " + got[2] : (btn.dataset.fbSaved || "Saved.");
           if (got[0]) {
             // Edits made while the save was on its way are not in it (Codex):
@@ -73,9 +73,9 @@
               // renumbering): it cannot save again until reloaded, and says
               // so rather than refusing later (Codex on #4028).
               btn.dataset.fbStale = "1";
-              if (said) said.textContent = btn.dataset.fbStrict || "Saved, but not the changes made since. Process renumbered on saving: copy what you changed since, reload, then save again.";
+              if (said) said.textContent = (btn.dataset.fbStrict || "Saved, but not the changes made since. Process renumbered on saving: copy what you changed since, reload, then save again.") + (got[2] ? " " + got[2] : "");
             } else if (said) {
-              said.textContent = "Saved, but not the changes made since: save again.";
+              said.textContent = "Saved, but not the changes made since: save again." + (got[2] ? " " + got[2] : "");
             }
           } else if (said) {
             said.textContent = (got[1] && got[1].detail) || ("Not saved: " + ((got[1] && got[1].error) || "the server refused it."));
