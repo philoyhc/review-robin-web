@@ -43,6 +43,7 @@ from applydesk import (
     photos,
     process_save,
     process_store,
+    results_in,
     rr_store,
     rules,
     sample_data,
@@ -2462,6 +2463,11 @@ def _reported(sent: Any) -> rr_store.Reported | None:
     got = cast(dict[str, Any], sent)
     if got.get("notLinked") is True:
         return rr_store.Reported(not_linked=True)
+    results: tuple[results_in.Answer, ...] | None = None
+    if "results" in got:
+        results = _answers(got.get("results"))
+        if results is None:
+            return None
     state, rows = got.get("state"), got.get("reviewers")
     if not isinstance(state, str) or len(state) > 16 or not isinstance(rows, list):
         return None
@@ -2473,7 +2479,27 @@ def _reported(sent: Any) -> rr_store.Reported | None:
         if not isinstance(email, str) or not isinstance(n, int) or isinstance(n, bool) or n < 0:
             return None
         completed[email.strip().casefold()[:320]] = n
-    return rr_store.Reported(state=state, completed=completed)
+    return rr_store.Reported(state=state, completed=completed, results=results)
+
+
+#: The most answers a final pull may carry.
+_MOST_ANSWERS = 200_000
+
+
+def _answers(sent: Any) -> tuple[results_in.Answer, ...] | None:
+    """``results.csv``'s submitted answers as the card sent them, each
+    [reviewee key, field key, value]; None for anything else."""
+    if not isinstance(sent, list) or len(cast(list[Any], sent)) > _MOST_ANSWERS:
+        return None
+    answers: list[results_in.Answer] = []
+    for row in cast(list[Any], sent):
+        if not isinstance(row, list) or len(cast(list[Any], row)) != 3:
+            return None
+        reviewee, key, value = cast(list[Any], row)
+        if not all(isinstance(x, str) for x in (reviewee, key, value)):
+            return None
+        answers.append(results_in.Answer(reviewee[:64], key[:16], value[:4000]))
+    return tuple(answers)
 
 
 def _gate_rr_pulled(
@@ -2492,10 +2518,12 @@ def _gate_rr_pulled(
     try:
         actor = people.resolve(session, identity)
         if kind == "pull":
-            was, now = rr_store.pull(session, exercise, found.key, revision, actor, reported)
+            was, now, missing = rr_store.pull(
+                session, exercise, found.key, revision, actor, reported
+            )
         else:
             rr_store.conclude(session, exercise, found.key, revision, actor)
-            was, now = "detached", "results_in"
+            was, now, missing = "detached", "results_in", ()
         session.commit()
     except rr_store.Refused as why:
         session.rollback()
@@ -2521,6 +2549,13 @@ def _gate_rr_pulled(
     if not rr_store.simulated(exercise.public_id):
         # A real gate's pull read Review Robin itself (segment AD6).
         text = text.replace(" (simulated)", "")
+    if missing:
+        # A field key no answer carried leaves its results blank (rung 5).
+        text += (
+            " No answers came back for "
+            + ", ".join(missing)
+            + ", so the results collating them are blank."
+        )
     return JSONResponse(
         {
             "said": text,

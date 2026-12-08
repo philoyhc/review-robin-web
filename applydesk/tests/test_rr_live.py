@@ -283,3 +283,109 @@ def test_the_card_knows_the_transfer_its_reads_name() -> None:
     assert rr_store.creating(EX, "g3") == pending["transfer"]
     page = client.get(f"{PAGE}/g3").text
     assert pending["transfer"] in page
+
+
+def _closed(client: TestClient) -> list[str]:
+    """g3 sent, opened and closed in Review Robin; the reviewee keys sent."""
+    _sent(client)
+    assert _pull(client, {"state": "ready", "reviewers": []}).status_code == 200
+    assert _pull(client, {"state": "expired", "reviewers": []}).status_code == 200
+    assert rr_store.kept(EX, "g3").state == "closed"
+    sent = next(t for t in _transfers() if t.kind == "send")
+    return [r["RevieweeEmail"] for r in csv.DictReader(io.StringIO(sent.reviewees_csv))]
+
+
+def _values() -> dict[tuple[str, str], tuple[float | None, str]]:
+    """g3's results as stored: (result key, dossier public ID) → value."""
+    from applydesk.models import Dossier, Exercise, Gate, GateResult, GateResultValue
+
+    session = db.new_session()
+    try:
+        rows = session.execute(
+            select(GateResult.key, Dossier.public_id, GateResultValue.number, GateResultValue.text)
+            .join(GateResultValue, GateResultValue.gate_result_id == GateResult.id)
+            .join(Dossier, Dossier.id == GateResultValue.dossier_id)
+            .join(Gate, Gate.id == GateResult.gate_id)
+            .join(Exercise, Exercise.id == Gate.exercise_id)
+            .where(Exercise.public_id == EX, Gate.key == "g3")
+        ).all()
+        return {(k, d): (n, t) for k, d, n, t in rows}
+    finally:
+        session.close()
+
+
+def _dossier_of(key: str) -> str:
+    """The dossier a reviewee key names: its own ID, or its application's."""
+    from applydesk.models import Application, Dossier
+
+    session = db.new_session()
+    try:
+        return session.scalars(
+            select(Dossier.public_id)
+            .outerjoin(Application, Application.id == Dossier.application_id)
+            .where((Application.public_id == key) | (Dossier.public_id == key))
+        ).one()
+    finally:
+        session.close()
+
+
+def test_the_final_pull_needs_the_results_read() -> None:
+    client = _client()
+    _closed(client)
+    got = _pull(client, {"state": "expired", "reviewers": []})
+    assert got.status_code == 409 and got.json()["key"] == "unreadable"
+    assert rr_store.kept(EX, "g3").state == "closed"
+
+
+def test_the_final_pull_derives_each_result_from_the_answers() -> None:
+    client = _client()
+    first, second, *_ = _closed(client)
+    results = [
+        [first, "score", "4"],
+        [first, "score", "5"],
+        [first, "comment", "Strong"],
+        [first, "comment", "Clear"],
+        [second, "score", "3"],  # one score where two are needed: blank
+        ["not-sent", "score", "5"],  # a key Apply Desk never sent: ignored
+    ]
+    got = _pull(client, {"state": "expired", "reviewers": [], "results": results})
+    assert got.status_code == 200, got.json()
+    assert "No answers came back" not in got.json()["said"]
+    assert rr_store.kept(EX, "g3").state == "results_in"
+    values = _values()
+    one, two = _dossier_of(first), _dossier_of(second)
+    assert values[("r1", one)] == (4.5, "4.5 from 2 of 2")
+    assert values[("r2", one)] == (None, "Strong · Clear")
+    assert ("r1", two) not in values
+    # The gate's column on Dossiers reads them (cells.rows_of).
+    page = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
+    assert "4.5 from 2 of 2" in page
+    # Pulled once: its results are in.
+    again = _pull(client, {"state": "expired", "reviewers": [], "results": results})
+    assert again.status_code == 409 and again.json()["key"] == "results_in"
+
+
+def test_a_field_no_answer_carries_is_named_and_left_blank() -> None:
+    client = _client()
+    first, *_ = _closed(client)
+    got = _pull(
+        client,
+        {"state": "expired", "reviewers": [], "results": [[first, "score", "4"]] * 2},
+    )
+    assert got.status_code == 200, got.json()
+    assert "No answers came back for comment" in got.json()["said"]
+    values = _values()
+    assert values[("r1", _dossier_of(first))][0] == 4.0
+    assert not any(k == "r2" for k, _ in values)
+
+
+@pytest.mark.parametrize(
+    "results",
+    ["x", [["a", "b"]], [["a", "b", 3]], [[1, "b", "c"]]],
+)
+def test_results_it_cannot_read_are_refused(results: object) -> None:
+    client = _client()
+    _closed(client)
+    got = _pull(client, {"state": "expired", "reviewers": [], "results": results})
+    assert got.status_code == 409 and got.json()["key"] == "unreadable"
+    assert rr_store.kept(EX, "g3").state == "closed"

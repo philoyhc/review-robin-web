@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, handoff, review_robin, sample_data, stages, workflow
+from applydesk import audit, handoff, results_in, review_robin, sample_data, stages, workflow
 from applydesk.models import RR_STATES, Exercise, Gate, GateProgress, GateTransfer, Pair, Person
 
 #: Each state's own timestamp, and the steps a gate passed to reach it.
@@ -613,6 +613,8 @@ class Reported:
     state: str = ""
     completed: dict[str, int] | None = None
     not_linked: bool = False
+    # At *Pull final results*, ``results.csv``'s submitted answers (rung 5).
+    results: tuple[results_in.Answer, ...] | None = None
 
 
 def creating(public_id: str, gate_key: str) -> str:
@@ -673,7 +675,7 @@ def pull(
     revision: int,
     actor: Person | None,
     reported: Reported | None = None,
-) -> tuple[str, str]:
+) -> tuple[str, str, tuple[str, ...]]:
     """*Pull results*, saved: what Review Robin reports of a sent gate's
     session recorded (`record`), so the gate learns it has opened, closed
     or been reverted to draft (ruling 48), and each evaluator's progress
@@ -682,7 +684,9 @@ def pull(
     session Review Robin does not know keeps the gate's state, its
     evaluators reported with none done. Refused for a gate never sent, a
     detached one (concluded by hand, ruling 58) and one whose results are
-    in. Audited as ``gate.pulled``; the gate's state before and after.
+    in. A real gate's final pull derives its results from the answers read
+    (`results_in.fill`), and needs them. Audited as ``gate.pulled``; the
+    gate's state before and after, and the field keys no answer carried.
     Flushed, not committed."""
     no = "Not pulled"
     exercise, gate, _ = _locked(session, sample, gate_key, revision, no)
@@ -699,6 +703,8 @@ def pull(
         if reported is None:
             raise Refused(f"{no}: Review Robin was not read. Try again.", "unreadable")
         report = _report_of(session, gate, was, reported, no)
+        if was == "closed" and report.state == "closed" and reported.results is None:
+            raise Refused(f"{no}: Review Robin's results were not read. Try again.", "unreadable")
     else:
         report = review_robin.pull(sample.public_id, gate_key, held_pairs(session, gate.id))
     if report is None:
@@ -719,8 +725,14 @@ def pull(
     # Final only if Review Robin still reports it closed: a closed
     # session reverted to draft (ruling 48) is recorded as reported
     # (Codex on #4364).
+    missing: tuple[str, ...] = ()
+    written = 0
     if was == "closed" and report.state in ("closed", "results_in"):
         gate.rr_state, gate.concluded_at = "results_in", now
+        if reported is not None and reported.results is not None:
+            # Results come back now, never before (ruling 24, segment AD6).
+            hidden = handoff.confidential(sample, _plan_gate(sample, gate_key))
+            written, missing = results_in.fill(session, gate, hidden, reported.results, now)
     gate.rr_revision += 1
     session.flush()
     rows = session.scalars(select(GateProgress).where(GateProgress.gate_id == gate.id)).all()
@@ -729,11 +741,21 @@ def pull(
         event_type="gate.pulled",
         actor=actor,
         exercise=exercise,
-        payload=audit.counts(evaluators=len(rows), done=sum(r.done for r in rows)),
+        payload=audit.counts(evaluators=len(rows), done=sum(r.done for r in rows), results=written),
         refs={"gate_id": gate.id},
-        context={"gate": gate_key, "from": was, "to": gate.rr_state},
+        context={"gate": gate_key, "from": was, "to": gate.rr_state, "missing": ", ".join(missing)},
     )
-    return was, gate.rr_state
+    return was, gate.rr_state, missing
+
+
+def _plan_gate(sample: sample_data.Exercise, gate_key: str) -> stages.Gate:
+    """The gate as the exercise's plan holds it, which says whether it is
+    confidential (ruling 43)."""
+    return next(
+        c
+        for c in stages.plan_of(sample.public_id).columns
+        if isinstance(c, stages.Gate) and c.key == gate_key
+    )
 
 
 def conclude(

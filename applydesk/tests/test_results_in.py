@@ -1,0 +1,49 @@
+"""A real gate's results derived from Review Robin's answers (segment AD6
+rung 5; ruling 21): each derivation, its *at least*, and ruling 30's 0s."""
+
+from __future__ import annotations
+
+import pytest
+
+from applydesk.results_in import JOINED, Derived, derive
+
+
+@pytest.mark.parametrize(
+    ("how", "values", "expected"),
+    [
+        ("mean", ["4", "5", "3"], Derived(4.0, "4.0 from 3 of 3")),
+        ("median", ["1", "9", "4", "5"], Derived(4.5, "4.5 from 4 of 4")),
+        ("min", ["4", "2.5", "3"], Derived(2.5, "")),
+        ("max", ["4", "2.5", "3"], Derived(4.0, "")),
+        ("sum", ["1.25", "2.5"], Derived(3.75, "")),
+        ("count", ["a", "", "b"], Derived(2.0, "")),
+        ("mode", ["No", "Yes", "Yes", "No"], Derived(None, "No")),  # a tie: first answered
+        ("join", ["Strong", " Clear "], Derived(None, f"Strong{JOINED}Clear")),
+    ],
+)
+def test_each_derivation(how: str, values: list[str], expected: Derived) -> None:
+    assert derive(how, values) == expected
+
+
+def test_a_share_counts_the_chosen_option_whatever_its_case() -> None:
+    got = derive(
+        "share", ["Major concerns", "none", "major concerns", "None"], value="Major concerns"
+    )
+    assert got == Derived(50.0, "")
+
+
+def test_fewer_answers_than_at_least_leave_it_blank() -> None:
+    assert derive("mean", ["4"], at_least=2) is None
+    assert derive("mean", [], at_least=1) is None
+    assert derive("mean", ["4", " "], at_least=2) is None  # a blank is no answer
+    assert derive("mean", ["4", "5"], at_least=2) == Derived(4.5, "4.5 from 2 of 2")
+
+
+def test_ignoring_zero_leaves_out_no_view() -> None:
+    assert derive("mean", ["0", "4", "5"], ignore_zero=True) == Derived(4.5, "4.5 from 2 of 3")
+    assert derive("mean", ["0", "0"], ignore_zero=True) == Derived(None, "No view from 2")
+
+
+def test_a_number_that_does_not_read_is_left_out() -> None:
+    assert derive("mean", ["4", "n/a", "nan", "inf"]) == Derived(4.0, "4.0 from 1 of 1")
+    assert derive("max", ["n/a"]) is None
