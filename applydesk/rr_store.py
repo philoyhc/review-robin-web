@@ -736,14 +736,20 @@ def pull(
     gate.rr_revision += 1
     session.flush()
     rows = session.scalars(select(GateProgress).where(GateProgress.gate_id == gate.id)).all()
+    counted = {"evaluators": len(rows), "done": sum(r.done for r in rows)}
+    context = {"gate": gate_key, "from": was, "to": gate.rr_state}
+    if written:
+        counted["results"] = written  # a real gate's final pull (rung 5)
+    if missing:
+        context["missing"] = ", ".join(missing)
     audit.write_event(
         session,
         event_type="gate.pulled",
         actor=actor,
         exercise=exercise,
-        payload=audit.counts(evaluators=len(rows), done=sum(r.done for r in rows), results=written),
+        payload=audit.counts(**counted),
         refs={"gate_id": gate.id},
-        context={"gate": gate_key, "from": was, "to": gate.rr_state, "missing": ", ".join(missing)},
+        context=context,
     )
     return was, gate.rr_state, missing
 
