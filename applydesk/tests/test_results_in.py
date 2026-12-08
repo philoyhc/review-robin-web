@@ -68,3 +68,26 @@ def test_a_sum_keeps_its_places() -> None:
     """Codex on #4446: never rounded to two places, and exact in decimal."""
     assert derive("sum", ["0.001", "0.002"]) == Derived(0.003, "")
     assert derive("sum", ["0.1", "0.2"]) == Derived(0.3, "")
+
+
+def test_a_numeric_headline_is_never_blank() -> None:
+    """Codex on #4446: the grid shows r1's text under its chip, so a Sum,
+    Count or Share headline carries its number as text."""
+    from applydesk.results_in import (
+        _headline,  # pyright: ignore[reportPrivateUsage]  -- the rule under test
+    )
+
+    assert _headline(Derived(12.0, ""), "sum") == "12"
+    assert _headline(Derived(66.67, ""), "share") == "66.67%"
+    assert _headline(Derived(4.5, "4.5 from 2 of 3"), "mean") == "4.5 from 2 of 3"
+    assert _headline(Derived(None, "Yes"), "mode") == "Yes"
+
+
+def test_a_text_headline_is_what_a_rule_reads() -> None:
+    """Codex on #4446: a Most common headline has no number; a rule reads
+    its value as r1, as the page's script reads data-result."""
+    from applydesk import rules, stages
+
+    cell = stages.Cell("Entered", "Yes", None, head="Yes")
+    assert rules._results(cell) == {"r1": "Yes"}  # pyright: ignore[reportPrivateUsage]  -- the adapter under test
+    assert rules._results(stages.Cell("Entered", "No view from 2")) == {}  # pyright: ignore[reportPrivateUsage]  -- a note is no value

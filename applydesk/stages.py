@@ -402,6 +402,9 @@ class Cell:
     # A gate's other finished results, by result key ("r2", "r3"); its
     # first is ``result`` (ruling 21). As text: a share's percent, a list's value.
     extra: tuple[tuple[str, str], ...] = ()
+    # A headline that is text, not a number (Most common, joined): what a
+    # rule reads as r1 when ``result`` is None (segment AD6; Codex on #4446).
+    head: str = ""
 
 
 #: A candidate's dossier's state (segment AD2F): no application, but live.

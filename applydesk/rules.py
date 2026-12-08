@@ -361,6 +361,8 @@ def _results(cell: stages.Cell) -> dict[str, str]:
     """A gate cell's results as the page holds them: its first as the
     template prints it (``str`` of the number), the others as text."""
     out = {"r1": str(cell.result)} if cell.result is not None else {}
+    if cell.result is None and cell.head:
+        out["r1"] = cell.head  # a text headline (segment AD6)
     out.update(dict(cell.extra))
     return out
 

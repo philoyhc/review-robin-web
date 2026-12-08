@@ -265,13 +265,17 @@ def rows_of(
             )
         }
         results: dict[tuple[int, str], list[tuple[str, float | None, str]]] = {}
-        for dossier_id, key, result_key, number, text in session.execute(
+        # A headline derived as text (Most common, joined) is its value, not
+        # a note: a rule reads it as r1 (segment AD6; Codex on #4446).
+        texts: set[tuple[int, str]] = set()
+        for dossier_id, key, result_key, number, text, derive in session.execute(
             select(
                 GateResultValue.dossier_id,
                 Gate.key,
                 GateResult.key,
                 GateResultValue.number,
                 GateResultValue.text,
+                GateResult.derive,
             )
             .join(GateResult, GateResult.id == GateResultValue.gate_result_id)
             .join(Gate, Gate.id == GateResult.gate_id)
@@ -280,6 +284,8 @@ def rows_of(
             .order_by(GateResult.position)
         ):
             results.setdefault((dossier_id, key), []).append((result_key, number, text))
+            if result_key == "r1" and number is None and derive in ("mode", "join"):
+                texts.add((dossier_id, key))
         decisions = {
             (dossier_id, key): (label, how, reason, set_at)
             for dossier_id, key, label, how, reason, set_at in session.execute(
@@ -324,6 +330,7 @@ def rows_of(
                     head[0] if head else None,
                     by_hand=how in _OVERRIDES,
                     extra=tuple((k, _shown(n, t)) for k, n, t in held if k != "r1"),
+                    head=head[1] if head and (dossier_id, column.key) in texts else "",
                 )
                 continue
             decision = decisions.get((dossier_id, column.key))

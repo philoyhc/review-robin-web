@@ -210,13 +210,27 @@ def fill(
                     number=got.number,
                     # A headline keeps its note, which the grid shows under
                     # its chip; the others their text alone (cells.rows_of).
-                    text=got.text if r.position == 1 or got.number is None else "",
+                    text=(
+                        _headline(got, r.derive)
+                        if r.key == "r1"
+                        else (got.text if got.number is None else "")
+                    ),
                     set_at=now,
                 )
             )
             written += 1
     session.flush()
     return written, tuple(missing)
+
+
+def _headline(got: Derived, how: str) -> str:
+    """The headline's text (r1, as `cells.rows_of` reads it), shown under
+    its chip: a mean's note, a list's value, else its number as read
+    ("12", "66.67%"), so a numeric headline is never blank (Codex on
+    #4446)."""
+    if got.text or got.number is None:
+        return got.text
+    return f"{got.number:g}%" if how == "share" else f"{got.number:g}"
 
 
 def _first_option(field: GateField | None) -> str:
