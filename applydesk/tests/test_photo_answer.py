@@ -7,6 +7,7 @@ a body larger than the version's pictures allow refused before it is read."""
 from __future__ import annotations
 
 import io
+from collections.abc import Iterator
 from dataclasses import asdict
 from typing import Any
 
@@ -197,3 +198,35 @@ def test_a_body_beyond_the_versions_pictures_is_refused(open_form: str) -> None:
 
 def test_the_limits_shown_follow_kept_as() -> None:
     assert photos.MAX_UPLOAD_BYTES == {"photo": 5 * 1024 * 1024, "document": 10 * 1024 * 1024}
+
+
+def test_a_body_without_its_size_is_refused(open_form: str) -> None:
+    """Codex on #4440: a chunked body states no size, so its file would be
+    spooled whole before any limit; refused before it is read."""
+    client, draft_id, _ = _started(open_form)
+
+    def chunks() -> Iterator[bytes]:
+        yield b'--x\r\nContent-Disposition: form-data; name="revision"\r\n\r\n0\r\n--x--\r\n'
+
+    reply = client.post(
+        _url(open_form, draft_id),
+        content=chunks(),
+        headers={"content-type": "multipart/form-data; boundary=x"},
+    )
+    assert reply.status_code == 411
+    assert _held(draft_id) == {}
+
+
+def test_a_stale_page_keeps_no_picture(open_form: str) -> None:
+    """Codex on #4440: the application is locked and its revision checked
+    before a picture is written, so a stale save writes none."""
+    client, draft_id, _ = _started(open_form)
+    url = _url(open_form, draft_id)
+    client.post(url, data={"revision": "0", "action": "save"})
+    reply = client.post(
+        url,
+        data={"revision": "0", "action": "save"},
+        files={f"{PHOTO}__file": ("me.jpg", _picture(), "image/jpeg")},
+    )
+    assert reply.status_code == 409
+    assert _held(draft_id) == {}

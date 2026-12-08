@@ -229,9 +229,15 @@ async def save_application(request: Request, exercise_id: str, application_id: s
     asked = await run_in_threadpool(_photo_questions, application_id)
     limit = _BODY_BASE + sum(photos.MAX_UPLOAD_BYTES.get(c.kept_as, 0) for c in asked.values())
     length = request.headers.get("content-length", "")
+    # A version with photo questions takes a body only of a stated size, as
+    # U4's upload does: Starlette spools a file whole before any read, and
+    # the server holds a body to its Content-Length (Codex on #4440). With
+    # none, no file is taken at all.
+    if asked and not length:
+        raise HTTPException(status_code=411, detail="The form did not say its size. Send it again.")
     if length and (not length.isdecimal() or len(length) > 18 or int(length) > limit):
         raise HTTPException(status_code=413, detail="The pictures are too large to send.")
-    form = await request.form(max_files=max(len(asked), 1), max_fields=_MAX_FIELDS)
+    form = await request.form(max_files=len(asked), max_fields=_MAX_FIELDS)
     pictures: dict[str, tuple[str, bytes]] = {}
     for key, card in asked.items():
         upload = form.get(f"{key}{_FILE}")
@@ -343,7 +349,10 @@ def _save(
         )
         try:
             # Pictures first, so the save's answers name them; a refused one
-            # keeps the draft from being submitted (segment AD4E).
+            # keeps the draft from being submitted (segment AD4E). The
+            # application is locked and its revision checked before any is
+            # written, so two first saves take turns (Codex on #4440).
+            row = submissions.guard(session, row, int(opened_text))
             photo_refused = _pictures(session, exercise, row, person, form, pictures or {})
             if photo_refused:
                 action = "save"

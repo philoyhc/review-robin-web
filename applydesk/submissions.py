@@ -304,6 +304,20 @@ def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Val
     return kept
 
 
+def guard(session: Session, application: Application, opened: int) -> Application:
+    """The application locked and read afresh, refused (``stale``) when the
+    page was opened at an older revision: taken before a save writes its
+    pictures (segment AD4E), so the save that follows sees the same row.
+    Flushes nothing."""
+    application = _locked(session, application)
+    if opened != application.revision:
+        raise Refused(
+            "Not saved: this application was saved since the page opened. Reload to see it.",
+            "stale",
+        )
+    return application
+
+
 def _locked(session: Session, application: Application) -> Application:
     """The application's row locked and read afresh, so two saves or two
     submits sent at once take turns and the second sees the first (the
