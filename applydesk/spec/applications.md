@@ -2151,7 +2151,11 @@ keeps all of them.
   opened: it is Review Robin's now); `made` (*Set up* on a gate already in
   Review Robin); `sent` (*Send rosters* on a sent gate: its changes are
   re-sent); `not_sent` (*Re-send* or a pull before it is sent); `unchanged`
-  (*Re-send* with the digest, name and code of the latest send); `detached`
+  (*Re-send* with the digest of the latest send); `renamed` (a step after
+  the session is made, with a name or code other than the one it was made
+  with: an update's name and code rows are fill-blanks in Review Robin, so
+  it is renamed there, and the card locks both fields once it is set up or
+  sent); `detached`
   and `results_in` (a pull); `not_detached` (*Mark concluded* on any other
   state); and Review Robin's own codes where it would refuse
   (`spec/handoffs.md`), checked before the adapter is called, so every

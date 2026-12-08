@@ -82,10 +82,13 @@
   function draw() {
     var head = document.querySelector(".ev-head [data-gate-state]"), why = document.querySelector(".ev-head [data-gate-why]");
     var fixed = DATA.opened ? (DATA.state === "Detached" ? "Detached: unlinked in Review Robin" : "Opened in Review Robin: it is Review Robin's to change now") : "";
+    // Once its session is made, its name and code are Review Robin's: an
+    // update cannot rename it (Codex on #4444).
+    var named = fixed || (rec || setUp() ? "Named in Review Robin: rename it there" : "");
     [nameIn, codeIn].forEach(function (el) {
-      el.disabled = !!fixed;
+      el.disabled = !!named;
       el.removeAttribute("data-rr-wait");
-      if (fixed) el.title = fixed; else el.removeAttribute("title");
+      if (named) el.title = named; else el.removeAttribute("title");
     });
     sendBtn.removeAttribute("data-rr-wait");
     resendBtn.removeAttribute("data-rr-wait");

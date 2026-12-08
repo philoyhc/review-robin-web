@@ -61,6 +61,7 @@ Taken 2026-12-08 at `5a16108`.
 Open; the cumulative read's base is `2e17723`.
 - Rungs 2 and 3 land as one PR (2026-12-08): prepare/record without the card's send would leave every real gate pending on `main` between them.
 - The browser test answers Review Robin's handoff routes with a stub that follows the contract; a real draft made across both applications is the close's end-to-end check, since no test yet runs both packages' databases on one host.
+- A gate's name and code lock once its session is made (Codex on #4444): Review Robin's update keeps both (its name and code rows are fill-blanks), so a rename re-sent would be recorded and never land. A step with another name or code is refused `renamed`; the operator renames the session in Review Robin.
 
 ## PR ladder
 

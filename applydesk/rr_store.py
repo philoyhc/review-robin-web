@@ -328,6 +328,15 @@ def step(
             f"{no} (invalid_package): the session code must be 1 to 64 characters.",
             "invalid_package",
         )
+    # Once its session is made, the name and code are Review Robin's: an
+    # update's settings rows for them are fill-blanks (§4), so a changed
+    # name or code would be recorded as sent and never land (Codex on #4444).
+    named = _latest(session, gate.id, TRANSFERS) if gate.rr_state else None
+    if named is not None and (named.session_name, named.session_code) != (name, code):
+        raise Refused(
+            f"{no}: its session is named {named.session_code} in Review Robin. Rename it there.",
+            "renamed",
+        )
     plan = stages.plan_of(sample.public_id)
     rows = {
         g.key: g
