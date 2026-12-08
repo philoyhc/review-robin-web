@@ -37,7 +37,17 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, dossiers, eligibility, form_store, ids, sample_data, workflow
+from applydesk import (
+    audit,
+    db,
+    dossiers,
+    eligibility,
+    form_store,
+    ids,
+    photos,
+    sample_data,
+    workflow,
+)
 from applydesk.models import Application, Exercise, FormVersion, Person
 from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
@@ -58,7 +68,8 @@ MAX_VALUES = 200
 #: The longest withdrawal reason kept (``application.withdraw_reason``).
 MAX_REASON = 500
 
-#: The types an applicant answers with an input; a photo is AD4E's.
+#: The types an applicant answers with an input; a photo is answered by a
+#: picture kept in `photos` (segment AD4E).
 ANSWERED = ("string", "integer", "decimal", "list", "people")
 
 
@@ -240,6 +251,28 @@ def _questions(asked: tuple[FormCard, ...]) -> dict[str, FormCard]:
     return {c.key: c for c in asked if c.kind == "field" and c.type in ANSWERED and c.key}
 
 
+def photo_cards(asked: tuple[FormCard, ...]) -> dict[str, FormCard]:
+    """The version's photo questions, by key (segment AD4E): answered by a
+    picture kept in `photos`, not by text the page posts."""
+    return {c.key: c for c in asked if c.kind == "field" and c.type == "photo" and c.key}
+
+
+def _with_photos(
+    session: Session,
+    application: Application,
+    asked: tuple[FormCard, ...],
+    answers: dict[str, Value],
+) -> dict[str, Value]:
+    """``answers`` with each photo question the application holds a picture
+    for, answered by the picture's file name (Extract's cell; segment
+    AD4E)."""
+    for key in photo_cards(asked):
+        held = photos.held(session, application, key)
+        if held is not None:
+            answers[key] = held.file_name or "picture"
+    return answers
+
+
 def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Value]:
     """What a save keeps: an answer to each of the version's questions,
     trimmed and capped; one the version does not ask, or of the wrong
@@ -269,6 +302,20 @@ def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Val
         elif isinstance(got, str) and got.strip():
             kept[key] = got.strip()[:MAX_TEXT]
     return kept
+
+
+def guard(session: Session, application: Application, opened: int) -> Application:
+    """The application locked and read afresh, refused (``stale``) when the
+    page was opened at an older revision: taken before a save writes its
+    pictures (segment AD4E), so the save that follows sees the same row.
+    Flushes nothing."""
+    application = _locked(session, application)
+    if opened != application.revision:
+        raise Refused(
+            "Not saved: this application was saved since the page opened. Reload to see it.",
+            "stale",
+        )
+    return application
 
 
 def _locked(session: Session, application: Application) -> Application:
@@ -458,7 +505,8 @@ def save(
     moved = current is not None and current.id != application.form_version_id
     if moved and current is not None:
         application.form_version_id = current.id
-    answers = _kept(cards(session, application), sent)
+    asked = cards(session, application)
+    answers = _with_photos(session, application, asked, _kept(asked, sent))
     application.answers = answers
     application.revision += 1
     audit.write_event(
@@ -567,6 +615,10 @@ def problems(
         said = _problem(card, answers.get(key), known)
         if said:
             found[key] = said
+    # A photo is answered by the picture held (segment AD4E).
+    for key, card in photo_cards(asked).items():
+        if card.required and not answers.get(key):
+            found[key] = "A picture is required."
     return found
 
 

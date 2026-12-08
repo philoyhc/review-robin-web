@@ -222,15 +222,36 @@ def _window(image: Image.Image, frame: Frame) -> Image.Image:
     return piece.crop((x0, y0, x0 + round(frame.width), y0 + round(frame.height)))
 
 
-def process(data: bytes, frame: Frame, kept_as: str = "photo") -> tuple[bytes, int, int]:
+def fitted(size: tuple[int, int], ratio: tuple[int, int]) -> Frame:
+    """The largest upright frame of ``ratio`` centered on an image of
+    ``size``: what is kept when no frame was sent (a page without its
+    script, segment AD4E rung 4)."""
+    width, height = size
+    across, down = ratio
+    frame_width = min(float(width), height * across / down)
+    return Frame(cx=width / 2, cy=height / 2, width=frame_width, ratio=ratio)
+
+
+def process(
+    data: bytes,
+    frame: Frame | None,
+    kept_as: str = "photo",
+    ratio: tuple[int, int] | None = None,
+) -> tuple[bytes, int, int]:
     """The kept JPEG for ``data`` as ``frame`` shows it, with its width and
-    height, or `PhotoRefused`."""
+    height, or `PhotoRefused`. With no frame, the largest centered one of
+    ``ratio`` (`fitted`)."""
     if kept_as not in LONGER_SIDE:
         raise PhotoRefused("This question does not take a picture.")
-    size = kept_size(str(frame.ratio[0]), str(frame.ratio[1]), kept_as)
+    shape = frame.ratio if frame is not None else ratio
+    if shape is None:
+        raise PhotoRefused("This question's shape is not set.")
+    size = kept_size(str(shape[0]), str(shape[1]), kept_as)
     if size is None:
         raise PhotoRefused("This question's shape is not set.")
     image = _open(data, kept_as)
+    if frame is None:
+        frame = fitted(image.size, shape)
     _check(frame, image.size)
     # Pillow types `size` with numpy's array type, which is not installed.
     out = _window(image, frame).resize(size, Image.Resampling.LANCZOS)  # pyright: ignore[reportUnknownMemberType]  -- numpy-typed overload
@@ -267,11 +288,12 @@ def keep(
     application: Application,
     key: str,
     data: bytes,
-    frame: Frame,
+    frame: Frame | None,
     *,
     kept_as: str,
     file_name: str,
     actor: Person | None,
+    ratio: tuple[int, int] | None = None,
 ) -> ApplicationPhoto:
     """Process ``data`` and keep it as the application's answer to question
     ``key``, replacing one it holds; audited. Refused (`PhotoRefused`) for a
@@ -279,7 +301,7 @@ def keep(
     submitted one's photo is never replaced. Flushes."""
     if application.state != "draft":
         raise PhotoRefused("Only a draft's picture can be changed.")
-    jpeg, width, height = process(data, frame, kept_as)
+    jpeg, width, height = process(data, frame, kept_as, ratio)
     photo = held(session, application, key)
     replaced = photo is not None
     if photo is None:
@@ -332,3 +354,34 @@ def remove(
         context={"question": key},
     )
     return True
+
+
+@dataclass(frozen=True)
+class Held:
+    """A picture an application holds, as its page names it."""
+
+    file_name: str
+    width: int
+    height: int
+
+
+def held_by(application_public_id: str) -> dict[str, Held]:
+    """The pictures an application holds, by question key, read in a
+    session of their own (the application page; segment AD4E)."""
+    from applydesk import db  # the pages' sessions; the services take one
+
+    session = db.new_session()
+    try:
+        rows = session.execute(
+            select(
+                ApplicationPhoto.question_key,
+                ApplicationPhoto.file_name,
+                ApplicationPhoto.width,
+                ApplicationPhoto.height,
+            )
+            .join(Application, Application.id == ApplicationPhoto.application_id)
+            .where(Application.public_id == application_public_id)
+        ).all()
+    finally:
+        session.close()
+    return {key: Held(name, w, h) for key, name, w, h in rows}

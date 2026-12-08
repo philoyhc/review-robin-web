@@ -5,7 +5,7 @@
    takes two of the page's three columns; the third is kept for a card
    to come, as Process keeps its Outline (author, 2026-11-29). #}
 <div class="hm-grid ap-grid">
-<form class="card" method="post" action="{{ url('/me/exercises/' ~ exercise.public_id ~ '/applications/' ~ application.public_id) }}" data-ap-form>
+<form class="card" method="post" enctype="multipart/form-data" action="{{ url('/me/exercises/' ~ exercise.public_id ~ '/applications/' ~ application.public_id) }}" data-ap-form>
   <input type="hidden" name="revision" value="{{ draft.revision }}">
   {% for c in draft.cards %}
     {% set value = answers.get(c.key, "") %}
@@ -46,7 +46,28 @@
         </div>
         <span class="field-help" id="{{ id }}-label">{% if c.max %}At most {{ c.max }}. {% endif %}Pick from the suggestions as you type.</span>
         <datalist id="{{ id }}-list">{% for name, email in members %}<option value="{{ email }}">{{ name }}</option>{% endfor %}</datalist>
-      {% elif c.type == "photo" %}<p class="muted" id="{{ id }}">Photo upload comes later.</p>
+      {% elif c.type == "photo" %}
+        {# Segment AD4E: the picture framed in the browser and kept on the
+           server as what the frame shows. Without script the file goes
+           alone and the server keeps the largest centered frame. #}
+        {% set doc = c.kept_as == "document" %}
+        {% set have = held.get(c.key) %}
+        <div class="ap-photo" data-ap-photo data-ratio="{{ c.ratio_w }}/{{ c.ratio_h }}" data-max="{{ photo_limits[c.kept_as] * 1024 * 1024 }}" data-mb="{{ photo_limits[c.kept_as] }}">
+          {% if have %}<p class="ap-photo-held" data-ap-held>Kept: <strong>{{ have.file_name or "picture" }}</strong> <span class="muted">({{ have.width }} × {{ have.height }})</span></p>{% endif %}
+          <label class="ap-photo-drop" data-ap-drop>
+            <strong>{% if have %}Choose another {{ "picture" if doc else "photo" }}{% else %}Choose a {{ "picture of the page" if doc else "photo" }}{% endif %}, or drop it here</strong>
+            <span class="muted">JPEG, PNG or WebP · {{ photo_limits[c.kept_as] }} MB at most</span>
+            <input id="{{ id }}" type="file" name="{{ c.key }}__file" accept="image/jpeg,image/png,image/webp">
+          </label>
+          <div class="ap-photo-tools" data-ap-tools hidden>
+            <div class="ap-photo-win" style="--ratio: {{ c.ratio_w }} / {{ c.ratio_h }};" tabindex="0" aria-label="The frame: what is kept" data-ap-win></div>
+            <input type="range" class="ap-photo-zoom" aria-label="Zoom" min="1" max="4" step="0.01" value="1" data-ap-zoom>
+            <div class="ap-photo-turn"><input type="range" aria-label="Rotate" min="-180" max="180" step="0.5" value="0" data-ap-turn></div>
+          </div>
+          <p class="muted" data-ap-how hidden>Drag to move, use the bars to zoom and rotate; on a phone, pinch and twist. {{ "Fit the page inside the frame: what it shows is kept, readable." if doc else "What the frame shows is kept." }}</p>
+          <input type="hidden" name="{{ c.key }}__frame" value="" data-ap-frame>
+          {% if have and not c.required %}<label><input type="checkbox" name="{{ c.key }}__remove" value="1"> Remove this {{ "picture" if doc else "photo" }}</label>{% endif %}
+        </div>
       {% endif %}
       {% endif %}
       {% if problems.get(c.key) %}<span class="field-err" data-ap-problem>{{ problems[c.key] }}</span>{% endif %}
@@ -154,6 +175,162 @@
       box.closest("form").addEventListener("submit", function () {
         if (input.value.trim()) { input.value.split(",").forEach(add); input.value = ""; }
       });
+    });
+
+    /* Segment AD4E: a photo question's picture, framed here and kept on the
+       server as what the frame shows (after Utilities' U4 cropper). The
+       frame is sent in the oriented picture's pixels, its center, width
+       and turn, as `photos.Frame` reads it; the server crops. */
+    document.querySelectorAll("[data-ap-photo]").forEach(function (root) {
+      var ratio = root.dataset.ratio.split("/").map(Number), RW = ratio[0], RH = ratio[1];
+      if (!(RW > 0 && RH > 0)) return;
+      var MAX = Number(root.dataset.max), TYPES = ["image/jpeg", "image/png", "image/webp"];
+      var input = root.querySelector('input[type="file"]'), drop = root.querySelector("[data-ap-drop]");
+      var tools = root.querySelector("[data-ap-tools]"), how = root.querySelector("[data-ap-how]");
+      var win = root.querySelector("[data-ap-win]"), zoom = root.querySelector("[data-ap-zoom]");
+      var turn = root.querySelector("[data-ap-turn]"), out = root.querySelector("[data-ap-frame]");
+      var field = root.closest(".field");
+      var img = null, nw = 0, nh = 0, cx = 0, cy = 0, angle = 0, z = 1;
+      var pointers = {}, drag = null, pinch = null;
+      function say(text) {
+        var err = field.querySelector("[data-ap-problem]");
+        if (!err) { err = document.createElement("span"); err.className = "field-err"; err.setAttribute("data-ap-problem", ""); field.appendChild(err); }
+        err.textContent = text;
+      }
+      function box() { var w = win.getBoundingClientRect().width; return { w: w, h: w * RH / RW }; }
+      function trig(a) { var r = a * Math.PI / 180; return { c: Math.cos(r), s: Math.sin(r) }; }
+      function reach(a, k) {
+        var b = box(), t = trig(a), c = Math.abs(t.c), s = Math.abs(t.s);
+        return { x: (c * b.w + s * b.h) / (2 * k), y: (s * b.w + c * b.h) / (2 * k) };
+      }
+      function fit(a) { var e = reach(a, 1); return Math.max(2 * e.x / nw, 2 * e.y / nh); }
+      function scale() { return fit(angle) * z; }
+      function toPhoto(dx, dy, a, k) { var t = trig(a); return { x: (t.c * dx + t.s * dy) / k, y: (-t.s * dx + t.c * dy) / k }; }
+      function normal(a) { return ((a + 180) % 360 + 360) % 360 - 180; }
+      function draw() {
+        var b = box();
+        if (!b.w) return;
+        var k = scale(), e = reach(angle, k);
+        cx = Math.min(nw - e.x, Math.max(e.x, cx));
+        cy = Math.min(nh - e.y, Math.max(e.y, cy));
+        img.style.width = nw + "px";
+        img.style.height = nh + "px";
+        img.style.transform = "translate(" + b.w / 2 + "px, " + b.h / 2 + "px) rotate(" + angle +
+          "deg) scale(" + k + ") translate(" + -cx + "px, " + -cy + "px)";
+        zoom.value = String(z);
+        turn.value = String(angle);
+        turn.setAttribute("aria-valuetext", angle + " degrees");
+        out.value = [cx, cy, b.w / k, angle].map(function (v) { return v.toFixed(3); }).join(",");
+      }
+      function choose(chosen) {
+        out.value = "";
+        if (!chosen) return;
+        if (TYPES.indexOf(chosen.type) < 0) { say("Choose a JPEG, PNG or WebP picture."); input.value = ""; return; }
+        if (chosen.size > MAX) { say("The file is larger than " + root.dataset.mb + " MB."); input.value = ""; return; }
+        var source = URL.createObjectURL(chosen), next = new Image();
+        next.onload = function () {
+          if (img) URL.revokeObjectURL(img.src);
+          img = next; nw = next.naturalWidth; nh = next.naturalHeight;
+          next.alt = ""; next.draggable = false;
+          win.textContent = ""; win.appendChild(next);
+          tools.hidden = false; how.hidden = false;
+          cx = nw / 2; cy = nh / 2; angle = 0; z = 1;
+          draw();
+          say("");
+        };
+        next.onerror = function () { URL.revokeObjectURL(source); say("This browser cannot show that file."); };
+        next.src = source;
+      }
+      input.addEventListener("change", function () { choose(input.files[0]); });
+      drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
+      drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
+      drop.addEventListener("drop", function (e) {
+        e.preventDefault();
+        drop.classList.remove("over");
+        if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+        input.files = e.dataTransfer.files;
+        choose(input.files[0]);
+      });
+      zoom.addEventListener("input", function () { if (img) { z = Math.min(4, Math.max(1, parseFloat(zoom.value))); draw(); } });
+      // Dragged, the rotate bar snaps to the quarter turns and upright;
+      // stepped with the keys it does not (U4's cold read).
+      var keyed = false;
+      turn.addEventListener("keydown", function () { keyed = true; });
+      turn.addEventListener("keyup", function () { keyed = false; });
+      turn.addEventListener("blur", function () { keyed = false; });
+      turn.addEventListener("input", function () {
+        if (!img) return;
+        var value = parseFloat(turn.value);
+        if (!keyed) [-90, 0, 90].forEach(function (w) { if (Math.abs(value - w) <= 4) value = w; });
+        angle = value;
+        draw();
+      });
+      function fromCenter(p) {
+        var r = win.getBoundingClientRect();
+        return { x: p.x - r.left - r.width / 2, y: p.y - r.top - r.width * RH / RW / 2 };
+      }
+      function both() {
+        var ids = Object.keys(pointers), a = pointers[ids[0]], b = pointers[ids[1]];
+        return {
+          dist: Math.hypot(b.x - a.x, b.y - a.y) || 1,
+          turn: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI,
+          mid: fromCenter({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+        };
+      }
+      function begin() {
+        var ids = Object.keys(pointers);
+        drag = null; pinch = null;
+        if (ids.length === 1) {
+          drag = { x: pointers[ids[0]].x, y: pointers[ids[0]].y, cx: cx, cy: cy };
+        } else if (ids.length >= 2) {
+          var g = both(), d = toPhoto(g.mid.x, g.mid.y, angle, scale());
+          pinch = { dist: g.dist, turn: g.turn, z: z, angle: angle, qx: cx + d.x, qy: cy + d.y };
+        }
+      }
+      win.addEventListener("pointerdown", function (e) {
+        if (!img || (e.pointerType === "mouse" && e.button !== 0)) return;
+        e.preventDefault();
+        win.focus({ preventScroll: true });
+        pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+        try { win.setPointerCapture(e.pointerId); } catch (err) { /* not an active pointer */ }
+        begin();
+      });
+      win.addEventListener("pointermove", function (e) {
+        if (!pointers[e.pointerId]) return;
+        pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+        if (pinch && Object.keys(pointers).length >= 2) {
+          var g = both();
+          z = Math.min(4, Math.max(1, pinch.z * g.dist / pinch.dist));
+          angle = normal(pinch.angle + g.turn - pinch.turn);
+          var d = toPhoto(g.mid.x, g.mid.y, angle, scale());
+          cx = pinch.qx - d.x; cy = pinch.qy - d.y;
+          draw();
+        } else if (drag) {
+          var m = toPhoto(e.clientX - drag.x, e.clientY - drag.y, angle, scale());
+          cx = drag.cx - m.x; cy = drag.cy - m.y;
+          draw();
+        }
+      });
+      function lift(e) { if (!pointers[e.pointerId]) return; delete pointers[e.pointerId]; begin(); }
+      win.addEventListener("pointerup", lift);
+      win.addEventListener("pointercancel", lift);
+      win.addEventListener("lostpointercapture", lift);
+      win.addEventListener("wheel", function (e) {
+        if (!img || !e.ctrlKey) return;
+        e.preventDefault();
+        z = Math.min(4, Math.max(1, z * Math.exp(-e.deltaY / 100)));
+        draw();
+      }, { passive: false });
+      win.addEventListener("keydown", function (e) {
+        if (!img) return;
+        var step = { ArrowLeft: [10, 0], ArrowRight: [-10, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        var m = toPhoto(step[0], step[1], angle, scale());
+        cx -= m.x; cy -= m.y;
+        draw();
+      });
+      window.addEventListener("resize", function () { if (img) draw(); });
     });
   })();
 </script>

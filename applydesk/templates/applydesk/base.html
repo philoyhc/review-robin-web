@@ -1152,6 +1152,22 @@
     .card .fb-pv-seen { margin: 2px 0 4px; font-size: 12px; color: var(--chip-info-fg); }
     .fb-pv-num { max-width: 200px; }
     .fb-pv-opts { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; font-size: 14px; }
+    /* Segment AD4E: a photo question's picture, framed in the browser
+       (after Utilities' U4). The window is the preview; the zoom bar stands
+       on its right, the rotate bar below it. */
+    .ap-photo { display: grid; gap: 8px; max-width: 760px; }
+    .ap-photo-drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 16px; border: 2px dashed var(--border-default); border-radius: 8px; text-align: center; cursor: pointer; }
+    .ap-photo-drop.over { border-color: var(--accent); }
+    .ap-photo-drop strong { color: var(--accent); }
+    .ap-photo-drop input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .ap-photo-drop:focus-within, .ap-photo-win:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .ap-photo-tools { display: grid; grid-template-columns: minmax(0, 240px) auto; justify-content: start; column-gap: 12px; row-gap: 4px; }
+    .ap-photo-tools[hidden] { display: none; }
+    .ap-photo-win { position: relative; overflow: hidden; aspect-ratio: var(--ratio); width: 100%; background: var(--surface-muted); border-radius: 4px; touch-action: none; cursor: grab; }
+    .ap-photo-win img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; user-select: none; pointer-events: none; }
+    .ap-photo-zoom { writing-mode: vertical-lr; direction: rtl; width: auto; height: 100%; margin: 0; }
+    .ap-photo-turn input { width: 100%; margin: 0; }
+    .ap-photo-held { display: flex; align-items: center; gap: 8px; font-size: 13px; }
     .fb-pv-photo { display: flex; align-items: center; gap: 12px; margin-top: 4px; font-size: 13px; }
     .fb-pv-frame { width: 80px; aspect-ratio: 4 / 5; background: var(--surface-muted); border: 1px dashed var(--border-default); border-radius: 4px; }
     .redacted { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--surface-muted); color: var(--text-subtle); font-size: 13px; }
