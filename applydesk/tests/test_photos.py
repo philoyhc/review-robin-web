@@ -128,6 +128,16 @@ def test_each_kind_has_its_own_upload_limit() -> None:
         photos.process(big, Frame(cx=1, cy=1, width=1), "document")
 
 
+def test_a_narrow_frame_turned_a_quarter_is_refused_before_cutting() -> None:
+    """Codex on #4438: a 100 x 40000 picture under a 1000:1 frame turned 90
+    degrees asks for a 40004 x 40005 piece; refused before it is allocated."""
+    tall = io.BytesIO()
+    Image.new("RGB", (100, 40000), (10, 10, 10)).save(tall, format="PNG")
+    frame = Frame(cx=50, cy=20000, width=40000, angle=90, ratio=(1000, 1))
+    with pytest.raises(PhotoRefused, match="too large to process"):
+        photos.process(tall.getvalue(), frame, "photo")
+
+
 def test_too_many_pixels_is_refused_before_decoding(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(photos, "MAX_PIXELS", 100)
     with pytest.raises(PhotoRefused, match="too many pixels"):

@@ -47,6 +47,11 @@ A4 = (210, 297)
 #: Decoded size refused beyond this, before the pixels are read: a
 #: decompression bomb is a small file that decodes to a huge image.
 MAX_PIXELS = 40_000_000
+#: The most pixels the intermediate piece `_window` cuts may hold: a narrow
+#: frame turned a quarter turn spans far more than the picture it lies over,
+#: so a small upload could otherwise ask for gigabytes (Codex on #4438).
+#: Twice the decoded limit leaves room for any frame over a picture inside it.
+MAX_PIECE_PIXELS = 2 * MAX_PIXELS
 #: Pillow reads a phone JPEG carrying more than one picture (a depth map or
 #: HDR gain map, in an MPF segment) as "MPO"; its first frame is the photo.
 ACCEPTED_FORMATS = frozenset({"JPEG", "MPO", "PNG", "WEBP"})
@@ -201,6 +206,8 @@ def _window(image: Image.Image, frame: Frame) -> Image.Image:
     top = math.floor(min(*ys, frame.cy - half_h)) - 2
     right = math.ceil(max(*xs, frame.cx + half_w)) + 2
     bottom = math.ceil(max(*ys, frame.cy + half_h)) + 2
+    if (right - left) * (bottom - top) > MAX_PIECE_PIXELS:
+        raise PhotoRefused("The crop is too large to process.")
     piece = _flatten(_to_srgb(image.crop((left, top, right, bottom))))
     cx, cy = frame.cx - left, frame.cy - top
     if frame.angle % 360:
