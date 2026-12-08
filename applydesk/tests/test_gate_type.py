@@ -135,3 +135,22 @@ def test_the_custom_sample_says_who_was_not_asked() -> None:
     notes = [r.cells["g1"].note for r in stages.plan_of(RA).rows if r.cells["g1"].value]
     assert any(n.endswith(" not asked") for n in notes)
     assert any(" not asked" not in n for n in notes)
+
+
+def test_a_re_send_carries_the_owned_instrument_rows() -> None:
+    """§6a: a re-send keeps the gate's instrument, which Apply Desk owns
+    under the instrument lock, so a changed field or mode reaches the draft
+    (Codex on #4444); and it keeps exactly what Review Robin's profile owns."""
+    from app.services import linked_apps, linked_settings
+
+    profile = linked_apps.profile_for("applydesk")
+    assert profile is not None
+    exercise = next(e for e in sample_data.exercises() if e.public_id == RA)
+    for gate in (c for c in stages.plan_of(RA).columns if isinstance(c, stages.Gate)):
+        full = handoff.settings_csv(exercise, gate)
+        sent = list(csv.DictReader(io.StringIO(handoff.owned_settings(full))))
+        fields = [r["field"] for r in sent]
+        assert "instruments[1].linked_mode" in fields
+        assert any(".response_fields[" in f for f in fields)
+        for row in csv.DictReader(io.StringIO(full)):
+            assert (row["field"] in fields) == linked_settings.is_owned(profile, row["field"])

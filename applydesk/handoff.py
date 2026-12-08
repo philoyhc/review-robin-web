@@ -23,6 +23,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -94,17 +95,35 @@ OWNED_SETTINGS = frozenset(
 )
 
 
+#: The instrument rows Apply Desk's profile owns under the instrument lock
+#: (`spec/handoffs.md` §6a; Review Robin's
+#: ``linked_instruments.owns_row``): the instrument's name, description and
+#: mode, and each response field's definition (Codex on #4444).
+OWNED_INSTRUMENT_ROW = re.compile(
+    r"^instruments\[1\]\.(name|description|linked_mode)$"
+    r"|^instruments\[1\]\.response_fields\[\d+\]\."
+    r"(field_key|label|response_type|data_type|min|max|step|list_csv"
+    r"|scale|scale_labels|required|help_text|help_text_visible|visible)$"
+)
+
+
+def owned(field: str) -> bool:
+    """Whether a settings row is one a re-send may carry (§6a)."""
+    return (
+        field in OWNED_SETTINGS
+        or field.startswith("session_tags[")
+        or OWNED_INSTRUMENT_ROW.match(field) is not None
+    )
+
+
 def owned_settings(settings: str) -> str:
     """A settings file cut to the rows a re-send may carry (§6a): the
-    session fields the profile owns and the session's tags; an instrument's
-    rows went with the create and stay Review Robin's (segment AD6)."""
+    session fields the profile owns, the session's tags, and the gate's
+    instrument (segment AD6), so a changed field or mode reaches the draft."""
     rows = list(csv.reader(io.StringIO(settings)))
     if not rows:
         return settings
-    kept = [
-        r for r in rows[1:] if r and (r[0] in OWNED_SETTINGS or r[0].startswith("session_tags["))
-    ]
-    return _csv(rows[0], kept)
+    return _csv(rows[0], [r for r in rows[1:] if r and owned(r[0])])
 
 
 def session_name(exercise: sample_data.Exercise, gate: stages.Gate) -> str:

@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from applydesk import db, pairs, rr_store
+from applydesk import db, handoff, pairs, rr_store
 from applydesk.models import AuditEvent
 from applydesk.tests.test_rr_steps import EX, PAGE, _client, _post, _transfers
 
@@ -96,9 +96,11 @@ def test_the_rosters_go_as_an_update_naming_the_creating_transfer() -> None:
     assert body["operation"] == "reviewrobin.update_draft_session"
     assert "session_suggestion" not in body
     assert {"reviewers", "reviewees", "settings"} <= set(body["files"])
-    # A re-send carries only the session settings the profile owns (§6a).
+    # A re-send carries only the rows the profile owns (§6a): the session's
+    # owned fields and tags, and the gate's instrument (Codex on #4444).
     fields = _fields(body["files"]["settings"])
-    assert fields and not any(f.startswith("instruments[") for f in fields)
+    assert fields and all(handoff.owned(f) for f in fields)
+    assert "instruments[1].linked_mode" in fields
     assert _answer(client, update["transfer"], "updated").json()["received"] is True
     assert rr_store.kept(EX, "g3").state == "sent"
 
