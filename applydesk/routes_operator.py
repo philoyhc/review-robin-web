@@ -2068,6 +2068,9 @@ def _rr_data(
         # Review Robin's handoff routes, beside Apply Desk on the host; a
         # sample gate's answer from the stand-in, on the server.
         "live": not rr_store.simulated(exercise.public_id),
+        # The transfer that created the draft, which a pull's reads name
+        # (§10).
+        "creating": rr_store.creating(exercise.public_id, gate.key),
         # A path on this origin, never an absolute URL: the handoff is
         # same-origin only (`spec/handoffs.md` §1).
         "rrHandoffs": urlsplit(rr_me).path.removesuffix("/me") + "/operator/handoffs/"
@@ -2323,7 +2326,8 @@ def _gate_rr(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Re
     ):
         return JSONResponse({"error": "Not saved: the page sent nothing to save."}, status_code=400)
     if kind in ("pull", "conclude"):
-        return _gate_rr_pulled(exercise, found, kind, revision, identity)
+        reported = _reported(got.get("reported"))
+        return _gate_rr_pulled(exercise, found, kind, revision, identity, reported)
     was = rr_store.card(exercise.public_id, found.key)
     session = db.new_session()
     try:
@@ -2425,6 +2429,8 @@ def _gate_rr_answer(request: Request, exercise_id: str, gate_key: str, sent: Any
         "setUp": _made_json(now.set_up),
         "sent": _made_json(now.sent),
         "answer": recorded,
+        # The transfer a pull's reads name (§10), once a create is received.
+        "creating": rr_store.creating(exercise.public_id, found.key),
     }
     if recorded in rr_store.RECEIVED:
         said = "rosters" if kind == "send" and was.set_up is not None else kind
@@ -2443,12 +2449,40 @@ def _gate_rr_answer(request: Request, exercise_id: str, gate_key: str, sent: Any
     return JSONResponse(reply)
 
 
+#: The most reviewer rows a pull's reading may carry.
+_MOST_REVIEWERS = 5000
+
+
+def _reported(sent: Any) -> rr_store.Reported | None:
+    """What the card read of a real gate's session (segment AD6), as it
+    sent it: the lifecycle ``state``, ``reviewers`` as [email, completed]
+    pairs, or ``notLinked``; None for nothing usable (refused by the pull)."""
+    if not isinstance(sent, dict):
+        return None
+    got = cast(dict[str, Any], sent)
+    if got.get("notLinked") is True:
+        return rr_store.Reported(not_linked=True)
+    state, rows = got.get("state"), got.get("reviewers")
+    if not isinstance(state, str) or len(state) > 16 or not isinstance(rows, list):
+        return None
+    completed: dict[str, int] = {}
+    for row in cast(list[Any], rows)[:_MOST_REVIEWERS]:
+        if not isinstance(row, list) or len(cast(list[Any], row)) != 2:
+            return None
+        email, n = cast(list[Any], row)
+        if not isinstance(email, str) or not isinstance(n, int) or isinstance(n, bool) or n < 0:
+            return None
+        completed[email.strip().casefold()[:320]] = n
+    return rr_store.Reported(state=state, completed=completed)
+
+
 def _gate_rr_pulled(
     exercise: sample_data.Exercise,
     found: stages.Gate,
     kind: str,
     revision: int,
     identity: Identity,
+    reported: rr_store.Reported | None = None,
 ) -> Response:
     """*Pull results* (or *Pull final results*) and *Mark concluded*,
     saved (segment AD2T rung 5). The card's page reloads after either: a
@@ -2458,7 +2492,7 @@ def _gate_rr_pulled(
     try:
         actor = people.resolve(session, identity)
         if kind == "pull":
-            was, now = rr_store.pull(session, exercise, found.key, revision, actor)
+            was, now = rr_store.pull(session, exercise, found.key, revision, actor, reported)
         else:
             rr_store.conclude(session, exercise, found.key, revision, actor)
             was, now = "detached", "results_in"
@@ -2483,9 +2517,13 @@ def _gate_rr_pulled(
     else:
         said = now
     line = workflow.gate_state(exercise.public_id, found.key)[1]
+    text = _PULL_SAID[said].format(line=line or "no reviews yet")
+    if not rr_store.simulated(exercise.public_id):
+        # A real gate's pull read Review Robin itself (segment AD6).
+        text = text.replace(" (simulated)", "")
     return JSONResponse(
         {
-            "said": _PULL_SAID[said].format(line=line or "no reviews yet"),
+            "said": text,
             "revision": rr_store.card(exercise.public_id, found.key).revision,
             "reload": True,
         }

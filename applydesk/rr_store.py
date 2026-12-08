@@ -591,12 +591,88 @@ def receive(
     return row.status, row.kind
 
 
+#: Review Robin's lifecycle states (`app/services/session_lifecycle.py`)
+#: as a gate reads them (segment AD6): a draft, validated or not, is still
+#: *sent*; *Activated* (``ready``) is *opened*; ended or filed is *closed*.
+LIFECYCLE = {
+    "draft": "sent",
+    "validated": "sent",
+    "ready": "opened",
+    "expired": "closed",
+    "archived": "closed",
+}
+
+
+@dataclass(frozen=True)
+class Reported:
+    """What the browser read of a real gate's session (segment AD6): its
+    lifecycle ``state``, each reviewer's completed assignments by
+    casefolded email (§10's reviewer table), or ``not_linked`` when Review
+    Robin answered 404 ``not_linked`` (unlinked there)."""
+
+    state: str = ""
+    completed: dict[str, int] | None = None
+    not_linked: bool = False
+
+
+def creating(public_id: str, gate_key: str) -> str:
+    """The transfer that created a gate's draft, which its reads name
+    (§10); "" for none. Read in a session of its own."""
+    from applydesk import db  # a reader's own session
+
+    session = db.new_session()
+    try:
+        gate = session.scalars(
+            select(Gate)
+            .join(Exercise, Exercise.id == Gate.exercise_id)
+            .where(Exercise.public_id == public_id, Gate.key == gate_key)
+        ).first()
+        return _creator(session, gate) if gate is not None else ""
+    finally:
+        session.close()
+
+
+def _report_of(
+    session: Session, gate: Gate, was: str, reported: Reported, no: str
+) -> review_robin.Report:
+    """A real gate's report from what the browser read (segment AD6): the
+    gate's state from the session's lifecycle, each paired evaluator's
+    done from the reviewer table by email; unlinked after it opened is
+    *detached*. Refused for a reading it cannot place."""
+    held = held_pairs(session, gate.id)
+    if reported.not_linked:
+        if was not in ("opened", "closed"):
+            raise Refused(
+                f"{no}: Review Robin no longer knows this gate's session as Apply Desk's.",
+                "not_linked",
+            )
+        kept_done = {
+            r.person_id: r.done
+            for r in session.scalars(select(GateProgress).where(GateProgress.gate_id == gate.id))
+        }
+        return review_robin.Report(state="detached", done=kept_done)
+    state = LIFECYCLE.get(reported.state)
+    if state is None:
+        raise Refused(f"{no}: Review Robin's answer could not be read. Try again.", "unreadable")
+    emails = {
+        pid: (email or "").casefold()
+        for pid, email in session.execute(
+            select(Person.id, Person.email).where(Person.id.in_(list(held)))
+        )
+    }
+    completed = reported.completed or {}
+    return review_robin.Report(
+        state=state, done={pid: completed.get(emails.get(pid, ""), 0) for pid in held}
+    )
+
+
 def pull(
     session: Session,
     sample: sample_data.Exercise,
     gate_key: str,
     revision: int,
     actor: Person | None,
+    reported: Reported | None = None,
 ) -> tuple[str, str]:
     """*Pull results*, saved: what Review Robin reports of a sent gate's
     session recorded (`record`), so the gate learns it has opened, closed
@@ -619,7 +695,12 @@ def pull(
     if gate.rr_state == "results_in":
         raise Refused(f"{no}: its results are in.", "results_in")
     was = gate.rr_state
-    report = review_robin.pull(sample.public_id, gate_key, held_pairs(session, gate.id))
+    if not simulated(sample.public_id):
+        if reported is None:
+            raise Refused(f"{no}: Review Robin was not read. Try again.", "unreadable")
+        report = _report_of(session, gate, was, reported, no)
+    else:
+        report = review_robin.pull(sample.public_id, gate_key, held_pairs(session, gate.id))
     if report is None:
         # A session Review Robin does not know: the gate keeps its state
         # and what was last pulled (the cumulative read), and an
