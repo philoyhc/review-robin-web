@@ -329,7 +329,7 @@ def _save(
     opened_text = str(form.get("revision", ""))
     if not opened_text.isdigit():
         raise HTTPException(status_code=400)
-    refused: dict[str, str] = {}
+    photo_refused: dict[str, str] = {}
     session = db.new_session()
     try:
         row = session.scalar(select(Application).where(Application.public_id == application_id))
@@ -344,8 +344,8 @@ def _save(
         try:
             # Pictures first, so the save's answers name them; a refused one
             # keeps the draft from being submitted (segment AD4E).
-            refused = _pictures(session, exercise, row, person, form, pictures or {})
-            if refused:
+            photo_refused = _pictures(session, exercise, row, person, form, pictures or {})
+            if photo_refused:
                 action = "save"
             if action == "submit":
                 known = submissions.known_in(exercise_id, _finder(request))
@@ -371,9 +371,11 @@ def _save(
         session.commit()
     finally:
         session.close()
-    if refused:
+    if photo_refused:
         said = "Saved, but a picture was not kept: see the questions marked below."
-        return _application_page(request, found, app, problems=refused, said=said, status_code=422)
+        return _application_page(
+            request, found, app, problems=photo_refused, said=said, status_code=422
+        )
     if problems:
         said = "Not submitted: see the questions marked below. Your answers are saved."
         return _application_page(request, found, app, problems=problems, said=said)
