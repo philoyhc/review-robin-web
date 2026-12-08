@@ -61,7 +61,13 @@ def test_the_kept_size_follows_the_ratio_and_kept_as(
 
 @pytest.mark.parametrize(
     ("ratio", "kept_as"),
-    [(("0", "5"), "photo"), (("", "5"), "photo"), (("4", "x"), "photo"), (("4", "5"), "scan")],
+    [
+        (("0", "5"), "photo"),
+        (("", "5"), "photo"),
+        (("4", "x"), "photo"),
+        (("4", "5"), "scan"),
+        (("9999", "1"), "photo"),  # its short side rounds to nothing (Codex on #4438)
+    ],
 )
 def test_an_unset_ratio_or_unknown_kind_has_no_size(ratio: tuple[str, str], kept_as: str) -> None:
     assert photos.kept_size(*ratio, kept_as) is None
@@ -100,6 +106,9 @@ def test_the_frame_decides_what_is_kept() -> None:
         (_picture(), Frame(cx=400, cy=500, width=800, angle=45), "photo", "outside"),
         (_picture(), Frame(cx=400, cy=500, width=float("nan")), "photo", "outside"),
         (_picture(), Frame(cx=400, cy=500, width=800, ratio=(0, 5)), "photo", "shape"),
+        # A landscape frame a pixel wide is no height at all (Codex on #4438).
+        (_picture(), Frame(cx=50, cy=50, width=1, ratio=(3, 1)), "photo", "outside"),
+        (_picture(), Frame(cx=400, cy=500, width=800, ratio=(9999, 1)), "photo", "shape"),
         (_picture(), Frame(cx=400, cy=500, width=800), "scan", "does not take"),
     ],
 )

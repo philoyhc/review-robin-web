@@ -80,8 +80,12 @@ def kept_size(ratio_w: str, ratio_h: str, kept_as: str = "photo") -> tuple[int, 
         return None
     # Half up: Python's round() takes a half to the even side.
     if w >= h:
-        return longer, math.floor(longer * h / w + 0.5)
-    return math.floor(longer * w / h + 0.5), longer
+        size = longer, math.floor(longer * h / w + 0.5)
+    else:
+        size = math.floor(longer * w / h + 0.5), longer
+    # A ratio so long its short side rounds to nothing keeps no picture
+    # (Codex on #4438).
+    return size if min(size) >= 1 else None
 
 
 @dataclass(frozen=True)
@@ -142,7 +146,10 @@ def _check(frame: Frame, size: tuple[int, int]) -> None:
     values = (frame.cx, frame.cy, frame.width, frame.angle)
     if not all(math.isfinite(v) for v in values) or abs(frame.angle) > MAX_ANGLE:
         raise PhotoRefused("The crop is outside the picture.")
-    if frame.width < 1 or min(frame.ratio) <= 0:
+    # Both sides at least a pixel once rounded: a landscape ratio's height
+    # can round to nothing, and an empty crop resizes to black (Codex on
+    # #4438).
+    if min(frame.ratio) <= 0 or round(frame.width) < 1 or round(frame.height) < 1:
         raise PhotoRefused("The crop is outside the picture.")
     for x, y in frame.corners():
         if not (-SLACK <= x <= width + SLACK and -SLACK <= y <= height + SLACK):
