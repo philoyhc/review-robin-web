@@ -264,6 +264,7 @@
           DATA.setUp = got.setUp;
           DATA.sent = got.sent;
           if (DATA.sent) rec = DATA.sent;
+          named();
           if (got.received && tab && typeof out.home === "string" && out.home.charAt(0) === "/") {
             tab.location.href = out.home;
           } else if (tab) {
@@ -278,6 +279,14 @@
       if (tab) tab.close();
       done("Not recorded: Apply Desk could not be reached. Press the step again to send the same transfer.");
     });
+  }
+  // The fields show the name and code the session was made with, which
+  // may be a retried transfer's rather than what was typed since a reload
+  // (Codex on #4444): they lock once it is made, and a step with others is
+  // refused `renamed`.
+  function named() {
+    var made = rec || setUp();
+    if (made) { nameIn.value = made.name; codeIn.value = made.code; }
   }
   function post(step) {
     if (busy) return;
@@ -321,6 +330,7 @@
       DATA.setUp = r.got.setUp;
       DATA.sent = r.got.sent;
       if (DATA.sent) rec = DATA.sent;
+      named();
       draw();
       said.textContent = r.got.said;
     }, function () {

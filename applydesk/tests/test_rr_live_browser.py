@@ -102,3 +102,33 @@ def test_not_an_operator_in_review_robin_closes_the_tab_and_says_why(page: Page)
     assert tab.is_closed()
     assert [(t.kind, t.status) for t in _transfers()] == [("set_up", "not_authorized")]
     assert rr_store.kept("wa9juxbc2t", "g3").state == ""
+
+
+def test_a_retried_set_up_shows_the_name_and_code_it_was_made_with(page: Page) -> None:
+    """A lost answer is retried with the stored transfer; the card shows
+    that transfer's name and code once it is received, even though the
+    fields reverted on the reload between (Codex on #4444)."""
+    answers = iter(("lost", "created"))
+
+    def create(route: Route) -> None:
+        if next(answers) == "lost":
+            route.fulfill(status=502, body="Bad gateway", content_type="text/plain")
+        else:
+            _created(route)
+
+    posted = _review_robin(page, create)
+    page.goto(INTERVIEW)
+    card = _card(page)
+    card.locator("[data-rr-code]").fill("RA-INTERVIEWS")
+    with page.expect_popup():
+        card.locator('[data-rr-act="setup"]').click()
+    expect(_said(page)).to_have_text(re.compile("Press the step again"))
+    page.reload()
+    card = _card(page)
+    assert card.locator("[data-rr-code]").input_value() != "RA-INTERVIEWS"
+    with page.expect_popup():
+        card.locator('[data-rr-act="setup"]').click()
+    expect(_said(page)).to_have_text(re.compile(r"^Set up: Review Robin holds an empty draft"))
+    expect(card.locator("[data-rr-code]")).to_have_value("RA-INTERVIEWS")
+    expect(card.locator("[data-rr-code]")).to_be_disabled()
+    assert len(posted) == 2 and posted[0] == posted[1]
