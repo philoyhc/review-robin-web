@@ -150,6 +150,23 @@ TRANSFERS = ("set_up", "send", "resend")
 #: What each says when refused, as the card has said it.
 _NOT = {"set_up": "Not set up", "send": "Not sent", "resend": "Not re-sent"}
 
+#: A transfer the browser has yet to send, or whose answer it has yet to
+#: bring back (segment AD6): prepared on the server, sent from the
+#: operator's browser (`spec/handoffs.md` §1), recorded when it answers.
+PENDING = "pending"
+#: Review Robin's answers that made or updated the draft (§5, §6, §6a).
+RECEIVED = frozenset({"created", "already_created", "updated", "already_updated"})
+#: Answers after which the same transfer is sent again (§7: a 5xx, a
+#: network error, an unreadable answer, or the first try still running).
+RETRY = frozenset({"transfer_in_progress", "server_error", "network", "unreadable"})
+
+
+def simulated(public_id: str) -> bool:
+    """Whether an exercise's gates answer from the stand-in (`review_robin`)
+    rather than the real Review Robin: the seeded samples only (segment
+    AD6), so the tests' fixtures and Dossiers' samples stand."""
+    return sample_data.is_sample(public_id)
+
 
 @dataclass(frozen=True)
 class Made:
@@ -163,9 +180,15 @@ class Made:
 
 
 def _latest(session: Session, gate_id: int, kinds: tuple[str, ...]) -> GateTransfer | None:
+    """A gate's latest transfer of ``kinds`` that Review Robin received: a
+    pending one, or one it refused, made and updated nothing (AD6)."""
     return session.scalars(
         select(GateTransfer)
-        .where(GateTransfer.gate_id == gate_id, GateTransfer.kind.in_(kinds))
+        .where(
+            GateTransfer.gate_id == gate_id,
+            GateTransfer.kind.in_(kinds),
+            GateTransfer.status.in_(RECEIVED),
+        )
         .order_by(GateTransfer.id.desc())
         .limit(1)
     ).first()
@@ -274,6 +297,18 @@ def step(
         raise Refused("That is not something the card does.", "bad_step")
     no = _NOT[kind]
     exercise, gate, planned = _locked(session, sample, gate_key, revision, no)
+    # A step pressed again while its transfer is pending sends that one
+    # again, byte for byte, as §6 asks of a retry; another step waits for
+    # its answer (segment AD6).
+    held = _pending(session, gate.id)
+    if held is not None and not simulated(sample.public_id):
+        if held.kind != kind:
+            raise Refused(
+                f"{no}: a {held.kind.replace('_', ' ')} is still waiting for Review Robin's"
+                " answer. Press it again, or reload.",
+                "pending",
+            )
+        return held
     if gate.rr_state not in ("", "set_up", "sent"):
         raise Refused(f"{no}: its session has opened; it is Review Robin's now.", "opened")
     if kind == "set_up" and gate.rr_state:
@@ -333,19 +368,19 @@ def step(
             raise Refused(f"{no}: nothing has changed since it was sent.", "unchanged")
     # The transfer that created the draft, which an update names (§6a):
     # its first set-up or send, never a later update (the cumulative read).
-    creating = session.scalars(
-        select(GateTransfer)
-        .where(GateTransfer.gate_id == gate.id, GateTransfer.kind.in_(("set_up", "send")))
-        .order_by(GateTransfer.id)
-        .limit(1)
-    ).first()
-    creator = creating.transfer_id if creating is not None and gate.rr_state else ""
+    creator = _creator(session, gate)
     transfer_id = str(uuid.uuid4())
     # A set-up sends the gate's settings alone, its rosters following
-    # (§4: a linked sender may omit them).
+    # (§4: a linked sender may omit them). An update carries only the
+    # settings the profile owns (§6a).
     files = {"settings": bundle.files["settings"]} if kind == "set_up" else dict(bundle.files)
-    receipt = review_robin.transfer(kind, transfer_id, creator, name, code, files)
+    if creator:
+        files["settings"] = handoff.owned_settings(files["settings"])
     now = datetime.now(UTC)
+    if simulated(sample.public_id):
+        status = review_robin.transfer(kind, transfer_id, creator, name, code, files).status
+    else:
+        status = PENDING
     row = GateTransfer(
         gate_id=gate.id,
         transfer_id=transfer_id,
@@ -357,19 +392,68 @@ def step(
         reviewees_csv=files.get("reviewees", ""),
         relationships_csv=files.get("relationships", ""),
         settings_csv=files["settings"],
-        status=receipt.status,
-        session_home_url=receipt.session_home_url,
+        status=status,
+        session_home_url=f"/operator/sessions/by-code/{code}" if status != PENDING else "",
         made_by_id=actor.id if actor is not None else None,
         made_at=now,
     )
     session.add(row)
+    if status == PENDING:
+        session.flush()
+        return row
+    _received(session, exercise, gate, row, actor, now)
+    return row
+
+
+def _creator(session: Session, gate: Gate) -> str:
+    """The transfer that created the gate's draft, which an update names
+    (§6a): its first received set-up or send, never a later update (the
+    cumulative read); "" for a gate with no draft."""
+    if not gate.rr_state:
+        return ""
+    creating = session.scalars(
+        select(GateTransfer)
+        .where(
+            GateTransfer.gate_id == gate.id,
+            GateTransfer.kind.in_(("set_up", "send")),
+            GateTransfer.status.in_(RECEIVED),
+        )
+        .order_by(GateTransfer.id)
+        .limit(1)
+    ).first()
+    return creating.transfer_id if creating is not None else ""
+
+
+def _pending(session: Session, gate_id: int) -> GateTransfer | None:
+    """The gate's transfer awaiting Review Robin's answer, if any."""
+    return session.scalars(
+        select(GateTransfer)
+        .where(GateTransfer.gate_id == gate_id, GateTransfer.status == PENDING)
+        .order_by(GateTransfer.id.desc())
+        .limit(1)
+    ).first()
+
+
+def _received(
+    session: Session,
+    exercise: Exercise,
+    gate: Gate,
+    row: GateTransfer,
+    actor: Person | None,
+    now: datetime,
+) -> None:
+    """A transfer Review Robin received, recorded on the gate: *set up* or
+    *sent*, the card's revision raised, audited as ``gate.set_up`` or
+    ``gate.sent``. Flushes."""
+    kind, gate_key, code = row.kind, gate.key, row.session_code
+    files = [row.reviewers_csv, row.reviewees_csv, row.relationships_csv, row.settings_csv]
     if kind == "set_up":
         gate.rr_state, gate.set_up_at = "set_up", now
     elif kind == "send":
         gate.rr_state, gate.sent_at = "sent", now
     gate.rr_revision += 1
     session.flush()
-    payload = audit.counts(files=len([f for f in files.values() if f]))
+    payload = audit.counts(files=len([f for f in files if f]))
     refs = {"gate_id": gate.id, "transfer_id": row.id}
     context: dict[str, str | int | bool] = {"gate": gate_key, "kind": kind, "code": code}
     if kind == "set_up":
@@ -392,7 +476,110 @@ def step(
             refs=refs,
             context=context,
         )
-    return row
+
+
+@dataclass(frozen=True)
+class Envelope:
+    """A pending transfer as the browser sends it: the path under Review
+    Robin's ``/operator/handoffs/`` and the JSON body (`spec/handoffs.md`
+    §4, §6a), and whether it creates a draft (the tab opens for a create)."""
+
+    path: str
+    body: dict[str, object]
+    creates: bool
+
+
+def envelope(session: Session, row: GateTransfer) -> Envelope:
+    """The body a pending transfer sends, built from what it stored, so a
+    retry sends the same bytes (§6)."""
+    gate = session.get(Gate, row.gate_id)
+    creator = _creator(session, gate) if gate is not None else ""
+    files = {"settings": row.settings_csv}
+    if row.kind != "set_up":
+        files["reviewers"], files["reviewees"] = row.reviewers_csv, row.reviewees_csv
+        if row.relationships_csv:
+            files["relationships"] = row.relationships_csv
+    body: dict[str, object] = {
+        "protocol": handoff.PROTOCOL,
+        "protocol_version": 1,
+        "transfer_id": row.transfer_id,
+        "source_app": handoff.SOURCE_APP,
+        "files": files,
+    }
+    if creator:
+        body["operation"] = "reviewrobin.update_draft_session"
+        return Envelope(f"{creator}/update", body, creates=False)
+    body["operation"] = "reviewrobin.create_draft_session"
+    body["session_suggestion"] = {"name": row.session_name, "code": row.session_code}
+    return Envelope("sessions", body, creates=True)
+
+
+#: What the card says of each refusal Review Robin may answer (§5–§7).
+REFUSED_SAID = {
+    "not_authorized": "Review Robin refused: you are not an operator there. Ask for operator"
+    " rights in Review Robin, then send it again.",
+    "duplicate_conflict": "Review Robin refused it as another sender's transfer. Send it again.",
+    "session_discarded": "Review Robin refused: its draft was discarded there.",
+    "transfer_incomplete": "Review Robin holds an unfinished draft from this transfer; open it"
+    " there, then send it again.",
+    "not_linked": "Review Robin refused: the session is no longer linked to Apply Desk.",
+    "session_opened": "Review Robin refused: the session has opened; it is Review Robin's now.",
+    "session_has_responses": "Review Robin refused: the session already has responses.",
+}
+
+
+def receive(
+    session: Session,
+    sample: sample_data.Exercise,
+    gate_key: str,
+    transfer_id: str,
+    answer: str,
+    actor: Person | None,
+) -> tuple[str, str]:
+    """Review Robin's answer to a pending transfer, as the browser brings it
+    back (segment AD6): received, the gate moves (`_received`); to be
+    retried, the transfer stays pending and is sent again unchanged;
+    refused, it is closed with the answer and the gate is left. Refused
+    (``stale``) for a transfer that is not pending. Returns the answer as
+    recorded and the transfer's kind. Flushes."""
+    exercise = session.scalar(
+        select(Exercise)
+        .where(Exercise.public_id == sample.public_id, Exercise.deleted_at.is_(None))
+        .with_for_update()
+    )
+    gate = (
+        session.scalar(
+            select(Gate)
+            .where(Gate.exercise_id == exercise.id, Gate.key == gate_key)
+            .with_for_update()
+        )
+        if exercise is not None
+        else None
+    )
+    row = (
+        session.scalar(
+            select(GateTransfer).where(
+                GateTransfer.gate_id == gate.id, GateTransfer.transfer_id == transfer_id
+            )
+        )
+        if gate is not None
+        else None
+    )
+    if exercise is None or gate is None or row is None or row.status != PENDING:
+        raise Refused("That transfer is no longer waiting for an answer. Reload.", "stale")
+    if answer in RETRY:
+        return answer, row.kind
+    if answer in RECEIVED:
+        row.status = answer
+        row.session_home_url = f"/operator/sessions/by-code/{row.session_code}"
+        _received(session, exercise, gate, row, actor, datetime.now(UTC))
+        return answer, row.kind
+    # Refused: the transfer is closed with Review Robin's word for it, kept
+    # to 32 characters of a code; the next press prepares a new one (§7).
+    row.status = "".join(c for c in answer if c.isalnum() or c == "_")[:32] or "refused"
+    gate.rr_revision += 1
+    session.flush()
+    return row.status, row.kind
 
 
 def pull(

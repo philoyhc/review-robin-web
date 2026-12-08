@@ -77,6 +77,36 @@ class Bundle:
         }
 
 
+#: The session settings Apply Desk's linked profile owns, which a re-send
+#: may carry (`spec/handoffs.md` §6a; Review Robin's
+#: ``linked_apps.SESSION_FIELDS``, copied: no package imports another).
+OWNED_SETTINGS = frozenset(
+    {
+        "session.name",
+        "session.code",
+        "session.description",
+        "session.display_timezone",
+        "session.help_contact",
+        "session.scheduled_activate_at",
+        "session.deadline",
+        "session.relationships_enabled",
+    }
+)
+
+
+def owned_settings(settings: str) -> str:
+    """A settings file cut to the rows a re-send may carry (§6a): the
+    session fields the profile owns and the session's tags; an instrument's
+    rows went with the create and stay Review Robin's (segment AD6)."""
+    rows = list(csv.reader(io.StringIO(settings)))
+    if not rows:
+        return settings
+    kept = [
+        r for r in rows[1:] if r and (r[0] in OWNED_SETTINGS or r[0].startswith("session_tags["))
+    ]
+    return _csv(rows[0], kept)
+
+
 def session_name(exercise: sample_data.Exercise, gate: stages.Gate) -> str:
     """Ruling 56: *exercise name — gate label*, at most 255 characters."""
     return f"{exercise.name} — {gate.label or f'Gate {gate.number}'}"[:255]
