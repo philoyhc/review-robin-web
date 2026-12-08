@@ -110,6 +110,36 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
+## Dossiers from submissions, and withdrawing (AD4D: #4328–#4331)
+
+Reseed first (`python -m applydesk.seed --reset`). On *Community Project
+Grant 2027* (the open form; *Max dossiers per person* is 1), as Local
+Operator, who has not applied; *Switch to …* in the account menu is the
+second account.
+
+- [ ] **Submit makes the dossier.** From `/applydesk/me`, *Start*, answer,
+  *Submit*. The operator's Dossiers shows a new *Submitted* row with a
+  Dossier ID, and Extract's dossiers file has it.
+- [ ] **The maximum.** Back on the lobby, *Start* is gone. The exercise page
+  says you already hold the most applications this exercise allows.
+- [ ] **Withdraw.** On the application, *Withdraw* opens its confirm, with
+  an optional reason; *Withdraw application*. The page reads *You withdrew
+  this application*; the lobby's pill reads *Withdrawn* and *Start* is
+  back; Dossiers shows the row *Withdrawn*. A second tab's *Withdraw* from
+  before is refused and redrawn.
+- [ ] **Return to draft, one row.** Submit a new application. On Dossiers,
+  its row's *Return to draft* asks first, with an optional reason. The row
+  reads *Draft* with no Dossier ID; as the applicant, edit and *Submit*
+  again: the same Dossier ID comes back.
+- [ ] **Return ticked to draft.** Tick that row and a seeded *Submitted*
+  one, *Return ticked to draft*: both go, or the refused one is named (an
+  applicant already holding a draft).
+- [ ] **After a gate's results.** Where a gate holding the dossier reads
+  *Results in* (RA-2027's Gates 1 and 2, on the samples), its Dossiers rows
+  offer no *Return to draft*.
+- [ ] **Widths and themes.** The application page's *Withdraw* confirm and
+  Dossiers' prompt at 1300px and 390px, light and dark.
+
 ## Process: Candidates, the form's moves, published stages and outcome values (AD2C: #4158, #4161)
 
 - [x] **The form's move on Home.** A draft exercise's *Open form* is
