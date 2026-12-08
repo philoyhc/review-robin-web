@@ -354,7 +354,7 @@ def test_the_final_pull_derives_each_result_from_the_answers() -> None:
     assert rr_store.kept(EX, "g3").state == "results_in"
     values = _values()
     one, two = _dossier_of(first), _dossier_of(second)
-    assert values[("r1", one)] == (4.5, "4.5 from 2 of 2")
+    assert values[("r1", one)] == (4.5, f"4.5 from 2 of {max(_paired(one), 2)}")
     assert values[("r2", one)] == (None, "Strong · Clear")
     assert ("r1", two) not in values
     # The gate's column on Dossiers reads them (cells.rows_of).
@@ -389,3 +389,37 @@ def test_results_it_cannot_read_are_refused(results: object) -> None:
     got = _pull(client, {"state": "expired", "reviewers": [], "results": results})
     assert got.status_code == 409 and got.json()["key"] == "unreadable"
     assert rr_store.kept(EX, "g3").state == "closed"
+
+
+def _paired(dossier: str) -> int:
+    """How many evaluators g3 pairs with a dossier."""
+    from applydesk.models import Dossier, Exercise, Gate, Pair
+
+    session = db.new_session()
+    try:
+        return (
+            session.scalar(
+                select(func.count(func.distinct(Pair.person_id)))
+                .join(Gate, Gate.id == Pair.gate_id)
+                .join(Exercise, Exercise.id == Gate.exercise_id)
+                .join(Dossier, Dossier.id == Pair.dossier_id)
+                .where(Exercise.public_id == EX, Gate.key == "g3", Dossier.public_id == dossier)
+            )
+            or 0
+        )
+    finally:
+        session.close()
+
+
+def test_long_answers_come_in_whole() -> None:
+    """Codex on #4446: a comment is never cut, and a pull larger than a
+    Setup page's body limit is taken."""
+    client = _client()
+    first, *_ = _closed(client)
+    comment = "x" * 5000
+    filler = [[first, "comment", "y" * 2000] for _ in range(200)]  # ~400 KB in all
+    results = [[first, "score", "4"], [first, "score", "5"], [first, "comment", comment], *filler]
+    got = _pull(client, {"state": "expired", "reviewers": [], "results": results})
+    assert got.status_code == 200, got.text
+    text = _values()[("r2", _dossier_of(first))][1]
+    assert text.startswith(comment + " · ") and len(text) > 400_000

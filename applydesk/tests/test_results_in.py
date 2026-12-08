@@ -47,3 +47,10 @@ def test_ignoring_zero_leaves_out_no_view() -> None:
 def test_a_number_that_does_not_read_is_left_out() -> None:
     assert derive("mean", ["4", "n/a", "nan", "inf"]) == Derived(4.0, "4.0 from 1 of 1")
     assert derive("max", ["n/a"]) is None
+
+
+def test_a_mean_s_note_counts_against_the_evaluators_paired() -> None:
+    """Codex on #4446: "from 2 of 3" when three were paired and two
+    scored; never fewer than answered."""
+    assert derive("mean", ["4", "5"], of=3) == Derived(4.5, "4.5 from 2 of 3")
+    assert derive("mean", ["4", "5"], of=1) == Derived(4.5, "4.5 from 2 of 2")

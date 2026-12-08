@@ -20,11 +20,19 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from applydesk import stages
-from applydesk.models import Application, Dossier, Gate, GateField, GateResult, GateResultValue
+from applydesk.models import (
+    Application,
+    Dossier,
+    Gate,
+    GateField,
+    GateResult,
+    GateResultValue,
+    Pair,
+)
 
 #: What joins a string field's answers (``join``).
 JOINED = " · "
@@ -58,10 +66,18 @@ def _number(text: str) -> float | None:
 
 
 def derive(
-    how: str, values: list[str], *, value: str = "", at_least: int = 1, ignore_zero: bool = False
+    how: str,
+    values: list[str],
+    *,
+    value: str = "",
+    at_least: int = 1,
+    ignore_zero: bool = False,
+    of: int = 0,
 ) -> Derived | None:
     """One result for one dossier from its answers (ruling 21); None for
-    fewer than ``at_least`` (or none at all)."""
+    fewer than ``at_least`` (or none at all). ``of`` is how many evaluators
+    the dossier was paired with, which a mean's note counts against; never
+    fewer than answered."""
     answers = [v.strip() for v in values if v.strip()]
     if len(answers) < max(at_least, 1):
         return None
@@ -82,7 +98,8 @@ def derive(
         return None
     if how in ("mean", "median"):
         got, taken = stages.averaged(tuple(numbers), how, ignore_zero)
-        return Derived(got, stages.mean_note(got, taken, len(numbers)))
+        # "4.5 from 2 of 3": of its paired evaluators (Codex on #4446).
+        return Derived(got, stages.mean_note(got, taken, max(of, len(numbers))))
     if how == "min":
         return Derived(min(numbers), "")
     if how == "max":
@@ -126,6 +143,14 @@ def fill(
         )
     }
     dossiers = _dossiers(session, gate.exercise_id, hidden)
+    paired = {
+        dossier_id: n
+        for dossier_id, n in session.execute(
+            select(Pair.dossier_id, func.count(func.distinct(Pair.person_id)))
+            .where(Pair.gate_id == gate.id)
+            .group_by(Pair.dossier_id)
+        )
+    }
     by: dict[tuple[str, int], list[str]] = {}
     carried: set[str] = set()
     for a in answers:
@@ -152,6 +177,7 @@ def fill(
                 value=r.value or _first_option(field),
                 at_least=r.at_least,
                 ignore_zero=r.ignore_zero,
+                of=paired.get(dossier_id, 0),
             )
             if got is None:
                 continue

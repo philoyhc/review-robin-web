@@ -437,15 +437,15 @@ def _details(v: dict[str, Any]) -> dict[str, Any]:
 _TOO_LARGE = "Not saved: a page posts at most 256 KiB."
 
 
-async def _page_json(request: Request) -> Any:
+async def _page_json(request: Request, most: int = MAX_BODY) -> Any:
     """A Setup page's post (segment AD2C): from Apply Desk's own page,
-    JSON, at most ``MAX_BODY``; the exercise is the caller's to
-    look up, off the event loop."""
+    JSON, at most ``most`` bytes (``MAX_BODY`` unless the route says);
+    the exercise is the caller's to look up, off the event loop."""
     gate.same_site(request)
     if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
         raise HTTPException(status_code=415, detail="Not saved: the page sent no JSON.")
     body = await request.body()
-    if len(body) > MAX_BODY:
+    if len(body) > most:
         raise HTTPException(status_code=413, detail=_TOO_LARGE)
     try:
         return json.loads(body)
@@ -2304,9 +2304,15 @@ def _made_json(made: rr_store.Made | None) -> dict[str, str] | None:
 async def gate_rr(request: Request, exercise_id: str, gate: str) -> Response:
     """A step on a gate's Review Robin card saved (segment AD2T rung 4):
     *Set up*, *Send rosters* or *Re-send*, guarded by the card's revision;
-    what the card now shows, or why it was refused."""
-    sent = await _page_json(request)
+    what the card now shows, or why it was refused. A final pull carries
+    every submitted answer (segment AD6 rung 5), so its body may be larger
+    than a Setup page's."""
+    sent = await _page_json(request, most=_MOST_RR_BODY)
     return await run_in_threadpool(_gate_rr, request, exercise_id, gate, sent)
+
+
+#: A card step's largest body: a final pull's answers, comments whole.
+_MOST_RR_BODY = 16 * 1024 * 1024
 
 
 def _gate_rr(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Response:
@@ -2498,7 +2504,8 @@ def _answers(sent: Any) -> tuple[results_in.Answer, ...] | None:
         reviewee, key, value = cast(list[Any], row)
         if not all(isinstance(x, str) for x in (reviewee, key, value)):
             return None
-        answers.append(results_in.Answer(reviewee[:64], key[:16], value[:4000]))
+        # Kept whole: a joined result reads every comment (Codex on #4446).
+        answers.append(results_in.Answer(reviewee, key, value))
     return tuple(answers)
 
 
