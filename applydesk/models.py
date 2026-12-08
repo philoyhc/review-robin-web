@@ -19,6 +19,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -782,6 +783,40 @@ class Application(Base):
     answers: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     #: Raised by every save: a save from an older page is refused (AD4C).
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class ApplicationPhoto(Base):
+    """A photo question's answer (segment AD4E): the JPEG the server made
+    from the applicant's upload and frame, one per application and question
+    key. The original upload is never kept. A draft's photo is replaced in
+    place and removed outright, as it was never submitted (AD4E, Judgment
+    calls); a submitted application's is kept with its answers."""
+
+    __tablename__ = "application_photo"
+    __table_args__ = (
+        UniqueConstraint("application_id", "question_key", name="uq_application_photo_question"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("application.id", name="fk_application_photo_application"),
+        nullable=False,
+        index=True,
+    )
+    question_key: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: The upload's own name, as the applicant's device gave it (shown, and
+    #: Extract's cell); never a path.
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    #: ``photo`` or ``document``: the size it was kept at (AD4E *Kept as*).
+    kept_as: Mapped[str] = mapped_column(String(10), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    saved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_now
+    )
 
 
 class Dossier(Base):

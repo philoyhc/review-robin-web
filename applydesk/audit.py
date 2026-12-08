@@ -173,6 +173,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "application.submitted": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
     "application.withdrawn": EventSchema(_EXERCISE | {"refs", "reason"}),
     "application.returned_to_draft": EventSchema(_EXERCISE | {"refs", "reason"}),
+    "application.photo_kept": EventSchema(_EXERCISE | {"refs", "context"}),
+    "application.photo_removed": EventSchema(_EXERCISE | {"refs", "context"}),
     # Segment AD2F: the samples' dossiers recorded by the seed.
     "dossier.seeded": EventSchema(_EXERCISE | {"counts"}),
     # Segment AD2H: a sample's cells recorded by the seed.

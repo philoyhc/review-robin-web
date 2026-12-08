@@ -49,6 +49,8 @@ TABLES = {
     "candidate",
     # AD2J: applications.
     "application",
+    # AD4E: a photo question's kept picture.
+    "application_photo",
     # AD2F: dossiers.
     "dossier",
     # AD2I: a Form's invitees.
