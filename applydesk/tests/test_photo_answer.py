@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import select
 
-from applydesk import db, photos
+from applydesk import db, photos, submissions
 from applydesk.models import Application, ApplicationPhoto, FormVersion
 from applydesk.sample_data import FormCard
 from applydesk.tests._host import host_with
@@ -186,8 +186,16 @@ def test_a_picture_is_replaced_then_removed(open_form: str) -> None:
 
 def test_a_body_beyond_the_versions_pictures_is_refused(open_form: str) -> None:
     client, draft_id, _ = _started(open_form)
-    # Two photo questions: 5 MB and 10 MB, plus the form's own allowance.
-    too_big = 1024 * 1024 + 15 * 1024 * 1024 + 1
+    # The version's photo questions' limits, whatever the seed asks, plus the
+    # form's own allowance: one byte past it is refused unread.
+    session = db.new_session()
+    try:
+        draft = session.scalars(select(Application).where(Application.public_id == draft_id)).one()
+        asked = submissions.photo_cards(submissions.cards(session, draft))
+    finally:
+        session.close()
+    limit = 1024 * 1024 + sum(photos.MAX_UPLOAD_BYTES[c.kept_as] for c in asked.values())
+    too_big = limit + 1
     reply = client.post(
         _url(open_form, draft_id),
         content=b"x",
