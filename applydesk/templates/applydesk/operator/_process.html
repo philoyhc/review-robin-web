@@ -11,7 +11,7 @@
 {% set issues = stage_problems(plan.stages) %}
 <script type="application/json" id="pc-pools">{{ people | tojson }}</script>
 <script type="application/json" id="pc-form-lists">{{ form_lists | tojson }}</script>
-<div class="fb-split" data-process data-ex="{{ exercise.public_id }}" data-unsaved-root data-rr-by-code="{{ rr_by_code }}" data-now="{{ now_value }}" data-pc-problems="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process/problems') }}">
+<div class="fb-split" data-process data-ex="{{ exercise.public_id }}" data-unsaved-root data-rr-by-code="{{ rr_by_code }}" data-rr-handoffs="{{ rr_handoffs }}" data-now="{{ now_value }}" data-pc-problems="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process/problems') }}">
   <div class="fb-main">
     <p class="muted pc-intro">The exercise's timeline, stage by stage. A stage holds one thing: the application form, Create dossiers, an outcome (a result that updates the timeline), or gates, which may run together. Every rule is set here; Dossiers applies them.</p>
     <div class="fb-cards" id="pc-cards">
@@ -2271,7 +2271,10 @@
    up. On once the server finds nothing in the way (data-off) and nothing
    is unsaved, as the gate is set up as saved; a click posts the set-up
    with the gate's card revision, opens the session by its code in a new
-   tab once saved, and the button gives way to the link. #}
+   tab once saved, and the button gives way to the link. A real gate's
+   set-up comes back pending: it is sent to Review Robin from here and its
+   answer posted back, as the Evaluations card does (segment AD6; Codex on
+   cordware#246), and the link shows only once Review Robin received it. #}
 <script>
 (function () {
   var root = document.querySelector("[data-process]");
@@ -2303,6 +2306,39 @@
       b.title = why || "Creates the gate's Review Robin session and opens it in a new tab";
     });
   }
+  function made_(box, tab, code) {
+    box.setAttribute("data-made", "");
+    box.setAttribute("data-set-up", "");
+    if (tab) tab.location.href = urlOf(code);
+    link(box, code);
+  }
+  // A real gate's pending set-up, sent to Review Robin (`spec/handoffs.md`
+  // §1) and its answer's word posted back; resolves to that post's reply.
+  function relay(p, post) {
+    return fetch(root.dataset.rrHandoffs + p.path, {
+      method: "POST",
+      credentials: "same-origin",
+      redirect: "manual",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(p.body)
+    }).then(function (res) {
+      if (res.type === "opaqueredirect") return "not_authorized";
+      if (res.status >= 500) return "server_error";
+      return res.json().then(function (got) {
+        var word = got.status || got.error;
+        return typeof word === "string" && word ? word : "unreadable";
+      }, function () { return "unreadable"; });
+    }, function () { return "network"; }).then(function (answer) {
+      return fetch(post + "/answer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ transfer: p.transfer, answer: answer })
+      });
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (got) { return { ok: res.ok, got: got }; });
+    });
+  }
   root.addEventListener("click", function (e) {
     var b = e.target.closest("[data-pc-rr-create]");
     if (!b || b.disabled) return;
@@ -2310,7 +2346,8 @@
     var said = box.querySelector("[data-pc-rr-said]"), code = box.dataset.code, name = box.dataset.name;
     // Opened now, while the click allows a new tab, and pointed at the
     // session once the set-up is saved; closed if it is refused.
-    var tab = window.open("", "_blank");
+    // Review Robin's holding page (`spec/handoffs.md` §1), as Evaluations'.
+    var tab = window.open(root.dataset.rrHandoffs ? root.dataset.rrHandoffs + "new" : "", "_blank");
     if (tab) tab.opener = null;
     b.setAttribute("data-pc-rr-wait", "");
     draw();
@@ -2323,6 +2360,26 @@
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (got) { return { ok: res.ok, got: got }; });
     }).then(function (r) {
+      if (r.ok && r.got.pending) return relay(r.got.pending, box.dataset.post).then(function (a) {
+        b.removeAttribute("data-pc-rr-wait");
+        if (!a.ok) {
+          if (tab) tab.close();
+          said.textContent = a.got.error || "Not recorded: reload and try again.";
+          draw();
+          return;
+        }
+        box.dataset.rrRevision = String(a.got.revision);
+        if (!a.got.received) {
+          if (tab) tab.close();
+          said.textContent = a.got.said || "";
+          draw();
+          return;
+        }
+        var made = (a.got.setUp && a.got.setUp.code) || code;
+        box.dataset.code = made;
+        made_(box, tab, made);
+        said.textContent = a.got.said || "";
+      });
       b.removeAttribute("data-pc-rr-wait");
       if (!r.ok) {
         if (tab) tab.close();
@@ -2331,15 +2388,14 @@
         return;
       }
       box.dataset.rrRevision = String(r.got.revision);
-      box.setAttribute("data-made", "");
-      box.setAttribute("data-set-up", "");
-      if (tab) tab.location.href = urlOf(code);
-      link(box, code);
+      made_(box, tab, code);
       said.textContent = "Set up (simulated): Review Robin would now hold an empty draft, " + code + ", with the gate's settings and response fields. Its rosters follow from its Evaluations page.";
-    }, function () {
+    }).catch(function () {
       b.removeAttribute("data-pc-rr-wait");
       if (tab) tab.close();
-      said.textContent = "Not set up: Apply Desk could not be reached. Try again.";
+      // Review Robin may have acted already: pressed again, the same
+      // transfer is sent (§6), as the Evaluations card says.
+      said.textContent = "Not recorded: Apply Desk could not be reached. Press it again to send the same transfer.";
       draw();
     });
   });

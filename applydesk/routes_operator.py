@@ -2944,6 +2944,9 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         rr_card=functools.partial(_card_held, exercise),
         field_problems=stages.field_problems,
         rr_by_code=_rr_by_code(request),
+        # A real gate's set-up is relayed from the page (segment AD6; Codex
+        # on cordware#246): Review Robin's handoff routes on this origin.
+        rr_handoffs=_rr_handoffs(request),
         fields_of=stages.fields_of,
         field_summary=stages.field_summary,
         source_field=stages.source_field,
