@@ -13,9 +13,13 @@ every dossier; that check is the route's (`gate.operates`).
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
-from applydesk import rr_store, sample_data, stages
+from sqlalchemy import select
+
+from applydesk import audit, db, participant, people, rr_store, sample_data, stages
+from applydesk.models import Dossier, Exercise, Person
 from cordware.identity import Identity
 
 #: A gate's states in which its evaluators read their dossiers: sent, and
@@ -37,8 +41,8 @@ def addresses(identity: Identity | None) -> frozenset[str]:
     casefolded; none for a signed-out request or an identity without one."""
     if identity is None:
         return frozenset()
-    found = (identity.upn, identity.mail, identity.email)
-    return frozenset(a.strip().casefold() for a in found if a and a.strip())
+    found = (people.email_key(a) for a in (identity.upn, identity.mail, identity.email))
+    return frozenset(a for a in found if a)
 
 
 def reviewing(exercise: sample_data.Exercise, identity: Identity | None) -> tuple[Reviewing, ...]:
@@ -57,7 +61,11 @@ def reviewing(exercise: sample_data.Exercise, identity: Identity | None) -> tupl
         seen: dict[str, stages.Dossier] = {}
         for pair in stages.pairs_of(rows):
             dossier = pair.of.dossier
-            if pair.email and pair.email.strip().casefold() in mine and dossier.public_id:
+            # A hand-made dossier has no `/me` page: operators only
+            # (author, 2026-12-09).
+            if dossier.application is None or not dossier.public_id:
+                continue
+            if pair.email and pair.email.strip().casefold() in mine:
                 seen.setdefault(dossier.public_id, dossier)
         if seen:
             out.append(Reviewing(column, tuple(seen.values())))
@@ -74,3 +82,61 @@ def gates_for(
         for r in reviewing(exercise, identity)
         if any(d.public_id == dossier_id for d in r.dossiers)
     )
+
+
+def counts(live: Iterable[sample_data.Exercise], identity: Identity | None) -> dict[str, int]:
+    """For the User Lobby (segment AD5): each exercise on `/me` where the
+    identity reviews dossiers now, and how many distinct dossiers (one
+    paired at several gates counts once)."""
+    live = tuple(live)
+    if not addresses(identity):
+        return {}
+    archived = participant.archived_ids(e.public_id for e in live)
+    out: dict[str, int] = {}
+    for e in live:
+        if not participant.on_me(e, archived):
+            continue
+        found = reviewing(e, identity)
+        if found:
+            out[e.public_id] = len({d.public_id for r in found for d in r.dossiers})
+    return out
+
+
+def record_view(
+    person_id: int | None,
+    identity: Identity | None,
+    exercise_id: str,
+    dossier_id: str,
+    gates: tuple[str, ...],
+) -> None:
+    """An evaluator's view of a dossier, audited as ``dossier.viewed`` in
+    a session of its own (segment AD5): the dossier, the gates admitting
+    it, and the address the pairing matched, so a row names its reader
+    even with no person bound. Committed."""
+    session = db.new_session()
+    try:
+        exercise = session.scalar(select(Exercise).where(Exercise.public_id == exercise_id))
+        row = (
+            session.scalar(
+                select(Dossier).where(
+                    Dossier.exercise_id == exercise.id, Dossier.public_id == dossier_id
+                )
+            )
+            if exercise is not None
+            else None
+        )
+        audit.write_event(
+            session,
+            event_type="dossier.viewed",
+            actor=session.get(Person, person_id) if person_id is not None else None,
+            exercise=exercise,
+            refs={"dossier_id": row.id} if row is not None else None,
+            context={
+                "dossier": dossier_id,
+                "gates": ", ".join(gates),
+                "by": ", ".join(sorted(addresses(identity))),
+            },
+        )
+        session.commit()
+    finally:
+        session.close()

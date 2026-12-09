@@ -19,7 +19,7 @@ answer. The template draws them and decides nothing.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -163,9 +163,13 @@ def rows(
     admitted: Iterable[tuple[sample_data.Exercise, Reason]],
     mine: Iterable[sample_data.Application],
     live: Iterable[sample_data.Exercise],
+    reviewing: Mapping[str, int] | None = None,
 ) -> tuple[Row, ...]:
     """A row per exercise the person takes part in, newest created first,
-    so an operator's edit never moves a row."""
+    so an operator's edit never moves a row. ``reviewing`` counts, by
+    exercise, the dossiers the person reviews there now (segment AD5): such
+    an exercise is listed, with a *Dossiers to review* pill to its page."""
+    reviewing = reviewing or {}
     by_id = {e.public_id: e for e in live}
     why: dict[str, Reason] = {}
     for e, reason in admitted:
@@ -175,12 +179,21 @@ def rows(
     for a in mine:
         held.setdefault(a.exercise_id, []).append(a)
     listed = sample_data.newest_first(
-        e for i, e in by_id.items() if i in held or why.get(i) in ("invited", "dossier")
+        e
+        for i, e in by_id.items()
+        if i in held or why.get(i) in ("invited", "dossier") or reviewing.get(i)
     )
     out: list[Row] = []
     for e in listed:
         form = _form(e.public_id)
         stage, line = current_stage(e)
         apps = held.get(e.public_id, [])
-        out.append(Row(e, stage, line, pills(e, apps, e.public_id in why, person_id, form)))
+        held_pills = pills(e, apps, e.public_id in why, person_id, form)
+        n = reviewing.get(e.public_id, 0)
+        if n:
+            # Segment AD5: an evaluator's way to the dossiers they review.
+            held_pills += (
+                Pill("Dossiers to review", str(n), "info", f"/me/exercises/{e.public_id}"),
+            )
+        out.append(Row(e, stage, line, held_pills))
     return tuple(out)

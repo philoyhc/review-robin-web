@@ -213,12 +213,12 @@ def test_public_ids_have_rrw_s_shape() -> None:
 def test_deployed_only_the_super_admin_reaches_a_placeholder(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(gate, "is_local", lambda: False)
     someone = Identity(principal_id="1", email="someone@example.edu", name="Someone")
     monkeypatch.setattr(gate, "current_identity", lambda request: someone)
     for path in PAGES:
         # Segment AD4C: the applicant's pages answer anyone signed in, each
-        # only whom it concerns; the evaluator's dossier page stays gated.
+        # only whom it concerns; the dossier its operators and paired
+        # evaluators (segment AD5), not this one.
         if path.startswith("/applydesk/me") and "/dossiers/" not in path:
             continue
         # The entry points land them on the User Lobby (Codex on #4300).
@@ -235,7 +235,6 @@ def test_deployed_only_the_super_admin_reaches_a_placeholder(
 
 
 def test_deployed_the_super_admin_reaches_them(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(gate, "is_local", lambda: False)
     client = TestClient(host_with(("applydesk",))[0])
     assert client.get("/applydesk/me").status_code == 200  # the conftest's fake super-admin
 
@@ -361,7 +360,7 @@ def test_every_route_but_health_carries_the_gate() -> None:
     walks every route the factory builds: the operator's carry the
     operator check (segment AD2A), the applicant's the signed-in check
     (segment AD4C), the dossier's too since AD5 (it admits operators and
-    paired evaluators itself), the rest the placeholders' gate."""
+    paired evaluators itself). No route is the placeholders' any more."""
     routes = list(_gated_routes(create_app().routes))
     assert len(routes) > 1
     missing = [
@@ -376,8 +375,6 @@ def test_every_route_but_health_carries_the_gate() -> None:
             else gate.landing
             if r.path in ("/", "/operator", "/operator/")
             else gate.signed_in
-            if r.path.startswith("/me")
-            else gate.placeholders_only
         )
         not in calls
     ]
@@ -407,7 +404,6 @@ def test_health_answers_with_no_identity(monkeypatch: pytest.MonkeyPatch) -> Non
 
     monkeypatch.setattr(identity_settings, "allow_fake_auth", False)
     monkeypatch.setattr(identity_settings, "app_env", "production")
-    monkeypatch.setattr(gate, "is_local", lambda: False)
     client = TestClient(host_with(("applydesk",))[0])
     assert client.get("/applydesk/health").json() == {"status": "ok"}
     assert client.get("/applydesk/me").status_code == 404

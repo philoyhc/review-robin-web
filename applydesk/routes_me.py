@@ -16,7 +16,6 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from applydesk import (
     applications,
-    audit,
     clock,
     db,
     directory,
@@ -32,9 +31,9 @@ from applydesk import (
     workflow,
 )
 from applydesk.exercises import ordinaries, stored_all
-from applydesk.gate import operates, reaches_placeholders, same_site, signed_in
+from applydesk.gate import operates, same_site, signed_in
 from applydesk.lookups import application_or_404, dossier_or_404, exercise_or_404
-from applydesk.models import Application, Dossier, Person
+from applydesk.models import Application, Person
 from applydesk.models import Exercise as ExerciseRow
 from applydesk.web import USER_LOBBY, picture_response, render, url_path
 from cordware.graph import Directory, GraphError
@@ -69,11 +68,13 @@ def me(request: Request) -> Response:
     live = ordinaries() + stored_all(sample_data.EXERCISES)
     person_id = _person(request)
     admitted, mine = participant.lobby(person_id, live)
+    # Segment AD5: each exercise where the person reviews dossiers now.
+    reviewing = evaluators.counts(live, current_identity(request))
     return render(
         request,
         "applydesk/me/home.html",
         area=USER_LOBBY,
-        rows=me_lobby.rows(person_id, admitted, mine, live),
+        rows=me_lobby.rows(person_id, admitted, mine, live, reviewing),
         email=(identity.email if (identity := current_identity(request)) else None) or "",
     )
 
@@ -81,8 +82,11 @@ def me(request: Request) -> Response:
 @router.get("/exercises/{exercise_id}", name="applydesk_me_exercise")
 def exercise(request: Request, exercise_id: str) -> Response:
     found = exercise_or_404(exercise_id)
-    # Only to someone its Form admits, or who has applied (segment AD4A).
-    if not participant.may_see(_person(request), found):
+    # Segment AD5: the gates where the person reviews dossiers now.
+    reviewing = evaluators.reviewing(found, current_identity(request)) if _on_me(found) else ()
+    # Only to someone its Form admits, who has applied (segment AD4A), or
+    # who reviews its dossiers (segment AD5).
+    if not reviewing and not participant.may_see(_person(request), found):
         raise HTTPException(status_code=404)
     # The same timeline as the operator's Home (segment AD1I, rung 5): it
     # holds nothing operator-only, and takes no Next step line.
@@ -104,9 +108,8 @@ def exercise(request: Request, exercise_id: str) -> Response:
         # Segment AD4C: offered to someone who may apply while it is open.
         start_refusal=submissions.start_refusal(found.public_id, _person(request)),
         said=START_SAID.get(request.query_params.get("said", ""), ""),
-        # Segment AD5 rung 3: the Dossiers to review card, scaffolded on a
-        # local run only until rung 4 fills it for the evaluator.
-        review_scaffold=reaches_placeholders(request),
+        # Segment AD5: the Dossiers to review card, the evaluator's alone.
+        reviewing=reviewing,
     )
 
 
@@ -496,32 +499,6 @@ def _admitted(request: Request, found: sample_data.Exercise, dossier_id: str) ->
     return gates
 
 
-def _viewed(
-    request: Request, found: sample_data.Exercise, dossier_id: str, gates: tuple[str, ...]
-) -> None:
-    """An evaluator's view of a dossier, audited (segment AD5)."""
-    person_id = _person(request)
-    session = db.new_session()
-    try:
-        exercise = _row(session, found.public_id)
-        row = session.scalar(
-            select(Dossier).where(
-                Dossier.exercise_id == exercise.id, Dossier.public_id == dossier_id
-            )
-        )
-        audit.write_event(
-            session,
-            event_type="dossier.viewed",
-            actor=session.get(Person, person_id) if person_id is not None else None,
-            exercise=exercise,
-            refs={"dossier_id": row.id} if row is not None else None,
-            context={"dossier": dossier_id, "gates": ", ".join(gates)},
-        )
-        session.commit()
-    finally:
-        session.close()
-
-
 @router.get(
     "/exercises/{exercise_id}/dossiers/{dossier_id}",
     name="applydesk_me_dossier",
@@ -540,7 +517,9 @@ def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
     if app.state == "Draft":  # as its photos (segment AD5)
         raise HTTPException(status_code=404)
     if gates:
-        _viewed(request, found, dossier_id, gates)
+        evaluators.record_view(
+            _person(request), current_identity(request), found.public_id, dossier_id, gates
+        )
     return render(
         request,
         "applydesk/me/dossier.html",

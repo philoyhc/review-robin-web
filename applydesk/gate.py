@@ -10,9 +10,9 @@ rulings 73 and 75).
   Everyone else gets 404, so the pages do not say they exist.
 - **The Admin pages** (`/admin/…`) answer the super-admin and Admins
   (`require_admin`).
-- **The participant's pages** (`/me/…`) and the landing are still the
-  placeholders': anyone on a local run, deployed only the super-admin
-  (`placeholders_only`), until a later AD2 segment matches applicants.
+- **The participant's pages** (`/me/…`): anyone signed in (`signed_in`),
+  each page then answering only whom it concerns (segment AD4C); the
+  dossier its exercise's operators and paired evaluators (segment AD5).
 
 The viewer is resolved once per request (`people.resolve`, which binds a
 pending person at their first sign-in) and the answer kept on
@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException, Request
 
 from applydesk import db, exercises, operators, people
-from cordware.identity import current_identity, is_local
+from cordware.identity import current_identity
 
 
 @dataclass(frozen=True)
@@ -167,30 +167,11 @@ def landing(request: Request) -> None:
     signed_in(request)
 
 
-def reaches_placeholders(request: Request) -> bool:
-    """Whether the viewer reaches the participant's pages: anyone on a
-    local run, deployed only the platform super-admin. The pages that link
-    there (the switcher's User Lobby, a dossier's *View as evaluators see
-    it*) offer the link only when it answers (the author's ruling at the
-    AD2A close: hide the links, keep the gate)."""
-    if is_local():
-        return True
-    identity = current_identity(request)
-    return identity is not None and identity.is_super_admin
-
-
 def signed_in(request: Request) -> None:
     """The User Lobby, an exercise's and an application's pages (segment
     AD4C): anyone signed in, else 404; each page then answers only whom
     it concerns."""
     if current_identity(request) is None:
-        raise HTTPException(status_code=404)
-
-
-def placeholders_only(request: Request) -> None:
-    """The participant's pages, until a later AD2 segment:
-    `reaches_placeholders`, else 404."""
-    if not reaches_placeholders(request):
         raise HTTPException(status_code=404)
 
 

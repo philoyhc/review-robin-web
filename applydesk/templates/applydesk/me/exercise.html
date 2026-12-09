@@ -34,21 +34,20 @@
     {% if exercise.expected_outcome != "Not set" %}<p class="muted dt-note">Results expected {{ exercise.expected_outcome }} (an estimate).</p>{% endif %}
   </section>
 </div>
-{# Segment AD5 rung 3: the evaluator's way in, scaffolded. Each gate where
-   they are paired, open from its send until its results are in, lists the
-   dossiers they review. Static here, shown on a local run only; rung 4
-   fills it from `evaluators.reviewing` for the evaluator alone. #}
-{% if review_scaffold %}
+{# Segment AD5: the evaluator's way in. Each gate where they are paired,
+   open from its send until its results are in, lists the dossiers they
+   review, by Dossier ID and, outside a blind exercise, the applicant's
+   name (rulings 5, 6). #}
+{% if reviewing %}
 <section class="card" data-me-review aria-labelledby="me-review-h">
   <h2 id="me-review-h">Dossiers to review</h2>
-  <p class="muted">You are evaluating at these gates. Open a dossier to read what you are shown; it stays open to you until the gate's results are in. Your scores go in Review Robin.</p>
-  {% for gate_label, rows in [("Gate 1 · Shortlisting", [("D-0000000001", "Applicant name"), ("D-0000000002", "Applicant name")]), ("Gate 2 · Interview", [("D-0000000003", "Applicant name")])] %}
-  <h3 class="me-review-gate">{{ gate_label }}</h3>
+  <p class="muted">You are evaluating at {{ "this gate" if reviewing | length == 1 else "these gates" }}. Open a dossier to read what you are shown; it stays open to you until the gate's results are in. Your scores go in Review Robin.</p>
+  {% for r in reviewing %}
+  <h3 class="me-review-gate">{{ r.gate.label or "Gate " ~ r.gate.number }}</h3>
   <ul class="me-review-list">
-    {% for dossier_id, name in rows %}<li><a aria-disabled="true">{{ dossier_id }}</a> <span class="muted">{{ name }}</span></li>{% endfor %}
+    {% for d in r.dossiers %}<li><a href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}" data-me-review-dossier>{{ d.public_id }}</a>{% if not exercise.blind %} <span class="muted">{{ d.name }}</span>{% endif %}</li>{% endfor %}
   </ul>
   {% endfor %}
-  <p class="muted dt-note">A placeholder: the gates and dossiers are made up.</p>
 </section>
 {% endif %}
 {% endblock %}

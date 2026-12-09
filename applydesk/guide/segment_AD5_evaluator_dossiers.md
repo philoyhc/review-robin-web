@@ -51,6 +51,23 @@ Taken 2026-12-09 at `a88b1a2`.
 | Non-test callers of `participant.may_see` | 4 | `grep -rn "may_see(" applydesk --include=*.py \| grep -v tests` |
 | `applications.md` lines on the placeholders' gate for the dossier | 2 | `grep -c "placeholders' gate\|evaluators are paired" applydesk/spec/applications.md` |
 
+## Status
+
+Open; the cumulative read's base is `76f05b7`.
+- Rung 3's scaffold showed on a local run only; rung 4 replaced it with the evaluator's card and dropped the placeholders' gate entirely (`gate.placeholders_only`, `gate.reaches_placeholders` and `participant_pages` had no caller left).
+- A paired evaluator is admitted on the `/me` exercise route itself, not through `participant.may_see`, so they reach the page and its card but not the Form's start or the people search, which stay AD4A's.
+- **The cumulative read** (one `diff-reviewer` pass, `76f05b7..7262c1b`, 2026-12-09) found no path to a dossier, picture or name for anyone neither operating nor paired. It found 10 lesser items. Fixed in rung 4:
+  - the Lobby's pill counted a dossier once per gate, so it now counts distinct dossiers;
+  - the audit write and the Lobby's count moved into `applydesk/evaluators.py` (`record_view`, `counts`);
+  - `dossier.viewed` names the matched address (`by`), so a row names its reader with no person bound;
+  - `addresses` uses `people.email_key`;
+  - dead code and comments from the placeholders' gate were removed;
+  - a photo test that passed regardless was dropped (`applydesk/tests/test_photo_read.py` covers the real case), and a UPN and mail match test was added.
+
+  Noted, not built:
+  - the Lobby runs `reviewing` across every live exercise, about 60 ms locally at today's scale (an early exit when no pair names the address would cut it);
+  - no test has a paired evaluator fetch a shown photo, nor a gate whose pairs are filled rather than stored (every sample's are stored).
+
 ## PR ladder
 
 1. **Plan** (this file), its README row and the roadmap row's pointer. Prose only.
@@ -91,5 +108,6 @@ Taken 2026-12-09 at `a88b1a2`.
 - `applydesk/spec/applications.md` — the `/me` dossier: who opens it (operators; paired evaluators from send to results in), the placeholders' gate gone, the audit; the `/me` exercise page's *Dossiers to review* card and the User Lobby row for an evaluator.
 - `applydesk/spec/architecture.md` — `applydesk/evaluators.py` in the module map; `dossier.viewed` in the audit events.
 - `applydesk/docs/data_and_visibility_model.md` — which dossiers an evaluator opens, and when, as built; its line that Review Robin always receives the Dossier ID corrected (blind or confidential only).
+- `applydesk/spec/permissions.md` — the dossier page's access as built, in place of the placeholders' gate (added at the cumulative read).
 - `applydesk/guide/todo_master.md` — the AD5 row's pointer and, at close, its entry; ruling 25's freeze and hand-made dossiers' `/me` page recorded as follow-ups.
 - `applydesk/README.md` — this plan's row, and at close its move to the archive.
