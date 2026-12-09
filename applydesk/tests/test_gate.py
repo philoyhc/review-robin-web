@@ -380,14 +380,14 @@ def test_the_owner_columns_name_the_owner_not_the_viewer(unseeded: None) -> None
 # --- The bug sweep at the AD2A close ---
 
 
-def test_a_deployed_operator_is_not_offered_pages_that_would_404(
+def test_a_deployed_operator_is_offered_the_evaluator_view(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The author's ruling at the AD2A close: deployed, the evaluator's
-    dossier page stays the super-admin's, so a dossier offers an
-    allowlisted operator no *View as evaluators see it*, and it stays 404
-    to them. Since AD4C the User Lobby answers anyone signed in, so the
-    switcher offers it. Locally, both are offered and answer."""
+    """Since AD5 the evaluator's dossier page opens to its exercise's
+    operators wherever the host runs (it was the super-admin's while
+    deployed, the AD2A close), so a dossier offers them *View as evaluators
+    see it* and it answers. Since AD4C the User Lobby answers anyone signed
+    in, so the switcher offers it."""
     from applydesk import gate
 
     session = db.new_session()
@@ -401,9 +401,9 @@ def test_a_deployed_operator_is_not_offered_pages_that_would_404(
     lobby = client.get("/applydesk/operator/exercises").text
     assert 'href="/applydesk/me"' in lobby
     page = client.get(dossier)
-    assert page.status_code == 200 and "data-od-as-evaluators" not in page.text
+    assert page.status_code == 200 and "data-od-as-evaluators" in page.text
     assert client.get("/applydesk/me").status_code == 200
-    assert client.get(f"/applydesk/me/exercises/{EX}/dossiers/p3bd7kq2wx").status_code == 404
+    assert client.get(f"/applydesk/me/exercises/{EX}/dossiers/p3bd7kq2wx").status_code == 200
 
 
 @pytest.mark.parametrize(

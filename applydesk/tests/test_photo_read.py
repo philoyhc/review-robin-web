@@ -135,15 +135,20 @@ def test_a_returned_to_draft_application_has_no_dossier_pictures(open_form: str)
     operator = f"/applydesk/operator/exercises/{open_form}/dossiers/{dossier_id}/photos/{SCAN}.jpg"
     assert client.get(me).status_code == 404
     assert client.get(operator).status_code == 404
+    # The page too, as its pictures (segment AD5).
+    page = f"/applydesk/me/exercises/{open_form}/dossiers/{dossier_id}"
+    assert client.get(page).status_code == 404
 
 
 def test_a_viewer_the_dossier_page_refuses_reads_no_picture(
     open_form: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Segment AD5: one who neither operates the exercise nor is paired
+    with the dossier is refused its pictures, as its page."""
     client, _, dossier_id = _submitted(open_form)
-    from applydesk import gate
+    from applydesk import routes_me
 
-    monkeypatch.setattr(gate, "reaches_placeholders", lambda request: False)
+    monkeypatch.setattr(routes_me, "operates", lambda request, public_id: False)
     url = f"/applydesk/me/exercises/{open_form}/dossiers/{dossier_id}/photos/{SCAN}.jpg"
     assert client.get(url).status_code == 404
 

@@ -360,7 +360,8 @@ def test_every_route_but_health_carries_the_gate() -> None:
     """A router that forgot its gate would pass the path checks above; this
     walks every route the factory builds: the operator's carry the
     operator check (segment AD2A), the applicant's the signed-in check
-    (segment AD4C), the rest the placeholders' gate."""
+    (segment AD4C), the dossier's too since AD5 (it admits operators and
+    paired evaluators itself), the rest the placeholders' gate."""
     routes = list(_gated_routes(create_app().routes))
     assert len(routes) > 1
     missing = [
@@ -375,7 +376,7 @@ def test_every_route_but_health_carries_the_gate() -> None:
             else gate.landing
             if r.path in ("/", "/operator", "/operator/")
             else gate.signed_in
-            if r.path.startswith("/me") and "/dossiers/" not in r.path
+            if r.path.startswith("/me")
             else gate.placeholders_only
         )
         not in calls
