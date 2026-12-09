@@ -2491,6 +2491,76 @@ def test_create_review_robin_session_sets_up_and_opens_it(page: Page) -> None:
     assert _rr_boxes(page)[key].locator("[data-pc-rr-open]").count() == 1
 
 
+def _live_box(page: Page) -> tuple[str, Locator, str]:
+    """The first gate a session can be created for, its card opened."""
+    boxes = _rr_boxes(page)
+    key = next(
+        k
+        for k, b in boxes.items()
+        if b.locator("[data-pc-rr-create]").count()
+        and b.locator("[data-pc-rr-create]").is_enabled()
+    )
+    gate = page.locator(f'.pc-item[data-item="gate"][data-key="{key}"]')
+    _open(_cards(page).filter(has=gate))
+    _open_item(gate)
+    return key, boxes[key], boxes[key].get_attribute("data-code") or ""
+
+
+def test_a_real_gate_s_create_is_sent_to_review_robin(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Segment AD6 (Codex on cordware#246): on a real exercise the set-up
+    comes back pending; the page sends it to Review Robin's handoff route
+    and posts the answer back, and only a received answer gives the link."""
+    from applydesk import rr_store
+
+    monkeypatch.setattr(rr_store, "simulated", lambda public_id: False)
+    page.goto(MODEL)
+    key, box, code = _live_box(page)
+    posted: list[str] = []
+
+    def serve(route: Route) -> None:
+        if route.request.url.endswith("/operator/handoffs/sessions"):
+            posted.append(route.request.post_data or "")
+            route.fulfill(
+                status=201,
+                content_type="application/json",
+                body=json.dumps({"status": "created", "session_code": code}),
+            )
+        else:
+            route.fulfill(status=200, body="Review Robin")
+
+    page.context.route("**/reviewrobin/**", serve)
+    with page.context.expect_page() as opened:
+        box.locator("[data-pc-rr-create]").click()
+    opened.value.wait_for_url(f"**/reviewrobin/operator/sessions/by-code/{code}")
+    assert box.locator("[data-pc-rr-open]").count() == 1
+    assert box.locator("[data-pc-rr-said]").inner_text().startswith("Set up: Review Robin holds")
+    assert len(posted) == 1
+    assert rr_store.kept("wa9juxbc2t", key).state == "set_up"
+
+
+def test_a_real_gate_s_create_review_robin_refuses_gives_no_link(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from applydesk import rr_store
+
+    monkeypatch.setattr(rr_store, "simulated", lambda public_id: False)
+    page.goto(MODEL)
+    key, box, _ = _live_box(page)
+    # Not an operator in Review Robin: its gate redirects (§2).
+    page.context.route(
+        "**/reviewrobin/**",
+        lambda r: r.fulfill(status=303, headers={"location": "/reviewrobin/me"}),
+    )
+    box.locator("[data-pc-rr-create]").click()
+    said = box.locator("[data-pc-rr-said]")
+    said.filter(has_text="not an operator there").wait_for()
+    assert box.locator("[data-pc-rr-open]").count() == 0
+    assert box.locator("[data-pc-rr-create]").is_enabled()
+    assert rr_store.kept("wa9juxbc2t", key).state == ""
+
+
 def test_a_sent_gate_offers_its_session(page: Page) -> None:
     """A gate the sample has sent has its session already: the card links
     to it by its code."""
