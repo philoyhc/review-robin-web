@@ -110,6 +110,45 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
+## The real Review Robin handoff (AD6: #4444–#4448)
+
+Both applications on one local host (`uvicorn cordware.main:app`), Apply
+Desk at `/applydesk/`, Review Robin at `/reviewrobin/`, seeded
+(`python -m applydesk.seed --reset`). Use *Community Project Grant 2027*,
+an ordinary exercise (the samples keep the simulated card): its *Review*
+stage holds the gate *Readers' rating*, read by the Readers panel, Local
+Operator among them, so one person can play both sides. Local Operator
+must be an operator in Review Robin (fake auth's super-admin is).
+
+- [ ] **Set up.** On the gate's Evaluations page, *Set up in Review Robin*:
+  a tab opens on Review Robin's holding page and moves to the new draft's
+  Session Home. The card reads *Linked; set up, its rosters not yet sent*,
+  with no *(simulated)*.
+- [ ] **Send rosters.** Bring the gate to Ready (the card says what it waits
+  on: the form closed and the dossiers entered, the pairs approved), then
+  *Send rosters*. In Review Robin the draft holds the reviewers, the
+  reviewees (each *ProfileLink* to the `/applydesk/me` dossier) and the
+  pairs, and its instrument the *Rating* field.
+- [ ] **Re-send and rename.** Change the session name on the card, and a
+  field's help on Process; *Re-send*: both reach the draft in Review Robin.
+- [ ] **Refusals said.** Take a session code another session holds and
+  send: the card says so plainly. Pressing a step twice quickly sends one
+  transfer.
+- [ ] **Review and pull.** In Review Robin, activate the session and, as
+  Local Operator, rate your assigned applications (open one through its
+  *ProfileLink*: the dossier opens, AD5). Back on the card, *Pull results*:
+  the gate reads opened, with each Reader's progress.
+- [ ] **Final results.** Close the session in Review Robin; *Pull results*
+  (closed), then *Pull final results*. Dossiers' column for the gate shows
+  each application's *Mean rating* with its note, e.g. *4.5 from 2 of 2*.
+- [ ] **Unlinked.** On a second sent gate, *Unlink* in Review Robin, then
+  *Pull results*: the gate reads *Detached*, and *Mark concluded* ends it.
+- [ ] **Discard.** On a gate only set up, remove it on Process and *Save*:
+  the message after *Saved.* says its draft in Review Robin was discarded,
+  and it is gone from Review Robin's sessions.
+- [ ] **A blocked tab.** With the browser blocking pop-ups, *Set up*: it is
+  still recorded, and the card says to use *Open in Review Robin ↗*.
+
 ## Evaluators open their dossiers (AD5: #4450–#4452)
 
 Seeded (`python -m applydesk.seed --reset`). The blind sample *k7mfr3pq8z*
