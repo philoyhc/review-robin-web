@@ -264,12 +264,10 @@ def test_a_deployed_operator_lands_on_the_lobby(
     """Spec-writer at the close: deployed, an allowlisted operator who is not
     the super-admin lands on the Operator Lobby from `/`, not a 404; anyone
     else signed in lands on the User Lobby (segment AD4C; Codex on #4300)."""
-    from applydesk import gate
 
     session = db.new_session()
     seed.seed(session)
     session.close()
-    monkeypatch.setattr(gate, "is_local", lambda: False)
     landed = client.get("/applydesk/", follow_redirects=False)
     assert landed.status_code == 302 and landed.headers["location"].endswith("/operator/exercises")
     assert client.get("/applydesk/operator", follow_redirects=False).status_code == 302
@@ -388,7 +386,6 @@ def test_a_deployed_operator_is_offered_the_evaluator_view(
     deployed, the AD2A close), so a dossier offers them *View as evaluators
     see it* and it answers. Since AD4C the User Lobby answers anyone signed
     in, so the switcher offers it."""
-    from applydesk import gate
 
     session = db.new_session()
     seed.seed(session)
@@ -397,7 +394,6 @@ def test_a_deployed_operator_is_offered_the_evaluator_view(
     local_lobby = client.get("/applydesk/operator/exercises").text
     assert 'href="/applydesk/me"' in local_lobby
     assert "data-od-as-evaluators" in client.get(dossier).text
-    monkeypatch.setattr(gate, "is_local", lambda: False)
     lobby = client.get("/applydesk/operator/exercises").text
     assert 'href="/applydesk/me"' in lobby
     page = client.get(dossier)

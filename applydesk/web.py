@@ -23,7 +23,7 @@ from starlette.requests import HTTPConnection
 from starlette.responses import Response
 
 from applydesk import sample_data, tones, workflow
-from applydesk.gate import is_operator, reaches_placeholders
+from applydesk.gate import is_operator
 from applydesk.gate import viewer as gate_viewer
 from cordware.identity import FakeSwitch, current_identity, fake_switch, institution_name
 
@@ -188,7 +188,6 @@ def render(
     operator = is_operator(request)
     super_admin = viewer_is_super_admin(request)
     admin = super_admin or gate_viewer(request).is_admin
-    participant_pages = reaches_placeholders(request)
     return templates.TemplateResponse(
         request,
         template,
@@ -204,9 +203,6 @@ def render(
                 if (operator or not p["operators"])
                 and (viewer is not None or not p.get("participants"))
             ],
-            # Whether a dossier's *View as evaluators see it* answers the
-            # viewer (the evaluator's page keeps the placeholders' gate).
-            "participant_pages": participant_pages,
             # The account menu's Admin, for the super-admin, carrying the
             # page to come back to; omitted on the Admin pages (§4).
             "admin_entry": admin and not app_path(request).startswith("/admin"),

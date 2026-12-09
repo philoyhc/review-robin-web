@@ -16,7 +16,6 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from applydesk import (
     applications,
-    audit,
     clock,
     db,
     directory,
@@ -34,7 +33,7 @@ from applydesk import (
 from applydesk.exercises import ordinaries, stored_all
 from applydesk.gate import operates, same_site, signed_in
 from applydesk.lookups import application_or_404, dossier_or_404, exercise_or_404
-from applydesk.models import Application, Dossier, Person
+from applydesk.models import Application, Person
 from applydesk.models import Exercise as ExerciseRow
 from applydesk.web import USER_LOBBY, picture_response, render, url_path
 from cordware.graph import Directory, GraphError
@@ -69,14 +68,8 @@ def me(request: Request) -> Response:
     live = ordinaries() + stored_all(sample_data.EXERCISES)
     person_id = _person(request)
     admitted, mine = participant.lobby(person_id, live)
-    # Segment AD5: each exercise on /me where the person reviews dossiers now.
-    identity = current_identity(request)
-    archived = participant.archived_ids(e.public_id for e in live)
-    reviewing = {
-        e.public_id: sum(len(r.dossiers) for r in found)
-        for e in live
-        if participant.on_me(e, archived) and (found := evaluators.reviewing(e, identity))
-    }
+    # Segment AD5: each exercise where the person reviews dossiers now.
+    reviewing = evaluators.counts(live, current_identity(request))
     return render(
         request,
         "applydesk/me/home.html",
@@ -506,32 +499,6 @@ def _admitted(request: Request, found: sample_data.Exercise, dossier_id: str) ->
     return gates
 
 
-def _viewed(
-    request: Request, found: sample_data.Exercise, dossier_id: str, gates: tuple[str, ...]
-) -> None:
-    """An evaluator's view of a dossier, audited (segment AD5)."""
-    person_id = _person(request)
-    session = db.new_session()
-    try:
-        exercise = _row(session, found.public_id)
-        row = session.scalar(
-            select(Dossier).where(
-                Dossier.exercise_id == exercise.id, Dossier.public_id == dossier_id
-            )
-        )
-        audit.write_event(
-            session,
-            event_type="dossier.viewed",
-            actor=session.get(Person, person_id) if person_id is not None else None,
-            exercise=exercise,
-            refs={"dossier_id": row.id} if row is not None else None,
-            context={"dossier": dossier_id, "gates": ", ".join(gates)},
-        )
-        session.commit()
-    finally:
-        session.close()
-
-
 @router.get(
     "/exercises/{exercise_id}/dossiers/{dossier_id}",
     name="applydesk_me_dossier",
@@ -550,7 +517,9 @@ def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
     if app.state == "Draft":  # as its photos (segment AD5)
         raise HTTPException(status_code=404)
     if gates:
-        _viewed(request, found, dossier_id, gates)
+        evaluators.record_view(
+            _person(request), current_identity(request), found.public_id, dossier_id, gates
+        )
     return render(
         request,
         "applydesk/me/dossier.html",
