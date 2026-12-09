@@ -163,7 +163,7 @@ def test_a_retried_re_send_keeps_the_typed_name_and_re_send_pressable(page: Page
         ),
     )
     resend.click()
-    expect(_said(page)).not_to_contain_text("Press the step again")
+    expect(_said(page)).to_have_text(re.compile(r"^Re-sent: the draft"))
     expect(card.locator("[data-rr-name]")).to_have_value("RA interviews, round 2")
     assert [t.status for t in _transfers()] == ["created", "updated"]
 
