@@ -146,3 +146,16 @@ def test_audit_rows_count_one_per_view(monkeypatch: pytest.MonkeyPatch) -> None:
     finally:
         session.close()
     assert n == 2
+
+
+def test_the_review_card_is_scaffolded_on_a_local_run_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rung 3: the Dossiers to review card, static, on a local run; a
+    deployed host shows none until rung 4 fills it for the evaluator."""
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    page = client.get(f"/applydesk/me/exercises/{OPEN}")
+    assert page.status_code == 200
+    assert "data-me-review" in page.text and "Dossiers to review" in page.text
+    monkeypatch.setattr(routes_me, "reaches_placeholders", lambda request: False)
+    assert "data-me-review" not in client.get(f"/applydesk/me/exercises/{OPEN}").text
