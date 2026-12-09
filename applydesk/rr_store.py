@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -302,6 +302,12 @@ def step(
     # again, byte for byte, as §6 asks of a retry; another step waits for
     # its answer (segment AD6).
     held = _pending(session, gate.id)
+    if held is not None and not simulated(sample.public_id) and _stale(held):
+        # Author's ruling, 2026-12-09: a transfer pending past
+        # ``PENDING_FOR`` closes as expired on the next press, so an answer
+        # that never reads cannot hold the gate's other steps for ever.
+        _expire(session, exercise, gate, held, actor)
+        held = None
     if held is not None and not simulated(sample.public_id):
         if held.kind != kind:
             raise Refused(
@@ -425,6 +431,36 @@ def _creator(session: Session, gate: Gate) -> str:
         .limit(1)
     ).first()
     return creating.transfer_id if creating is not None else ""
+
+
+#: How long a transfer may wait for Review Robin's answer before the next
+#: press closes it as expired (author's ruling, 2026-12-09).
+PENDING_FOR = timedelta(minutes=15)
+
+
+def _stale(row: GateTransfer, now: datetime | None = None) -> bool:
+    """Whether a pending transfer has waited past ``PENDING_FOR``."""
+    made = row.made_at if row.made_at.tzinfo else row.made_at.replace(tzinfo=UTC)
+    return (now or datetime.now(UTC)) - made > PENDING_FOR
+
+
+def _expire(
+    session: Session, exercise: Exercise, gate: Gate, row: GateTransfer, actor: Person | None
+) -> None:
+    """A pending transfer closed as ``expired``, audited as a refusal is.
+    If Review Robin did act on it, a fresh create may meet its code
+    (``session_code_conflict``), which the card says. Flushed."""
+    row.status = "expired"
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="gate.refused",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.changes({"status": [PENDING, "expired"]}),
+        refs={"gate_id": gate.id},
+        context={"gate": gate.key, "kind": row.kind, "transfer_id": row.transfer_id},
+    )
 
 
 def _pending(session: Session, gate_id: int) -> GateTransfer | None:
@@ -706,11 +742,9 @@ def _report_of(
     *detached*. Refused for a reading it cannot place."""
     held = held_pairs(session, gate.id)
     if reported.not_linked:
-        if was not in ("opened", "closed"):
-            raise Refused(
-                f"{no}: Review Robin no longer knows this gate's session as Apply Desk's.",
-                "not_linked",
-            )
+        # Unlinked in Review Robin is *detached* whenever it happens: before
+        # it opened too (author's ruling, 2026-12-09), so the gate can be
+        # marked concluded by hand rather than left with no way forward.
         kept_done = {
             r.person_id: r.done
             for r in session.scalars(select(GateProgress).where(GateProgress.gate_id == gate.id))
