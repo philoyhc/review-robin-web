@@ -360,8 +360,10 @@ def keyed_answers(
     for c, value in zip(asked, _answers(e, a, asked, cards), strict=True):
         # A photo question with its key, so a page draws its picture where
         # its file name would be (segment AD4E); any other question with
-        # none, so a picture kept from when it asked for a photo is neither
-        # drawn nor served (Codex on cordware#246).
+        # none, so a picture kept from when it asked for a photo is not
+        # drawn, nor served on the evaluator's route, which reads these keys
+        # (Codex on cordware#246). Operators and the applicant still reach
+        # it by its URL, as they may.
         key = c.key if c.type == "photo" else ""
         (shown if c.shown else hidden).append((c.label, value or "—", key))
     return tuple(shown), tuple(hidden)
