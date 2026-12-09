@@ -135,6 +135,39 @@ def test_a_retried_set_up_shows_the_name_and_code_it_was_made_with(page: Page) -
     assert len(posted) == 2 and posted[0] == posted[1]
 
 
+def test_a_retried_re_send_keeps_the_typed_name_and_re_send_pressable(page: Page) -> None:
+    """A re-send whose answer is unreadable stays pending: the fields keep
+    the name typed for it and *Re-send* stays pressable, as the card's
+    *Press the step again* asks (Codex on cordware#246). Review Robin's
+    update route answers here with its holding page, which is no answer."""
+    _review_robin(page, _created)
+    page.on("dialog", lambda d: d.accept())
+    page.goto(INTERVIEW)
+    card = _approve_all(page)
+    with page.expect_popup():
+        card.locator('[data-rr-act="send"]').click()
+    expect(_said(page)).to_have_text(re.compile(r"^Sent: Review Robin holds"))
+    card.locator("[data-rr-name]").fill("RA interviews, round 2")
+    resend = card.locator('[data-rr-act="resend"]')
+    expect(resend).to_be_enabled()
+    resend.click()
+    expect(_said(page)).to_have_text(re.compile("Press the step again"))
+    expect(card.locator("[data-rr-name]")).to_have_value("RA interviews, round 2")
+    expect(resend).to_be_enabled()
+    assert [t.status for t in _transfers()] == ["created", "pending"]
+    # Pressed again, the held transfer goes and is received (§6).
+    page.context.route(
+        f"{ORIGIN}/reviewrobin/operator/handoffs/*/update",
+        lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({"status": "updated"})
+        ),
+    )
+    resend.click()
+    expect(_said(page)).to_have_text(re.compile(r"^Re-sent: the draft"))
+    expect(card.locator("[data-rr-name]")).to_have_value("RA interviews, round 2")
+    assert [t.status for t in _transfers()] == ["created", "updated"]
+
+
 def test_a_pull_reads_review_robins_status_for_the_session(page: Page) -> None:
     """Rung 4: *Pull results* on a real gate reads Review Robin's status
     route, named by the transfer that created the draft, and records the
