@@ -2465,6 +2465,9 @@ def _gate_rr_answer(request: Request, exercise_id: str, gate_key: str, sent: Any
         reply["said"] = _SENT_SAID[said].format(code=made.code if made else "")
         reply["received"] = True
     elif recorded in rr_store.RETRY:
+        # Still pending: the card keeps what was typed, so the same step can
+        # be pressed again (Codex on cordware#246).
+        reply["retry"] = True
         reply["said"] = (
             "Review Robin did not answer in full; nothing has changed. Press the step again"
             " to send the same transfer."

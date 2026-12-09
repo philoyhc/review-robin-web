@@ -118,6 +118,7 @@ def test_a_retry_keeps_the_transfer_pending(answer: str) -> None:
     pending = _post(client, "set_up").json()["pending"]
     got = _answer(client, pending["transfer"], answer).json()
     assert "Press the step again" in got["said"]
+    assert got["retry"] is True  # the card keeps what was typed
     assert rr_store.kept(EX, "g3").state == ""
     assert _post(client, "set_up").json()["pending"]["transfer"] == pending["transfer"]
 
@@ -127,6 +128,7 @@ def test_a_refusal_closes_the_transfer_and_the_next_press_is_new() -> None:
     pending = _post(client, "set_up").json()["pending"]
     got = _answer(client, pending["transfer"], "not_authorized").json()
     assert "not an operator there" in got["said"]
+    assert "retry" not in got
     assert rr_store.kept(EX, "g3").state == ""
     rows = _transfers()
     assert [r.status for r in rows] == ["not_authorized"]

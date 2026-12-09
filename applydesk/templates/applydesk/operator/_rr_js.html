@@ -262,7 +262,10 @@
           DATA.sent = got.sent;
           if (typeof got.creating === "string") DATA.creating = got.creating;
           if (DATA.sent) rec = DATA.sent;
-          named();
+          // A retry leaves the transfer pending with what was typed in it,
+          // so the fields keep it and Re-send stays pressable (Codex on
+          // cordware#246); any other answer shows what Review Robin holds.
+          if (!got.retry) named();
           if (got.received && tab && typeof out.home === "string" && out.home.charAt(0) === "/") {
             tab.location.href = out.home;
           } else if (tab) {
