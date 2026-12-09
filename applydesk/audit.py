@@ -177,6 +177,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "application.photo_removed": EventSchema(_EXERCISE | {"refs", "context"}),
     # Segment AD2F: the samples' dossiers recorded by the seed.
     "dossier.seeded": EventSchema(_EXERCISE | {"counts"}),
+    # Segment AD5: an evaluator opened a dossier, and the gates admitting it.
+    "dossier.viewed": EventSchema(_EXERCISE | {"refs", "context"}),
     # Segment AD2H: a sample's cells recorded by the seed.
     "cell.seeded": EventSchema(_EXERCISE | {"counts"}),
     # Segment AD2H rung 4: a Lock's changed cells on Dossiers.
