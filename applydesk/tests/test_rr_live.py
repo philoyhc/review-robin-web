@@ -142,6 +142,43 @@ def test_another_step_waits_while_one_is_pending() -> None:
     assert got.status_code == 409 and got.json()["key"] == "pending"
 
 
+def _age_pending(minutes: int) -> None:
+    """The gate's pending transfer made ``minutes`` ago."""
+    from datetime import UTC, datetime, timedelta
+
+    from applydesk.models import GateTransfer
+
+    session = db.new_session()
+    try:
+        row = session.get(GateTransfer, _transfers()[-1].id)
+        assert row is not None and row.status == rr_store.PENDING
+        row.made_at = datetime.now(UTC) - timedelta(minutes=minutes)
+        session.commit()
+    finally:
+        session.close()
+
+
+def test_a_transfer_pending_past_fifteen_minutes_expires_on_the_next_press() -> None:
+    """Author's ruling, 2026-12-09: an answer that never reads cannot hold
+    the gate's other steps for ever."""
+    client = _client()
+    first = _post(client, "set_up").json()["pending"]
+    _age_pending(14)
+    assert _post(client, "send").json()["key"] == "pending"  # not yet
+    _age_pending(16)
+    from applydesk.tests.test_rr_steps import _approve_g3
+
+    _approve_g3(client)
+    fresh = _post(client, "send")
+    assert fresh.status_code == 200, fresh.json()
+    assert fresh.json()["pending"]["transfer"] != first["transfer"]
+    assert [t.status for t in _transfers()] == ["expired", rr_store.PENDING]
+    assert _events("gate.refused") == 1
+    # The expired one's late answer is stale.
+    late = _answer(client, first["transfer"], "created")
+    assert late.status_code == 409 and late.json()["key"] == "stale"
+
+
 def test_an_unknown_or_malformed_answer_is_refused() -> None:
     client = _client()
     assert _answer(client, "not-a-transfer", "created").status_code == 409
@@ -263,12 +300,9 @@ def test_an_ended_session_closes_the_gate() -> None:
     assert rr_store.kept(EX, "g3").state == "closed"
 
 
-def test_not_linked_before_it_opens_is_refused_and_after_it_detaches() -> None:
+def test_not_linked_after_it_opens_detaches_keeping_its_progress() -> None:
     client = _client()
     emails = _sent(client)
-    refused = _pull(client, {"notLinked": True})
-    assert refused.status_code == 409 and refused.json()["key"] == "not_linked"
-    assert rr_store.kept(EX, "g3").state == "sent"
     opened = _pull(client, {"state": "ready", "reviewers": [[emails[0], 1]]})
     assert opened.status_code == 200
     got = _pull(client, {"notLinked": True})
@@ -277,6 +311,19 @@ def test_not_linked_before_it_opens_is_refused_and_after_it_detaches() -> None:
     # Detached keeps what was last pulled (the cumulative read).
     assert kept.state == "detached" and kept.done is not None
     assert kept.done[emails[0]] == 1
+
+
+def test_not_linked_before_it_opens_detaches_too() -> None:
+    """Author's ruling, 2026-12-09: a draft unlinked in Review Robin before
+    it opened is detached, so the gate can be marked concluded by hand."""
+    client = _client()
+    _sent(client)
+    got = _pull(client, {"notLinked": True})
+    assert got.status_code == 200, got.json()
+    assert rr_store.kept(EX, "g3").state == "detached"
+    concluded = _post(client, "conclude")
+    assert concluded.status_code == 200, concluded.json()
+    assert rr_store.kept(EX, "g3").state == "results_in"
 
 
 def test_the_card_knows_the_transfer_its_reads_name() -> None:
