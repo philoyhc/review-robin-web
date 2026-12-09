@@ -148,14 +148,43 @@ def test_audit_rows_count_one_per_view(monkeypatch: pytest.MonkeyPatch) -> None:
     assert n == 2
 
 
-def test_the_review_card_is_scaffolded_on_a_local_run_only(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Rung 3: the Dossiers to review card, static, on a local run; a
-    deployed host shows none until rung 4 fills it for the evaluator."""
+def test_a_paired_evaluator_s_page_lists_their_dossiers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rung 4: the Dossiers to review card, each gate in its window and its
+    dossiers linked; a blind exercise names nobody."""
+    client = _as(monkeypatch, PRIYA)
+    page = client.get(f"/applydesk/me/exercises/{BLIND}")
+    assert page.status_code == 200
+    assert "data-me-review" in page.text
+    assert f'/applydesk/me/exercises/{BLIND}/dossiers/{HERS}"' in page.text
+    assert page.text.count('class="me-review-gate"') == 3
+    for r in evaluators.reviewing(_exercise(BLIND), _identity(PRIYA)):
+        for d in r.dossiers:
+            assert d.name not in page.text  # blind
+
+
+def test_no_card_for_one_who_reviews_nothing_here(monkeypatch: pytest.MonkeyPatch) -> None:
     client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
     page = client.get(f"/applydesk/me/exercises/{OPEN}")
-    assert page.status_code == 200
-    assert "data-me-review" in page.text and "Dossiers to review" in page.text
-    monkeypatch.setattr(routes_me, "reaches_placeholders", lambda request: False)
-    assert "data-me-review" not in client.get(f"/applydesk/me/exercises/{OPEN}").text
+    assert page.status_code == 200 and "data-me-review" not in page.text
+
+
+def test_a_stranger_does_not_reach_an_exercise_by_reviewing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The card admits only an evaluator; who else reaches the page is
+    AD4A's rule, unchanged."""
+    from applydesk import participant
+
+    client = _as(monkeypatch, "stranger@example.edu")
+    monkeypatch.setattr(participant, "may_see", lambda person_id, e: False)
+    assert client.get(f"/applydesk/me/exercises/{BLIND}").status_code == 404
+    client = _as(monkeypatch, PRIYA)
+    assert client.get(f"/applydesk/me/exercises/{BLIND}").status_code == 200
+
+
+def test_the_lobby_lists_an_exercise_an_evaluator_reviews(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _as(monkeypatch, PRIYA)
+    lobby = client.get("/applydesk/me").text
+    assert f'href="/applydesk/me/exercises/{BLIND}" data-me-pill>Dossiers to review' in lobby

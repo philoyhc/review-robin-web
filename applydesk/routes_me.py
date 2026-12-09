@@ -32,7 +32,7 @@ from applydesk import (
     workflow,
 )
 from applydesk.exercises import ordinaries, stored_all
-from applydesk.gate import operates, reaches_placeholders, same_site, signed_in
+from applydesk.gate import operates, same_site, signed_in
 from applydesk.lookups import application_or_404, dossier_or_404, exercise_or_404
 from applydesk.models import Application, Dossier, Person
 from applydesk.models import Exercise as ExerciseRow
@@ -69,11 +69,19 @@ def me(request: Request) -> Response:
     live = ordinaries() + stored_all(sample_data.EXERCISES)
     person_id = _person(request)
     admitted, mine = participant.lobby(person_id, live)
+    # Segment AD5: each exercise on /me where the person reviews dossiers now.
+    identity = current_identity(request)
+    archived = participant.archived_ids(e.public_id for e in live)
+    reviewing = {
+        e.public_id: sum(len(r.dossiers) for r in found)
+        for e in live
+        if participant.on_me(e, archived) and (found := evaluators.reviewing(e, identity))
+    }
     return render(
         request,
         "applydesk/me/home.html",
         area=USER_LOBBY,
-        rows=me_lobby.rows(person_id, admitted, mine, live),
+        rows=me_lobby.rows(person_id, admitted, mine, live, reviewing),
         email=(identity.email if (identity := current_identity(request)) else None) or "",
     )
 
@@ -81,8 +89,11 @@ def me(request: Request) -> Response:
 @router.get("/exercises/{exercise_id}", name="applydesk_me_exercise")
 def exercise(request: Request, exercise_id: str) -> Response:
     found = exercise_or_404(exercise_id)
-    # Only to someone its Form admits, or who has applied (segment AD4A).
-    if not participant.may_see(_person(request), found):
+    # Segment AD5: the gates where the person reviews dossiers now.
+    reviewing = evaluators.reviewing(found, current_identity(request)) if _on_me(found) else ()
+    # Only to someone its Form admits, who has applied (segment AD4A), or
+    # who reviews its dossiers (segment AD5).
+    if not reviewing and not participant.may_see(_person(request), found):
         raise HTTPException(status_code=404)
     # The same timeline as the operator's Home (segment AD1I, rung 5): it
     # holds nothing operator-only, and takes no Next step line.
@@ -104,9 +115,8 @@ def exercise(request: Request, exercise_id: str) -> Response:
         # Segment AD4C: offered to someone who may apply while it is open.
         start_refusal=submissions.start_refusal(found.public_id, _person(request)),
         said=START_SAID.get(request.query_params.get("said", ""), ""),
-        # Segment AD5 rung 3: the Dossiers to review card, scaffolded on a
-        # local run only until rung 4 fills it for the evaluator.
-        review_scaffold=reaches_placeholders(request),
+        # Segment AD5: the Dossiers to review card, the evaluator's alone.
+        reviewing=reviewing,
     )
 
 
