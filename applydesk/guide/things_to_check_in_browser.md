@@ -110,6 +110,31 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
+## Evaluators open their dossiers (AD5: #4450–#4452)
+
+Seeded (`python -m applydesk.seed --reset`). The blind sample *k7mfr3pq8z*
+has its gates opened, closed and detached, and pairs Priya Rao with
+dossiers `t8nv4hzm2c` and `e6xp2rfk9m` at each. Sign in as her: restart
+with `FAKE_AUTH_EMAIL=priya.rao@example.edu` and `FAKE_AUTH_NAME=Priya Rao`
+(as *Run order* step 2 does for Jane Tan).
+
+- [ ] **The Lobby.** `/applydesk/me` lists the exercise with a *Dossiers to
+  review · 2* pill; it opens the exercise page.
+- [ ] **The card.** The exercise page's *Dossiers to review* card lists
+  each gate with her two dossiers by Dossier ID and no name (blind). Each
+  link opens the dossier: *Redacted* for the applicant, *Shown to
+  evaluators* answers only.
+- [ ] **Refused.** Another dossier of the exercise, typed into the address
+  bar (any Dossier ID from the operator's Dossiers), answers *Not found*.
+  So does `/applydesk/me/exercises/wa9juxbc2t/dossiers/p3bd7kq2wx`.
+- [ ] **From Review Robin.** With a real gate sent (AD6's check), a
+  reviewee's *ProfileLink* in Review Robin opens the dossier for its
+  evaluator, and *Not found* for another reviewer of the session.
+- [ ] **The operator.** Back as Local Operator, a dossier's *View as
+  evaluators see it* opens the same page.
+- [ ] **Widths and themes.** The card and the Lobby pill at 1300px and
+  390px, light and dark.
+
 ## The photo answer and document scans (AD4E: #4438–#4441)
 
 Reseed first (`python -m applydesk.seed --reset`): *Community Project Grant
