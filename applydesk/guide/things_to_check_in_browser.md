@@ -115,8 +115,11 @@ reaches Review Robin.
 Seeded (`python -m applydesk.seed --reset`). The blind sample *k7mfr3pq8z*
 has its gates opened, closed and detached, and pairs Priya Rao with
 dossiers `t8nv4hzm2c` and `e6xp2rfk9m` at each. Sign in as her: restart
-with `FAKE_AUTH_EMAIL=priya.rao@example.edu` and `FAKE_AUTH_NAME=Priya Rao`
-(as *Run order* step 2 does for Jane Tan).
+with `FAKE_AUTH_EMAIL=priya.rao@example.edu`, `FAKE_AUTH_NAME=Priya Rao`
+and `FAKE_AUTH_PRINCIPAL_ID=22222222-2222-4222-8222-222222222222`, a
+principal of her own (as *Run order* step 2 does for Jane Tan): keeping
+Local Operator's `local-dev` would resolve to the samples' Owner, whom the
+operator rule admits to every dossier. Restore all three to switch back.
 
 - [ ] **The Lobby.** `/applydesk/me` lists the exercise with a *Dossiers to
   review · 2* pill; it opens the exercise page.
