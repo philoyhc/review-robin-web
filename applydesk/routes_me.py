@@ -32,7 +32,7 @@ from applydesk import (
     workflow,
 )
 from applydesk.exercises import ordinaries, stored_all
-from applydesk.gate import operates, same_site, signed_in
+from applydesk.gate import operates, reaches_placeholders, same_site, signed_in
 from applydesk.lookups import application_or_404, dossier_or_404, exercise_or_404
 from applydesk.models import Application, Dossier, Person
 from applydesk.models import Exercise as ExerciseRow
@@ -104,6 +104,9 @@ def exercise(request: Request, exercise_id: str) -> Response:
         # Segment AD4C: offered to someone who may apply while it is open.
         start_refusal=submissions.start_refusal(found.public_id, _person(request)),
         said=START_SAID.get(request.query_params.get("said", ""), ""),
+        # Segment AD5 rung 3: the Dossiers to review card, scaffolded on a
+        # local run only until rung 4 fills it for the evaluator.
+        review_scaffold=reaches_placeholders(request),
     )
 
 
