@@ -2540,9 +2540,48 @@ def test_a_real_gate_s_create_is_sent_to_review_robin(
     assert rr_store.kept("wa9juxbc2t", key).state == "set_up"
 
 
+def test_a_real_gate_s_create_retried_sends_the_same_transfer(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lost answer (a 5xx) leaves the set-up pending and the button
+    pressable; pressed again, the same transfer goes (§6) and is received."""
+    from applydesk import rr_store
+
+    monkeypatch.setattr(rr_store, "simulated", lambda public_id: False)
+    page.goto(MODEL)
+    key, box, code = _live_box(page)
+    answers = iter((502, 201))
+    posted: list[str] = []
+
+    def serve(route: Route) -> None:
+        if route.request.url.endswith("/operator/handoffs/sessions"):
+            posted.append(route.request.post_data or "")
+            status = next(answers)
+            body = {"status": "created", "session_code": code} if status == 201 else {}
+            route.fulfill(status=status, content_type="application/json", body=json.dumps(body))
+        else:
+            route.fulfill(status=200, body="Review Robin")
+
+    page.context.route("**/reviewrobin/**", serve)
+    said = box.locator("[data-pc-rr-said]")
+    with page.context.expect_page():
+        box.locator("[data-pc-rr-create]").click()
+    said.filter(has_text="Press the step again").wait_for()
+    assert box.locator("[data-pc-rr-create]").is_enabled()
+    assert box.locator("[data-pc-rr-open]").count() == 0
+    with page.context.expect_page() as opened:
+        box.locator("[data-pc-rr-create]").click()
+    opened.value.wait_for_url(f"**/reviewrobin/operator/sessions/by-code/{code}")
+    assert box.locator("[data-pc-rr-open]").count() == 1
+    assert len(posted) == 2 and posted[0] == posted[1]
+    assert rr_store.kept("wa9juxbc2t", key).state == "set_up"
+
+
 def test_a_real_gate_s_create_review_robin_refuses_gives_no_link(
     page: Page, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Not an operator in Review Robin: the refusal is shown, no link is
+    given, and the button stays pressable."""
     from applydesk import rr_store
 
     monkeypatch.setattr(rr_store, "simulated", lambda public_id: False)

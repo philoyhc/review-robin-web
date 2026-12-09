@@ -104,7 +104,7 @@ Open; the cumulative read's base is `2e17723`.
 
 ## Doc impact
 
-- `applydesk/spec/applications.md` — "The Evaluations page": the Review Robin card's steps made real, their refusals, the blocked tab, *Pull final results* filling the gate's column; "(simulated)" kept for sample gates only; *Discard* on removing a gate.
+- `applydesk/spec/applications.md` — "The Evaluations page": the Review Robin card's steps made real, their refusals, the blocked tab, *Pull final results* filling the gate's column; "(simulated)" kept for sample gates only; *Discard* on removing a gate; and on Process, *Create Review Robin session*, which relays a real gate's set-up the same way (Codex on cordware#246).
 - `applydesk/spec/architecture.md` — `rr_store`'s prepare and record, `gate_transfer.status` *pending*, `review_robin.py` for samples only, the results written by a pull.
 - `spec/handoffs.md` — Apply Desk named as the real sender, its final paths settled (the "Apply Desk's segment settles" line).
 - `applydesk/guide/todo_master.md` — the AD6 roadmap row's pointer; ruling 10 noted as superseded by ruling 43; the 23F checklist lines this segment meets.

@@ -2346,7 +2346,8 @@
     var said = box.querySelector("[data-pc-rr-said]"), code = box.dataset.code, name = box.dataset.name;
     // Opened now, while the click allows a new tab, and pointed at the
     // session once the set-up is saved; closed if it is refused.
-    var tab = window.open("", "_blank");
+    // Review Robin's holding page (`spec/handoffs.md` §1), as Evaluations'.
+    var tab = window.open(root.dataset.rrHandoffs ? root.dataset.rrHandoffs + "new" : "", "_blank");
     if (tab) tab.opener = null;
     b.setAttribute("data-pc-rr-wait", "");
     draw();
@@ -2392,7 +2393,9 @@
     }).catch(function () {
       b.removeAttribute("data-pc-rr-wait");
       if (tab) tab.close();
-      said.textContent = "Not set up: Apply Desk could not be reached. Try again.";
+      // Review Robin may have acted already: pressed again, the same
+      // transfer is sent (§6), as the Evaluations card says.
+      said.textContent = "Not recorded: Apply Desk could not be reached. Press it again to send the same transfer.";
       draw();
     });
   });
