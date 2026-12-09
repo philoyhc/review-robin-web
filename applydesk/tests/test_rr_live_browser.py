@@ -155,6 +155,17 @@ def test_a_retried_re_send_keeps_the_typed_name_and_re_send_pressable(page: Page
     expect(card.locator("[data-rr-name]")).to_have_value("RA interviews, round 2")
     expect(resend).to_be_enabled()
     assert [t.status for t in _transfers()] == ["created", "pending"]
+    # Pressed again, the held transfer goes and is received (§6).
+    page.context.route(
+        f"{ORIGIN}/reviewrobin/operator/handoffs/*/update",
+        lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({"status": "updated"})
+        ),
+    )
+    resend.click()
+    expect(_said(page)).not_to_contain_text("Press the step again")
+    expect(card.locator("[data-rr-name]")).to_have_value("RA interviews, round 2")
+    assert [t.status for t in _transfers()] == ["created", "updated"]
 
 
 def test_a_pull_reads_review_robins_status_for_the_session(page: Page) -> None:
