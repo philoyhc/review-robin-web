@@ -172,3 +172,30 @@ def test_someone_else_cannot_post_to_an_application(
     monkeypatch.setattr(participant, "owns", lambda person, public_id: False)
     reply = client.post(_url(open_form, app_id), data={"revision": "0", "action": "save"})
     assert reply.status_code == 404
+
+
+def test_a_question_no_longer_a_photo_draws_and_serves_no_picture(open_form: str) -> None:
+    """A photo question the answered version now asks as a string (an
+    operator changed its type and republished, keeping its key): the picture
+    kept from before is neither drawn on the dossier pages nor served to
+    evaluators (Codex on cordware#246)."""
+    client, app_id, dossier_id = _submitted(open_form)
+    session = db.new_session()
+    try:
+        app = session.scalars(select(Application).where(Application.public_id == app_id)).one()
+        version = session.get(FormVersion, app.form_version_id)
+        assert version is not None
+        frozen = dict(version.frozen)
+        frozen["cards"] = [
+            {**c, "type": "string"} if c.get("key") == SCAN else c for c in frozen["cards"]
+        ]
+        version.frozen = frozen
+        session.commit()
+    finally:
+        session.close()
+    me = f"/applydesk/me/exercises/{open_form}/dossiers/{dossier_id}"
+    assert client.get(f"{me}/photos/{SCAN}.jpg").status_code == 404
+    assert f"{SCAN}.jpg" not in client.get(me).text
+    operator = f"/applydesk/operator/exercises/{open_form}/dossiers/{dossier_id}"
+    assert f"{SCAN}.jpg" not in client.get(operator).text
+    assert f"{SCAN}.jpg" not in client.get(_url(open_form, app_id)).text
