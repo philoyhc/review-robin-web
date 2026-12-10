@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from applydesk import db, evaluators, gate, routes_me, sample_data
-from applydesk.models import AuditEvent
+from applydesk.models import AuditEvent, Exercise
 from applydesk.tests._host import host_with
 from cordware.identity import Identity
 
@@ -202,3 +202,51 @@ def test_the_lobby_lists_an_exercise_an_evaluator_reviews(
     )
     assert f'{pill} <span class="mp-st">· {n}</span>' in lobby
     assert evaluators.counts(sample_data.EXERCISES, _identity(PRIYA))[BLIND] == n
+
+
+def test_once_saved_an_evaluator_reads_their_gates_views(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Segment AD2V rung 5: once the exercise's views are saved, the
+    dossier page shows what the evaluator's admitting gates' views name,
+    the answers and what earlier gates wrote, and nothing else."""
+    from applydesk import extract, visibility, visibility_grid
+
+    found = _exercise(BLIND)
+    app = next(a for a in sample_data.APPLICATIONS if a.dossier_id == HERS)
+    answers = [
+        c
+        for c in sample_data.form_cards(BLIND)
+        if c.kind == "field" and c.type != "text" and c.label and c.key
+    ]
+    assert len(answers) >= 2
+    kept, dropped = answers[0], answers[1]
+    grid = visibility_grid.grid(BLIND)
+    gates = [v for v in grid.views if not v.outcome]
+    later = gates[-1]
+    earlier = next(
+        it for g in grid.groups for it in g.items if it.since >= 0 and it.since < later.at
+    )
+    session = db.new_session()
+    try:
+        row_id = session.scalars(select(Exercise.id).where(Exercise.public_id == BLIND)).one()
+        visibility.save(
+            session,
+            BLIND,
+            0,
+            {g.key: [kept.key] for g in gates} | {later.key: [kept.key, earlier.key]},
+            {},
+            {},
+            None,
+            allowed=lambda view, item: visibility_grid.offered(grid, view, item),
+            ceilinged=visibility_grid.ceilinged(grid),
+        )
+        session.commit()
+        assert row_id
+    finally:
+        session.close()
+    page = _as(monkeypatch, PRIYA).get(f"/applydesk/me/exercises/{BLIND}/dossiers/{HERS}").text
+    assert f"<dt>{kept.label}</dt>" in page
+    assert f"<dt>{dropped.label}</dt>" not in page
+    assert "From earlier stages" in page
+    assert extract.viewed_answers(found, app, frozenset({kept.key}))

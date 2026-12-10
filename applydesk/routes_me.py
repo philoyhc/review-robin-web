@@ -28,6 +28,8 @@ from applydesk import (
     stages,
     submissions,
     timeline,
+    visibility,
+    visibility_grid,
     workflow,
 )
 from applydesk.exercises import ordinaries, stored_all
@@ -499,6 +501,21 @@ def _admitted(request: Request, found: sample_data.Exercise, dossier_id: str) ->
     return gates
 
 
+def _viewed_keys(
+    found: sample_data.Exercise, app: sample_data.Application, gates: tuple[str, ...]
+) -> frozenset[str]:
+    """What the viewer reads of a dossier (segment AD2V rung 5). Before the
+    exercise's views are first saved, as before: the questions the answered
+    version marks *Shown to evaluators*. Once saved, an evaluator's
+    admitting gates' views; an operator, viewing it as evaluators see it,
+    every gate's."""
+    views = visibility.of(found.public_id)
+    if not views.saved:
+        return extract.shown_keys(found, app)
+    every = gates or visibility_grid.all_gate_keys(found.public_id)
+    return visibility_grid.evaluator_keys(views, every)
+
+
 @router.get(
     "/exercises/{exercise_id}/dossiers/{dossier_id}",
     name="applydesk_me_dossier",
@@ -520,13 +537,15 @@ def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
         evaluators.record_view(
             _person(request), current_identity(request), found.public_id, dossier_id, gates
         )
+    keys = _viewed_keys(found, app, gates)
     return render(
         request,
         "applydesk/me/dossier.html",
         area=USER_LOBBY,
         exercise=found,
         application=app,
-        shown=extract.answered_by(found, app)[0],
+        shown=extract.viewed_answers(found, app, keys),
+        earlier=visibility_grid.viewed_results(found.public_id, app.public_id, keys),
         pictures=_pictures_at(
             request, app.public_id, f"/me/exercises/{found.public_id}/dossiers/{dossier_id}/photos/"
         ),
@@ -562,11 +581,11 @@ def dossier_photo(request: Request, exercise_id: str, dossier_id: str, key: str)
     found = exercise_or_404(exercise_id)
     if not _on_me(found):
         raise HTTPException(status_code=404)
-    _admitted(request, found, dossier_id)  # as its page (segment AD5)
+    gates = _admitted(request, found, dossier_id)  # as its page (segment AD5)
     app = dossier_or_404(found, dossier_id)
     if app.state == "Draft":
         raise HTTPException(status_code=404)
-    shown = {k for _, _, k in extract.answered_by(found, app)[0]}
+    shown = {k for _, _, k in extract.viewed_answers(found, app, _viewed_keys(found, app, gates))}
     if key not in shown:
         raise HTTPException(status_code=404)
     return picture_response(request, photos.read(app.public_id, key))

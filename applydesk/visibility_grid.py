@@ -9,6 +9,7 @@ first save each gate's *Shown to evaluators* items (rung 4 saves them).
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from applydesk import dossier_fields, sample_data, stages, visibility
@@ -163,3 +164,65 @@ def ceilinged(grid: Grid) -> frozenset[str]:
     """The items that carry a ceiling: the form's questions and the
     dossier's fields."""
     return frozenset(it.key for g in grid.groups for it in g.items if it.ceilinged)
+
+
+def viewed_results(
+    exercise_id: str, row_key: str, keys: frozenset[str]
+) -> tuple[tuple[str, str], ...]:
+    """What a view shows of a dossier's earlier gates and outcomes
+    (segment AD2V): each result, entry and outcome reason in ``keys``, in
+    Process order, as (label, value). ``row_key`` is the dossier's row
+    handle (its application's ID, else the dossier's own)."""
+    from applydesk import extract
+
+    plan = stages.plan_of(exercise_id)
+    row = next((r for r in plan.rows if r.dossier.key == row_key), None)
+    cells = row.cells if row else {}
+    out: list[tuple[str, str]] = []
+    for column in plan.columns:
+        title = _label(column)
+        cell = cells.get(column.key)
+        if isinstance(column, stages.Gate):
+            values = extract.result_values(cell, column)
+            for n, (r, value) in enumerate(zip(column.results, values, strict=True), 1):
+                if f"{column.key}.{r.key}" in keys:
+                    out.append((f"{title} · {r.name or f'Result {n}'}", value or "—"))
+            if f"{column.key}.entry" in keys:
+                entry = cell.value if cell and cell.value not in ("", "—") else ""
+                note = cell.note if cell else ""
+                out.append((f"{title} · Entry", " · ".join(x for x in (entry, note) if x) or "—"))
+        elif f"{column.key}.reason" in keys:
+            out.append((f"{title} · Reason", (cell.note if cell else "") or "—"))
+    return tuple(out)
+
+
+def evaluator_keys(views: visibility.Views, gate_keys: Iterable[str]) -> frozenset[str]:
+    """What an evaluator admitted at ``gate_keys`` sees: the union of those
+    gates' views (segment AD2V rung 5; outcomes' views join at rung 6)."""
+    out: frozenset[str] = frozenset()
+    for key in gate_keys:
+        out = out | visibility.gate_view(views, key)
+    return out
+
+
+def all_gate_keys(exercise_id: str) -> tuple[str, ...]:
+    return tuple(c.key for c in stages.plan_of(exercise_id).columns if isinstance(c, stages.Gate))
+
+
+def view_name(view: View) -> str:
+    """A view as the operator's dossier page names it."""
+    if not view.outcome:
+        return view.title
+    who = "candidates" if view.audience == visibility.CANDIDATES else "past evaluators"
+    return f"{view.title} ({who})"
+
+
+def seen_by(grid: Grid, views: visibility.Views) -> dict[str, tuple[str, ...]]:
+    """Each item's views, by name, for the operator's dossier page."""
+    out: dict[str, list[str]] = {}
+    for g in grid.groups:
+        for it in g.items:
+            for v in grid.views:
+                if shows(views, it, v):
+                    out.setdefault(it.key, []).append(view_name(v))
+    return {k: tuple(v) for k, v in out.items()}

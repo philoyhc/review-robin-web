@@ -329,6 +329,43 @@ def answered_by(
     return keyed_answers(e, a, asked.cards if asked else None)
 
 
+def viewed_answers(
+    e: Exercise, a: sample_data.Application, keys: frozenset[str]
+) -> tuple[tuple[str, str, str], ...]:
+    """The answers a view shows (segment AD2V): each question of the
+    version the application answers whose key is in ``keys``, in order, as
+    `keyed_answers` gives them (a photo question with its key)."""
+    asked_form = answered_form(a.public_id)
+    cards = asked_form.cards if asked_form else None
+    asked = tuple(
+        c
+        for c in (sample_data.form_cards(e.public_id) if cards is None else cards)
+        if c.kind == "field" and c.type != "text" and c.label
+    )
+    return tuple(
+        (c.label, value or "—", c.key if c.type == "photo" else "")
+        for c, value in zip(asked, _answers(e, a, asked, cards), strict=True)
+        if c.key in keys
+    )
+
+
+def shown_keys(e: Exercise, a: sample_data.Application) -> frozenset[str]:
+    """The keys of the questions the answered version marks *Shown to
+    evaluators*: what an evaluator reads before the exercise's views are
+    first saved (segment AD2V)."""
+    asked_form = answered_form(a.public_id)
+    cards = sample_data.form_cards(e.public_id) if asked_form is None else asked_form.cards
+    return frozenset(
+        c.key for c in cards if c.kind == "field" and c.type != "text" and c.label and c.shown
+    )
+
+
+def result_values(c: stages.Cell | None, g: stages.Gate) -> list[str]:
+    """A gate's results for one dossier as Dossiers collates them, in the
+    gate's order (segment AD2V reads them for a view)."""
+    return _results(c, g)
+
+
 def form_answers(
     e: Exercise,
     a: sample_data.Application,
