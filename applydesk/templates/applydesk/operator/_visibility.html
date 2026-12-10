@@ -4,10 +4,12 @@
    and entry, each outcome's reason), columns the views (each gate's
    evaluators; each outcome's candidates and past evaluators), in Process
    order. A cell a view cannot name (an item written at or after its gate
-   or outcome) is greyed. Rung 2's scaffold: what the store will hold at
-   upgrade, every control inert; rung 4 saves it. #}
+   or outcome) is greyed; an outcome view on *Continue* names nothing of
+   its own, so its cells are off. A ceiling bars its audiences' cells.
+   Saved whole, guarded by the revision the page opened at (rung 4). #}
 {% from "applydesk/_empty.html" import empty %}
-<p class="muted pc-intro">Who sees each part of a dossier. Each gate's column is what its evaluators see while it is open; each outcome's columns are what it opens, once released, to candidates and to evaluators of the gates before it. Operators see everything. A candidate always sees their own form.</p>
+<div data-vis-root data-unsaved-root>
+<p class="muted pc-intro">Who sees each part of a dossier. Each gate's column is what its evaluators see while it is open; each outcome's columns are what it opens, once released, to candidates and to evaluators of the gates before it: <em>Continue</em> keeps what the outcome before it showed, <em>Add</em> adds its ticks, <em>Reset</em> shows its ticks alone. Operators see everything. A candidate always sees their own form.</p>
 {% if not vis.groups %}
 {{ empty("Nothing to show yet: add questions on Form, or gates and outcomes on Process.") }}
 {% else %}
@@ -23,7 +25,7 @@
     <tr class="ap-heads">
       {% for v in vis.views %}<th scope="col" class="vis-view">
         {% if v.outcome %}{{ "Candidates" if v.audience == "candidates" else "Past evaluators" }}
-        <select class="ap-sel vis-mode" disabled aria-label="{{ v.title }}, {{ v.audience }}: how it follows the previous outcome">{% for k, label in vis_modes %}<option value="{{ k }}"{% if k == "continue" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select class="ap-sel vis-mode" data-vis-mode="{{ v.key }}" aria-label="{{ v.title }}, {{ v.audience }}: how it follows the previous outcome">{% for k, label in vis_modes %}<option value="{{ k }}"{% if k == vis_views.mode(v.key) %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         {% else %}Evaluators{% endif %}
       </th>{% endfor %}
     </tr>
@@ -33,14 +35,71 @@
     <tr class="vis-group"><th scope="rowgroup" colspan="{{ 2 + vis.views | length }}">{{ g.title }}</th></tr>
     {% for it in g.items %}
     <tr data-vis-item="{{ it.key }}">
-      <th scope="row" class="vis-item">{{ it.label }} <span class="muted">{{ it.note }}</span>{% if vis_unseen(it, vis.views) %} <span class="chip chip-warn" data-vis-unseen>Seen by no one but operators</span>{% endif %}</th>
-      <td>{% if it.ceilinged %}<select class="ap-sel vis-ceiling" disabled aria-label="{{ it.label }}: ceiling">{% for k, label in vis_ceilings %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>{% else %}<span class="muted">—</span>{% endif %}</td>
-      {% for v in vis.views %}{% if vis_applies(it, v) %}<td class="vis-cell"><input type="checkbox" disabled{% if vis_seeded(it, v) %} checked{% endif %} aria-label="{{ it.label }}, seen by {{ v.title }} {{ v.audience }}"></td>{% else %}<td class="vis-cell vis-na" title="Written at or after {{ v.title }}: it cannot show it"></td>{% endif %}{% endfor %}
+      <th scope="row" class="vis-item">{{ it.label }} <span class="muted">{{ it.note }}</span> <span class="chip chip-warn" data-vis-unseen{% if not vis_unseen(vis_views, it, vis.views) %} hidden{% endif %}>Seen by no one but operators</span></th>
+      <td>{% if it.ceilinged %}<select class="ap-sel vis-ceiling" data-vis-ceiling="{{ it.key }}" aria-label="{{ it.label }}: ceiling">{% for k, label in vis_ceilings %}<option value="{{ k }}"{% if k == vis_views.ceilings.get(it.key, "") %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% else %}<span class="muted">—</span>{% endif %}</td>
+      {% for v in vis.views %}{% if vis_applies(it, v) %}<td class="vis-cell"><input type="checkbox" data-vis-cell data-view="{{ v.key }}" data-audience="{{ v.audience }}" data-item="{{ it.key }}"{% if vis_shows(vis_views, it, v) %} checked{% endif %} aria-label="{{ it.label }}, seen by {{ v.title }} {{ v.audience }}"></td>{% else %}<td class="vis-cell vis-na" title="Written at or after {{ v.title }}: it cannot show it"></td>{% endif %}{% endfor %}
     </tr>
     {% endfor %}
   {% endfor %}
   </tbody>
 </table>
 </div>
+<div class="btnrow">
+  <button class="btn btn-primary" type="button" data-fb-save="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/visibility') }}" data-fb-snapshot="applydeskVisibilitySnapshot" data-revision="{{ vis_revision }}" data-fb-saved="Saved.">Save</button>
+  <span class="fb-unsaved" data-unsaved hidden>Unsaved changes</span>
+  <span class="muted" data-fb-said role="status"></span>
+</div>
 </div>
 {% endif %}
+</div>
+<script>
+(function () {
+  var root = document.querySelector("[data-vis-root]");
+  if (!root || !root.querySelector("[data-vis]")) return;
+  var mark = root.querySelector("[data-unsaved]");
+  // A ceiling's value and the audiences it bars (as `visibility.CEILINGS`).
+  var BARS = { "": [], evaluators: ["evaluators"], candidates: ["candidates"], both: ["evaluators", "candidates"] };
+  function ceilingOf(item) {
+    var sel = root.querySelector('[data-vis-ceiling="' + item + '"]');
+    return sel ? sel.value : "";
+  }
+  function modeOf(view) {
+    var sel = root.querySelector('[data-vis-mode="' + view + '"]');
+    return sel ? sel.value : "";
+  }
+  // A cell is off when its outcome view continues (it names nothing of its
+  // own) or its item's ceiling bars its audience; an off cell is unticked.
+  function draw() {
+    root.querySelectorAll("[data-vis-cell]").forEach(function (box) {
+      var continues = box.dataset.view.indexOf(":") >= 0 && modeOf(box.dataset.view) === "continue";
+      var barred = BARS[ceilingOf(box.dataset.item)].indexOf(box.dataset.audience) >= 0;
+      box.disabled = continues || barred;
+      if (box.disabled) box.checked = false;
+      box.title = continues ? "This outcome continues the one before: it shows nothing of its own" : barred ? "Its ceiling bars this view" : "";
+    });
+    root.querySelectorAll("tr[data-vis-item]").forEach(function (tr) {
+      var any = Array.prototype.some.call(tr.querySelectorAll("[data-vis-cell]"), function (b) { return b.checked; });
+      tr.querySelector("[data-vis-unseen]").hidden = any;
+    });
+  }
+  window.applydeskVisibilitySnapshot = function () {
+    var items = {}, modes = {}, ceilings = {};
+    root.querySelectorAll("[data-vis-cell]").forEach(function (box) {
+      if (!items[box.dataset.view]) items[box.dataset.view] = [];
+      if (box.checked) items[box.dataset.view].push(box.dataset.item);
+    });
+    root.querySelectorAll("[data-vis-mode]").forEach(function (sel) { modes[sel.dataset.visMode] = sel.value; });
+    root.querySelectorAll("[data-vis-ceiling]").forEach(function (sel) { ceilings[sel.dataset.visCeiling] = sel.value; });
+    var btn = root.querySelector("[data-fb-save]");
+    return { revision: Number(btn.dataset.revision || 0), items: items, modes: modes, ceilings: ceilings };
+  };
+  root.addEventListener("change", function (e) {
+    if (!e.target.closest("[data-vis-cell], [data-vis-mode], [data-vis-ceiling]")) return;
+    draw();
+    if (mark) mark.hidden = false;
+  });
+  root.addEventListener("applydesk:saved", function () { if (mark) mark.hidden = true; });
+  draw();
+})();
+</script>
+{% include "applydesk/operator/_page_save_js.html" %}

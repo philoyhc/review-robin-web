@@ -3,16 +3,15 @@ dossier item a view may name, as rows, and every view, as columns, read
 from the exercise's Form, its dossier fields and its plan's gates and
 outcomes (ruling 79; `applydesk/guide/segment_AD2V_dossier_visibility.md`).
 
-The scaffold draws what the store will hold: a gate's view starts with
-the items now *Shown to evaluators* (the migration's seed), an outcome's
-views start empty. Nothing here is saved; rung 3 stores the views.
+Each cell reads `visibility`: the stored views, or before the exercise's
+first save each gate's *Shown to evaluators* items (rung 4 saves them).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from applydesk import dossier_fields, sample_data, stages
+from applydesk import dossier_fields, sample_data, stages, visibility
 
 #: An outcome's views, one per audience (ruling 38).
 AUDIENCES: tuple[tuple[str, str], ...] = (
@@ -128,12 +127,31 @@ def applies(item: Item, view: View) -> bool:
     return item.since < view.at
 
 
-def seeded(item: Item, view: View) -> bool:
-    """Whether the migration puts the item in the view: a gate's view
-    starts with the items now *Shown to evaluators*; an outcome's, empty."""
-    return not view.outcome and item.seeded and applies(item, view)
+def shows(views: visibility.Views, item: Item, view: View) -> bool:
+    """Whether the view shows the item now: the stored views, or before the
+    exercise's first save, each gate's *Shown to evaluators* items. An
+    outcome view on *Continue* names nothing of its own."""
+    if not applies(item, view):
+        return False
+    if view.outcome and views.mode(view.key) == "continue":
+        return False
+    return item.key in views.view(view.key)
 
 
-def unseen(item: Item, views: tuple[View, ...]) -> bool:
+def unseen(views: visibility.Views, item: Item, grid_views: tuple[View, ...]) -> bool:
     """Whether no view shows the item: the page's flag (ruling 79)."""
-    return not any(seeded(item, v) for v in views)
+    return not any(shows(views, item, v) for v in grid_views)
+
+
+def offered(grid: Grid, view_key: str, item_key: str) -> bool:
+    """Whether the page offers the cell: both exist, and the view may name
+    the item."""
+    view = next((v for v in grid.views if v.key == view_key), None)
+    item = next((it for g in grid.groups for it in g.items if it.key == item_key), None)
+    return view is not None and item is not None and applies(item, view)
+
+
+def ceilinged(grid: Grid) -> frozenset[str]:
+    """The items that carry a ceiling: the form's questions and the
+    dossier's fields."""
+    return frozenset(it.key for g in grid.groups for it in g.items if it.ceilinged)

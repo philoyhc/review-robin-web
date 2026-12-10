@@ -52,6 +52,7 @@ from applydesk import (
     team,
     timeline,
     timeline_checks,
+    visibility,
     visibility_grid,
     workflow,
 )
@@ -1571,6 +1572,95 @@ def _save_email(request: Request, exercise_id: str, sent: Any) -> Response:
     )
 
 
+@router.post("/exercises/{exercise_id}/visibility", name="applydesk_exercise_visibility_save")
+async def exercise_visibility_save(request: Request, exercise_id: str) -> Response:
+    """The Visibility page's *Save* (segment AD2V rung 4): every view,
+    each outcome view's mode and each item's ceiling, guarded by the
+    revision the page opened at (`visibility.save`)."""
+    sent = await _page_json(request)
+    return await run_in_threadpool(_save_visibility, request, exercise_id, sent)
+
+
+def _str_map(got: Any) -> dict[str, str] | None:
+    if not isinstance(got, dict):
+        return None
+    out = cast(dict[Any, Any], got)
+    if not all(isinstance(k, str) and isinstance(v, str) for k, v in out.items()):
+        return None
+    return cast(dict[str, str], out)
+
+
+def _save_visibility(request: Request, exercise_id: str, sent: Any) -> Response:
+    """The Visibility page's *Save*, past the request's own checks."""
+    exercise = exercise_or_404(exercise_id)
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
+    opened, raw_items = got.get("revision"), got.get("items")
+    modes, ceilings = _str_map(got.get("modes")), _str_map(got.get("ceilings"))
+    items: dict[str, list[str]] = {}
+    if isinstance(raw_items, dict):
+        for view, keys in cast(dict[Any, Any], raw_items).items():
+            if not isinstance(view, str) or not isinstance(keys, list):
+                items = {}
+                raw_items = None
+                break
+            listed = cast(list[Any], keys)
+            if not all(isinstance(k, str) for k in listed):
+                raw_items = None
+                break
+            items[view] = cast(list[str], listed)
+    if (
+        not isinstance(opened, int)
+        or isinstance(opened, bool)
+        or raw_items is None
+        or not isinstance(raw_items, dict)
+        or modes is None
+        or ceilings is None
+    ):
+        return JSONResponse({"error": "The views are malformed."}, status_code=400)
+    session = db.new_session()
+    try:
+        actor = people.resolve(session, identity)
+        session.commit()
+
+        def allowed(view: str, item: str) -> bool:
+            # Read under the lock: the grid as it stands now.
+            grid = visibility_grid.grid(exercise.public_id)
+            return visibility_grid.offered(grid, view, item)
+
+        kept = visibility.save(
+            session,
+            exercise.public_id,
+            opened,
+            items,
+            modes,
+            ceilings,
+            actor,
+            allowed=allowed,
+            ceilinged=visibility_grid.ceilinged(visibility_grid.grid(exercise.public_id)),
+        )
+        session.commit()
+    except visibility.Refused as why:
+        session.rollback()
+        return JSONResponse({"error": str(why)}, status_code=409 if why.key == "stale" else 400)
+    except panels_store.Refused as why:
+        session.rollback()
+        return JSONResponse({"error": str(why)}, status_code=400)
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        return JSONResponse(
+            {"error": "Not saved: someone else saved just now; reload and retry."},
+            status_code=409,
+        )
+    finally:
+        session.close()
+    return JSONResponse({"saved": True, "revision": kept})
+
+
 @router.post("/exercises/{exercise_id}/details", name="applydesk_exercise_details")
 async def exercise_details(request: Request, exercise_id: str) -> Response:
     """Details' *Lock* (segment AD2B rung 3): saved on the exercise's row,
@@ -2794,6 +2884,8 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
     process_revision = workflow.process_revision(exercise.public_id)
     # The grid's, before its cells are read, likewise (segment AD2H).
     dossiers_revision = cells.revision(exercise.public_id) if section == "dossiers" else 0
+    # Segment AD2V: the views' revision, before the views are read.
+    visibility_revision = visibility.revision(exercise.public_id) if section == "visibility" else 0
     return render(
         request,
         "applydesk/operator/section.html",
@@ -2881,8 +2973,10 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         per_person=_per_person_of(exercise.public_id) if section == "process" else 1,
         # Segment AD2V: the Visibility page's items and views.
         vis=visibility_grid.grid(exercise.public_id) if section == "visibility" else None,
+        vis_views=visibility.of(exercise.public_id) if section == "visibility" else None,
+        vis_revision=visibility_revision,
         vis_applies=visibility_grid.applies,
-        vis_seeded=visibility_grid.seeded,
+        vis_shows=visibility_grid.shows,
         vis_unseen=visibility_grid.unseen,
         vis_modes=visibility_grid.MODES,
         vis_ceilings=visibility_grid.CEILINGS,
