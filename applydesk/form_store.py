@@ -255,6 +255,13 @@ def parse(sent: Any, pools: Collection[str], renamed: Mapping[str, str]) -> dict
         # be published and never answered (cold read, AD4E).
         if out["type"] == "photo" and photos.ratio_of(out["ratio_w"], out["ratio_h"]) is None:
             raise Refused(f"Card {n}'s ratio is not two whole numbers.")
+        # Nor a ratio so long its short side keeps no pixel: every upload
+        # would be refused (Codex on cordware#246).
+        if (
+            out["type"] == "photo"
+            and photos.kept_size(out["ratio_w"], out["ratio_h"], kept_as) is None
+        ):
+            raise Refused(f"Card {n}'s ratio is too long and thin to keep a picture.")
         # Segment AD4G: the dossier field it draws on, and how; optional,
         # so a page from before sends none.
         prefill, mode = card.get("prefill", ""), card.get("prefill_mode", "")

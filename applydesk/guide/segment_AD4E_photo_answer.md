@@ -111,7 +111,7 @@ Open; the cumulative read's base is `656bbfc`. Rungs 2–4 merged (#4438, #4439,
 ## Doc impact
 
 - `applydesk/spec/applications.md` — "The Form page": the photo's *Kept as* (*Photo* / *Document*), the kept sizes and A4 default; "The lobbies and the applicant's application": answering a photo, replacing, *Remove photo*, *Required*; who reads a photo; Extract's photo cell unchanged.
-- `applydesk/spec/applications.md` — "The Dossiers page" and the dossier pages: they read the version the application answers (`extract.answered_by`); the operator's *Not shown to evaluators* card; a photo's ratio refused unless two whole numbers.
+- `applydesk/spec/applications.md` — "The Dossiers page" and the dossier pages: they read the version the application answers (`extract.answered_by`); the operator's *Not shown to evaluators* card; a photo's ratio refused unless two whole numbers, and unless its short side keeps at least a pixel at its *Kept as* (Codex on cordware#246).
 - `applydesk/spec/architecture.md` — `application_photo`, the photo pipeline module, the image route and its access rule, the new audit events.
 - `applydesk/docs/photo_field_design.md` — its open questions on storage, *Required* and removing settled, pointing at the spec.
 - `applydesk/guide/ad4_series.md` — the AD4E row's plan pointer, then its archive pointer (at close).
