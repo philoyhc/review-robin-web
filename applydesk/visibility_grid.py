@@ -166,33 +166,84 @@ def ceilinged(grid: Grid) -> frozenset[str]:
     return frozenset(it.key for g in grid.groups for it in g.items if it.ceilinged)
 
 
+def _stored_reasons(
+    exercise_id: str, dossier_public_id: str
+) -> tuple[dict[str, tuple[bool, str]], dict[str, str]]:
+    """A dossier's stored gate entries (entered, reason) and outcome
+    decisions' reasons, by gate and outcome key: what a view names, read
+    from their own rows, never from Dossiers' combined notes, which carry
+    a gate's headline result (Codex on #4464)."""
+    from sqlalchemy import select
+
+    from applydesk import db
+    from applydesk.models import Dossier, Exercise, GateEntry, Outcome, OutcomeDecision
+    from applydesk.models import Gate as GateRow
+
+    if not dossier_public_id:
+        return {}, {}
+    session = db.new_session()
+    try:
+        dossier = session.scalar(
+            select(Dossier.id)
+            .join(Exercise, Exercise.id == Dossier.exercise_id)
+            .where(Exercise.public_id == exercise_id, Dossier.public_id == dossier_public_id)
+        )
+        if dossier is None:
+            return {}, {}
+        entries = {
+            key: (entered, reason)
+            for key, entered, reason in session.execute(
+                select(GateRow.key, GateEntry.entered, GateEntry.reason)
+                .join(GateRow, GateRow.id == GateEntry.gate_id)
+                .where(GateEntry.dossier_id == dossier)
+            )
+        }
+        reasons = {
+            key: reason
+            for key, reason in session.execute(
+                select(Outcome.key, OutcomeDecision.reason)
+                .join(Outcome, Outcome.id == OutcomeDecision.outcome_id)
+                .where(OutcomeDecision.dossier_id == dossier)
+            )
+        }
+    finally:
+        session.close()
+    return entries, reasons
+
+
 def viewed_results(
     exercise_id: str, row_key: str, keys: frozenset[str]
 ) -> tuple[tuple[str, str], ...]:
     """What a view shows of a dossier's earlier gates and outcomes
     (segment AD2V): each result, entry and outcome reason in ``keys``, in
     Process order, as (label, value). ``row_key`` is the dossier's row
-    handle (its application's ID, else the dossier's own)."""
+    handle (its application's ID, else the dossier's own). A result is read
+    from Dossiers' cell for it; an entry and a reason from their own rows."""
     from applydesk import extract
 
     plan = stages.plan_of(exercise_id)
     row = next((r for r in plan.rows if r.dossier.key == row_key), None)
     cells = row.cells if row else {}
+    entries, reasons = _stored_reasons(exercise_id, row.dossier.public_id if row else "")
     out: list[tuple[str, str]] = []
     for column in plan.columns:
         title = _label(column)
-        cell = cells.get(column.key)
         if isinstance(column, stages.Gate):
-            values = extract.result_values(cell, column)
+            values = extract.result_values(cells.get(column.key), column)
             for n, (r, value) in enumerate(zip(column.results, values, strict=True), 1):
                 if f"{column.key}.{r.key}" in keys:
                     out.append((f"{title} · {r.name or f'Result {n}'}", value or "—"))
             if f"{column.key}.entry" in keys:
-                entry = cell.value if cell and cell.value not in ("", "—") else ""
-                note = cell.note if cell else ""
-                out.append((f"{title} · Entry", " · ".join(x for x in (entry, note) if x) or "—"))
+                held = entries.get(column.key)
+                text = ""
+                if held is not None:
+                    entered, reason = held
+                    text = " · ".join(
+                        x for x in ("Entered" if entered else "Not entered", reason) if x
+                    )
+                out.append((f"{title} · Entry", text or "—"))
         elif f"{column.key}.reason" in keys:
-            out.append((f"{title} · Reason", (cell.note if cell else "") or "—"))
+            out.append((f"{title} · Reason", reasons.get(column.key, "") or "—"))
     return tuple(out)
 
 

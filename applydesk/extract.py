@@ -362,8 +362,12 @@ def shown_keys(e: Exercise, a: sample_data.Application) -> frozenset[str]:
 
 def result_values(c: stages.Cell | None, g: stages.Gate) -> list[str]:
     """A gate's results for one dossier as Dossiers collates them, in the
-    gate's order (segment AD2V reads them for a view)."""
-    return _results(c, g)
+    gate's order (segment AD2V reads them for a view). A headline that is
+    text (Most common, joined) is read from ``head`` (Codex on #4464)."""
+    values = _results(c, g)
+    if values and not values[0] and c is not None and c.head:
+        values[0] = c.head
+    return values
 
 
 def form_answers(
