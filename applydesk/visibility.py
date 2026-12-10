@@ -16,13 +16,15 @@ A form question's or dossier field's ceiling bounds every view.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
 
 from applydesk import dossier_fields, sample_data, stages
-from applydesk.models import DossierField, Exercise, FormCard, ViewItem, ViewMode
+from applydesk.models import DossierField, Exercise, FormCard, Person, ViewItem, ViewMode
 from applydesk.models import Visibility as VisibilityRow
 
 #: An outcome's audiences, as its views name them.
@@ -160,3 +162,125 @@ def current(views: Views, outcome_keys: Iterable[str], audience: str) -> frozens
             shown = shown | own
         # "continue" keeps what the previous outcome showed.
     return _bounded(views, shown, audience)
+
+
+class Refused(Exception):
+    """A save the page should not make, with the words to show and a key."""
+
+    def __init__(self, message: str, key: str) -> None:
+        super().__init__(message)
+        self.key = key
+
+
+def revision(exercise_id: str) -> int:
+    """How many times the exercise's views were saved: the page sends the
+    one it opened at, and a save from an older one is refused."""
+    from applydesk import db
+
+    session = db.new_session()
+    try:
+        found = session.scalar(
+            select(VisibilityRow.revision)
+            .join(Exercise, Exercise.id == VisibilityRow.exercise_id)
+            .where(Exercise.public_id == exercise_id)
+        )
+    finally:
+        session.close()
+    return found or 0
+
+
+def save(
+    session: Session,
+    public_id: str,
+    opened: int,
+    items: Mapping[str, Iterable[str]],
+    modes: Mapping[str, str],
+    ceilings: Mapping[str, str],
+    actor: Person | None,
+    *,
+    allowed: Callable[[str, str], bool],
+    ceilinged: frozenset[str],
+) -> int:
+    """Keep the exercise's views (the page's whole grid), if no save came
+    between (``opened``); the new revision. ``allowed(view, item)`` says
+    whether the page offers that cell, read under the lock; ``ceilinged``
+    the items that carry a ceiling. A view whose mode is *Continue* keeps
+    no items of its own. Flushed, not committed: the caller's transaction
+    holds it and its audit."""
+    from applydesk import audit, panels_store
+
+    exercise = panels_store.lock(session, public_id)
+    if exercise.archived_at is not None:
+        raise Refused("Archived: restore it to change it.", "archived")
+    row = session.scalar(select(VisibilityRow).where(VisibilityRow.exercise_id == exercise.id))
+    if (row.revision if row is not None else 0) != opened:
+        raise Refused(
+            "Not saved: the views were saved since the page opened. Reload to see them.", "stale"
+        )
+    for view, mode in modes.items():
+        if mode not in MODES or ":" not in view:
+            raise Refused("A view's mode is not one of the choices.", "bad_mode")
+    for key, ceiling in ceilings.items():
+        if ceiling not in CEILINGS or key not in ceilinged:
+            raise Refused("A ceiling is not one of the choices.", "bad_ceiling")
+    kept: set[tuple[str, str]] = set()
+    for view, keys in items.items():
+        audience = view.split(":", 1)[1] if ":" in view else EVALUATORS
+        if ":" in view and modes.get(view, "continue") == "continue":
+            continue
+        for item in keys:
+            if not allowed(view, item):
+                raise Refused("A view names an item it cannot show. Reload the page.", "stale")
+            if audience in CEILINGS[ceilings.get(item, "")]:
+                raise Refused(
+                    "An item's ceiling bars a view that shows it: untick it, or lift the ceiling.",
+                    "ceiling",
+                )
+            kept.add((view, item))
+    # The ceilings first: a question with no stored row (a sample's form
+    # never saved on Form) cannot hold one.
+    for model in (FormCard, DossierField):
+        rows = {
+            r.key: r
+            for r in session.scalars(
+                select(model).where(model.exercise_id == exercise.id, model.retired_at.is_(None))
+            )
+        }
+        for key, r in rows.items():
+            r.ceiling = ceilings.get(key, "")
+    stored = {
+        r
+        for model in (FormCard, DossierField)
+        for r in session.scalars(
+            select(model.key).where(model.exercise_id == exercise.id, model.retired_at.is_(None))
+        )
+    }
+    missing = [k for k, c in ceilings.items() if c and k not in stored]
+    if missing:
+        raise Refused("Save the Form once before giving its questions a ceiling.", "unsaved_form")
+    session.execute(delete(ViewItem).where(ViewItem.exercise_id == exercise.id))
+    session.execute(delete(ViewMode).where(ViewMode.exercise_id == exercise.id))
+    session.add_all(ViewItem(exercise_id=exercise.id, view=v, item=i) for v, i in sorted(kept))
+    session.add_all(
+        ViewMode(exercise_id=exercise.id, view=v, mode=m)
+        for v, m in sorted(modes.items())
+        if m != "continue"
+    )
+    if row is None:
+        row = VisibilityRow(exercise_id=exercise.id, revision=0)
+        session.add(row)
+    row.revision += 1
+    row.saved_at = datetime.now(UTC)
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="exercise.visibility_saved",
+        actor=actor,
+        exercise=exercise,
+        context={
+            "revision": row.revision,
+            "items": len(kept),
+            "ceilings": sum(1 for c in ceilings.values() if c),
+        },
+    )
+    return row.revision

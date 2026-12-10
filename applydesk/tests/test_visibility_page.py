@@ -1,14 +1,14 @@
-"""Segment AD2V rung 2: the Visibility page's scaffold. Every dossier
-item a view may name is a row and every view a column, in Process order;
-a gate's view starts with the items now *Shown to evaluators*, an
-outcome's empty; a cell a view cannot name is greyed; nothing saves."""
+"""Segment AD2V: the Visibility page. Every dossier item a view may name
+is a row and every view a column, in Process order; before a save a
+gate's view is the items now *Shown to evaluators*, an outcome's empty; a
+cell a view cannot name is greyed (rungs 2 and 4)."""
 
 from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
 
-from applydesk import sample_data, stages, visibility_grid, web
+from applydesk import sample_data, stages, visibility, visibility_grid, web
 from applydesk.tests._host import host_with
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
@@ -59,13 +59,13 @@ def test_each_question_field_result_and_reason_is_a_row() -> None:
 
 def test_a_gate_starts_with_what_is_shown_to_evaluators_and_an_outcome_empty() -> None:
     grid = visibility_grid.grid(EX)
+    views = visibility.of(EX)
     items = [it for g in grid.groups for it in g.items]
-    shown = [it for it in items if it.seeded]
-    assert shown  # the model's form shows some answers to evaluators
+    assert any(it.seeded for it in items)  # the model's form shows some answers
     for v in grid.views:
         for it in items:
             want = not v.outcome and it.seeded and visibility_grid.applies(it, v)
-            assert visibility_grid.seeded(it, v) is want
+            assert visibility_grid.shows(views, it, v) is want
     # A gate's own results are never in its own view.
     for v in grid.views:
         for it in items:
@@ -73,13 +73,14 @@ def test_a_gate_starts_with_what_is_shown_to_evaluators_and_an_outcome_empty() -
                 assert not visibility_grid.applies(it, v)
 
 
-def test_an_item_no_view_shows_is_flagged_and_nothing_saves() -> None:
+def test_an_item_no_view_shows_is_flagged() -> None:
     page = _page()
     grid = visibility_grid.grid(EX)
-    unseen = [it for g in grid.groups for it in g.items if visibility_grid.unseen(it, grid.views)]
+    views = visibility.of(EX)
+    unseen = [
+        it for g in grid.groups for it in g.items if visibility_grid.unseen(views, it, grid.views)
+    ]
     assert unseen
-    assert page.count("data-vis-unseen") == len(unseen)
-    # The scaffold's controls are all inert.
-    assert "<form" not in page.split("data-vis", 1)[1].split("</table>", 1)[0]
     body = page.split("data-vis", 1)[1].split("</table>", 1)[0]
-    assert body.count('type="checkbox" disabled') == body.count('type="checkbox"')
+    assert body.count("data-vis-unseen>") == len(unseen)  # shown, not hidden
+    assert 'data-fb-save="/applydesk/operator/exercises/' in page

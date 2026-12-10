@@ -61,6 +61,7 @@ Taken 2026-12-10 at `59738a887`.
 
 - **Rung 2** (scaffold, #4461): as planned. The cumulative read's base is `7600c8fb8`.
 - **Rung 3** (store): the seed is read, not written (2026-12-10). Until an exercise's views are first saved (a `visibility` row), each gate's view is read as the items *Shown to evaluators* and each outcome's as empty, as the samples read their form until Form saves it; the migration creates the tables and ceilings and writes no rows. Same effect on upgrade, no data migration. Rung 7 writes those read-through views for every unsaved exercise before it drops `shown`.
+- **Rung 4** (page wired): the Visibility page saves its whole grid with the revision it opened at (`POST …/visibility`, `visibility.save`), audited as `exercise.visibility_saved`. A ceiling on a sample's question its Form never saved is refused ("Save the Form once…"): the ceiling lives on the stored question.
 - Decisions confirmed at build: *Continue* keeps the previous outcome's view and names nothing of its own (the page greys its cells at rung 4); the first outcome's *Continue* shows nothing.
 
 ## PR ladder
