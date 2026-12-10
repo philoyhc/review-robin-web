@@ -52,6 +52,7 @@ from applydesk import (
     team,
     timeline,
     timeline_checks,
+    visibility_grid,
     workflow,
 )
 from applydesk import exercises as exercise_store
@@ -2878,6 +2879,13 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         # Segment AD2K: how many dossiers one person may hold, on the
         # populating item.
         per_person=_per_person_of(exercise.public_id) if section == "process" else 1,
+        # Segment AD2V: the Visibility page's items and views.
+        vis=visibility_grid.grid(exercise.public_id) if section == "visibility" else None,
+        vis_applies=visibility_grid.applies,
+        vis_seeded=visibility_grid.seeded,
+        vis_unseen=visibility_grid.unseen,
+        vis_modes=visibility_grid.MODES,
+        vis_ceilings=visibility_grid.CEILINGS,
         # The Form's Who may apply as stored (ruling 84): unset reads open.
         who_may_apply=exercise_store.eligibility_of(exercise.eligibility) or "open",
         # Segment AD2N: whether the Setup row shows Invitees, so Process

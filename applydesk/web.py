@@ -124,6 +124,8 @@ PLACES: tuple[Mapping[str, Any], ...] = (
 #: (path segment, tab label).
 SETUP_PAGES: tuple[tuple[str, str], ...] = (
     ("process", "Process"),
+    # Who sees what of a dossier (ruling 79; segment AD2V).
+    ("visibility", "Visibility"),
     # Shown only while the Form is for invitees (segment AD2N).
     ("invitees", "Invitees"),
     ("form", "Form"),
