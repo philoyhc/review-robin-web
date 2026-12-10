@@ -222,13 +222,19 @@
         turn.setAttribute("aria-valuetext", angle + " degrees");
         out.value = [cx, cy, b.w / k, angle].map(function (v) { return v.toFixed(3); }).join(",");
       }
+      // Each choice's own number: a picture still decoding when another is
+      // chosen must not draw over it, or the frame sent would be the
+      // earlier picture's (Codex on cordware#246).
+      var chosenAt = 0;
       function choose(chosen) {
+        var mine = ++chosenAt;
         out.value = "";
         if (!chosen) return;
         if (TYPES.indexOf(chosen.type) < 0) { say("Choose a JPEG, PNG or WebP picture."); input.value = ""; return; }
         if (chosen.size > MAX) { say("The file is larger than " + root.dataset.mb + " MB."); input.value = ""; return; }
         var source = URL.createObjectURL(chosen), next = new Image();
         next.onload = function () {
+          if (mine !== chosenAt) { URL.revokeObjectURL(source); return; }
           if (img) URL.revokeObjectURL(img.src);
           img = next; nw = next.naturalWidth; nh = next.naturalHeight;
           next.alt = ""; next.draggable = false;
@@ -238,7 +244,10 @@
           draw();
           say("");
         };
-        next.onerror = function () { URL.revokeObjectURL(source); say("This browser cannot show that file."); };
+        next.onerror = function () {
+          URL.revokeObjectURL(source);
+          if (mine === chosenAt) say("This browser cannot show that file.");
+        };
         next.src = source;
       }
       input.addEventListener("change", function () { choose(input.files[0]); });

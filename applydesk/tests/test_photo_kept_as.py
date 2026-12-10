@@ -127,3 +127,12 @@ def test_a_photo_ratio_that_is_not_two_whole_numbers_is_refused(w: str, h: str) 
         return
     with pytest.raises(Refused, match="ratio is not two whole numbers"):
         form_store.parse({"title": "", "description": "", "cards": [card]}, ("institution",), {})
+
+
+@pytest.mark.parametrize("kept_as", ["photo", "document"])
+def test_a_photo_ratio_too_long_to_keep_is_refused(kept_as: str) -> None:
+    """A ratio whose short side rounds to no pixel (Codex on cordware#246):
+    every upload would be refused, so the form cannot take it."""
+    card = _photo(ratio_w="10000", ratio_h="1", kept_as=kept_as)
+    with pytest.raises(Refused, match="too long and thin"):
+        form_store.parse({"title": "", "description": "", "cards": [card]}, ("institution",), {})

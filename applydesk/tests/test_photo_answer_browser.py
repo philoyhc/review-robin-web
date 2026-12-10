@@ -86,3 +86,42 @@ def test_a_chosen_picture_is_framed_and_kept(page: Page, open_form: str) -> None
     assert posted.value.status == 303
     held = _held(draft_id)[PHOTO]
     assert (held.file_name, held.width, held.height) == ("me.jpg", 480, 600)
+
+
+#: The first picture the page makes decodes late: its load is held back
+#: 800 ms, so a second picture chosen meanwhile has loaded first.
+_SLOW_FIRST = """
+(() => {
+  const Real = window.Image;
+  let made = 0;
+  window.Image = function () {
+    const img = new Real();
+    if (++made === 1) {
+      let handler = null;
+      Object.defineProperty(img, "onload", { set(f) { handler = f; }, get() { return handler; } });
+      img.addEventListener("load", () => setTimeout(() => handler && handler.call(img), 800));
+    }
+    return img;
+  };
+})();
+"""
+
+
+def test_a_picture_chosen_over_one_still_loading_keeps_its_frame(
+    page: Page, open_form: str
+) -> None:
+    """Codex on cordware#246: a picture still decoding when another is
+    chosen does not draw over it, so the frame sent is the second one's."""
+    _, draft_id, _ = _started(open_form)
+    page.add_init_script(_SLOW_FIRST)
+    page.goto(ORIGIN + _url(open_form, draft_id))
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    upload = field.locator('input[type="file"]')
+    upload.set_input_files({"name": "a.jpg", "mimeType": "image/jpeg", "buffer": _picture()})
+    upload.set_input_files(
+        {"name": "b.jpg", "mimeType": "image/jpeg", "buffer": _picture((1000, 800))}
+    )
+    field.locator("[data-ap-win] img").wait_for()
+    page.wait_for_timeout(1500)  # past the first picture's late load
+    cx, cy, _, _ = (float(v) for v in field.locator("[data-ap-frame]").input_value().split(","))
+    assert (round(cx), round(cy)) == (500, 400)  # the 1000 x 800 picture's center
