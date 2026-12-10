@@ -145,3 +145,21 @@ def test_a_ceiling_on_a_form_never_saved_is_refused() -> None:
         pytest.skip("the model's form is stored")
     got = _post(_client(), ceilings={_a_question(): "candidates"})
     assert got.status_code == 400 and "Save the Form once" in got.json()["error"]
+
+
+def test_a_save_builds_the_grid_once_under_the_lock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Codex on #4463: a save checks every ticked cell against one grid,
+    read once under the lock, never one grid per cell."""
+    gate, _ = _first_gate_and_outcome()
+    many = [it.key for g in _grid().groups for it in g.items if it.since < gate.at]
+    assert len(many) > 2
+    real = visibility_grid.grid
+    built: list[str] = []
+
+    def counted(exercise_id: str) -> visibility_grid.Grid:
+        built.append(exercise_id)
+        return real(exercise_id)
+
+    monkeypatch.setattr(visibility_grid, "grid", counted)
+    assert _post(_client(), items={gate.key: many}).status_code == 200
+    assert len(built) == 2  # the ceilings' before the lock, the cells' under it

@@ -1625,10 +1625,14 @@ def _save_visibility(request: Request, exercise_id: str, sent: Any) -> Response:
         actor = people.resolve(session, identity)
         session.commit()
 
+        offered: list[frozenset[tuple[str, str]]] = []
+
         def allowed(view: str, item: str) -> bool:
-            # Read under the lock: the grid as it stands now.
-            grid = visibility_grid.grid(exercise.public_id)
-            return visibility_grid.offered(grid, view, item)
+            # Read once, under the lock, on the first cell: the grid as it
+            # stands now (Codex on #4463: never rebuilt per cell).
+            if not offered:
+                offered.append(visibility_grid.offers(visibility_grid.grid(exercise.public_id)))
+            return (view, item) in offered[0]
 
         kept = visibility.save(
             session,

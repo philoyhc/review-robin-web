@@ -151,6 +151,14 @@ def offered(grid: Grid, view_key: str, item_key: str) -> bool:
     return view is not None and item is not None and applies(item, view)
 
 
+def offers(grid: Grid) -> frozenset[tuple[str, str]]:
+    """Every cell the page offers, as (view, item) pairs: `offered` for a
+    whole save at once."""
+    return frozenset(
+        (v.key, it.key) for v in grid.views for g in grid.groups for it in g.items if applies(it, v)
+    )
+
+
 def ceilinged(grid: Grid) -> frozenset[str]:
     """The items that carry a ceiling: the form's questions and the
     dossier's fields."""
