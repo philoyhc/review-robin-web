@@ -870,6 +870,13 @@ the rulings it relied on but does not move them.
       existing Form may take it, turning that Form to way (1); a Form for
       invitees asks first, since its invite list stops applying. Built in
       segment AD2Z rung 7f.
+85. **Uploaded photos and scans are kept until the exercise is archived**
+    (author, 2026-12-10; answering AD4E's open question on retention):
+    an application's photo and document answers are kept, withdrawn or
+    not, while its exercise lives, and deleted when the exercise is
+    archived. Amends ruling 74's "nothing is hard-deleted" for these
+    files only. Not built: archiving deletes nothing yet; the deletion
+    comes with the exercise's archive (AD3).
 
 ## What a linked Review Robin gate needs (2026-11-16)
 

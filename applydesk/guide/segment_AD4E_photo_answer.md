@@ -32,7 +32,7 @@
 
 - **Drafts.** A photo is processed when the draft is saved, so a bad file is refused then with its reason, and the rest of the draft is still saved. Saving a draft with a new photo replaces the draft's earlier one, and the replaced bytes are deleted (Judgment calls). Saving without a new file keeps the photo held.
 - **Submit.** A *Required* photo question needs a held photo. A submitted application's photo is never replaced. *Return to draft* (AD4D) makes it replaceable again.
-- **Withdrawn.** A withdrawn application's photos are kept, as its answers are, until the retention rule applies (Open questions).
+- **Withdrawn.** A withdrawn application's photos are kept, as its answers are, until its exercise is archived (ruling 85).
 - **Blind review** (ruling 71): a photo follows the question's visibility in a blind exercise too.
 - **A version's kept size is its own.** Changing *Kept as* on a later version leaves photos already kept at their size.
 
@@ -99,7 +99,7 @@ Open; the cumulative read's base is `656bbfc`. Rungs 2–4 merged (#4438, #4439,
 ## Open questions
 
 - **A redrafted application's photo, replaced.** After *Return to draft* (AD4D) the picture held was submitted; replacing it now overwrites it, as a draft's (Judgment calls). Recommended: keep that overwrite, since the operator chose to reopen the application and the audit records the replacement. The author decides.
-- **Retention, before any real applicant's photo is kept** (PDPA; U4 and `photo_field_design.md` both left it open). Recommended: an exercise's photos are deleted a set time after it is archived, with that time set by the institution. The author decides, with whoever owns the data protection policy, before the live test.
+- Answered (author, 2026-12-10; ruling 85): an exercise's photos and scans are kept until it is archived, and deleted then. The deletion is built with the exercise's archive (AD3), not in this segment.
 - Answered (author, 2026-12-08): scans are kept large enough to read an A4 page; evaluators may see them, by the question's visibility.
 
 ## Out of scope

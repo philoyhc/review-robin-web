@@ -80,8 +80,8 @@ As U4's tool, which is where to read the code:
   asked for need not identify anyone; to hide a face from evaluators,
   leave them off its grants.
 - **Required or optional**, per exercise (AD4's form builder).
-- **Retention.** Real applicants' photos need a retention rule under PDPA
-  before any is kept (U4's plan, Semantics).
+- **Retention.** Kept until the exercise is archived, and deleted then
+  (author, 2026-12-10; ruling 85 in `applydesk/guide/todo_master.md`).
 - **Where it is stored**: a column on the application in ApplyDesk's own
   database (AD2), as U4's `photo_poc_photos` table holds its bytes.
 - **Removing** a chosen photo before submit, if the field is optional.
