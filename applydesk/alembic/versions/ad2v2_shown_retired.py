@@ -18,6 +18,7 @@ fields are not seeded, as before: no evaluator page draws them.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any, cast
 
 import sqlalchemy as sa
 from alembic import op
@@ -67,9 +68,14 @@ def _seed(bind: sa.Connection) -> list[dict[str, object]]:
         kept = shown.get(exercise_id)
         if not kept or not isinstance(frozen, dict):
             continue
-        for c in frozen.get("cards") or []:
-            if isinstance(c, dict) and c.get("key") in kept and not c.get("shown"):
-                kept.discard(c["key"])
+        cards: Any = cast(dict[str, Any], frozen).get("cards")
+        for c in cast(list[Any], cards if isinstance(cards, list) else []):
+            if not isinstance(c, dict):
+                continue
+            card_json = cast(dict[str, Any], c)
+            key = card_json.get("key")
+            if isinstance(key, str) and key in kept and not card_json.get("shown"):
+                kept.discard(key)
     return [
         {"exercise_id": e, "view": "*", "item": k}
         for e, keys in sorted(shown.items())
