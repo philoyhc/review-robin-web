@@ -1625,6 +1625,9 @@ def _save_visibility(request: Request, exercise_id: str, sent: Any) -> Response:
         actor = people.resolve(session, identity)
         session.commit()
 
+        # The ceilings' and modes' keys, read before the lock (a key gone
+        # meanwhile is refused); every cell is checked under it.
+        before = visibility_grid.grid(exercise.public_id)
         offered: list[frozenset[tuple[str, str]]] = []
 
         def allowed(view: str, item: str) -> bool:
@@ -1643,7 +1646,8 @@ def _save_visibility(request: Request, exercise_id: str, sent: Any) -> Response:
             ceilings,
             actor,
             allowed=allowed,
-            ceilinged=visibility_grid.ceilinged(visibility_grid.grid(exercise.public_id)),
+            ceilinged=visibility_grid.ceilinged(before),
+            outcome_views=frozenset(v.key for v in before.views if v.outcome),
         )
         session.commit()
     except visibility.Refused as why:
@@ -2717,6 +2721,20 @@ def _pick(value: str, allowed: tuple[str, ...]) -> str:
     return value if value in allowed else allowed[0]
 
 
+def _evaluators_split(
+    exercise: sample_data.Exercise, app: sample_data.Application
+) -> tuple[tuple[tuple[str, str, str], ...], tuple[tuple[str, str, str], ...]]:
+    """The answers evaluators read and those they do not (segment AD2V):
+    before the exercise's views are saved, by *Shown to evaluators*; once
+    saved, by what any gate's view names (the cumulative read)."""
+    shown = visibility_grid.reader_keys(exercise, app, (), ())
+    every = extract.question_keys(exercise, app)
+    return (
+        extract.viewed_answers(exercise, app, shown),
+        extract.viewed_answers(exercise, app, every - shown),
+    )
+
+
 @router.get("/exercises/{exercise_id}/dossiers/{dossier_id}", name="applydesk_operator_dossier")
 def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
     """A dossier as the operator sees it (ruling 64, U20; segment AD1P):
@@ -2757,7 +2775,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
     if app.state == "Draft":  # no dossier until it is submitted (ruling 32)
         raise HTTPException(status_code=404)
     row = next((r for r in plan.rows if r.dossier.key == app.public_id), None)
-    answered = extract.answered_by(exercise, app)
+    answered = _evaluators_split(exercise, app)
     return render(
         request,
         "applydesk/operator/dossier.html",

@@ -240,6 +240,7 @@ def test_once_saved_an_evaluator_reads_their_gates_views(
             None,
             allowed=lambda view, item: visibility_grid.offered(grid, view, item),
             ceilinged=visibility_grid.ceilinged(grid),
+            outcome_views=frozenset(v.key for v in grid.views if v.outcome),
         )
         session.commit()
         assert row_id

@@ -199,3 +199,33 @@ def test_a_question_no_longer_a_photo_draws_and_serves_no_picture(open_form: str
     operator = f"/applydesk/operator/exercises/{open_form}/dossiers/{dossier_id}"
     assert f"{SCAN}.jpg" not in client.get(operator).text
     assert f"{SCAN}.jpg" not in client.get(_url(open_form, app_id)).text
+
+
+def test_once_views_are_saved_the_photo_route_follows_them(open_form: str) -> None:
+    """Segment AD2V (the cumulative read): before a save the dossier's
+    photo route serves what *Shown to evaluators* marks; once the views are
+    saved and name nothing, it serves nothing."""
+    from applydesk import visibility, visibility_grid
+
+    client, _, dossier_id = _submitted(open_form)
+    url = f"/applydesk/me/exercises/{open_form}/dossiers/{dossier_id}/photos/{SCAN}.jpg"
+    assert client.get(url).status_code == 200
+    grid = visibility_grid.grid(open_form)
+    session = db.new_session()
+    try:
+        visibility.save(
+            session,
+            open_form,
+            0,
+            {},
+            {},
+            {},
+            None,
+            allowed=lambda view, item: visibility_grid.offered(grid, view, item),
+            ceilinged=visibility_grid.ceilinged(grid),
+            outcome_views=frozenset(v.key for v in grid.views if v.outcome),
+        )
+        session.commit()
+    finally:
+        session.close()
+    assert client.get(url).status_code == 404

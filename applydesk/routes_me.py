@@ -173,6 +173,19 @@ def _application_page(
         withdrawal_closed_by=workflow.withdrawal_closed_by(found.public_id, app.public_id),
         closes=stages.closes_text(found.public_id),
         results=stages.released_results(found.public_id, app.public_id),
+        # Segment AD2V: what the outcomes released to candidates open to
+        # them beyond their form (ruling 79), once a dossier holds it.
+        opened=(
+            visibility_grid.viewed_results(
+                found.public_id,
+                app.public_id,
+                visibility_grid.candidate_view(
+                    visibility.of(found.public_id), found.public_id, app.public_id
+                ),
+            )
+            if app.state != "Draft"
+            else ()
+        ),
     )
 
 
@@ -489,31 +502,16 @@ def people_search(request: Request, exercise_id: str, pool: str = "", q: str = "
     return JSONResponse({"people": submissions.pool_search(exercise_id, pool, q, _finder(request))})
 
 
-def _admitted(request: Request, found: sample_data.Exercise, dossier_id: str) -> tuple[str, ...]:
+def _admitted(request: Request, found: sample_data.Exercise, dossier_id: str) -> evaluators.Access:
     """Who opens a dossier (segment AD5; ruling 9): its exercise's
-    operators, answered (); an evaluator paired with it at a gate in its
-    window, answered with those gates' keys. 404 for anyone else."""
+    operators (no gates); an evaluator `evaluators.access` admits. 404 for
+    anyone else."""
     if operates(request, found.public_id):
-        return ()
-    gates = evaluators.gates_for(found, current_identity(request), dossier_id)
-    if not gates:
+        return evaluators.Access()
+    found_access = evaluators.access(found, current_identity(request), dossier_id)
+    if found_access is None:
         raise HTTPException(status_code=404)
-    return gates
-
-
-def _viewed_keys(
-    found: sample_data.Exercise, app: sample_data.Application, gates: tuple[str, ...]
-) -> frozenset[str]:
-    """What the viewer reads of a dossier (segment AD2V rung 5). Before the
-    exercise's views are first saved, as before: the questions the answered
-    version marks *Shown to evaluators*. Once saved, an evaluator's
-    admitting gates' views; an operator, viewing it as evaluators see it,
-    every gate's."""
-    views = visibility.of(found.public_id)
-    if not views.saved:
-        return extract.shown_keys(found, app)
-    every = gates or visibility_grid.all_gate_keys(found.public_id)
-    return visibility_grid.evaluator_keys(views, every)
+    return found_access
 
 
 @router.get(
@@ -529,15 +527,20 @@ def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
     found = exercise_or_404(exercise_id)
     if not _on_me(found):  # closed with its exercise (author, 2026-11-18)
         raise HTTPException(status_code=404)
-    gates = _admitted(request, found, dossier_id)
+    access = _admitted(request, found, dossier_id)
     app = dossier_or_404(found, dossier_id)
     if app.state == "Draft":  # as its photos (segment AD5)
         raise HTTPException(status_code=404)
-    if gates:
+    if access.gates or access.past:
         evaluators.record_view(
-            _person(request), current_identity(request), found.public_id, dossier_id, gates
+            _person(request),
+            current_identity(request),
+            found.public_id,
+            dossier_id,
+            # A past evaluator's reopened read says so (the cumulative read).
+            access.gates + tuple(f"{g} (opened again)" for g in access.past),
         )
-    keys = _viewed_keys(found, app, gates)
+    keys = visibility_grid.reader_keys(found, app, access.gates, access.past)
     return render(
         request,
         "applydesk/me/dossier.html",
@@ -581,11 +584,12 @@ def dossier_photo(request: Request, exercise_id: str, dossier_id: str, key: str)
     found = exercise_or_404(exercise_id)
     if not _on_me(found):
         raise HTTPException(status_code=404)
-    gates = _admitted(request, found, dossier_id)  # as its page (segment AD5)
+    access = _admitted(request, found, dossier_id)  # as its page (segment AD5)
     app = dossier_or_404(found, dossier_id)
     if app.state == "Draft":
         raise HTTPException(status_code=404)
-    shown = {k for _, _, k in extract.viewed_answers(found, app, _viewed_keys(found, app, gates))}
+    keys = visibility_grid.reader_keys(found, app, access.gates, access.past)
+    shown = {k for _, _, k in extract.viewed_answers(found, app, keys)}
     if key not in shown:
         raise HTTPException(status_code=404)
     return picture_response(request, photos.read(app.public_id, key))

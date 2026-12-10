@@ -360,6 +360,15 @@ def shown_keys(e: Exercise, a: sample_data.Application) -> frozenset[str]:
     )
 
 
+def question_keys(e: Exercise, a: sample_data.Application) -> frozenset[str]:
+    """Every question's key in the version the application answers."""
+    asked_form = answered_form(a.public_id)
+    cards = sample_data.form_cards(e.public_id) if asked_form is None else asked_form.cards
+    return frozenset(
+        c.key for c in cards if c.kind == "field" and c.type != "text" and c.label and c.key
+    )
+
+
 def result_values(c: stages.Cell | None, g: stages.Gate) -> list[str]:
     """A gate's results for one dossier as Dossiers collates them, in the
     gate's order (segment AD2V reads them for a view). A headline that is

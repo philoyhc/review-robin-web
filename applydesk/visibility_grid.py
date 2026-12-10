@@ -9,7 +9,7 @@ first save each gate's *Shown to evaluators* items (rung 4 saves them).
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from applydesk import dossier_fields, sample_data, stages, visibility
@@ -247,33 +247,128 @@ def viewed_results(
     return tuple(out)
 
 
-def evaluator_keys(views: visibility.Views, gate_keys: Iterable[str]) -> frozenset[str]:
+def _live(exercise_id: str) -> Mapping[str, int]:
+    """Each item the grid holds now, with the place of what writes it: a
+    stored view's item read against it, so an item removed, or moved to at
+    or after the view, leaves it (the plan's Semantics; the cumulative read)."""
+    return {it.key: it.since for g in grid(exercise_id).groups for it in g.items}
+
+
+def evaluator_keys(
+    views: visibility.Views, exercise_id: str, gate_keys: Iterable[str]
+) -> frozenset[str]:
     """What an evaluator admitted at ``gate_keys`` sees: the union of those
-    gates' views (segment AD2V rung 5; outcomes' views join at rung 6)."""
-    out: frozenset[str] = frozenset()
+    gates' views, each read against the live grid."""
+    live = _live(exercise_id)
+    out: set[str] = set()
     for key in gate_keys:
-        out = out | visibility.gate_view(views, key)
-    return out
+        at = gate_at(exercise_id, key)
+        out |= {i for i in visibility.gate_view(views, key) if live.get(i, at) < at}
+    return frozenset(out)
 
 
 def all_gate_keys(exercise_id: str) -> tuple[str, ...]:
     return tuple(c.key for c in stages.plan_of(exercise_id).columns if isinstance(c, stages.Gate))
 
 
-def view_name(view: View) -> str:
-    """A view as the operator's dossier page names it."""
-    if not view.outcome:
-        return view.title
-    who = "candidates" if view.audience == visibility.CANDIDATES else "past evaluators"
-    return f"{view.title} ({who})"
+#: How a released outcome's line names each audience (`process_store`).
+_RELEASE_WORD = {visibility.CANDIDATES: "applicants", visibility.EVALUATORS: "reviewers"}
 
 
-def seen_by(grid: Grid, views: visibility.Views) -> dict[str, tuple[str, ...]]:
-    """Each item's views, by name, for the operator's dossier page."""
-    out: dict[str, list[str]] = {}
-    for g in grid.groups:
-        for it in g.items:
-            for v in grid.views:
-                if shows(views, it, v):
-                    out.setdefault(it.key, []).append(view_name(v))
-    return {k: tuple(v) for k, v in out.items()}
+def released_to(exercise_id: str, audience: str) -> tuple[tuple[str, int], ...]:
+    """The outcomes released to ``audience``, in Process order, each with
+    its place: a line naming no audience is released to both."""
+    out: list[tuple[str, int]] = []
+    for at, column in enumerate(stages.plan_of(exercise_id).columns):
+        if isinstance(column, stages.Outcome) and column.released:
+            to = column.released.partition(" · ")[2].lower()
+            if not to or _RELEASE_WORD[audience] in to:
+                out.append((column.key, at))
+    return tuple(out)
+
+
+def gate_at(exercise_id: str, gate_key: str) -> int:
+    """A gate's place in Process order, -1 if it has none."""
+    for at, column in enumerate(stages.plan_of(exercise_id).columns):
+        if column.key == gate_key:
+            return at
+    return -1
+
+
+def _resolved(
+    views: visibility.Views, exercise_id: str, released: Sequence[tuple[str, int]], audience: str
+) -> frozenset[str]:
+    """The audience's current view over ``released``, each outcome's own
+    items read against the live grid at that outcome: only what was
+    written before it, so Process reordered after a save never carries an
+    item on through *Continue* or *Add* (Codex on #4465)."""
+    if not released:
+        return frozenset()
+    at = dict(released)
+    live = _live(exercise_id)
+
+    def admit(outcome: str, items: frozenset[str]) -> frozenset[str]:
+        return frozenset(i for i in items if live.get(i, at[outcome]) < at[outcome])
+
+    return visibility.current(views, [k for k, _ in released], audience, admit)
+
+
+def opened_again(
+    views: visibility.Views, exercise_id: str, past_gates: Iterable[str]
+) -> frozenset[str]:
+    """What the outcomes released to evaluators show a past evaluator of
+    ``past_gates`` (ruling 79): the current evaluator view, resolved in
+    Process order, once an outcome so released comes after one of their
+    gates; nothing before."""
+    released = released_to(exercise_id, visibility.EVALUATORS)
+    if not released:
+        return frozenset()
+    latest = released[-1][1]
+    if not any(0 <= gate_at(exercise_id, g) < latest for g in past_gates):
+        return frozenset()
+    return _resolved(views, exercise_id, released, visibility.EVALUATORS)
+
+
+def candidate_view(views: visibility.Views, exercise_id: str, row_key: str) -> frozenset[str]:
+    """What the outcomes released to candidates open to this candidate
+    beyond their own form (ruling 79): the current candidate view, over the
+    released outcomes decided for them, in Process order, as their released
+    results are (`stages.released_results`; the cumulative read)."""
+    plan = stages.plan_of(exercise_id)
+    row = next((r for r in plan.rows if r.dossier.key == row_key), None)
+    decided = {
+        c.key
+        for c in plan.columns
+        if isinstance(c, stages.Outcome)
+        and row is not None
+        and (cell := row.cells.get(c.key)) is not None
+        and cell.value in c.values
+    }
+    released = tuple(
+        (k, at) for k, at in released_to(exercise_id, visibility.CANDIDATES) if k in decided
+    )
+    return _resolved(views, exercise_id, released, visibility.CANDIDATES)
+
+
+def reader_keys(
+    found: sample_data.Exercise,
+    app: sample_data.Application,
+    gates: tuple[str, ...],
+    past: tuple[str, ...],
+) -> frozenset[str]:
+    """What a reader of a dossier's `/me` page sees (segment AD2V). Before
+    the exercise's views are first saved, as before: the questions the
+    answered version marks *Shown to evaluators*. Once saved, an evaluator's
+    admitting gates' views, with what released outcomes open to them again
+    as a past evaluator of ``past``; an operator (neither), viewing it as
+    evaluators see it, every gate's."""
+    from applydesk import extract
+
+    views = visibility.of(found.public_id)
+    if not views.saved:
+        return extract.shown_keys(found, app)
+    if not gates and not past:
+        return evaluator_keys(views, found.public_id, all_gate_keys(found.public_id))
+    return evaluator_keys(views, found.public_id, gates) | opened_again(
+        views, found.public_id, past
+    )

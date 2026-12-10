@@ -21,6 +21,12 @@
   <h2>Your results</h2>
   <dl class="facts">{% for label, value, when in results %}<dt>{{ label }}</dt><dd><strong>{{ value }}</strong> <span class="muted">· released {{ when }}</span></dd>{% endfor %}</dl>
 </section>{% endif %}
+{# Segment AD2V (ruling 79): what released outcomes open to the candidate
+   of what gates and outcomes wrote, as the Visibility page sets it. #}
+{% if opened %}<section class="card" data-me-opened>
+  <h2>From the evaluation</h2>
+  <dl class="facts">{% for label, value in opened %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{{ value }}</dd>{% endfor %}</dl>
+</section>{% endif %}
 <div class="btnrow">
   {% if application.state == "Draft" and form_state == "Closed" %}<p class="muted">Applications closed{% if closes != "Not set" %} on {{ closes }}{% endif %}.</p>
   {# Rulings 45 and 49 (segment AD4D rung 4): until a gate holding the
