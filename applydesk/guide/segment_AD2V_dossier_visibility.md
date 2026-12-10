@@ -57,11 +57,17 @@ Taken 2026-12-10 at `59738a887`.
 - Specs and docs: `applydesk/spec/applications.md`, `applydesk/spec/permissions.md`, `applydesk/spec/architecture.md`, `applydesk/docs/data_and_visibility_model.md`.
 - Setup nav: one entry added in `applydesk/web.py` (the Setup row, after *Process*).
 
+## Status
+
+- **Rung 2** (scaffold, #4461): as planned. The cumulative read's base is `7600c8fb8`.
+- **Rung 3** (store): the seed is read, not written (2026-12-10). Until an exercise's views are first saved (a `visibility` row), each gate's view is read as the items *Shown to evaluators* and each outcome's as empty, as the samples read their form until Form saves it; the migration creates the tables and ceilings and writes no rows. Same effect on upgrade, no data migration. Rung 7 writes those read-through views for every unsaved exercise before it drops `shown`.
+- Decisions confirmed at build: *Continue* keeps the previous outcome's view and names nothing of its own (the page greys its cells at rung 4); the first outcome's *Continue* shows nothing.
+
 ## PR ladder
 
 1. **Plan** (this file; prose only).
 2. **Scaffold** the Visibility page: the Setup nav entry and the page with the grid drawn from the exercise's items and views, every control inert. Touches no store.
-3. **Store**: the migration (a `view_item` table, an outcome's *Continue / Add / Reset* per audience, a ceiling on form cards and dossier fields), seeded from `shown`; `applydesk/visibility.py` resolving a viewer's items. Readers unchanged.
+3. **Store**: the migration (a `view_item` table, an outcome's *Continue / Add / Reset* per audience, a ceiling on form cards and dossier fields), seeded from `shown`; `applydesk/visibility.py` resolving a viewer's items. Readers unchanged. *(Seed read, not written: Status.)*
 4. **The page wired**: saving cells, ceilings and modes, the *Seen by no one* flag, audited.
 5. **Evaluators read their gate's view**: the `/me` dossier page and its photo route through `visibility`; the operator dossier page shows each item's views.
 6. **Outcomes open to candidates and past evaluators**: `/me` application page shows the candidate view's items; an outcome's evaluator view reopens AD5's access (`evaluators`). **Last build rung**: the cumulative `diff-reviewer` read.

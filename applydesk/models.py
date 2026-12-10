@@ -742,6 +742,8 @@ class DossierField(Base):
     exclusive: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     shown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Segment AD2V (ruling 71): as a form question's.
+    ceiling: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -949,6 +951,9 @@ class FormCard(Base):
     pool: Mapped[str] = mapped_column(String(80), nullable=False, default="institution")
     required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     shown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Segment AD2V (ruling 71): the views it may never reach, ``evaluators``,
+    # ``candidates`` or ``both``; "" for no limit.
+    ceiling: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
     # Segment AD4G: the dossier field it draws on (its ``d<n>`` key) and
     # how, ``edit`` (pre-filled, editable) or ``show`` (displayed only);
     # both "" for none.
@@ -1040,3 +1045,48 @@ class AuditEvent(Base):
         ForeignKey("exercise.id", name="fk_audit_event_exercise"), index=True
     )
     detail: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+
+
+class Visibility(Base):
+    """An exercise's views saved on its Visibility page (segment AD2V,
+    ruling 79): their revision, which a save names and is refused past.
+    Until an exercise has this row, each gate's view is the items *Shown to
+    evaluators* and each outcome's is empty (`visibility.view_of`)."""
+
+    __tablename__ = "visibility"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("exercise.id", name="fk_visibility_exercise"), nullable=False, unique=True
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ViewItem(Base):
+    """One item a view shows (segment AD2V): ``view`` is a gate's key, or
+    ``<outcome key>:candidates`` / ``:evaluators``; ``item`` a dossier item's
+    key (``q<n>``, ``d<n>``, ``<gate>.<result>``, ``<gate>.entry``,
+    ``<outcome>.reason``)."""
+
+    __tablename__ = "view_item"
+    __table_args__ = (UniqueConstraint("exercise_id", "view", "item", name="uq_view_item"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exercise_id: Mapped[int] = _exercise_fk("view_item")
+    view: Mapped[str] = mapped_column(String(48), nullable=False)
+    item: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class ViewMode(Base):
+    """How an outcome's view follows the previous outcome's for the same
+    audience (ruling 79): ``continue``, ``add`` or ``reset``. An outcome view
+    with no row continues."""
+
+    __tablename__ = "view_mode"
+    __table_args__ = (UniqueConstraint("exercise_id", "view", name="uq_view_mode"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exercise_id: Mapped[int] = _exercise_fk("view_mode")
+    view: Mapped[str] = mapped_column(String(48), nullable=False)
+    mode: Mapped[str] = mapped_column(String(8), nullable=False, default="continue")
