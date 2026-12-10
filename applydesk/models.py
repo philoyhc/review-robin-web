@@ -1051,7 +1051,7 @@ class Visibility(Base):
     """An exercise's views saved on its Visibility page (segment AD2V,
     ruling 79): their revision, which a save names and is refused past.
     Until an exercise has this row, each gate's view is the items *Shown to
-    evaluators* and each outcome's is empty (`visibility.view_of`)."""
+    evaluators* and each outcome's is empty (`visibility.of`)."""
 
     __tablename__ = "visibility"
 
@@ -1059,7 +1059,7 @@ class Visibility(Base):
     exercise_id: Mapped[int] = mapped_column(
         ForeignKey("exercise.id", name="fk_visibility_exercise"), nullable=False, unique=True
     )
-    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -1089,4 +1089,6 @@ class ViewMode(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     exercise_id: Mapped[int] = _exercise_fk("view_mode")
     view: Mapped[str] = mapped_column(String(48), nullable=False)
-    mode: Mapped[str] = mapped_column(String(8), nullable=False, default="continue")
+    mode: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="continue", server_default="continue"
+    )

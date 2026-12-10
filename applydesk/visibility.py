@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from applydesk import dossier_fields, sample_data, stages
+from applydesk import sample_data, stages
 from applydesk.models import DossierField, Exercise, FormCard, Person, ViewItem, ViewMode
 from applydesk.models import Visibility as VisibilityRow
 
@@ -71,8 +71,10 @@ def _shown_items(exercise_id: str) -> frozenset[str]:
         for c in sample_data.form_cards(exercise_id)
         if c.kind == "field" and c.type != "text" and c.label and c.key and c.shown
     }
-    fields = {f.key for f in dossier_fields.of(exercise_id) if f.key and f.shown}
-    return frozenset(questions | fields)
+    # Dossier fields are not seeded: no evaluator page drew them before
+    # views (the cumulative read), and an application's dossier holds none
+    # until AD4F writes them.
+    return frozenset(questions)
 
 
 def _gate_keys(exercise_id: str) -> tuple[str, ...]:
@@ -200,6 +202,7 @@ def save(
     *,
     allowed: Callable[[str, str], bool],
     ceilinged: frozenset[str],
+    outcome_views: frozenset[str],
 ) -> int:
     """Keep the exercise's views (the page's whole grid), if no save came
     between (``opened``); the new revision. ``allowed(view, item)`` says
@@ -218,7 +221,7 @@ def save(
             "Not saved: the views were saved since the page opened. Reload to see them.", "stale"
         )
     for view, mode in modes.items():
-        if mode not in MODES or ":" not in view:
+        if mode not in MODES or view not in outcome_views:
             raise Refused("A view's mode is not one of the choices.", "bad_mode")
     for key, ceiling in ceilings.items():
         if ceiling not in CEILINGS or key not in ceilinged:
@@ -277,10 +280,11 @@ def save(
         event_type="exercise.visibility_saved",
         actor=actor,
         exercise=exercise,
-        context={
-            "revision": row.revision,
-            "items": len(kept),
-            "ceilings": sum(1 for c in ceilings.values() if c),
-        },
+        payload=audit.counts(
+            items=len(kept),
+            ceilings=sum(1 for c in ceilings.values() if c),
+            modes=sum(1 for m in modes.values() if m != "continue"),
+        ),
+        context={"revision": row.revision},
     )
     return row.revision

@@ -109,6 +109,37 @@ def past_gates_for(
     )
 
 
+@dataclass(frozen=True)
+class Access:
+    """Why a viewer opens a dossier: an operator (neither), the gates in
+    their window that admit an evaluator (segment AD5), and the gates
+    whose results are in where an outcome released to evaluators opens it
+    to them again (segment AD2V, ruling 79)."""
+
+    gates: tuple[str, ...] = ()
+    past: tuple[str, ...] = ()
+
+
+def access(
+    exercise: sample_data.Exercise, identity: Identity | None, dossier_id: str
+) -> Access | None:
+    """An evaluator's access to a dossier, None for none: paired with it at
+    a gate in its window, or a past evaluator of it whom a released
+    outcome's evaluator view opens it to again (only once the exercise's
+    views are saved, and only where the view names something)."""
+    from applydesk import visibility, visibility_grid
+
+    gates = gates_for(exercise, identity, dossier_id)
+    past = past_gates_for(exercise, identity, dossier_id)
+    if past:
+        views = visibility.of(exercise.public_id)
+        if not (views.saved and visibility_grid.opened_again(views, exercise.public_id, past)):
+            past = ()
+    if not gates and not past:
+        return None
+    return Access(gates, past)
+
+
 def counts(live: Iterable[sample_data.Exercise], identity: Identity | None) -> dict[str, int]:
     """For the User Lobby (segment AD5): each exercise on `/me` where the
     identity reviews dossiers now, and how many distinct dossiers (one

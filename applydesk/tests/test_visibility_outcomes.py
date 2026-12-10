@@ -34,6 +34,7 @@ def _save(exercise: str, items: dict[str, list[str]], modes: dict[str, str]) -> 
             None,
             allowed=lambda view, item: visibility_grid.offered(grid, view, item),
             ceilinged=visibility_grid.ceilinged(grid),
+            outcome_views=frozenset(v.key for v in grid.views if v.outcome),
         )
         session.commit()
     finally:
@@ -119,3 +120,93 @@ def test_a_past_evaluator_reads_their_dossier_again(monkeypatch: pytest.MonkeyPa
     )
     assert client.get(url).status_code == 404
     assert sample_data.exercise(BLIND) is not None
+
+
+PAST = "divya.petrova@example.edu"  # paired at the model's g1, its results in
+PAST_DOSSIER = "p3bd7kq2wx"
+
+
+def test_a_real_past_pairing_reopens_only_once_a_view_names_something(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cumulative read: `past_gates_for` read for real, not patched."""
+    from cordware.identity import Identity
+
+    who = Identity(principal_id=f"o-{PAST}", email=PAST, name=PAST, tenant_id="t")
+    found = sample_data.exercise(EX)
+    assert found is not None
+    assert evaluators.past_gates_for(found, who, PAST_DOSSIER) == ("g1",)
+    grid = visibility_grid.grid(EX)
+    g1 = next(v for v in grid.views if v.key == "g1")
+    outcome = next(
+        v for v in grid.views if v.outcome and v.audience == visibility.EVALUATORS and v.at > g1.at
+    )
+    key = outcome.key.split(":")[0]
+    monkeypatch.setattr(
+        visibility_grid,
+        "released_to",
+        lambda exercise_id, audience: (
+            ((key, outcome.at),) if audience == visibility.EVALUATORS else ()
+        ),
+    )
+    client = _as(monkeypatch, PAST)
+    url = f"/applydesk/me/exercises/{EX}/dossiers/{PAST_DOSSIER}"
+    assert client.get(url).status_code == 404  # views not saved: nothing reopens
+    question = next(it for it in grid.groups[0].items)
+    _save(EX, {outcome.key: [question.key]}, {outcome.key: "add"})
+    page = client.get(url)
+    assert page.status_code == 200 and f"<dt>{question.label}</dt>" in page.text
+
+
+def test_the_release_line_names_its_audiences() -> None:
+    """`released_to` reads the outcome's released line as Process writes it."""
+    word = visibility_grid._RELEASE_WORD  # pyright: ignore[reportPrivateUsage]  -- the parse under test
+    for line, candidates, evaluators_too in (
+        ("6 Nov · to applicants and reviewers", True, True),
+        ("6 Nov · to applicants", True, False),
+        ("6 Nov · to reviewers", False, True),
+        ("6 Nov", True, True),  # no audience named: both
+    ):
+        to = line.partition(" · ")[2].lower()
+        assert (not to or word[visibility.CANDIDATES] in to) is candidates, line
+        assert (not to or word[visibility.EVALUATORS] in to) is evaluators_too, line
+
+
+def test_a_candidate_reads_only_what_is_named_reset_and_decided(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cumulative read: an item no view names stays off the page; a
+    later Reset closes what an earlier outcome opened; an outcome not
+    decided for the candidate opens nothing to them."""
+    from applydesk import stages
+
+    grid = visibility_grid.grid(EX)
+    outcomes = [v for v in grid.views if v.outcome and v.audience == visibility.CANDIDATES]
+    first = outcomes[0]
+    items = [
+        it for g in grid.groups for it in g.items if 0 <= it.since < first.at and "." in it.key
+    ]
+    named, unnamed = items[0], items[1]
+    key = first.key.split(":")[0]
+    monkeypatch.setattr(
+        visibility_grid,
+        "released_to",
+        lambda exercise_id, audience: (
+            ((key, first.at),) if audience == visibility.CANDIDATES else ()
+        ),
+    )
+    _save(EX, {first.key: [named.key]}, {first.key: "add"})
+    views = visibility.of(EX)
+    row = "m3qx8vkt2n"
+    seen = visibility_grid.candidate_view(views, EX, row)
+    assert named.key in seen and unnamed.key not in seen
+    # Undecided at the outcome: nothing opens.
+    plan = stages.plan_of(EX)
+    undecided = next(
+        r.dossier.key
+        for r in plan.rows
+        if r.application is not None
+        and (c := r.cells.get(key)) is not None
+        and c.value not in next(o for o in plan.columns if o.key == key).values  # pyright: ignore[reportAttributeAccessIssue]  -- an Outcome
+    )
+    assert visibility_grid.candidate_view(views, EX, undecided) == frozenset()
