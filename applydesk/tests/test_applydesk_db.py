@@ -68,6 +68,10 @@ TABLES = {
     # AD2L: email ticks and templates.
     "email_send",
     "email_template",
+    # AD2V: who sees what of a dossier.
+    "visibility",
+    "view_item",
+    "view_mode",
 }
 
 
