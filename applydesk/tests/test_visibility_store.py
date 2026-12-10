@@ -141,13 +141,46 @@ def test_a_text_headline_is_read() -> None:
     assert extract.result_values(cell, gate)[0] == "Strong yes"
 
 
+@pytest.mark.parametrize(
+    ("exercise", "labels"),
+    [
+        (
+            "wa9juxbc2t",
+            [
+                "Year of study",
+                "Faculty",
+                "Currently an RA?",
+                "Residence",
+                "Why you want to be an RA",
+                "Relevant experience",
+            ],
+        ),
+        (
+            "r6tm4kq9wz",
+            [
+                "Project title",
+                "Summary",
+                "Methods",
+                "Months the project will run",
+                "Field of study",
+            ],
+        ),
+    ],
+)
+def test_a_samples_seed_is_what_its_switch_showed(exercise: str, labels: list[str]) -> None:
+    """The questions each sample marked *Shown to evaluators* before the
+    switch retired (the rung 7 read: pinned, not derived)."""
+    seen = sample_data.sample_seen(exercise)
+    assert [c.label for c in sample_data.sample_form(exercise) if c.key in seen] == labels
+
+
 def test_the_seed_is_stored_once_and_a_save_replaces_it() -> None:
     """Segment AD2V rung 7: the seed is kept as rows, seeded once; a save
     drops it, and a second seed then writes nothing."""
     session = db.new_session()
     try:
         row = session.scalars(select(Exercise).where(Exercise.public_id == EX)).one()
-        assert visibility.seed_sample(session, row) == 0  # kept already
+        assert visibility.seed_sample(session, row, None) == 0  # kept already
         session.rollback()
     finally:
         session.close()

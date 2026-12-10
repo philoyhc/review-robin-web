@@ -133,7 +133,7 @@ def applies(item: Item, view: View) -> bool:
 
 def shows(views: visibility.Views, item: Item, view: View) -> bool:
     """Whether the view shows the item now: the stored views, or before the
-    exercise's first save, each gate's *Shown to evaluators* items. An
+    exercise's first save, each gate's seed (`visibility.SEED`). An
     outcome view on *Continue* names nothing of its own."""
     if not applies(item, view):
         return False

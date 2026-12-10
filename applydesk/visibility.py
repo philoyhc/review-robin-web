@@ -168,15 +168,20 @@ def current(
     return _bounded(views, shown, audience)
 
 
-def seed_sample(session: Session, exercise: Exercise) -> int:
+def seed_sample(session: Session, exercise: Exercise, actor: Person | None) -> int:
     """Store a sample's seed, the questions it showed evaluators before
     views (`applydesk.seed`). Returns the items added. Flushes."""
-    return seed(session, exercise, sample_data.sample_seen(exercise.public_id))
+    return seed(session, exercise, sample_data.sample_seen(exercise.public_id), actor)
 
 
-def seed(session: Session, exercise: Exercise, keys: Iterable[str]) -> int:
+def seed(
+    session: Session, exercise: Exercise, keys: Iterable[str], actor: Person | None = None
+) -> int:
     """Store ``keys`` as the exercise's seed, once: not after its views are
-    saved, nor over a seed already kept. Returns the items added. Flushes."""
+    saved, nor over a seed already kept; audited as
+    ``exercise.visibility_seeded``. Returns the items added. Flushes."""
+    from applydesk import audit
+
     kept = session.scalar(select(VisibilityRow.id).where(VisibilityRow.exercise_id == exercise.id))
     held = session.scalar(
         select(ViewItem.id).where(ViewItem.exercise_id == exercise.id, ViewItem.view == SEED)
@@ -185,6 +190,14 @@ def seed(session: Session, exercise: Exercise, keys: Iterable[str]) -> int:
         return 0
     items = sorted(set(keys))
     session.add_all(ViewItem(exercise_id=exercise.id, view=SEED, item=k) for k in items)
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="exercise.visibility_seeded",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(items=len(items)),
+    )
     session.flush()
     return len(items)
 

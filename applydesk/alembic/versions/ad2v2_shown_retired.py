@@ -9,8 +9,9 @@ who reads a form question or dossier field is the Visibility page's. Each
 exercise whose views were never saved keeps what the switch showed as its
 seed (``view_item`` rows under the view ``*``), every gate's view until
 the first save: its form's questions *Shown to evaluators*, retired ones
-too, so a question only an answered version asks is still read. Then
-``form_card.shown`` and ``dossier_field.shown`` are dropped. Dossier
+too, so a question only an answered version asks is still read, less any
+a published version kept from evaluators (its applicants were told so).
+Then ``form_card.shown`` and ``dossier_field.shown`` are dropped. Dossier
 fields are not seeded, as before: no evaluator page draws them.
 """
 
@@ -27,16 +28,59 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
-def upgrade() -> None:
-    op.execute(
-        "INSERT INTO view_item (exercise_id, view, item)"
-        " SELECT DISTINCT fc.exercise_id, '*', fc.key FROM form_card fc"
-        " WHERE fc.shown IS TRUE AND fc.kind = 'field' AND fc.type <> 'text'"
-        " AND fc.label <> '' AND fc.key <> ''"
-        " AND NOT EXISTS (SELECT 1 FROM visibility v WHERE v.exercise_id = fc.exercise_id)"
-        " AND NOT EXISTS (SELECT 1 FROM view_item vi WHERE vi.exercise_id = fc.exercise_id"
-        " AND vi.view = '*' AND vi.item = fc.key)"
+def _view_item() -> sa.TableClause:
+    return sa.table(
+        "view_item",
+        sa.column("exercise_id", sa.Integer),
+        sa.column("view", sa.String),
+        sa.column("item", sa.String),
     )
+
+
+def _seed(bind: sa.Connection) -> list[dict[str, object]]:
+    """Each unsaved exercise's seed: its questions *Shown to evaluators*,
+    less any a published version asking it kept from them, so no one reads
+    an answer its applicant was told stays hidden (the cold read)."""
+    card = sa.table(
+        "form_card",
+        sa.column("exercise_id", sa.Integer),
+        sa.column("key", sa.String),
+        sa.column("kind", sa.String),
+        sa.column("type", sa.String),
+        sa.column("label", sa.String),
+        sa.column("shown", sa.Boolean),
+    )
+    version = sa.table(
+        "form_version", sa.column("exercise_id", sa.Integer), sa.column("frozen", sa.JSON)
+    )
+    saved = sa.table("visibility", sa.column("exercise_id", sa.Integer))
+    items = _view_item()
+    done = {e for (e,) in bind.execute(sa.select(saved.c.exercise_id))} | {
+        e for (e,) in bind.execute(sa.select(items.c.exercise_id).where(items.c.view == "*"))
+    }
+    shown: dict[int, set[str]] = {}
+    for exercise_id, key, kind, of_type, label, flag in bind.execute(sa.select(card)):
+        asked = kind == "field" and of_type != "text" and label and key
+        if flag and asked and exercise_id not in done:
+            shown.setdefault(exercise_id, set()).add(key)
+    for exercise_id, frozen in bind.execute(sa.select(version)):
+        kept = shown.get(exercise_id)
+        if not kept or not isinstance(frozen, dict):
+            continue
+        for c in frozen.get("cards") or []:
+            if isinstance(c, dict) and c.get("key") in kept and not c.get("shown"):
+                kept.discard(c["key"])
+    return [
+        {"exercise_id": e, "view": "*", "item": k}
+        for e, keys in sorted(shown.items())
+        for k in sorted(keys)
+    ]
+
+
+def upgrade() -> None:
+    rows = _seed(op.get_bind())
+    if rows:
+        op.bulk_insert(_view_item(), rows)
     with op.batch_alter_table("form_card") as batch:
         batch.drop_column("shown")
     with op.batch_alter_table("dossier_field") as batch:

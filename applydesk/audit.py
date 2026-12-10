@@ -148,6 +148,7 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "exercise.email_saved": EventSchema(_EXERCISE | {"context"}),
     # Segment AD2V: the Visibility page's views saved (ruling 79).
     "exercise.visibility_saved": EventSchema(_EXERCISE | {"counts", "context"}),
+    "exercise.visibility_seeded": EventSchema(_EXERCISE | {"counts"}),
     # Create dossiers (ruling 77): added by search or CSV, removed in the list.
     # The form's moves, Home's next step (ruling 76).
     "exercise.form_opened": EventSchema(_EXERCISE),

@@ -247,7 +247,7 @@ def _field(label: str, of_type: str = "string", **over: object) -> dict[str, obj
     return card
 
 
-def _seed_views(public_id: str, kept_from: Sequence[str] = ()) -> None:
+def _seed_views(public_id: str, owner: Person, kept_from: Sequence[str] = ()) -> None:
     """What every gate's evaluators read until the exercise's views are
     saved (segment AD2V): each question but those ``kept_from``."""
     from applydesk import form_store, visibility
@@ -262,7 +262,7 @@ def _seed_views(public_id: str, kept_from: Sequence[str] = ()) -> None:
     try:
         exercise = session.scalar(select(Exercise).where(Exercise.public_id == public_id))
         if exercise is not None:
-            visibility.seed(session, exercise, keys)
+            visibility.seed(session, exercise, keys, session.get(Person, owner.id))
             session.commit()
     finally:
         session.close()
@@ -322,7 +322,7 @@ def open_form(client: TestClient, owner: Person, settings: IdentitySettings) -> 
         "cards": cards,
     }
     _ok(client.post(f"{base}/form", json=form), "Form's Save")
-    _seed_views(public_id, kept_from=("Proof of residence",))
+    _seed_views(public_id, owner, kept_from=("Proof of residence",))
 
     zone = ZoneInfo(sample_data.DEFAULT_TIMEZONE)
     now = datetime.now(zone).replace(second=0, microsecond=0)

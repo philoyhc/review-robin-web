@@ -405,3 +405,54 @@ def test_an_invitation_roster_moves_onto_the_invite_list(tmp_path: Path) -> None
             "SELECT exercise_id, person_id, via, added_by_id FROM invitee ORDER BY id"
         ).all()
     assert [tuple(r) for r in got] == [(1, 1, "search", 3)]
+
+
+def test_the_retired_switch_becomes_each_unsaved_exercises_seed(tmp_path: Path) -> None:
+    """AD2V rung 7: each exercise whose views were never saved keeps its
+    questions *Shown to evaluators* as its seed (view ``*``), a retired one
+    too, less any a published version kept from evaluators; text blocks,
+    unkeyed cards and an exercise with saved views get none. Then the
+    switch's columns are dropped."""
+    url = f"sqlite:///{tmp_path / 'v.db'}"
+    config = _config(url)
+    command.upgrade(config, "ad2v1views")
+    engine = create_engine(url)
+    cols = (
+        "exercise_id, key, position, kind, type, label, help, min, max, step, options,"
+        " exclusive, ratio_w, ratio_h, pool, required, shown, retired_at"
+    )
+    with engine.begin() as c:
+        c.exec_driver_sql(
+            "INSERT INTO exercise (id, public_id, created_at) VALUES"
+            " (1, 'unsaved', '2026-12-01'), (2, 'saved', '2026-12-01')"
+        )
+
+        def card(ex: int, key: str, kind: str, of_type: str, shown: int, retired: str) -> None:
+            c.exec_driver_sql(
+                f"INSERT INTO form_card ({cols}) VALUES"
+                f" ({ex}, '{key}', 0, '{kind}', '{of_type}', 'L {key}', '', '', '', '', '',"
+                f" 1, '4', '5', 'institution', 0, {shown}, {retired})"
+            )
+
+        card(1, "q1", "field", "string", 1, "NULL")  # seeded
+        card(1, "q2", "field", "string", 0, "NULL")  # not shown
+        card(1, "q3", "field", "string", 1, "'2026-12-02'")  # retired, still seeded
+        card(1, "q4", "field", "text", 1, "NULL")  # a text block
+        card(1, "q5", "field", "string", 1, "NULL")  # hidden in a published version
+        card(1, "", "field", "string", 1, "NULL")  # never keyed
+        card(2, "q1", "field", "string", 1, "NULL")  # views saved already
+        c.exec_driver_sql(
+            "INSERT INTO form_version (exercise_id, number, form_revision, frozen, frozen_at)"
+            " VALUES (1, 1, 1, ?, '2026-12-01')",
+            ('{"cards": [{"key": "q1", "shown": true}, {"key": "q5", "shown": false}]}',),
+        )
+        c.exec_driver_sql("INSERT INTO visibility (exercise_id, revision) VALUES (2, 1)")
+    command.upgrade(config, "head")
+    with engine.connect() as c:
+        got = c.exec_driver_sql(
+            "SELECT exercise_id, view, item FROM view_item ORDER BY exercise_id, item"
+        ).all()
+    assert [tuple(r) for r in got] == [(1, "*", "q1"), (1, "*", "q3")]
+    names = {col["name"] for col in inspect(engine).get_columns("form_card")}
+    assert "shown" not in names
+    assert "shown" not in {col["name"] for col in inspect(engine).get_columns("dossier_field")}

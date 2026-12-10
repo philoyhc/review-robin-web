@@ -774,8 +774,8 @@ def form_cards(exercise_id: str) -> tuple[FormCard, ...]:
 #: AD2V): `seed()` stores them as the sample's seed, every gate's view
 #: until its views are first saved; keyed as `sample_form` keys them.
 _SEEN: Mapping[str, frozenset[str]] = {
-    "sample": frozenset({"q2", "q3", "q4", "q5", "q6", "q7"}),
-    "wa9juxbc2t": frozenset({"q2", "q5", "q6", "q7", "q8", "q11", "q12"}),
+    "sample": frozenset({"q3", "q4", "q5", "q6", "q7"}),
+    "wa9juxbc2t": frozenset({"q5", "q6", "q7", "q8", "q11", "q12"}),
 }
 
 

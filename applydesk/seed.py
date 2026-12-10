@@ -135,7 +135,7 @@ def seed(
         gates_added += rr_store.seed_samples(session, exercise, owner)
         # Segment AD2V: what its gates' evaluators read until its views are
         # first saved, as *Shown to evaluators* had it.
-        visibility.seed_sample(session, exercise)
+        visibility.seed_sample(session, exercise, owner)
     session.commit()
     return SeedResult(
         owner_id=owner.id,
