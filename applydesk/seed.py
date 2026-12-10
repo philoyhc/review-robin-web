@@ -207,6 +207,83 @@ def blank(session: Session, owner_id: int, count: int) -> list[str]:
     return made
 
 
+#: The sample the browser check of who sees what reads (segment AD2V).
+VISIBILITY_SAMPLE = "wa9juxbc2t"
+
+
+def visibility_sample(session: Session, owner_id: int) -> bool:
+    """Segment AD2V's browser check, on the RA sample: its views saved, so
+    each gate shows its questions and what earlier gates wrote, Shortlisting
+    opens Peer review's results, entry and its own reason to its applicants,
+    and Office checks' too to past evaluators, Shortlisting being released
+    to reviewers as well. Once; False when its views are saved already.
+    Commits."""
+    from datetime import UTC, datetime
+
+    from applydesk import visibility_grid
+    from applydesk.models import Outcome, OutcomeRelease
+    from applydesk.models import Visibility as VisibilityRow
+
+    exercise = session.scalar(select(Exercise).where(Exercise.public_id == VISIBILITY_SAMPLE))
+    if exercise is None:
+        raise SeedRefused(f"seed the samples first: {VISIBILITY_SAMPLE} is not there")
+    if session.scalar(select(VisibilityRow.id).where(VisibilityRow.exercise_id == exercise.id)):
+        return False
+    owner = session.get(Person, owner_id)
+    shortlisting = session.scalar(
+        select(Outcome).where(Outcome.exercise_id == exercise.id, Outcome.key == "o1")
+    )
+    if shortlisting is not None and not session.scalar(
+        select(OutcomeRelease.id).where(
+            OutcomeRelease.outcome_id == shortlisting.id, OutcomeRelease.audience == "reviewers"
+        )
+    ):
+        session.add(
+            OutcomeRelease(
+                outcome_id=shortlisting.id,
+                audience="reviewers",
+                released_at=datetime.now(UTC),
+                released_by_id=owner_id,
+            )
+        )
+        session.flush()
+    grid = visibility_grid.grid(VISIBILITY_SAMPLE)
+    offered = visibility_grid.offers(grid)
+    seen = sample_data.sample_seen(VISIBILITY_SAMPLE)
+    items: dict[str, list[str]] = {}
+    for view in grid.views:
+        if view.outcome:
+            continue
+        # A gate: the seeded questions and everything earlier gates wrote.
+        items[view.key] = [
+            it.key
+            for g in grid.groups
+            for it in g.items
+            if (view.key, it.key) in offered and (it.key in seen or it.since >= 0)
+        ]
+    opens = {
+        "o1:candidates": ["g1.r1", "g1.entry", "o1.reason"],
+        "o1:evaluators": ["g1.r1", "g1.entry", "g2.r1", "g2.entry", "o1.reason"],
+    }
+    for view, keys in opens.items():
+        items[view] = [k for k in keys if (view, k) in offered]
+    modes = {view: "add" for view in opens}
+    visibility.save(
+        session,
+        VISIBILITY_SAMPLE,
+        visibility.revision(VISIBILITY_SAMPLE),
+        items,
+        modes,
+        {},
+        owner,
+        allowed=lambda view, item: (view, item) in offered,
+        ceilinged=visibility_grid.ceilinged(grid),
+        outcome_views=frozenset(v.key for v in grid.views if v.outcome),
+    )
+    session.commit()
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m applydesk.seed",
@@ -226,6 +303,11 @@ def main(argv: list[str] | None = None) -> int:
         help="with --samples: make this address the Owner (pending until it signs in)",
     )
     parser.add_argument(
+        "--visibility",
+        action="store_true",
+        help=f"with --samples: save {VISIBILITY_SAMPLE}'s views for AD2V's browser check",
+    )
+    parser.add_argument(
         "--reset",
         action="store_true",
         help="empty Apply Desk's local database first (down to base, up to head)",
@@ -240,6 +322,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not 0 <= args.blank <= exercises.MOST_MADE:
         parser.error(f"--blank takes 0 to {exercises.MOST_MADE}")
+    if args.visibility and not args.samples:
+        parser.error("--visibility goes with --samples: it reads the RA sample")
     if args.owner and not args.samples:
         parser.error("--owner goes with --samples: the scenarios are built as Local Operator")
     from applydesk import local_seed
@@ -252,6 +336,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 result = seed(session, owner_email=args.owner)
                 made = blank(session, result.owner_id, args.blank) if args.blank else []
+                views = args.visibility and visibility_sample(session, result.owner_id)
             finally:
                 session.close()
             said = (
@@ -260,6 +345,10 @@ def main(argv: list[str] | None = None) -> int:
                 f"{result.applications_added} applications and {result.dossiers_added} "
                 "dossiers added"
             )
+            if args.visibility:
+                said += f"; {VISIBILITY_SAMPLE}'s views " + (
+                    "saved" if views else "were saved already"
+                )
         else:
             scenarios = local_seed.seed_local()
             owner = local_seed.owner()

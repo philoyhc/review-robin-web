@@ -232,3 +232,32 @@ def test_a_candidate_reads_only_what_is_named_reset_and_decided(
         and c.value not in next(o for o in plan.columns if o.key == key).values  # pyright: ignore[reportAttributeAccessIssue]  -- an Outcome
     )
     assert visibility_grid.candidate_view(views, EX, undecided) == frozenset()
+
+
+def test_the_browser_checks_views_open_every_surface() -> None:
+    """`seed --samples --visibility`: the RA sample's views saved once, so
+    Aisha reads what Shortlisting opens and Divya, a past evaluator at Peer
+    review, is let back in."""
+    from sqlalchemy import select
+
+    from applydesk import seed
+    from applydesk.models import Person
+    from cordware.identity import Identity
+
+    session = db.new_session()
+    try:
+        owner_id = session.scalars(select(Person.id).order_by(Person.id)).first()
+        assert owner_id is not None
+        assert seed.visibility_sample(session, owner_id)
+        assert not seed.visibility_sample(session, owner_id)  # once
+    finally:
+        session.close()
+    views = visibility.of(EX)
+    assert views.saved
+    assert visibility_grid.candidate_view(views, EX, "m3qx8vkt2n") == {"g1.r1", "g1.entry"}
+    assert [k for k, _ in visibility_grid.released_to(EX, visibility.EVALUATORS)] == ["o1"]
+    found = sample_data.exercise(EX)
+    assert found is not None
+    who = Identity(principal_id="o-d", email="divya.petrova@example.edu", name="D", tenant_id="t")
+    access = evaluators.access(found, who, "p3bd7kq2wx")
+    assert access is not None and access.past == ("g1",)
