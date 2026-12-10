@@ -1,0 +1,46 @@
+{# Visibility (segment AD2V; ruling 79): who sees what of a dossier, set
+   where people read. Rows are the dossier's items (each form question,
+   a photo question its own row, each dossier field, each gate's results
+   and entry, each outcome's reason), columns the views (each gate's
+   evaluators; each outcome's candidates and past evaluators), in Process
+   order. A cell a view cannot name (an item written at or after its gate
+   or outcome) is greyed. Rung 2's scaffold: what the store will hold at
+   upgrade, every control inert; rung 4 saves it. #}
+{% from "applydesk/_empty.html" import empty %}
+<p class="muted pc-intro">Who sees each part of a dossier. Each gate's column is what its evaluators see while it is open; each outcome's columns are what it opens, once released, to candidates and to evaluators of the gates before it. Operators see everything. A candidate always sees their own form.</p>
+{% if not vis.groups %}
+{{ empty("Nothing to show yet: add questions on Form, or gates and outcomes on Process.") }}
+{% else %}
+<div class="card vis-card" data-vis>
+<div class="vis-scroll">
+<table class="ap-table vis-table">
+  <thead>
+    <tr class="ap-groups">
+      <th scope="col" rowspan="2">Item</th>
+      <th scope="col" rowspan="2">Ceiling</th>
+      {% for v in vis.views %}<th scope="col" class="vis-view{{ ' ap-r' if not v.outcome or v.audience == 'candidates' }}" data-vis-view="{{ v.key }}">{{ v.title }}</th>{% endfor %}
+    </tr>
+    <tr class="ap-heads">
+      {% for v in vis.views %}<th scope="col" class="vis-view">
+        {% if v.outcome %}{{ "Candidates" if v.audience == "candidates" else "Past evaluators" }}
+        <select class="ap-sel vis-mode" disabled aria-label="{{ v.title }}, {{ v.audience }}: how it follows the previous outcome">{% for k, label in vis_modes %}<option value="{{ k }}"{% if k == "continue" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        {% else %}Evaluators{% endif %}
+      </th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+  {% for g in vis.groups %}
+    <tr class="vis-group"><th scope="rowgroup" colspan="{{ 2 + vis.views | length }}">{{ g.title }}</th></tr>
+    {% for it in g.items %}
+    <tr data-vis-item="{{ it.key }}">
+      <th scope="row" class="vis-item">{{ it.label }} <span class="muted">{{ it.note }}</span>{% if vis_unseen(it, vis.views) %} <span class="chip chip-warn" data-vis-unseen>Seen by no one but operators</span>{% endif %}</th>
+      <td>{% if it.ceilinged %}<select class="ap-sel vis-ceiling" disabled aria-label="{{ it.label }}: ceiling">{% for k, label in vis_ceilings %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>{% else %}<span class="muted">—</span>{% endif %}</td>
+      {% for v in vis.views %}{% if vis_applies(it, v) %}<td class="vis-cell"><input type="checkbox" disabled{% if vis_seeded(it, v) %} checked{% endif %} aria-label="{{ it.label }}, seen by {{ v.title }} {{ v.audience }}"></td>{% else %}<td class="vis-cell vis-na" title="Written at or after {{ v.title }}: it cannot show it"></td>{% endif %}{% endfor %}
+    </tr>
+    {% endfor %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+{% endif %}

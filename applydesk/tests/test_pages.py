@@ -441,7 +441,8 @@ def test_the_chrome_follows_the_operator_s_workflow(client: TestClient) -> None:
     ops = grid[grid.index('class="xnav-row xnav-ops"') :]
     tab = r'<a class="xnav-tab[^"]*"[^>]*>([^<]+)</a>'
     assert home == ["Exercise Home"]
-    assert re.findall(tab, setup) == ["Process", "Form", "Panels", "Emails"]  # ruling 20
+    # Ruling 20; Visibility after Process (segment AD2V).
+    assert re.findall(tab, setup) == ["Process", "Visibility", "Form", "Panels", "Emails"]
     assert re.findall(tab, ops) == ["Dossiers", "Evaluations", "Extract data"]  # ruling 25
     assert '<nav class="crumbs" aria-label="Breadcrumb">' in text
     assert "<h1>Recruitment and Selection of Residential Assistants</h1>" in text
