@@ -233,8 +233,8 @@ def test_an_answer_is_one_the_frozen_question_offered(session: Session) -> None:
     _save(session, cards)
     application = sample_data.application(MODEL, APP)
     assert application is not None
-    shown, _ = extract.form_answers(
+    answers = extract.form_answers(
         exercise_or_404(MODEL), application, form_store.as_form(frozen).cards
     )
     label = form_store.as_form(frozen).cards[year].label
-    assert dict(shown)[label] == "Old option"
+    assert dict(answers)[label] == "Old option"

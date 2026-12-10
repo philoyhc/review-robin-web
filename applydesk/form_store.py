@@ -53,7 +53,7 @@ _TEXT = {
     "ratio_h": 6,
     "pool": 80,
 }
-_FLAGS = ("exclusive", "required", "shown")
+_FLAGS = ("exclusive", "required")
 #: How a question draws on a dossier field (segment AD4G): pre-filled and
 #: editable, or shown only; "" for none.
 PREFILL_MODES = ("", "edit", "show")
@@ -102,7 +102,6 @@ def _card(row: CardRow) -> FormCard:
         kept_as=row.kept_as,
         pool=row.pool,
         required=row.required,
-        shown=row.shown,
         key=row.key,
         prefill=row.prefill,
         prefill_mode=row.prefill_mode,

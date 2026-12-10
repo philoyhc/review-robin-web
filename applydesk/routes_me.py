@@ -15,7 +15,6 @@ from starlette.datastructures import FormData, UploadFile
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from applydesk import (
-    applications,
     clock,
     db,
     directory,
@@ -143,9 +142,6 @@ def _application_page(
     """The application: its answers to read, or, for a draft while the
     form is open, the form to save and submit (segment AD4C); ``sent``
     and ``problems`` redraw a submit the rules refused."""
-    # The questions as published, when the application answers a version
-    # (segment AD4B); else the live form's.
-    asked = applications.answered_form(app.public_id)
     said = said or APPLICATION_SAID.get(request.query_params.get("said", ""), "")
     draft = submissions.draft_of(app.public_id)
     editable = draft is not None and submissions.startable(found.public_id, _person(request))
@@ -163,7 +159,7 @@ def _application_page(
         pool_members=functools.partial(submissions.pool_members, found.public_id),
         held=photos.held_by(app.public_id),
         photo_limits={k: v // (1024 * 1024) for k, v in photos.MAX_UPLOAD_BYTES.items()},
-        answered=extract.keyed_answers(found, app, asked.cards if asked else None),
+        answered=visibility_grid.evaluators_split(found, app),
         pictures=_pictures_at(
             request,
             app.public_id,
@@ -540,7 +536,7 @@ def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
             # A past evaluator's reopened read says so (the cumulative read).
             access.gates + tuple(f"{g} (opened again)" for g in access.past),
         )
-    keys = visibility_grid.reader_keys(found, app, access.gates, access.past)
+    keys = visibility_grid.reader_keys(found, access.gates, access.past)
     return render(
         request,
         "applydesk/me/dossier.html",
@@ -588,7 +584,7 @@ def dossier_photo(request: Request, exercise_id: str, dossier_id: str, key: str)
     app = dossier_or_404(found, dossier_id)
     if app.state == "Draft":
         raise HTTPException(status_code=404)
-    keys = visibility_grid.reader_keys(found, app, access.gates, access.past)
+    keys = visibility_grid.reader_keys(found, access.gates, access.past)
     shown = {k for _, _, k in extract.viewed_answers(found, app, keys)}
     if key not in shown:
         raise HTTPException(status_code=404)

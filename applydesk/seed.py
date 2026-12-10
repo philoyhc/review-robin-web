@@ -42,6 +42,7 @@ from applydesk import (
     people,
     rr_store,
     sample_data,
+    visibility,
 )
 from applydesk.models import Exercise, Person
 from cordware.identity import Identity, is_local
@@ -132,6 +133,9 @@ def seed(
         # Segment AD2T: its gates' Review Robin states and progress, once,
         # counted from the pairs just stored.
         gates_added += rr_store.seed_samples(session, exercise, owner)
+        # Segment AD2V: what its gates' evaluators read until its views are
+        # first saved, as *Shown to evaluators* had it.
+        visibility.seed_sample(session, exercise, owner)
     session.commit()
     return SeedResult(
         owner_id=owner.id,

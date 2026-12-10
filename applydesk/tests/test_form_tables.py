@@ -46,9 +46,8 @@ def test_a_card_takes_the_defaults_form_gives_a_new_field(session: Session) -> N
     session.flush()
     card = session.scalars(select(FormCard).where(FormCard.exercise_id == exercise.id)).one()
     assert (card.type, card.pool, card.ratio_w, card.ratio_h) == ("string", "institution", "4", "5")
-    assert (card.exclusive, card.required, card.shown, card.retired_at) == (
+    assert (card.exclusive, card.required, card.retired_at) == (
         True,
-        False,
         False,
         None,
     )

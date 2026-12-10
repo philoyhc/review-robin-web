@@ -170,11 +170,12 @@
    placed by Process's Save; the list itself is kept as each change is
    made (`applydesk/candidates.py`). #}
 {# A dossier field's row (segment AD4G): its label, type and the type's
-   own settings, Required and Shown to evaluators. Its own hooks
+   own settings, Required, and its ceiling, set on Visibility (segment
+   AD2V). Its own hooks
    (``data-df-*``), apart from a gate's response fields'. #}
 {% macro dfield_row(f) %}
-<div class="pr-row" data-df="{{ f.key }}">
-  <div class="pr-head"><span class="pr-texts"><span class="pr-name" data-df-name>{{ f.label or "Untitled field" }}</span><span class="pr-sum" data-df-sum>{{ (dfield_types | selectattr(0, "equalto", f.type) | map(attribute=1) | first) or f.type }}{{ " · Required" if f.required }}{{ " · Shown to evaluators" if f.shown }}</span></span></div>
+<div class="pr-row" data-df="{{ f.key }}"{% if f.key in ceilings %} data-df-ceiling="{{ ceilings[f.key] }}"{% endif %}>
+  <div class="pr-head"><span class="pr-texts"><span class="pr-name" data-df-name>{{ f.label or "Untitled field" }}</span><span class="pr-sum" data-df-sum>{{ (dfield_types | selectattr(0, "equalto", f.type) | map(attribute=1) | first) or f.type }}{{ " · Required" if f.required }}{{ " · " ~ ceilings[f.key] if f.key in ceilings }}</span></span></div>
   <fieldset class="pr-ed" data-df-ed{% if dfields_fixed %} disabled title="Create dossiers is published: its dossiers carry these fields. Revert it to draft to change them."{% endif %}>
     <legend class="visually-hidden">{{ f.label or "Untitled field" }}</legend>
     <div class="pc-row">
@@ -195,7 +196,7 @@
       <label class="pc-check"><input type="checkbox" data-df-q="exclusive"{% if f.exclusive %} checked{% endif %}> Choose one</label>
     </div>
     <label class="gsw"><input type="checkbox" data-df-q="required"{% if f.required %} checked{% endif %}> <strong>Required</strong></label>
-    <label class="gsw"><input type="checkbox" data-df-q="shown"{% if f.shown %} checked{% endif %}> <strong>Shown to evaluators</strong></label>
+    <p class="pc-line muted" data-df-vis>Who reads it is set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/visibility') }}">Visibility</a>{% if f.key in ceilings %}: {{ ceilings[f.key] }}{% endif %}.</p>
     <div class="pc-item-foot"><button type="button" class="btn btn-destructive" data-df-act="remove">Remove the field</button></div>
   </fieldset>
 </div>
@@ -441,7 +442,7 @@
     <summary><span class="gsec-t">Response fields</span><span class="gsec-s" data-gsec-sum>{{ fs | map(attribute="label") | map("default", "Untitled field") | join(" · ") if fs else "No response fields" }}</span></summary>
     <div class="gsec-b">
   <div class="pc-fields" data-pc-fields>
-    <p class="pc-line muted pc-hint">What each evaluator answers in Review Robin, field by field. Evaluators read the dossier's <em>Shown to evaluators</em> part{% if exercise.blind %}, redacted{% endif %}.</p>
+    <p class="pc-line muted pc-hint">What each evaluator answers in Review Robin, field by field. Evaluators read what the gate's view on <em>Visibility</em> shows{% if exercise.blind %}, redacted{% endif %}.</p>
     <div class="pr-list" data-rf-list>{% for f in fields_of(g) %}{{ field_row(f, sent) }}{% endfor %}</div>
     <p class="pc-line muted" data-rf-none{% if fields_of(g) %} hidden{% endif %}>No response fields yet: a result collates one.</p>
     <div class="pc-item-foot pr-foot"><button type="button" class="btn btn-secondary" data-rf-act="add"{% if sent %} data-sent disabled title="Its session has opened: the gate keeps its fields"{% endif %}>+Field</button></div>

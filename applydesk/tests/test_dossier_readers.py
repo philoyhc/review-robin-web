@@ -18,6 +18,7 @@ from applydesk import (
     rules,
     sample_data,
     stages,
+    visibility,
 )
 from applydesk.dossier_fields import Field
 from applydesk.models import Exercise
@@ -27,8 +28,8 @@ from applydesk.tests.test_candidate_dossiers import _exercise
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
 
-DEPT = Field("", "Department", "list", options="Physics, Chemistry", exclusive=True, shown=True)
-AREAS = Field("", "Areas", "list", options="Optics, Ions", exclusive=False, shown=False)
+DEPT = Field("", "Department", "list", options="Physics, Chemistry", exclusive=True)
+AREAS = Field("", "Areas", "list", options="Optics, Ions", exclusive=False)
 
 
 def _filled(*, published: bool) -> str:
@@ -39,6 +40,8 @@ def _filled(*, published: bool) -> str:
     try:
         exercise = session.scalars(select(Exercise).where(Exercise.public_id == ex)).one()
         dossier_fields.save(session, exercise, [DEPT, AREAS], None)
+        # Segment AD2V: every gate's view shows Department, not Areas.
+        visibility.seed(session, exercise, ["d1"])
         if published:
             session.execute(
                 update(StageRow)
@@ -63,7 +66,7 @@ def test_dossiers_shows_a_column_per_field(published: bool) -> None:
     client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
     page = client.get(f"/applydesk/operator/exercises/{ex}/dossiers").text
     assert 'data-ap-sort="df:d1">Department' in page and 'data-ap-sort="df:d2">Areas' in page
-    assert "Shown to evaluators</span>" in page and "Not shown</span>" in page
+    assert page.count("Who reads it: Visibility</span>") == 2  # no ceiling set (AD2V)
     assert 'data-df-cell="d2" data-v="Optics; Ions">Optics; Ions<' in page
     assert 'data-df-cell="d2" data-v="">—<' in page
     if published:  # a rule reads the single values off each dossier's row
@@ -141,7 +144,7 @@ def test_process_s_save_checks_a_rule_against_the_fields_it_saves() -> None:
 def test_a_create_dossiers_dossier_has_its_page() -> None:
     """Author, 2026-12-01: a Create dossiers dossier opens its own page from
     Dossiers: its entry, its gates and outcomes, and its fields under
-    Shown to evaluators or Not shown."""
+    Shown to evaluators or Not shown, as the gates' views name them."""
     ex = _filled(published=True)
     (ann,) = [h for h in dossiers.hand_rows(ex) if h.email.startswith("ann")]
     client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)

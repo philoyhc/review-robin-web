@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import select
 
-from applydesk import db, stages, visibility, visibility_grid
+from applydesk import db, sample_data, stages, visibility, visibility_grid
 from applydesk.models import Exercise, FormCard, ViewItem, ViewMode
 from applydesk.models import Visibility as VisibilityRow
 
@@ -39,12 +39,11 @@ def _save(items: dict[str, set[str]], modes: dict[str, str] | None = None) -> No
         session.close()
 
 
-def test_before_a_save_each_gate_shows_what_is_shown_to_evaluators() -> None:
+def test_before_a_save_each_gate_shows_its_seed() -> None:
     views = visibility.of(EX)
     assert not views.saved
-    grid = visibility_grid.grid(EX)
-    shown = {it.key for g in grid.groups for it in g.items if it.seeded}
-    assert shown
+    shown = sample_data.sample_seen(EX)  # stored by the seed
+    assert shown and views.view(visibility.SEED) == shown
     for gate in _gates():
         assert visibility.gate_view(views, gate) == shown
     assert visibility.current(views, ["o1"], visibility.CANDIDATES) == frozenset()
@@ -140,3 +139,56 @@ def test_a_text_headline_is_read() -> None:
     gate = next(c for c in stages.plan_of(EX).columns if isinstance(c, stages.Gate))
     cell = stages.Cell(value="", result=None, head="Strong yes")
     assert extract.result_values(cell, gate)[0] == "Strong yes"
+
+
+@pytest.mark.parametrize(
+    ("exercise", "labels"),
+    [
+        (
+            "wa9juxbc2t",
+            [
+                "Year of study",
+                "Faculty",
+                "Currently an RA?",
+                "Residence",
+                "Why you want to be an RA",
+                "Relevant experience",
+            ],
+        ),
+        (
+            "r6tm4kq9wz",
+            [
+                "Project title",
+                "Summary",
+                "Methods",
+                "Months the project will run",
+                "Field of study",
+            ],
+        ),
+    ],
+)
+def test_a_samples_seed_is_what_its_switch_showed(exercise: str, labels: list[str]) -> None:
+    """The questions each sample marked *Shown to evaluators* before the
+    switch retired (the rung 7 read: pinned, not derived)."""
+    seen = sample_data.sample_seen(exercise)
+    assert [c.label for c in sample_data.sample_form(exercise) if c.key in seen] == labels
+
+
+def test_the_seed_is_stored_once_and_a_save_replaces_it() -> None:
+    """Segment AD2V rung 7: the seed is kept as rows, seeded once; a save
+    drops it, and a second seed then writes nothing."""
+    session = db.new_session()
+    try:
+        row = session.scalars(select(Exercise).where(Exercise.public_id == EX)).one()
+        assert visibility.seed_sample(session, row, None) == 0  # kept already
+        session.rollback()
+    finally:
+        session.close()
+    _save({})
+    assert visibility.of(EX).view(visibility.SEED) == frozenset()  # a save is the views
+    session = db.new_session()
+    try:
+        row = session.scalars(select(Exercise).where(Exercise.public_id == EX)).one()
+        assert visibility.seed(session, row, ["q2"]) == 0  # never after a save
+    finally:
+        session.close()

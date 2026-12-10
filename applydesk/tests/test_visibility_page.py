@@ -57,14 +57,15 @@ def test_each_question_field_result_and_reason_is_a_row() -> None:
             assert f"{c.key}.reason" in keys
 
 
-def test_a_gate_starts_with_what_is_shown_to_evaluators_and_an_outcome_empty() -> None:
+def test_a_gate_starts_with_its_seed_and_an_outcome_empty() -> None:
     grid = visibility_grid.grid(EX)
     views = visibility.of(EX)
     items = [it for g in grid.groups for it in g.items]
-    assert any(it.seeded for it in items)  # the model's form shows some answers
+    seed = sample_data.sample_seen(EX)  # stored by the seed (segment AD2V)
+    assert any(it.key in seed for it in items)
     for v in grid.views:
         for it in items:
-            want = not v.outcome and it.seeded and visibility_grid.applies(it, v)
+            want = not v.outcome and it.key in seed and visibility_grid.applies(it, v)
             assert visibility_grid.shows(views, it, v) is want
     # A gate's own results are never in its own view.
     for v in grid.views:

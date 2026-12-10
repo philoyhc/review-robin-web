@@ -442,7 +442,6 @@ def dossier_field_list(sent: Any) -> list[dossier_fields.Field] | None:
                 _text(f.get("options", ""), what, dossier_fields.MAX_OPTIONS),
                 _flag(f.get("exclusive", True), what),
                 _flag(f.get("required", False), what),
-                _flag(f.get("shown", False), what),
             )
         )
     return out

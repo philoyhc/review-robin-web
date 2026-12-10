@@ -741,7 +741,6 @@ class DossierField(Base):
     options: Mapped[str] = mapped_column(Text, nullable=False, default="")
     exclusive: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    shown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # Segment AD2V (ruling 71): as a form question's.
     ceiling: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -950,7 +949,6 @@ class FormCard(Base):
     )
     pool: Mapped[str] = mapped_column(String(80), nullable=False, default="institution")
     required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    shown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # Segment AD2V (ruling 71): the views it may never reach, ``evaluators``,
     # ``candidates`` or ``both``; "" for no limit.
     ceiling: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
@@ -1065,9 +1063,10 @@ class Visibility(Base):
 
 class ViewItem(Base):
     """One item a view shows (segment AD2V): ``view`` is a gate's key, or
-    ``<outcome key>:candidates`` / ``:evaluators``; ``item`` a dossier item's
-    key (``q<n>``, ``d<n>``, ``<gate>.<result>``, ``<gate>.entry``,
-    ``<outcome>.reason``)."""
+    ``<outcome key>:candidates`` / ``:evaluators``, or ``*``, the seed every
+    gate's view reads until the views are first saved (the *Shown to
+    evaluators* switch it replaced); ``item`` a dossier item's key (``q<n>``,
+    ``d<n>``, ``<gate>.<result>``, ``<gate>.entry``, ``<outcome>.reason``)."""
 
     __tablename__ = "view_item"
     __table_args__ = (UniqueConstraint("exercise_id", "view", "item", name="uq_view_item"),)

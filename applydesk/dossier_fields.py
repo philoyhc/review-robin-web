@@ -70,7 +70,6 @@ class Field:
     options: str = ""
     exclusive: bool = True
     required: bool = False
-    shown: bool = False
 
 
 def _field(row: DossierField) -> Field:
@@ -84,7 +83,6 @@ def _field(row: DossierField) -> Field:
         row.options,
         row.exclusive,
         row.required,
-        row.shown,
     )
 
 
@@ -213,7 +211,6 @@ def as_card(field: Field) -> FormCard:
         options=field.options,
         exclusive=field.exclusive,
         required=field.required,
-        shown=field.shown,
         key=field.key,
     )
 
@@ -428,7 +425,6 @@ def save(
         row.options = f.options
         row.exclusive = f.exclusive
         row.required = f.required
-        row.shown = f.shown
     session.flush()
     audit.write_event(
         session,

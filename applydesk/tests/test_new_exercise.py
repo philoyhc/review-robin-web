@@ -294,7 +294,6 @@ def _field(label: str, **over: object) -> dict[str, object]:
         "options": "",
         "exclusive": True,
         "required": False,
-        "shown": False,
         "pool": "institution",
         "ratio_w": "4",
         "ratio_h": "5",

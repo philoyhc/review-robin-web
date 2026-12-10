@@ -113,9 +113,9 @@
         <th class="ap-first"></th>
         <th></th>
         <th><span class="ap-count" data-ap-count="status"></span></th>
-        {# Segment AD4G: Create dossiers' own fields, each saying whether
-           evaluators see it. #}
-        {% for f in dfields %}<th class="ap-df" data-df-col="{{ f.key }}"><span class="ap-kind">Dossier field</span><span class="ap-rule-line">{{ "Shown to evaluators" if f.shown else "Not shown" }}</span></th>{% endfor %}
+        {# Segment AD4G: Create dossiers' own fields, each with its ceiling;
+           who reads it is the Visibility page's (segment AD2V). #}
+        {% for f in dfields %}<th class="ap-df" data-df-col="{{ f.key }}"><span class="ap-kind">Dossier field</span><span class="ap-rule-line">{{ ceilings.get(f.key) or "Who reads it: Visibility" }}</span></th>{% endfor %}
         {% for r in plan.stages %}{% for c in r.columns %}
           {% if c.via is defined %}{% set cl = cells_lock(c) %}
           <th class="{{ 'ap-r' if loop.first }}" data-col="{{ c.key }}" data-kind="gate"{% if cl.fixed %} data-ap-fixed="{{ cl.reason }}"{% endif %} data-rule="{{ rule_json(c) | tojson | forceescape }}" data-label="{{ c.label }}" data-number="Gate {{ c.number }}"><span class="ap-kind">Gate {{ c.number }} · Review Robin</span><span class="ap-count" data-ap-count="{{ c.key }}">{{ counts(plan, c) }}</span>{% set rt = rule_text(plan, c) %}<span class="ap-rule-line" tabindex="0" title="{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}">{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}</span>{% if cl.fixed %}<span class="ap-rule-line ap-fixed">Fixed: its Review Robin session has opened</span>{% endif %}</th>

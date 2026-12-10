@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 
-from applydesk import extract, gate, locks, paging, sample_data, stages, workflow
+from applydesk import extract, gate, locks, paging, sample_data, stages, visibility_grid, workflow
 from applydesk.ids import PUBLIC_ID_ALPHABET, PUBLIC_ID_LENGTH, generate_public_id, is_public_id
 from applydesk.main import create_app
 from applydesk.tests import _rr
@@ -292,11 +292,14 @@ def test_a_dossier_shows_only_the_part_shown_to_reviewers(client: TestClient, do
     app = next(a for a in sample_data.APPLICATIONS if a.dossier_id == dossier)
     found = sample_data.exercise(exercise)
     assert found is not None
-    shown, hidden = extract.form_answers(found, app)
-    for label, _ in hidden:
+    # What any gate's view names (segment AD2V): the seed, before a save.
+    shown, hidden = visibility_grid.evaluators_split(found, app)
+    assert shown
+    for label, _, _ in hidden:
         assert f"<dt>{label}</dt>" not in page, label
-    for label, value in shown:
-        assert f"<dt>{label}</dt><dd>{value}</dd>" in page, label
+    for label, value, key in shown:
+        if not key:  # a photo is drawn, not written
+            assert f"<dt>{label}</dt><dd>{value}</dd>" in page, label
     if exercise == BLIND:  # no title against a field, nor anywhere (cold read)
         assert app.title not in page
 
@@ -316,8 +319,7 @@ def test_the_application_reads_its_form_and_answers(client: TestClient) -> None:
     app = next(a for a in sample_data.APPLICATIONS if a.public_id == "m3qx8vkt2n")
     found = sample_data.exercise("wa9juxbc2t")
     assert found is not None
-    shown, hidden = extract.form_answers(found, app)
-    for label, value in shown + hidden:
+    for label, value in extract.form_answers(found, app):
         assert f"<dt>{label}</dt><dd>{value}</dd>" in page, label
     assert "<dt>Photo</dt><dd>" in page and "Expected graduation" not in page
 
@@ -1894,9 +1896,9 @@ def test_a_gate_card_shows_no_progress_and_says_what_evaluators_read(
     text = client.get(f"/applydesk/operator/exercises/{EX}/process").text
     assert "Progress:" not in text and "Panel sees" not in text
     fields = text[text.index("data-pc-fields") : text.index("data-pc-results")]
-    assert "Evaluators read the dossier's <em>Shown to evaluators</em> part." in fields
+    assert "Evaluators read what the gate's view on <em>Visibility</em> shows." in fields
     blind = client.get(f"/applydesk/operator/exercises/{BLIND}/process").text
-    assert "<em>Shown to evaluators</em> part, redacted." in blind
+    assert "<em>Visibility</em> shows, redacted." in blind
 
 
 def test_a_gate_lists_its_evaluator_sources(client: TestClient) -> None:
