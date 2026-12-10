@@ -129,7 +129,10 @@
     var a = parseInt(w, 10), b = parseInt(h, 10);
     if (a <= 0 || b <= 0) return null;
     var n = as === "document" ? 1754 : 600;
-    return a >= b ? [n, Math.round(n * b / a)] : [Math.round(n * a / b), n];
+    var size = a >= b ? [n, Math.round(n * b / a)] : [Math.round(n * a / b), n];
+    // A ratio so long its short side keeps no pixel keeps no picture, and
+    // the save refuses it (Codex on cordware#246).
+    return Math.min(size[0], size[1]) >= 1 ? size : null;
   }
   function keptAs(card) { return pressedV(card, "kept_as") || "photo"; }
   // As sample_data.card_summary: the two must read the same.
@@ -182,7 +185,7 @@
     var k = kept(val(card, "ratio_w"), val(card, "ratio_h"), as);
     card.querySelector('[data-sum="kept"]').textContent = k
       ? "Kept as a " + k[0] + " × " + k[1] + " JPEG: " + (as === "document" ? "1754 px on its longer side, a readable A4 page." : "600 px on its longer side.")
-      : "Enter the ratio as two whole numbers.";
+      : "Enter the ratio as two whole numbers, not so long and thin it keeps no picture.";
   }
   function el(tag, cls, text) {
     var e = document.createElement(tag);

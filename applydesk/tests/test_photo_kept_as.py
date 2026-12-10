@@ -136,3 +136,17 @@ def test_a_photo_ratio_too_long_to_keep_is_refused(kept_as: str) -> None:
     card = _photo(ratio_w="10000", ratio_h="1", kept_as=kept_as)
     with pytest.raises(Refused, match="too long and thin"):
         form_store.parse({"title": "", "description": "", "cards": [card]}, ("institution",), {})
+
+
+def test_how_thin_a_ratio_may_be_depends_on_kept_as() -> None:
+    """2000:1 keeps no pixel as a 600 px photo but one as a 1754 px
+    document; 1200:1 is the thinnest a photo keeps."""
+
+    def parse(**over: str) -> None:
+        card = _photo(**over)
+        form_store.parse({"title": "", "description": "", "cards": [card]}, ("institution",), {})
+
+    parse(ratio_w="2000", ratio_h="1", kept_as="document")
+    parse(ratio_w="1200", ratio_h="1", kept_as="photo")
+    with pytest.raises(Refused, match="too long and thin"):
+        parse(ratio_w="2000", ratio_h="1", kept_as="photo")
