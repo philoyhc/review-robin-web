@@ -33,6 +33,16 @@ by posting what the pages post:
 New capabilities add a scenario as they land. The tests keep the sample
 exercises (`seed.seed()`); `--samples` loads those instead.
 
+**Who sees what** (segment AD2V's browser check): `--samples --visibility`
+also saves the RA sample's (`wa9juxbc2t`) views and releases its
+*Shortlisting* to reviewers. Its Visibility page then holds a saved grid;
+*Aisha Bello* (`aisha.bello@example.edu`, application `m3qx8vkt2n`) reads
+*From the evaluation* on her application; *Divya Petrova*, the second fake
+account, a past evaluator at *Peer review*, reopens dossier `p3bd7kq2wx`
+with *From earlier stages*. Sign in as Aisha by setting `FAKE_AUTH_EMAIL`,
+`FAKE_AUTH_NAME`, a `FAKE_AUTH_PRINCIPAL_ID` of her own and
+`FAKE_AUTH_SUPER_ADMIN=false`, then restart.
+
 Flags: `--reset` empties Apply Desk's local database first (its own tables
 only), and `--blank N` adds N blank drafts Owned by the same person, as *New
 exercise* makes them. The open form's window starts at the seeding, so

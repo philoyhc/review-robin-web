@@ -110,6 +110,53 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
+## Who sees what of a dossier (AD2V: #4461–#4467)
+
+Seeded with the samples and their views:
+`python -m applydesk.seed --reset --samples --visibility`. The RA sample
+*wa9juxbc2t* then has its views saved: each gate shows six form questions
+and what earlier gates wrote; *Shortlisting* (released to applicants, and
+by the seed to reviewers too) adds Peer review's result and entry. As Local
+Operator unless a row says otherwise.
+
+- [ ] **The Visibility page.** Setup › *Visibility* (after Process) draws
+  the grid: Form, then each gate's and outcome's items in Process order; a
+  gate's own results never tickable in its own column; *Continue* greys an
+  outcome's cells; *Seen by no one* flags the unticked items. Tick a cell,
+  *Save*, reload: kept. Open the page in a second tab, save in one, save
+  in the other: refused as stale.
+- [ ] **Ceilings.** Save the Form once (Setup › *Form*, *Save*), then set
+  *Never to evaluators* on a question on Visibility: its gate cells grey
+  and a ticked one is refused on Save. The question's Form card shows the
+  ceiling as a chip and in its "Who reads it is set on Visibility" line.
+- [ ] **The Form card.** No *Shown to evaluators* switch, chip or outline
+  chip is left; each question card links to *Visibility*; Preview no longer
+  says "Evaluators see your answer."
+- [ ] **Create dossiers.** On the Peer Mentor scenario (plain
+  `python -m applydesk.seed`), Process › Create dossiers' field rows have
+  no *Shown to evaluators* box, link to *Visibility*, and name a ceiling
+  in their summary once one is set; Dossiers' field columns read "Who
+  reads it: Visibility" or the ceiling.
+- [ ] **The operator's dossier.** Dossiers › `p3bd7kq2wx`: *Shown to
+  evaluators* holds what some gate's view names, *Not shown to evaluators*
+  the rest. *View as evaluators see it* adds *From earlier stages* (every
+  gate's view: results, entries, Shortlisting's reason).
+- [ ] **A past evaluator.** Switch to the second fake account, *Divya
+  Petrova* (reviewed at Peer review; its results are in).
+  `/applydesk/me/exercises/wa9juxbc2t/dossiers/p3bd7kq2wx` opens again,
+  read-only, with *From earlier stages* (Peer review's and Office checks'
+  results and entries). Switch back.
+- [ ] **The applicant.** Restart as *Aisha Bello*:
+  `FAKE_AUTH_EMAIL=aisha.bello@example.edu`, `FAKE_AUTH_NAME=Aisha Bello`,
+  `FAKE_AUTH_PRINCIPAL_ID=33333333-3333-4333-8333-333333333333` and
+  `FAKE_AUTH_SUPER_ADMIN=false`. Her application,
+  `/applydesk/me/exercises/wa9juxbc2t/applications/m3qx8vkt2n`, shows
+  *Shown to evaluators* / *Not shown to evaluators* and *From the
+  evaluation*: *Peer review · Mean score* 3.81 and *Peer review · Entry*
+  Entered. Restore the four to switch back.
+- [ ] **Widths and themes.** The Visibility grid, the Form card's line and
+  the two new cards at 1300px and 390px, light and dark.
+
 ## The real Review Robin handoff (AD6: #4444–#4448)
 
 Both applications on one local host (`uvicorn cordware.main:app`), Apply
