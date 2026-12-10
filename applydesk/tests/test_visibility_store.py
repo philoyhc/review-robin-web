@@ -105,3 +105,38 @@ def test_a_ceiling_bounds_every_view() -> None:
     views = visibility.of(EX)
     assert visibility.gate_view(views, first) == frozenset()
     assert visibility.current(views, ["o1"], visibility.CANDIDATES) == {"q901"}
+
+
+def test_an_entry_shows_its_own_reason_never_the_gates_result() -> None:
+    """Codex on #4464: a view naming a gate's entry but not its results
+    reads the entry's own row, not Dossiers' note, which carries the
+    headline result."""
+    from applydesk import extract
+
+    plan = stages.plan_of(EX)
+    gate = next(c for c in plan.columns if isinstance(c, stages.Gate))
+    row = next(
+        r
+        for r in plan.rows
+        if (c := r.cells.get(gate.key)) is not None
+        and c.result is not None
+        and c.note
+        and r.application
+    )
+    note = row.cells[gate.key].note  # Dossiers' note: the headline result
+    assert extract.result_values(row.cells[gate.key], gate)[0]
+    [(label, value)] = visibility_grid.viewed_results(
+        EX, row.dossier.key, frozenset({f"{gate.key}.entry"})
+    )
+    assert label.endswith("Entry")
+    assert note not in value
+    assert value == "—" or value.startswith(("Entered", "Not entered"))
+
+
+def test_a_text_headline_is_read() -> None:
+    """Codex on #4464: a headline that is text sits in ``head``."""
+    from applydesk import extract
+
+    gate = next(c for c in stages.plan_of(EX).columns if isinstance(c, stages.Gate))
+    cell = stages.Cell(value="", result=None, head="Strong yes")
+    assert extract.result_values(cell, gate)[0] == "Strong yes"
