@@ -75,7 +75,7 @@ def test_every_card_points_to_visibility_and_names_its_ceiling(
     )
     text = _form(client)
     assert 'data-f="shown"' not in text and 'data-sum="shown"' not in text
-    assert text.count("data-fc-vis>") == len(fields) + 1  # and the new card's template
+    assert text.count("data-fc-vis>") == len(fields)
     assert text.count('data-sum="ceiling">Never to candidates</span>') == 1
     assert "Who reads it is set on" in text and ": Never to candidates." in text
 

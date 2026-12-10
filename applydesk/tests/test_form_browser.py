@@ -367,7 +367,7 @@ PREVIEW = f"{FORM}/preview"
 
 def _the_applicant_form(body: Locator) -> None:
     """What both sources draw for the sample form: pages, a number with
-    its bounds, a list as radios, a photo frame, the reviewers' note."""
+    its bounds, a list as radios, a photo frame."""
     assert body.locator("h2.fb-pv-form").inner_text() == "Application form"
     assert body.locator("h3.fb-pv-section").all_inner_texts() == ["About the project", "About you"]
     assert body.locator(".fb-pv-page").all_inner_texts() == ["Page 1", "Page 2"]
@@ -375,7 +375,8 @@ def _the_applicant_form(body: Locator) -> None:
     assert months.get_attribute("type") == "number" and months.get_attribute("max") == "6"
     assert body.get_by_role("radio", name="Engineering").count() == 1
     assert body.locator(".fb-pv-frame").count() == 1
-    assert "Evaluators see your answer." in body.inner_text()
+    # Who reads an answer is Visibility's, not the form's (segment AD2V).
+    assert "Evaluators see your answer." not in body.inner_text()
 
 
 def test_preview_opens_a_tab_with_the_form_as_it_stands(page: Page) -> None:

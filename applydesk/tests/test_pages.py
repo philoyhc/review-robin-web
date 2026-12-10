@@ -1896,9 +1896,9 @@ def test_a_gate_card_shows_no_progress_and_says_what_evaluators_read(
     text = client.get(f"/applydesk/operator/exercises/{EX}/process").text
     assert "Progress:" not in text and "Panel sees" not in text
     fields = text[text.index("data-pc-fields") : text.index("data-pc-results")]
-    assert "Evaluators read the dossier's <em>Shown to evaluators</em> part." in fields
+    assert "Evaluators read what the gate's view on <em>Visibility</em> shows." in fields
     blind = client.get(f"/applydesk/operator/exercises/{BLIND}/process").text
-    assert "<em>Shown to evaluators</em> part, redacted." in blind
+    assert "<em>Visibility</em> shows, redacted." in blind
 
 
 def test_a_gate_lists_its_evaluator_sources(client: TestClient) -> None:
