@@ -277,3 +277,50 @@ def seen_by(grid: Grid, views: visibility.Views) -> dict[str, tuple[str, ...]]:
                 if shows(views, it, v):
                     out.setdefault(it.key, []).append(view_name(v))
     return {k: tuple(v) for k, v in out.items()}
+
+
+#: How a released outcome's line names each audience (`process_store`).
+_RELEASE_WORD = {visibility.CANDIDATES: "applicants", visibility.EVALUATORS: "reviewers"}
+
+
+def released_to(exercise_id: str, audience: str) -> tuple[tuple[str, int], ...]:
+    """The outcomes released to ``audience``, in Process order, each with
+    its place: a line naming no audience is released to both."""
+    out: list[tuple[str, int]] = []
+    for at, column in enumerate(stages.plan_of(exercise_id).columns):
+        if isinstance(column, stages.Outcome) and column.released:
+            to = column.released.partition(" · ")[2].lower()
+            if not to or _RELEASE_WORD[audience] in to:
+                out.append((column.key, at))
+    return tuple(out)
+
+
+def gate_at(exercise_id: str, gate_key: str) -> int:
+    """A gate's place in Process order, -1 if it has none."""
+    for at, column in enumerate(stages.plan_of(exercise_id).columns):
+        if column.key == gate_key:
+            return at
+    return -1
+
+
+def opened_again(
+    views: visibility.Views, exercise_id: str, past_gates: Iterable[str]
+) -> frozenset[str]:
+    """What the outcomes released to evaluators show a past evaluator of
+    ``past_gates`` (ruling 79): the current evaluator view, resolved in
+    Process order, once an outcome so released comes after one of their
+    gates; nothing before."""
+    released = released_to(exercise_id, visibility.EVALUATORS)
+    if not released:
+        return frozenset()
+    latest = released[-1][1]
+    if not any(0 <= gate_at(exercise_id, g) < latest for g in past_gates):
+        return frozenset()
+    return visibility.current(views, [k for k, _ in released], visibility.EVALUATORS)
+
+
+def candidate_view(views: visibility.Views, exercise_id: str) -> frozenset[str]:
+    """What the outcomes released to candidates open to them, beyond their
+    own form (ruling 79): the current candidate view, in Process order."""
+    released = released_to(exercise_id, visibility.CANDIDATES)
+    return visibility.current(views, [k for k, _ in released], visibility.CANDIDATES)

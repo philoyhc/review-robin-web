@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import functools
 import re
+from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
@@ -173,6 +174,17 @@ def _application_page(
         withdrawal_closed_by=workflow.withdrawal_closed_by(found.public_id, app.public_id),
         closes=stages.closes_text(found.public_id),
         results=stages.released_results(found.public_id, app.public_id),
+        # Segment AD2V: what the outcomes released to candidates open to
+        # them beyond their form (ruling 79), once a dossier holds it.
+        opened=(
+            visibility_grid.viewed_results(
+                found.public_id,
+                app.public_id,
+                visibility_grid.candidate_view(visibility.of(found.public_id), found.public_id),
+            )
+            if app.state != "Draft"
+            else ()
+        ),
     )
 
 
@@ -489,31 +501,52 @@ def people_search(request: Request, exercise_id: str, pool: str = "", q: str = "
     return JSONResponse({"people": submissions.pool_search(exercise_id, pool, q, _finder(request))})
 
 
-def _admitted(request: Request, found: sample_data.Exercise, dossier_id: str) -> tuple[str, ...]:
+@dataclass(frozen=True)
+class _Access:
+    """Why a viewer opens a dossier: an operator (neither), the gates in
+    their window that admit an evaluator (segment AD5), and the gates
+    whose results are in where an outcome released to evaluators opens it
+    to them again (segment AD2V)."""
+
+    gates: tuple[str, ...] = ()
+    past: tuple[str, ...] = ()
+
+
+def _admitted(request: Request, found: sample_data.Exercise, dossier_id: str) -> _Access:
     """Who opens a dossier (segment AD5; ruling 9): its exercise's
-    operators, answered (); an evaluator paired with it at a gate in its
-    window, answered with those gates' keys. 404 for anyone else."""
+    operators; an evaluator paired with it at a gate in its window; a past
+    evaluator of it whom a released outcome's evaluator view opens it to
+    again (segment AD2V, ruling 79). 404 for anyone else."""
     if operates(request, found.public_id):
-        return ()
-    gates = evaluators.gates_for(found, current_identity(request), dossier_id)
-    if not gates:
+        return _Access()
+    identity = current_identity(request)
+    gates = evaluators.gates_for(found, identity, dossier_id)
+    past = evaluators.past_gates_for(found, identity, dossier_id)
+    views = visibility.of(found.public_id)
+    if past and not (views.saved and visibility_grid.opened_again(views, found.public_id, past)):
+        past = ()
+    if not gates and not past:
         raise HTTPException(status_code=404)
-    return gates
+    return _Access(gates, past)
 
 
 def _viewed_keys(
-    found: sample_data.Exercise, app: sample_data.Application, gates: tuple[str, ...]
+    found: sample_data.Exercise, app: sample_data.Application, access: _Access
 ) -> frozenset[str]:
-    """What the viewer reads of a dossier (segment AD2V rung 5). Before the
+    """What the viewer reads of a dossier (segment AD2V). Before the
     exercise's views are first saved, as before: the questions the answered
     version marks *Shown to evaluators*. Once saved, an evaluator's
-    admitting gates' views; an operator, viewing it as evaluators see it,
+    admitting gates' views, with what released outcomes open to them again
+    as a past evaluator; an operator, viewing it as evaluators see it,
     every gate's."""
     views = visibility.of(found.public_id)
     if not views.saved:
         return extract.shown_keys(found, app)
-    every = gates or visibility_grid.all_gate_keys(found.public_id)
-    return visibility_grid.evaluator_keys(views, every)
+    if not access.gates and not access.past:  # an operator's preview
+        return visibility_grid.evaluator_keys(views, visibility_grid.all_gate_keys(found.public_id))
+    return visibility_grid.evaluator_keys(views, access.gates) | visibility_grid.opened_again(
+        views, found.public_id, access.past
+    )
 
 
 @router.get(
@@ -529,15 +562,19 @@ def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
     found = exercise_or_404(exercise_id)
     if not _on_me(found):  # closed with its exercise (author, 2026-11-18)
         raise HTTPException(status_code=404)
-    gates = _admitted(request, found, dossier_id)
+    access = _admitted(request, found, dossier_id)
     app = dossier_or_404(found, dossier_id)
     if app.state == "Draft":  # as its photos (segment AD5)
         raise HTTPException(status_code=404)
-    if gates:
+    if access.gates or access.past:
         evaluators.record_view(
-            _person(request), current_identity(request), found.public_id, dossier_id, gates
+            _person(request),
+            current_identity(request),
+            found.public_id,
+            dossier_id,
+            access.gates + access.past,
         )
-    keys = _viewed_keys(found, app, gates)
+    keys = _viewed_keys(found, app, access)
     return render(
         request,
         "applydesk/me/dossier.html",
@@ -581,11 +618,11 @@ def dossier_photo(request: Request, exercise_id: str, dossier_id: str, key: str)
     found = exercise_or_404(exercise_id)
     if not _on_me(found):
         raise HTTPException(status_code=404)
-    gates = _admitted(request, found, dossier_id)  # as its page (segment AD5)
+    access = _admitted(request, found, dossier_id)  # as its page (segment AD5)
     app = dossier_or_404(found, dossier_id)
     if app.state == "Draft":
         raise HTTPException(status_code=404)
-    shown = {k for _, _, k in extract.viewed_answers(found, app, _viewed_keys(found, app, gates))}
+    shown = {k for _, _, k in extract.viewed_answers(found, app, _viewed_keys(found, app, access))}
     if key not in shown:
         raise HTTPException(status_code=404)
     return picture_response(request, photos.read(app.public_id, key))

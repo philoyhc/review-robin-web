@@ -48,6 +48,18 @@ def addresses(identity: Identity | None) -> frozenset[str]:
 def reviewing(exercise: sample_data.Exercise, identity: Identity | None) -> tuple[Reviewing, ...]:
     """Each of the exercise's gates in its window where the identity is
     paired, with the dossiers it may open there; () for none."""
+    return _paired(exercise, identity, OPEN_STATES)
+
+
+#: A gate's state once its window has closed: its results are in.
+PAST_STATES = frozenset({"results_in"})
+
+
+def _paired(
+    exercise: sample_data.Exercise, identity: Identity | None, states: frozenset[str]
+) -> tuple[Reviewing, ...]:
+    """Each gate in one of ``states`` where the identity is paired, with
+    its dossiers; () for none."""
     mine = addresses(identity)
     if not mine:
         return ()
@@ -55,7 +67,7 @@ def reviewing(exercise: sample_data.Exercise, identity: Identity | None) -> tupl
     for column in stages.plan_of(exercise.public_id).columns:
         if not isinstance(column, stages.Gate):
             continue
-        if rr_store.kept(exercise.public_id, column.key).state not in OPEN_STATES:
+        if rr_store.kept(exercise.public_id, column.key).state not in states:
             continue
         rows, _ = stages.assignments(exercise.public_id, column)
         seen: dict[str, stages.Dossier] = {}
@@ -80,6 +92,19 @@ def gates_for(
     return tuple(
         r.gate.key
         for r in reviewing(exercise, identity)
+        if any(d.public_id == dossier_id for d in r.dossiers)
+    )
+
+
+def past_gates_for(
+    exercise: sample_data.Exercise, identity: Identity | None, dossier_id: str
+) -> tuple[str, ...]:
+    """The keys of the gates whose results are in where the identity was
+    paired with the dossier: an outcome's evaluator view may open it to
+    them again (segment AD2V, ruling 79)."""
+    return tuple(
+        r.gate.key
+        for r in _paired(exercise, identity, PAST_STATES)
         if any(d.public_id == dossier_id for d in r.dossiers)
     )
 
