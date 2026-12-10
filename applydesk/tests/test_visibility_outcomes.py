@@ -83,6 +83,28 @@ def test_a_reset_closes_what_an_earlier_outcome_opened() -> None:
     assert visibility.current(views, ["o1", "o2"], visibility.CANDIDATES) == frozenset()
 
 
+def test_an_item_moved_past_its_outcome_is_not_carried_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex on #4465: ``o1`` adds ``g1.r1`` and ``o2`` continues it; Process
+    then moves ``g1`` between them. ``o1`` may no longer name it, so ``o2``
+    carries nothing on, though the item now comes before ``o2``."""
+    views = visibility.Views(
+        True,
+        {"o1:candidates": frozenset({"g1.r1"}), "o2:candidates": frozenset()},
+        {"o1:candidates": "add", "o2:candidates": "continue"},
+        {},
+    )
+    monkeypatch.setattr(visibility_grid, "_live", lambda exercise_id: {"g1.r1": 5})
+    released = (("o1", 3), ("o2", 8))
+    got = visibility_grid._resolved(views, EX, released, visibility.CANDIDATES)  # pyright: ignore[reportPrivateUsage]  -- the rule under test
+    assert got == frozenset()
+    # Before the move it was carried on.
+    monkeypatch.setattr(visibility_grid, "_live", lambda exercise_id: {"g1.r1": 1})
+    got = visibility_grid._resolved(views, EX, released, visibility.CANDIDATES)  # pyright: ignore[reportPrivateUsage]  -- the rule under test
+    assert got == {"g1.r1"}
+
+
 def test_a_past_evaluator_reads_their_dossier_again(monkeypatch: pytest.MonkeyPatch) -> None:
     grid = visibility_grid.grid(BLIND)
     gate = next(v for v in grid.views if not v.outcome)

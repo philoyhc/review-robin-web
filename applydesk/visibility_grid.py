@@ -298,14 +298,19 @@ def gate_at(exercise_id: str, gate_key: str) -> int:
 def _resolved(
     views: visibility.Views, exercise_id: str, released: Sequence[tuple[str, int]], audience: str
 ) -> frozenset[str]:
-    """The audience's current view over ``released``, read against the
-    live grid: only what was written before the latest such outcome."""
+    """The audience's current view over ``released``, each outcome's own
+    items read against the live grid at that outcome: only what was
+    written before it, so Process reordered after a save never carries an
+    item on through *Continue* or *Add* (Codex on #4465)."""
     if not released:
         return frozenset()
-    latest = released[-1][1]
+    at = dict(released)
     live = _live(exercise_id)
-    shown = visibility.current(views, [k for k, _ in released], audience)
-    return frozenset(i for i in shown if live.get(i, latest) < latest)
+
+    def admit(outcome: str, items: frozenset[str]) -> frozenset[str]:
+        return frozenset(i for i in items if live.get(i, at[outcome]) < at[outcome])
+
+    return visibility.current(views, [k for k, _ in released], audience, admit)
 
 
 def opened_again(

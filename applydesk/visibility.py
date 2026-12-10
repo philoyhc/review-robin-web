@@ -150,13 +150,23 @@ def gate_view(views: Views, gate_key: str) -> frozenset[str]:
     return _bounded(views, views.view(gate_key), EVALUATORS)
 
 
-def current(views: Views, outcome_keys: Iterable[str], audience: str) -> frozenset[str]:
+def current(
+    views: Views,
+    outcome_keys: Iterable[str],
+    audience: str,
+    admit: Callable[[str, frozenset[str]], frozenset[str]] | None = None,
+) -> frozenset[str]:
     """The audience's view after the outcomes released to it, given in
-    Process order: each continues, adds to or resets the one before."""
+    Process order: each continues, adds to or resets the one before.
+    ``admit`` keeps of an outcome's own items those it may still name, so
+    an item read against the wrong outcome is never carried on (Codex on
+    #4465)."""
     shown: frozenset[str] = frozenset()
     for outcome in outcome_keys:
         key = outcome_view(outcome, audience)
         own = views.view(key)
+        if admit is not None:
+            own = admit(outcome, own)
         mode = views.mode(key)
         if mode == "reset":
             shown = own
