@@ -1,7 +1,7 @@
 """Reading a photo answer back (segment AD4E rung 5): the applicant reads
 their own; the exercise's operators read every picture on a dossier; a
-dossier's `/me` page shows only pictures whose question is *Shown to
-evaluators*; each served `private, no-store` with an ETag, never at a public
+dossier's `/me` page shows only pictures whose question a gate's view
+names (segment AD2V); each served `private, no-store` with an ETag, never at a public
 URL; the pages draw the picture where its file name would be."""
 
 from __future__ import annotations
@@ -9,10 +9,10 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
-from applydesk import db, participant
-from applydesk.models import Application, Dossier, FormVersion
+from applydesk import db, participant, visibility
+from applydesk.models import Application, Dossier, Exercise, FormVersion, ViewItem
 from applydesk.tests.test_photo_answer import PHOTO, SCAN, _picture, _started, _url
 from applydesk.tests.test_submissions import open_form as open_form  # the fixture
 
@@ -26,14 +26,11 @@ def _submitted(open_form: str) -> tuple[Any, str, str]:
     client, draft_id, valid = _started(open_form)
     session = db.new_session()
     try:
-        draft = session.scalars(select(Application).where(Application.public_id == draft_id)).one()
-        version = session.get(FormVersion, draft.form_version_id)
-        assert version is not None
-        frozen = dict(version.frozen)
-        frozen["cards"] = [
-            {**c, "shown": True} if c.get("key") == SCAN else c for c in frozen["cards"]
-        ]
-        version.frozen = frozen
+        # The seed (segment AD2V): every gate's view until a save shows the
+        # document question alone.
+        exercise = session.scalars(select(Exercise).where(Exercise.public_id == open_form)).one()
+        session.execute(delete(ViewItem).where(ViewItem.exercise_id == exercise.id))
+        visibility.seed(session, exercise, [SCAN])
         session.commit()
     finally:
         session.close()

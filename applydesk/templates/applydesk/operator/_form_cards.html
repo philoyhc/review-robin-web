@@ -18,7 +18,7 @@
 
 {% import "applydesk/operator/_panel_pick.html" as pick %}
 
-{% macro field(c, summary, kept_size, card_types, pools, panels_url, open=False, dfields=()) %}
+{% macro field(c, summary, kept_size, card_types, pools, panels_url, open=False, dfields=(), ceiling="", vis_url="") %}
 {% set size = kept_size(c.ratio_w, c.ratio_h, c.kept_as) %}{% set longer = 1754 if c.kept_as == "document" else 600 %}
 <article class="fc" data-kind="field" data-type="{{ c.type }}"{% if open %} data-open{% endif %} data-key="{{ c.key }}">
   <div class="fc-head">
@@ -32,7 +32,7 @@
       <span class="fc-chips">
         <span class="fc-tsum" data-sum="type" title="{{ summary(c) }}">{{ summary(c) }}</span>
         <span class="chip {{ 'chip-req' if c.required else 'chip-mute' }}" data-sum="required">{{ "Required" if c.required else "Optional" }}</span>
-        <span class="chip {{ 'chip-info' if c.shown else 'chip-mute' }}" data-sum="shown">{{ "Shown to evaluators" if c.shown else "Not shown" }}</span>
+        {% if ceiling %}<span class="chip chip-mute" data-sum="ceiling">{{ ceiling }}</span>{% endif %}
       </span>
     </div>
     <select class="fc-type" data-f="type" aria-label="Card type">
@@ -101,10 +101,9 @@
     <div class="fc-row fc-flags">
       {# A lone setting in a form: a checkbox (ruling 64, U5). #}
       <label class="dt-check g-req"><input type="checkbox" data-f="required"{% if c.required %} checked{% endif %}> Required</label>
-      <span class="seg" role="group" aria-label="Who sees it">
-        <button type="button" data-f="shown" data-v="true" aria-pressed="{{ 'true' if c.shown else 'false' }}">Shown to evaluators</button>
-        <button type="button" data-f="shown" data-v="false" aria-pressed="{{ 'false' if c.shown else 'true' }}">Not shown</button>
-      </span>
+      {# Who reads the answer is the Visibility page's (segment AD2V): the
+         card names its ceiling, set there. #}
+      <span class="muted fc-vis" data-fc-vis>Who reads it is set on <a href="{{ vis_url }}">Visibility</a>{% if ceiling %}: {{ ceiling }}{% endif %}.</span>
     </div>
     {{ foot(True) }}
   </div>

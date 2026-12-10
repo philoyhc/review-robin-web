@@ -23,12 +23,12 @@
       {% for c in cards %}
         {% if c.kind == "section" %}{{ fc.section(c) }}
         {% elif c.kind == "pagebreak" %}{{ fc.pagebreak(c.key) }}
-        {% else %}{{ fc.field(c, summary, kept_size, card_types, people, url('/operator/exercises/' ~ exercise.public_id ~ '/panels'), open=single, dfields=dfields) }}{% endif %}
+        {% else %}{{ fc.field(c, summary, kept_size, card_types, people, url('/operator/exercises/' ~ exercise.public_id ~ '/panels'), open=single, dfields=dfields, ceiling=ceilings.get(c.key, ''), vis_url=url('/operator/exercises/' ~ exercise.public_id ~ '/visibility')) }}{% endif %}
       {% endfor %}
     </div>
     {# What +Question, +Section and +Page break add: the same macros as the
        server's own cards. #}
-    <template id="fb-new-field">{{ fc.field(blank, summary, kept_size, card_types, people, url('/operator/exercises/' ~ exercise.public_id ~ '/panels'), open=True, dfields=dfields) }}</template>
+    <template id="fb-new-field">{{ fc.field(blank, summary, kept_size, card_types, people, url('/operator/exercises/' ~ exercise.public_id ~ '/panels'), open=True, dfields=dfields, vis_url=url('/operator/exercises/' ~ exercise.public_id ~ '/visibility')) }}</template>
     <template id="fb-new-section">{{ fc.section(blank_section, open=True) }}</template>
     <template id="fb-new-pagebreak">{{ fc.pagebreak() }}</template>
   </div>
@@ -174,13 +174,10 @@
     var sum = card.querySelector('[data-sum="type"]');
     sum.textContent = summary(card);
     sum.title = sum.textContent;
-    var req = pressed(card, "required"), shown = pressed(card, "shown");
+    var req = pressed(card, "required");
     var r = card.querySelector('[data-sum="required"]');
     r.textContent = req ? "Required" : "Optional";
     r.className = "chip " + (req ? "chip-req" : "chip-mute");
-    var v = card.querySelector('[data-sum="shown"]');
-    v.textContent = shown ? "Shown to evaluators" : "Not shown";
-    v.className = "chip " + (shown ? "chip-info" : "chip-mute");
     var as = keptAs(card);
     var k = kept(val(card, "ratio_w"), val(card, "ratio_h"), as);
     card.querySelector('[data-sum="kept"]').textContent = k
@@ -223,8 +220,6 @@
       var b = el("button", "fb-o-item", val(card, "label") || (card.dataset.type === "text" ? "Untitled text" : "Untitled question"));
       b.type = "button"; b.addEventListener("click", function () { goTo(card); });
       li.appendChild(b);
-      var shown = pressed(card, "shown");
-      li.appendChild(el("span", "chip " + (shown ? "chip-info" : "chip-mute"), shown ? "Shown" : "Not shown"));
       ol.appendChild(li);
       if (card.dataset.type !== "text") { questions += 1; if (pressed(card, "required")) required += 1; }
     });
@@ -413,7 +408,7 @@
         return {
           kind: kind, key: key, type: card.dataset.type, label: val(card, "label"), help: val(card, "help"),
           min: val(card, "min"), max: val(card, "max"), step: val(card, "step"), options: val(card, "options"),
-          exclusive: pressed(card, "exclusive"), required: pressed(card, "required"), shown: pressed(card, "shown"),
+          exclusive: pressed(card, "exclusive"), required: pressed(card, "required"),
           pool: card.querySelector('[data-f="pool"]').value,
           prefill: prefillOf(card), prefill_mode: prefillOf(card) ? (pressedV(card, "prefill_mode") || "edit") : "",
           ratio_w: val(card, "ratio_w"), ratio_h: val(card, "ratio_h"), kept_as: keptAs(card),

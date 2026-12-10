@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import random
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, TypedDict
@@ -580,7 +580,6 @@ class FormCard:
     kept_as: str = "photo"
     pool: str = "institution"  # Select people: "institution" or a Panel key
     required: bool = False
-    shown: bool = False  # shown to evaluators; a new card is not
     # Its handle (segment AD2D; AD-45): ``q<n>``, kept through a rename, so
     # a rule names the question by it. Blank on a card no save has keyed.
     key: str = ""
@@ -596,10 +595,9 @@ SAMPLE_FORM: tuple[FormCard, ...] = (
         "field",
         "text",
         "Your proposed project",
-        help=("Tell us what you will work on and how. Evaluators read the questions marked shown."),
-        shown=True,
+        help="Tell us what you will work on and how. Evaluators read what their stage shows.",
     ),
-    FormCard("field", "string", "Project title", min="1", max="120", required=True, shown=True),
+    FormCard("field", "string", "Project title", min="1", max="120", required=True),
     FormCard(
         "field",
         "string",
@@ -607,7 +605,6 @@ SAMPLE_FORM: tuple[FormCard, ...] = (
         help="What the project asks, why it matters, and what the semester will produce.",
         max="2000",
         required=True,
-        shown=True,
     ),
     FormCard(
         "field",
@@ -615,7 +612,6 @@ SAMPLE_FORM: tuple[FormCard, ...] = (
         "Methods",
         help="How the work will be done, with a timeline by month.",
         max="2000",
-        shown=True,
     ),
     FormCard(
         "field",
@@ -626,7 +622,6 @@ SAMPLE_FORM: tuple[FormCard, ...] = (
         max="6",
         step="1",
         required=True,
-        shown=True,
     ),
     FormCard(
         "field",
@@ -635,7 +630,6 @@ SAMPLE_FORM: tuple[FormCard, ...] = (
         help="Choose the closest.",
         options="Life Sciences, Engineering, Humanities",
         required=True,
-        shown=True,
     ),
     FormCard("pagebreak"),
     FormCard("section", label="About you"),
@@ -673,10 +667,8 @@ _RA_FORM: tuple[FormCard, ...] = (
         "text",
         "Applying to be a Residential Assistant",
         help=(
-            "Your name and email come from your sign-in."
-            " Evaluators read the questions marked shown."
+            "Your name and email come from your sign-in. Evaluators read what their stage shows."
         ),
-        shown=True,
     ),
     FormCard("field", "string", "Preferred name", max="60"),
     FormCard("field", "string", "Matriculation number", min="9", max="9", required=True),
@@ -686,7 +678,6 @@ _RA_FORM: tuple[FormCard, ...] = (
         "Year of study",
         options="Year 1, Year 2, Year 3, Year 4, Graduate",
         required=True,
-        shown=True,
     ),
     FormCard(
         "field",
@@ -696,7 +687,6 @@ _RA_FORM: tuple[FormCard, ...] = (
             "Arts and Social Sciences, Business, Computing, Engineering, Law, Medicine, Science"
         ),
         required=True,
-        shown=True,
     ),
     FormCard(
         "field",
@@ -705,7 +695,6 @@ _RA_FORM: tuple[FormCard, ...] = (
         help="Yes if you are an RA this year and apply to return.",
         options="Yes, No",
         required=True,
-        shown=True,
     ),
     FormCard(
         "field",
@@ -714,7 +703,6 @@ _RA_FORM: tuple[FormCard, ...] = (
         help="The house you would serve in.",
         options=", ".join(RESIDENCES),
         required=True,
-        shown=True,
     ),
     FormCard("pagebreak"),
     FormCard("section", label="Your application"),
@@ -725,7 +713,6 @@ _RA_FORM: tuple[FormCard, ...] = (
         help="What you would bring to your house's residents.",
         max="2000",
         required=True,
-        shown=True,
     ),
     FormCard(
         "field",
@@ -733,7 +720,6 @@ _RA_FORM: tuple[FormCard, ...] = (
         "Relevant experience",
         help="Leadership, peer support or community work.",
         max="2000",
-        shown=True,
     ),
     FormCard("field", "photo", "Photo", help="A recent head-and-shoulders photo."),
 )
@@ -782,6 +768,23 @@ def form_cards(exercise_id: str) -> tuple[FormCard, ...]:
         replace(c, pool="institution") if c.type == "people" and c.pool not in pools else c
         for c in cards
     )
+
+
+#: The questions each sample showed evaluators before views (segment
+#: AD2V): `seed()` stores them as the sample's seed, every gate's view
+#: until its views are first saved; keyed as `sample_form` keys them.
+_SEEN: Mapping[str, frozenset[str]] = {
+    "sample": frozenset({"q2", "q3", "q4", "q5", "q6", "q7"}),
+    "wa9juxbc2t": frozenset({"q2", "q5", "q6", "q7", "q8", "q11", "q12"}),
+}
+
+
+def sample_seen(exercise_id: str) -> frozenset[str]:
+    """The keys of the sample's questions its seed shows every gate; none
+    for an empty draft or an ordinary exercise."""
+    if _blank_form(exercise_id):
+        return frozenset()
+    return _SEEN["wa9juxbc2t" if exercise_id == "wa9juxbc2t" else "sample"]
 
 
 def sample_form(exercise_id: str) -> tuple[FormCard, ...]:

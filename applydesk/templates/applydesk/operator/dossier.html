@@ -71,7 +71,7 @@
 <section class="card" data-od-card="{{ 'shown' if flag else 'not-shown' }}">
   <h2>{{ heading }}</h2>
   <p class="muted em-help">{{ help }}</p>
-  <dl class="facts">{% for f in dfields if f.shown == flag %}{% set v = dfield_text(entry.fields.get(f.key)) %}<dt>{{ f.label }}</dt><dd{% if not v %} class="muted"{% endif %}>{{ v or "—" }}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl>
+  <dl class="facts">{% for f in dfields if (f.key in seen_keys) == flag %}{% set v = dfield_text(entry.fields.get(f.key)) %}<dt>{{ f.label }}</dt><dd{% if not v %} class="muted"{% endif %}>{{ v or "—" }}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl>
 </section>
 {% endfor %}
 {% endif %}

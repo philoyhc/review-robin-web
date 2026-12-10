@@ -36,6 +36,16 @@ CEILINGS: tuple[tuple[str, str], ...] = (
 )
 
 
+def ceiling_labels(exercise_id: str) -> dict[str, str]:
+    """Each form question's or dossier field's ceiling, by key, as the
+    Visibility page names it; none where it has no limit. Its Form and
+    Create dossiers cards show it (segment AD2V)."""
+    names = dict(CEILINGS)
+    return {
+        k: names.get(c, c) for k, c in visibility.of(exercise_id).ceilings.items() if c in names
+    }
+
+
 @dataclass(frozen=True)
 class View:
     """One column: a gate's evaluators, or an outcome's audience."""
@@ -55,7 +65,6 @@ class Item:
     label: str
     note: str  # its kind, as the row says it
     since: int  # the place of the gate or outcome that writes it; -1 for the form's and fields'
-    seeded: bool  # now *Shown to evaluators*: in every gate's view at the migration
     ceilinged: bool  # a form question or dossier field, which carries a ceiling
 
 
@@ -86,12 +95,10 @@ def grid(exercise_id: str) -> Grid:
         if isinstance(column, stages.Gate):
             views.append(View(column.key, title, "evaluators", at, False))
             rows = [
-                Item(f"{column.key}.{r.key}", r.name or f"Result {n}", "Result", at, False, False)
+                Item(f"{column.key}.{r.key}", r.name or f"Result {n}", "Result", at, False)
                 for n, r in enumerate(column.results, 1)
             ]
-            rows.append(
-                Item(f"{column.key}.entry", "Entry and its reason", "Entry", at, False, False)
-            )
+            rows.append(Item(f"{column.key}.entry", "Entry and its reason", "Entry", at, False))
             later.append(Group(title, tuple(rows)))
         else:
             for audience, _ in AUDIENCES:
@@ -99,20 +106,16 @@ def grid(exercise_id: str) -> Grid:
             later.append(
                 Group(
                     title,
-                    (
-                        Item(
-                            f"{column.key}.reason", "Decision's reason", "Reason", at, False, False
-                        ),
-                    ),
+                    (Item(f"{column.key}.reason", "Decision's reason", "Reason", at, False),),
                 )
             )
     questions = tuple(
-        Item(c.key, c.label, "Photo" if c.type == "photo" else "Question", -1, c.shown, True)
+        Item(c.key, c.label, "Photo" if c.type == "photo" else "Question", -1, True)
         for c in sample_data.form_cards(exercise_id)
         if c.kind == "field" and c.type != "text" and c.label and c.key
     )
     fields = tuple(
-        Item(f.key, f.label, "Dossier field", -1, f.shown, True)
+        Item(f.key, f.label, "Dossier field", -1, True)
         for f in dossier_fields.of(exercise_id)
         if f.key
     )
@@ -352,23 +355,37 @@ def candidate_view(views: visibility.Views, exercise_id: str, row_key: str) -> f
 
 def reader_keys(
     found: sample_data.Exercise,
-    app: sample_data.Application,
     gates: tuple[str, ...],
     past: tuple[str, ...],
 ) -> frozenset[str]:
     """What a reader of a dossier's `/me` page sees (segment AD2V). Before
-    the exercise's views are first saved, as before: the questions the
-    answered version marks *Shown to evaluators*. Once saved, an evaluator's
+    the exercise's views are first saved, the seed, every gate's view
+    then (read by key, so a question only the answered version asks is
+    there too). Once saved, an evaluator's
     admitting gates' views, with what released outcomes open to them again
     as a past evaluator of ``past``; an operator (neither), viewing it as
     evaluators see it, every gate's."""
-    from applydesk import extract
-
     views = visibility.of(found.public_id)
     if not views.saved:
-        return extract.shown_keys(found, app)
+        return visibility.gate_view(views, visibility.SEED)
     if not gates and not past:
         return evaluator_keys(views, found.public_id, all_gate_keys(found.public_id))
     return evaluator_keys(views, found.public_id, gates) | opened_again(
         views, found.public_id, past
+    )
+
+
+def evaluators_split(
+    found: sample_data.Exercise, app: sample_data.Application
+) -> tuple[tuple[tuple[str, str, str], ...], tuple[tuple[str, str, str], ...]]:
+    """The answers some evaluator reads and those none does (segment
+    AD2V), as the operator's dossier page and the applicant's own page
+    split them: by what any gate's view names (the seed, before a save)."""
+    from applydesk import extract
+
+    shown = reader_keys(found, (), ())
+    every = extract.question_keys(found, app)
+    return (
+        extract.viewed_answers(found, app, shown),
+        extract.viewed_answers(found, app, every - shown),
     )

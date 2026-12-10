@@ -10,7 +10,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from applydesk import sample_data
+from applydesk import sample_data, visibility_grid
 from applydesk.sample_data import FormCard, card_summary, kept_size
 from applydesk.tests._host import host_with
 
@@ -63,15 +63,21 @@ def test_cards_load_collapsed_and_carry_their_buttons(client: TestClient) -> Non
     )
 
 
-def test_every_card_has_its_own_visibility(client: TestClient) -> None:
-    text = _form(client)
-    fields = [c for c in sample_data.SAMPLE_FORM if c.kind == "field"]
-    assert text.count('aria-label="Who sees it"') == len(fields)
-    shown = sum(c.shown for c in fields)
-    assert (
-        text.count('<span class="chip chip-info" data-sum="shown">Shown to evaluators</span>')
-        == shown
+def test_every_card_points_to_visibility_and_names_its_ceiling(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Segment AD2V rung 7: who reads an answer is the Visibility page's;
+    a card links there, with the ceiling set on it."""
+    fields = [c for c in sample_data.sample_form(EX) if c.kind == "field"]
+    first = fields[0]
+    monkeypatch.setattr(
+        visibility_grid, "ceiling_labels", lambda _: {first.key: "Never to candidates"}
     )
+    text = _form(client)
+    assert 'data-f="shown"' not in text and 'data-sum="shown"' not in text
+    assert text.count("data-fc-vis>") == len(fields) + 1  # and the new card's template
+    assert text.count('data-sum="ceiling">Never to candidates</span>') == 1
+    assert "Who reads it is set on" in text and ": Never to candidates." in text
 
 
 def test_save_posts_to_the_database_with_the_revision(client: TestClient) -> None:

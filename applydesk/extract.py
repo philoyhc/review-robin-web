@@ -319,16 +319,6 @@ def _answers(
     return [known.get(c.key) or _form_answer(e, a, c, asked) for c in questions]
 
 
-def answered_by(
-    e: Exercise, a: sample_data.Application
-) -> tuple[tuple[tuple[str, str, str], ...], tuple[tuple[str, str, str], ...]]:
-    """`keyed_answers` on the version the application answers (segment
-    AD4B), else the live form's: what a dossier page reads, so a question a
-    later version added is read where it was answered (segment AD4E)."""
-    asked = answered_form(a.public_id)
-    return keyed_answers(e, a, asked.cards if asked else None)
-
-
 def viewed_answers(
     e: Exercise, a: sample_data.Application, keys: frozenset[str]
 ) -> tuple[tuple[str, str, str], ...]:
@@ -346,17 +336,6 @@ def viewed_answers(
         (c.label, value or "—", c.key if c.type == "photo" else "")
         for c, value in zip(asked, _answers(e, a, asked, cards), strict=True)
         if c.key in keys
-    )
-
-
-def shown_keys(e: Exercise, a: sample_data.Application) -> frozenset[str]:
-    """The keys of the questions the answered version marks *Shown to
-    evaluators*: what an evaluator reads before the exercise's views are
-    first saved (segment AD2V)."""
-    asked_form = answered_form(a.public_id)
-    cards = sample_data.form_cards(e.public_id) if asked_form is None else asked_form.cards
-    return frozenset(
-        c.key for c in cards if c.kind == "field" and c.type != "text" and c.label and c.shown
     )
 
 
@@ -383,40 +362,37 @@ def form_answers(
     e: Exercise,
     a: sample_data.Application,
     cards: tuple[sample_data.FormCard, ...] | None = None,
-) -> tuple[tuple[tuple[str, str], ...], tuple[tuple[str, str], ...]]:
+) -> tuple[tuple[str, str], ...]:
     """`keyed_answers` without the keys: (question, answer) pairs."""
-    shown, hidden = keyed_answers(e, a, cards)
-    return tuple((q, v) for q, v, _ in shown), tuple((q, v) for q, v, _ in hidden)
+    return tuple((q, v) for q, v, _ in keyed_answers(e, a, cards))
 
 
 def keyed_answers(
     e: Exercise,
     a: sample_data.Application,
     cards: tuple[sample_data.FormCard, ...] | None = None,
-) -> tuple[tuple[tuple[str, str, str], ...], tuple[tuple[str, str, str], ...]]:
+) -> tuple[tuple[str, str, str], ...]:
     """The application as its form asks it (AD-26), the same answers
     Extract writes: each question of the Form's cards, in order, "—" where
-    it has none; split into shown to evaluators and not shown. Text blocks
-    and unlabeled questions are not questions; the title is the page's own.
-    ``cards`` is the version the application answers (segment AD4B), else
-    the live form's."""
-    shown: list[tuple[str, str, str]] = []
-    hidden: list[tuple[str, str, str]] = []
+    it has none. Text blocks and unlabeled questions are not questions; the
+    title is the page's own. ``cards`` is the version the application
+    answers (segment AD4B), else the live form's. Who reads which is the
+    views' (segment AD2V, `visibility_grid.evaluators_split`)."""
     asked = tuple(
         c
         for c in (sample_data.form_cards(e.public_id) if cards is None else cards)
         if c.kind == "field" and c.type != "text" and c.label
     )
-    for c, value in zip(asked, _answers(e, a, asked, cards), strict=True):
-        # A photo question with its key, so a page draws its picture where
-        # its file name would be (segment AD4E); any other question with
-        # none, so a picture kept from when it asked for a photo is not
-        # drawn, nor served on the evaluator's route, which reads these keys
-        # (Codex on cordware#246). Operators and the applicant still reach
-        # it by its URL, as they may.
-        key = c.key if c.type == "photo" else ""
-        (shown if c.shown else hidden).append((c.label, value or "—", key))
-    return tuple(shown), tuple(hidden)
+    # A photo question with its key, so a page draws its picture where
+    # its file name would be (segment AD4E); any other question with
+    # none, so a picture kept from when it asked for a photo is not
+    # drawn, nor served on the evaluator's route, which reads these keys
+    # (Codex on cordware#246). Operators and the applicant still reach
+    # it by its URL, as they may.
+    return tuple(
+        (c.label, value or "—", c.key if c.type == "photo" else "")
+        for c, value in zip(asked, _answers(e, a, asked, cards), strict=True)
+    )
 
 
 def _results(c: stages.Cell | None, g: stages.Gate) -> list[str]:
@@ -601,7 +577,7 @@ def _form(e: Exercise) -> Table:
     """The form's cards in order, each as the Form page sets it."""
     header = (
         "order", "kind", "type", "label", "help", "min", "max", "step",
-        "options", "choose", "required", "shown_to_evaluators", "pool",
+        "options", "choose", "required", "pool",
     )  # fmt: skip
     body = [
         [
@@ -616,7 +592,6 @@ def _form(e: Exercise) -> Table:
             c.options,
             ("one" if c.exclusive else "any") if c.type == "list" else "",
             _yes(c.required),
-            _yes(c.shown),
             c.pool if c.type == "people" else "",
         ]  # fmt: skip
         for i, c in enumerate(sample_data.form_cards(e.public_id), 1)

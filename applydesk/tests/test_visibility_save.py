@@ -130,6 +130,8 @@ def test_a_ticked_cell_its_ceiling_bars_is_refused_and_a_ceiling_is_kept() -> No
     kept = _post(client, ceilings={q: "candidates"}, items={gate.key: [q]})
     assert kept.status_code == 200, kept.text
     assert visibility.of(EX).ceilings[q] == "candidates"
+    # Its card names it (rung 7).
+    assert visibility_grid.ceiling_labels(EX) == {q: "Never to candidates"}
 
 
 def test_a_ceiling_on_a_form_never_saved_is_refused() -> None:

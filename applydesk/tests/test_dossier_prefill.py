@@ -94,7 +94,6 @@ def _card(**kw: Any) -> dict[str, Any]:
         "pool": "",
         "exclusive": True,
         "required": False,
-        "shown": True,
     }
     return base | kw
 

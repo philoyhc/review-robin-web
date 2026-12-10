@@ -2721,20 +2721,6 @@ def _pick(value: str, allowed: tuple[str, ...]) -> str:
     return value if value in allowed else allowed[0]
 
 
-def _evaluators_split(
-    exercise: sample_data.Exercise, app: sample_data.Application
-) -> tuple[tuple[tuple[str, str, str], ...], tuple[tuple[str, str, str], ...]]:
-    """The answers evaluators read and those they do not (segment AD2V):
-    before the exercise's views are saved, by *Shown to evaluators*; once
-    saved, by what any gate's view names (the cumulative read)."""
-    shown = visibility_grid.reader_keys(exercise, app, (), ())
-    every = extract.question_keys(exercise, app)
-    return (
-        extract.viewed_answers(exercise, app, shown),
-        extract.viewed_answers(exercise, app, every - shown),
-    )
-
-
 @router.get("/exercises/{exercise_id}/dossiers/{dossier_id}", name="applydesk_operator_dossier")
 def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
     """A dossier as the operator sees it (ruling 64, U20; segment AD1P):
@@ -2770,12 +2756,15 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
                 cells=held.cells if held else {},
                 going_on=stages.going_on,
                 shown=(),
+                # What some gate's view names (segment AD2V): its fields
+                # split by it, as an application's answers are.
+                seen_keys=visibility_grid.reader_keys(exercise, (), ()),
             )
     app = dossier_or_404(exercise, dossier_id)
     if app.state == "Draft":  # no dossier until it is submitted (ruling 32)
         raise HTTPException(status_code=404)
     row = next((r for r in plan.rows if r.dossier.key == app.public_id), None)
-    answered = _evaluators_split(exercise, app)
+    answered = visibility_grid.evaluators_split(exercise, app)
     return render(
         request,
         "applydesk/operator/dossier.html",
@@ -3002,6 +2991,12 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         vis_unseen=visibility_grid.unseen,
         vis_modes=visibility_grid.MODES,
         vis_ceilings=visibility_grid.CEILINGS,
+        # A question's or dossier field's ceiling, on its card (segment AD2V).
+        ceilings=(
+            visibility_grid.ceiling_labels(exercise.public_id)
+            if section in ("form", "process", "dossiers")
+            else {}
+        ),
         # The Form's Who may apply as stored (ruling 84): unset reads open.
         who_may_apply=exercise_store.eligibility_of(exercise.eligibility) or "open",
         # Segment AD2N: whether the Setup row shows Invitees, so Process

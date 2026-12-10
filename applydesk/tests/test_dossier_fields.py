@@ -180,7 +180,6 @@ def test_process_s_save_keeps_the_fields_and_refuses_a_bad_one() -> None:
                 "options": "Physics, Chemistry",
                 "exclusive": True,
                 "required": True,
-                "shown": True,
             },
             {"key": "", "label": "Year", "type": "integer", "min": "1", "max": "4"},
         ],

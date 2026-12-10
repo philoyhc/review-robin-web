@@ -141,8 +141,8 @@ def test_required_and_visibility_toggle(page: Page) -> None:
     required.click()
     assert not required.is_checked()
     assert card.locator('[data-sum="required"]').text_content() == "Optional"
-    card.locator('[data-f="shown"][data-v="true"]').click()
-    assert card.locator('[data-sum="shown"]').text_content() == "Shown to evaluators"
+    # Who reads it is the Visibility page's (segment AD2V rung 7).
+    assert "Visibility" in card.locator("[data-fc-vis]").inner_text()
     assert "Matriculation number" in page.locator("[data-fb-outline]").inner_text()
 
 
@@ -196,7 +196,7 @@ def test_new_adds_an_open_string_card_after_this_one(page: Page) -> None:
     assert added.get_attribute("data-type") == "string"
     assert added.get_attribute("data-open") is not None
     assert added.locator('[data-f="label"]').evaluate("e => e === document.activeElement")
-    assert added.locator('[data-sum="shown"]').text_content() == "Not shown"  # the safer side
+    assert added.locator('[data-sum="ceiling"]').count() == 0  # no ceiling yet
     added.locator('[data-f="label"]').fill("Supervisor's name")
     assert "Supervisor's name" in page.locator("[data-fb-outline]").inner_text()
     assert "10 questions" in page.locator("[data-fb-counts]").inner_text()

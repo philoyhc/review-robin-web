@@ -5,8 +5,9 @@ A view is a set of dossier item keys: a gate's (``view`` the gate's key),
 what its evaluators see during its window; an outcome's, per audience
 (``<outcome>:candidates`` / ``<outcome>:evaluators``), what it opens once
 released. Until an exercise's views are first saved on its Visibility
-page, each gate's view is the items *Shown to evaluators* and each
-outcome's is empty, so nothing changes on upgrade (the plan's Status).
+page, each gate's view is its seed (``SEED``: what *Shown to evaluators*
+showed before the switch retired, kept by the migration that dropped it;
+a sample's, by `seed`) and each outcome's is empty.
 
 An outcome's view follows the previous outcome's for the same audience
 (``continue``, ``add`` or ``reset``); `current` resolves them in Process
@@ -33,6 +34,9 @@ EVALUATORS = "evaluators"
 AUDIENCES = (CANDIDATES, EVALUATORS)
 
 MODES = ("continue", "add", "reset")
+
+#: The seed's view key: every gate's view until the first save.
+SEED = "*"
 
 #: A ceiling's value, and the audiences it bars (ruling 71).
 CEILINGS: Mapping[str, frozenset[str]] = {
@@ -61,20 +65,6 @@ class Views:
 
     def mode(self, key: str) -> str:
         return self.modes.get(key, "continue")
-
-
-def _shown_items(exercise_id: str) -> frozenset[str]:
-    """The items *Shown to evaluators* now: every gate's view before the
-    exercise's first save."""
-    questions = {
-        c.key
-        for c in sample_data.form_cards(exercise_id)
-        if c.kind == "field" and c.type != "text" and c.label and c.key and c.shown
-    }
-    # Dossier fields are not seeded: no evaluator page drew them before
-    # views (the cumulative read), and an application's dossier holds none
-    # until AD4F writes them.
-    return frozenset(questions)
 
 
 def _gate_keys(exercise_id: str) -> tuple[str, ...]:
@@ -125,11 +115,13 @@ def of(exercise_id: str) -> Views:
     items: dict[str, set[str]] = {}
     if saved:
         for view, item in stored:
-            items.setdefault(view, set()).add(item)
+            if view != SEED:  # a save replaces the seed; never read after
+                items.setdefault(view, set()).add(item)
     else:
-        shown = _shown_items(exercise_id)
+        seeded = {item for view, item in stored if view == SEED}
+        items[SEED] = seeded
         for gate in _gate_keys(exercise_id):
-            items[gate] = set(shown)
+            items[gate] = set(seeded)
     return Views(
         saved,
         {k: frozenset(v) for k, v in items.items()},
@@ -174,6 +166,27 @@ def current(
             shown = shown | own
         # "continue" keeps what the previous outcome showed.
     return _bounded(views, shown, audience)
+
+
+def seed_sample(session: Session, exercise: Exercise) -> int:
+    """Store a sample's seed, the questions it showed evaluators before
+    views (`applydesk.seed`). Returns the items added. Flushes."""
+    return seed(session, exercise, sample_data.sample_seen(exercise.public_id))
+
+
+def seed(session: Session, exercise: Exercise, keys: Iterable[str]) -> int:
+    """Store ``keys`` as the exercise's seed, once: not after its views are
+    saved, nor over a seed already kept. Returns the items added. Flushes."""
+    kept = session.scalar(select(VisibilityRow.id).where(VisibilityRow.exercise_id == exercise.id))
+    held = session.scalar(
+        select(ViewItem.id).where(ViewItem.exercise_id == exercise.id, ViewItem.view == SEED)
+    )
+    if kept is not None or held is not None:
+        return 0
+    items = sorted(set(keys))
+    session.add_all(ViewItem(exercise_id=exercise.id, view=SEED, item=k) for k in items)
+    session.flush()
+    return len(items)
 
 
 class Refused(Exception):

@@ -2132,8 +2132,7 @@
         step: num ? dq(row, "step").value : "",
         options: type === "list" ? dq(row, "options").value : "",
         exclusive: dq(row, "exclusive").checked,
-        required: dq(row, "required").checked,
-        shown: dq(row, "shown").checked
+        required: dq(row, "required").checked
       };
     });
   }
@@ -2141,7 +2140,7 @@
     var type = dq(row, "type").value;
     row.querySelector("[data-df-name]").textContent = dq(row, "label").value.trim() || "Untitled field";
     row.querySelector("[data-df-sum]").textContent = DF_TYPES[type]
-      + (dq(row, "required").checked ? " · Required" : "") + (dq(row, "shown").checked ? " · Shown to evaluators" : "");
+      + (dq(row, "required").checked ? " · Required" : "") + (row.dataset.dfCeiling ? " · " + row.dataset.dfCeiling : "");
     row.querySelectorAll("[data-df-g]").forEach(function (g) {
       var want = g.dataset.dfG;
       g.hidden = !(want === type || (want === "number" && (type === "integer" || type === "decimal")));

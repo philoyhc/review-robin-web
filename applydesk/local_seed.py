@@ -239,13 +239,33 @@ def _field(label: str, of_type: str = "string", **over: object) -> dict[str, obj
         "options": "",
         "exclusive": True,
         "required": False,
-        "shown": True,
         "pool": "institution",
         "ratio_w": "4",
         "ratio_h": "5",
     }
     card.update(over)
     return card
+
+
+def _seed_views(public_id: str, kept_from: Sequence[str] = ()) -> None:
+    """What every gate's evaluators read until the exercise's views are
+    saved (segment AD2V): each question but those ``kept_from``."""
+    from applydesk import form_store, visibility
+
+    form = form_store.stored(public_id)
+    keys = [
+        c.key
+        for c in (form.cards if form else ())
+        if c.kind == "field" and c.type != "text" and c.label not in kept_from
+    ]
+    session = db.new_session()
+    try:
+        exercise = session.scalar(select(Exercise).where(Exercise.public_id == public_id))
+        if exercise is not None:
+            visibility.seed(session, exercise, keys)
+            session.commit()
+    finally:
+        session.close()
 
 
 def _when(at: datetime) -> str:
@@ -293,7 +313,6 @@ def open_form(client: TestClient, owner: Person, settings: IdentitySettings) -> 
             kept_as="document",
             ratio_w="210",
             ratio_h="297",
-            shown=False,
         ),
     ]
     form: dict[str, object] = {
@@ -303,6 +322,7 @@ def open_form(client: TestClient, owner: Person, settings: IdentitySettings) -> 
         "cards": cards,
     }
     _ok(client.post(f"{base}/form", json=form), "Form's Save")
+    _seed_views(public_id, kept_from=("Proof of residence",))
 
     zone = ZoneInfo(sample_data.DEFAULT_TIMEZONE)
     now = datetime.now(zone).replace(second=0, microsecond=0)

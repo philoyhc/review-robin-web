@@ -53,8 +53,7 @@ def test_a_saved_answer_is_shown_and_extracted(open_form: str) -> None:
     application = sample_data.application(open_form, app_id)
     assert application is not None
     e = exercise_or_404(open_form)
-    shown, hidden = extract.form_answers(e, application)
-    answers = dict(shown + hidden)
+    answers = dict(extract.form_answers(e, application))
     assert answers["Project title"] == "Rooftop bees"
     assert answers["Mentor"] == "a@example.edu; b@example.edu"
     header, rows = extract.applications(e, rows="all", drafts=True)
