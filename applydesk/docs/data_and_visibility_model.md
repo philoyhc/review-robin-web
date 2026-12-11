@@ -14,7 +14,7 @@ Some of it is derived from those: a gate's results, and an outcome's value and c
 | | Place | What it is for | Who reads it |
 |---|---|---|---|
 | 1 | **The store**: the database tables | The one source of truth. Everything collected or derived is kept here. | Apply Desk itself; people only through 2 and 3 |
-| 2 | **The dossier**: a page per candidate | What people need to read on screen, item by item, each item with its own visibility grants | Operators, applicants and evaluators, as each item's grants allow |
+| 2 | **The dossier**: a page per candidate | What people need to read on screen, item by item, each item shown by the views that name it | Operators, applicants and evaluators, as the views allow |
 | 3 | **Extraction**: CSV files | Data taken offline. By default the dossier's content; it may carry more from the store | Operators only |
 
 The rule between them:
@@ -62,14 +62,15 @@ The page a candidate's readers open. It is displayable; what each reader sees of
 - **Whose it is** (ruling 70): a dossier belongs to a **candidate**, the person or people it is about. An **applicant** is a candidate who submitted through a Form. A candidate from *Create dossiers* is not an applicant.
 - **What it holds** (ruling 68): every section of the submitted form (when there is one), every gate's results and every outcome, plus any operator entry marked as a dossier item (ruling 70).
 - **A photo is an item like any other** (rulings 70, 71): shown as the views say, even in a blind exercise. Blind review's redaction (ruling 6) covers the name and identifiers, not a photo, because a blind exercise may ask for a photo or screenshot that does not identify anyone. An operator who wants a face hidden from evaluators leaves it out of their views, or sets its ceiling to *never to evaluators*.
-- **Who sees an item, and when, is set where people read** (ruling 79, superseding the per-item grants of rulings 26, 33, 68 and 71):
-  - **Each gate × panel** sets what that panel's evaluators see during the gate, assigned evaluators and the whole panel apart. Its window is the gate's review window: once the gate closes, its evaluators see nothing of it unless an outcome opens it to them.
-  - **Each outcome** sets what becomes visible to candidates and to evaluators of past gates, from its release to that audience (ruling 38) until the next outcome updates it, or the end of the exercise. The next outcome **continues**, **adds** to it or **resets** it.
-  - **A candidate always sees their own submitted form.**
-  - **A new item starts hidden from every view**; the page flags an item in the dossier no view shows.
-  - **Each field's ceiling** (*never to candidates*, *never to evaluators*) is set on the field, and no view passes it.
+- **Who sees an item, and when, is set where people read** (ruling 79, superseding the per-item grants of rulings 26, 33, 68 and 71), on the Visibility page (`applydesk/spec/applications.md`, "The Visibility page"):
+  - **Each gate** has one view, whatever panel an evaluator came from: what its evaluators see of the dossiers they are paired with, during the gate's review window.
+  - **Each outcome** has two views, *Candidates* and *Past evaluators*, from its release to that audience (ruling 38) until a later outcome changes it. Each *Continues* the outcome before, *Adds* to it or *Resets* it. A past evaluator reopens a dossier read-only and sees what the current *Past evaluators* view names, not what their own gate showed them.
+  - **A candidate always sees their own submitted form.** A view adds to it a gate's results and entry, a dossier field or an outcome's reason, for the outcomes decided for them.
+  - **A new item starts hidden from every view**; the page flags an item no view shows.
+  - **Each form question's and dossier field's ceiling** (*Never to evaluators*, *Never to candidates*, *Operators only*) is set on the Visibility page, and no view passes it.
+  - **Until the views are first saved**, each gate's view is its seed: what the retired *Shown to evaluators* switch showed. An outcome's views start empty.
 - **Operators see every item** (rulings 9, 68).
-- **Which dossiers an evaluator may open at all:** only those they are paired with (ruling 9). Their gate × panel view then says what they see on it.
+- **Which dossiers an evaluator may open at all:** only those they are paired with (ruling 9). Their gate's view then says what they see on it.
 - **A gate's panel reads a frozen version** (ruling 25). Sending a gate freezes the dossier as its panel sees it, and later items add to it without changing what an earlier panel read.
 - **Blind and confidential identity:**
   - A blind exercise's dossier redacts the applicant's name and identifiers (ruling 6).
@@ -121,7 +122,7 @@ Files for offline work, for operators only.
 | 69 | The three places: the store, the dossier, extraction |
 | 70 | Extraction's two modes; operator entries of both kinds; *candidate* and *applicant*; a photo subject to grants |
 | 71 | The first grant is *Candidate*; a photo follows its grants in a blind exercise too; in-dossier or not is set on each field, and an in-dossier field needs grants (grants superseded by 79) |
-| 79 | Visibility set where people read: each gate × panel for its window, each outcome for candidates and past evaluators (continue, add or reset); a candidate sees their own form; new items start hidden; each field keeps its ceiling |
+| 79 | Visibility set where people read: each gate for its window, each outcome for candidates and past evaluators (continue, add or reset); a candidate sees their own form; new items start hidden; each field keeps its ceiling |
 | 81 | The dossier is its own record, with or without an application; minted at submit or form close, or at publish from *Create dossiers* |
 | 82 | A change recomputes only the pairs of dossiers it touches that are neither approved nor hand-edited; none once the session opens |
 | 83 | The first item populates dossiers: a Form (a dossier per submission) or *Create dossiers* (an entry per dossier, a person may hold several, as many as are added); a later Form adds to existing dossiers through an entry rule (AD4); the Form's *Max dossiers per person* is the Form's alone |
@@ -129,7 +130,7 @@ Files for offline work, for operators only.
 **Superseded and not to be built:**
 - Ruling 5's "the dossier shows only the *Shown to reviewers* section" became ruling 26's parts, then ruling 68's grants per item, then ruling 79's views where people read.
 - Ruling 10's per-handoff alias key became ruling 43's Dossier ID.
-- Form's per-card *Shown* control goes when grants are built (AD-69 and AD-93, in `applydesk/guide/ad3_plus_deferred_findings.md`).
+- Form's per-card *Shown to evaluators* switch is retired: the Visibility page replaces it.
 
 ## 6. Open questions
 

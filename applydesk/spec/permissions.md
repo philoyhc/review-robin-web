@@ -73,7 +73,7 @@ pending Owners keep their rows but do not count.
 | Action | Operator | Owner |
 |---|---|---|
 | Open every page of the exercise | ✓ | ✓ |
-| Set it up: Details, Form, Process, Panels, Emails | ✓ | ✓ |
+| Set it up: Details, Form, Process, Visibility, Panels, Emails | ✓ | ✓ |
 | Run it: open the form, send gates, decide outcomes, release, extract | ✓ | ✓ |
 | See every dossier item, whatever the views show (ruling 79) | ✓ | ✓ |
 | In the Lobby: rename, tag | ✓ | ✓ |
@@ -125,9 +125,9 @@ whole or not at all. *To build:* the purge (AD2D, with stored applications:
 
 | Kind | Recognized by | Reaches | Built |
 |---|---|---|---|
-| **Applicant** (*Candidate*, ruling 71) | their application | `/me`: the exercises open to them, their applications, and what is released to applicants | The pages read the signed-in person; `/me` is open to anyone signed in |
+| **Applicant** (*Candidate*, ruling 71) | their application | `/me`: the exercises open to them, their applications, and what is released to applicants, and what the released outcomes' *Candidates* views open of their own dossier | The pages read the signed-in person; `/me` is open to anyone signed in |
 | **Invitee** | being on the invite list of a Form whose *Who may apply* is *Invitees* (`applydesk/invitees.py`; "The Process page" in `applydesk/spec/applications.md`) | as an Applicant, for that exercise | `/me` admits them by it (`applydesk/eligibility.py`), and it is checked again on every start, save and submit |
-| **Evaluator** | membership of a panel a gate draws on | the dossiers they evaluate, `/me/…/dossiers/<id>` (a dossier's own ID, never its application's; a dossier created by hand has no page there yet, AD2V), showing only what their gate × panel's view shows, during the gate's window (ruling 79); they respond in Review Robin, never in Apply Desk | AD2E, AD4, AD5 |
+| **Evaluator** | membership of a panel a gate draws on | the dossiers they evaluate, `/me/…/dossiers/<id>` (a dossier's own ID, never its application's; a dossier created by hand has no page there yet), showing only what the views name ("Who reads which dossier item"); they respond in Review Robin, never in Apply Desk | AD2E, AD4, AD5, AD2V |
 
 | **Observer** | named on an exercise as observing it (pre-positioned: the model has a place for them; nothing is built until a later segment) | `/me`: what the exercise grants observers, read-only, as Review Robin's observers read `/me/sessions/<id>/collation` | Later |
 
@@ -165,6 +165,18 @@ then answers the signed-in person's own records:
   form names (else 404). A panel pool offers that panel's members; the
   institution pool offers the directory's people alone, never Apply Desk's own
   records. It cannot be used to list anyone a question does not name.
+
+### Who reads which dossier item
+
+Ruling 79; the Visibility page sets the views (`applydesk/spec/applications.md`, "The Visibility page").
+
+- **An evaluator** reads, of a dossier they are paired with, the union of the views of the gates whose window admits them (`applydesk/evaluators.py`, `access`).
+- **A past evaluator** (their gate's results are in) is readmitted, read-only, once the exercise's views are saved and an outcome released to reviewers comes after their gate and its current *Past evaluators* view names something. They read that view alone, not their old gate's.
+- **A candidate** always reads their own submitted form, and beyond it the current *Candidates* view of the outcomes released to applicants that are decided for them.
+- **Operators** read every item.
+- **A ceiling** on a form question or dossier field bars it from every view of the audience it names; no view passes it.
+- **A name is not an item**: a blind exercise redacts the applicant's name on evaluator pages, and a Confidential gate hides names on its own page and files, whatever the views name.
+- **Before the views are first saved**, each gate's view is its seed and no outcome opens anything.
 
 ## 5. What each kind of account may do
 

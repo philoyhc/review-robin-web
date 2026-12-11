@@ -110,31 +110,6 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
-## Who sees what: the browser check's fixes (AD2V)
-
-AD2V's own rows passed in the author's check on 2026-12-11. These are the
-fixes it asked for. Seed as for it: `python -m applydesk.seed --reset
---samples --visibility`, and as Local Operator.
-
-- [ ] **Visibility's rows.** On the RA sample's Visibility page, a Form
-  question's row is its title alone (no "Question" or "Photo" after it),
-  and the groups after Form read *Gate: Peer review*, *Outcome:
-  Shortlisting* and so on.
-- [ ] **Its Save.** *Saved.* sits under the button, as on Form and
-  Process; a change after a save clears it, leaving *Unsaved changes*.
-- [ ] **A ceiling on the sample.** The seed now keeps the RA form, so a
-  ceiling saves on its questions: set *Never to evaluators* on *Year of
-  study* and *Save*; Form's card shows it.
-- [ ] **Required and its line.** On a Form card and on a Create dossiers
-  field row, *Required* and "Who reads it is set on Visibility" sit on
-  one row, centered on each other.
-- [ ] **Not found.** As Divya Petrova (the account switch),
-  `/applydesk/me/exercises/wa9juxbc2t/dossiers/57s5kfjhfe` shows a *Not
-  found* page in Apply Desk's chrome, not `{"detail":"Not Found"}`, with
-  a link back to the User Lobby. An operator page that does not exist,
-  `/applydesk/operator/exercises/zzzzzzzzzz`, shows it too, linking to
-  the Operator Lobby.
-
 ## The real Review Robin handoff (AD6: #4444–#4448)
 
 Both applications on one local host (`uvicorn cordware.main:app`), Apply
