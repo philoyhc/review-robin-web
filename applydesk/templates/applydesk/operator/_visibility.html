@@ -35,7 +35,7 @@
     <tr class="vis-group"><th scope="rowgroup" colspan="{{ 2 + vis.views | length }}">{{ g.title }}</th></tr>
     {% for it in g.items %}
     <tr data-vis-item="{{ it.key }}">
-      <th scope="row" class="vis-item">{{ it.label }} <span class="muted">{{ it.note }}</span> <span class="chip chip-warn" data-vis-unseen{% if not vis_unseen(vis_views, it, vis.views) %} hidden{% endif %}>Seen by no one but operators</span></th>
+      <th scope="row" class="vis-item">{{ it.label }}{% if it.note %} <span class="muted">{{ it.note }}</span>{% endif %} <span class="chip chip-warn" data-vis-unseen{% if not vis_unseen(vis_views, it, vis.views) %} hidden{% endif %}>Seen by no one but operators</span></th>
       <td>{% if it.ceilinged %}<select class="ap-sel vis-ceiling" data-vis-ceiling="{{ it.key }}" aria-label="{{ it.label }}: ceiling">{% for k, label in vis_ceilings %}<option value="{{ k }}"{% if k == vis_views.ceilings.get(it.key, "") %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% else %}<span class="muted">—</span>{% endif %}</td>
       {% for v in vis.views %}{% if vis_applies(it, v) %}<td class="vis-cell"><input type="checkbox" data-vis-cell data-view="{{ v.key }}" data-audience="{{ v.audience }}" data-item="{{ it.key }}"{% if vis_shows(vis_views, it, v) %} checked{% endif %} aria-label="{{ it.label }}, seen by {{ v.title }} {{ v.audience }}"></td>{% else %}<td class="vis-cell vis-na" title="Written at or after {{ v.title }}: it cannot show it"></td>{% endif %}{% endfor %}
     </tr>
@@ -47,8 +47,9 @@
 <div class="btnrow">
   <button class="btn btn-primary" type="button" data-fb-save="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/visibility') }}" data-fb-snapshot="applydeskVisibilitySnapshot" data-revision="{{ vis_revision }}" data-fb-saved="Saved.">Save</button>
   <span class="fb-unsaved" data-unsaved hidden>Unsaved changes</span>
-  <span class="muted" data-fb-said role="status"></span>
 </div>
+{# Under the button, as Form's and Process's (author, 2026-12-11). #}
+<p class="muted fb-said" data-fb-said role="status"></p>
 </div>
 {% endif %}
 </div>
@@ -97,6 +98,9 @@
     if (!e.target.closest("[data-vis-cell], [data-vis-mode], [data-vis-ceiling]")) return;
     draw();
     if (mark) mark.hidden = false;
+    // A change after a save: "Saved." no longer holds (author, 2026-12-11).
+    var said = root.querySelector("[data-fb-said]");
+    if (said) said.textContent = "";
   });
   root.addEventListener("applydesk:saved", function () { if (mark) mark.hidden = true; });
   draw();

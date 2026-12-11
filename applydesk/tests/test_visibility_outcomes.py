@@ -254,6 +254,9 @@ def test_the_browser_checks_views_open_every_surface() -> None:
         session.close()
     views = visibility.of(EX)
     assert views.saved
+    from applydesk import form_store
+
+    assert form_store.stored(EX) is not None  # its form kept: a ceiling may be set
     assert visibility_grid.candidate_view(views, EX, "m3qx8vkt2n") == {"g1.r1", "g1.entry"}
     assert [k for k, _ in visibility_grid.released_to(EX, visibility.EVALUATORS)] == ["o1"]
     found = sample_data.exercise(EX)

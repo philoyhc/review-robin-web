@@ -3,13 +3,36 @@ registry entry `applydesk` (segment AD1)."""
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import Response
+from starlette.exceptions import HTTPException
 
 from applydesk.routes_admin import router as admin_router
 from applydesk.routes_health import router as health_router
 from applydesk.routes_home import router as home_router
 from applydesk.routes_me import router as me_router
 from applydesk.routes_operator import router as operator_router
+
+
+async def _not_found(request: Request, exc: Exception) -> Response:
+    """A page a browser asked for and may not have, as a page in Apply
+    Desk's chrome (author, 2026-12-11); anything else, a script's fetch or
+    an image, and every other error keep FastAPI's own answer."""
+    assert isinstance(exc, HTTPException)
+    wants_page = request.method == "GET" and "text/html" in request.headers.get("accept", "")
+    if exc.status_code != 404 or not wants_page:
+        return await http_exception_handler(request, exc)
+    from applydesk.web import OPERATOR_LOBBY, USER_LOBBY, app_path, render
+
+    operator = app_path(request).startswith(("/operator", "/admin"))
+    return render(
+        request,
+        "applydesk/not_found.html",
+        area=OPERATOR_LOBBY if operator else USER_LOBBY,
+        status_code=404,
+        home="/operator/exercises" if operator else "/me",
+    )
 
 
 def create_app() -> FastAPI:
@@ -21,4 +44,5 @@ def create_app() -> FastAPI:
     app.include_router(operator_router)
     app.include_router(me_router)
     app.include_router(admin_router)
+    app.add_exception_handler(HTTPException, _not_found)
     return app

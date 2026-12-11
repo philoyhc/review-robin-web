@@ -677,7 +677,12 @@
     .fc-note { flex: 1 1 100%; margin: 6px 0 0; font-size: 13px; }
     .fc[data-type="string"] .g-string, .fc[data-type="integer"] .g-number, .fc[data-type="decimal"] .g-number,
     .fc[data-type="list"] .g-list, .fc[data-type="photo"] .g-photo, .fc[data-type="people"] .g-people, .fc .fc-flags { display: flex; }
-    .fc .fc-flags { margin-top: 12px; }
+    .fc .fc-flags { margin-top: 12px; align-items: center; gap: 16px; flex-wrap: wrap; }
+    /* Required and the Visibility line on one centered row, a Form card's
+       and a dossier field's alike (segment AD2V; author, 2026-12-11). */
+    .fc-flags .dt-check { margin: 0; }
+    .df-flags { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+    .df-flags .gsw, .df-flags .pc-line { margin: 0; }
     /* From the dossier (segment AD4G): for a type a dossier field has; the
        way only once a field is picked. */
     .fc[data-type="string"] .g-prefill, .fc[data-type="integer"] .g-prefill, .fc[data-type="decimal"] .g-prefill,

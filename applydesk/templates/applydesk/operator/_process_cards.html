@@ -195,8 +195,10 @@
       <label class="fc-l pc-wide">Options (comma-separated)<input class="fc-in" data-df-q="options" value="{{ f.options }}"></label>
       <label class="pc-check"><input type="checkbox" data-df-q="exclusive"{% if f.exclusive %} checked{% endif %}> Choose one</label>
     </div>
+    <div class="df-flags">
     <label class="gsw"><input type="checkbox" data-df-q="required"{% if f.required %} checked{% endif %}> <strong>Required</strong></label>
     <p class="pc-line muted" data-df-vis>Who reads it is set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/visibility') }}">Visibility</a>{% if f.key in ceilings %}: {{ ceilings[f.key] }}{% endif %}.</p>
+    </div>
     <div class="pc-item-foot"><button type="button" class="btn btn-destructive" data-df-act="remove">Remove the field</button></div>
   </fieldset>
 </div>
