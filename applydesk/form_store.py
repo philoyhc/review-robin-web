@@ -150,6 +150,23 @@ def revision(public_id: str) -> int:
     return found or 0
 
 
+def store_sample(session: Session, exercise: Exercise) -> bool:
+    """A sample's form kept as Form would keep it, its keys the sample's,
+    so its questions hold a ceiling (segment AD2V's browser check, `seed
+    --visibility`); False for one saved already or with no sample form.
+    Flushes."""
+    if exercise.form_revision > 0:
+        return False
+    cards = sample_data.sample_form(exercise.public_id)
+    if not cards:
+        return False
+    _write(session, exercise, [asdict(c) for c in cards])
+    exercise.form_title, exercise.form_description = sample_data.form_heading(exercise.public_id)
+    exercise.form_revision = 1
+    session.flush()
+    return True
+
+
 def _before_cards(session: Session, exercise: Exercise) -> tuple[FormCard, ...]:
     """The form a page opened: the stored form's cards, else the sample's."""
     stored_form = load(session, exercise.public_id)

@@ -1,0 +1,10 @@
+{% extends "applydesk/base.html" %}
+{# A page Apply Desk will not show (author, 2026-12-11): one that does not
+   exist, or one this viewer may not open. It says the same in both cases,
+   so a refusal names nothing the viewer may not know. #}
+{% block title %}Not found{% endblock %}
+{% block content %}
+<div class="ptitle"><h1>Not found</h1></div>
+<p class="lede">This page does not exist, or it is not open to you.</p>
+<p><a href="{{ url(home) }}">Back to the {{ area }} →</a></p>
+{% endblock %}

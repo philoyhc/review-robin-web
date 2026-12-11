@@ -230,6 +230,11 @@ def visibility_sample(session: Session, owner_id: int) -> bool:
     if session.scalar(select(VisibilityRow.id).where(VisibilityRow.exercise_id == exercise.id)):
         return False
     owner = session.get(Person, owner_id)
+    # Its form kept, so a ceiling may be set on a question (the browser
+    # check, 2026-12-11): a published sample's Form cannot save it.
+    from applydesk import form_store
+
+    form_store.store_sample(session, exercise)
     shortlisting = session.scalar(
         select(Outcome).where(Outcome.exercise_id == exercise.id, Outcome.key == "o1")
     )

@@ -99,25 +99,25 @@ def grid(exercise_id: str) -> Grid:
                 for n, r in enumerate(column.results, 1)
             ]
             rows.append(Item(f"{column.key}.entry", "Entry and its reason", "Entry", at, False))
-            later.append(Group(title, tuple(rows)))
+            # The group says what wrote it (author, 2026-12-11).
+            later.append(Group(f"Gate: {title}", tuple(rows)))
         else:
             for audience, _ in AUDIENCES:
                 views.append(View(f"{column.key}:{audience}", title, audience, at, True))
             later.append(
                 Group(
-                    title,
+                    f"Outcome: {title}",
                     (Item(f"{column.key}.reason", "Decision's reason", "Reason", at, False),),
                 )
             )
     questions = tuple(
-        Item(c.key, c.label, "Photo" if c.type == "photo" else "Question", -1, True)
+        # A question's row is its title alone (author, 2026-12-11).
+        Item(c.key, c.label, "", -1, True)
         for c in sample_data.form_cards(exercise_id)
         if c.kind == "field" and c.type != "text" and c.label and c.key
     )
     fields = tuple(
-        Item(f.key, f.label, "Dossier field", -1, True)
-        for f in dossier_fields.of(exercise_id)
-        if f.key
+        Item(f.key, f.label, "", -1, True) for f in dossier_fields.of(exercise_id) if f.key
     )
     groups = [Group("Form", questions)] if questions else []
     if fields:

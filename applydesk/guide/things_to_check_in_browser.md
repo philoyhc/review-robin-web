@@ -110,52 +110,30 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
-## Who sees what of a dossier (AD2V: #4461–#4467)
+## Who sees what: the browser check's fixes (AD2V)
 
-Seeded with the samples and their views:
-`python -m applydesk.seed --reset --samples --visibility`. The RA sample
-*wa9juxbc2t* then has its views saved: each gate shows six form questions
-and what earlier gates wrote; *Shortlisting* (released to applicants, and
-by the seed to reviewers too) adds Peer review's result and entry. As Local
-Operator unless a row says otherwise.
+AD2V's own rows passed in the author's check on 2026-12-11. These are the
+fixes it asked for. Seed as for it: `python -m applydesk.seed --reset
+--samples --visibility`, and as Local Operator.
 
-- [ ] **The Visibility page.** Setup › *Visibility* (after Process) draws
-  the grid: Form, then each gate's and outcome's items in Process order; a
-  gate's own results never tickable in its own column; *Continue* greys an
-  outcome's cells; *Seen by no one* flags the unticked items. Tick a cell,
-  *Save*, reload: kept. Open the page in a second tab, save in one, save
-  in the other: refused as stale.
-- [ ] **Ceilings.** Save the Form once (Setup › *Form*, *Save*), then set
-  *Never to evaluators* on a question on Visibility: its gate cells grey
-  and a ticked one is refused on Save. The question's Form card shows the
-  ceiling as a chip and in its "Who reads it is set on Visibility" line.
-- [ ] **The Form card.** No *Shown to evaluators* switch, chip or outline
-  chip is left; each question card links to *Visibility*; Preview no longer
-  says "Evaluators see your answer."
-- [ ] **Create dossiers.** On the Peer Mentor scenario (plain
-  `python -m applydesk.seed`), Process › Create dossiers' field rows have
-  no *Shown to evaluators* box, link to *Visibility*, and name a ceiling
-  in their summary once one is set; Dossiers' field columns read "Who
-  reads it: Visibility" or the ceiling.
-- [ ] **The operator's dossier.** Dossiers › `p3bd7kq2wx`: *Shown to
-  evaluators* holds what some gate's view names, *Not shown to evaluators*
-  the rest. *View as evaluators see it* adds *From earlier stages* (every
-  gate's view: results, entries, Shortlisting's reason).
-- [ ] **A past evaluator.** Switch to the second fake account, *Divya
-  Petrova* (reviewed at Peer review; its results are in).
-  `/applydesk/me/exercises/wa9juxbc2t/dossiers/p3bd7kq2wx` opens again,
-  read-only, with *From earlier stages* (Peer review's and Office checks'
-  results and entries). Switch back.
-- [ ] **The applicant.** Restart as *Aisha Bello*:
-  `FAKE_AUTH_EMAIL=aisha.bello@example.edu`, `FAKE_AUTH_NAME=Aisha Bello`,
-  `FAKE_AUTH_PRINCIPAL_ID=33333333-3333-4333-8333-333333333333` and
-  `FAKE_AUTH_SUPER_ADMIN=false`. Her application,
-  `/applydesk/me/exercises/wa9juxbc2t/applications/m3qx8vkt2n`, shows
-  *Shown to evaluators* / *Not shown to evaluators* and *From the
-  evaluation*: *Peer review · Mean score* 3.81 and *Peer review · Entry*
-  Entered. Restore the four to switch back.
-- [ ] **Widths and themes.** The Visibility grid, the Form card's line and
-  the two new cards at 1300px and 390px, light and dark.
+- [ ] **Visibility's rows.** On the RA sample's Visibility page, a Form
+  question's row is its title alone (no "Question" or "Photo" after it),
+  and the groups after Form read *Gate: Peer review*, *Outcome:
+  Shortlisting* and so on.
+- [ ] **Its Save.** *Saved.* sits under the button, as on Form and
+  Process; a change after a save clears it, leaving *Unsaved changes*.
+- [ ] **A ceiling on the sample.** The seed now keeps the RA form, so a
+  ceiling saves on its questions: set *Never to evaluators* on *Year of
+  study* and *Save*; Form's card shows it.
+- [ ] **Required and its line.** On a Form card and on a Create dossiers
+  field row, *Required* and "Who reads it is set on Visibility" sit on
+  one row, centered on each other.
+- [ ] **Not found.** As Divya Petrova (the account switch),
+  `/applydesk/me/exercises/wa9juxbc2t/dossiers/57s5kfjhfe` shows a *Not
+  found* page in Apply Desk's chrome, not `{"detail":"Not Found"}`, with
+  a link back to the User Lobby. An operator page that does not exist,
+  `/applydesk/operator/exercises/zzzzzzzzzz`, shows it too, linking to
+  the Operator Lobby.
 
 ## The real Review Robin handoff (AD6: #4444–#4448)
 
