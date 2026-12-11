@@ -41,6 +41,8 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/rules.py` | The rule engine, the only rule evaluator: `propose` answers what each rule would change in a table of dossiers (Dossiers' *Apply rules…*), over `Dossier`, `Column` and `Cell` rows built by `columns_of` and `rows_of`. Pure: reads no database |
 | `applydesk/candidates.py` | An exercise's entries, shown as *Create dossiers* (`Candidate` in code; "Candidates"): `listing`, `add`, `add_many` and `remove`; `set_per_person`, the Form's *Max dossiers per person*; `read_csv`, the CSV reader the invitees' import shares, and `csv_addresses`, a CSV's *Email* values for the route to look up before an upload; `person_ids`, the people *Recheck* looks at. Create dossiers' own CSV is `dossier_upload`'s. Flushes, never commits |
 | `applydesk/dossier_fields.py` | A Create dossiers dossier's own fields (segment AD4G): `listing` and `of` (the live fields, in a caller's session or a session of their own), `save` and `save_for` (Process's *Save* calls it), `fixed` (the stage is published), `check` (a value under its field's rules, by `submissions.problem`), `fits` and `prefill_problems` (a Form question's link to a field), and the readers `by_dossier`, `rule_view` and `rule_values`. Refuses with `Refused` and its `key`. Flushes, never commits |
+| `applydesk/visibility.py` | Who sees what of a dossier (segment AD2V, ruling 79): `Views` (what `of` reads: `saved`, each view's item keys, each outcome view's mode, each item's ceiling), `of`, `gate_view`, `current` (an audience's view after the released outcomes, each *Continue*, *Add* or *Reset* resolved in Process order), `seed` and `seed_sample` (store the seed, once), `revision` and `save` (the Visibility page's whole grid; refuses with `Refused` and its `key`). Flushes, never commits |
+| `applydesk/visibility_grid.py` | The Visibility page's grid (`grid`, `applies`, `shows`, `unseen`, `offers`, `ceilinged`) and what the readers draw from it: `reader_keys` (an evaluator's `/me` dossier page), `candidate_view` (an applicant's page), `opened_again` (a past evaluator's), `released_to`, `viewed_results` (earlier gates' and outcomes' values a view names), `evaluators_split` (the answers any gate's view names and those none does), `ceiling_labels` (the Form and Create dossiers cards' ceilings) |
 | `applydesk/dossier_upload.py` | A Create dossiers CSV (segment AD4G): `preview` (what *Upsert* and *Replace* would each do, or the file's bad rows; writes nothing) and `apply` (the upload as one mode, refused whole with `BadRows` when any row is bad). Flushes; the route commits |
 | `applydesk/dossiers.py` | An exercise's dossiers ("Dossiers"): `record_samples` (the seed's), `feeds_gates`, `sync_candidates` (mints), `retire_for`, and the readers Process and Dossiers draw rows from (`candidate_rows`, `hand_rows`, `verified_emails`). Flushes, never commits |
 | `applydesk/invitees.py` | A Form's invite list ("Invitees"): `listing`, `full`, `add`, `remove` and `import_csv`, sharing `candidates.read_csv`; `person_ids`, the people *Recheck* looks at; `tab_shown`, whether the Setup row shows the Invitees tab. Flushes, never commits |
@@ -157,7 +159,7 @@ and `gate_progress`; existing gates hold no state, transfer or progress).
 | `gate_dossier` (`GateDossier`) | A dossier's standing at a gate, a row made when first needed: `gate_id`, `dossier_id`, `approved_at` and `approved_by_id` (ruling 34), `edited_at` (set by any hand change, a removal included, so a removed pair is never filled back) and `flagged` (the reason a recompute left the dossier alone, "" for none). (gate, dossier) unique (`uq_gate_dossier_pair`) |
 | `gate_transfer` (`GateTransfer`) | One transfer to Review Robin: `gate_id`, `transfer_id` (the sender's UUID, unique), `kind` (`set_up`, `send` or `resend`), `session_name` and `session_code` as sent, `digest` (the bundle's), the files as sent as CSV text (`reviewers_csv`, `reviewees_csv`, `relationships_csv`, `settings_csv`; a set-up holds `settings_csv` alone), the receipt (`status`, `session_home_url`), `made_by_id` and `made_at`. Rows are never changed or deleted; a gate's latest send or re-send is its frozen copy |
 | `gate_progress` (`GateProgress`) | One paired evaluator's progress at a gate as the last pull reported it: `gate_id`, `person_id` (unique together), `pairs`, `done` (never above `pairs`) and `pulled_at`. A pull replaces a gate's rows |
-| `form_card` (`FormCard`) | One card of an exercise's form: `exercise_id`, `key` (`q<n>`, server-minted, never reused), `position`, `kind` (`field`, `section`, `pagebreak`), `type`, `label`, `help`, `min`, `max`, `step`, `options`, `exclusive`, `ratio_w`, `ratio_h`, `pool` (a panel key or `institution`), `required`, `shown`, `prefill` (a dossier field's key, `d<n>`, "" for none) and `prefill_mode` (`edit` or `show`, "" with no `prefill`), `retired_at`. (exercise, `key`) unique. `prefill` and `prefill_mode` are migration `applydesk/alembic/versions/ad4g2_form_card_prefill.py`, revision `ad4g2formcardprefill`, and travel with a card into `form_version.frozen`. The exercise's `form_title`, `form_description` and `form_revision` (0 until Form is first saved) sit on `exercise`; migration `applydesk/alembic/versions/ad2d1_form.py`, revision `ad2d1form` after `ad2e1panels` |
+| `form_card` (`FormCard`) | One card of an exercise's form: `exercise_id`, `key` (`q<n>`, server-minted, never reused), `position`, `kind` (`field`, `section`, `pagebreak`), `type`, `label`, `help`, `min`, `max`, `step`, `options`, `exclusive`, `ratio_w`, `ratio_h`, `pool` (a panel key or `institution`), `required`, `ceiling` (`""` for no limit, else `evaluators`, `candidates` or `both`; set on Visibility, "Visibility"), `prefill` (a dossier field's key, `d<n>`, "" for none) and `prefill_mode` (`edit` or `show`, "" with no `prefill`), `retired_at`. (exercise, `key`) unique. `prefill` and `prefill_mode` are migration `applydesk/alembic/versions/ad4g2_form_card_prefill.py`, revision `ad4g2formcardprefill`, and travel with a card into `form_version.frozen`. The exercise's `form_title`, `form_description` and `form_revision` (0 until Form is first saved) sit on `exercise`; migration `applydesk/alembic/versions/ad2d1_form.py`, revision `ad2d1form` after `ad2e1panels` |
 | `panel` (`Panel`) | A panel: `exercise_id`, `key` (`panel-<n>`, server-minted, never reused), `name` and `name_key` (casefolded), `position`, `retired_at`. (exercise, `key`) unique; (exercise, `name_key`) unique among live panels (`uq_panel_live_name`) |
 | `roster_entry` (`RosterEntry`) | One person on an exercise's Panels table, on a panel or none: `exercise_id`, `person_id`, `name` (as typed; blank when it equals the address), `note` (one per person), `position`, `retired_at`. (exercise, person) unique, so removing and re-adding revives the row |
 | `panel_member` (`PanelMember`) | A roster entry on a panel: `panel_id`, `roster_entry_id`, `retired_at`; (panel, entry) unique, so unticking and ticking again revives the row |
@@ -172,8 +174,11 @@ and `gate_progress`; existing gates hold no state, transfer or progress).
 | `email_template` (`EmailTemplate`) | An email's template: `exercise_id`, `item`, `audience`, `subject` (at most 300 characters), `body`, `version` (how many times it was saved) and `saved_at`. (exercise, `item`, `audience`) unique (`uq_email_template_pair`). A card never saved has no row. The row of an email Process retires stays |
 | `invitee` (`Invitee`) | One person a Form invites: `exercise_id`, `person_id`, `via` (`search` or `csv`), `added_by_id`, `added_at`, `removed_at`. (exercise, `person_id`) unique (`uq_invitee_pair`), so removing sets `removed_at` and adding again clears it on the same row. Migration `applydesk/alembic/versions/ad2i1_invitees.py` |
 | `candidate` (`Candidate`) | One entry on an exercise's Create dossiers, one dossier each: `exercise_id`, `person_id`, `via` (`search` or `csv`), `title` (what tells a person's entries apart; *Dossier n* when none is given), `added_by_id`, `added_at`, `removed_at`, `fields` (JSON, nullable: the dossier fields' values by key, `{"d1": "Physics"}`, a list for a choose-any List; written only by a CSV upload). A person may hold several, so no pair is unique (`ix_candidate_person` is an index); removing sets `removed_at`, and adding the person again is a new row |
-| `dossier_field` (`DossierField`) | One field a Create dossiers dossier carries: `exercise_id`, `key` (`d<n>`, server-minted past every key the exercise has held, never reused), `position`, `label` (at most 200 characters), `type` (`string`, `integer`, `decimal` or `list`), `min`, `max`, `step`, `options` (comma-separated), `exclusive` (a List's choose one), `required`, `shown` (*Shown to evaluators*), `retired_at`. (exercise, `key`) unique (`uq_dossier_field_key`). Removing sets `retired_at` and keeps the values stored on entries, unread. Migration `applydesk/alembic/versions/ad4g1_dossier_fields.py`, revision `ad4g1dossierfields` after `ad2z2gateshown`, which also adds `candidate.fields` |
+| `dossier_field` (`DossierField`) | One field a Create dossiers dossier carries: `exercise_id`, `key` (`d<n>`, server-minted past every key the exercise has held, never reused), `position`, `label` (at most 200 characters), `type` (`string`, `integer`, `decimal` or `list`), `min`, `max`, `step`, `options` (comma-separated), `exclusive` (a List's choose one), `required`, `ceiling` (as on `form_card`), `retired_at`. (exercise, `key`) unique (`uq_dossier_field_key`). Removing sets `retired_at` and keeps the values stored on entries, unread. Migration `applydesk/alembic/versions/ad4g1_dossier_fields.py`, revision `ad4g1dossierfields` after `ad2z2gateshown`, which also adds `candidate.fields` |
 | `dossier` (`Dossier`) | A dossier as its own record (ruling 81): `public_id` (unique, never the application's), `exercise_id`, `application_id` and `candidate_id` (each FK, each unique, at least one set: `ck_dossier_a_source`; a candidate's dossier may later gain an application, none links them yet), `created_at`, `retired_at` (set when its entry is removed; nothing is deleted). Migrations `applydesk/alembic/versions/ad2f1_dossiers.py` and `applydesk/alembic/versions/ad2k1_entries.py` |
+| `visibility` (`Visibility`) | An exercise's views, once saved: `exercise_id` (unique), `revision` (a save names the one it opened at and is refused past it), `saved_at`. No row until the Visibility page is first saved |
+| `view_item` (`ViewItem`) | One item a view shows: `exercise_id`, `view` (a gate's key; `<outcome key>:candidates` or `<outcome key>:evaluators`; or `*`, the seed), `item` (`q<n>`, `d<n>`, `<gate>.<result>`, `<gate>.entry`, `<outcome>.reason`). (exercise, `view`, `item`) unique (`uq_view_item`). A save replaces every row; until one, each gate's view reads the `*` rows and an outcome's is empty |
+| `view_mode` (`ViewMode`) | How an outcome's view follows the previous outcome's for the same audience: `exercise_id`, `view`, `mode` (`continue`, `add` or `reset`). (exercise, `view`) unique (`uq_view_mode`). No row means `continue` |
 
 The database enforces what a race could otherwise break, each as a partial
 unique index defined identically for SQLite and Postgres:
@@ -623,6 +628,33 @@ and by no other route.
   it is saving. Extract's `application_header` and `applications` add a
   column per field (`extract`).
 
+### Visibility
+
+`applydesk/visibility.py` keeps `visibility`, `view_item` and `view_mode`; the
+ceilings sit on `form_card.ceiling` and `dossier_field.ceiling`. Migration
+`applydesk/alembic/versions/ad2v1_views.py`, revision `ad2v1views` after
+`ad4e2formcardkeptas`, creates the tables and the ceilings;
+`applydesk/alembic/versions/ad2v2_shown_retired.py`, revision
+`ad2v2shownretired`, copies each never-saved exercise's *Shown to evaluators*
+questions (retired ones too, less any a published version kept from
+evaluators) into `view_item` rows under `*`, then drops `form_card.shown` and
+`dossier_field.shown`. A sample's seed is stored by `seed_sample`; a new
+exercise starts with an empty seed.
+
+- **Save.** `POST …/visibility` (`routes_operator.exercise_visibility_save`)
+  sends the whole grid with the revision the page opened at; `save` locks the
+  exercise (`panels_store.lock`), refuses a stale revision, an archived
+  exercise, an unknown mode or ceiling, a cell the page does not offer and a
+  cell its item's ceiling bars, and a ceiling on a question the Form never
+  saved. A view on *Continue* keeps no items of its own. It replaces every
+  `view_item` and `view_mode` row and raises `visibility.revision`.
+- **Reads.** A stored item is read against the live grid, so one removed, or
+  moved to at or after its view, leaves it. A ceiling bounds every read
+  (`gate_view`, `current`).
+- **Audit.** `exercise.visibility_saved`: a counts envelope (`items`,
+  `ceilings`, `modes`) and `context.revision`. `exercise.visibility_seeded`:
+  a counts envelope (`items`), written once when a seed is stored.
+
 ### Dossiers
 
 `applydesk/dossiers.py` keeps the `dossier` table. `sync_candidates` mints a
@@ -724,7 +756,7 @@ and `retired`; `context.revision`), `exercise.stage_reverted` (`reason`,
 (`refs.person_id`), `candidate.imported` (a counts envelope: `added`, `changed`, `already` (matched entries left as they were), `removed`, `bad` (always 0: a bad row refuses the
 file) and the directory's `directory_*` counts; `context.mode`, `upsert` or `replace`, and `context.directory_unchecked` when any address went unchecked), `invitee.imported` (a counts
 envelope: `added`, `already`, `bad` and the directory's `directory_*` counts;
-`context.directory_unchecked` when any address went unchecked), `dossier_field.saved` (a counts envelope: `added`, `changed`, `retired`; written when a save changed anything) and
+`context.directory_unchecked` when any address went unchecked), `dossier_field.saved` (a counts envelope: `added`, `changed`, `retired`; written when a save changed anything), `exercise.visibility_saved` and `exercise.visibility_seeded` ("Visibility") and
 `exercise.directory_rechecked` (the directory's counts, `directory_held`
 when any; `context.list`: `candidates`, `invitees` or `panels`), and
 `gate.seeded`, `gate.set_up`, `gate.sent`, `gate.pulled` and `gate.concluded`

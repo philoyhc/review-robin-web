@@ -60,6 +60,7 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `/operator/exercises/archived` | The Archive: the archived exercises, each with *Restore* |
 | `/operator/exercises/<id>` | Exercise Home: the timeline and Details |
 | `…/<id>/process` | Process: stages, gates, outcomes, their rules, and which items email whom |
+| `…/<id>/visibility` | Visibility: who sees what of a dossier; its post saves the whole grid ("The Visibility page") |
 | `…/<id>/form` | Form: the application form builder |
 | `…/<id>/form/preview` | The form as an applicant sees it, in its own tab |
 | `…/<id>/panels` | Panels: the exercise's rosters in one table |
@@ -85,7 +86,7 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `/me/exercises/<id>/people` | *Select people*'s typeahead: JSON |
 | `/me/exercises/<id>/dossiers/<dossier>` | The dossier an evaluator opens |
 
-Any other page under an exercise is a 404. The `/me/exercises/<id>` pages
+Any other page under an exercise is a 404; a browser asking for a page Apply Desk will not show gets a styled *Not found* page in Apply Desk's chrome, the same whether the page does not exist or the viewer may not open it, and a script's request keeps the plain answer. The `/me/exercises/<id>` pages
 answer only for an exercise that shows on `/me` ("The User Lobby"), and the
 exercise and application pages only to the people named there.
 
@@ -97,10 +98,10 @@ exercise and application pages only to the people named there.
   (the post is refused, 400, unless it names a directory pick instead).
 - **The dossier**, what an evaluator opens, one per submitted application
   (`/me/exercises/<id>/dossiers/<dossier>`), is named by its own ID, never the
-  application's, and shows only the *Shown to evaluators* section. In a blind exercise it
+  application's, and shows only what the viewer's views name ("The Visibility page"). In a blind exercise it
   redacts the applicant's name and identifiers. It and the applicant's own
-  application page read the Form's questions (text blocks aside), grouped
-  by visibility in the Form's order, with the answers Extract writes, *—*
+  application page read the Form's questions (text blocks aside), split by
+  what any gate's view names, in the Form's order, with the answers Extract writes, *—*
   where there is none (`extract.form_answers`); the title is the page's
   heading alone. The application page's questions are the version the
   application answers ("The applicant's application").
@@ -117,7 +118,7 @@ exercise and application pages only to the people named there.
   by `web.py`), not on the page left. Each lobby's H1 and tab read its name, as Review Robin's
   do (author, 2026-11-13). An exercise's operator pages add Review Robin's chrome
   under a breadcrumb (ruling 14, segment AD1D): *Exercise Home*
-  double-height on the left; a Setup row (Process, Invitees while shown (segment AD2N), Form, Panels,
+  double-height on the left; a Setup row (Process, Visibility, Invitees while shown (segment AD2N), Form, Panels,
   Emails)
   and an Operations row (Dossiers, Evaluations, Extract data); and a
   status row of the exercise, its form, gates, outcomes, emails and
@@ -620,9 +621,14 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   application's title or *Your application* when it has none, with its state.
   - **Read**: *Shown to evaluators* and *Not shown to evaluators*, each a
     card of the questions with the answers as one fact list, *—* where there
-    is none and *None* for a card with no question; *Your results*
+    is none and *None* for a card with no question; the split is what any
+    gate's view names (`visibility_grid.evaluators_split`; before the views are
+    first saved, the seed). *Your results*
     (`stages.released_results`), a card likewise, once an outcome is released
-    to applicants. The questions are the version the application answers
+    to applicants. *From the evaluation* lists what the current *Candidates*
+    view names of gates' results and entries and outcomes' reasons, over the
+    released outcomes decided for them (`visibility_grid.candidate_view`);
+    the card is absent when it names none. The questions are the version the application answers
     (`applications.answered_form`: its `form_version_id`'s, as published), else
     the live form's for one that names none (a sample's). The answers are the
     applicant's stored ones (`applications.stored_answers`, by question key),
@@ -782,18 +788,14 @@ blank exercise shows the form's own card and one empty String card, open.
   the Form's stage names one still wrong. A link whose field has been removed
   draws as *(removed)* for *Save* to name. Drawing the form from the link and
   writing back at submit are not built (AD4F).
-- **Visibility** is per card: *Shown to evaluators* or *Not shown*; a new
-  card is *Not shown*, the side that hides.
-  *Ruled, not built (ruling 79, `applydesk/guide/todo_master.md`; segment
-  AD2V):* who sees a dossier item is set where people read: each gate ×
-  panel for its evaluators during the gate's window, each outcome for
-  candidates and past evaluators from its release (continuing, adding to or
-  resetting the last). A candidate always sees their own form; a new item
-  starts hidden; each field keeps a ceiling; operators see every item. The
-  per-card and per-section *Shown* / *Not shown* go.
+- **Visibility** is not a setting of the card: a question has no *Shown to
+  evaluators* switch. Its field card says *Who reads it is set on Visibility*,
+  linking there, and names the question's ceiling when it has one; the
+  collapsed card carries the ceiling as a chip. Who reads a question, and the
+  ceiling, are set on "The Visibility page". A new question is in no view.
 - **Collapsed**, a card shows its question and help text (a text card's
   title and description), the summary of its settings, and chips: *Required*
-  or *Optional* (a text card has none) and its visibility. Expanded, it
+  or *Optional* (a text card has none) and its ceiling when it has one. Expanded, it
   shows its fields and its buttons. Cards load collapsed, the form's own
   card too; a form with one card opens both. Several can be open at once.
   No card shows a number. A card with no question reads *Untitled
@@ -809,7 +811,7 @@ blank exercise shows the form's own card and one empty String card, open.
   pressing ↑ or ↓, which announces the new position. Sections and page
   breaks move too; the form's own card stays first.
 - **The Outline** lists sections, cards and page breaks in order, each
-  card's visibility as a chip, and the counts of pages, sections, questions
+  card, and the counts of pages, sections, questions
   (a text card is no question) and required ones; a click goes to the card
   (leaving Preview if it is showing). Nothing in it is numbered. It follows
   every change.
@@ -827,8 +829,7 @@ blank exercise shows the form's own card and one empty String card, open.
   renderer. A string with a maximum of 200 characters or fewer previews as
   one line, longer or unbounded as a box; a number as a field with its
   bounds; a list as radio buttons (*Choose one*) or tick boxes; a photo as
-  a frame at its ratio; "Evaluators see your answer." appears under a shown
-  question. Select people previews as a box of pills, after Residential's
+  a frame at its ratio. Select people previews as a box of pills, after Residential's
   Staff box: each comma-separated name or email found in its pool becomes a
   pill, one not found (or matching more than one person) stays in the box
   with the reason, a repeat is declined, and the box takes no more at the
@@ -1674,7 +1675,7 @@ but the lobby's *Stage* column reads:
   - **Dossier fields** (`applydesk/dossier_fields.py`), a sub-card of the
     item, as a gate's *Response fields* are: what each dossier carries beyond
     its person and title, field by field. Each field has a label, a type, the
-    type's bounds or options, *Required* and *Shown to evaluators*, and is
+    type's bounds or options and *Required*, and is
     added with *+Field*, edited in its row and removed with *Remove*. The types
     are the Form's that a CSV cell can carry:
 
@@ -1727,7 +1728,7 @@ but the lobby's *Stage* column reads:
     and on each later add, a CSV minting once for the file; a timeline never
     saved mints nothing. A dossier made this way has an operator page of its
     own ("The Dossiers page"), its ID a link on Dossiers; its `/me`
-    counterpart answers 404 for it (AD2V).
+    counterpart answers 404 for it: operators only (author, 2026-12-09, AD5).
   - **Remove** retires the entry and its dossier; adding the person again
     makes a new entry and dossier (ruling 83).
   - A Form after it invites from these dossiers: a live entry admits
@@ -1746,6 +1747,64 @@ but the lobby's *Stage* column reads:
   row's Emails pill do. Template text is written on Emails; sending comes
   later (AD6, AD7).
 - **Preview** of the timeline the cards describe is not built.
+
+## The Visibility page
+
+Setup, after Process (`…/<id>/visibility`, ruling 79; `applydesk/visibility.py`,
+`applydesk/visibility_grid.py`). Who sees what of a dossier is set here and
+nowhere else: neither a Form question nor a dossier field carries a switch.
+
+- **The grid** is items as rows and views as columns, a checkbox per cell. With
+  no questions, gates or outcomes it says nothing is there to show yet.
+  - **Rows**, in order: *Form* (each question, a photo question its own row,
+    labelled by its title alone; text blocks excepted), *Dossier fields*, then
+    one group per gate, *Gate: <name>* (each result, then *Entry and its
+    reason*), and per outcome, *Outcome: <name>* (*Decision's reason*), in
+    Process order.
+  - **Columns**, in Process order: each gate's *Evaluators* (every evaluator
+    paired at that gate, whatever panel they came from), and each outcome's
+    *Candidates* and *Past evaluators*. An outcome's two columns each carry
+    *Continue*, *Add* or *Reset*: *Continue* keeps what the previous outcome
+    showed that audience and names nothing of its own (its cells are off); *Add*
+    shows that and its own ticks; *Reset* shows its own alone. The first
+    outcome's *Continue* starts from nothing.
+  - **A cell a view may not name is greyed**: an item written at or after the
+    gate or outcome (a gate's own results are never in its own view).
+- **Ceilings** (ruling 71), a column on each Form question and dossier field:
+  *No limit*, *Never to evaluators*, *Never to candidates* or *Operators only*
+  (both). A ceiling greys the cells of the audiences it bars and no view may
+  name the item past it. Gate results, entries and outcome reasons have none.
+- **Seen by no one but operators** flags a row no view shows. A new question,
+  field, gate or outcome starts in no view; a removed item leaves every view.
+- **Save** writes the whole grid with the exercise's revision the page opened
+  at; one saved since is refused (409), as is an archived exercise, a cell or
+  mode the page does not offer, and a ceiling on a question the Form never saved
+  (*Save the Form once…*). *Saved.* shows under the button. Audited
+  `exercise.visibility_saved`.
+- **Before the first save** each gate's view is the seed, kept as view `*` in
+  `view_item`: what the retired *Shown to evaluators* switch showed (a sample's,
+  stored by `visibility.seed_sample`), or nothing for a new exercise; outcome views are
+  empty. The first save replaces it.
+- **Who reads what.**
+  - **An evaluator** (`/me/exercises/<id>/dossiers/<dossier>` and its photos)
+    reads the union of the views of the gates that admit them, a photo served
+    when its question is in the result. The page's *Shown to evaluators* lists
+    those answers; *From earlier stages* lists the gates' results and entries and
+    outcomes' reasons the views name. An operator opening it (*View as
+    evaluators see it*) sees every gate's view together.
+  - **A past evaluator** (their gate's results are in, `evaluators.past_gates_for`)
+    reads the dossier again, read-only, once the views are saved and an outcome
+    released to reviewers comes after their gate and the current *Past
+    evaluators* view names something. They see that view alone, resolved over the
+    outcomes released to reviewers in Process order, not what their gate showed
+    them. The read is recorded as *opened again*.
+  - **A candidate** reads their own submitted form always, and *From the
+    evaluation* (see "The applicant's application"): the current *Candidates*
+    view over the outcomes released to applicants and decided for them. A line
+    naming no audience releases to both. *Never to candidates* binds what an
+    outcome may open, not the candidate's own answers.
+  - **Operators** read everything.
+  - Blind and Confidential are unchanged: a view governs answers, not the name.
 
 ## The Panels page
 
@@ -1897,8 +1956,11 @@ Dossier ID, as Review Robin does for a confidential gate.
 Dossiers, its breadcrumb back there, as Review Robin's drill-ins. Read
 only: its *Application* (applicant, email, status, Application ID), its
 row's *Gates and outcomes* (each column's chip and note, as Dossiers
-holds them) and what is *Shown to evaluators*. *View as evaluators see it
-↗* opens the dossier's `/me` page, the one evaluators open, in a new tab,
+holds them), and its answers split into *Shown to evaluators* and *Not shown
+to evaluators* by what any gate's view names (`visibility_grid.evaluators_split`;
+before the views are first saved, the seed). *View as evaluators see it
+↗* opens the dossier's `/me` page, the one evaluators open (every gate's view
+together), in a new tab,
 as Review Robin's *Open reviewer surface*. A draft has no dossier (ruling
 32): its page is a 404; a withdrawn application's still answers.
 
@@ -1906,7 +1968,8 @@ as Review Robin's *Open reviewer surface*. A draft has no dossier (ruling
 linked from the ID on Dossiers): its *Created by hand* card (person, email,
 title; the person marked *Redacted to evaluators* in a blind exercise), its
 *Gates and outcomes* as a dossier's, and its dossier fields under *Shown to
-evaluators* and *Not shown* by each field's flag, a value read from the entry
+evaluators* and *Not shown* by whether any gate's view names the field (before the
+views are saved, all *Not shown*), a value read from the entry
 (*—* when blank). Read only: the fields change by uploading a CSV on Process's
 or Dossiers' *Add people* row. It has no *View as evaluators see it* link, and
 its `/me` counterpart answers 404.
@@ -1963,7 +2026,7 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
 - **Release per audience.** *Released* is saved by the same Lock: on records a
   release to each audience Process emails for that outcome (applicants alone
   when it emails no one); off keeps the rows and sets `withdrawn_at`, and on
-  again clears it. What a release opens, and to whom, is AD2V's.
+  again clears it. What a release opens, and to whom, is each outcome's views on Visibility.
 - **Decided** (ruling 38) is derived, never stored: an outcome's header shows
   it when at least one dossier is at the outcome and none reached is *Pending*
   (`stages.decided`); the page follows it live as cells change.
@@ -1985,8 +2048,8 @@ An address bound to a directory account is a pill, as Panels shows a
 verified one (author, 2026-11-28).
 
 - **Dossier fields.** Where Create dossiers defines fields, each is a column
-  after *Status*, headed by its label with *Shown to evaluators* or *Not shown*
-  by its flag, sorted by its value like any column. A Create dossiers dossier's
+  after *Status*, headed by its label with its ceiling, or *Who reads it: Visibility*
+  when it has none, sorted by its value like any column. A Create dossiers dossier's
   cell holds the entry's value (a List's several options joined by `; `); an
   application's row reads *—*.
 - **The first stage group.** The stage that makes the rows heads the
@@ -2434,7 +2497,7 @@ from AD2.
     all data*.
   - **Setup CSVs**, one per Setup page, in Setup's order, from `extract.setup`:
     `form.csv` (a row per card: order, kind, type, label, help, bounds,
-    options, choose, required, `shown_to_evaluators`, pool); `process.csv` (a
+    options, choose, required, pool); `process.csv` (a
     row per stage item, *form*, *gate* or *outcome*, with its evaluators,
     mode, results, values, due and rule in words, and under each gate a
     *field* row per response field and a *result* row per result, their
