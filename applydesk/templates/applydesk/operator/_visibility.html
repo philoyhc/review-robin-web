@@ -11,7 +11,7 @@
 <div data-vis-root data-unsaved-root>
 <p class="muted pc-intro">Who sees each part of a dossier. Each gate's column is what its evaluators see while it is open; each outcome's columns are what it opens, once released, to candidates and to evaluators of the gates before it: <em>Continue</em> keeps what the outcome before it showed, <em>Add</em> adds its ticks, <em>Reset</em> shows its ticks alone. Operators see everything. A candidate always sees their own form.</p>
 {% if not vis.groups %}
-{{ empty("Nothing to show yet: add questions on Form, or gates and outcomes on Process.") }}
+{% call empty("Nothing to show yet", url('/operator/exercises/' ~ exercise.public_id ~ '/form'), "Form") %}No question, dossier field, gate or outcome to set who sees: add questions on Form, or gates and outcomes on Process.{% endcall %}
 {% else %}
 <div class="card vis-card" data-vis>
 <div class="vis-scroll">

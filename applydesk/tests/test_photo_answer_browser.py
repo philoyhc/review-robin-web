@@ -125,3 +125,66 @@ def test_a_picture_chosen_over_one_still_loading_keeps_its_frame(
     page.wait_for_timeout(1500)  # past the first picture's late load
     cx, cy, _, _ = (float(v) for v in field.locator("[data-ap-frame]").input_value().split(","))
     assert (round(cx), round(cy)) == (500, 400)  # the 1000 x 800 picture's center
+
+
+def test_the_cross_removes_a_kept_photo_at_save_and_undo_takes_it_back(
+    page: Page, open_form: str
+) -> None:
+    """The author's browser check, 2026-12-12: the kept photo's thumbnail
+    opens it full size, and an optional question's "×" marks it for removal
+    at *Save draft*, with *Undo* until then (the checkbox it replaces sat on
+    a line of its own)."""
+    _, draft_id, _ = _started(open_form)
+    url = ORIGIN + _url(open_form, draft_id)
+    page.goto(url)
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    field.locator('input[type="file"]').set_input_files(
+        {"name": "me.jpg", "mimeType": "image/jpeg", "buffer": _picture()}
+    )
+    field.locator("[data-ap-win] img").wait_for()
+    with page.expect_response(lambda r: r.request.method == "POST"):
+        page.get_by_role("button", name="Save draft").click()
+    page.goto(url)
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    held, gone = field.locator("[data-ap-held]"), field.locator("[data-ap-gone]")
+    link = held.locator(".ap-photo-thumb a")
+    assert link.get_attribute("target") == "_blank" and link.get_attribute("href")
+    assert gone.is_hidden()
+    field.get_by_role("button", name="Remove this photo").click()
+    assert held.is_hidden() and gone.is_visible()
+    gone.get_by_role("button", name="Undo").click()
+    assert held.is_visible() and gone.is_hidden()
+    field.get_by_role("button", name="Remove this photo").click()
+    with page.expect_response(lambda r: r.request.method == "POST") as posted:
+        page.get_by_role("button", name="Save draft").click()
+    assert posted.value.status == 303
+    assert PHOTO not in _held(draft_id)
+
+
+def test_a_refused_replacement_leaves_a_pending_removal_standing(
+    page: Page, open_form: str
+) -> None:
+    """Codex on #4470: after "×", a file the field refuses (a GIF) must not
+    cancel the removal; the save still removes the kept photo. One it
+    accepts does cancel it."""
+    _, draft_id, _ = _started(open_form)
+    url = ORIGIN + _url(open_form, draft_id)
+    page.goto(url)
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    chooser = field.locator('input[type="file"]')
+    chooser.set_input_files({"name": "me.jpg", "mimeType": "image/jpeg", "buffer": _picture()})
+    field.locator("[data-ap-win] img").wait_for()
+    with page.expect_response(lambda r: r.request.method == "POST"):
+        page.get_by_role("button", name="Save draft").click()
+    page.goto(url)
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    chooser = field.locator('input[type="file"]')
+    gone = field.locator("[data-ap-gone]")
+    field.get_by_role("button", name="Remove this photo").click()
+    chooser.set_input_files({"name": "no.gif", "mimeType": "image/gif", "buffer": b"GIF89a"})
+    assert gone.is_visible()
+    assert field.locator("[data-ap-remove-val]").input_value() == "1"
+    chooser.set_input_files({"name": "new.jpg", "mimeType": "image/jpeg", "buffer": _picture()})
+    field.locator("[data-ap-win] img").wait_for()
+    assert gone.is_hidden()
+    assert field.locator("[data-ap-remove-val]").input_value() == ""

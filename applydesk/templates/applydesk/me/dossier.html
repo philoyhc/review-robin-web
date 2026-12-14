@@ -8,7 +8,6 @@
    (rulings 13, 43; AD-89). #}
 <div class="ptitle"><h1>{% if exercise.blind %}An application{% else %}{{ application.title }}{% endif %}</h1>{% if exercise.blind %}<span class="chip chip-mute">Blind review</span>{% endif %}</div>
 <p class="lede">{{ exercise.name }}</p>
-{% with read_only = true %}{% include "applydesk/_placeholder.html" %}{% endwith %}
 <dl class="facts">
   <dt>Dossier ID</dt><dd><code>{{ application.dossier_id }}</code></dd>
   <dt>Applicant</dt><dd>{% if exercise.blind %}<span class="redacted">Redacted</span>{% else %}{{ application.applicant }}{% endif %}</dd>

@@ -769,7 +769,7 @@ the rulings it relied on but does not move them.
     The step is manual, offered once the exercise is published, and both
     gate types take it. A gate removed after set-up has its empty draft
     discarded in Review Robin. Amended (author, 2026-11-25): the step is
-    also *Create Review Robin session* at the end of the Process gate
+    also *Set up in Review Robin* at the end of the Process gate
     card, active once the gate's set-up fields are complete, which opens
     the new session's home in a new tab; and *Open in Review Robin ↗*
     goes to the session by its code, through Review Robin's

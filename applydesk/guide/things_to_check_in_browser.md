@@ -100,7 +100,7 @@ reaches Review Robin.
   and *Re-send* sends it; an unchanged *Re-send* is refused. A second tab's
   move from before is refused, asking for a reload.
 - [ ] **Process's set-up.** On a published exercise's unsent gate card,
-  *Create Review Robin session* sets up; that gate's Evaluations page then
+  *Set up in Review Robin* sets up; that gate's Evaluations page then
   reads set up.
 - [ ] **Pulls.** Gate 1's *Pull results*: the page reloads and says what was
   pulled once; it stays open. Gate 2's *Pull final results*: it reads
@@ -110,102 +110,45 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
-## The real Review Robin handoff (AD6: #4444–#4448)
+## AD4E, AD5 and AD6: the browser check's fixes
 
-Both applications on one local host (`uvicorn cordware.main:app`), Apply
-Desk at `/applydesk/`, Review Robin at `/reviewrobin/`, seeded
-(`python -m applydesk.seed --reset`). Use *Community Project Grant 2027*,
-an ordinary exercise (the samples keep the simulated card): its *Review*
-stage holds the gate *Readers' rating*, read by the Readers panel, Local
-Operator among them, so one person can play both sides. Local Operator
-must be an operator in Review Robin (fake auth's super-admin is).
+The three checks passed on 2026-12-12 to 12-14, but for a blocked tab,
+which no browser would make by hand (a test now stubs it). These are the
+fixes asked for. Seed `python -m applydesk.seed --reset`; reach the open
+call *Community Project Grant 2027* at `/applydesk/me/exercises/<its ID>`
+(an open call is not on the User Lobby until you start there, AD4H).
 
-- [ ] **Set up.** On the gate's Evaluations page, *Set up in Review Robin*:
-  a tab opens on Review Robin's holding page and moves to the new draft's
-  Session Home. The card reads *Linked; set up, its rosters not yet sent*,
-  with no *(simulated)*.
-- [ ] **Send rosters.** Bring the gate to Ready (the card says what it waits
-  on: the form closed and the dossiers entered, the pairs approved), then
-  *Send rosters*. In Review Robin the draft holds the reviewers, the
-  reviewees (each *ProfileLink* to the `/applydesk/me` dossier) and the
-  pairs, and its instrument the *Rating* field.
-- [ ] **Re-send and rename.** Change the session name on the card, and a
-  field's help on Process; *Re-send*: both reach the draft in Review Robin.
-- [ ] **Refusals said.** Take a session code another session holds and
-  send: the card says so plainly. Pressing a step twice quickly sends one
-  transfer.
-- [ ] **Review and pull.** In Review Robin, activate the session and, as
-  Local Operator, rate your assigned applications (open one through its
-  *ProfileLink*: the dossier opens, AD5). Back on the card, *Pull results*:
-  the gate reads opened, with each Reader's progress.
-- [ ] **Final results.** Close the session in Review Robin; *Pull results*
-  (closed), then *Pull final results*. Dossiers' column for the gate shows
-  each application's *Mean rating* with its note, e.g. *4.5 from 2 of 2*.
-- [ ] **Unlinked.** On a second sent gate, *Unlink* in Review Robin, then
-  *Pull results*: the gate reads *Detached*, and *Mark concluded* ends it.
-- [ ] **Discard.** On a gate only set up, remove it on Process and *Save*:
-  the message after *Saved.* says its draft in Review Robin was discarded,
-  and it is gone from Review Robin's sessions.
-- [ ] **A blocked tab.** With the browser blocking pop-ups, *Set up*: it is
-  still recorded, and the card says to use *Open in Review Robin ↗*.
-
-## Evaluators open their dossiers (AD5: #4450–#4452)
-
-Seeded (`python -m applydesk.seed --reset`). The blind sample *k7mfr3pq8z*
-has its gates opened, closed and detached, and pairs Priya Rao with
-dossiers `t8nv4hzm2c` and `e6xp2rfk9m` at each. Sign in as her: restart
-with `FAKE_AUTH_EMAIL=priya.rao@example.edu`, `FAKE_AUTH_NAME=Priya Rao`
-and `FAKE_AUTH_PRINCIPAL_ID=22222222-2222-4222-8222-222222222222`, a
-principal of her own (as *Run order* step 2 does for Jane Tan): keeping
-Local Operator's `local-dev` would resolve to the samples' Owner, whom the
-operator rule admits to every dossier. Restore all three to switch back.
-
-- [ ] **The Lobby.** `/applydesk/me` lists the exercise with a *Dossiers to
-  review · 2* pill; it opens the exercise page.
-- [ ] **The card.** The exercise page's *Dossiers to review* card lists
-  each gate with her two dossiers by Dossier ID and no name (blind). Each
-  link opens the dossier: *Redacted* for the applicant, *Shown to
-  evaluators* answers only.
-- [ ] **Refused.** Another dossier of the exercise, typed into the address
-  bar (any Dossier ID from the operator's Dossiers), answers *Not found*.
-  So does `/applydesk/me/exercises/wa9juxbc2t/dossiers/p3bd7kq2wx`.
-- [ ] **From Review Robin.** With a real gate sent (AD6's check), a
-  reviewee's *ProfileLink* in Review Robin opens the dossier for its
-  evaluator, and *Not found* for another reviewer of the session.
-- [ ] **The operator.** Back as Local Operator, a dossier's *View as
-  evaluators see it* opens the same page.
-- [ ] **Widths and themes.** The card and the Lobby pill at 1300px and
-  390px, light and dark.
-
-## The photo answer and document scans (AD4E: #4438–#4441)
-
-Reseed first (`python -m applydesk.seed --reset`): *Community Project Grant
-2027*'s form now ends with *Photo* (shown to evaluators) and *Proof of
-residence* (a document, kept from them). As Local Operator, who has not
-applied.
-
-- [ ] **The builder.** On the exercise's Form page (unpublished, on a new
-  exercise), a photo question's *Kept as*: *Document* sets the ratio to
-  210 : 297 and the note reads 1240 × 1754, a readable A4 page; *Photo*
-  sets 4 : 5 and 480 × 600. A ratio of `4.5` is refused at *Save*.
-- [ ] **Framing.** From `/applydesk/me`, *Start*. Choose a photo: the frame
-  shows it, drag moves it, the bars zoom and rotate (snapping at −90°, 0°,
-  90°), the arrow keys nudge it. *Save draft*: the field reads *Kept:* with
-  a thumbnail of exactly what the frame showed.
-- [ ] **A phone and an A4 page.** On a phone, *Proof of residence*: take a
-  picture of a printed A4 page, pinch and twist to fit it, *Save draft*.
-  Open the kept picture: the body text is readable.
-- [ ] **Refusals.** A GIF, a file over the limit (5 MB for *Photo*, 10 MB
-  for the document) and a non-picture renamed `.jpg` are each refused with
-  their reason under the question; the rest of the draft is saved.
-- [ ] **Replace and remove.** Choose another photo and save: the thumbnail
-  changes. Tick *Remove this photo* and save: it goes.
-- [ ] **Submitted, and read back.** Submit with both. The application page
-  shows each picture. On the operator's Dossiers, open the dossier: *Shown
-  to evaluators* shows the photo, *Not shown to evaluators* the scan. *View
-  as evaluators see it*: the photo only.
-- [ ] **Widths and themes.** The field, the cropper and the dossier cards at
-  1300px and 390px, light and dark.
+- [ ] **Gaps.** As an evaluator (`python -m applydesk.seed --reset
+  --samples`, then Priya Rao: `FAKE_AUTH_EMAIL=priya.rao@example.edu`,
+  `FAKE_AUTH_PRINCIPAL_ID=c34b90ac-d7ed-530d-8971-50778f45aa5b`,
+  `FAKE_AUTH_SUPER_ADMIN=false`), `/applydesk/me/exercises/k7mfr3pq8z`
+  leaves a gap between the Timeline and *Dossiers to review*; a dossier's
+  Dossier ID and Applicant lines sit clear of the card below, and no
+  *Placeholder* banner shows there.
+- [ ] **A kept photo.** On a draft, the kept photo's thumbnail opens it
+  full size in a new tab; on *Photo* (optional) an "×" sits at its top
+  right: pressed, the thumbnail goes and "Removed when you save · Undo"
+  shows; *Undo* brings it back; *Save draft* after "×" removes it; a new
+  photo chosen after "×" is kept instead, the removal line gone.
+- [ ] **Dropping a file.** Dragged over the box, it shows a heavier ring
+  and a tint, and nothing around it moves.
+- [ ] **Process to Evaluations.** On a published exercise, a saved gate's
+  *Method* offers *Set up in Review Robin* (one label with the Evaluations
+  card's) and *Its Review Robin card on Evaluations →*, which opens that
+  card; a draft exercise's gates, and a replicated stage's unsaved ones,
+  have no such link.
+- [ ] **A real gate says nothing simulated.** On *Readers' rating*'s
+  Evaluations page there is no *Placeholder* line and no *Simulated:*
+  line; on a sample's gate both still show.
+- [ ] **A taken code.** Sent, change *Session code* to another gate's
+  code in the exercise (Apply Desk refuses it), or to one a session in
+  Review Robin holds, and *Re-send*: refused, and the code stays in its
+  box, outlined red, until you type in it.
+- [ ] **A disabled Primary.** *Send rosters* disabled reads muted, like
+  the disabled Secondary buttons beside it, not filled rose.
+- [ ] **Visibility with nothing.** *Peer Mentor Nominations 2027*'s
+  Visibility page says *Nothing to show yet* with a link to Form (it was
+  a server error).
 
 ## Dossiers from submissions, and withdrawing (AD4D: #4328–#4331)
 

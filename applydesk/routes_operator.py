@@ -2301,6 +2301,9 @@ def gate_evaluations(
         where=where,
         q=q.strip(),
         mode_label=dict(stages.MODES).get(found.mode, found.mode),
+        # A sample's gate is simulated; a real one says nothing of it
+        # (the author's browser check, 2026-12-14).
+        simulated=rr_store.simulated(exercise.public_id),
         assignment_state=stages.assignment_state,
         assignment_counts=stages.assignment_counts,
         bundle=sent_with,
@@ -3053,7 +3056,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         # Published by its stages, as the gate pages read it (Codex on
         # cordware#230): Evaluations' and the gate cards' links follow it.
         exercise_published=not locks.is_draft(exercise),
-        # Create Review Robin session on the gate card (segment 23J,
+        # Set up in Review Robin on the gate card (segment 23J,
         # amended): the session's name and the code it holds, a field
         # Review Robin would refuse, and where a session opens by its code;
         # the gate's stored set-up and send, and its card's revision, which

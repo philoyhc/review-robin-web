@@ -162,9 +162,12 @@ def _saves(path: str) -> bool:
     Panels and Emails, and Dossiers once Lock saves (AD2H rung 4)."""
     if path in ("/applydesk/", "/applydesk/operator"):
         return True  # both land on the Lobby
-    # An applicant's exercise and application pages are real (AD4C); the
-    # evaluator's dossier page stays a placeholder until AD5.
-    if re.fullmatch(r"/applydesk/me/exercises/[a-z0-9]{10}(/applications/[a-z0-9]{10})?", path):
+    # An applicant's exercise and application pages are real (AD4C), and
+    # the evaluator's dossier page (AD5; its banner gone at the author's
+    # browser check, 2026-12-12).
+    if re.fullmatch(
+        r"/applydesk/me/exercises/[a-z0-9]{10}(/(applications|dossiers)/[a-z0-9]{10})?", path
+    ):
         return True
     tail = path.removeprefix("/applydesk/operator/exercises")
     saving = r"/[a-z0-9]{10}(/form|/process|/panels|/emails|/dossiers)?"
@@ -2505,7 +2508,10 @@ def test_a_gate_card_ends_with_create_review_robin_session(client: TestClient) -
     assert "data-pc-rr-create disabled" in button
     assert f'data-code="{EX}-g' in foot and "data-name=" in foot
     assert 'title="Creates the gate&#39;s Review Robin session' in button
-    assert button.endswith(">Create Review Robin session")
+    # One label with the Evaluations card's (the author, 2026-12-14), and a
+    # link to that card.
+    assert button.endswith(">Set up in Review Robin")
+    assert "/evaluations/" in foot and "#ev-rr" in foot and "data-pc-rr-card" in foot
 
 
 def test_a_draft_exercise_s_gate_is_created_once_published(client: TestClient) -> None:

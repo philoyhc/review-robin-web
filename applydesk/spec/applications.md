@@ -345,7 +345,9 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   *… is not built yet* (*Withdrawing is not built yet*), never *comes with AD4*.
 - **Buttons** take Review Robin's roles and hovers (`spec/ui_elements.md` §6):
   each of Primary, Secondary, Outline-amber and Destructive has its own hover,
-  none while disabled. A page context never reshapes `.btn`. A small button is
+  none while disabled. A disabled Primary also takes Secondary's colors, so a
+  step not yet open never reads as the one to press (the author's browser
+  check, 2026-12-14). A page context never reshapes `.btn`. A small button is
   `.btn-short` (`spec/ui_elements.md`); the two exceptions are a field and its
   button side by side, which meet at 40px, and Process's one-glyph source
   buttons (▲ ▼ + × All), which keep `.btn`'s 38px and trim only their sides.
@@ -1404,7 +1406,8 @@ but the lobby's *Stage* column reads:
     (`spec/handoffs.md` §6b) refuses anything else, so a gate with rosters
     sent or an opened session is never discarded. Process warns, and
     nothing is discarded until AD6 makes the call (segment AD2T).
-  - **Create Review Robin session** (*Secondary*) sits in *Method*, outside
+  - **Set up in Review Robin** (*Secondary*), the Evaluations card's step and
+    label (the author's browser check, 2026-12-14), sits in *Method*, outside
     the gate's lock, so a published stage's locked gate is the one to set up. It is off, its reason in its
     title, until the exercise is published, the gate is saved and no field
     is one Review Robin would refuse (`stages.field_problems`); it is also
@@ -1415,7 +1418,10 @@ but the lobby's *Stage* column reads:
     `…/reviewrobin/operator/sessions/by-code/<code>` in a new tab, closed
     again if the set-up is refused (its reason shows beside the button); the
     button then gives way to *Open Review Robin session ↗*, as it does for
-    a gate already set up or sent. A replicated stage's gates start off until
+    a gate already set up or sent. On a published exercise, a saved gate's
+    *Method* also links to its Review Robin card on Evaluations (*Its Review
+    Robin card on Evaluations →*); a replicated stage's gates, not yet saved,
+    have none. A replicated stage's gates start off until
     saved. The set-up is the card's, saved on the server and simulated until
     AD6 makes real calls.
 - **The outcome** is named by its stage; its one date is the stage row's *On*

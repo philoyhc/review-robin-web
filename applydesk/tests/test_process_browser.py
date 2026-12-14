@@ -2439,7 +2439,7 @@ def test_removing_a_set_up_gate_asks_first(page: Page) -> None:
 
 
 def _rr_boxes(page: Page) -> dict[str, Locator]:
-    """Each saved gate's Create Review Robin session box, by gate key."""
+    """Each saved gate's Set up in Review Robin box, by gate key."""
     found: dict[str, Locator] = {}
     gates = page.locator('.pc-item[data-item="gate"]')
     for i in range(gates.count()):
@@ -2451,7 +2451,7 @@ def _rr_boxes(page: Page) -> dict[str, Locator]:
 
 def test_create_review_robin_session_sets_up_and_opens_it(page: Page) -> None:
     """Segment 23J (amended, 2026-11-25): on a published exercise, a saved
-    gate not yet set up or sent offers *Create Review Robin session*; a
+    gate not yet set up or sent offers *Set up in Review Robin*; a
     click saves the set-up on the server (segment AD2T rung 4), as
     Evaluations' *Set up* does, and
     opens the session by its code in a new tab; the card then offers *Open

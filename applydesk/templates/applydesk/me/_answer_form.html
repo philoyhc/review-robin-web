@@ -53,7 +53,11 @@
         {% set doc = c.kept_as == "document" %}
         {% set have = held.get(c.key) %}
         <div class="ap-photo" data-ap-photo data-ratio="{{ c.ratio_w }}/{{ c.ratio_h }}" data-max="{{ photo_limits[c.kept_as] * 1024 * 1024 }}" data-mb="{{ photo_limits[c.kept_as] }}">
-          {% if have %}<p class="ap-photo-held" data-ap-held>{% if pictures.get(c.key) %}<img src="{{ pictures[c.key] }}" alt="">{% endif %}Kept: <strong>{{ have.file_name or "picture" }}</strong> <span class="muted">({{ have.width }} × {{ have.height }})</span></p>{% endif %}
+          {# The kept picture opens full size in a new tab; an optional
+             question's "×" removes it at Save draft, with Undo until then
+             (the author's browser check, 2026-12-12). #}
+          {% if have %}{% set what = "picture" if doc else "photo" %}<div class="ap-photo-held" data-ap-held><span class="ap-photo-thumb">{% if pictures.get(c.key) %}<a href="{{ pictures[c.key] }}" target="_blank" rel="noopener" title="Open the kept {{ what }} full size"><img src="{{ pictures[c.key] }}" alt="The kept {{ what }}, full size in a new tab"></a>{% endif %}{% if not c.required %}<button type="button" class="ap-photo-x" data-ap-remove aria-label="Remove this {{ what }}" title="Remove this {{ what }}">×</button>{% endif %}</span><span>Kept: <strong>{{ have.file_name or "picture" }}</strong> <span class="muted">({{ have.width }} × {{ have.height }})</span></span></div>
+          {% if not c.required %}<input type="hidden" name="{{ c.key }}__remove" value="" autocomplete="off" data-ap-remove-val><p class="ap-photo-gone muted" data-ap-gone role="status" hidden>Removed when you save · <button type="button" class="ap-photo-undo" data-ap-undo aria-label="Undo removing this {{ what }}">Undo</button></p>{% endif %}{% endif %}
           <label class="ap-photo-drop" data-ap-drop>
             <strong>{% if have %}Choose another {{ "picture" if doc else "photo" }}{% else %}Choose a {{ "picture of the page" if doc else "photo" }}{% endif %}, or drop it here</strong>
             <span class="muted">JPEG, PNG or WebP · {{ photo_limits[c.kept_as] }} MB at most</span>
@@ -66,7 +70,6 @@
           </div>
           <p class="muted" data-ap-how hidden>Drag to move, use the bars to zoom and rotate; on a phone, pinch and twist. {{ "Fit the page inside the frame: what it shows is kept, readable." if doc else "What the frame shows is kept." }}</p>
           <input type="hidden" name="{{ c.key }}__frame" value="" data-ap-frame>
-          {% if have and not c.required %}<label><input type="checkbox" name="{{ c.key }}__remove" value="1"> Remove this {{ "picture" if doc else "photo" }}</label>{% endif %}
         </div>
       {% endif %}
       {% endif %}
@@ -182,6 +185,20 @@
        frame is sent in the oriented picture's pixels, its center, width
        and turn, as `photos.Frame` reads it; the server crops. */
     document.querySelectorAll("[data-ap-photo]").forEach(function (root) {
+      // "×" marks the kept picture for removal at Save draft; Undo takes it back.
+      var held = root.querySelector("[data-ap-held]"), gone = root.querySelector("[data-ap-gone]");
+      var removeVal = root.querySelector("[data-ap-remove-val]");
+      function marked(on) {
+        if (!held || !gone || !removeVal) return;
+        removeVal.value = on ? "1" : "";
+        held.hidden = on;
+        gone.hidden = !on;
+        (on ? gone.querySelector("[data-ap-undo]") : held.querySelector("[data-ap-remove]")).focus();
+      }
+      root.addEventListener("click", function (e) {
+        if (e.target.closest("[data-ap-remove]")) marked(true);
+        else if (e.target.closest("[data-ap-undo]")) marked(false);
+      });
       var ratio = root.dataset.ratio.split("/").map(Number), RW = ratio[0], RH = ratio[1];
       if (!(RW > 0 && RH > 0)) return;
       var MAX = Number(root.dataset.max), TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -243,6 +260,9 @@
           cx = nw / 2; cy = nh / 2; angle = 0; z = 1;
           draw();
           say("");
+          // A new picture accepted replaces the kept one: no removal stands.
+          // A refused one leaves a pending removal as it was (Codex on #4470).
+          if (removeVal && removeVal.value === "1") { removeVal.value = ""; if (gone) gone.hidden = true; }
         };
         next.onerror = function () {
           URL.revokeObjectURL(source);

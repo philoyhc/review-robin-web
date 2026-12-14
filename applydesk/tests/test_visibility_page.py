@@ -85,3 +85,14 @@ def test_an_item_no_view_shows_is_flagged() -> None:
     body = page.split("data-vis", 1)[1].split("</table>", 1)[0]
     assert body.count("data-vis-unseen>") == len(unseen)  # shown, not hidden
     assert 'data-fb-save="/applydesk/operator/exercises/' in page
+
+
+def test_an_exercise_with_nothing_to_show_says_so_rather_than_failing() -> None:
+    """The gap sweep of 2026-12-12: an exercise with no question, gate or
+    outcome drew its empty state through a macro call missing its caller,
+    a 500; it now says what to add, linking to Form."""
+    client = TestClient(host_with(("applydesk",))[0])
+    got = client.get("/applydesk/operator/exercises/n5wg8tjr3e/visibility")
+    assert got.status_code == 200
+    assert "Nothing to show yet" in got.text
+    assert 'href="/applydesk/operator/exercises/n5wg8tjr3e/form"' in got.text

@@ -262,11 +262,12 @@
           DATA.sent = got.sent;
           if (typeof got.creating === "string") DATA.creating = got.creating;
           if (DATA.sent) rec = DATA.sent;
-          // A retry leaves the transfer pending, so the fields keep what is
-          // typed and Re-send stays pressable; pressed, it sends the held
-          // transfer (Codex on cordware#246). Any other answer shows what
-          // Review Robin holds.
-          if (!got.retry) named();
+          // A retry leaves the transfer pending (Codex on cordware#246), and
+          // a refusal of what was typed leaves it to be corrected: a taken
+          // code stays in its box, marked (the author's browser check,
+          // 2026-12-14). Any other answer shows what Review Robin holds.
+          if (!got.retry && CORRECTABLE.indexOf(out.answer) < 0) named();
+          if (out.answer === "session_code_conflict") taken();
           if (got.received && tab && typeof out.home === "string" && out.home.charAt(0) === "/") {
             tab.location.href = out.home;
           } else if (tab) {
@@ -288,6 +289,13 @@
   function named() {
     var made = rec || setUp();
     if (made) { nameIn.value = made.name; codeIn.value = made.code; }
+    codeIn.removeAttribute("aria-invalid");
+  }
+  // Refusals of a typed value, kept in its box to be corrected.
+  var CORRECTABLE = ["session_code_conflict", "invalid_setup"];
+  function taken() {
+    codeIn.setAttribute("aria-invalid", "true");
+    codeIn.setAttribute("aria-describedby", said.id || (said.id = "rr-said-" + Math.random().toString(36).slice(2)));
   }
   // Segment AD6: a real gate's pull reads Review Robin's status for its
   // session (§10, named by the transfer that created it) and sends what it
@@ -408,6 +416,8 @@
       if (tab) tab.close();
       busy = false;
       if (!r.ok) {
+        // Apply Desk's own check: another gate of the exercise holds the code.
+        if (r.got.key === "session_code_conflict") taken();
         said.textContent = r.got.error || "Not saved: reload and try again.";
         draw();
         return;
@@ -452,6 +462,7 @@
   });
   mail.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMail(); });
   [nameIn, codeIn].forEach(function (el) { el.addEventListener("input", draw); });
+  codeIn.addEventListener("input", function () { codeIn.removeAttribute("aria-invalid"); });
   draw();
   // What a pull or a conclusion saved, said once the page has reloaded;
   // a pull opens the table it just filled (author, 2026-11-20).
