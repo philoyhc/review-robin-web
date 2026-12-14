@@ -199,11 +199,6 @@
         if (e.target.closest("[data-ap-remove]")) marked(true);
         else if (e.target.closest("[data-ap-undo]")) marked(false);
       });
-      // A new picture chosen replaces the kept one: no removal stands.
-      var chooser = root.querySelector('input[type="file"]');
-      if (chooser && removeVal) chooser.addEventListener("change", function () {
-        if (removeVal.value === "1") { removeVal.value = ""; if (gone) gone.hidden = true; }
-      });
       var ratio = root.dataset.ratio.split("/").map(Number), RW = ratio[0], RH = ratio[1];
       if (!(RW > 0 && RH > 0)) return;
       var MAX = Number(root.dataset.max), TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -265,6 +260,9 @@
           cx = nw / 2; cy = nh / 2; angle = 0; z = 1;
           draw();
           say("");
+          // A new picture accepted replaces the kept one: no removal stands.
+          // A refused one leaves a pending removal as it was (Codex on #4470).
+          if (removeVal && removeVal.value === "1") { removeVal.value = ""; if (gone) gone.hidden = true; }
         };
         next.onerror = function () {
           URL.revokeObjectURL(source);

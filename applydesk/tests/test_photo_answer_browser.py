@@ -159,3 +159,32 @@ def test_the_cross_removes_a_kept_photo_at_save_and_undo_takes_it_back(
         page.get_by_role("button", name="Save draft").click()
     assert posted.value.status == 303
     assert PHOTO not in _held(draft_id)
+
+
+def test_a_refused_replacement_leaves_a_pending_removal_standing(
+    page: Page, open_form: str
+) -> None:
+    """Codex on #4470: after "×", a file the field refuses (a GIF) must not
+    cancel the removal; the save still removes the kept photo. One it
+    accepts does cancel it."""
+    _, draft_id, _ = _started(open_form)
+    url = ORIGIN + _url(open_form, draft_id)
+    page.goto(url)
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    chooser = field.locator('input[type="file"]')
+    chooser.set_input_files({"name": "me.jpg", "mimeType": "image/jpeg", "buffer": _picture()})
+    field.locator("[data-ap-win] img").wait_for()
+    with page.expect_response(lambda r: r.request.method == "POST"):
+        page.get_by_role("button", name="Save draft").click()
+    page.goto(url)
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    chooser = field.locator('input[type="file"]')
+    gone = field.locator("[data-ap-gone]")
+    field.get_by_role("button", name="Remove this photo").click()
+    chooser.set_input_files({"name": "no.gif", "mimeType": "image/gif", "buffer": b"GIF89a"})
+    assert gone.is_visible()
+    assert field.locator("[data-ap-remove-val]").input_value() == "1"
+    chooser.set_input_files({"name": "new.jpg", "mimeType": "image/jpeg", "buffer": _picture()})
+    field.locator("[data-ap-win] img").wait_for()
+    assert gone.is_hidden()
+    assert field.locator("[data-ap-remove-val]").input_value() == ""
