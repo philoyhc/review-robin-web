@@ -297,3 +297,45 @@ def test_pull_final_results_reads_the_answers_and_fills_the_gate(page: Page) -> 
     # c@x.org's row was not asked: counted apart, never as a score.
     assert any(t.startswith("4.5 from 2 of") and t.endswith("· 1 not asked") for t in texts)
     assert 'Clear, "strong"' in texts
+
+
+def test_a_blocked_tab_still_records_the_set_up_and_says_where_to_open_it(page: Page) -> None:
+    """A browser that refuses even a clicked tab (the author's browser
+    check, 2026-12-14, could not make one): the set-up is still recorded
+    and the card says *Open in Review Robin ↗* opens it."""
+    _review_robin(page, _created)
+    page.add_init_script("window.open = function () { return null; };")
+    page.goto(INTERVIEW)
+    _card(page).locator('[data-rr-act="setup"]').click()
+    expect(_said(page)).to_have_text(re.compile("The new tab was blocked: Open in Review Robin"))
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "set_up"
+
+
+def test_a_taken_code_stays_in_its_box_marked_to_be_corrected(page: Page) -> None:
+    """Review Robin refuses a re-send whose code another session holds: the
+    card says so and keeps the typed code, marked, until it is changed (the
+    author's browser check, 2026-12-14); it used to snap back to the code
+    last sent."""
+    _review_robin(page, _created)
+    page.on("dialog", lambda d: d.accept())
+    page.goto(INTERVIEW)
+    card = _approve_all(page)
+    with page.expect_popup():
+        card.locator('[data-rr-act="send"]').click()
+    expect(_said(page)).to_have_text(re.compile(r"^Sent: Review Robin holds"))
+    page.context.route(
+        f"{ORIGIN}/reviewrobin/operator/handoffs/*/update",
+        lambda route: route.fulfill(
+            status=409,
+            content_type="application/json",
+            body=json.dumps({"error": "session_code_conflict"}),
+        ),
+    )
+    code = card.locator("[data-rr-code]")
+    code.fill("TAKEN-1")
+    card.locator('[data-rr-act="resend"]').click()
+    expect(_said(page)).to_have_text(re.compile("another of its sessions has that code"))
+    expect(code).to_have_value("TAKEN-1")
+    expect(code).to_have_attribute("aria-invalid", "true")
+    code.fill("FREE-1")
+    expect(code).not_to_have_attribute("aria-invalid", "true")

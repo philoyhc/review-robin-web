@@ -1501,7 +1501,7 @@
         line.className = "pc-line muted pc-rr";
         line.textContent = line.dataset.pcRr;
       });
-      // Nor a session: Create Review Robin session waits for the save
+      // Nor a session: Set up in Review Robin waits for the save
       // (segment 23J, amended), whatever its original's was.
       added.querySelectorAll("[data-pc-rr-box]").forEach(function (box) {
         ["data-name", "data-code", "data-made", "data-rr-revision", "data-post", "data-set-up"].forEach(function (a) { box.removeAttribute(a); });
@@ -1510,7 +1510,7 @@
         var fresh = document.getElementById("pc-new-gate").content.querySelector("[data-pc-rr-box]");
         box.dataset.off = (fresh && fresh.dataset.off) || "Once the gate is saved";
         box.innerHTML = '<button type="button" class="btn btn-secondary" data-pc-rr-create disabled></button><span class="muted" data-pc-rr-said role="status"></span>';
-        box.firstChild.textContent = "Create Review Robin session";
+        box.firstChild.textContent = "Set up in Review Robin";
         box.firstChild.title = box.dataset.off;
       });
       added.querySelectorAll(".pc-item[data-key]").forEach(function (item) {

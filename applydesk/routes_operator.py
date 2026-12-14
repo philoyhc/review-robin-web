@@ -2301,6 +2301,9 @@ def gate_evaluations(
         where=where,
         q=q.strip(),
         mode_label=dict(stages.MODES).get(found.mode, found.mode),
+        # A sample's gate is simulated; a real one says nothing of it
+        # (the author's browser check, 2026-12-14).
+        simulated=rr_store.simulated(exercise.public_id),
         assignment_state=stages.assignment_state,
         assignment_counts=stages.assignment_counts,
         bundle=sent_with,

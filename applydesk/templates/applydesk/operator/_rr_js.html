@@ -262,11 +262,12 @@
           DATA.sent = got.sent;
           if (typeof got.creating === "string") DATA.creating = got.creating;
           if (DATA.sent) rec = DATA.sent;
-          // A retry leaves the transfer pending, so the fields keep what is
-          // typed and Re-send stays pressable; pressed, it sends the held
-          // transfer (Codex on cordware#246). Any other answer shows what
-          // Review Robin holds.
-          if (!got.retry) named();
+          // Only a transfer Review Robin received shows what it holds. A
+          // retry leaves the transfer pending (Codex on cordware#246), and a
+          // refusal leaves what was typed to be corrected: a taken code stays
+          // in its box, marked (the author's browser check, 2026-12-14).
+          if (got.received) named();
+          if (out.answer === "session_code_conflict") codeIn.setAttribute("aria-invalid", "true");
           if (got.received && tab && typeof out.home === "string" && out.home.charAt(0) === "/") {
             tab.location.href = out.home;
           } else if (tab) {
@@ -452,6 +453,7 @@
   });
   mail.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMail(); });
   [nameIn, codeIn].forEach(function (el) { el.addEventListener("input", draw); });
+  codeIn.addEventListener("input", function () { codeIn.removeAttribute("aria-invalid"); });
   draw();
   // What a pull or a conclusion saved, said once the page has reloaded;
   // a pull opens the table it just filled (author, 2026-11-20).
