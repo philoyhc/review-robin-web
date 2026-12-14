@@ -339,3 +339,33 @@ def test_a_taken_code_stays_in_its_box_marked_to_be_corrected(page: Page) -> Non
     expect(code).to_have_attribute("aria-invalid", "true")
     code.fill("FREE-1")
     expect(code).not_to_have_attribute("aria-invalid", "true")
+
+
+def test_a_code_another_gate_holds_is_marked_too(page: Page) -> None:
+    """Apply Desk refuses a code another gate of the exercise holds before
+    anything reaches Review Robin; the box is marked as for Review Robin's
+    own refusal (diff-reviewer on the browser check's fixes)."""
+    _review_robin(page, _created)
+    page.goto(INTERVIEW)
+    card = _card(page)
+    code = card.locator("[data-rr-code]")
+    code.fill("wa9juxbc2t-g1")
+    with page.expect_popup():
+        card.locator('[data-rr-act="setup"]').click()
+    expect(_said(page)).to_have_text(re.compile("session_code_conflict"))
+    expect(code).to_have_value("wa9juxbc2t-g1")
+    expect(code).to_have_attribute("aria-invalid", "true")
+
+
+def test_only_a_sample_gate_says_it_is_simulated(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A real gate's Evaluations page has no Placeholder or *Simulated:*
+    line (the author's browser check, 2026-12-14); a sample's keeps both."""
+    page.goto(INTERVIEW)
+    assert page.locator("p.placeholder").count() == 0
+    assert page.get_by_text("Simulated: nothing reaches Review Robin").count() == 0
+    monkeypatch.setattr(rr_store, "simulated", lambda public_id: True)
+    page.goto(INTERVIEW)
+    assert page.locator("p.placeholder").count() == 1
+    assert page.get_by_text("Simulated: nothing reaches Review Robin").count() == 1

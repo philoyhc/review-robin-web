@@ -100,7 +100,7 @@ reaches Review Robin.
   and *Re-send* sends it; an unchanged *Re-send* is refused. A second tab's
   move from before is refused, asking for a reload.
 - [ ] **Process's set-up.** On a published exercise's unsent gate card,
-  *Create Review Robin session* sets up; that gate's Evaluations page then
+  *Set up in Review Robin* sets up; that gate's Evaluations page then
   reads set up.
 - [ ] **Pulls.** Gate 1's *Pull results*: the page reloads and says what was
   pulled once; it stays open. Gate 2's *Pull final results*: it reads
@@ -128,18 +128,22 @@ call *Community Project Grant 2027* at `/applydesk/me/exercises/<its ID>`
 - [ ] **A kept photo.** On a draft, the kept photo's thumbnail opens it
   full size in a new tab; on *Photo* (optional) an "×" sits at its top
   right: pressed, the thumbnail goes and "Removed when you save · Undo"
-  shows; *Undo* brings it back; *Save draft* after "×" removes it.
+  shows; *Undo* brings it back; *Save draft* after "×" removes it; a new
+  photo chosen after "×" is kept instead, the removal line gone.
 - [ ] **Dropping a file.** Dragged over the box, it shows a heavier ring
   and a tint, and nothing around it moves.
-- [ ] **Process to Evaluations.** A saved gate's *Method* offers *Set up
-  in Review Robin* (one label with the Evaluations card's) and *Its Review
-  Robin card on Evaluations →*, which opens that card.
+- [ ] **Process to Evaluations.** On a published exercise, a saved gate's
+  *Method* offers *Set up in Review Robin* (one label with the Evaluations
+  card's) and *Its Review Robin card on Evaluations →*, which opens that
+  card; a draft exercise's gates, and a replicated stage's unsaved ones,
+  have no such link.
 - [ ] **A real gate says nothing simulated.** On *Readers' rating*'s
   Evaluations page there is no *Placeholder* line and no *Simulated:*
   line; on a sample's gate both still show.
-- [ ] **A taken code.** Sent, change *Session code* to one another
-  session holds and *Re-send*: refused, and the code stays in its box,
-  outlined red, until you type in it.
+- [ ] **A taken code.** Sent, change *Session code* to another gate's
+  code in the exercise (Apply Desk refuses it), or to one a session in
+  Review Robin holds, and *Re-send*: refused, and the code stays in its
+  box, outlined red, until you type in it.
 - [ ] **A disabled Primary.** *Send rosters* disabled reads muted, like
   the disabled Secondary buttons beside it, not filled rose.
 - [ ] **Visibility with nothing.** *Peer Mentor Nominations 2027*'s

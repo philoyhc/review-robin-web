@@ -1497,6 +1497,8 @@
       // Its gates are new: none has a Review Robin card yet (ruling 61).
       // A copy's ticks are not saved: no Template → until Emails lists them (ruling 65).
       added.querySelectorAll(".pc-tpl").forEach(function (a) { a.remove(); });
+      // Nor a link to a card: the copied gates have none (diff-reviewer).
+      added.querySelectorAll("[data-pc-rr-card]").forEach(function (a) { a.remove(); });
       added.querySelectorAll("[data-pc-rr]").forEach(function (line) {
         line.className = "pc-line muted pc-rr";
         line.textContent = line.dataset.pcRr;
@@ -2264,7 +2266,7 @@
   changed();
 })();
 </script>
-{% include "applydesk/operator/_people_list_js.html" %}{# Create Review Robin session at a gate card's end (segment 23J, amended
+{% include "applydesk/operator/_people_list_js.html" %}{# Set up in Review Robin at a gate card's end (segment 23J, amended
    2026-11-25): a set-up saved on the server as Evaluations' Set up in
    Review Robin is (segment AD2T rung 4), so either page reads it as set
    up. On once the server finds nothing in the way (data-off) and nothing
