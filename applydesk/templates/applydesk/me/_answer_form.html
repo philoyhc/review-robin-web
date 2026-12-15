@@ -194,6 +194,7 @@
       function marked(on) {
         if (!held || !gone || !removeVal) return;
         removeVal.value = on ? "1" : "";
+        lifted = false;
         held.hidden = on;
         gone.hidden = !on;
         (on ? gone.querySelector("[data-ap-undo]") : held.querySelector("[data-ap-remove]")).focus();
@@ -246,6 +247,9 @@
       // chosen must not draw over it, or the frame sent would be the
       // earlier picture's (Codex on cordware#246).
       var chosenAt = 0;
+      // Whether a new picture lifted a pending removal: cancelling it puts
+      // the removal back (the cold read).
+      var lifted = false;
       function choose(chosen) {
         var mine = ++chosenAt;
         out.value = "";
@@ -265,7 +269,7 @@
           say("");
           // A new picture accepted replaces the kept one: no removal stands.
           // A refused one leaves a pending removal as it was (Codex on #4470).
-          if (removeVal && removeVal.value === "1") { removeVal.value = ""; if (gone) gone.hidden = true; }
+          if (removeVal && removeVal.value === "1") { removeVal.value = ""; if (gone) gone.hidden = true; lifted = true; }
         };
         next.onerror = function () {
           URL.revokeObjectURL(source);
@@ -276,10 +280,14 @@
       input.addEventListener("change", function () { choose(input.files[0]); });
       drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
       drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
-      // Cancel the new picture: the frame empties, the kept one stands.
+      // Cancel the new picture: the frame empties, and the kept one stands,
+      // or its removal does if one was pending before the choice.
       root.querySelector("[data-ap-cancel]").addEventListener("click", function () {
         ++chosenAt;
         if (img) { URL.revokeObjectURL(img.src); img = null; }
+        pointers = {}; drag = null; pinch = null;
+        if (lifted && removeVal && gone) { removeVal.value = "1"; gone.hidden = false; }
+        lifted = false;
         input.value = ""; out.value = "";
         win.textContent = "";
         tools.hidden = true; how.hidden = true;
@@ -342,7 +350,7 @@
         begin();
       });
       win.addEventListener("pointermove", function (e) {
-        if (!pointers[e.pointerId]) return;
+        if (!img || !pointers[e.pointerId]) return;
         pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
         if (pinch && Object.keys(pointers).length >= 2) {
           var g = both();

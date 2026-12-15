@@ -157,9 +157,11 @@ def test_every_page_of_the_map_answers_locally(client: TestClient, path: str) ->
 
 
 def _saves(path: str) -> bool:
-    """The pages that save (AD2B, AD2C, AD2E, AD2D) carry no placeholder
-    line (AD1U Item 3): the Lobby, an exercise's Home, Form, Process,
-    Panels and Emails, and Dossiers once Lock saves (AD2H rung 4)."""
+    """The pages that carry no placeholder line: those that save (AD2B,
+    AD2C, AD2E, AD2D; AD1U Item 3), the Lobby, an exercise's Home, Form,
+    Process, Panels and Emails, and Dossiers once Lock saves (AD2H rung 4);
+    and the real pages that only read, the User Lobby, Evaluations,
+    Extract and a dossier's operator page (the recheck, 2026-12-15)."""
     if path in ("/applydesk/", "/applydesk/operator", "/applydesk/me"):
         return True  # the two Lobbies (the User Lobby real since AD4H)
     # An applicant's exercise and application pages are real (AD4C), and
@@ -1984,8 +1986,9 @@ def test_pages_say_what_works_and_what_is_not_built(client: TestClient) -> None:
     assert "Placeholder." not in emails  # Emails saves (segment AD2L)
     extract = client.get("/applydesk/operator/exercises/wa9juxbc2t/extract").text
     # Extract reads what is stored: no sample banner (the author's recheck,
-    # 2026-12-15).
+    # 2026-12-15), but By gate's answer columns are still seeded, and say so.
     assert "Placeholder." not in extract
+    assert "data-xd-seeded" in extract
     assert "Keep it apart from the files above." in extract and "logged" not in extract
     emails = client.get("/applydesk/operator/exercises/wa9juxbc2t/emails").text
     assert "come from Apply Desk; Review Robin sends none" in emails

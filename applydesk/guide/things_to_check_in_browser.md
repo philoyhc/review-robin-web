@@ -117,12 +117,16 @@ what it asked for after. Seed `python -m applydesk.seed --reset`.
 
 - [ ] **No sample banners left.** The User Lobby (`/applydesk/me`),
   Evaluations, Extract and a dossier's operator page show no *Placeholder*
-  line; Form's full preview and Admin's pages still say what they are.
+  line; Form's full preview and Admin's Exercises and System pages still say
+  what they are. Extract's *By gate* card says its answer columns are
+  sample answers.
 - [ ] **The kept photo's "×".** The cross sits centred in a smaller
   circle, the same size as before.
 - [ ] **Cancel a new photo.** On a draft with a kept photo, choose another:
   an "×" shows at the frame's top right (no hover needed). Pressed, the
   frame and bars go and the kept photo stands; *Save draft* keeps it.
+  Press the kept photo's "×" first, then choose and cancel: *Removed when
+  you save · Undo* comes back.
 - [ ] **The Now label.** On a vertical timeline, *Now · until …* wraps
   within the dates column, clear of the card's left border.
 

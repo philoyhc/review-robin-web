@@ -53,6 +53,7 @@
   <section class="card" data-xd-card="gates">
     <h2>By gate</h2>
     <p class="xd-help">One file per gate, one row per pair: the application, the evaluator, then a column per response field, as Review Robin returned it.</p>
+    <p class="muted xd-note" data-xd-seeded>The response-field columns hold sample answers, the same every time: Review Robin's handoff brings back each gate's results, not yet each pair's answers.</p>
     <div class="xd-chips"><span class="xd-k">Shape</span>{{ seg("shape", (("pair", "A row per pair"), ("application", "A row per application")), "Shape", off=no_gate_why) }}</div>
     <div class="xd-chips"><span class="xd-k">Applicants as</span>{{ seg("applicants", (("names", "Names"), ("ids", "Dossier IDs")), "Applicants as", "ids", off=no_gate_why) }}</div>
     {% if extract.gates %}

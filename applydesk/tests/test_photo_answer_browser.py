@@ -218,3 +218,34 @@ def test_the_frames_cross_cancels_a_new_photo_and_keeps_the_old(page: Page, open
     with page.expect_response(lambda r: r.request.method == "POST"):
         page.get_by_role("button", name="Save draft").click()
     assert _held(draft_id)[PHOTO].file_name == "first.jpg"
+
+
+def test_cancelling_a_new_photo_puts_back_a_pending_removal(page: Page, open_form: str) -> None:
+    """The cold read: "×" on the kept photo, then a new one chosen, then
+    the frame's cancel. The removal asked for first stands again, with its
+    *Undo*, and *Save draft* removes the kept photo."""
+    _, draft_id, _ = _started(open_form)
+    url = ORIGIN + _url(open_form, draft_id)
+    page.goto(url)
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    field.locator('input[type="file"]').set_input_files(
+        {"name": "me.jpg", "mimeType": "image/jpeg", "buffer": _picture()}
+    )
+    field.locator("[data-ap-win] img").wait_for()
+    with page.expect_response(lambda r: r.request.method == "POST"):
+        page.get_by_role("button", name="Save draft").click()
+    page.goto(url)
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    gone = field.locator("[data-ap-gone]")
+    field.get_by_role("button", name="Remove this photo").click()
+    field.locator('input[type="file"]').set_input_files(
+        {"name": "new.jpg", "mimeType": "image/jpeg", "buffer": _picture()}
+    )
+    field.locator("[data-ap-win] img").wait_for()
+    assert gone.is_hidden()
+    field.get_by_role("button", name="Cancel this photo").click()
+    assert gone.is_visible()
+    assert field.locator("[data-ap-remove-val]").input_value() == "1"
+    with page.expect_response(lambda r: r.request.method == "POST"):
+        page.get_by_role("button", name="Save draft").click()
+    assert PHOTO not in _held(draft_id)
