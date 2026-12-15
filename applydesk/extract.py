@@ -9,7 +9,7 @@ importers tolerate on read (`spec/csv_contracts.md` §1) though its own
 extracts write none. Where the sample has no answer (a gate's answers per
 pair, a form's text, number and photo questions) the files carry sample
 answers seeded per application or pair, the same every time. The forms
-supply real form answers (AD4); Review Robin's handoff (AD5) brings back a
+supply real form answers (AD4); Review Robin's handoff (AD6) brings back a
 gate's results but not yet each pair's answers, so those stay seeded and
 Extract's By gate card says so.
 """
