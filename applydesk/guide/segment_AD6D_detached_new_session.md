@@ -27,7 +27,7 @@ To build it, **each transfer carries the session round it belongs to** (`gate_tr
 
 - **Which gates offer it:** *Detached* only. *Results in* (pulled, or concluded by hand) is final, so it does not.
 - **The new set-up** clears the gate's step stamps (`sent_at` … `detached_at`) and sets `set_up_at`, increments `gate.rr_round`, and moves the gate to *set up*. Audited `gate.set_up`, with the round in `context`.
-- **Pairs and settings unlock** until the new session opens, since the gate is no longer opened (ruling 29's lock follows the state).
+- **Pairs and settings unlock** until the new session opens, since the gate is no longer opened (ruling 29's lock follows the state; author, 2026-12-15).
 - **Progress rows** (`gate_progress`) from the old session are cleared by the new set-up, so the card does not show the old session's counts against the new one.
 - **Evaluators' access** (AD5) follows the state: between the new set-up and its send, the gate is outside its review window, so its evaluators cannot open its dossiers.
 - **A pending transfer** of the old round (none should exist once detached) is expired at the new set-up, as `PENDING_FOR` does.
@@ -69,9 +69,9 @@ Taken 2026-12-15 at `2bcf962f5`.
 
 ## Open questions
 
-- **Pairs editable again after the new set-up?** Recommended: yes, as for any gate not yet opened (ruling 29), so a rebuilt session can fix what went wrong. The author decides.
-- **Clear the old progress at the new set-up, or keep it until the first pull?** Recommended: clear, so the card's counts are the new session's. The author decides.
-- **Evaluators shut out between the new set-up and its send?** Recommended: accept it, as for a first set-up; the gap is short and the old session is gone. The author decides.
+- Answered (author, 2026-12-15): pairs are editable again after the new set-up, until the new session opens (ruling 29).
+- Answered (author, 2026-12-15): the old session's progress rows are cleared at the new set-up.
+- Answered (author, 2026-12-15): evaluators are outside the window between the new set-up and its send, as for a first set-up.
 
 ## Out of scope
 
