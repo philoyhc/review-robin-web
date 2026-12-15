@@ -15,7 +15,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/routes_admin.py`, `allowlist.py` | The pages of Admins and the platform super-admin, `/admin/…`, behind `gate.require_admin`: Admin → Accounts Management, the operator list. `routes_admin.py` is the thin route, also for the Exercises Diagnostics and System Status scaffolds, whose tabs share `admin/_tabs.html`; `allowlist.py` is the page's adapter: `accounts` (Workspace users: a category per person from `CATEGORIES`, the counts, the `ROLES` filter and the search), the Overview's counts, `Me` / `me()` (the signed-in super-admin's read-only *(self)* row), the people search (people on record, then the directory) and `suggest` / `suggestions` (the typeahead's offers, listed people left out before the limit, labels unique), and *Admit* (a directory pick is found again by address and matched on its object ID, nothing taken from the form), `bulk` (*Admit*, *Revoke*, *Promote* or *Demote* every ticked row, a refusal skipping that person) through `operators.py`, the actions named in `BULK_ACTIONS`; `actor_for` builds the acting `Actor` |
 | `applydesk/team.py` | An exercise's *Owners and operators* card on Home, the adapter between `routes_operator.py` and `operators.py`: the card (current operators, Owners first, whether the viewer may change them, the viewer's own row, whether the exercise has a row), the add search (the operator list only, current operators left out) and add, remove, transfer, make Owner, demote, step down and leave |
 | `applydesk/lookups.py` | Path lookups the routes share: an ID's shape checked, then a 404 or the record |
-| `applydesk/gate.py` | Who reaches the pages. `require_exercise_operator` on the operator router: 404 unless the viewer is the super-admin or on the allowlist and, on a path with an `exercise_id`, holds a current grant on that exercise (the super-admin's reach is their grants too). `require_admin` on the admin router: the super-admin or an Admin. `landing` on `/` and `/operator`: any operator, else anyone signed in (`signed_in`). `signed_in` on the `/me` router: 404 unless there is an identity, each page then answering only whom it concerns. `placeholders_only` on the dossier page alone, until evaluators are paired with dossiers, on `reaches_placeholders`: anyone on a local run, deployed only the super-admin; `web.render` offers the dossier link (`participant_pages`) only where it holds, and the switcher's *User Lobby* to anyone signed in. `viewer` resolves the viewer once per request, binding them (`people.resolve`), and keeps the answer on `request.state`; `is_operator` and `operates` read it; `forget_viewer` drops it after the viewer's grants change |
+| `applydesk/gate.py` | Who reaches the pages. `require_exercise_operator` on the operator router: 404 unless the viewer is the super-admin or on the allowlist and, on a path with an `exercise_id`, holds a current grant on that exercise (the super-admin's reach is their grants too). `require_admin` on the admin router: the super-admin or an Admin. `landing` on `/` and `/operator`: any operator, else anyone signed in (`signed_in`). `signed_in` on the `/me` router: 404 unless there is an identity, each page then answering only whom it concerns. `web.render` offers the switcher's *User Lobby* to anyone signed in. The dossier page has no gate of its own: `routes_me._admitted` asks `gate.operates`, then `evaluators.access`. `viewer` resolves the viewer once per request, binding them (`people.resolve`), and keeps the answer on `request.state`; `is_operator` and `operates` read it; `forget_viewer` drops it after the viewer's grants change |
 | `applydesk/db.py` | Apply Desk's own database, `applydesk` ("The database"); `is_busy` and `lost_a_race` tell a concurrent change (SQLite busy, or a unique clash) from a bug |
 | `applydesk/models.py` | Its tables, on Apply Desk's own `Base`: `person`, `exercise`, `exercise_tag`, `exercise_operator`, `audit_event`, and the Process, Candidates (Create dossiers' entries), Dossier, Panels, Form and `form_version` tables ("The database") |
 | `applydesk/exercises.py` | An exercise's stored settings and the rules over them ("Exercises"): `overlay` and `stored` read them over the sample, `save_details` is Details' *Lock*, `save_panel`, `retag`, `archive`, `restore`, `delete` and `copy_settings` are the Lobby's, `make` is *New exercise* and *Duplicate settings only* (the row and its Owner in one transaction, `MAKE_REFUSALS`, the `MOST_MADE` cap), `from_row`, `ordinary` and `ordinaries` read an ordinary exercise (every live row that is not a sample) as a blank Draft, `record_sample` is the seed's. Flushes, never commits; refuses with `Refused` and its `key` |
@@ -56,8 +56,11 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/home_ops.py` | The operator's part of Home's timeline |
 | `applydesk/extract.py` | Extract data's files: names, columns and rows |
 | `applydesk/handoff.py` | The bundle a gate is sent to Review Robin with: the reviewers, reviewees, relationships and settings CSVs |
-| `applydesk/review_robin.py` | Review Robin as Apply Desk reaches it, the one seam a gate's steps go through: `transfer` (a set-up, send or re-send) and `pull`. Simulated on the server until AD6 ("Review Robin") |
-| `applydesk/rr_store.py` | A gate's Review Robin life in the database ("Review Robin"): `step`, `pull` and `conclude` (the card's saved steps), `seed_samples`, and the readers `kept` and `card`. Flushes, never commits |
+| `applydesk/review_robin.py` | The simulated Review Robin, for the sample exercises' gates alone: `transfer` (a set-up, send or re-send) and `pull`, answered on the server from seeded reports ("Review Robin") |
+| `applydesk/rr_store.py` | A gate's Review Robin life in the database ("Review Robin"): `step` (prepare), `receive` (record), `pull` and `conclude` (the card's saved steps), `envelope` (what the browser sends), `discards`, `seed_samples`, and the readers `kept`, `card` and `creating`. Flushes, never commits |
+| `applydesk/results_in.py` | A made exercise's gate results brought in at *Pull final results*: `derive` (one result for one dossier) and `fill` (replaces the gate's `gate_result_value` rows from `results.csv`'s answers). Flushes, never commits |
+| `applydesk/evaluators.py` | Which dossiers an evaluator may open and at which gates ("Evaluators' dossiers"): `access`, `reviewing`, `gates_for`, `past_gates_for`, `counts` (the User Lobby's), `addresses`, and `record_view` (the `dossier.viewed` audit, in a session of its own) |
+| `applydesk/photos.py` | A photo question's answer ("Photo answers"): `process` (decode, orient, check the frame, crop and turn, sRGB, JPEG with no metadata), `keep`, `remove`, and the readers `held`, `held_by` and `read`. Flushes, never commits |
 | `applydesk/process_save.py` | Process's *Save*, before the store: the page's snapshot shape-checked and built back into stages (`build`), minting the keys of what the page added; `build(checking=True)` serves the rules check |
 | `applydesk/form_store.py` | An exercise's form in the database: `parse`, `load`, `stored`, `revision`, `save` (under `panels_store.lock`, guarded by `exercise.form_revision`; "Form"); `freeze` (the form kept as a `form_version` when its stage is published), `current_version` (the latest) and `as_form` (a version in the pages' shape) |
 | `applydesk/submissions.py` | An applicant's draft and its submission ("Applications"): `start`, `save` and `submit` (each checks `eligibility.may_apply` and `is_open`, refusing with `Refused` and its `key`), `problems` (submit's checks over a version's cards), `from_post`, and the readers the routes and pages use: `draft_of`, `start_refusal`, `startable`, `people_pools`, `pool_members`, `pool_search` and `known_in` (whom a *Select people* answer may name, the directory asked only by the caller). Flushes, never commits |
@@ -139,13 +142,18 @@ Apply Desk has its own database, `applydesk`, laid out as Utilities'.
 `gate_dossier` and `gate.pairs_revision`; existing gates hold no pairs) and
 `ad2t1_gate_lifecycle.py` (revision `ad2t1gatelifecycle` after `ad2p1pairs`:
 `gate.rr_state`, the six step timestamps and `gate.rr_revision`, `gate_transfer`
-and `gate_progress`; existing gates hold no state, transfer or progress).
+and `gate_progress`; existing gates hold no state, transfer or progress) and
+`ad4e1_application_photo.py` (revision `ad4e1applicationphoto` after
+`ad2t1gatelifecycle`: `application_photo`; existing applications hold none) and
+`ad4e2_form_card_kept_as.py` (revision `ad4e2formcardkeptas` after
+`ad4e1applicationphoto`: `form_card.kept_as`; existing cards are photos).
 
 | Table (model) | Holds |
 |---|---|
 | `person` (`Person`) | Tenant ID and object ID, null while pending; email, `email_key` (the casefolded address), UPN and display name as snapshots, `display_name_key` (the name casefolded, kept in step by the model; three times the name's width, as casefolding can lengthen a name, and searched by the directory and the allowlist in place of `lower(display_name)`, which folds ASCII only on SQLite); `bound_at`; `first_signed_in_at` (the first sign-in, set once; a directory pick is bound without one); `created_at`. The allowlist is on it: `may_operate`, `admitted_by_id`, `admitted_at`, `revoked_at`, `is_admin` (an Admin, always also listed) |
 | `exercise` (`Exercise`) | `public_id`, unique, and `created_at`; `name`, `code` and `code_key` (the code casefolded), `description`, `eligibility` (`open`, `invitation` or NULL), `blind`, `help_contact` and `timezone` (NULL takes the operator settings' default), `created_by_id` (the person who made it), `archived_at`, `deleted_at`, `revision` ("Exercises") and `process_revision` ("Process") and `panels_revision` ("Panels"; 0 until Panels is first saved) and `dossiers_revision` ("Cells"; 0 until Dossiers is first saved) and `sends_saved` ("Emails"; false until Process first records its ticks), and `dossiers_per_person` (the Form's *Max dossiers per person*, 1 to 20, 1 by default), and the form's `form_title`, `form_description` and `form_revision` ("Form") |
 | `application` (`Application`) | One application: `public_id` (unique), `exercise_id`, `person_id` (the applicant; a pending person until they sign in), `name` (as the applicant gave it; a pending person has none), `title`, `state` (`draft`, `submitted` or `withdrawn`), `started_at`, `submitted_at` (kept when withdrawn), `withdrawn_at`, `withdraw_reason`, `form_revision` (the exercise's when it was submitted; NULL for a draft), `form_version_id` (the `form_version` it answers; NULL for one from before versions), `answers` (JSON: question key to text, or a list for a *Choose any* or *Select people* answer; NULL for a seeded one, whose answers are derived) and `revision` (0 at start, raised by every save: the guard against a save from an older page). Rows are in the order applications came in (`id`); none is deleted. Migration `applydesk/alembic/versions/ad2j1_applications.py`, revision `ad2j1applications` after `ad2s1gatescale` |
+| `application_photo` (`ApplicationPhoto`) | A photo question's answer ("Photo answers"): `application_id`, `question_key` (`q<n>`; (application, key) unique, `uq_application_photo_question`), `file_name` (the upload's own name, never a path), `kept_as` (`photo` or `document`: the size it was kept at), `content_type` (`image/jpeg`), `width`, `height`, `sha256` (the JPEG's, its `ETag`), `content` (the JPEG, `LargeBinary`) and `saved_at`. Migration `applydesk/alembic/versions/ad4e1_application_photo.py` |
 | `form_version` (`FormVersion`) | A form as published: `exercise_id`, `number` (1, 2, … per exercise; (exercise, `number`) unique, `uq_form_version_number`), `form_revision` (the exercise's it froze), `frozen` (JSON: `title`, `description` and `cards`, each card's `FormCard` fields in order, keys included), `frozen_at`, `frozen_by_id`. Written once by `form_store.freeze`, never changed or deleted; an application answers one (`application.form_version_id`). Migration `applydesk/alembic/versions/ad4b1_form_versions.py` |
 | `exercise_tag` (`ExerciseTag`) | One tag on an exercise: `exercise_id`, `label` (the case first typed) and `label_key` (casefolded); (exercise, `label_key`) unique |
 | `exercise_operator` (`ExerciseOperator`) | A grant: (exercise, person) unique, `is_owner`, `added_by_id`, `added_at`, `removed_at` |
@@ -157,9 +165,9 @@ and `gate_progress`; existing gates hold no state, transfer or progress).
 | `gate_source` (`GateSource`) | An evaluator source: `gate_id`, `rank`, `kind`, `ref` (a panel key or a Form question key), `min`, `max`, `all_members` |
 | `pair` (`Pair`) | One evaluator on one dossier at one gate: `gate_id`, `dossier_id`, `person_id`, `source_kind` (`panel` or `nominated`), `source_ref` (the panel's or question's key), `source_rank` (the source row's place among the gate's sources, so a panel named on two rows is two sources), `position` among the dossier's evaluators, `made_by` (`fill` or `hand`; `models.PAIR_MADE_BY`) and `made_at`. (gate, dossier, person) unique (`uq_pair_triple`). The evaluator's person is the one their Panels roster row names, else the pending person their address keeps |
 | `gate_dossier` (`GateDossier`) | A dossier's standing at a gate, a row made when first needed: `gate_id`, `dossier_id`, `approved_at` and `approved_by_id` (ruling 34), `edited_at` (set by any hand change, a removal included, so a removed pair is never filled back) and `flagged` (the reason a recompute left the dossier alone, "" for none). (gate, dossier) unique (`uq_gate_dossier_pair`) |
-| `gate_transfer` (`GateTransfer`) | One transfer to Review Robin: `gate_id`, `transfer_id` (the sender's UUID, unique), `kind` (`set_up`, `send` or `resend`), `session_name` and `session_code` as sent, `digest` (the bundle's), the files as sent as CSV text (`reviewers_csv`, `reviewees_csv`, `relationships_csv`, `settings_csv`; a set-up holds `settings_csv` alone), the receipt (`status`, `session_home_url`), `made_by_id` and `made_at`. Rows are never changed or deleted; a gate's latest send or re-send is its frozen copy |
+| `gate_transfer` (`GateTransfer`) | One transfer to Review Robin: `gate_id`, `transfer_id` (the sender's UUID, unique), `kind` (`set_up`, `send` or `resend`), `session_name` and `session_code` as sent, `digest` (the bundle's), the files as sent as CSV text (`reviewers_csv`, `reviewees_csv`, `relationships_csv`, `settings_csv`; a set-up holds `settings_csv` alone), the receipt (`status`: `pending` while the browser has yet to send it or bring Review Robin's answer back; then Review Robin's word, `created`, `already_created`, `updated` or `already_updated` for one received, else the refusal it closed with, or `expired`; a simulated transfer is received at once), `session_home_url` (set once received), `made_by_id` and `made_at`. A row changes only by its `status` and `session_home_url`, and is never deleted; a gate's latest received send or re-send is its frozen copy |
 | `gate_progress` (`GateProgress`) | One paired evaluator's progress at a gate as the last pull reported it: `gate_id`, `person_id` (unique together), `pairs`, `done` (never above `pairs`) and `pulled_at`. A pull replaces a gate's rows |
-| `form_card` (`FormCard`) | One card of an exercise's form: `exercise_id`, `key` (`q<n>`, server-minted, never reused), `position`, `kind` (`field`, `section`, `pagebreak`), `type`, `label`, `help`, `min`, `max`, `step`, `options`, `exclusive`, `ratio_w`, `ratio_h`, `pool` (a panel key or `institution`), `required`, `ceiling` (`""` for no limit, else `evaluators`, `candidates` or `both`; set on Visibility, "Visibility"), `prefill` (a dossier field's key, `d<n>`, "" for none) and `prefill_mode` (`edit` or `show`, "" with no `prefill`), `retired_at`. (exercise, `key`) unique. `prefill` and `prefill_mode` are migration `applydesk/alembic/versions/ad4g2_form_card_prefill.py`, revision `ad4g2formcardprefill`, and travel with a card into `form_version.frozen`. The exercise's `form_title`, `form_description` and `form_revision` (0 until Form is first saved) sit on `exercise`; migration `applydesk/alembic/versions/ad2d1_form.py`, revision `ad2d1form` after `ad2e1panels` |
+| `form_card` (`FormCard`) | One card of an exercise's form: `exercise_id`, `key` (`q<n>`, server-minted, never reused), `position`, `kind` (`field`, `section`, `pagebreak`), `type`, `label`, `help`, `min`, `max`, `step`, `options`, `exclusive`, `ratio_w`, `ratio_h`, `kept_as` (`photo` or `document`, `photo` by default; migration `applydesk/alembic/versions/ad4e2_form_card_kept_as.py`, travelling with a card into `form_version.frozen`), `pool` (a panel key or `institution`), `required`, `ceiling` (`""` for no limit, else `evaluators`, `candidates` or `both`; set on Visibility, "Visibility"), `prefill` (a dossier field's key, `d<n>`, "" for none) and `prefill_mode` (`edit` or `show`, "" with no `prefill`), `retired_at`. (exercise, `key`) unique. `prefill` and `prefill_mode` are migration `applydesk/alembic/versions/ad4g2_form_card_prefill.py`, revision `ad4g2formcardprefill`, and travel with a card into `form_version.frozen`. The exercise's `form_title`, `form_description` and `form_revision` (0 until Form is first saved) sit on `exercise`; migration `applydesk/alembic/versions/ad2d1_form.py`, revision `ad2d1form` after `ad2e1panels` |
 | `panel` (`Panel`) | A panel: `exercise_id`, `key` (`panel-<n>`, server-minted, never reused), `name` and `name_key` (casefolded), `position`, `retired_at`. (exercise, `key`) unique; (exercise, `name_key`) unique among live panels (`uq_panel_live_name`) |
 | `roster_entry` (`RosterEntry`) | One person on an exercise's Panels table, on a panel or none: `exercise_id`, `person_id`, `name` (as typed; blank when it equals the address), `note` (one per person), `position`, `retired_at`. (exercise, person) unique, so removing and re-adding revives the row |
 | `panel_member` (`PanelMember`) | A roster entry on a panel: `panel_id`, `roster_entry_id`, `retired_at`; (panel, entry) unique, so unticking and ticking again revives the row |
@@ -168,7 +176,7 @@ and `gate_progress`; existing gates hold no state, transfer or progress).
 | `outcome_weight` (`OutcomeWeight`) | A weight in an outcome's combined result: `outcome_id`, `gate_id`, `result_key`, `weight`. (outcome, gate, result) unique |
 | `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `withdrawn_at` (set when the release is withdrawn, cleared when it is made again; the row stays); (outcome, `audience`) unique. Written by Dossiers' Lock (`cells.save`) and the seed |
 | `gate_entry` (`GateEntry`) | A dossier at a gate: `dossier_id`, `gate_id`, `entered` (*Entered* or *Not entered*; no row is *—*), `how` (`rule`, `hand`, `csv` or `seed`; `models.CELL_HOW`), `reason` (text, "" when none), `set_by_id` (nullable), `set_at`. (dossier, gate) unique (`uq_gate_entry_pair`) |
-| `gate_result_value` (`GateResultValue`) | A gate's finished result for a dossier, one row per result: `dossier_id`, `gate_result_id`, `number` (nullable), `text` ("" when none), `set_at`. (dossier, result) unique (`uq_gate_result_value_pair`). The headline result's `text` is its note on Dossiers. Written by the seed; Review Robin's pull will write them (AD6), no Lock does |
+| `gate_result_value` (`GateResultValue`) | A gate's finished result for a dossier, one row per result: `dossier_id`, `gate_result_id`, `number` (nullable), `text` ("" when none), `set_at`. (dossier, result) unique (`uq_gate_result_value_pair`). The headline result's `text` is its note on Dossiers. Written by the seed (a sample's) and by *Pull final results* (`results_in.fill`, which replaces a gate's rows); no Lock does |
 | `outcome_decision` (`OutcomeDecision`) | A dossier's value at an outcome: `dossier_id`, `outcome_id`, `value_id` (an `outcome_value`), `how`, `reason`, `set_by_id`, `set_at` as `gate_entry`; no row is *Pending*. (dossier, outcome) unique (`uq_outcome_decision_pair`) |
 | `email_send` (`EmailSend`) | An email Process ticks: `exercise_id`, `item` (`receipt`, `reminder` or an outcome's key), `audience` (`Applicants` or `Evaluators`), `retired_at` (an unticked pair is retired, never deleted, and revived if ticked again). (exercise, `item`, `audience`) unique (`uq_email_send_pair`). Recorded whole with each Process save; `exercise.sends_saved` is false until the first, and a sample keeps its own ticks until then |
 | `email_template` (`EmailTemplate`) | An email's template: `exercise_id`, `item`, `audience`, `subject` (at most 300 characters), `body`, `version` (how many times it was saved) and `saved_at`. (exercise, `item`, `audience`) unique (`uq_email_template_pair`). A card never saved has no row. The row of an email Process retires stays |
@@ -345,100 +353,144 @@ dossier's standing there in `gate_dossier` (rulings 27, 34, 82). The fill
 ### Review Robin
 
 `applydesk/rr_store.py` keeps a gate's life in Review Robin in `gate.rr_state`,
-`gate_transfer` and `gate_progress`; `applydesk/review_robin.py` is the only
-module that reaches Review Robin. Both live in the Review Robin card's
-contract (`applydesk/spec/applications.md`, *The Evaluations page*).
+`gate_transfer` and `gate_progress`. A made exercise's gates reach the real
+Review Robin from the operator's browser (`spec/handoffs.md` §1), never from
+the server; `applydesk/review_robin.py` is the simulated one, answering the
+sample exercises' gates alone (`rr_store.simulated`). The card's contract is
+`applydesk/spec/applications.md`, *The Evaluations page*.
 
 - **States and moves.** `rr_state` is none, then `set_up` (a set-up), then
   `sent` (a send, which may come first). A pull moves `sent` to `opened`,
   `opened` to `closed` or `detached`, and `opened` back to `sent` when Review
-  Robin reports the session reverted to draft (from `closed` too). `closed`
-  becomes `results_in` by a pull that still reports it closed; `detached` by `conclude`. `workflow.gate_opened` reads `opened`,
-  `closed`, `detached` and `results_in` as opened, so `locks`, `pairs` and
-  `extract` follow the stored state. `workflow.gate_sent` reads it through
+  Robin reports the session reverted to draft (from `closed` too); a made
+  exercise's pull places the session's lifecycle state by `rr_store.LIFECYCLE`.
+  `closed` becomes `results_in` by a pull that still reports it closed;
+  `detached` by `conclude`. `workflow.gate_opened` reads `opened`, `closed`,
+  `detached` and `results_in` as opened, so `locks`, `pairs` and `extract`
+  follow the stored state. `workflow.gate_sent` reads it through
   `rr_store.kept`, its line counted from `gate_progress`, "18 of 27
   reviewed", never stored.
-- **The adapter seam.** `review_robin.transfer(kind, transfer_id, creating, name,
-  code, files)` answers a `Receipt` (`created`, or `updated` for a send after
-  a set-up and for a re-send; the Session Home by code); `review_robin.pull(
-  exercise_id, gate_key, held)` answers a `Report` (state and each
-  evaluator's done count by person ID) or None for a session it does not know.
-  Until AD6 both are simulated on the server: Apply Desk refuses what Review
-  Robin would before calling, so every transfer is received; a pull answers
-  from the samples' seeded reports, each evaluator's done count that share
-  of their pairs; a session it never saw stays *sent*, unopened. AD6 replaces
-  the module's bodies and nothing else.
-- **`step(session, sample, gate_key, revision, kind, name, code, make_bundle,
-  actor)`** (`kind`: `set_up`, `send`, `resend`), **`pull(…)`** and
-  **`conclude(…)`** each lock the exercise's row, then the gate's, and refuse
-  with `Refused` and a `key` (the route answers 409 with it) a stale
-  `revision`, an archived or gone exercise or gate, and what the card's
-  contract refuses. A step raises `gate.rr_revision`, and a transfer
-  also writes its `gate_transfer` row, in the caller's transaction with the
-  audit event. `make_bundle` runs once both locks are held, so a Process or
-  pairs save, which takes the exercise's lock too, cannot land between the
-  files read and the send recorded. A re-send compares digest, name and code
-  with the latest send's row. Each transfer has its own `transfer_id`; a send
-  after a set-up, and a re-send, name the first set-up or send's (`creating`).
+- **Prepare, send, record.** For a made exercise `step(session, sample,
+  gate_key, revision, kind, name, code, make_bundle, actor)` (`kind`: `set_up`,
+  `send`, `resend`) checks the step and stores the transfer `pending`;
+  `envelope` builds the body to post from what the row stored, so a retry
+  sends the same bytes (a create to `sessions`, an update to
+  `<creating transfer>/update`); the browser posts it and the answer to
+  **`receive`**, which moves the gate on a received word, leaves the transfer
+  pending on a retryable one (`RETRY`), and closes it on any other, auditing
+  `gate.refused`. A transfer pending past `PENDING_FOR` is closed `expired` by
+  the next `step`. `receive` refuses (`stale`) a transfer that is not pending,
+  or whose gate was retired. A re-send and a send after a set-up name the
+  transfer that created the draft (`creating`), and carry the name and code
+  and the settings the `linked` profile owns (`handoff.owned_settings`).
+  For a sample `step` calls `review_robin.transfer` and records the receipt in
+  the same call. `discards` builds, for each set-up gate a Process save removed
+  (`set_up_only`, read before the save), the discard of its empty draft for the
+  page to send.
+- **`step`**, **`pull(…)`** and **`conclude(…)`** each lock the exercise's
+  row, then the gate's, and refuse with `Refused` and a `key` (the route
+  answers 409 with it) a stale `revision`, an archived or gone exercise or
+  gate, and what the card's contract refuses. A step raises `gate.rr_revision`,
+  and a recorded transfer writes its `gate_transfer` row, in the caller's
+  transaction with the audit event. `make_bundle` runs once both locks are held,
+  so a Process or pairs save, which takes the exercise's lock too, cannot land
+  between the files read and the send recorded. A re-send compares digest, name
+  and code with the latest received send's row. Each transfer has its own
+  `transfer_id`.
+- **`pull`** takes, for a made exercise, what the browser read (`Reported`: the
+  lifecycle state and each reviewer's completed count by address, or
+  `not_linked`, and at the final pull the answered rows) and refuses
+  `unreadable` what it cannot place; at the final pull it calls
+  `results_in.fill`, which writes the gate's `gate_result_value` rows.
 - **`record`** applies a report: sets `rr_state`, stamps each step the gate
   passed once, and replaces the gate's `gate_progress` rows, one per paired
   evaluator, `done` capped at their pairs. `seed_samples` records each sample
   gate's report once (a gate already holding a state is left), after the
   seed has stored the pairs; a gate whose session the adapter does not know is
-  left with none.
+  left with none. The simulated pull answers a `Report` (state and each
+  evaluator's done count by person ID) from the samples' seeded reports, each
+  evaluator's done count that share of their pairs, or None for a session it
+  does not know, which stays unopened.
 - **Readers.** `kept(public_id, gate_key)` answers the state, each evaluator's
   done count by casefolded email, and the totals; `card(public_id, gate_key)`
-  the revision and the latest set-up and send (a re-send counts as a send).
-  Each reads in a session of its own.
+  the revision and the latest received set-up and send (a re-send counts as a
+  send; a pending or refused transfer is passed over); `creating` the transfer
+  that created the draft. Each reads in a session of its own.
 - **Audit.** `gate.seeded` (counts: `gates`; the seed), `gate.set_up` and
   `gate.sent` (counts: `files`; `refs.gate_id`, `refs.transfer_id`;
   `context`: `gate`, `kind`, `code`; a send and a re-send are both
-  `gate.sent`, told apart by `context.kind`), `gate.pulled` (counts:
-  `evaluators`, `done`; `refs.gate_id`; `context`: `gate`, `from`, `to`) and
-  `gate.concluded` (a changes envelope, `rr_state`: `detached` to `results_in`;
-  `refs.gate_id`; `context.gate`).
+  `gate.sent`, told apart by `context.kind`; written when a transfer is
+  received), `gate.refused` (a changes envelope, `status`: `pending` to the
+  word it closed with or `expired`; `refs.gate_id`; `context`: `gate`, `kind`,
+  `transfer_id`), `gate.pulled` (counts: `evaluators`, `done`, and `results`
+  when a final pull wrote them; `refs.gate_id`; `context`: `gate`, `from`, `to`,
+  and `missing` for field keys no answer carried) and `gate.concluded` (a
+  changes envelope, `rr_state`: `detached` to `results_in`; `refs.gate_id`;
+  `context.gate`).
 
-### Panels
+### Evaluators' dossiers
 
-`applydesk/panels_store.py` keeps an exercise's panels and Panels roster. The
-pages keep `sample_data.Panel` and `Member`, which `load` builds; the
-readers in `sample_data` (`panels_of`, `roster`, `people_pools`,
-`panel_pools`) read `stored`, the panels as last saved, else the sample's
-(`panels_revision` 0). Nothing is deleted: a panel, entry or membership the
-save drops is retired.
+`applydesk/evaluators.py` answers, for one identity and exercise, which
+dossiers it may open and at which gates; the dossier route and its photo
+route, the `/me` exercise page's card and the User Lobby's count all ask it,
+so they cannot disagree. Operators are not asked: `gate.operates` admits them
+first. Contract: `applydesk/spec/applications.md` ("The dossier");
+`applydesk/spec/permissions.md` §4.
 
-- **`load`, `stored`, `revision`.** `load` reads in the caller's session;
-  `stored` and `revision` open one of their own, for readers no route hands
-  a session. `revision` is how many times the panels were saved.
-- **`save`** takes the lock, refuses an archived exercise and a snapshot
-  built on an older `panels_revision` (`Refused`, key `stale`), checks it
-  whole (names, addresses, ticks, the caps, `in_use`), writes it and raises
-  the revision, in the caller's transaction with the audit event. It returns
-  the new revision. `in_use` is read under the lock, so a Process save adding
-  a gate on a panel cannot land between the check and the save.
-- **`adopt`** stores the panels Form and Process make with *+New panel…*,
-  with that page's own save, under the same lock; a panel held by that name
-  is that panel, and an adoption that adds nothing writes no save.
-- **`lock`** takes the exercise's row lock (`SELECT … FOR UPDATE`) and a
-  no-op `UPDATE` of `panels_revision` beside it: SQLite has no row locks but
-  serializes writers, so two saves that read the panels and change them take
-  turns there too. A route whose save reads panels (Form's, Process's) takes
-  it before it reads them and holds it until it commits.
-- **Keys** are minted past every key the exercise has held, retired ones and
-  the sample's included. A sample's panels are recorded at the first save,
-  keeping their keys; the seed writes none. Names park on placeholders
-  before they are written, so two panels may swap names in one save.
-- **Caps:** at most 50 panels and 2,000 people (`MAX_PANELS`, `MAX_PEOPLE`).
-- **People.** An address the caller's `lookup` resolved is its account's
-  person (`directory_check.bind`, in the save's transaction); any other is
-  matched to a person on record (a bound one first, by its address snapshot,
-  else a pending one), else made pending (`people.pending`). Two rows that
-  reach one person (an account's mail and UPN) are one roster entry, kept
-  on every panel either row ticks. The route looks up before the
-  transaction (`unbound_addresses`), and refuses on an expired sign-in
-  before `save` runs.
-- **Audit.** `exercise.panels_saved`: a counts envelope (`panels`, `people`,
-  `retired`) and `context.revision`; an adoption audits the same.
+- **Paired**: a pair of a gate's `stages.assignments` rows whose evaluator
+  address, casefolded, is one of the identity's UPN, mail or email
+  (`addresses`), never a `Person` match, since a pair's evaluator may be pending
+  while the signed-in one is bound to another row. A hand-made dossier, having
+  no `/me` page, is never offered.
+- **In its window**: the gate's stored state is in `OPEN_STATES` (*sent*,
+  *opened*, *closed*, *detached*). `access` returns the gates admitting the
+  viewer, plus the gates whose results are in where a released outcome's
+  *Past evaluators* view reopens the dossier (`past_gates_for`), or None.
+- **Audit.** `dossier.viewed` (`refs.dossier_id`; `context`: `dossier`, `gates`,
+  `by`, the address matched), written by `record_view` as an evaluator's page
+  renders, once per view and never for an operator.
+
+### Photo answers
+
+`applydesk/photos.py` keeps a photo question's answer in `application_photo`,
+one row per application and question key; the routes (`routes_me.py`) parse
+the post and call it, and "Applying" in `applydesk/spec/applications.md` is the
+contract.
+
+- **The pipeline** is a copy of Utilities' photo proof of concept
+  (`utilityapps/photo_poc/service.py`), as Apply Desk copies RRW's ID alphabet:
+  no package imports another. `process` decodes the upload (formats `ACCEPTED_FORMATS`,
+  at most `MAX_PIXELS`, at most `MAX_UPLOAD_BYTES[kept_as]`), applies its EXIF
+  orientation, checks the `Frame` (the frame's center, width and turn in the
+  oriented picture's pixels, with the question's ratio) lies over it, cuts out
+  and turns what it shows (`MAX_PIECE_PIXELS` bounds the piece), converts it to
+  sRGB, resizes to `kept_size` and re-encodes a JPEG with no metadata. With no
+  frame sent, `fitted` is the largest centered frame of the ratio. A refusal is
+  `PhotoRefused`, its message the applicant's.
+- **The kept size** is `LONGER_SIDE[kept_as]`: 600 px for `photo`, 1754 for
+  `document`, the other side by the ratio rounded half up; a ratio whose short
+  side rounds to nothing keeps none. `sample_data.kept_size`, which the builder's
+  summary reads, calls it.
+- **`keep` and `remove`** are refused (`PhotoRefused`) for an application that is
+  not a draft; `keep` replaces the row's bytes in place, so a replaced picture is
+  deleted, and `remove` deletes the row. Both flush and never commit: the
+  picture is written in the transaction of the save it belongs to, after
+  `submissions.guard` has locked the application and checked its revision, and
+  `submissions.save` then records the file name as the answer
+  (`application.answers[<key>]`), so Extract and *Required* read the answers
+  alone.
+- **Reading.** Each route reads the bytes in a session of its own (`read`, None
+  for a key that is no question's) and answers through `web.picture_response`:
+  `private, no-store`, an `ETag` of the picture's SHA-256 and 304 for an
+  unchanged one. Who may read is each route's: the applicant's checks
+  `participant.owns` and that the exercise is on `/me`; the operator's rides the
+  exercise router's operator gate and refuses a draft's dossier; the `/me`
+  dossier's asks `routes_me._admitted`, refuses a draft, and serves only a key
+  among the answers the viewer's views show (`extract.viewed_answers`).
+- **Audit.** `application.photo_kept` (`refs`: `application_id`, `photo_id`;
+  `context`: `question`, `kept_as`, `replaced`) and `application.photo_removed`
+  (`refs.application_id`; `context.question`). No event carries bytes.
+- **Not built:** deleting an exercise's pictures when it is archived (ruling 85).
 
 ### Form
 
@@ -506,7 +558,8 @@ drops is retired.
 - **Audit.** `application.started` (`refs.application_id`, `context.version`),
   `application.saved` (a counts envelope, `answered`; `context.revision`,
   `moved_version`) and `application.submitted` (`answered`; `context.revision`);
-  no answer is in any event.
+  no answer is in any event. A photo question is answered by `application_photo`
+  ("Photo answers"), the file's name standing in `answers`.
 
 ### Emails
 
@@ -750,7 +803,9 @@ and `retired`; `context.revision`), `exercise.stage_reverted` (`reason`,
 `cards`, `fields`, `retired`; `context.revision`), `exercise.form_frozen`
 (a counts envelope: `cards`, `fields`; `refs.form_version_id`; `context`:
 `version`, `revision`), `application.started`, `application.saved` and
-`application.submitted` ("Applications"), `exercise.email_saved`
+`application.submitted` ("Applications"), `application.photo_kept` and
+`application.photo_removed` ("Photo answers"), `dossier.viewed` ("Evaluators'
+dossiers"), `exercise.email_saved`
 (`context`: `item`, `audience`, `version`, `written`), `candidate.added` (`refs.person_id`, `refs.candidate_id`, `context.via`), `candidate.removed`
 (`refs.person_id`, `refs.candidate_id`), `exercise.dossiers_per_person_set` (a changes envelope), `invitee.added` (`refs.person_id`, `context.via`) and `invitee.removed`
 (`refs.person_id`), `candidate.imported` (a counts envelope: `added`, `changed`, `already` (matched entries left as they were), `removed`, `bad` (always 0: a bad row refuses the
@@ -759,8 +814,8 @@ envelope: `added`, `already`, `bad` and the directory's `directory_*` counts;
 `context.directory_unchecked` when any address went unchecked), `dossier_field.saved` (a counts envelope: `added`, `changed`, `retired`; written when a save changed anything), `exercise.visibility_saved` and `exercise.visibility_seeded` ("Visibility") and
 `exercise.directory_rechecked` (the directory's counts, `directory_held`
 when any; `context.list`: `candidates`, `invitees` or `panels`), and
-`gate.seeded`, `gate.set_up`, `gate.sent`, `gate.pulled` and `gate.concluded`
-("Review Robin"). A directory find is audited to the searcher, not the
+`gate.seeded`, `gate.set_up`, `gate.sent`, `gate.refused`, `gate.pulled` and
+`gate.concluded` ("Review Robin"). A directory find is audited to the searcher, not the
 person found.
 
 ### The seed

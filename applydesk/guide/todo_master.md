@@ -937,6 +937,11 @@ Segments in order; each gets a plan in this folder when it starts.
   not listed on *Dossiers to review*; the Lobby's `reviewing` scans
   every live exercise; no test has a paired evaluator fetch a shown
   photo, or a gate whose pairs are filled.
+- **Photo answers** (AD4E's close): a draft's photo is processed
+  against the version the draft held, then the draft may move to the
+  current one, so a later *Kept as* or ratio change could keep it at the
+  old size; the server honors `__remove` on a *Required* photo (only the
+  page omits the control), refused at *Submit*.
 - **Extract's per-pair answers** are seeded for every exercise, real
   ones too, until Review Robin's handoff brings each pair's answers
   back (AD6 brings results only); *By gate* says so (#4471).

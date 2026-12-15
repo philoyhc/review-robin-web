@@ -58,7 +58,7 @@ Taken 2026-12-08 at `aa449fa`.
 
 Closed 2026-12-15. The ladder ran as planned: rungs 2–5 (#4438–#4441) and the checklist (#4442); the author's browser check, phone and A4 page included, passed on 2026-12-12, with its fixes in #4470–#4472.
 - **Reads.** One cumulative `diff-reviewer` read (`656bbfc..`, 2026-12-08): thirteen findings, no access hole, all fixed in rung 5 (a non-integer ratio crashing *Save*; U4's pipeline tests ported; a several-file drop; the operator's *Not shown to evaluators* card; alt text never the file name; ownership before the body; access tests). Codex found five more on rungs 2 and 4, all fixed with tests. #4470 and #4471 took their own reads: #4470's found seven, #4471's a lost pending removal on cancel and Extract's unwarned seeded answers, all fixed.
-- **As built, differing from the Decision:** the answer holds the file name, not the row ID; choosing *Photo* resets the ratio to 4 : 5; a crop of up to 80 Mpx is allowed; the dossier pages read the version the application answers (`extract.answered_by`) for every answer.
+- **As built, differing from the Decision:** the answer holds the file name, not the row ID; choosing *Photo* resets the ratio to 4 : 5; a crop of up to 80 Mpx is allowed; the dossier pages read the version the application answers (`applications.answered_form`, the plan named it `extract.answered_by`) for every answer.
 - **From the browser check:** *Remove this photo*'s checkbox became an "×" on the thumbnail with *Undo*, the thumbnail a link to the full picture, and a new photo's frame gained a cancel "×"; the drop box's cue was made heavier.
 - **Left:** the `/me` dossier page still opens for a redrafted application (pre-AD4E).
 
