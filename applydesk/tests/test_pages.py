@@ -160,8 +160,8 @@ def _saves(path: str) -> bool:
     """The pages that save (AD2B, AD2C, AD2E, AD2D) carry no placeholder
     line (AD1U Item 3): the Lobby, an exercise's Home, Form, Process,
     Panels and Emails, and Dossiers once Lock saves (AD2H rung 4)."""
-    if path in ("/applydesk/", "/applydesk/operator"):
-        return True  # both land on the Lobby
+    if path in ("/applydesk/", "/applydesk/operator", "/applydesk/me"):
+        return True  # the two Lobbies (the User Lobby real since AD4H)
     # An applicant's exercise and application pages are real (AD4C), and
     # the evaluator's dossier page (AD5; its banner gone at the author's
     # browser check, 2026-12-12).
@@ -170,7 +170,12 @@ def _saves(path: str) -> bool:
     ):
         return True
     tail = path.removeprefix("/applydesk/operator/exercises")
-    saving = r"/[a-z0-9]{10}(/form|/process|/panels|/emails|/dossiers)?"
+    # Evaluations, Extract and a dossier's own page read what is stored
+    # (their banners gone at the author's recheck, 2026-12-15).
+    saving = (
+        r"/[a-z0-9]{10}(/form|/process|/panels|/emails|/dossiers|/evaluations|/extract"
+        r"|/dossiers/[a-z0-9]{10})?"
+    )
     return tail == "" or re.fullmatch(saving, tail) is not None
 
 
@@ -1978,7 +1983,9 @@ def test_pages_say_what_works_and_what_is_not_built(client: TestClient) -> None:
     emails = client.get("/applydesk/operator/exercises/wa9juxbc2t/emails").text
     assert "Placeholder." not in emails  # Emails saves (segment AD2L)
     extract = client.get("/applydesk/operator/exercises/wa9juxbc2t/extract").text
-    assert "the files are built from the sample, not from edits made on other pages" in extract
+    # Extract reads what is stored: no sample banner (the author's recheck,
+    # 2026-12-15).
+    assert "Placeholder." not in extract
     assert "Keep it apart from the files above." in extract and "logged" not in extract
     emails = client.get("/applydesk/operator/exercises/wa9juxbc2t/emails").text
     assert "come from Apply Desk; Review Robin sends none" in emails

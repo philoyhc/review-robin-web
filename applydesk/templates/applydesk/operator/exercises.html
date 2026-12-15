@@ -8,7 +8,6 @@
    to `/operator/exercises/panel` and come back here. #}
 <div class="ptitle"><h1>Operator Lobby</h1></div>
 {% if lobby_said %}<p class="nx-said" role="status" data-nx-said>{{ lobby_said }}</p>{% endif %}
-{% with saves = true %}{% include "applydesk/_placeholder.html" %}{% endwith %}
 {% set tags = lobby_tags %}
 <div class="lb-row">
   <section class="card" data-lb-counts>

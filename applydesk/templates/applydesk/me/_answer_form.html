@@ -56,7 +56,7 @@
           {# The kept picture opens full size in a new tab; an optional
              question's "×" removes it at Save draft, with Undo until then
              (the author's browser check, 2026-12-12). #}
-          {% if have %}{% set what = "picture" if doc else "photo" %}<div class="ap-photo-held" data-ap-held><span class="ap-photo-thumb">{% if pictures.get(c.key) %}<a href="{{ pictures[c.key] }}" target="_blank" rel="noopener" title="Open the kept {{ what }} full size"><img src="{{ pictures[c.key] }}" alt="The kept {{ what }}, full size in a new tab"></a>{% endif %}{% if not c.required %}<button type="button" class="ap-photo-x" data-ap-remove aria-label="Remove this {{ what }}" title="Remove this {{ what }}">×</button>{% endif %}</span><span>Kept: <strong>{{ have.file_name or "picture" }}</strong> <span class="muted">({{ have.width }} × {{ have.height }})</span></span></div>
+          {% if have %}{% set what = "picture" if doc else "photo" %}<div class="ap-photo-held" data-ap-held><span class="ap-photo-thumb">{% if pictures.get(c.key) %}<a href="{{ pictures[c.key] }}" target="_blank" rel="noopener" title="Open the kept {{ what }} full size"><img src="{{ pictures[c.key] }}" alt="The kept {{ what }}, full size in a new tab"></a>{% endif %}{% if not c.required %}<button type="button" class="ap-photo-x" data-ap-remove aria-label="Remove this {{ what }}" title="Remove this {{ what }}"><svg class="ap-x-glyph" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" focusable="false"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>{% endif %}</span><span>Kept: <strong>{{ have.file_name or "picture" }}</strong> <span class="muted">({{ have.width }} × {{ have.height }})</span></span></div>
           {% if not c.required %}<input type="hidden" name="{{ c.key }}__remove" value="" autocomplete="off" data-ap-remove-val><p class="ap-photo-gone muted" data-ap-gone role="status" hidden>Removed when you save · <button type="button" class="ap-photo-undo" data-ap-undo aria-label="Undo removing this {{ what }}">Undo</button></p>{% endif %}{% endif %}
           <label class="ap-photo-drop" data-ap-drop>
             <strong>{% if have %}Choose another {{ "picture" if doc else "photo" }}{% else %}Choose a {{ "picture of the page" if doc else "photo" }}{% endif %}, or drop it here</strong>
@@ -64,7 +64,10 @@
             <input id="{{ id }}" type="file" name="{{ c.key }}__file" accept="image/jpeg,image/png,image/webp">
           </label>
           <div class="ap-photo-tools" data-ap-tools hidden>
-            <div class="ap-photo-win" style="--ratio: {{ c.ratio_w }} / {{ c.ratio_h }};" tabindex="0" aria-label="The frame: what is kept" data-ap-win></div>
+            {# The new photo's "×" cancels it, the kept one untouched (the
+               author's recheck, 2026-12-15): shown, not on hover, as a
+               phone has none. #}
+            <div class="ap-photo-frame"><div class="ap-photo-win" style="--ratio: {{ c.ratio_w }} / {{ c.ratio_h }};" tabindex="0" aria-label="The frame: what is kept" data-ap-win></div><button type="button" class="ap-photo-x" data-ap-cancel aria-label="Cancel this {{ "picture" if doc else "photo" }}" title="Cancel this {{ "picture" if doc else "photo" }}"><svg class="ap-x-glyph" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" focusable="false"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button></div>
             <input type="range" class="ap-photo-zoom" aria-label="Zoom" min="1" max="4" step="0.01" value="1" data-ap-zoom>
             <div class="ap-photo-turn"><input type="range" aria-label="Rotate" min="-180" max="180" step="0.5" value="0" data-ap-turn></div>
           </div>
@@ -273,6 +276,16 @@
       input.addEventListener("change", function () { choose(input.files[0]); });
       drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
       drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
+      // Cancel the new picture: the frame empties, the kept one stands.
+      root.querySelector("[data-ap-cancel]").addEventListener("click", function () {
+        ++chosenAt;
+        if (img) { URL.revokeObjectURL(img.src); img = null; }
+        input.value = ""; out.value = "";
+        win.textContent = "";
+        tools.hidden = true; how.hidden = true;
+        say("");
+        input.focus();
+      });
       drop.addEventListener("drop", function (e) {
         e.preventDefault();
         drop.classList.remove("over");

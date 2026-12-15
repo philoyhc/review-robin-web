@@ -188,3 +188,33 @@ def test_a_refused_replacement_leaves_a_pending_removal_standing(
     field.locator("[data-ap-win] img").wait_for()
     assert gone.is_hidden()
     assert field.locator("[data-ap-remove-val]").input_value() == ""
+
+
+def test_the_frames_cross_cancels_a_new_photo_and_keeps_the_old(page: Page, open_form: str) -> None:
+    """The author's recheck, 2026-12-15: a new photo chosen over a kept one
+    has a "×" on its frame, shown (not on hover); pressed, the frame empties
+    and *Save draft* keeps the photo kept before."""
+    _, draft_id, _ = _started(open_form)
+    url = ORIGIN + _url(open_form, draft_id)
+    page.goto(url)
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    field.locator('input[type="file"]').set_input_files(
+        {"name": "first.jpg", "mimeType": "image/jpeg", "buffer": _picture()}
+    )
+    field.locator("[data-ap-win] img").wait_for()
+    with page.expect_response(lambda r: r.request.method == "POST"):
+        page.get_by_role("button", name="Save draft").click()
+    page.goto(url)
+    field = page.locator(f'[data-ap-q="{PHOTO}"]')
+    field.locator('input[type="file"]').set_input_files(
+        {"name": "second.jpg", "mimeType": "image/jpeg", "buffer": _picture()}
+    )
+    field.locator("[data-ap-win] img").wait_for()
+    cancel = field.get_by_role("button", name="Cancel this photo")
+    assert cancel.is_visible()
+    cancel.click()
+    assert field.locator("[data-ap-tools]").is_hidden()
+    assert field.locator('input[type="file"]').evaluate("e => e.files.length") == 0
+    with page.expect_response(lambda r: r.request.method == "POST"):
+        page.get_by_role("button", name="Save draft").click()
+    assert _held(draft_id)[PHOTO].file_name == "first.jpg"

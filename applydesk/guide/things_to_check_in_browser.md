@@ -110,45 +110,21 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
-## AD4E, AD5 and AD6: the browser check's fixes
+## The recheck's follow-ups (2026-12-15)
 
-The three checks passed on 2026-12-12 to 12-14, but for a blocked tab,
-which no browser would make by hand (a test now stubs it). These are the
-fixes asked for. Seed `python -m applydesk.seed --reset`; reach the open
-call *Community Project Grant 2027* at `/applydesk/me/exercises/<its ID>`
-(an open call is not on the User Lobby until you start there, AD4H).
+AD4E, AD5 and AD6's fixes passed their recheck on 2026-12-15; these are
+what it asked for after. Seed `python -m applydesk.seed --reset`.
 
-- [ ] **Gaps.** As an evaluator (`python -m applydesk.seed --reset
-  --samples`, then Priya Rao: `FAKE_AUTH_EMAIL=priya.rao@example.edu`,
-  `FAKE_AUTH_PRINCIPAL_ID=c34b90ac-d7ed-530d-8971-50778f45aa5b`,
-  `FAKE_AUTH_SUPER_ADMIN=false`), `/applydesk/me/exercises/k7mfr3pq8z`
-  leaves a gap between the Timeline and *Dossiers to review*; a dossier's
-  Dossier ID and Applicant lines sit clear of the card below, and no
-  *Placeholder* banner shows there.
-- [ ] **A kept photo.** On a draft, the kept photo's thumbnail opens it
-  full size in a new tab; on *Photo* (optional) an "×" sits at its top
-  right: pressed, the thumbnail goes and "Removed when you save · Undo"
-  shows; *Undo* brings it back; *Save draft* after "×" removes it; a new
-  photo chosen after "×" is kept instead, the removal line gone.
-- [ ] **Dropping a file.** Dragged over the box, it shows a heavier ring
-  and a tint, and nothing around it moves.
-- [ ] **Process to Evaluations.** On a published exercise, a saved gate's
-  *Method* offers *Set up in Review Robin* (one label with the Evaluations
-  card's) and *Its Review Robin card on Evaluations →*, which opens that
-  card; a draft exercise's gates, and a replicated stage's unsaved ones,
-  have no such link.
-- [ ] **A real gate says nothing simulated.** On *Readers' rating*'s
-  Evaluations page there is no *Placeholder* line and no *Simulated:*
-  line; on a sample's gate both still show.
-- [ ] **A taken code.** Sent, change *Session code* to another gate's
-  code in the exercise (Apply Desk refuses it), or to one a session in
-  Review Robin holds, and *Re-send*: refused, and the code stays in its
-  box, outlined red, until you type in it.
-- [ ] **A disabled Primary.** *Send rosters* disabled reads muted, like
-  the disabled Secondary buttons beside it, not filled rose.
-- [ ] **Visibility with nothing.** *Peer Mentor Nominations 2027*'s
-  Visibility page says *Nothing to show yet* with a link to Form (it was
-  a server error).
+- [ ] **No sample banners left.** The User Lobby (`/applydesk/me`),
+  Evaluations, Extract and a dossier's operator page show no *Placeholder*
+  line; Form's full preview and Admin's pages still say what they are.
+- [ ] **The kept photo's "×".** The cross sits centred in a smaller
+  circle, the same size as before.
+- [ ] **Cancel a new photo.** On a draft with a kept photo, choose another:
+  an "×" shows at the frame's top right (no hover needed). Pressed, the
+  frame and bars go and the kept photo stands; *Save draft* keeps it.
+- [ ] **The Now label.** On a vertical timeline, *Now · until …* wraps
+  within the dates column, clear of the card's left border.
 
 ## Dossiers from submissions, and withdrawing (AD4D: #4328–#4331)
 

@@ -265,7 +265,9 @@
     .tl[data-layout="v"] .tl-next .tl-bar { border-color: var(--border-subtle); }
     .tl[data-layout="v"] .tl-now .tl-bar { border-image: linear-gradient(var(--accent) var(--p, 0%), var(--border-subtle) var(--p, 0%)) 1; }
     .tl[data-layout="v"] .tl-today { left: -10px; width: 20px; height: 3px; top: var(--p, 0%); }
-    .tl[data-layout="v"] .tl-today span { right: calc(100% + 18px); top: -8px; }
+    /* Wrapped within the 96px dates column, clear of the card's border
+       (the author's recheck, 2026-12-15), as the phone rule below. */
+    .tl[data-layout="v"] .tl-today span { right: calc(100% + 18px); top: -7px; white-space: normal; width: 84px; text-align: right; line-height: 1.2; }
     /* The operator's part (Decision amended again). Horizontal: the
        stages share one grid's rows (subgrid), so the rule above every
        stage's part runs on one line. Vertical: a column to the right. */
@@ -1202,8 +1204,11 @@
     .ap-photo-thumb a { display: inline-flex; border-radius: 4px; }
     .ap-photo-held img { width: 64px; height: auto; border-radius: 4px; display: block; }
     /* At the thumbnail's top right, over its corner. */
-    .ap-photo-thumb a + .ap-photo-x { position: absolute; top: -8px; right: -8px; }
-    .ap-photo-x { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--border-default); border-radius: 999px; background: var(--surface-card); color: var(--text-body); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+    .ap-photo-thumb a + .ap-photo-x, .ap-photo-frame .ap-photo-x { position: absolute; top: -8px; right: -8px; z-index: 2; }
+    .ap-photo-frame { position: relative; min-width: 0; }
+    /* A drawn cross, centred in any font (the author's recheck, 2026-12-15). */
+    .ap-photo-x { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 1px solid var(--border-default); border-radius: 999px; background: var(--surface-card); color: var(--text-body); cursor: pointer; }
+    .ap-x-glyph { display: block; width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
     .ap-photo-x:hover { border-color: var(--danger); color: var(--danger); }
     .ap-photo-gone { margin: 0; font-size: 13px; }
     .ap-photo-undo { padding: 0; border: 0; background: none; color: var(--text-link); font: inherit; text-decoration: underline; cursor: pointer; }
