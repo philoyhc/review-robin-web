@@ -405,6 +405,8 @@ def test_the_final_pull_derives_each_result_from_the_answers() -> None:
     got = _pull(client, {"state": "expired", "reviewers": [], "results": results})
     assert got.status_code == 200, got.json()
     assert "No answers came back" not in got.json()["said"]
+    # A real final pull says its results are in Dossiers' column (AD6's close).
+    assert got.json()["said"].startswith("Results in: the gate is done, and its results fill")
     assert rr_store.kept(EX, "g3").state == "results_in"
     values = _values()
     one, two = _dossier_of(first), _dossier_of(second)

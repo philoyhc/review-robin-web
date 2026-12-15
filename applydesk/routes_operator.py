@@ -2414,6 +2414,9 @@ _PULL_SAID = {
     "concluded": "Concluded: the gate's results are what was last pulled, or entered on Dossiers.",
 }
 
+#: A made exercise's final pull: its results are written (segment AD6).
+_REAL_RESULTS_IN = "Results in: the gate is done, and its results fill its column on Dossiers."
+
 
 def _made_json(made: rr_store.Made | None) -> dict[str, str] | None:
     """A set-up or a send as the card's script reads it."""
@@ -2685,8 +2688,9 @@ def _gate_rr_pulled(
     line = workflow.gate_state(exercise.public_id, found.key)[1]
     text = _PULL_SAID[said].format(line=line or "no reviews yet")
     if not rr_store.simulated(exercise.public_id):
-        # A real gate's pull read Review Robin itself (segment AD6).
-        text = text.replace(" (simulated)", "")
+        # A real gate's pull read Review Robin itself (segment AD6), and its
+        # final pull fills the gate's column on Dossiers (AD6's close).
+        text = _REAL_RESULTS_IN if said == "results_in" else text.replace(" (simulated)", "")
     if missing:
         # A field key no answer carried leaves its results blank (rung 5).
         text += (
