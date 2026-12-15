@@ -1,8 +1,0 @@
-{# One line for every Apply Desk page while it runs on sample data (AD-06):
-   what works, and that nothing is saved until AD2. Extract says its files
-   are built from the sample, not from edits made on other pages; the /me
-   pages and a dossier's operator page, whose controls are all off, say
-   so (cold read). #}
-{# `saves` (AD1U Item 3): a page that saves (the Lobby, Home, Form, Process, Invitees, Panels, Emails;
-   Dossiers from AD2H rung 4) shows no placeholder line. #}
-{% if not saves %}<p class="placeholder"><strong>Placeholder.</strong> {% if section == "extract" %}Sample data: the files are built from the sample, not from edits made on other pages.{% elif read_only %}Sample data, shown as it will look: nothing here can be changed yet.{% else %}Sample data: what you do here works on screen, but nothing is saved, and a reload restores the sample.{% endif %}</p>{% endif %}

@@ -8,8 +8,10 @@ Excel reads them as UTF-8: Apply Desk's choice, which Review Robin's
 importers tolerate on read (`spec/csv_contracts.md` §1) though its own
 extracts write none. Where the sample has no answer (a gate's answers per
 pair, a form's text, number and photo questions) the files carry sample
-answers seeded per application or pair, the same every time, until the
-forms and Review Robin's handoff supply real ones (AD4, AD5).
+answers seeded per application or pair, the same every time. The forms
+supply real form answers (AD4); Review Robin's handoff (AD5) brings back a
+gate's results but not yet each pair's answers, so those stay seeded and
+Extract's By gate card says so.
 """
 
 from __future__ import annotations
