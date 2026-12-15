@@ -581,6 +581,11 @@ the rulings it relied on but does not move them.
     pull, so the operator marks it concluded on Apply Desk; its results
     are what was last pulled, or entered on Dossiers. Until then it holds
     its stage and the exercise open, as `locks` and `timeline` have it.
+    - **Amended** (author, 2026-12-14; AD6's browser check): a *Detached*
+      gate may also set up a new Review Robin session, its code proposed
+      `<id>-g<n>-2`, its pairs, entries, settings and pulled results kept,
+      the unlinked session left alone. Re-linking is not wanted. Planned in
+      `applydesk/guide/segment_AD6D_detached_new_session.md`.
 59. **A scratch exercise is held in memory, per browser** (author,
     2026-11-19): until AD2, *New exercise* makes a blank draft the
     operator sets up page by page, each page's *Save* keeping it in the
@@ -932,7 +937,8 @@ Segments in order; each gets a plan in this folder when it starts.
   Review Robin* again beside *Mark concluded*; the code proposed is
   `<id>-g<n>-2` (then -3…), editable; pairs, entries and settings kept;
   results already pulled stay until the new session's final pull; the
-  unlinked session left alone. Its own item, next.
+  unlinked session left alone. Plan:
+  `applydesk/guide/segment_AD6D_detached_new_session.md`.
 - **Evaluators** (AD5's close): a past evaluator's reopened dossier is
   not listed on *Dossiers to review*; the Lobby's `reviewing` scans
   every live exercise; no test has a paired evaluator fetch a shown
