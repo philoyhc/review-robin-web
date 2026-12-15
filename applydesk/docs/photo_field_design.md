@@ -75,13 +75,21 @@ As U4's tool, which is where to read the code:
 
 ## Open questions
 
+All settled; AD4E built the field (closed 2026-12-15), and
+`applydesk/spec/applications.md`, "Photo answers", is the contract.
+
 - ~~**Blind exercises.**~~ Settled by ruling 71 (2026-11-21): a photo
-  follows its grants in a blind exercise too, since a photo or screenshot
-  asked for need not identify anyone; to hide a face from evaluators,
-  leave them off its grants.
-- **Required or optional**, per exercise (AD4's form builder).
-- **Retention.** Kept until the exercise is archived, and deleted then
-  (author, 2026-12-10; ruling 85 in `applydesk/guide/todo_master.md`).
-- **Where it is stored**: a column on the application in ApplyDesk's own
-  database (AD2), as U4's `photo_poc_photos` table holds its bytes.
-- **Removing** a chosen photo before submit, if the field is optional.
+  follows its question's visibility in a blind exercise too, since a
+  photo or screenshot asked for need not identify anyone.
+- ~~**Required or optional**~~: per question; a *Required* one needs a
+  picture held at *Submit*.
+- ~~**Retention**~~: kept until the exercise is archived, and deleted
+  then (ruling 85); the deletion is not built yet.
+- ~~**Where it is stored**~~: its own table, `application_photo`, the
+  answer naming the file; not a column on the application.
+- ~~**Removing**~~: an optional question's kept picture has an "×" that
+  removes it at *Save draft*, with *Undo* until then; a new picture's
+  frame has an "×" that cancels it.
+- **Documents** (AD4E, author 2026-12-08): *Kept as* *Document* keeps
+  1754 px on the longer side, a readable A4 page at 150 dpi, from up to
+  10 MB; *Photo* keeps 600 px from up to 5 MB.

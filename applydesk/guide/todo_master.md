@@ -880,94 +880,20 @@ the rulings it relied on but does not move them.
     files only. Not built: archiving deletes nothing yet; the deletion
     comes with the exercise's archive (AD3).
 
-## What a linked Review Robin gate needs (2026-11-16)
+## What a linked Review Robin gate still needs
 
-Review Robin's side is built and closed (RRW segment 23F): a gate sent
-from Apply Desk becomes a **linked** Review Robin session, locked to what
-Apply Desk sends (`spec/linked_sessions.md`, `spec/handoffs.md`; the
-working reference sender is Utilities' `utilityapps/interop_poc/`). Apply
-Desk has no sender yet. What it needs, in three layers (author: UI first,
-rulings after this list):
-
-**A. Process > Gates: what the operator enters for each gate**
-- **Name** (built) and a **description** (new): the instrument's name
-  and description in Review Robin.
-- **Start and End**, the gate's **stage's** (ruling 28), as real
-  date-times in the exercise's **timezone** (stage dates are free text
-  today, `stages.py`); Start before End. A sent Start activates the
-  session once prepared, which ends re-sends.
-- **Help contact** and **timezone**: the exercise's, on Home's Details, each
-  defaulted from Apply Desk's operator settings, as Review Robin's are
-  (author, 2026-11-17); shown on each gate.
-- **Each response field** (ruling 28): label, type and bounds or
-  options, **required** and **help text**, and a stable **field key**
-  (Review Robin reports answers under it); **each result** names the
-  field it collates and its derivation.
-- **Evaluators**: the ranked sources and their tags (AD1G). Every pair
-  carries its source as the relationship tag, no comma.
-- **Confidential** (per gate, author 2026-11-17): whether the gate is blind, which decides what
-  Review Robin shows as each reviewee's name and key.
-
-**B. Evaluations > Gates: what the operator does with each gate**
-- **Send** (now disabled): live when the gate is Ready; opens Review
-  Robin's holding tab, posts the bundle, lands on the new session;
-  refusals shown with their reason.
-- **Re-send** while the session is unopened: after any change to the
-  dossiers, pairs, results, dates or description; refusals shown
-  (`session_opened`, `session_has_responses` → Review Robin's *Delete
-  data*, `not_linked`, `session_code_conflict`, `invalid_setup`).
-- **Status** (now *Pull*, disabled): state, progress and each reviewer's
-  completion; *Unavailable* when the read fails or its version differs.
-- **Results**: `results.csv` and `completion.csv`, each answer mapped to
-  its dossier and result, each gate result derived (ruling 21).
-- **Link state**: linked, or detached after an Unlink in Review Robin
-  (no re-send then).
-- **Invite and remind**: Review Robin emails no one on a linked session;
-  Apply Desk emails reviewers a link to Review Robin's `/me`, where they
-  sign in (their `ReviewerEmail` is their sign-in address).
-
-**C. Underneath**
-- **Persistence (AD2)**: stages with date-times and timezone, gates,
-  results with their metadata, pairs, and per gate the **transfer
-  record** (the creating `transfer_id` every later call is keyed by,
-  the session code, what was sent).
-- **Bundle builders**: reviewers (name, email; no tags), reviewees (key,
-  name, `ProfileLink` as an absolute URL), relationships
-  (`PairContextTag1.Apply-Desk-Link`), settings rows (the session's
-  description, help contact, timezone, Start, End, the tag `applydesk`;
-  one instrument and its response fields). `source_app` exactly
-  `applydesk`. Never: observers, release, branching, rules, layouts.
-- **The browser-mediated calls**: create, re-send, status, results, with
-  retry and replay as `spec/handoffs.md` §6–7 say.
-- **Results mapping and derivation** into dossiers (ruling 21), raw
-  results as dossier parts when the gate concludes (ruling 26).
-- **Dossier access (AD5)**: a reviewer opens only the dossiers paired to
-  them (ruling 9); the version frozen at send (ruling 25); blind
-  redaction matching what Review Robin shows.
-- **Emails (AD7)**: the gate invitation and reminder templates; release
-  through dossier parts (Review Robin releases nothing).
-
-**Rulings to settle (after the list)**
-- ~~Ruling 24's "after opening, made in Review Robin"~~: superseded by
-  ruling 29; a linked session stays locked; changes come by
-  revert-and-re-send or Unlink.
-- ~~A sent gate read-only (AD1F, AD1G) versus re-sending before it opens~~:
-  re-sent until it opens (ruling 29).
-- ~~Where the help contact comes from~~: the exercise's (author,
-  2026-11-17); the description is the gate's.
-- ~~Panels' *Sent* chip marking a gate sent, not opened~~: the chip reads
-  *Opened* for a gate whose session has opened (ruling 29), and the spec
-  says so.
-- + Pair on a blind gate cannot leave out the candidate themself without
-  saying which dossier is whose: the server checks the pair at AD2
+The sender is built (AD6, closed 2026-12-15,
+`applydesk/guide/archive/segment_AD6_review_robin_handoff.md`), and
+evaluators reach their dossiers (AD5, closed 2026-12-15). The list of
+2026-11-16 is done but for these:
+- **Invite and remind (AD7)**: Review Robin emails no one on a linked
+  session; Apply Desk emails reviewers a link to Review Robin's `/me`,
+  with the gate invitation and reminder templates (ruling 55).
+- **The version frozen at send** (ruling 25): deferred (author,
+  2026-12-09); the live test runs its gates after the form closes.
+- **A pair on a blind gate** cannot leave out the candidate themself
+  without saying which dossier is whose: the server checks the pair
   (AD1G rung 6b's cold read).
-- ~~How Apply Desk's operators line up with Review Robin's~~: ruling 73; Review Robin grants no visibility (ruling 72).
-- ~~Scores entered by hand~~: only outcomes, for now; a manual gate may come later (ruling 72).
-- ~~Ruling 9's and AD6's "tags decided at AD6"~~: settled by 23F.
-
-**Order** (UI first): A done in AD1G (closed 2026-11-17),
-then B on Evaluations > Gates as a new segment; then AD2's persistence; AD5; AD6 as rungs (builders,
-Send, re-send, status and results, Unlink); AD7's emails.
 
 ## MVP roadmap
 
@@ -978,8 +904,6 @@ Segments in order; each gets a plan in this folder when it starts.
 | AD2 — Database (a series) | The `applydesk` database, checkable on localhost, area by area: AD2A foundations (people, operators, audit; closed 2026-11-21, `applydesk/guide/archive/segment_AD2A_foundations.md`); AD2W, Accounts Management's table as Review Robin's Workspace users (closed 2026-11-21, `applydesk/guide/archive/segment_AD2W_workspace_users.md`); then exercises, Process (AD2C closed 2026-11-23, `applydesk/guide/archive/segment_AD2C_process.md`); next, in order (author, 2026-11-23): AD2E panels (closed 2026-11-23, `applydesk/guide/archive/segment_AD2E_panels.md`), AD2D version 1, the form's questions (closed 2026-11-23, `applydesk/guide/archive/segment_AD2D_form.md`), AD2L email templates (closed 2026-11-23, `applydesk/guide/archive/segment_AD2L_emails.md`), AD2G Item 1, the browser store removed and test exercises seeded (closed 2026-11-23; plan `applydesk/guide/archive/segment_AD2G_retire_simulation.md`, retired 2026-12-01 with its Item 2 a follow-up); then applications (AD2J, closed 2026-11-26, `applydesk/guide/archive/segment_AD2J_applications.md`), and, split four ways (author, 2026-11-26), dossiers (AD2F, closed 2026-11-27, with AD2K's *Create dossiers* and AD2N's lists off Process, `applydesk/guide/archive/`), gate entries and outcomes (AD2H, closed 2026-12-01, `applydesk/guide/archive/segment_AD2H_gate_entries.md`), pairs (AD2P, closed 2026-12-03, `applydesk/guide/archive/segment_AD2P_pairs.md`) and the gate lifecycle (AD2T, closed 2026-12-03, `applydesk/guide/archive/segment_AD2T_gate_lifecycle.md`), visibility (AD2V, closed 2026-12-11, `applydesk/guide/archive/segment_AD2V_dossier_visibility.md`) and the rest of the simulation's retirement (`applydesk/guide/ad2_series.md`) | Cordware: the database and its runtime principal (private), before AD2's first release |
 | AD3 — Exercises | The exercise and its public ID, configuration, draft → published → closed → archived, Validate, the form closing and the next stage opening (ruling 15) | G2 (published changes), G3 (stages) |
 | AD4 — Applicant forms and portal | A series (author, 2026-11-28; taken before AD2H): `applydesk/guide/ad4_series.md`. The applicant form, versioned, each section carrying its visibility grants (ruling 68); drafts, submit, withdraw; who may apply | G1 narrowed to applicant forms (shared package or fork); G4 (allowance) |
-| AD5 — Panels and dossiers | The rosters on Panels (rulings 19, 22), each gate's evaluators from its ranked sources (ruling 27); dossiers made from the form or by *Create dossiers* (rulings 25, 26), the dossier with its access check, audit and blind redaction. Plan: `applydesk/guide/segment_AD5_evaluator_dossiers.md` | — |
-| AD6 — Assessment in Review Robin | The session set up first, *Open in Review Robin ↗* going by its code (ruling 80); rosters from dossiers (rulings 25, 26), the pairs as `relationships.csv` (ruling 27, 23F), `ProfileLink` to the dossier, the blind alias key (ruling 10; the Dossier ID since ruling 43), results back into ApplyDesk. Plan: `applydesk/guide/segment_AD6_review_robin_handoff.md` | The open items below |
 | AD7 — Timeline and outcomes | Milestones, announcements, outcome import, embargo on read, release, correction | G5 (sender), G7 (publication) |
 | AD8 — Dashboard | Counts by state; the export bundle is Extract data, built in AD1J (ruling 14) | — |
 | Later | Blob storage, then uploads and referees | G8, with IT |
@@ -993,8 +917,8 @@ Segments in order; each gets a plan in this folder when it starts.
 - **Browser checks owed** (AD1R, AD1S, AD2M and later): one register,
   `applydesk/guide/things_to_check_in_browser.md` (2026-11-22). A PR that
   owes one adds its section there.
-- **AD5:** a list headline (Result 1) has no value on Dossiers (AD1F).
-- **AD5:** a panel used twice in one gate, or a max above its panel's
+- **Dossiers:** a list headline (Result 1) has no value on Dossiers (AD1F).
+- **Process:** a panel used twice in one gate, or a max above its panel's
   size, is not flagged (AD1G).
 - **AD2:** operator pages' dates as Review Robin's `YYYY-MM-DD HH:MM`
   through one helper, once dates are stored (U18; AD1P).
@@ -1003,6 +927,24 @@ Segments in order; each gets a plan in this folder when it starts.
   request-scoped loading, SQL paging for the Lobby, Archive and Home
   (each reads every ordinary row before filtering by grant), and the
   sample exercises off production. Plan it when it is taken.
+- **A Detached gate sets up a new session** (author, 2026-12-14,
+  amending ruling 58; AD6's browser check): its card offers *Set up in
+  Review Robin* again beside *Mark concluded*; the code proposed is
+  `<id>-g<n>-2` (then -3…), editable; pairs, entries and settings kept;
+  results already pulled stay until the new session's final pull; the
+  unlinked session left alone. Its own item, next.
+- **Evaluators** (AD5's close): a past evaluator's reopened dossier is
+  not listed on *Dossiers to review*; the Lobby's `reviewing` scans
+  every live exercise; no test has a paired evaluator fetch a shown
+  photo, or a gate whose pairs are filled.
+- **Photo answers** (AD4E's close): a draft's photo is processed
+  against the version the draft held, then the draft may move to the
+  current one, so a later *Kept as* or ratio change could keep it at the
+  old size; the server honors `__remove` on a *Required* photo (only the
+  page omits the control), refused at *Submit*.
+- **Extract's per-pair answers** are seeded for every exercise, real
+  ones too, until Review Robin's handoff brings each pair's answers
+  back (AD6 brings results only); *By gate* says so (#4471).
 - **An open call's link:** `/me` lists an open call only once the person
   starts there (AD4H), so organizers send its link; where they find it
   (Home, or the Emails page) is the author's call.
@@ -1026,7 +968,7 @@ Segments in order; each gets a plan in this folder when it starts.
   and whether a part may be optional or repeated (references from more
   than one referee are their own case, with uploads and referees, G8).
 
-- **The 23A open items (AD6):** ~~`reviewees.unreachable_for_results` on
+- **The 23A open items** (stand as Review Robin records them, AD6): ~~`reviewees.unreachable_for_results` on
   every application ID~~ (not raised under the `release` lock, RRW 23F);
   two concurrent first posts of one transfer; the
   new-user race in `get_or_create_user` (`guide/archive/interoperability.md` §4).

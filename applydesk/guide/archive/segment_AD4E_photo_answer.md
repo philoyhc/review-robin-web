@@ -56,23 +56,11 @@ Taken 2026-12-08 at `aa449fa`.
 
 ## Status
 
-Open; the cumulative read's base is `656bbfc`. Rungs 2–4 merged (#4438, #4439, #4440); rung 5 is the last build rung.
-- Codex found five on rungs 2 and 4, all fixed with tests: a ratio or crop rounding to no pixels, an oversized intermediate crop, a body with no `Content-Length`, and pictures written before the application's lock.
-- Cumulative read of rungs 2–5 (`656bbfc..`, 2026-12-08): thirteen findings, no access hole. Fixed in rung 5:
-  - a photo's ratio is refused at *Save* unless two whole numbers (a `4.5` crashed a save);
-  - U4's pipeline tests ported (`test_photos_pipeline.py`);
-  - a drop of several files keeps the first;
-  - operators get a *Not shown to evaluators* card, so a scan kept from evaluators is read somewhere;
-  - the picture's alt is the question, never the file's name (blind exercises);
-  - ownership is checked before the body is read;
-  - the applicant's image route follows the application page off `/me`;
-  - access tests for a redrafted application and a refused viewer.
-- Left, as built:
-  - the answer holds the file name, not the row ID the Decision names (Extract's cell and *Required* need no more);
-  - choosing *Photo* resets the ratio to 4:5;
-  - a crop of up to 80 Mpx is allowed, bounded but heavy;
-  - the `/me` dossier page itself still opens for a redrafted application (pre-AD4E).
-- Diverged: the dossier pages read the version the application answers (`extract.answered_by`), not the live form, for every answer, not only photos.
+Closed 2026-12-15. The ladder ran as planned: rungs 2–5 (#4438–#4441) and the checklist (#4442); the author's browser check, phone and A4 page included, passed on 2026-12-12, with its fixes in #4470–#4472.
+- **Reads.** One cumulative `diff-reviewer` read (`656bbfc..`, 2026-12-08): thirteen findings, no access hole, all fixed in rung 5 (a non-integer ratio crashing *Save*; U4's pipeline tests ported; a several-file drop; the operator's *Not shown to evaluators* card; alt text never the file name; ownership before the body; access tests). Codex found five more on rungs 2 and 4, all fixed with tests. #4470 and #4471 took their own reads: #4470's found seven, #4471's a lost pending removal on cancel and Extract's unwarned seeded answers, all fixed.
+- **As built, differing from the Decision:** the answer holds the file name, not the row ID; choosing *Photo* resets the ratio to 4 : 5; a crop of up to 80 Mpx is allowed; the dossier pages read the version the application answers (`applications.answered_form`, the plan named it `extract.answered_by`) for every answer.
+- **From the browser check:** *Remove this photo*'s checkbox became an "×" on the thumbnail with *Undo*, the thumbnail a link to the full picture, and a new photo's frame gained a cancel "×"; the drop box's cue was made heavier.
+- **Left:** the `/me` dossier page still opens for a redrafted application (pre-AD4E).
 
 ## PR ladder
 
@@ -98,7 +86,7 @@ Open; the cumulative read's base is `656bbfc`. Rungs 2–4 merged (#4438, #4439,
 
 ## Open questions
 
-- **A redrafted application's photo, replaced.** After *Return to draft* (AD4D) the picture held was submitted; replacing it now overwrites it, as a draft's (Judgment calls). Recommended: keep that overwrite, since the operator chose to reopen the application and the audit records the replacement. The author decides.
+- Answered (author, 2026-12-15): replacing a redrafted application's photo overwrites the submitted one, the replacement audited.
 - Answered (author, 2026-12-10; ruling 85): an exercise's photos and scans are kept until it is archived, and deleted then. The deletion is built with the exercise's archive (AD3), not in this segment.
 - Answered (author, 2026-12-08): scans are kept large enough to read an A4 page; evaluators may see them, by the question's visibility.
 

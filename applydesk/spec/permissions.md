@@ -127,7 +127,7 @@ whole or not at all. *To build:* the purge (AD2D, with stored applications:
 |---|---|---|---|
 | **Applicant** (*Candidate*, ruling 71) | their application | `/me`: the exercises open to them, their applications, and what is released to applicants, and what the released outcomes' *Candidates* views open of their own dossier | The pages read the signed-in person; `/me` is open to anyone signed in |
 | **Invitee** | being on the invite list of a Form whose *Who may apply* is *Invitees* (`applydesk/invitees.py`; "The Process page" in `applydesk/spec/applications.md`) | as an Applicant, for that exercise | `/me` admits them by it (`applydesk/eligibility.py`), and it is checked again on every start, save and submit |
-| **Evaluator** | membership of a panel a gate draws on | the dossiers they evaluate, `/me/…/dossiers/<id>` (a dossier's own ID, never its application's; a dossier created by hand has no page there yet), showing only what the views name ("Who reads which dossier item"); they respond in Review Robin, never in Apply Desk | AD2E, AD4, AD5, AD2V |
+| **Evaluator** | a pair at a gate: their address (UPN, mail or email, casefolded) is the gate's pair for the dossier; membership of a panel a gate draws on is how the pairs are proposed | the dossiers they are paired with, `/me/…/dossiers/<id>` (a dossier's own ID, never its application's; a dossier created by hand has no page there yet), showing only what the views name ("Who reads which dossier item"), and the exercise page's *Dossiers to review* card; they respond in Review Robin, never in Apply Desk | AD2E, AD4, AD5, AD2V |
 
 | **Observer** | named on an exercise as observing it (pre-positioned: the model has a place for them; nothing is built until a later segment) | `/me`: what the exercise grants observers, read-only, as Review Robin's observers read `/me/sessions/<id>/collation` | Later |
 
@@ -139,15 +139,16 @@ when they are built.
 
 A participant may also be an operator; the two are independent. `/me` and the
 exercise and application pages under it are open to anyone signed in
-(`gate.signed_in`, else 404); the dossier page alone stays behind the
-placeholders' gate (`gate.placeholders_only`: anyone on a local run, deployed
-only the super-admin) until evaluators are paired with dossiers. Each page
-then answers the signed-in person's own records:
+(`gate.signed_in`, else 404); the dossier page adds its own check ("Who
+reads which dossier item"). Each page then answers the signed-in person's own
+records:
 
 - `/me` lists only the person's own applications, and an exercise only where they are invited, hold a dossier, or hold an application; an open call is listed once they start an application there. The exercise page itself still answers anyone its Form admits.
 - The exercise page (`/me/exercises/<id>`) answers someone whose Form admits
-  them (`eligibility.may_apply`) or who has an application there
-  (`participant.may_see`); anyone else has a 404.
+  them (`eligibility.may_apply`), who has an application there
+  (`participant.may_see`), or who is paired with a dossier at a gate in its
+  window (`evaluators.reviewing`); anyone else has a 404. A paired evaluator
+  gets the page and its card, not the right to start an application.
 - The application page answers only its own applicant (`participant.owns`):
   anyone else, the super-admin included, has a 404.
 - **Who may start, save or submit.** Only the application's own applicant,
@@ -170,7 +171,8 @@ then answers the signed-in person's own records:
 
 Ruling 79; the Visibility page sets the views (`applydesk/spec/applications.md`, "The Visibility page").
 
-- **An evaluator** reads, of a dossier they are paired with, the union of the views of the gates whose window admits them (`applydesk/evaluators.py`, `access`).
+- **Who opens the dossier page** (`routes_me._admitted`): the exercise's operators, who open every dossier (ruling 9), and an evaluator paired with it (`applydesk/evaluators.py`, `access`), matched by address against the signed-in identity, never by a link: `ProfileLink` grants nothing by itself. The exercise must show on `/me`, and a draft application's dossier is 404 to everyone. A blind exercise redacts what the page names, not who opens it. An evaluator's view is audited `dossier.viewed`; an operator's is not. The same check serves the dossier's pictures, which are further limited to the questions the viewer's views name.
+- **An evaluator** reads, of a dossier they are paired with, the union of the views of the gates whose window admits them (`applydesk/evaluators.py`, `access`): from the gate's send until its results are in (*sent*, *opened*, *closed* or *detached*).
 - **A past evaluator** (their gate's results are in) is readmitted, read-only, once the exercise's views are saved and an outcome released to reviewers comes after their gate and its current *Past evaluators* view names something. They read that view alone, not their old gate's.
 - **A candidate** always reads their own submitted form, and beyond it the current *Candidates* view of the outcomes released to applicants that are decided for them.
 - **Operators** read every item.
@@ -220,7 +222,7 @@ role, so every change has an Owner on record.
 | Owner-only posts (operators, ownership, archive, restore, purge, delete) | its Owners | Operators and ownership, archive, restore and delete: yes. Purge: to build (AD2D) |
 | `/admin/…` | Admins and the super-admin | Yes |
 | `/me`, `/me/exercises/<id>/…` (not dossiers) | anyone signed in; then by their records (§4): the exercise page to those admitted or applied, an application to its applicant only, its posts and the typeahead to someone who may apply now | Yes |
-| `/me/exercises/<id>/dossiers/<dossier>` | the placeholders' gate: anyone on a local run, deployed only the super-admin | Behind the gate until evaluators are paired with dossiers |
+| `/me/exercises/<id>/dossiers/<dossier>` and its photos | the exercise's operators, or an evaluator paired with the dossier at a gate in its window (§4, "Who reads which dossier item"); anyone else 404, on a local run too | Yes |
 | `/` and `/operator` | an operator lands on the Lobby; anyone else signed in on the User Lobby (`gate.landing`) | Yes |
 
 ## 7. The Operator Lobby and Exercise Home
@@ -313,6 +315,7 @@ Every change writes an `audit_event` with the actor.
 | `exercise.process_saved`, `exercise.stage_reverted` | Process saved; a published stage reverted to draft by a save, with its reason | Yes |
 | `exercise.form_opened`, `exercise.form_closed` | Home's *Open form*, *Close form* | Yes |
 | `candidate.added`, `candidate.removed` | an entry added to an exercise's Create dossiers (`context.via`: `search` or `csv`) or taken off | Yes |
+| `dossier.viewed` | an evaluator's dossier page rendered, with the gates admitting it and the address matched | Yes |
 | `dossier.seeded`, `dossier.minted`, `dossier.retired` | the seed records the samples' dossiers; Create dossiers' entries are given dossiers; a removed entry's dossier is retired | Yes |
 | `exercise.dossiers_per_person_set` | the Form's *Max dossiers per person* saved with Process | Yes |
 | `invitee.added`, `invitee.removed` | someone put on a Form's invite list (`context.via`: `search` or `csv`) or taken off | Yes |

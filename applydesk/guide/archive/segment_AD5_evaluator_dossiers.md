@@ -53,20 +53,11 @@ Taken 2026-12-09 at `a88b1a2`.
 
 ## Status
 
-Open; the cumulative read's base is `76f05b7`.
-- Rung 3's scaffold showed on a local run only; rung 4 replaced it with the evaluator's card and dropped the placeholders' gate entirely (`gate.placeholders_only`, `gate.reaches_placeholders` and `participant_pages` had no caller left).
-- A paired evaluator is admitted on the `/me` exercise route itself, not through `participant.may_see`, so they reach the page and its card but not the Form's start or the people search, which stay AD4A's.
-- **The cumulative read** (one `diff-reviewer` pass, `76f05b7..7262c1b`, 2026-12-09) found no path to a dossier, picture or name for anyone neither operating nor paired. It found 10 lesser items. Fixed in rung 4:
-  - the Lobby's pill counted a dossier once per gate, so it now counts distinct dossiers;
-  - the audit write and the Lobby's count moved into `applydesk/evaluators.py` (`record_view`, `counts`);
-  - `dossier.viewed` names the matched address (`by`), so a row names its reader with no person bound;
-  - `addresses` uses `people.email_key`;
-  - dead code and comments from the placeholders' gate were removed;
-  - a photo test that passed regardless was dropped (`applydesk/tests/test_photo_read.py` covers the real case), and a UPN and mail match test was added.
-
-  Noted, not built:
-  - the Lobby runs `reviewing` across every live exercise, about 60 ms locally at today's scale (an early exit when no pair names the address would cut it);
-  - no test has a paired evaluator fetch a shown photo, nor a gate whose pairs are filled rather than stored (every sample's are stored).
+Closed 2026-12-15. Rungs 2–4 merged (#4450–#4452); the author's browser check passed on 2026-12-12, its fixes in #4470–#4472.
+- **As built:** rung 4 replaced rung 3's scaffold and dropped the placeholders' gate entirely (`gate.placeholders_only`, `gate.reaches_placeholders`, `participant_pages`). A paired evaluator is admitted on the `/me` exercise route itself, not through `participant.may_see`, so the Form's start and the people search stay AD4A's.
+- **Reads.** One cumulative `diff-reviewer` read (`76f05b7..7262c1b`, 2026-12-09): no path to a dossier, picture or name for anyone neither operating nor paired; ten lesser items, fixed in rung 4 (the Lobby's pill counting distinct dossiers; `record_view` and `counts` moved to `applydesk/evaluators.py`; `dossier.viewed` naming the matched address; `people.email_key`; dead code; a test that passed regardless dropped, a UPN and mail match test added).
+- **From the browser check:** the evaluator's dossier page lost its *Placeholder* banner; a card after a grid or a facts list now gets its 20px gap.
+- **Noted, not built:** the Lobby runs `reviewing` across every live exercise (about 60 ms locally); no test has a paired evaluator fetch a shown photo, nor a gate whose pairs are filled rather than stored; a past evaluator's reopened dossier is not listed on *Dossiers to review* (seen at AD2V's close).
 
 ## PR ladder
 

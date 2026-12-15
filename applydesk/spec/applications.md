@@ -6,8 +6,9 @@
 > archive), its Process (stages, gates, outcomes, rules, the form's state),
 > its Form, its Panels, its Emails, its Create dossiers entries, its applications and its Dossiers cells are
 > stored in the database; the rest of a sample exercise saves nothing until a later AD2
-> segment, and nothing is sent to Review Robin until AD6. A made exercise
-> ("Ordinary exercises") is a row in the database like any other.
+> segment. A made exercise ("Ordinary exercises") is a row in the database like
+> any other, and its gates reach the real Review Robin; a sample's are simulated
+> ("The Evaluations page").
 
 Apply Desk's contract with the Cordware host. The host's side is
 `cordware/spec/host.md`; this file states only what Apply Desk adds. The
@@ -67,9 +68,11 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/emails` | Emails: every template the exercise owes |
 | `…/<id>/dossiers` | Dossiers: a row per dossier, the exercise's control surface |
 | `…/<id>/dossiers/<dossier>` | A dossier as the operator sees it; 404 for no such dossier |
+| `…/<id>/dossiers/<dossier>/photos/<key>.jpg` | A picture on a dossier ("Photo answers"); 404 for a draft's or none |
 | `…/<id>/evaluations` | Evaluations: each gate's state, progress and assignments |
 | `…/<id>/evaluations/<gate>/pairs` | Post (JSON): one of the gate page's operations, saved at once ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>/rr` | Post (JSON): one step of the gate's Review Robin card, saved at once ("The Evaluations page") |
+| `…/<id>/evaluations/<gate>/rr/answer` | Post (JSON): Review Robin's answer to a step the browser sent, recorded ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>` | A gate's pairs, a row each; 404 for a Draft exercise, no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
 | `…/<id>/extract` | Extract data: the download cards |
 | `…/<id>/extract/<file>` | One download (see Extract data, "The route") |
@@ -84,7 +87,9 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `/me/exercises/<id>/applications` | Post: *Start an application* ("Applying") |
 | `/me/exercises/<id>/applications/<app>` | The applicant's application; its post is *Save draft* and *Submit* |
 | `/me/exercises/<id>/people` | *Select people*'s typeahead: JSON |
+| `/me/exercises/<id>/applications/<app>/photos/<key>.jpg` | A picture the applicant's application holds ("Photo answers") |
 | `/me/exercises/<id>/dossiers/<dossier>` | The dossier an evaluator opens |
+| `/me/exercises/<id>/dossiers/<dossier>/photos/<key>.jpg` | A picture on that dossier, where its question is shown ("Photo answers") |
 
 Any other page under an exercise is a 404; a browser asking for a page Apply Desk will not show gets a styled *Not found* page in Apply Desk's chrome, the same whether the page does not exist or the viewer may not open it, and a script's request keeps the plain answer. The `/me/exercises/<id>` pages
 answer only for an exercise that shows on `/me` ("The User Lobby"), and the
@@ -99,12 +104,24 @@ exercise and application pages only to the people named there.
 - **The dossier**, what an evaluator opens, one per submitted application
   (`/me/exercises/<id>/dossiers/<dossier>`), is named by its own ID, never the
   application's, and shows only what the viewer's views name ("The Visibility page"). In a blind exercise it
-  redacts the applicant's name and identifiers. It and the applicant's own
+  redacts the applicant's name and identifiers. It opens to the exercise's
+  operators, who open every dossier (ruling 9), and to an evaluator paired
+  with it at a gate in its window: from the gate's send until its results are
+  in, i.e. the gate's state is *sent*, *opened*, *closed* or *detached*
+  (`applydesk/evaluators.py`, `access`; the outcomes' *Past evaluators* view
+  may reopen it read-only, "The Visibility page"). *Paired* is the gate's pairs
+  as `stages.assignments` reads them, matched by address against the
+  signed-in identity's UPN, mail and email, casefolded; an identity with none
+  matches nothing. A draft application's dossier, a hand-made dossier (operators
+  only) and an exercise off `/me` answer 404. Each evaluator's view, not an
+  operator's, is audited as `dossier.viewed` (the dossier, the gates admitting
+  it, the address matched), once per render. The page's photos follow the same
+  check ("Photo answers"). It and the applicant's own
   application page read the Form's questions (text blocks aside), split by
   what any gate's view names, in the Form's order, with the answers Extract writes, *—*
   where there is none (`extract.form_answers`); the title is the page's
-  heading alone. The application page's questions are the version the
-  application answers ("The applicant's application").
+  heading alone. Each reads the version the application answers, not the live
+  form ("The applicant's application").
 - **The chrome** is the shared bar (`cordware/spec/header_chrome.md`): the app
   icon, the workspace's top line over *Apply Desk* (the app's name, as
   Review Robin's bar names Review Robin; author, 2026-11-13), a switcher of the
@@ -144,12 +161,10 @@ exercise and application pages only to the people named there.
   | `/admin/…` | Admins and the super-admin; an operator is not enough |
   | The landing, `/` and `/operator` | Any operator (so a deployed operator lands on the Lobby); anyone else signed in lands on the User Lobby (`gate.landing`) |
   | `/me`, `/me/exercises/<id>/…` except dossiers | Anyone signed in (`gate.signed_in`); each page then answers only the person it concerns ("The User Lobby") |
-  | `/me/exercises/<id>/dossiers/<dossier>` | The placeholders' gate (`gate.placeholders_only`): anyone on a local run, deployed only the super-admin, until evaluators are paired with dossiers |
+  | `/me/exercises/<id>/dossiers/<dossier>` and its photos | Anyone signed in, then the dossier's own check: the exercise's operators, or an evaluator paired with it at a gate in its window (`evaluators.access`; "The dossier"); anyone else 404 |
 
   The switcher's *User Lobby* is offered to anyone signed in. A dossier's
-  *View as evaluators see it* is offered only where the placeholders' gate
-  admits the viewer (`gate.reaches_placeholders`, `participant_pages` in the
-  page context), so no link leads to a 404.
+  *View as evaluators see it* opens for the exercise's operators.
 
   Taking someone off the operator list ends their access at once and keeps
   their grants. The super-admin has no implicit reach to exercises: their
@@ -607,15 +622,27 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
     is listed for you yet: an exercise shows here once you are invited to
     apply, once you start an application, or once you are asked to evaluate.*,
     with *Answering an open call? Use the link its organizers sent you.*
-  - **Evaluator rows** wait on AD5, which pairs evaluators with dossiers.
+  - **An evaluator's row.** An exercise on `/me` where the person is paired
+    at a gate in its window (`evaluators.counts`) is listed even with no
+    application of theirs, its *My participation* a *Dossiers to review* pill
+    carrying the number of distinct dossiers they may open now (one paired at
+    several gates counts once) and linking the exercise page.
 
   An exercise shows on `/me` (`participant.on_me`) by its state
   (Published, Completed, Closed) for a sample, and by `locks.exercise_status`
   for one made with *New exercise*; never one with `archived_at` set.
   `/me` is open to anyone signed in (`gate.signed_in`). The exercise page
   (`/me/exercises/<id>`) answers anyone its Form admits (`eligibility.may_apply`,
-  so an open call answers anyone signed in, listed or not) or who has an
-  application there (`participant.may_see`); anyone else has a 404. The application page answers only its own applicant
+  so an open call answers anyone signed in, listed or not), who has an
+  application there (`participant.may_see`), or who is paired with a dossier at
+  a gate in its window (`evaluators.reviewing`); anyone else has a 404. An
+  evaluator so admitted reaches the page and its card below, not the Form's
+  start or the people search, which stay the Form's own checks.
+  - **The *Dossiers to review* card**, on that page and the evaluator's alone: a
+    list per gate (headed by its label, *Gate N* when it has none) of the dossiers the
+    person may open now, each a link to its dossier page named by its Dossier ID
+    and, outside a blind exercise, the applicant's name. A gate out of its window
+    drops off. The application page answers only its own applicant
   (`participant.owns`); anyone else, the super-admin included, has a 404.
 - **The applicant's application**
   (`applydesk/templates/applydesk/me/application.html`): the crumb *User
@@ -701,8 +728,8 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
         *Institution-wide*, an address the directory finds as exactly one
         account (`submissions.known_in`; none without a directory).
     - Section, page-break and Title and Description cards are headings and
-      text, never inputs. **Photo** is not built: the question reads *Photo
-      upload comes later* and its *Required* is not enforced.
+      text, never inputs. A photo question needs a held picture to count as
+      answered, so *Required* reads *A picture is required.* ("Photo answers").
     - Not built here: the per-person maximum and the dossier written at
       submit, and *Withdraw*.
   - **The form drawn** (`me/_answer_form.html`) on the server from the
@@ -721,9 +748,63 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
     or address holds the text; the institution offers the directory's people
     for two characters or more, never Apply Desk's own records, and nobody
     when the directory fails.
+  - **Photo answers** (`applydesk/photos.py`, `routes_me.save_application`;
+    storage in `applydesk/spec/architecture.md` "Photo answers"). A photo
+    question is answered by a picture kept as a JPEG, never by text the page
+    posts.
+    - **The field.** A file box, JPEG, PNG or WebP, naming its size limit.
+      A chosen file opens a frame at the question's ratio, in the field's
+      width, which the applicant drags, zooms and rotates (bars; pinch and
+      twist on a phone), the frame showing exactly what is kept; a *Document*
+      says to fit the page inside it. The field has no Save of its own:
+      *Save draft* and *Submit* send the original file and the frame (center,
+      width and turn, in the picture's pixels) with the other answers. With no
+      script, or no frame, the server keeps the largest centered frame of the
+      ratio. A drop of several files keeps the first.
+    - **A held picture** shows as a thumbnail linking the full picture in a new
+      tab, with its file name and kept size. On an optional question the
+      thumbnail carries an "×" that marks it for removal at *Save draft*, saying
+      so with *Undo* until then; a *Required* question has none. A new
+      picture's frame has its own "×", which cancels it and restores what stood
+      before the choice: the kept picture, or a pending removal. A refused new
+      file leaves a pending removal standing.
+    - **What is kept.** The upload is at most 5 MB for *Photo* and 10 MB for
+      *Document* and at most 40 megapixels, a JPEG, PNG, WebP or a phone's
+      multi-picture JPEG. The server orients it by its EXIF, refuses a frame
+      not lying over the picture, cuts and turns what the frame shows,
+      converts it to sRGB and re-encodes it with no metadata at the card's
+      kept size ("The Form page"). **The original is never kept.** On a form
+      with photo questions, a post without a declared length, or over their
+      limits together, is refused (411, 413) before its files are read.
+    - **Drafts.** A picture is processed when the draft is saved. A bad file or
+      frame is refused with its reason on that question (422, *Saved, but a
+      picture was not kept: see the questions marked below.*), the draft's other
+      answers are still saved, and a *Submit* with a refusal saves without
+      submitting. A new picture replaces the draft's earlier one, whose bytes
+      are **deleted, not retired** (personal data never submitted: the one
+      exception to "nothing is hard-deleted"); a draft saved without a new file
+      keeps the picture held. After *Return to draft* the picture held was
+      submitted, and replacing it overwrites it likewise: the operator chose to
+      reopen the application, and the audit records the replacement.
+    - **Submit.** A *Required* photo question needs a picture held. A submitted
+      application's pictures are never replaced or removed; a withdrawn one's
+      are kept with its answers, to be deleted when its exercise is archived,
+      which is not built yet.
+    - **A version's kept size is its own:** changing *Kept as* on a later
+      version leaves pictures already kept at their size.
+    - **Who reads a picture** follows the question's visibility as any answer
+      does (ruling 71), in a blind exercise too: the applicant on their own
+      application page; the exercise's operators on every submitted
+      application's dossier, shown to evaluators or not; and an evaluator on
+      a dossier they open, only where the question is in their gates' views
+      ("The dossier"). Each is read through its own route, served `private, no-store` with an `ETag` (an unchanged one answers 304), never at a
+      public URL, and 404 for another viewer, a draft's dossier or a key
+      naming no picture. A picture's alt text is its question, never the file's
+      name. Extract's cell holds the file name ("Extract data").
   - **Audited** (`applydesk/spec/architecture.md` "Audit"): `application.started`,
-    `application.saved` (counts only; no answer is in an event) and
-    `application.submitted`.
+    `application.saved` (counts only; no answer is in an event),
+    `application.submitted`, and `application.photo_kept` and
+    `application.photo_removed` (no bytes).
 
 ## The Form page
 
@@ -747,7 +828,7 @@ blank exercise shows the form's own card and one empty String card, open.
   | String | Min length, Max length | `String · 1 to 120 characters` |
   | Integer, Decimal | Min, Max, Step | `Integer · 1 to 6, step 1` |
   | List | Options (comma-separated), *Choose one* / *Choose any* | `List · choose one · A, B, C` |
-  | Photo | Ratio width : height | `Photo · 4:5, kept 480 × 600` |
+  | Photo | *Kept as* (*Photo* / *Document*), Ratio width : height | `Photo · 4:5, kept 480 × 600` |
   | Select people | Min and Max people, *Chosen from* | `Select people · 1 to 3 people · Panel A` |
   | Title and Description | *Title* and *Description* in place of *Question* and *Help text*; nothing else | `Title and Description · display only` |
 
@@ -756,8 +837,15 @@ blank exercise shows the form's own card and one empty String card, open.
   is left out of the summary (`Integer · up to 6`); both bounds equal read
   `exactly N`; a list with no options reads `no options yet`; a photo with
   no valid ratio reads `Photo · ratio not set`.
-  A photo is kept as a JPEG 600 px on its longer side, the other side by
-  the ratio, rounded half up (4:5 is 480 × 600; 1:1 is 600 × 600). *Chosen
+  A photo is kept as a JPEG at its *Kept as* size on its longer side, the
+  other side by the ratio, rounded half up. *Photo* is 600 px (4:5 is
+  480 × 600; 1:1 is 600 × 600); *Document* is 1754 px, an A4 page at 150 dpi,
+  readable body text (210:297 is 1240 × 1754), and its summary leads with
+  `Document`. Choosing *Document* sets the ratio to 210 : 297 and *Photo* to
+  4 : 5; the operator may change it after. The setting is on the card, frozen
+  with the version, and its note names the kept size. *Save* refuses a ratio that is
+  not two whole numbers or whose short side would keep no pixel, and a *Kept
+  as* that is neither choice. *Chosen
   from* is a menu of *Institution-wide*, then the exercise's panels by name
   (`sample_data.Panel`), then *+New panel…*. That choice opens a box under
   the row: *Panel name* and *Members*, a token box as Residential's people
@@ -773,8 +861,8 @@ blank exercise shows the form's own card and one empty String card, open.
   summary and in Preview. Help text and descriptions grow to fit what is typed, with no
   resize handle, as does a long answer's box in Preview. Changing the type
   keeps the question, help text, *Required* and visibility, and empties the
-  new type's settings: a photo's ratio starts at 4:5, a list at *Choose
-  one* and Select people at *Institution-wide*.
+  new type's settings: a photo's ratio starts at 4:5 and its *Kept as* at
+  *Photo*, a list at *Choose one* and Select people at *Institution-wide*.
 - **From the dossier.** A question card gets a *From the dossier* menu where
   Create dossiers defines fields ("The Process page"), and a card already
   linked keeps it: *—* or one field, then *Pre-fill,
@@ -1404,8 +1492,12 @@ but the lobby's *Stage* column reads:
     kind) whose rosters are not sent asks first: the draft there is discarded once Process is saved, with any
     instrument built in Review Robin. Review Robin's discard
     (`spec/handoffs.md` §6b) refuses anything else, so a gate with rosters
-    sent or an opened session is never discarded. Process warns, and
-    nothing is discarded until AD6 makes the call (segment AD2T).
+    sent or an opened session is never discarded. Process warns; for a made
+    exercise's gate its *Save* then posts the discard of the empty draft from
+    the browser (`rr_store.discards`) and says how it went once *Saved.*
+    shows: discarded, or kept with Review Robin's reason, a draft the operator
+    deletes there. Nothing is retried or stored. A sample's gate discards
+    nothing.
   - **Set up in Review Robin** (*Secondary*), the Evaluations card's step and
     label (the author's browser check, 2026-12-14), sits in *Method*, outside
     the gate's lock, so a published stage's locked gate is the one to set up. It is off, its reason in its
@@ -1414,16 +1506,20 @@ but the lobby's *Stage* column reads:
     off while the page holds unsaved changes, as the gate is set up as
     saved. A click posts *Set up* to the gate's `…/evaluations/<gate>/rr`
     (the Review Robin card's route), with the gate's derived name and code
-    (ruling 56) and the revision the page loaded with, and opens
-    `…/reviewrobin/operator/sessions/by-code/<code>` in a new tab, closed
-    again if the set-up is refused (its reason shows beside the button); the
-    button then gives way to *Open Review Robin session ↗*, as it does for
-    a gate already set up or sent. On a published exercise, a saved gate's
+    (ruling 56) and the revision the page loaded with. For a made exercise
+    the server prepares the transfer and the page sends it to Review Robin
+    and posts its answer back, as the card does ("The Evaluations page"); the
+    tab opened during the click shows Review Robin's holding page, then the
+    session by its code
+    (`…/reviewrobin/operator/sessions/by-code/<code>`) once Review Robin has
+    received it, and is closed if the set-up is refused (its reason shows
+    beside the button). The button then gives way to *Open Review Robin
+    session ↗*, as it does for a gate already set up or sent. On a published exercise, a saved gate's
     *Method* also links to its Review Robin card on Evaluations (*Its Review
     Robin card on Evaluations →*); a replicated stage's gates, not yet saved,
     have none. A replicated stage's gates start off until
-    saved. The set-up is the card's, saved on the server and simulated until
-    AD6 makes real calls.
+    saved. The set-up is the card's, saved on the server; a sample's is
+    simulated.
 - **The outcome** is named by its stage; its one date is the stage row's *On*
   (a milestone, "Dates are typed"). Its sub-cards: *Values* (a row each,
   *+Value*, *Remove*; the list's order is the order of its values; rows, not
@@ -1734,7 +1830,7 @@ but the lobby's *Stage* column reads:
     and on each later add, a CSV minting once for the file; a timeline never
     saved mints nothing. A dossier made this way has an operator page of its
     own ("The Dossiers page"), its ID a link on Dossiers; its `/me`
-    counterpart answers 404 for it: operators only (author, 2026-12-09, AD5).
+    counterpart answers 404 for it: operators only.
   - **Remove** retires the entry and its dossier; adding the person again
     makes a new entry and dossier (ruling 83).
   - A Form after it invites from these dossiers: a live entry admits
@@ -1751,7 +1847,7 @@ but the lobby's *Stage* column reads:
   records which audiences' emails are not written, but no page shows it
   until a Workflow card returns; meanwhile the *Owed* chips and the status
   row's Emails pill do. Template text is written on Emails; sending comes
-  later (AD6, AD7).
+  later (AD7).
 - **Preview** of the timeline the cards describe is not built.
 
 ## The Visibility page
@@ -1761,7 +1857,8 @@ Setup, after Process (`…/<id>/visibility`, ruling 79; `applydesk/visibility.py
 nowhere else: neither a Form question nor a dossier field carries a switch.
 
 - **The grid** is items as rows and views as columns, a checkbox per cell. With
-  no questions, gates or outcomes it says nothing is there to show yet.
+  no questions, dossier fields, gates or outcomes it says nothing is there to
+  show yet, linking to Form.
   - **Rows**, in order: *Form* (each question, a photo question its own row,
     labelled by its title alone; text blocks excepted), *Dossier fields*, then
     one group per gate, *Gate: <name>* (each result, then *Entry and its
@@ -1964,7 +2061,10 @@ only: its *Application* (applicant, email, status, Application ID), its
 row's *Gates and outcomes* (each column's chip and note, as Dossiers
 holds them), and its answers split into *Shown to evaluators* and *Not shown
 to evaluators* by what any gate's view names (`visibility_grid.evaluators_split`;
-before the views are first saved, the seed). *View as evaluators see it
+before the views are first saved, the seed), both cards of the version the
+application answers (`applications.answered_form`), not the live form, so a
+question edited since is read as it was asked; a photo question draws its
+picture ("Photo answers"), shown or not. *View as evaluators see it
 ↗* opens the dossier's `/me` page, the one evaluators open (every gate's view
 together), in a new tab,
 as Review Robin's *Open reviewer surface*. A draft has no dossier (ruling
@@ -2021,7 +2121,8 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   outcome; absence is the one "nothing". A CSV's cell, like a hand change,
   overrides its column's rule, so *Apply rules…* leaves it unless *Also replace
   cells set by hand* is ticked. A gate's results are never written here: they
-  come from the seed now and Review Robin's pull later (AD6).
+  come from the seed (a sample's) or from *Pull final results* ("The
+  Evaluations page"), which replaces them.
 - **Notes are derived on read**, never stored. An outcome's: the day it was
   decided, or *Set by hand: <reason>* when a hand change has a reason (a
   reason is optional). A gate's: its headline result's text, or the same hand
@@ -2201,20 +2302,63 @@ keeps all of them.
   post `{step, revision, name, code}` (`step`: `set_up`, `send`, `resend`,
   `pull`, `conclude`; the server chooses *Pull final results* from the
   gate's state) to `POST …/evaluations/<gate>/rr`, answering the card's new
-  `revision`, its set-up and send, and what to say, or 409 with `error` and
-  `key`. The gate's Review Robin state, its transfers and its progress are
-  stored, so they survive a reload and read the same in another tab; the
-  head's chip, the link line, Evaluations' row and Process read the stored
-  state. Review Robin's own side is simulated by `applydesk/review_robin.py`
-  until AD6: every message the card shows for a saved step says
-  *(simulated)*. Each step runs under the exercise's lock and the gate's and
-  is guarded by `gate.rr_revision`, which the page sends back: a step posted
-  from a card that has changed since it loaded is refused `stale`, so two
-  tabs cannot both send. Each is audited (`gate.set_up`, `gate.sent`,
-  `gate.pulled`, `gate.concluded`). The page reloads after a pull or a
-  conclusion, since a pull can open the gate and so lock its pairs, and
-  says what was saved once it has. Only *Invite* and *Remind* remain in the
-  tab (below).
+  `revision` and what to say, or 409 with `error` and `key`. The gate's
+  Review Robin state, its transfers and its progress are stored, so they
+  survive a reload and read the same in another tab; the head's chip, the link
+  line, Evaluations' row and Process read the stored state. Each step runs
+  under the exercise's lock and the gate's and is guarded by
+  `gate.rr_revision`, which the page sends back: a step posted from a card
+  that has changed since it loaded is refused `stale`, so two tabs cannot both
+  send. Each is audited (`gate.set_up`, `gate.sent`, `gate.pulled`,
+  `gate.concluded`). The page reloads after a pull or a conclusion, since a
+  pull can open the gate and so lock its pairs, and says what was saved once it
+  has. Only *Invite* and *Remind* remain in the tab (below).
+- **A made exercise's steps reach the real Review Robin**, from the
+  operator's own browser, one origin and no server-to-server call
+  (`spec/handoffs.md` §1). Its URLs are the host's: the request's mount with
+  `/applydesk` swapped for `/reviewrobin`, not a setting. A *Set up*, *Send
+  rosters* or *Re-send* splits in three:
+  - **Prepare** (the route above): the server checks the step as the
+    refusals below do, builds the bundle and stores the transfer `pending`
+    under its `transfer_id`, answering the envelope to post (the path under
+    Review Robin's `/operator/handoffs/`, the body, and whether it creates the
+    draft). Pressing the step again while its transfer is pending answers that
+    transfer unchanged, so a double click sends one `transfer_id`; another step
+    is refused `pending`. A transfer still pending after `rr_store.PENDING_FOR`
+    (15 minutes) is closed `expired` by the next press and audited
+    `gate.refused`.
+  - **Send:** the script posts the envelope to Review Robin; a create opens
+    its tab during the click, on Review Robin's holding page.
+  - **Record:** the script posts Review Robin's word back to
+    `POST …/evaluations/<gate>/rr/answer` (`{transfer, answer}`); only a
+    recorded receipt moves the gate. A receipt for a transfer that is not
+    pending (recorded or closed already, or its gate removed meanwhile) changes
+    nothing and answers 409 `stale`. If the tab was blocked, the receipt is
+    still recorded and the card says *Open in Review Robin ↗* opens it.
+  - **The retry rule** (§6, §7): after a 5xx, a network error, an unreadable
+    answer or `transfer_in_progress`, the transfer stays pending and the next
+    press sends the same one again, saying so. `created`, `already_created`,
+    `updated` and `already_updated` are received. Any other word, among them
+    `duplicate_conflict`, `session_discarded`, `transfer_incomplete`,
+    `session_code_conflict`, `invalid_setup`, `invalid_package`, `not_linked`,
+    `session_opened`, `session_has_responses`, and `not_authorized` (Review
+    Robin's redirect to an operator it does not know: its operator rights are
+    granted there by hand, and the card says so), closes the transfer with that
+    word, audits it `gate.refused` and leaves the gate as it was; the next press
+    prepares a new transfer. Each is said in words (`rr_store.REFUSED_SAID`). A
+    refused code or setup (`session_code_conflict`, `invalid_setup`) keeps the
+    typed name and code in the card, the code box marked `aria-invalid`, to be
+    corrected; any other answer shows the name and code Review Robin holds.
+  - The browser's relay of Review Robin's answers, status and files is accepted
+    as it comes: it is the operator's own, who may enter a gate's results by
+    hand too. Pull's reads are below.
+  - **A sample exercise's gates never call out:** `applydesk/review_robin.py`
+    answers them from seeded reports, and every message the card shows for a
+    saved step says *(simulated)*. Only a sample's gate page carries the
+    *Placeholder* line under its heading and the card's closing *Simulated:
+    nothing reaches Review Robin, and no email is sent.*; a made exercise's
+    carries neither. Invitations and reminders say *(simulated)* for every
+    exercise.
 - **Refusals** (`409`, `key`): `gone` (exercise or gate no longer on
   record), `archived`, `stale`, `bad_step`; `opened` (the session has
   opened: it is Review Robin's now); `made` (*Set up* on a gate already in
@@ -2222,11 +2366,13 @@ keeps all of them.
   re-sent); `not_sent` (*Re-send* or a pull before it is sent); `unchanged`
   (*Re-send* with the digest, name and code of the latest send); `detached`
   and `results_in` (a pull); `not_detached` (*Mark concluded* on any other
-  state); and Review Robin's own codes where it would refuse
-  (`spec/handoffs.md`), checked before the adapter is called, so every
-  transfer it receives is one it would accept: `invalid_package`,
-  `session_code_conflict` and `invalid_setup`. A name is 1–255 characters,
-  a code 1–64.
+  state); `pending` (another step's transfer awaits its answer);
+  `unreadable` (a made exercise's pull whose reading of Review Robin could not
+  be placed, or whose final pull came without its results); and Review
+  Robin's own codes where it would refuse (`spec/handoffs.md`), checked before
+  a transfer is prepared, so every transfer sent is one it would accept:
+  `invalid_package`, `session_code_conflict` and `invalid_setup`. A name is
+  1–255 characters, a code 1–64.
 - **A gate's Review Robin state** is stored on the gate, one of *set up*,
   *sent*, *opened*, *closed*, *detached* and *results in*, or none; each
   step is stamped when it is first reached. *Not ready* and *Ready* are
@@ -2236,7 +2382,12 @@ keeps all of them.
   *sent* when the session was reverted to draft (ruling 48); *closed* to
   *results in* by *Pull final results*, *detached* to *results in* by
   *Mark concluded* (ruling 58). A gate counts as opened (ruling 29) from
-  *opened* on.
+  *opened* on. A made exercise's gate reads the session's lifecycle state
+  (`rr_store.LIFECYCLE`): draft and validated are *sent*, activated (`ready`)
+  is *opened*, ended (`expired`) and filed (`archived`) are *closed*. A session
+  Review Robin answers `not_linked` for, or whose status names another
+  application, was unlinked there: the gate is *detached*, before it opened too,
+  its progress kept.
 - **Set up in Review Robin** (`_rr_js.html`), a step before *Send rosters*
   (segment 23J), makes the gate's session as an empty linked draft carrying
   its settings and response fields, so a custom gate's instrument can be
@@ -2252,7 +2403,8 @@ keeps all of them.
   (`/operator/sessions/by-code/<code>`, `spec/session_home.md`): the code it
   was sent or set up with, else the sample's. *Send rosters* after a
   set-up sends to the set-up's transfer, as a re-send. Review Robin's
-  step is a linked create without rosters (`spec/handoffs.md` §5). Each
+  step is a linked create without rosters (`spec/handoffs.md` §5), sent
+  as *A made exercise's steps reach the real Review Robin* says. Each
   transfer carries its own `transfer_id`; a send after a set-up is that
   draft's first update.
 - **Send rosters and Re-send** (`_rr_js.html`): a send is a stored transfer
@@ -2267,11 +2419,13 @@ keeps all of them.
   `session_code_conflict` when any other gate's latest set-up or send holds
   it, any case, else the code its gate would be sent with (ruling 56). A
   *Re-send* is refused for the same field problems and *Ready* check as
-  a send. Review Robin's `session_opened` is not drawn: an opened gate's
-  buttons are off with the reason instead; `session_has_responses` and
-  `not_linked` cannot arise in the sample. A gate opened, closed or detached
-  in Review Robin sends and re-sends nothing, its name and code fixed, the
-  reason in each title.
+  a send. A gate opened, closed or detached in Review Robin sends and
+  re-sends nothing, its name and code fixed, the reason in each title; Review
+  Robin's `session_opened` reaches only a gate opened since the page loaded.
+  A re-send writes the name and code the card shows on the draft (§6a: an
+  update replaces them, so a rename arrives) and carries the instrument the
+  profile owns (`handoff.owned_settings`), so a changed field or mode arrives
+  too.
 - **Pull results** (ruling 57) is offered from *sent* on, so a sent gate
   can learn that its session has opened, and a reverted one that it has
   reopened; before the session closes it reads state and progress only. A
@@ -2287,9 +2441,32 @@ keeps all of them.
   an evaluator never pulled reading none done. On a gate *Closed* in Review
   Robin it reads **Pull final results**, which marks the gate *Results in*
   (head chip, link line, Evaluations' row) while Review Robin still reports
-  the session closed; one reverted to draft is recorded as reported; a
-  pull stores progress only, and the results fill Dossiers with AD6. Off,
+  the session closed; one reverted to draft is recorded as reported. Off,
   with the reason, before it is sent, once its results are in, or detached.
+  - **A made exercise's pull** reads Review Robin in the browser
+    (`spec/handoffs.md` §10), by the transfer that created the draft: its
+    `GET …/status`, and at *Pull final results* its `results.csv` too. The
+    script posts what it read with the step: the session's lifecycle state and
+    each reviewer's completed count (matched to evaluators by address), or that
+    the session is no longer linked, and the answered rows. Progress and state
+    come from that reading; a reading the server cannot place is refused
+    `unreadable`, and one Review Robin refused (not an operator there, an error
+    status, unreachable) is said and changes nothing.
+  - **Results fill the gate's column at *Pull final results*.** Each result
+    collates one response field by its key (`FieldKey`, Apply Desk's own, sent
+    in the settings file: no mapping step). Its rows are matched to dossiers
+    by `RevieweeEmail`, the key the handoff sent (the application ID, or the
+    Dossier ID when the exercise is blind or the gate confidential, ruling
+    43), derived as the result says (ruling 21: mean, median, lowest,
+    highest, sum, count, share choosing an option, most common, joined
+    comments) and written to `gate_result_value`, replacing the gate's earlier
+    values (`applydesk/results_in.py`). Fewer answers than the result's *at
+    least* leave a dossier's result blank; a headline keeps its note as its text
+    (*4.5 from 2 of 3*, counted against the evaluators paired with the
+    dossier). A field key no row carries is named in the reply and leaves the
+    results collating it blank. `gate.pulled` counts the results written.
+    *Mark concluded* writes none: a detached gate's results are entered on
+    Dossiers.
 - **Mark concluded** (ruling 58) appears on a *Detached* gate alone: a gate
   unlinked in Review Robin never reaches *Results in* by a pull, so the
   operator concludes it, its progress staying as last pulled. It is refused
@@ -2409,9 +2586,10 @@ once (`gate.seeded`), the last three counting as opened.
 At `/operator/exercises/<id>/extract`: Review Robin's Extract data, a
 workbench that cuts the exercise's data into files and **shows none of it**
 (Dossiers shows one application, a gate's page one gate). Files are built by
-`applydesk/extract.py` from the sample until AD2 (applications, setup), AD4
-(applicants' answers) and AD5 (Review Robin's answers); downloads are logged
-from AD2.
+`applydesk/extract.py` from the stored exercise: its applications, setup and
+applicants' answers. A gate's per-pair answers are not stored (the handoff
+returns each gate's results, not each pair's answers), so those columns are
+seeded sample answers; downloads are logged from AD2.
 
 - **Cards.** Six, two to a row and one column under 900px: *Extract all
   data*, *Applications*, *By gate*, *Outcomes*, *Alias key*, *Extract
@@ -2488,7 +2666,8 @@ from AD2.
     The file: *A row per pair* is `dossier_id`
     (then `applicant`, `email` for *Names*), `evaluator`, `evaluator_email`,
     then a column per response field by label; a dossier with no evaluator
-    yet has no row. Answers are seeded per pair until AD5. *A row per
+    yet has no row. The response-field columns hold seeded sample answers,
+    the same every time, and *By gate*'s card says so. *A row per
     application* is `dossier_id` (and names), then a column per result by
     name, as Dossiers collates them. A gate **not sent** (its Review Robin
     session has not opened, or the exercise is a Draft) has no file: its

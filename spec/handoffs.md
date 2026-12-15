@@ -4,11 +4,15 @@
 reads back to the sender (§10). The design it tries out is
 `cordware/docs/cordware_interoperability_consolidated_spec_v0.3.md`
 ("the interop spec"); this file is the contract Review Robin actually
-offers. The only sender today is Utilities' *Interop proof of concept*
-(`utilityapps/spec/utilities.md`), which is also the example a real
-sender starts from (`docs/interoperability_example.md`); a change to
-this contract updates it in the same change. Apply Desk's segment
-settles the final paths when it builds the real sender.
+offers. It has two senders. **Apply Desk** is the real one: a gate's
+*Set up in Review Robin*, *Send rosters*, *Re-send* and *Pull results* use the
+create (§5), re-send (§6a), discard (§6b) and reads (§10) below, from the
+operator's browser (`applydesk/spec/applications.md`, "The Evaluations
+page"). Utilities' *Interop proof of concept*
+(`utilityapps/spec/utilities.md`) is the other, and the example a new sender
+starts from (`docs/interoperability_example.md`). A change to this contract
+updates both in the same change. The paths are those of §2 and §10; Apply
+Desk reads status and `results.csv` and does not read `completion.csv`.
 
 ## 1. The flow
 
