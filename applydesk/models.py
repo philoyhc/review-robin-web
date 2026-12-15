@@ -318,6 +318,9 @@ class Gate(Base):
     detached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     concluded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rr_revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # Segment AD6D: which of its Review Robin sessions is current, 1 for the
+    # first; a detached gate's new set-up starts the next.
+    rr_round: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
 
 
 #: A gate's Review Robin states (segment AD2T), in the order they come.
@@ -352,6 +355,10 @@ class GateTransfer(Base):
         ForeignKey("person.id", name="fk_gate_transfer_made_by")
     )
     made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Segment AD6D: the gate's session round the transfer belongs to.
+    session_round: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
 
 
 class GateProgress(Base):
