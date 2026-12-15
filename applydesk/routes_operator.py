@@ -2415,7 +2415,9 @@ _PULL_SAID = {
 }
 
 #: A made exercise's final pull: its results are written (segment AD6).
-_REAL_RESULTS_IN = "Results in: the gate is done, and its results fill its column on Dossiers."
+_REAL_RESULTS_IN = (
+    "Results in: the gate is done, and its results are written to its column on Dossiers."
+)
 
 
 def _made_json(made: rr_store.Made | None) -> dict[str, str] | None:
