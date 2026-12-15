@@ -110,16 +110,6 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
-## The kept photo's "×", given room (2026-12-15)
-
-The follow-ups passed their recheck on 2026-12-15 but for one: the kept
-photo's "×" sat too close to the question's help text. Seed `python -m
-applydesk.seed --reset`; on *Community Project Grant 2027*, start an
-application and save a draft with a photo.
-
-- [ ] **Room above.** The circled "×" at the thumbnail's top right clears
-  the help text above it, at 1300px and 390px.
-
 ## Dossiers from submissions, and withdrawing (AD4D: #4328–#4331)
 
 Reseed first (`python -m applydesk.seed --reset`). On *Community Project
