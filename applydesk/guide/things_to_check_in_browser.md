@@ -110,25 +110,15 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
-## The recheck's follow-ups (2026-12-15)
+## The kept photo's "×", given room (2026-12-15)
 
-AD4E, AD5 and AD6's fixes passed their recheck on 2026-12-15; these are
-what it asked for after. Seed `python -m applydesk.seed --reset`.
+The follow-ups passed their recheck on 2026-12-15 but for one: the kept
+photo's "×" sat too close to the question's help text. Seed `python -m
+applydesk.seed --reset`; on *Community Project Grant 2027*, start an
+application and save a draft with a photo.
 
-- [ ] **No sample banners left.** The User Lobby (`/applydesk/me`),
-  Evaluations, Extract and a dossier's operator page show no *Placeholder*
-  line; Form's full preview and Admin's Exercises and System pages still say
-  what they are. Extract's *By gate* card says its answer columns are
-  sample answers.
-- [ ] **The kept photo's "×".** The cross sits centred in a smaller
-  circle, the same size as before.
-- [ ] **Cancel a new photo.** On a draft with a kept photo, choose another:
-  an "×" shows at the frame's top right (no hover needed). Pressed, the
-  frame and bars go and the kept photo stands; *Save draft* keeps it.
-  Press the kept photo's "×" first, then choose and cancel: *Removed when
-  you save · Undo* comes back.
-- [ ] **The Now label.** On a vertical timeline, *Now · until …* wraps
-  within the dates column, clear of the card's left border.
+- [ ] **Room above.** The circled "×" at the thumbnail's top right clears
+  the help text above it, at 1300px and 390px.
 
 ## Dossiers from submissions, and withdrawing (AD4D: #4328–#4331)
 
