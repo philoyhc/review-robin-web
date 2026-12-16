@@ -425,6 +425,9 @@ def test_a_refused_new_session_keeps_the_code_typed_for_it(page: Page) -> None:
 
     _detached_live(page, refused)
     card = _card(page)
+    # A real gate's last send, when it was, never the sample's wording.
+    expect(card.locator("[data-rr-last]")).to_have_text(re.compile(r"^Sent \S"))
+    assert card.locator("[data-rr-last]").text_content() != "Sent (sample)"
     with page.expect_popup():
         card.locator('[data-rr-act="setup"]').click()
     expect(_said(page)).to_have_text(re.compile(r"not an operator there"))
