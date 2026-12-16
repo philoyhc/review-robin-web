@@ -623,10 +623,12 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
     apply, once you start an application, or once you are asked to evaluate.*,
     with *Answering an open call? Use the link its organizers sent you.*
   - **An evaluator's row.** An exercise on `/me` where the person is paired
-    at a gate in its window (`evaluators.counts`) is listed even with no
-    application of theirs, its *My participation* a *Dossiers to review* pill
-    carrying the number of distinct dossiers they may open now (one paired at
-    several gates counts once) and linking the exercise page.
+    at a gate in its window, or was paired at a gate whose results are in and
+    whose dossiers a released outcome reopens to them (`evaluators.counts`), is
+    listed even with no application of theirs. Its *My participation* carries a
+    pill with the number of distinct dossiers they may open (one paired at
+    several gates counts once), linking the exercise page: *Dossiers to review*
+    while any gate is in its window, else *Dossiers reviewed*.
 
   An exercise shows on `/me` (`participant.on_me`) by its state
   (Published, Completed, Closed) for a sample, and by `locks.exercise_status`
@@ -635,14 +637,18 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   (`/me/exercises/<id>`) answers anyone its Form admits (`eligibility.may_apply`,
   so an open call answers anyone signed in, listed or not), who has an
   application there (`participant.may_see`), or who is paired with a dossier at
-  a gate in its window (`evaluators.reviewing`); anyone else has a 404. An
+  a gate in its window or reopened to them after it (`evaluators.listed`);
+  anyone else has a 404. An
   evaluator so admitted reaches the page and its card below, not the Form's
   start or the people search, which stay the Form's own checks.
   - **The *Dossiers to review* card**, on that page and the evaluator's alone: a
     list per gate (headed by its label, *Gate N* when it has none) of the dossiers the
     person may open now, each a link to its dossier page named by its Dossier ID
     and, outside a blind exercise, the applicant's name. A gate out of its window
-    drops off. The application page answers only its own applicant
+    drops off, unless a released outcome reopens its dossiers to them (the
+    past evaluator, "The Visibility page"): those gates follow, after a line
+    saying they open again read-only, and with none in its window the card is
+    headed *Dossiers you reviewed*. The application page answers only its own applicant
   (`participant.owns`); anyone else, the super-admin included, has a 404.
 - **The applicant's application**
   (`applydesk/templates/applydesk/me/application.html`): the crumb *User

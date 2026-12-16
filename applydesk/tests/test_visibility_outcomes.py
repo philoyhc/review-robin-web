@@ -297,10 +297,44 @@ def test_a_reopened_dossier_is_listed_on_the_lobby_and_the_exercise_page(
     listed = evaluators.reopened(found, who)
     assert [r.gate.key for r in listed] == ["g1"]
     assert PAST_DOSSIER in {d.public_id for r in listed for d in r.dossiers}
-    assert evaluators.counts((found,), who)[EX] >= 1
+    count = evaluators.counts((found,), who)[EX]
+    # Each reopened dossier once, and none reviewed now: the pill says so.
+    assert count.n == len({d.public_id for r in listed for d in r.dossiers})
+    assert count.now is False
+    lobby = _as(monkeypatch, PAST).get("/applydesk/me").text
+    assert "Dossiers reviewed" in lobby
     client = _as(monkeypatch, PAST)
     page = client.get(f"/applydesk/me/exercises/{EX}")
     assert page.status_code == 200
     card = page.text.split("data-me-review ")[1].split("</section>")[0]
     assert "Dossiers you reviewed" in card and "data-me-reopened" in card
     assert f"/dossiers/{PAST_DOSSIER}" in card
+
+
+def test_a_past_gate_after_the_released_outcome_is_not_reopened(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cold read: only a gate before the latest outcome released to
+    evaluators is reopened, as `access` admits."""
+    from cordware.identity import Identity
+
+    who = Identity(principal_id=f"o-{PAST}", email=PAST, name=PAST, tenant_id="t")
+    found = sample_data.exercise(EX)
+    assert found is not None
+    grid = visibility_grid.grid(EX)
+    g1 = next(v for v in grid.views if v.key == "g1")
+    outcome = next(
+        v for v in grid.views if v.outcome and v.audience == visibility.EVALUATORS and v.at > g1.at
+    )
+    key = outcome.key.split(":")[0]
+    question = next(it for it in grid.groups[0].items)
+    _save(EX, {outcome.key: [question.key]}, {outcome.key: "add"})
+    monkeypatch.setattr(
+        visibility_grid,
+        "released_to",
+        lambda exercise_id, audience: (
+            ((key, g1.at - 1),) if audience == visibility.EVALUATORS else ()
+        ),
+    )
+    assert evaluators.reopened(found, who) == ()
+    assert EX not in evaluators.counts((found,), who)

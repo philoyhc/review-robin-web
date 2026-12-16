@@ -37,7 +37,9 @@
 {# Segment AD5: the evaluator's way in. Each gate where they are paired,
    open from its send until its results are in, lists the dossiers they
    review, by Dossier ID and, outside a blind exercise, the applicant's
-   name (rulings 5, 6). #}
+   name (rulings 5, 6). After its results are in, a gate whose dossiers a
+   released outcome reopens is listed below them, read-only (segment AD2V;
+   Codex on cordware#247). #}
 {% if reviewing or reopened %}
 <section class="card" data-me-review aria-labelledby="me-review-h">
   <h2 id="me-review-h">{{ "Dossiers to review" if reviewing else "Dossiers you reviewed" }}</h2>

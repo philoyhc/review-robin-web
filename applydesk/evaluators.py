@@ -116,16 +116,36 @@ def reopened(exercise: sample_data.Exercise, identity: Identity | None) -> tuple
     What `access` admits to a past evaluator, listed, so the User Lobby
     and the exercise page find what the dossier page opens (Codex on
     cordware#247)."""
+    return listed(exercise, identity)[1]
+
+
+def listed(
+    exercise: sample_data.Exercise, identity: Identity | None
+) -> tuple[tuple[Reviewing, ...], tuple[Reviewing, ...]]:
+    """`reviewing` and `reopened` in one pass over the gates' pairs: the
+    gates in their window, and the past ones an outcome reopens."""
     from applydesk import visibility, visibility_grid
 
-    past = _paired(exercise, identity, PAST_STATES)
+    both = _paired(exercise, identity, OPEN_STATES | PAST_STATES)
+    if not both:
+        return (), ()
+    now = tuple(
+        r for r in both if rr_store.kept(exercise.public_id, r.gate.key).state in OPEN_STATES
+    )
+    past = tuple(r for r in both if r not in now)
     if not past:
-        return ()
+        return now, ()
     views = visibility.of(exercise.public_id)
-    if not views.saved:
-        return ()
-    return tuple(
-        r for r in past if visibility_grid.opened_again(views, exercise.public_id, (r.gate.key,))
+    if not views.saved or not visibility_grid.opened_again(
+        views, exercise.public_id, (r.gate.key for r in past)
+    ):
+        return now, ()
+    # What `opened_again` asks of a gate, asked once: an outcome released
+    # to evaluators comes after it.
+    released = visibility_grid.released_to(exercise.public_id, visibility.EVALUATORS)
+    latest = released[-1][1] if released else -1
+    return now, tuple(
+        r for r in past if 0 <= visibility_grid.gate_at(exercise.public_id, r.gate.key) < latest
     )
 
 
@@ -160,22 +180,33 @@ def access(
     return Access(gates, past)
 
 
-def counts(live: Iterable[sample_data.Exercise], identity: Identity | None) -> dict[str, int]:
+@dataclass(frozen=True)
+class Count:
+    """An exercise's dossiers for the User Lobby: how many, and whether
+    any is reviewed now (else they are reopened, read-only)."""
+
+    n: int
+    now: bool
+
+
+def counts(live: Iterable[sample_data.Exercise], identity: Identity | None) -> dict[str, Count]:
     """For the User Lobby (segment AD5): each exercise on `/me` where the
     identity reviews dossiers now, or reads them again as a past evaluator
-    (`reopened`), and how many distinct dossiers (one paired at several
-    gates counts once)."""
+    (`reopened`), with how many distinct dossiers (one paired at several
+    gates counts once) and whether any is reviewed now."""
     live = tuple(live)
     if not addresses(identity):
         return {}
     archived = participant.archived_ids(e.public_id for e in live)
-    out: dict[str, int] = {}
+    out: dict[str, Count] = {}
     for e in live:
         if not participant.on_me(e, archived):
             continue
-        found = reviewing(e, identity) + reopened(e, identity)
+        now, again = listed(e, identity)
+        found = now + again
         if found:
-            out[e.public_id] = len({d.public_id for r in found for d in r.dossiers})
+            seen = {d.public_id for r in found for d in r.dossiers}
+            out[e.public_id] = Count(len(seen), bool(now))
     return out
 
 
