@@ -157,7 +157,9 @@ def test_an_opened_closed_or_detached_gate_sends_nothing(page: Page) -> None:
     ):
         page.goto(f"{base}/g{n}")
         card = _card(page)
-        for sel in ('[data-rr-act="send"]', '[data-rr-act="resend"]', "[data-rr-code]"):
+        # A detached gate's code is typed for a new session (segment AD6D).
+        boxes = () if n == 3 else ("[data-rr-code]",)
+        for sel in ('[data-rr-act="send"]', '[data-rr-act="resend"]', *boxes):
             el = card.locator(sel)
             assert el.is_disabled()
             assert (el.get_attribute("title") or "").startswith(why)
@@ -408,3 +410,39 @@ def test_a_set_up_keeps_its_name_and_code_across_a_reload(page: Page) -> None:
     expect(_said(page)).to_have_text(_starts("Rosters sent (simulated)"))
     sent = _transfers()[-1]
     assert (sent.session_name, sent.session_code) == ("Interviews, round 2", "RA-INT-2")
+
+
+def test_a_detached_gate_sets_up_a_new_session(page: Page) -> None:
+    """Segment AD6D (ruling 58 amended): beside *Mark concluded*, *Set up in
+    Review Robin* starts a new session, its code proposed with ``-2``; the
+    page redraws it as set up, its rosters not yet sent."""
+    page.goto(f"{K7}/g3")
+    card = _card(page)
+    setup = card.locator('[data-rr-act="setup"]')
+    assert setup.is_enabled()
+    assert card.locator('[data-rr-act="conclude"]').is_visible()
+    code = card.locator("[data-rr-code]")
+    assert code.is_enabled() and code.input_value() == "k7mfr3pq8z-g3-2"
+    with page.expect_event("load"):
+        setup.click()
+    card = _card(page)
+    expect(card.locator("[data-rr-link]")).to_have_text("Linked; set up, its rosters not yet sent")
+    assert card.locator('[data-rr-act="conclude"]').is_hidden()
+    assert card.locator("[data-rr-code]").input_value() == "k7mfr3pq8z-g3-2"
+    assert card.locator('[data-rr-act="setup"]').is_disabled()
+    assert page.locator(".ev-head [data-gate-state]").text_content() != "Detached"
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == "k7mfr3pq8z")).one()
+        gate = session.scalars(
+            select(Gate).where(Gate.exercise_id == ex.id, Gate.key == "g3")
+        ).one()
+        last = session.scalars(
+            select(GateTransfer)
+            .where(GateTransfer.gate_id == gate.id)
+            .order_by(GateTransfer.id.desc())
+        ).first()
+        assert gate.rr_round == 2 and last is not None and last.session_round == 2
+        assert (last.kind, last.session_code) == ("set_up", "k7mfr3pq8z-g3-2")
+    finally:
+        session.close()

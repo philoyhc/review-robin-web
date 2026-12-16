@@ -2175,6 +2175,10 @@ def _rr_data(
         "revision": kept.revision,
         "setUp": _made_json(kept.set_up),
         "sent": _made_json(kept.sent),
+        # Segment AD6D (ruling 58 amended): a gate unlinked in Review Robin
+        # may set up a new session, its code proposed with the next round.
+        "again": state[0] == "Detached",
+        "nextCode": f"{handoff.session_code(exercise, gate)}-{kept.session_round + 1}",
         "line": state[1],
         # Rung 5: whether its progress has been pulled, so the card shows it.
         "pulled": bool(rr_store.kept(exercise.public_id, gate.key).done),

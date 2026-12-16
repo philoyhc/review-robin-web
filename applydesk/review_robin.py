@@ -40,9 +40,15 @@ class Report:
     done: dict[int, int]
 
 
-def pull(exercise_id: str, gate_key: str, held: dict[int, int]) -> Report | None:
+def pull(
+    exercise_id: str, gate_key: str, held: dict[int, int], session_round: int = 1
+) -> Report | None:
     """Review Robin's report of a gate's session, given each paired
-    evaluator's pairs by person ID; None for a session it does not know."""
+    evaluator's pairs by person ID; None for a session it does not know.
+    It knows each sample gate's first session alone: a detached sample
+    gate's new one (segment AD6D) keeps whatever state it was last given."""
+    if session_round > 1:
+        return None
     known = _SAMPLE.get(exercise_id, {}).get(gate_key)
     if known is None:
         return None
