@@ -165,3 +165,16 @@ def test_its_pairs_are_kept_and_editable_again() -> None:
         assert rr_store.held_pairs(session, gate_id) == before
     finally:
         session.close()
+
+
+def test_a_gate_is_not_concluded_while_its_new_set_up_is_pending() -> None:
+    """Codex on #4476: a conclusion pressed while the new session's set-up
+    awaits its answer would be undone when the answer lands, so it waits."""
+    client = _client()
+    _detached(client)
+    pending = _post(client, "set_up", code=f"{EX}-g3-2").json()["pending"]
+    got = _post(client, "conclude")
+    assert got.status_code == 409 and got.json()["key"] == "pending"
+    assert rr_store.kept(EX, "g3").state == "detached"
+    _answer(client, pending["transfer"], "created")
+    assert rr_store.kept(EX, "g3").state == "set_up"

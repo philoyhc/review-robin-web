@@ -889,6 +889,18 @@ def conclude(
         raise Refused(
             f"{no}: only a gate unlinked in Review Robin is concluded by hand.", "not_detached"
         )
+    # A new session's set-up awaiting Review Robin's answer (segment AD6D)
+    # would undo a conclusion when it lands (Codex on #4476): it is
+    # answered, or expires, first.
+    held = _pending(session, gate.id)
+    if held is not None and _stale(held):
+        _expire(session, exercise, gate, held, actor)
+    elif held is not None:
+        raise Refused(
+            f"{no}: a new session's set-up is still waiting for Review Robin's answer."
+            " Reload once it has answered.",
+            "pending",
+        )
     gate.rr_state, gate.concluded_at = "results_in", datetime.now(UTC)
     gate.rr_revision += 1
     session.flush()
