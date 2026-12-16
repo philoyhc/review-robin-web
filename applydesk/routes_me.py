@@ -84,10 +84,14 @@ def me(request: Request) -> Response:
 def exercise(request: Request, exercise_id: str) -> Response:
     found = exercise_or_404(exercise_id)
     # Segment AD5: the gates where the person reviews dossiers now.
-    reviewing = evaluators.reviewing(found, current_identity(request)) if _on_me(found) else ()
+    # Segment AD5, and a past evaluator whom a released outcome opens their
+    # dossiers to again, read-only (segment AD2V; Codex on cordware#247).
+    reviewing, reopened = (
+        evaluators.listed(found, current_identity(request)) if _on_me(found) else ((), ())
+    )
     # Only to someone its Form admits, who has applied (segment AD4A), or
-    # who reviews its dossiers (segment AD5).
-    if not reviewing and not participant.may_see(_person(request), found):
+    # who reviews its dossiers (segment AD5), or reads them again.
+    if not reviewing and not reopened and not participant.may_see(_person(request), found):
         raise HTTPException(status_code=404)
     # The same timeline as the operator's Home (segment AD1I, rung 5): it
     # holds nothing operator-only, and takes no Next step line.
@@ -111,6 +115,7 @@ def exercise(request: Request, exercise_id: str) -> Response:
         said=START_SAID.get(request.query_params.get("said", ""), ""),
         # Segment AD5: the Dossiers to review card, the evaluator's alone.
         reviewing=reviewing,
+        reopened=reopened,
     )
 
 

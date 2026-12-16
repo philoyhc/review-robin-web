@@ -29,6 +29,7 @@ from applydesk import (
     candidates,
     clock,
     db,
+    evaluators,
     form_store,
     sample_data,
     stages,
@@ -163,12 +164,14 @@ def rows(
     admitted: Iterable[tuple[sample_data.Exercise, Reason]],
     mine: Iterable[sample_data.Application],
     live: Iterable[sample_data.Exercise],
-    reviewing: Mapping[str, int] | None = None,
+    reviewing: Mapping[str, evaluators.Count] | None = None,
 ) -> tuple[Row, ...]:
     """A row per exercise the person takes part in, newest created first,
     so an operator's edit never moves a row. ``reviewing`` counts, by
-    exercise, the dossiers the person reviews there now (segment AD5): such
-    an exercise is listed, with a *Dossiers to review* pill to its page."""
+    exercise, the dossiers the person reviews there now (segment AD5) or
+    reads again as a past evaluator (segment AD2V): such an exercise is
+    listed, with a *Dossiers to review* pill to its page, or *Dossiers
+    reviewed* when none is reviewed now."""
     reviewing = reviewing or {}
     by_id = {e.public_id: e for e in live}
     why: dict[str, Reason] = {}
@@ -189,11 +192,11 @@ def rows(
         stage, line = current_stage(e)
         apps = held.get(e.public_id, [])
         held_pills = pills(e, apps, e.public_id in why, person_id, form)
-        n = reviewing.get(e.public_id, 0)
-        if n:
-            # Segment AD5: an evaluator's way to the dossiers they review.
-            held_pills += (
-                Pill("Dossiers to review", str(n), "info", f"/me/exercises/{e.public_id}"),
-            )
+        count = reviewing.get(e.public_id)
+        if count:
+            # Segment AD5: an evaluator's way to the dossiers they review,
+            # or read again after their gate (Codex on cordware#247).
+            label = "Dossiers to review" if count.now else "Dossiers reviewed"
+            held_pills += (Pill(label, str(count.n), "info", f"/me/exercises/{e.public_id}"),)
         out.append(Row(e, stage, line, held_pills))
     return tuple(out)

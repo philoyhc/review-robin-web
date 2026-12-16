@@ -201,7 +201,9 @@ def test_the_lobby_lists_an_exercise_an_evaluator_reviews(
         }
     )
     assert f'{pill} <span class="mp-st">· {n}</span>' in lobby
-    assert evaluators.counts(sample_data.EXERCISES, _identity(PRIYA))[BLIND] == n
+    assert evaluators.counts(sample_data.EXERCISES, _identity(PRIYA))[BLIND] == evaluators.Count(
+        n, True
+    )
 
 
 def test_once_saved_an_evaluator_reads_their_gates_views(
