@@ -48,6 +48,13 @@ Taken 2026-12-15 at `2bcf962f5`.
 | Test files naming *detached* | 17 | `grep -rln "detached\|Detached" applydesk/tests \| wc -l` |
 | Card script lines naming *Detached* | 5 | `grep -n "detached\|Detached" applydesk/templates/applydesk/operator/_rr_js.html` |
 
+## Status
+
+Closed 2026-12-16. The ladder ran as planned: the plan (#4475), the round (#4476), the card (#4477); the author's end-to-end check on a local host passed on 2026-12-16, its two copy fixes in #4478.
+- **Decisions confirmed at build:** the new set-up is the next round's create, never an update; the gate takes the round only when Review Robin receives it, so a refused one leaves it *Detached*; a round only moves forward; the card reloads once the new session is made.
+- **Reads.** One cumulative `diff-reviewer` read (`78246fab4..`, 2026-12-16): four findings, all fixed in rung 3 with tests (the unlinked session's own pending transfer now expired by the new set-up; a non-code refusal keeping the new code in the box; the sample stand-in knowing only a gate's first session; *Mark concluded*'s pending refusal naming any transfer). Codex found one on #4476, fixed there: *Mark concluded* is refused while a transfer awaits its answer. #4478 took its own read: nothing blocking, its two wording points taken.
+- **From the browser check:** the *Detached* card's Link line and *Pull results* name both ways out, and *Last send* says *Sent (sample)* only for a sample (#4478).
+
 ## PR ladder
 
 1. **Plan** (this file), its README row and the todo entry's pointer. Prose only.
