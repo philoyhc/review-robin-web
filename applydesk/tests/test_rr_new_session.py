@@ -205,3 +205,15 @@ def test_the_stand_in_knows_a_sample_gate_s_first_session_alone() -> None:
 
     assert review_robin.pull("k7mfr3pq8z", "g3", {1: 4}) is not None
     assert review_robin.pull("k7mfr3pq8z", "g3", {1: 4}, session_round=2) is None
+
+
+def test_a_real_detached_card_names_both_ways_out_and_no_sample() -> None:
+    """AD6D's browser check: the Link line names the new way out, and a real
+    gate's card never says *Sent (sample)*."""
+    from applydesk.tests.test_rr_steps import PAGE
+
+    client = _client()
+    _detached(client)
+    card = client.get(f"{PAGE}/g3").text.split('id="ev-rr"')[1]
+    assert "mark it concluded, or set up a new session" in card
+    assert "<dd data-rr-last>Sent</dd>" in card

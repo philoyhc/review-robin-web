@@ -225,7 +225,7 @@ def test_the_sample_shows_each_later_link_state(client: TestClient) -> None:
     assert states == ["Sent", "Closed", "Detached"]
     lines = {
         2: "Linked; its session has closed, its results not yet pulled",
-        3: "Detached: unlinked in Review Robin, so neither re-sent nor pulled",
+        3: "Detached: unlinked in Review Robin; mark it concluded, or set up a new session",
     }
     for n, line in lines.items():
         card = client.get(f"{base}/g{n}").text.split('id="ev-rr"')[1]

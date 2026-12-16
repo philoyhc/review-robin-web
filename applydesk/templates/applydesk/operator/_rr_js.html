@@ -98,6 +98,9 @@
     if (fixed) {
       sendBtn.disabled = resendBtn.disabled = true;
       sendBtn.title = resendBtn.title = fixed;
+      // A real gate's send, when it was (AD6D's browser check): the page
+      // alone says *Sent (sample)* for a sample's.
+      if (DATA.sent && DATA.sent.at) card.querySelector("[data-rr-last]").textContent = "Sent " + at(DATA.sent.at);
     } else if (rec) {
       sendBtn.disabled = true;
       sendBtn.title = "Sent: changes are re-sent until its session opens";
