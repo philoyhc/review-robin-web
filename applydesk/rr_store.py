@@ -179,20 +179,20 @@ class Made:
     digest: str
 
 
-def _latest(session: Session, gate_id: int, kinds: tuple[str, ...]) -> GateTransfer | None:
-    """A gate's latest transfer of ``kinds`` that Review Robin received;
-    one pending, or refused, made and updated nothing, so is passed over
-    (AD6)."""
-    return session.scalars(
-        select(GateTransfer)
-        .where(
-            GateTransfer.gate_id == gate_id,
-            GateTransfer.kind.in_(kinds),
-            GateTransfer.status.in_(RECEIVED),
-        )
-        .order_by(GateTransfer.id.desc())
-        .limit(1)
-    ).first()
+def _latest(
+    session: Session, gate_id: int, kinds: tuple[str, ...], session_round: int | None = None
+) -> GateTransfer | None:
+    """A gate's latest transfer of ``kinds`` that Review Robin received,
+    of ``session_round`` when given (segment AD6D); one pending, or
+    refused, made and updated nothing, so is passed over (AD6)."""
+    query = select(GateTransfer).where(
+        GateTransfer.gate_id == gate_id,
+        GateTransfer.kind.in_(kinds),
+        GateTransfer.status.in_(RECEIVED),
+    )
+    if session_round is not None:
+        query = query.where(GateTransfer.session_round == session_round)
+    return session.scalars(query.order_by(GateTransfer.id.desc()).limit(1)).first()
 
 
 def _made(row: GateTransfer | None) -> Made | None:
@@ -225,10 +225,12 @@ def card(public_id: str, gate_key: str) -> Card:
         ).first()
         if gate is None:
             return Card()
+        # The current session's alone (segment AD6D): a detached gate's
+        # new set-up starts a card of its own.
         return Card(
             gate.rr_revision,
-            _made(_latest(session, gate.id, ("set_up",))),
-            _made(_latest(session, gate.id, ("send", "resend"))),
+            _made(_latest(session, gate.id, ("set_up",), gate.rr_round)),
+            _made(_latest(session, gate.id, ("send", "resend"), gate.rr_round)),
         )
     finally:
         session.close()
@@ -316,10 +318,14 @@ def step(
                 "pending",
             )
         return held
-    if gate.rr_state not in ("", "set_up", "sent"):
+    # Segment AD6D (ruling 58 amended): a gate unlinked in Review Robin
+    # may set up a new session, the next round.
+    again = kind == "set_up" and gate.rr_state == "detached"
+    if gate.rr_state not in ("", "set_up", "sent") and not again:
         raise Refused(f"{no}: its session has opened; it is Review Robin's now.", "opened")
-    if kind == "set_up" and gate.rr_state:
+    if kind == "set_up" and gate.rr_state and not again:
         raise Refused(f"{no}: its session is in Review Robin.", "made")
+    session_round = gate.rr_round + 1 if again else gate.rr_round
     if kind == "send" and gate.rr_state == "sent":
         raise Refused(f"{no}: it is sent; its changes are re-sent.", "sent")
     if kind == "resend" and gate.rr_state != "sent":
@@ -366,7 +372,7 @@ def step(
     bundle = make_bundle()
     digest = bundle.digest()
     if kind == "resend":
-        last = _latest(session, gate.id, ("send", "resend"))
+        last = _latest(session, gate.id, ("send", "resend"), gate.rr_round)
         if last is not None and (last.digest, last.session_name, last.session_code) == (
             digest,
             name,
@@ -375,7 +381,7 @@ def step(
             raise Refused(f"{no}: nothing has changed since it was sent.", "unchanged")
     # The transfer that created the draft, which an update names (§6a):
     # its first set-up or send, never a later update (the cumulative read).
-    creator = _creator(session, gate)
+    creator = _creator(session, gate, session_round)
     transfer_id = str(uuid.uuid4())
     # A set-up sends the gate's settings alone, its rosters following
     # (§4: a linked sender may omit them). An update carries only the
@@ -405,6 +411,7 @@ def step(
         session_home_url=f"/operator/sessions/by-code/{code}" if status != PENDING else "",
         made_by_id=actor.id if actor is not None else None,
         made_at=now,
+        session_round=session_round,
     )
     session.add(row)
     if status == PENDING:
@@ -414,10 +421,11 @@ def step(
     return row
 
 
-def _creator(session: Session, gate: Gate) -> str:
+def _creator(session: Session, gate: Gate, session_round: int | None = None) -> str:
     """The transfer that created the gate's draft, which an update names
     (§6a): its first received set-up or send, never a later update (the
-    cumulative read); "" for a gate with no draft."""
+    cumulative read), of ``session_round`` (the gate's current one unless
+    given; segment AD6D); "" for a gate with no draft in that round."""
     if not gate.rr_state:
         return ""
     creating = session.scalars(
@@ -426,6 +434,8 @@ def _creator(session: Session, gate: Gate) -> str:
             GateTransfer.gate_id == gate.id,
             GateTransfer.kind.in_(("set_up", "send")),
             GateTransfer.status.in_(RECEIVED),
+            GateTransfer.session_round
+            == (gate.rr_round if session_round is None else session_round),
         )
         .order_by(GateTransfer.id)
         .limit(1)
@@ -486,6 +496,15 @@ def _received(
     ``gate.sent``. Flushes."""
     kind, gate_key, code = row.kind, gate.key, row.session_code
     files = [row.reviewers_csv, row.reviewees_csv, row.relationships_csv, row.settings_csv]
+    again = row.session_round != gate.rr_round
+    if again:
+        # A detached gate's new session (segment AD6D): the old one's steps
+        # and progress go; its pairs, entries and pulled results stay.
+        gate.rr_round = row.session_round
+        gate.sent_at = gate.opened_at = gate.closed_at = None
+        gate.detached_at = gate.concluded_at = None
+        for old in session.scalars(select(GateProgress).where(GateProgress.gate_id == gate.id)):
+            session.delete(old)
     if kind == "set_up":
         gate.rr_state, gate.set_up_at = "set_up", now
     elif kind == "send":
@@ -495,6 +514,8 @@ def _received(
     payload = audit.counts(files=len([f for f in files if f]))
     refs = {"gate_id": gate.id, "transfer_id": row.id}
     context: dict[str, str | int | bool] = {"gate": gate_key, "kind": kind, "code": code}
+    if again:
+        context["round"] = row.session_round
     if kind == "set_up":
         audit.write_event(
             session,
@@ -532,7 +553,7 @@ def envelope(session: Session, row: GateTransfer) -> Envelope:
     """The body a pending transfer sends, built from what it stored, so a
     retry sends the same bytes (§6)."""
     gate = session.get(Gate, row.gate_id)
-    creator = _creator(session, gate) if gate is not None else ""
+    creator = _creator(session, gate, row.session_round) if gate is not None else ""
     files = {"settings": row.settings_csv}
     if row.kind != "set_up":
         files["reviewers"], files["reviewees"] = row.reviewers_csv, row.reviewees_csv
@@ -867,6 +888,18 @@ def conclude(
     if gate.rr_state != "detached":
         raise Refused(
             f"{no}: only a gate unlinked in Review Robin is concluded by hand.", "not_detached"
+        )
+    # A new session's set-up awaiting Review Robin's answer (segment AD6D)
+    # would undo a conclusion when it lands (Codex on #4476): it is
+    # answered, or expires, first.
+    held = _pending(session, gate.id)
+    if held is not None and _stale(held):
+        _expire(session, exercise, gate, held, actor)
+    elif held is not None:
+        raise Refused(
+            f"{no}: a new session's set-up is still waiting for Review Robin's answer."
+            " Reload once it has answered.",
+            "pending",
         )
     gate.rr_state, gate.concluded_at = "results_in", datetime.now(UTC)
     gate.rr_revision += 1
