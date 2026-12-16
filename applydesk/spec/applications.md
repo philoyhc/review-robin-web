@@ -2287,8 +2287,9 @@ keeps all of them.
   yet sent*, *Linked; sent,
   its session not yet open*, *Linked; its session is open*, *Linked; its
   session has closed, its results not yet pulled*, *Detached: unlinked in
-  Review Robin, so neither re-sent nor pulled*, *Linked; its results are
-  in*), the last send, *Invited* and *Reminded*. Then *What is sent*, four
+  Review Robin; mark it concluded, or set up a new session*, *Linked; its results are
+  in*), the last send (*Sent (sample)* for a sample gate alone, else when the
+  send went), *Invited* and *Reminded*. Then *What is sent*, four
   tiles 2 × 2, each a title, a line and *Download*. Then *Progress*, a
   full-width panel: its line, then *Set up in Review Robin* (*Secondary*),
   *Send rosters* (*Primary*), *Re-send*,
@@ -2366,7 +2367,8 @@ keeps all of them.
   re-sent); `not_sent` (*Re-send* or a pull before it is sent); `unchanged`
   (*Re-send* with the digest, name and code of the latest send); `detached`
   and `results_in` (a pull); `not_detached` (*Mark concluded* on any other
-  state); `pending` (another step's transfer awaits its answer);
+  state); `pending` (a transfer awaits its answer: another step, or *Mark
+  concluded*);
   `unreadable` (a made exercise's pull whose reading of Review Robin could not
   be placed, or whose final pull came without its results); and Review
   Robin's own codes where it would refuse (`spec/handoffs.md`), checked before
@@ -2381,7 +2383,8 @@ keeps all of them.
   to *opened*, *opened* to *closed* or *detached*, and *opened* back to
   *sent* when the session was reverted to draft (ruling 48); *closed* to
   *results in* by *Pull final results*, *detached* to *results in* by
-  *Mark concluded* (ruling 58). A gate counts as opened (ruling 29) from
+  *Mark concluded* (ruling 58), and *detached* back to *set up* by a new
+  set-up (below). A gate counts as opened (ruling 29) from
   *opened* on. A made exercise's gate reads the session's lifecycle state
   (`rr_store.LIFECYCLE`): draft and validated are *sent*, activated (`ready`)
   is *opened*, ended (`expired`) and filed (`archived`) are *closed*. A session
@@ -2398,7 +2401,7 @@ keeps all of them.
   refuse; the pairs and the gate's readiness wait for *Send rosters*. The
   gate is then *Set up*: a state between *Not set up* and *Sent*, read on the
   link line, its transfer stored with the files it sent (the gate's
-  settings alone); *Set up* is off from then on. *Open in Review Robin ↗*
+  settings alone); *Set up* is off from then on, but for a *Detached* gate (below). *Open in Review Robin ↗*
   (new tab) is live from set-up on, and goes to the session by its code
   (`/operator/sessions/by-code/<code>`, `spec/session_home.md`): the code it
   was sent or set up with, else the sample's. *Send rosters* after a
@@ -2467,10 +2470,36 @@ keeps all of them.
     results collating it blank. `gate.pulled` counts the results written.
     *Mark concluded* writes none: a detached gate's results are entered on
     Dossiers.
-- **Mark concluded** (ruling 58) appears on a *Detached* gate alone: a gate
-  unlinked in Review Robin never reaches *Results in* by a pull, so the
-  operator concludes it, its progress staying as last pulled. It is refused
-  `not_detached` on any other state.
+- **Mark concluded** (ruling 58) appears on a *Detached* gate alone, beside
+  *Set up in Review Robin*: a gate unlinked in Review Robin never reaches
+  *Results in* by a pull, so the operator concludes it, its progress staying as
+  last pulled, or starts over (below). It is refused `not_detached` on any
+  other state, and `pending` while a transfer awaits Review Robin's answer
+  (one past `PENDING_FOR` is expired first), so a new session's set-up cannot
+  land afterward and undo the conclusion.
+- **A *Detached* gate sets up a new session** (ruling 58, amended): *Set up in
+  Review Robin* is offered again on its card and makes a new draft session as
+  a first set-up does; the steps after it (send, re-send, pull, final pull)
+  are the ordinary ones. No other state offers it (`made`, `opened`).
+  - **The code** is proposed as the gate's own with `-2` (`<id>-g<n>-2`, then
+    `-3`, and so on), in the card's editable code box. Review Robin refuses a
+    code another of its sessions holds, the unlinked one included. The check
+    against the other gates' codes is unchanged.
+  - **Kept:** the gate's pairs, entries and settings, its pulled results (until
+    the new session's final pull replaces them) and every earlier transfer.
+    **Cleared** when Review Robin's receipt is recorded: the old session's step
+    stamps (*sent* through *detached*) and its progress rows, so the card never
+    shows the old session's counts. The gate is *set up*; its pairs and
+    settings are editable again until the new session opens (ruling 29), and
+    its evaluators are outside its window until the new send.
+  - **Each transfer carries its session round** (`spec/architecture.md`
+    "Review Robin"): the card's set-up and send, a re-send's comparison and the
+    creating transfer an update names are the current session's alone.
+  - **The unlinked session is left alone** in Review Robin: Apply Desk neither
+    reads nor discards it. Its own transfer, if left pending, is expired by the
+    new set-up. A refused new set-up leaves the gate *Detached*.
+  - **A sample gate's stand-in** knows only its first session: a new
+    session's pull keeps the state last given.
 - **Invite evaluators** (a gate sent, with
   evaluators paired, its session neither closed nor detached, its results
   not in)
