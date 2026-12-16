@@ -371,18 +371,17 @@ def test_only_a_sample_gate_says_it_is_simulated(
     assert page.get_by_text("Simulated: nothing reaches Review Robin").count() == 1
 
 
-def test_a_detached_gate_s_new_session_is_a_create_and_the_page_redraws(page: Page) -> None:
-    """Segment AD6D: after an unlink, *Set up in Review Robin* opens its tab
-    and posts a create, never an update of the unlinked draft, under the
-    proposed ``-2`` code; once Review Robin makes it, the page redraws the
-    gate as set up."""
+def _detached_live(page: Page, create: Callable[[Route], None]) -> list[dict[str, object]]:
+    """g3 set up and sent, opened, then unlinked in Review Robin; its card
+    on the reloaded page. The bodies posted to Review Robin's create."""
     linked = iter(("applydesk", None))
 
     def status(route: Route) -> None:
         body = {"state": "ready", "linked_app": next(linked), "reviewers": []}
         route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
 
-    posted = _review_robin(page, _created)
+    answers = iter((_created,))
+    posted = _review_robin(page, lambda r: next(answers, create)(r))
     page.context.route(f"{ORIGIN}/reviewrobin/operator/handoffs/*/status", status)
     page.on("dialog", lambda d: d.accept())
     page.goto(INTERVIEW)
@@ -394,6 +393,15 @@ def test_a_detached_gate_s_new_session_is_a_create_and_the_page_redraws(page: Pa
         with page.expect_event("load"):
             _card(page).locator('[data-rr-act="pull"]').click()
     assert rr_store.kept("wa9juxbc2t", "g3").state == "detached"
+    return posted
+
+
+def test_a_detached_gate_s_new_session_is_a_create_and_the_page_redraws(page: Page) -> None:
+    """Segment AD6D: after an unlink, *Set up in Review Robin* opens its tab
+    and posts a create, never an update of the unlinked draft, under the
+    proposed ``-2`` code; once Review Robin makes it, the page redraws the
+    gate as set up."""
+    posted = _detached_live(page, _created)
     card = _card(page)
     assert card.locator("[data-rr-code]").input_value() == "wa9juxbc2t-g3-2"
     with page.expect_popup(), page.expect_event("load"):
@@ -405,3 +413,20 @@ def test_a_detached_gate_s_new_session_is_a_create_and_the_page_redraws(page: Pa
     assert body["session_suggestion"]["code"] == "wa9juxbc2t-g3-2"  # pyright: ignore[reportIndexIssue]  -- JSON
     expect(_said(page)).to_have_text(re.compile(r"^Set up: Review Robin holds an empty draft"))
     assert _transfers()[-1].session_round == 2
+
+
+def test_a_refused_new_session_keeps_the_code_typed_for_it(page: Page) -> None:
+    """The cumulative read: a refusal that is not the code's (here, not an
+    operator there) leaves the box on the new session's code, never the
+    unlinked one's, so pressing again does not meet its own old code."""
+
+    def refused(route: Route) -> None:
+        route.fulfill(status=303, headers={"location": "/reviewrobin/me"})
+
+    _detached_live(page, refused)
+    card = _card(page)
+    with page.expect_popup():
+        card.locator('[data-rr-act="setup"]').click()
+    expect(_said(page)).to_have_text(re.compile(r"not an operator there"))
+    assert card.locator("[data-rr-code]").input_value() == "wa9juxbc2t-g3-2"
+    assert rr_store.kept("wa9juxbc2t", "g3").state == "detached"

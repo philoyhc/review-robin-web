@@ -178,3 +178,30 @@ def test_a_gate_is_not_concluded_while_its_new_set_up_is_pending() -> None:
     assert rr_store.kept(EX, "g3").state == "detached"
     _answer(client, pending["transfer"], "created")
     assert rr_store.kept(EX, "g3").state == "set_up"
+
+
+def test_a_new_set_up_closes_the_unlinked_session_s_pending_transfer() -> None:
+    """The cumulative read: a re-send left pending when the session was
+    unlinked would hold the new set-up until it expired, its button gone."""
+    from applydesk.tests.test_rr_live import _sent as sent
+
+    client = _client()
+    sent(client)
+    held = _post(client, "resend", name="RA interviews, renamed").json()["pending"]
+    assert _pull(client, {"notLinked": True}).status_code == 200
+    assert rr_store.kept(EX, "g3").state == "detached"
+    got = _post(client, "set_up", code=f"{EX}-g3-2")
+    assert got.status_code == 200, got.json()
+    status = {t.transfer_id: t.status for t in _transfers()}
+    assert status[held["transfer"]] == "expired"
+    # A late answer to it is refused, never received into the new round.
+    assert _answer(client, held["transfer"], "updated").status_code == 409
+
+
+def test_the_stand_in_knows_a_sample_gate_s_first_session_alone() -> None:
+    """The cumulative read: a sample gate's new session is not the one the
+    stand-in reports, so a pull keeps its state rather than detaching it."""
+    from applydesk import review_robin
+
+    assert review_robin.pull("k7mfr3pq8z", "g3", {1: 4}) is not None
+    assert review_robin.pull("k7mfr3pq8z", "g3", {1: 4}, session_round=2) is None

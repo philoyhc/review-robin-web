@@ -300,6 +300,9 @@
   // transfer's rather than what was typed since a reload (Codex on #4444),
   // so *Changed since sent* reads against what Review Robin holds.
   function named() {
+    // A detached gate's boxes hold what is typed for its new session: the
+    // set-up on record is the unlinked one's (the cumulative read).
+    if (DATA.again) { codeIn.removeAttribute("aria-invalid"); return; }
     var made = rec || setUp();
     if (made) { nameIn.value = made.name; codeIn.value = made.code; }
     codeIn.removeAttribute("aria-invalid");

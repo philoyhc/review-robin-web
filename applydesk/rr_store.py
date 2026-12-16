@@ -307,6 +307,17 @@ def step(
     # again, byte for byte, as §6 asks of a retry; another step waits for
     # its answer (segment AD6).
     held = _pending(session, gate.id)
+    if (
+        held is not None
+        and kind == "set_up"
+        and gate.rr_state == "detached"
+        and held.session_round == gate.rr_round
+    ):
+        # The unlinked session's own transfer, left pending: no answer to it
+        # can matter now, and its button is gone, so a new session's set-up
+        # closes it (segment AD6D; the cumulative read).
+        _expire(session, exercise, gate, held, actor)
+        held = None
     if held is not None and not simulated(sample.public_id) and _stale(held):
         # Author's ruling, 2026-12-09: a transfer pending past
         # ``PENDING_FOR`` closes as expired on the next press, so an answer
@@ -499,7 +510,7 @@ def _received(
     ``gate.sent``. Flushes."""
     kind, gate_key, code = row.kind, gate.key, row.session_code
     files = [row.reviewers_csv, row.reviewees_csv, row.relationships_csv, row.settings_csv]
-    again = row.session_round != gate.rr_round
+    again = row.session_round > gate.rr_round
     if again:
         # A detached gate's new session (segment AD6D): the old one's steps
         # and progress go; its pairs, entries and pulled results stay.
@@ -827,7 +838,9 @@ def pull(
         if was == "closed" and report.state == "closed" and reported.results is None:
             raise Refused(f"{no}: Review Robin's results were not read. Try again.", "unreadable")
     else:
-        report = review_robin.pull(sample.public_id, gate_key, held_pairs(session, gate.id))
+        report = review_robin.pull(
+            sample.public_id, gate_key, held_pairs(session, gate.id), gate.rr_round
+        )
     if report is None:
         # A session Review Robin does not know: the gate keeps its state
         # and what was last pulled (the cumulative read), and an
@@ -900,7 +913,7 @@ def conclude(
         _expire(session, exercise, gate, held, actor)
     elif held is not None:
         raise Refused(
-            f"{no}: a new session's set-up is still waiting for Review Robin's answer."
+            f"{no}: a transfer is still waiting for Review Robin's answer."
             " Reload once it has answered.",
             "pending",
         )
