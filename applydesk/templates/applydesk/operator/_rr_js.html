@@ -49,6 +49,10 @@
     nameIn.value = setUp().name;
     codeIn.value = setUp().code;
   }
+  // Segment AD6D (ruling 58 amended): a gate unlinked in Review Robin may
+  // set up a new session; its code is proposed with the next round, -2,
+  // -3, and may be changed.
+  if (DATA.again) codeIn.value = DATA.nextCode;
 
   // The gate's invitations and reminders in this tab.
   function logs() {
@@ -82,10 +86,12 @@
   function draw() {
     var head = document.querySelector(".ev-head [data-gate-state]"), why = document.querySelector(".ev-head [data-gate-why]");
     var fixed = DATA.opened ? (DATA.state === "Detached" ? "Detached: unlinked in Review Robin" : "Opened in Review Robin: it is Review Robin's to change now") : "";
+    // A detached gate's name and code are typed for its new session.
+    var typed = DATA.again ? "" : fixed;
     [nameIn, codeIn].forEach(function (el) {
-      el.disabled = !!fixed;
+      el.disabled = !!typed;
       el.removeAttribute("data-rr-wait");
-      if (fixed) el.title = fixed; else el.removeAttribute("title");
+      if (typed) el.title = typed; else el.removeAttribute("title");
     });
     sendBtn.removeAttribute("data-rr-wait");
     resendBtn.removeAttribute("data-rr-wait");
@@ -114,7 +120,7 @@
     // Set up once, before anything is sent (segment 23J); a sent gate's
     // session is already there.
     var made = setUp() || rec || DATA.opened || DATA.state === "Sent";
-    off(setupBtn, fixed || (made ? "Its session is in Review Robin" : ""));
+    off(setupBtn, DATA.again ? "" : fixed || (made ? "Its session is in Review Robin" : ""));
     if (made) {
       var a = document.createElement("a");
       // Straight to the session by its code (segment 23J, amended): the
@@ -275,6 +281,13 @@
           }
           var text = got.said || "";
           if (got.received && p.creates && !tab) text += " The new tab was blocked: Open in Review Robin ↗ opens it.";
+          if (got.received && DATA.again) {
+            // The new session is the gate's now: the page draws it afresh.
+            try { sessionStorage.setItem(SAID, JSON.stringify({ said: text, pulled: false })); } catch (e) { /* said on the next page only if kept */ }
+            if (location.hash !== "#ev-rr") location.hash = "#ev-rr";
+            location.reload();
+            return;
+          }
           done(text);
         });
       });
@@ -395,7 +408,8 @@
     // through (§1); it shows Review Robin's holding page until the draft is
     // made, and closes if nothing is.
     var tab = null;
-    if (DATA.live && !DATA.setUp && !DATA.sent && (step === "set_up" || step === "send")) {
+    var again = DATA.again && step === "set_up";
+    if (DATA.live && (again || (!DATA.setUp && !DATA.sent && (step === "set_up" || step === "send")))) {
       tab = window.open(DATA.rrHandoffs + "new", "_blank");
     }
     [setupBtn, sendBtn, resendBtn, pullBtn, concludeBtn].forEach(function (b) { b.disabled = true; b.setAttribute("data-rr-wait", ""); });
@@ -422,7 +436,8 @@
         draw();
         return;
       }
-      if (r.got.reload) {
+      // A detached gate's new session redraws the whole page (segment AD6D).
+      if (r.got.reload || again) {
         try { sessionStorage.setItem(SAID, JSON.stringify({ said: r.got.said, pulled: step === "pull" })); } catch (e) { /* said on the next page only if kept */ }
         if (location.hash !== "#ev-rr") location.hash = "#ev-rr";
         location.reload();

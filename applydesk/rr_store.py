@@ -210,6 +210,8 @@ class Card:
     revision: int = 0
     set_up: Made | None = None
     sent: Made | None = None
+    # Segment AD6D: the gate's current session round, 1 for the first.
+    session_round: int = 1
 
 
 def card(public_id: str, gate_key: str) -> Card:
@@ -231,6 +233,7 @@ def card(public_id: str, gate_key: str) -> Card:
             gate.rr_revision,
             _made(_latest(session, gate.id, ("set_up",), gate.rr_round)),
             _made(_latest(session, gate.id, ("send", "resend"), gate.rr_round)),
+            gate.rr_round,
         )
     finally:
         session.close()

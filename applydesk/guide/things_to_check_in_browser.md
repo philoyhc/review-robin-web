@@ -110,6 +110,26 @@ reaches Review Robin.
 - [ ] **Widths and themes.** The card's buttons and message at 1300px and
   390px, light and dark.
 
+## A detached gate's new session (AD6D: #4476 and rung 3)
+
+An end-to-end run on a local host with both applications, as AD6's was. On
+*Community Project Grant 2027*'s gate (reseed with `python -m
+applydesk.seed --reset`), set it up, send its rosters, then in Review Robin
+activate the session and unlink it.
+
+- [ ] **Detached, two ways out.** *Pull results* reads *Detached*; the card
+  offers *Set up in Review Robin* beside *Mark concluded*, its code box
+  proposing `<id>-g1-2`, editable.
+- [ ] **A new session.** *Set up in Review Robin*: a tab opens on a new
+  draft in Review Robin (the unlinked one untouched), and the page redraws
+  the gate as set up, its progress cleared, its pairs editable on the gate
+  page.
+- [ ] **On from there.** *Send rosters*, activate it in Review Robin, *Pull
+  results*, close it, *Pull final results*: the results replace the old
+  session's on Dossiers.
+- [ ] **A taken code.** Setting up again with the unlinked session's code
+  is refused and stays in the box, marked; the gate stays *Detached*.
+
 ## Dossiers from submissions, and withdrawing (AD4D: #4328–#4331)
 
 Reseed first (`python -m applydesk.seed --reset`). On *Community Project
