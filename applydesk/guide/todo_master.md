@@ -933,10 +933,14 @@ Segments in order; each gets a plan in this folder when it starts.
   request-scoped loading, SQL paging for the Lobby, Archive and Home
   (each reads every ordinary row before filtering by grant), and the
   sample exercises off production. Plan it when it is taken.
-- **Evaluators** (AD5's close): a past evaluator's reopened dossier is
-  not listed on *Dossiers to review*; the Lobby's `reviewing` scans
-  every live exercise; no test has a paired evaluator fetch a shown
-  photo, or a gate whose pairs are filled.
+- **Evaluators** (AD5's close): the Lobby's count scans every live
+  exercise's pairs; no test has a paired evaluator fetch a shown photo,
+  or a gate whose pairs are filled. (A past evaluator's reopened dossier
+  is now listed, #4480.)
+- **The account menu** (author, 2026-12-16): Apply Desk's holds the
+  person, the theme, *Admin* and *Sign out*; it is to gain Review Robin's
+  fuller set, *Settings*, *Guide* and *About* with the version stamp
+  (`app/web/templates/base.html`'s menu is the model).
 - **Photo answers** (AD4E's close): a draft's photo is processed
   against the version the draft held, then the draft may move to the
   current one, so a later *Kept as* or ratio change could keep it at the
