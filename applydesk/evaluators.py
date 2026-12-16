@@ -109,6 +109,26 @@ def past_gates_for(
     )
 
 
+def reopened(exercise: sample_data.Exercise, identity: Identity | None) -> tuple[Reviewing, ...]:
+    """Each gate whose results are in where the identity was paired and a
+    released outcome's evaluator view opens their dossiers to them again,
+    read-only (segment AD2V, ruling 79), with those dossiers; () for none.
+    What `access` admits to a past evaluator, listed, so the User Lobby
+    and the exercise page find what the dossier page opens (Codex on
+    cordware#247)."""
+    from applydesk import visibility, visibility_grid
+
+    past = _paired(exercise, identity, PAST_STATES)
+    if not past:
+        return ()
+    views = visibility.of(exercise.public_id)
+    if not views.saved:
+        return ()
+    return tuple(
+        r for r in past if visibility_grid.opened_again(views, exercise.public_id, (r.gate.key,))
+    )
+
+
 @dataclass(frozen=True)
 class Access:
     """Why a viewer opens a dossier: an operator (neither), the gates in
@@ -142,8 +162,9 @@ def access(
 
 def counts(live: Iterable[sample_data.Exercise], identity: Identity | None) -> dict[str, int]:
     """For the User Lobby (segment AD5): each exercise on `/me` where the
-    identity reviews dossiers now, and how many distinct dossiers (one
-    paired at several gates counts once)."""
+    identity reviews dossiers now, or reads them again as a past evaluator
+    (`reopened`), and how many distinct dossiers (one paired at several
+    gates counts once)."""
     live = tuple(live)
     if not addresses(identity):
         return {}
@@ -152,7 +173,7 @@ def counts(live: Iterable[sample_data.Exercise], identity: Identity | None) -> d
     for e in live:
         if not participant.on_me(e, archived):
             continue
-        found = reviewing(e, identity)
+        found = reviewing(e, identity) + reopened(e, identity)
         if found:
             out[e.public_id] = len({d.public_id for r in found for d in r.dossiers})
     return out

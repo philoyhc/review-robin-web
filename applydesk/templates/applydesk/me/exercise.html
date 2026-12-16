@@ -38,11 +38,20 @@
    open from its send until its results are in, lists the dossiers they
    review, by Dossier ID and, outside a blind exercise, the applicant's
    name (rulings 5, 6). #}
-{% if reviewing %}
+{% if reviewing or reopened %}
 <section class="card" data-me-review aria-labelledby="me-review-h">
-  <h2 id="me-review-h">Dossiers to review</h2>
-  <p class="muted">You are evaluating at {{ "this gate" if reviewing | length == 1 else "these gates" }}. Open a dossier to read what you are shown; it stays open to you until the gate's results are in. Your scores go in Review Robin.</p>
+  <h2 id="me-review-h">{{ "Dossiers to review" if reviewing else "Dossiers you reviewed" }}</h2>
+  {% if reviewing %}<p class="muted">You are evaluating at {{ "this gate" if reviewing | length == 1 else "these gates" }}. Open a dossier to read what you are shown; it stays open to you until the gate's results are in. Your scores go in Review Robin.</p>{% endif %}
   {% for r in reviewing %}
+  <h3 class="me-review-gate">{{ r.gate.label or "Gate " ~ r.gate.number }}</h3>
+  <ul class="me-review-list">
+    {% for d in r.dossiers %}<li><a href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}" data-me-review-dossier>{{ d.public_id }}</a>{% if not exercise.blind %} <span class="muted">{{ d.name }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% endfor %}
+  {# A past evaluator's dossiers, opened again by a released outcome
+     (segment AD2V, ruling 79; Codex on cordware#247). #}
+  {% if reopened %}<p class="muted" data-me-reopened>Open again after {{ "this gate's" if reopened | length == 1 else "these gates'" }} results: what a released outcome shows you, read-only.</p>{% endif %}
+  {% for r in reopened %}
   <h3 class="me-review-gate">{{ r.gate.label or "Gate " ~ r.gate.number }}</h3>
   <ul class="me-review-list">
     {% for d in r.dossiers %}<li><a href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}" data-me-review-dossier>{{ d.public_id }}</a>{% if not exercise.blind %} <span class="muted">{{ d.name }}</span>{% endif %}</li>{% endfor %}

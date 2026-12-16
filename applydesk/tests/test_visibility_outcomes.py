@@ -264,3 +264,43 @@ def test_the_browser_checks_views_open_every_surface() -> None:
     who = Identity(principal_id="o-d", email="divya.petrova@example.edu", name="D", tenant_id="t")
     access = evaluators.access(found, who, "p3bd7kq2wx")
     assert access is not None and access.past == ("g1",)
+
+
+def test_a_reopened_dossier_is_listed_on_the_lobby_and_the_exercise_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex on cordware#247: what `access` reopens to a past evaluator is
+    listed too, on the User Lobby's count and the exercise page's card, so
+    it is found without a kept link; nothing before a view names it."""
+    from cordware.identity import Identity
+
+    who = Identity(principal_id=f"o-{PAST}", email=PAST, name=PAST, tenant_id="t")
+    found = sample_data.exercise(EX)
+    assert found is not None
+    grid = visibility_grid.grid(EX)
+    g1 = next(v for v in grid.views if v.key == "g1")
+    outcome = next(
+        v for v in grid.views if v.outcome and v.audience == visibility.EVALUATORS and v.at > g1.at
+    )
+    key = outcome.key.split(":")[0]
+    monkeypatch.setattr(
+        visibility_grid,
+        "released_to",
+        lambda exercise_id, audience: (
+            ((key, outcome.at),) if audience == visibility.EVALUATORS else ()
+        ),
+    )
+    assert evaluators.reopened(found, who) == ()  # views not saved: nothing reopens
+    assert EX not in evaluators.counts((found,), who)
+    question = next(it for it in grid.groups[0].items)
+    _save(EX, {outcome.key: [question.key]}, {outcome.key: "add"})
+    listed = evaluators.reopened(found, who)
+    assert [r.gate.key for r in listed] == ["g1"]
+    assert PAST_DOSSIER in {d.public_id for r in listed for d in r.dossiers}
+    assert evaluators.counts((found,), who)[EX] >= 1
+    client = _as(monkeypatch, PAST)
+    page = client.get(f"/applydesk/me/exercises/{EX}")
+    assert page.status_code == 200
+    card = page.text.split("data-me-review ")[1].split("</section>")[0]
+    assert "Dossiers you reviewed" in card and "data-me-reopened" in card
+    assert f"/dossiers/{PAST_DOSSIER}" in card
