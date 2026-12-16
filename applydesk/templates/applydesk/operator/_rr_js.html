@@ -98,8 +98,8 @@
     if (fixed) {
       sendBtn.disabled = resendBtn.disabled = true;
       sendBtn.title = resendBtn.title = fixed;
-      // A real gate's send, when it was (AD6D's browser check): the page
-      // alone says *Sent (sample)* for a sample's.
+      // The send on record, when it was (AD6D's browser check); a sample
+      // gate with none keeps the page's *Sent (sample)*.
       if (DATA.sent && DATA.sent.at) card.querySelector("[data-rr-last]").textContent = "Sent " + at(DATA.sent.at);
     } else if (rec) {
       sendBtn.disabled = true;
@@ -151,7 +151,7 @@
     // gate learns its session has opened.
     off(pullBtn,
       st === "Results in" ? "Its results are in"
-      : st === "Detached" ? detached + "; mark it concluded"
+      : st === "Detached" ? detached + "; mark it concluded, or set up a new session"
       : rec || DATA.opened || st === "Sent" ? "" : "Not sent yet");
     concludeBtn.hidden = st !== "Detached";
     off(concludeBtn, "");
