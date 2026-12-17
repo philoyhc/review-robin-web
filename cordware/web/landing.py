@@ -31,9 +31,18 @@ from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from fastapi.templating import Jinja2Templates
 
-from cordware.identity import Identity, current_identity, extract_claims, institution_name
+from cordware.identity import (
+    Identity,
+    current_identity,
+    extract_claims,
+    fake_switches,
+    institution_name,
+)
 
 _templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+_templates.env.globals.update(  # pyright: ignore[reportUnknownMemberType]  -- Jinja types globals partly
+    fake_switches=fake_switches
+)
 log = logging.getLogger("cordware")
 
 

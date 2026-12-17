@@ -86,4 +86,13 @@ def test_the_upload_page_states_the_limits_and_the_caveats(client: TestClient) -
 
 def test_every_app_link_carries_the_mount(client: TestClient) -> None:
     for href in re.findall(r'href="(/[^"]*)"', client.get("/utilities/email-check/").text):
+        if href.startswith("/.cordware/switch-identity?"):
+            continue  # the host's own route (segment 21G), checked below
         assert href in ("/", "/.auth/logout") or href.startswith("/utilities/"), href
+
+
+def test_the_switch_is_the_host_s_own_path(client: TestClient) -> None:
+    """Segment 21G: *Switch to …* goes to the host's route, outside any mount."""
+    text = client.get("/utilities/email-check/").text
+    switches = re.findall(r'href="([^"]*)" data-switch-identity', text)
+    assert switches and all(h.startswith("/.cordware/switch-identity?") for h in switches)

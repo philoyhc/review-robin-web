@@ -35,6 +35,7 @@ from cordware.identity import (
     FAKE_AS_COOKIE,
     SWITCH_PATH,
     Identity,
+    alternates,
     is_local,
     missing_header_count,
     super_admin_configured,
@@ -395,18 +396,31 @@ def _safe_return(target: str) -> str:
 
 
 def add_identity_switch(host: FastAPI) -> None:
-    """Register `SWITCH_PATH`: on a local run with two fake accounts
-    (`switch_allowed`), ``to=alt`` sets `FAKE_AS_COOKIE` and ``to=main``
-    clears it, then back to ``return_to``. Anywhere else, a 404 (segment
-    AD2X)."""
+    """Register `SWITCH_PATH`: on a local run with other fake accounts
+    (`switch_allowed`), ``to=`` an account's address (or ``alt``, the
+    first) sets `FAKE_AS_COOKIE` to it and ``to=main`` clears it, then
+    back to ``return_to``; an address no account has is ``main``. Anywhere
+    else, a 404 (segments AD2X, 21G)."""
 
     @host.get(SWITCH_PATH, include_in_schema=False, name="cordware_switch_identity")
     def switch_identity(to: str = "alt", return_to: str = "/") -> Response:
         if not switch_allowed():
             raise HTTPException(status_code=404)
         response = RedirectResponse(_safe_return(return_to), status_code=303)
-        if to == "alt":
-            response.set_cookie(FAKE_AS_COOKIE, "alt", path="/", httponly=True, samesite="lax")
+        found = alternates(identity_settings)
+        asked = to.strip().casefold()
+        if asked == "alt":
+            chosen = found[0]
+        else:
+            chosen = next((a for a in found if (a.email or "").casefold() == asked), None)
+        if chosen is not None:
+            response.set_cookie(
+                FAKE_AS_COOKIE,
+                (chosen.email or "").casefold(),
+                path="/",
+                httponly=True,
+                samesite="lax",
+            )
         else:
             response.delete_cookie(FAKE_AS_COOKIE, path="/")
         return response

@@ -86,12 +86,14 @@ def test_initials(label: str, expected: str) -> None:
     assert initials(label) == expected
 
 
-def test_the_account_menu_offers_no_switch_to(
+def test_the_account_menu_offers_switch_to(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A local run's second fake account is Apply Desk's need, not
-    Utilities' (author, 2026-12-07): no *Switch to …* here."""
+    """Every menu offers *Switch to …* on a local run (author, 2026-12-17,
+    reversing 2026-12-07; segment 21G)."""
     monkeypatch.setattr(identity_settings, "fake_auth_alt_email", "dp@example.edu")
+    monkeypatch.setattr(identity_settings, "fake_auth_alt_name", "Dee Pee")
+    monkeypatch.setattr(identity_settings, "fake_auth_more", "")
     text = client.get("/utilities/email-check/").text
-    assert "Switch to" not in text
-    assert "switch-identity" not in text
+    assert "data-switch-identity>Switch to Dee Pee</a>" in text
+    assert "/.cordware/switch-identity?to=dp%40example.edu" in text

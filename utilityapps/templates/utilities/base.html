@@ -329,6 +329,9 @@
               {% if chrome.admin_entry %}<div class="mg">
                 <a href="{{ url('/admin') }}" data-admin-entry>Admin</a>
               </div>{% endif %}
+              {% set switches = fake_switches(request) %}{% if switches %}<div class="mg">
+                {% for switch in switches %}<a href="{{ host_url(switch.href) }}" data-switch-identity>{{ switch.label }}</a>{% endfor %}
+              </div>{% endif %}
               <div class="mg">
                 <a href="{{ host_url('/.auth/logout') }}">Sign out</a>
               </div>

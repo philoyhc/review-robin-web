@@ -18,7 +18,7 @@ from jinja2 import pass_context
 from jinja2.runtime import Context
 from starlette.requests import HTTPConnection, Request
 
-from cordware.identity import Identity, current_identity, institution_name
+from cordware.identity import Identity, current_identity, fake_switches, institution_name
 
 
 def url_path(request: HTTPConnection, path: str) -> str:
@@ -89,4 +89,6 @@ def chrome(request: Request) -> dict[str, object]:
     }
 
 
-_add_globals(templates.env, url=_url, host_url=_host_url, chrome=chrome)
+_add_globals(
+    templates.env, url=_url, host_url=_host_url, chrome=chrome, fake_switches=fake_switches
+)

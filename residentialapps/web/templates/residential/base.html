@@ -714,6 +714,9 @@
                   <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
                 </div>
               </div>
+              {% set switches = fake_switches(request) %}{% if switches %}<div class="mg">
+                {% for switch in switches %}<a href="{{ host_url(switch.href) }}" data-switch-identity>{{ switch.label }}</a>{% endfor %}
+              </div>{% endif %}
               <div class="mg">
                 <a href="{{ host_url('/.auth/logout') }}" data-sign-out>Sign out</a>
               </div>

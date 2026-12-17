@@ -28,6 +28,8 @@ from jinja2 import pass_context
 from jinja2.runtime import Context
 from starlette.requests import HTTPConnection
 
+from cordware.identity import fake_switches
+
 WEB_TEMPLATES = Path(__file__).resolve().parent / "templates"
 
 
@@ -75,7 +77,7 @@ def templates(directories: Sequence[Path]) -> Jinja2Templates:
     def host_url(path: str) -> str:
         return path
 
-    _add_globals(env.env, url=url, is_here=is_here, host_url=host_url)
+    _add_globals(env.env, url=url, is_here=is_here, host_url=host_url, fake_switches=fake_switches)
     return env
 
 
