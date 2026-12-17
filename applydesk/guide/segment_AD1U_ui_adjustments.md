@@ -327,7 +327,7 @@ Taken 2026-12-17 at `221d52553`.
 2. **The menu and its pages, scaffolded.** The three menu items, the three
    pages as placeholder cards with real copy and the real version stamp,
    tests on who sees what. Must not touch: the host's switch.
-3. **More accounts.** `cordware/identity.py` and `cordware/settings.py`:
+3. ~~**More accounts.**~~ Moved to segment 21G (`guide/segment_21G_account_menu_standard.md`), the account menu's standard across Cordware (author, 2026-12-17). `cordware/identity.py` and `cordware/settings.py`:
    the list, the cookie by address, `fake_switches`; both apps' menus list
    them; tests, the guards kept (local only, never a super-admin's or the
    main account's address). **Last build rung:** `diff-reviewer` on the
