@@ -8,6 +8,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import Response
 from starlette.exceptions import HTTPException
 
+from applydesk.routes_account import router as account_router
 from applydesk.routes_admin import router as admin_router
 from applydesk.routes_health import router as health_router
 from applydesk.routes_home import router as home_router
@@ -44,5 +45,6 @@ def create_app() -> FastAPI:
     app.include_router(operator_router)
     app.include_router(me_router)
     app.include_router(admin_router)
+    app.include_router(account_router)
     app.add_exception_handler(HTTPException, _not_found)
     return app

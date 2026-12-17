@@ -1,0 +1,16 @@
+{% extends "applydesk/base.html" %}
+{% block title %}About — Apply Desk{% endblock %}
+{% block content %}
+{# AD1U Item 6: the account menu's About, after Review Robin's. #}
+<a class="back-link" href="{{ url(back_path) }}" data-account-back>&larr; {{ back_label }}</a>
+<h1>About</h1>
+<section class="card" data-about>
+  <p>Apply Desk runs selection exercises: people apply through a form, or are entered as candidates, and the exercise's operators take each application through its stages, from its gates in Review Robin to its outcomes.</p>
+  <p class="muted" data-version>version {{ version }}</p>
+</section>
+<section class="card" aria-labelledby="about-access-h">
+  <h2 id="about-access-h">Access</h2>
+  <p>Apply Desk is a hosted web app: there is nothing to install. Sign in with your institutional MS365 account; there is no separate password.</p>
+  {% if viewer and viewer.email %}<p>You're signed in as <strong>{{ viewer.email }}</strong>.</p>{% endif %}
+</section>
+{% endblock %}

@@ -7,7 +7,6 @@ Admin tabs (the author's ask, 2026-11-21)."""
 from __future__ import annotations
 
 import functools
-import re
 from urllib.parse import parse_qs, urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -27,6 +26,7 @@ from applydesk import (
     operators,
     sample_data,
     stages,
+    web,
 )
 from applydesk.ids import row_id
 from applydesk.models import Exercise
@@ -115,19 +115,11 @@ def _identity(request: Request) -> Identity:
 
 
 #: Where the Back link goes, by the page the Admin entry was opened from
-#: (`?return_to=`, as Review Robin's Admin): only an Apply Desk path.
+#: (`?return_to=`, as Review Robin's Admin): one of Apply Desk's pages
+#: (`web.back_link`, shared with the account pages, AD1U Item 6), else
+#: the Operator Lobby.
 def _back_link(return_to: str) -> tuple[str, str]:
-    """Only a page path: no dot segment, query or fragment can ride along
-    (bug sweep at the AD2A close: `/me/../../.auth/logout` was kept)."""
-    if _EXERCISE_PAGE.fullmatch(return_to):
-        return return_to, "Back to the exercise"
-    if _ME_PAGE.fullmatch(return_to):
-        return return_to, "Back to User Lobby"
-    return "/operator/exercises", "Back to Operator Lobby"
-
-
-_EXERCISE_PAGE = re.compile(r"/operator/exercises/[a-z0-9]+(/[a-z0-9_-]+)*")
-_ME_PAGE = re.compile(r"/me(/[a-z0-9_-]+)*")
+    return web.back_link(return_to, ("/operator/exercises", "Back to Operator Lobby"))
 
 
 def _bulk_said(request: Request) -> str:

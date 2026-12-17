@@ -1264,9 +1264,14 @@
                   <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
                 </div>
               </div>
-              {% if admin_entry %}<div class="mg">
-                <a href="{{ url('/admin/operators') }}?return_to={{ here_path | urlencode }}" data-admin-entry>Admin</a>
-              </div>{% endif %}
+              {# AD1U Item 6: Review Robin's set, in its order; each item
+                 returns to this page, and none is offered on its own. #}
+              <div class="mg">
+                {% if settings_entry and here_path != "/operator/settings" %}<a href="{{ url('/operator/settings') }}?return_to={{ here_path | urlencode }}" data-settings-entry>Settings</a>{% endif %}
+                {% if admin_entry %}<a href="{{ url('/admin/operators') }}?return_to={{ here_path | urlencode }}" data-admin-entry>Admin</a>{% endif %}
+                {% if here_path != "/guide" %}<a href="{{ url('/guide') }}?return_to={{ here_path | urlencode }}" data-guide-entry>Guide</a>{% endif %}
+                {% if here_path != "/about" %}<a href="{{ url('/about') }}?return_to={{ here_path | urlencode }}" data-about-entry>About{% if settings_entry %} <small>version {{ app_version() }}</small>{% endif %}</a>{% endif %}
+              </div>
               {% set switch = fake_switch(request) %}{% if switch %}<div class="mg">
                 <a href="{{ host_url(switch.href) }}" data-switch-identity>{{ switch.label }}</a>
               </div>{% endif %}
