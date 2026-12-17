@@ -1,0 +1,16 @@
+{% extends "applydesk/base.html" %}
+{% block title %}Settings — Apply Desk{% endblock %}
+{% block content %}
+{# AD1U Item 6: an operator's Settings, a placeholder until its segment. #}
+<a class="back-link" href="{{ url(back_path) }}" data-account-back>&larr; {{ back_label }}</a>
+<h1>Settings</h1>
+<p class="placeholder"><strong>Placeholder.</strong> Nothing here is stored yet.</p>
+<section class="card" aria-labelledby="set-new-h" data-settings-defaults>
+  <h2 id="set-new-h">A new exercise's defaults</h2>
+  <p class="muted">What an exercise of yours takes until its Home says otherwise.</p>
+  <dl class="facts">
+    <dt>Help contact</dt><dd>—</dd>
+    <dt>Time zone</dt><dd>—</dd>
+  </dl>
+</section>
+{% endblock %}

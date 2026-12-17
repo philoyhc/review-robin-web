@@ -89,6 +89,16 @@ def _fake_switch(request: Request) -> FakeSwitch | None:
 
 
 _add_globals(templates.env, fake_switch=_fake_switch)
+
+
+def _app_version() -> str:
+    """The account menu's version stamp (AD1U Item 6), as `/about` shows it."""
+    from applydesk.routes_account import version
+
+    return version()
+
+
+_add_globals(templates.env, app_version=_app_version)
 # The exercise's help contact and timezone, read on Home and on every
 # gate's card (AD1G amendment).
 _add_globals(templates.env, help_contact=sample_data.help_contact, timezone=sample_data.timezone)
@@ -209,6 +219,8 @@ def render(
             # page to come back to; omitted on the Admin pages (§4).
             "admin_entry": admin and not app_path(request).startswith("/admin"),
             "viewer_is_admin": admin and not super_admin,
+            # AD1U Item 6: Settings is an operator's, as Review Robin's.
+            "settings_entry": operator,
             "here_path": app_path(request),
             "nav": nav,
             "top_line": institution_name(),
