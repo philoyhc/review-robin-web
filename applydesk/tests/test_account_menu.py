@@ -66,3 +66,25 @@ def test_a_return_to_off_apply_desk_s_pages_goes_to_the_lobby(asked: str) -> Non
     page = _operator().get("/applydesk/about", params={"return_to": asked}).text
     assert 'href="/applydesk/operator/exercises" data-account-back' in page
     assert "Back to Operator Lobby" in page
+
+
+def test_the_menu_s_own_pages_go_back_to_one_another() -> None:
+    """Codex on #4483: About opened from Guide goes back to Guide, and so on."""
+    client = _operator()
+    for came, label in (
+        ("/guide", "Back to Guide"),
+        ("/operator/settings", "Back to Settings"),
+        ("/about", "Back to About"),
+    ):
+        page = client.get(
+            "/applydesk/guide" if came == "/about" else "/applydesk/about",
+            params={"return_to": came},
+        ).text
+        assert f'href="/applydesk{came}" data-account-back' in page and label in page
+
+
+def test_the_archive_reads_back_to_the_operator_lobby() -> None:
+    """The cold read: the exercise pattern matched ``archived`` first."""
+    page = _operator().get("/applydesk/about?return_to=/operator/exercises/archived").text
+    assert 'href="/applydesk/operator/exercises/archived" data-account-back' in page
+    assert "Back to Operator Lobby" in page
