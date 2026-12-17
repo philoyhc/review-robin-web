@@ -84,7 +84,10 @@ def chrome(request: Request) -> dict[str, object]:
         # the super-admin's, omitted on the Admin page itself.
         "admin_entry": bool(viewer and viewer.is_super_admin) and not here.startswith("/admin"),
         "about_entry": here != "/about",
-        "here": here,
+        # Where About goes back to: this page, or for a result a form
+        # posted (`/calibrator/load`, `/diagnostics/telegram-egress/run`),
+        # the tool's own page above it, which a GET reaches (Codex on #4486).
+        "here": here if request.method == "GET" else here.rsplit("/", 1)[0] or "/",
         "places": [
             {"label": label, "path": path, "current": here == path} for label, path in PLACES
         ],

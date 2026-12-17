@@ -120,3 +120,18 @@ def test_about_shows_utilities_own_version(
         'href="/utilities/" data-account-back'
         in client.get("/utilities/about?return_to=//evil.example").text
     )
+
+
+def test_about_from_a_posted_result_goes_back_to_the_tool(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Codex on #4486: a page a form posted records its tool's own page as
+    About's way back, never the POST-only path. The probe's own wait page
+    stands in for a result, so nothing reaches Telegram."""
+    from types import SimpleNamespace
+
+    from utilityapps.diagnostics import routes
+
+    monkeypatch.setattr(routes, "gate", SimpleNamespace(wait_left=lambda _now: 30))
+    page = client.post("/utilities/diagnostics/telegram-egress/run").text
+    assert 'about?return_to=/diagnostics/telegram-egress"' in page
