@@ -45,7 +45,8 @@ def test_a_participant_s_menu_has_no_settings_and_no_stamp(monkeypatch: pytest.M
 def test_each_page_goes_back_where_it_was_opened_and_hides_its_own_item(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("APP_VERSION", "2026-12-17 09:00 UTC abc1234")
+    monkeypatch.setenv("APP_VERSION", "2026-12-16 15:20 UTC 32c9440")
+    monkeypatch.setenv("APPLYDESK_VERSION", "2026-12-17 09:00 UTC abc1234")  # its own wins
     client = _operator()
     about = client.get("/applydesk/about?return_to=/operator/exercises/wa9juxbc2t/process")
     assert about.status_code == 200

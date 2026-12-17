@@ -25,3 +25,33 @@ def test_the_menu_lists_every_other_account(monkeypatch: pytest.MonkeyPatch) -> 
 def test_no_switch_without_fake_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(identity_settings, "allow_fake_auth", False)
     assert "data-switch-identity" not in TestClient(ops_app()).get("/").text
+
+
+@pytest.mark.parametrize(
+    ("factory", "key", "path"),
+    [
+        ("residentialops", "RESIDENTIALOPS", "/"),
+        ("supportlogs", "SUPPORTLOGS", "/who-can-see-what"),
+    ],
+)
+def test_about_is_the_last_entry_with_the_app_s_version(
+    monkeypatch: pytest.MonkeyPatch, factory: str, key: str, path: str
+) -> None:
+    """Segment 21G: About last of the account menu's entries; its page
+    shows the application's own version and hides its entry."""
+    from residentialapps.supportlogs.main import create_app as logs_app
+
+    monkeypatch.setattr(identity_settings, "app_env", "local")
+    monkeypatch.setattr(identity_settings, "allow_fake_auth", True)
+    app = ops_app() if factory == "residentialops" else logs_app()
+    monkeypatch.setenv(f"{key}_VERSION", "2026-12-10 08:00 UTC 1234abc")
+    client = TestClient(app)
+    menu = client.get(path).text.split('aria-label="Account"', 1)[1].split("</nav>", 1)[0]
+    labels = [chunk.split(">", 1)[1].split("<", 1)[0] for chunk in menu.split("<a href=")[1:]]
+    # About, then only the switches and Sign out.
+    after = labels[labels.index("About") + 1 :]
+    assert after[-1] == "Sign out", labels
+    assert all(label.startswith("Switch to ") for label in after[:-1]), labels
+    about = client.get("/about").text
+    assert "version 2026-12-10 08:00 UTC 1234abc" in about
+    assert ">About</a>" not in about.split('aria-label="Account"', 1)[1].split("</nav>", 1)[0]

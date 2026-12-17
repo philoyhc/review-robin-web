@@ -1,0 +1,12 @@
+{% extends "landing.html" %}
+{# The host's About (segment 21G): every Cordware application has one,
+   the landing page included, with the version the release deployed. #}
+{% block title %}About · Cordware{% endblock %}
+{% block main %}
+    <p><a href="{{ root }}/" data-account-back>&larr; Back to Applications</a></p>
+    <h1>About</h1>
+    <div class="frame">
+      <p>Cordware hosts the institution's internal applications behind one sign-in: each card on the landing page is one of them.</p>
+      <p class="empty" data-version>version {{ version }}</p>
+    </div>
+{% endblock %}

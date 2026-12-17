@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cordware</title>
+  <title>{% block title %}Cordware{% endblock %}</title>
   {# The host's own icon (author, 2026-11-01): a white trefoil knot on
      black, enlarged so its bottom-right lobe runs off the tile, the style
      of the applications' icons; its source is kept in Cordware's private
@@ -142,6 +142,10 @@
                   <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
                 </div>
               </div>
+              {# The host's entries in the one order (`cordware/spec/header_chrome.md` §4): About alone. #}
+              {% if not on_about %}<div class="mg">
+                <a href="{{ root }}/about" data-about-entry>About</a>
+              </div>{% endif %}
               {% set switches = fake_switches(request) %}{% if switches %}<div class="mg">
                 {% for switch in switches %}<a href="{{ switch.href }}" data-switch-identity>{{ switch.label }}</a>{% endfor %}
               </div>{% endif %}
@@ -155,6 +159,7 @@
     </div>
   </header>
   <main>
+    {% block main %}
     <h1>Applications</h1>
     <div class="frame">
       {% if links %}
@@ -204,6 +209,7 @@
         {% endif %}
       </section>
     </div>
+    {% endblock %}
   </main>
   <script>
     // The toggle (Review Robin's key) and the two menus: one open at a

@@ -13,6 +13,7 @@ _UTILITIES = ("utilityapps/spec/utilities.md",)
 
 SPEC_COVERAGE: dict[str, tuple[str, ...]] = {
     "utilityapps.routes_home": _UTILITIES,
+    "utilityapps.routes_about": _UTILITIES,
     "utilityapps.email_check.routes": ("utilityapps/spec/email_check.md",),
     "utilityapps.diagnostics.routes": _UTILITIES,
     "utilityapps.interop_poc.routes": _UTILITIES,

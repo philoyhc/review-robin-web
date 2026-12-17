@@ -38,6 +38,7 @@ from cordware.identity import (
     fake_switches,
     institution_name,
 )
+from cordware.version import app_version
 
 _templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 _templates.env.globals.update(  # pyright: ignore[reportUnknownMemberType]  -- Jinja types globals partly
@@ -103,6 +104,23 @@ def add_landing_page(host: FastAPI, links: Sequence[LandingLink]) -> None:
         )
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    @host.get("/about", include_in_schema=False, name="cordware_about")
+    def about(request: Request) -> Response:
+        """The host's About (segment 21G): what Cordware is, and the version."""
+        identity = current_identity(request)
+        return _templates.TemplateResponse(
+            request,
+            "about.html",
+            {
+                "identity": identity,
+                "initials": initials(identity.display_label) if identity else "?",
+                "top_line": institution_name(),
+                "root": request.scope.get("root_path", ""),
+                "on_about": True,
+                "version": app_version(),
+            },
+        )
 
 
 def initials(label: str) -> str:

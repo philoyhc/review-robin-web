@@ -12,7 +12,11 @@ class Settings(BaseSettings):
     # are Cordware's
     # (`cordware/settings.py`, segment 21C), read through
     # `cordware.identity`; the role switches below stay RRW's.
-    app_version: str = "dev"
+    # Review Robin's own release stamp first, then the import's (segment
+    # 21G; `cordware/version.py` reads the other applications' alike).
+    app_version: str = Field(
+        default="dev", validation_alias=AliasChoices("REVIEWROBIN_VERSION", "APP_VERSION")
+    )
 
     # Sandbox-only flags so the agent's local dev exercises the
     # 16A operator / sys-admin gates without coordinating env vars.

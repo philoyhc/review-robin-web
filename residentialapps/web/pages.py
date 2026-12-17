@@ -275,6 +275,11 @@ def ra_preview_only(request: Request) -> bool:
 #: as Review Robin's Settings and Admin do (author, 2026-11-02).
 ACCOUNT_AREAS = frozenset({"Sys admin"})
 
+#: About, last of the account menu's entries in each application (segment
+#: 21G, `cordware/spec/header_chrome.md` §4).
+ABOUT = "About"
+ABOUT_LINK: dict[str, str] = {"label": ABOUT, "path": "/about"}
+
 
 def split_areas[A: Mapping[str, object]](areas: Iterable[A]) -> tuple[tuple[A, ...], tuple[A, ...]]:
     """The switcher's places and the account menu's entries, from one list

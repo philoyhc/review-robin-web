@@ -11,7 +11,6 @@ comparisons read ``is_here()``.
 
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -27,6 +26,7 @@ from starlette.responses import Response
 from applydesk import sample_data, tones, workflow
 from applydesk.gate import is_operator
 from applydesk.gate import viewer as gate_viewer
+from cordware import version
 from cordware.identity import FakeSwitch, current_identity, fake_switches, institution_name
 
 
@@ -94,10 +94,10 @@ _add_globals(templates.env, fake_switches=_fake_switches)
 
 
 def app_version() -> str:
-    """The version every application on the host shows (AD1U Item 6): the
-    release's ``APP_VERSION`` (Cordware's release sets it), else ``dev``.
+    """Apply Desk's version (AD1U Item 6, segment 21G): its own
+    ``APPLYDESK_VERSION``, else the release's ``APP_VERSION``, else ``dev``.
     The account menu's stamp and `/about` both read it."""
-    return os.environ.get("APP_VERSION", "").strip() or "dev"
+    return version.app_version("applydesk")
 
 
 _add_globals(templates.env, app_version=app_version)

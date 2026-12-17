@@ -16,7 +16,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from cordware.identity import current_identity
 from residentialapps.supportlogs import sample_support as sample
-from residentialapps.web.pages import desktop_oriented, initials, split_areas, top_line
+from residentialapps.web.pages import ABOUT, desktop_oriented, initials, split_areas, top_line
 from residentialapps.web.urls import app_path, templates
 
 TEMPLATES = templates([Path(__file__).resolve().parent / "templates"])
@@ -230,7 +230,8 @@ def _areas_and_account(
     if not places and not account:
         return {"areas": places, "account_links": account}
     explainer = {"label": EXPLAINER, "path": EXPLAINER_PATH + sample.as_query(me)}
-    return {"areas": places, "account_links": (*account, explainer)}
+    about = {"label": ABOUT, "path": "/about" + sample.as_query(me)}
+    return {"areas": places, "account_links": (*account, explainer, about)}
 
 
 def forbidden(request: Request, me: sample.Viewer) -> Response:
