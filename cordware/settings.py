@@ -43,7 +43,9 @@ class IdentitySettings(BaseSettings):
     fake_auth_alt_name: str = "Divya Petrova"
     # More fake accounts to switch among (segment 21G), after the one
     # above: ``address=Name`` pairs separated by ``;``. Blank, none more.
-    fake_auth_more: str = "aisha.bello@example.edu=Aisha Bello; priya.rao@example.edu=Priya Rao"
+    fake_auth_more: str = (
+        "priya.rao@example.edu=Priya Rao; ivan.petrov@example.edu=Prof Ivan Petrov"
+    )
 
     # The platform super-admin (v0.8 §3): a comma-separated email list,
     # set only by the deployer. `NoDecode` keeps pydantic-settings from
