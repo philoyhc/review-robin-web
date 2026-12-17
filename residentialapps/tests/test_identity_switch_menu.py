@@ -64,3 +64,13 @@ def test_about_is_the_last_entry_with_the_app_s_version(
     assert 'href="/who-can-see-what?as=X" data-account-back' in about
     assert 'href="/" data-account-back' in client.get("/about?return_to=//evil").text
     assert ">About</a>" not in about.split('aria-label="Account"', 1)[1].split("</nav>", 1)[0]
+
+
+def test_about_keeps_the_viewer_s_own_bar() -> None:
+    """Codex on #4486: About draws the bar of the viewer it was opened as,
+    not the sample administrator's."""
+    client = TestClient(ops_app())
+    ra = client.get("/about").text  # the landing's default viewer, the sample RA
+    assert "Sys admin" not in ra and "Rosters and setup" not in ra
+    staff = client.get("/about?return_to=/%3Fas%3DSam%2520Lee").text
+    assert "Rosters and setup" in staff
