@@ -281,6 +281,13 @@ ABOUT = "About"
 ABOUT_LINK: dict[str, str] = {"label": ABOUT, "path": "/about"}
 
 
+def about_back(return_to: str | None) -> str:
+    """Where About goes back to: a path within the mount, else Home."""
+    if return_to and return_to.startswith("/") and not return_to.startswith(("//", "/\\")):
+        return return_to
+    return "/"
+
+
 def split_areas[A: Mapping[str, object]](areas: Iterable[A]) -> tuple[tuple[A, ...], tuple[A, ...]]:
     """The switcher's places and the account menu's entries, from one list
     of areas (`cordware/spec/header_chrome.md` §3, §4)."""

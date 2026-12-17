@@ -12,13 +12,13 @@ from starlette.responses import Response
 from cordware.version import app_version
 from residentialapps.supportlogs import sample_support as sample
 from residentialapps.supportlogs.pages import render, tabs_for
-from residentialapps.web.pages import ABOUT, placeholders_previewers_only
+from residentialapps.web.pages import ABOUT, about_back, placeholders_previewers_only
 
 router = APIRouter(dependencies=[Depends(placeholders_previewers_only)])
 
 
 @router.get("/about", name="supportlogs_about")
-def about(request: Request) -> Response:
+def about(request: Request, return_to: str | None = None) -> Response:
     me = sample.viewer(request.query_params.get("as"))
     return render(
         request,
@@ -30,5 +30,6 @@ def about(request: Request) -> Response:
             "Short records of the support residential staff give students,"
             " seen by whoever needs them and no one else by default."
         ),
+        back=about_back(return_to),
         version=app_version("supportlogs"),
     )

@@ -2,6 +2,7 @@
 {# About (segment 21G): every Cordware application has one, with its version. #}
 {% block title %}About{% endblock %}
 {% block content %}
+  <p><a href="{{ url(back) }}" data-account-back>&larr; Back</a></p>
   <h1>About {{ app_name }}</h1>
   <p>{{ blurb }}</p>
   <p class="subtle" data-version>version {{ version }}</p>

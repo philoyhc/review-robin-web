@@ -34,6 +34,11 @@ Taken 2026-12-17 at `04fb5ae2f`.
 | Files naming the switch | 9 | `grep -rln "fake_switch\|switch_allowed\|alternate_identity\|FAKE_AS_COOKIE" --include=*.py --include=*.html .` |
 | Account menus to bring to the standard | 4 (Review Robin, Apply Desk, Utilities, Residential) and the landing page | `grep -rln "data-tb-menu" --include=*.html .` |
 
+## Status
+
+- **2026-12-17, rung 2:** `FAKE_AUTH_MORE` defaults to Priya Rao and Prof Ivan Petrov, panel members, not the Decision's Aisha Bello: she is a sample applicant, and her name in the menu broke Apply Desk's check that a confidential gate's page names no applicant. `fake_switch` retired for `fake_switches`.
+- **2026-12-17, rung 3:** the cumulative read (rungs 2–3) found a missing way back from Residential's About, Residential's narrow toggle after its entries, a no-switch test that could not fail and the Apply Desk seed binding by position; all fixed in rung 3.
+
 ## PR ladder
 
 1. **Plan** (this file), its README row, and AD1U Item 6's rung 3 moved here. Prose only.
