@@ -23,6 +23,7 @@ from utilityapps.interop_poc.routes import router as interop_poc_router
 from utilityapps.mail_poc import clock as mail_clock
 from utilityapps.mail_poc.routes import router as mail_poc_router
 from utilityapps.photo_poc.routes import router as photo_poc_router
+from utilityapps.routes_about import router as about_router
 from utilityapps.routes_health import router as health_router
 from utilityapps.routes_home import router as home_router
 from utilityapps.web import templates
@@ -77,6 +78,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(HTTPException, _http_error)
     app.include_router(health_router)
     app.include_router(home_router)
+    app.include_router(about_router)
     app.include_router(email_check_router)
     app.include_router(diagnostics_router)
     app.include_router(interop_poc_router)

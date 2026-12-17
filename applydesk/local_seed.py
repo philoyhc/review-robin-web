@@ -26,7 +26,7 @@ from sqlalchemy import func, select
 from applydesk import applications, db, dossiers, ids, operators, people, sample_data
 from applydesk.local_directory import PEOPLE
 from applydesk.models import Application, Candidate, Exercise, Person
-from cordware.identity import Identity, alternate_identity, is_local
+from cordware.identity import Identity, alternates, is_local
 from cordware.settings import IdentitySettings, identity_settings
 
 
@@ -501,7 +501,11 @@ def _applications(public_id: str, owner: Person, settings: IdentitySettings) -> 
         # or the one already bound (the second account, if it has signed in
         # before, Codex on #4279), the application moving to that person.
         for row, (name, email) in zip(rows, chosen, strict=True):
-            signed = alternate_identity(settings) if email == alternate else None
+            # The second account by its own address, never whichever
+            # account happens to be first to switch to (segment 21G).
+            signed = next(
+                (a for a in alternates(settings) if (a.email or "").lower() == email), None
+            )
             person = people.resolve(session, signed or _signed_in(name, email, settings))
             mine = session.scalars(
                 select(Application).where(Application.public_id == row.public_id)

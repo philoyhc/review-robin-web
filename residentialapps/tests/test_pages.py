@@ -155,6 +155,8 @@ def test_every_page_is_labeled_a_placeholder(
     for path in page_routes():
         page = host_client.get(MOUNT + path)
         assert page.status_code == 200, path
+        if path == "/about":
+            continue  # real: what the application is, and its version (segment 21G)
         assert "Sample data" in page.text or "Placeholder:" in page.text, path
 
 

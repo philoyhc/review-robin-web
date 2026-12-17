@@ -13,12 +13,14 @@ _OPS = ("residentialapps/spec/residentialops_ui.md",)
 _LOGS = ("residentialapps/spec/supportlogs_ui.md",)
 
 SPEC_COVERAGE: dict[str, tuple[str, ...]] = {
+    "residentialapps.residentialops.routes_about": _OPS,
     "residentialapps.residentialops.routes_access": _OPS,
     "residentialapps.residentialops.routes_home": _OPS,
     "residentialapps.residentialops.routes_leave_admin": _OPS,
     "residentialapps.residentialops.routes_leave_ra": _OPS,
     "residentialapps.residentialops.routes_leave_staff": _OPS,
     "residentialapps.residentialops.routes_rosters": _OPS,
+    "residentialapps.supportlogs.routes_about": _LOGS,
     "residentialapps.supportlogs.routes_consultation": _LOGS,
     "residentialapps.supportlogs.routes_frontline": _LOGS,
     "residentialapps.supportlogs.routes_home": _LOGS,

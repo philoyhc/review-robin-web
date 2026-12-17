@@ -72,8 +72,8 @@ def app_path(request: HTTPConnection) -> str:
 def chrome(request: Request) -> dict[str, object]:
     """What the bar needs on every page (segment U7): the viewer, or None,
     their initials, the workspace's top line, the switcher's places with
-    the current one marked. No *Switch to …*: Utilities is used as the
-    super-admin alone, even on a local run (author, 2026-12-07)."""
+    the current one marked, and the account menu's entries, each omitted
+    on its own page (`cordware/spec/header_chrome.md` §4, segment 21G)."""
     viewer: Identity | None = current_identity(request)
     here = app_path(request)
     return {
@@ -83,6 +83,11 @@ def chrome(request: Request) -> dict[str, object]:
         # The account menu's Admin (`cordware/spec/header_chrome.md` §4):
         # the super-admin's, omitted on the Admin page itself.
         "admin_entry": bool(viewer and viewer.is_super_admin) and not here.startswith("/admin"),
+        "about_entry": here != "/about",
+        # Where About goes back to: this page, or for a result a form
+        # posted (`/calibrator/load`, `/diagnostics/telegram-egress/run`),
+        # the tool's own page above it, which a GET reaches (Codex on #4486).
+        "here": here if request.method == "GET" else here.rsplit("/", 1)[0] or "/",
         "places": [
             {"label": label, "path": path, "current": here == path} for label, path in PLACES
         ],

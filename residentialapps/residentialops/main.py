@@ -6,6 +6,7 @@ from __future__ import annotations
 from fastapi import Depends, FastAPI
 
 from residentialapps.residentialops.pages import sample_preview
+from residentialapps.residentialops.routes_about import router as about_router
 from residentialapps.residentialops.routes_access import router as access_router
 from residentialapps.residentialops.routes_health import router as health_router
 from residentialapps.residentialops.routes_home import router as home_router
@@ -27,6 +28,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(health_router)
     app.include_router(home_router)
+    app.include_router(about_router)
     app.include_router(rosters_router)
     app.include_router(access_router)
     app.include_router(leave_admin_router)

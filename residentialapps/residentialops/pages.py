@@ -3,6 +3,7 @@ context (`residentialapps/spec/residentialops_ui.md` §2)."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -12,7 +13,13 @@ from starlette.responses import Response
 
 from cordware.identity import current_identity
 from residentialapps.residentialops import sample_data, sample_leave
-from residentialapps.web.pages import desktop_oriented, initials, split_areas, top_line
+from residentialapps.web.pages import (
+    ABOUT_LINK,
+    desktop_oriented,
+    initials,
+    split_areas,
+    top_line,
+)
 from residentialapps.web.pages import (  # for the routes
     placeholders_previewers_only as placeholders_previewers_only,
 )
@@ -149,6 +156,18 @@ async def sample_preview(request: Request) -> None:
         sample_leave.APPEALS_PREVIEW.set(mode)
 
 
+def _areas_and_account(
+    areas: tuple[dict[str, str | None], ...],
+) -> dict[str, tuple[Mapping[str, str | None], ...]]:
+    """The switcher's places, and the account menu's entries with About
+    last (segment 21G). A page with neither (not registered) stays
+    without, so the bar stays static, as Support Logs'."""
+    places, account = split_areas(areas)
+    if not places and not account:
+        return {"areas": places, "account_links": account}
+    return {"areas": places, "account_links": (*account, ABOUT_LINK)}
+
+
 def render(
     request: Request,
     template: str,
@@ -173,12 +192,7 @@ def render(
             # (§2), as RA Leave admin's do; a path of None is an area not
             # built yet.
             # Sys admin is the account's, in its menu, not a place (§4).
-            **dict(
-                zip(
-                    ("areas", "account_links"),
-                    split_areas(areas_for(sample_leave.CANCELLED_BY) if areas is None else areas),
-                )
-            ),
+            **_areas_and_account(areas_for(sample_leave.CANCELLED_BY) if areas is None else areas),
             "tabs": tabs,
             "viewer": viewer,
             "initials": initials(viewer.display_label) if viewer else "?",

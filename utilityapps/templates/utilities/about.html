@@ -1,0 +1,9 @@
+{% extends "utilities/base.html" %}
+{# About (segment 21G): every Cordware application has one, with its version. #}
+{% block title %}About{% endblock %}
+{% block content %}
+  <p class="crumbs"><a href="{{ url(back_path) }}" data-account-back>&larr; Back to {{ back_label }}</a></p>
+  <h1>About</h1>
+  <p class="sub">Cordware Utilities: small tools for administrators and testers, each given to the people who need it.</p>
+  <p class="note">version {{ version }}</p>
+{% endblock %}

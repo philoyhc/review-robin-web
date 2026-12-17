@@ -77,7 +77,21 @@ def templates(directories: Sequence[Path]) -> Jinja2Templates:
     def host_url(path: str) -> str:
         return path
 
-    _add_globals(env.env, url=url, is_here=is_here, host_url=host_url, fake_switches=fake_switches)
+    @pass_context
+    def this_page(context: Context) -> str:
+        """This page within the mount, with its query: where About goes back to."""
+        request = context["request"]
+        query = request.url.query
+        return app_path(request) + (f"?{query}" if query else "")
+
+    _add_globals(
+        env.env,
+        url=url,
+        is_here=is_here,
+        this_page=this_page,
+        host_url=host_url,
+        fake_switches=fake_switches,
+    )
     return env
 
 

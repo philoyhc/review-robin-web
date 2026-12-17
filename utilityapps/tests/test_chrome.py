@@ -97,3 +97,41 @@ def test_the_account_menu_offers_switch_to(
     text = client.get("/utilities/email-check/").text
     assert "data-switch-identity>Switch to Dee Pee</a>" in text
     assert "/.cordware/switch-identity?to=dp%40example.edu" in text
+
+
+def test_about_shows_utilities_own_version(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Segment 21G: About in the menu, last of the entries; its page
+    shows `UTILITIES_VERSION`, goes back where it was opened, and hides
+    its own entry."""
+    monkeypatch.setenv("APP_VERSION", "2026-12-17 09:00 UTC abc1234")
+    monkeypatch.setenv("UTILITIES_VERSION", "2026-12-10 08:00 UTC 1234abc")
+    page = client.get("/utilities/email-check/").text
+    menu = page.split('aria-label="Account"', 1)[1]
+    assert menu.index("data-admin-entry") < menu.index("data-about-entry")
+    assert menu.index("data-about-entry") < menu.index("data-switch-identity")
+    assert 'href="/utilities/about?return_to=/email-check/" data-about-entry' in menu
+    about = client.get("/utilities/about?return_to=/email-check/").text
+    assert "version 2026-12-10 08:00 UTC 1234abc" in about
+    assert 'href="/utilities/email-check/" data-account-back' in about
+    assert "data-about-entry" not in about
+    assert (
+        'href="/utilities/" data-account-back'
+        in client.get("/utilities/about?return_to=//evil.example").text
+    )
+
+
+def test_about_from_a_posted_result_goes_back_to_the_tool(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Codex on #4486: a page a form posted records its tool's own page as
+    About's way back, never the POST-only path. The probe's own wait page
+    stands in for a result, so nothing reaches Telegram."""
+    from types import SimpleNamespace
+
+    from utilityapps.diagnostics import routes
+
+    monkeypatch.setattr(routes, "gate", SimpleNamespace(wait_left=lambda _now: 30))
+    page = client.post("/utilities/diagnostics/telegram-egress/run").text
+    assert 'about?return_to=/diagnostics/telegram-egress"' in page

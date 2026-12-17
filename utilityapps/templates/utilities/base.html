@@ -326,8 +326,10 @@
                   <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
                 </div>
               </div>
-              {% if chrome.admin_entry %}<div class="mg">
-                <a href="{{ url('/admin') }}" data-admin-entry>Admin</a>
+              {# The application's entries in the one order (`cordware/spec/header_chrome.md` §4). #}
+              {% if chrome.admin_entry or chrome.about_entry %}<div class="mg">
+                {% if chrome.admin_entry %}<a href="{{ url('/admin') }}" data-admin-entry>Admin</a>{% endif %}
+                {% if chrome.about_entry %}<a href="{{ url('/about') }}?return_to={{ chrome.here | urlencode }}" data-about-entry>About</a>{% endif %}
               </div>{% endif %}
               {% set switches = fake_switches(request) %}{% if switches %}<div class="mg">
                 {% for switch in switches %}<a href="{{ host_url(switch.href) }}" data-switch-identity>{{ switch.label }}</a>{% endfor %}

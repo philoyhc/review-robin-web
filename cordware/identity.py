@@ -428,17 +428,6 @@ def fake_switches(
     return tuple(out)
 
 
-def fake_switch(
-    request: Request,
-    settings: IdentitySettings | None = None,
-    *,
-    lands: tuple[str, str] | None = None,
-) -> FakeSwitch | None:
-    """The first of `fake_switches`, or None (segment AD2X's one switch)."""
-    found = fake_switches(request, settings, lands=lands)
-    return found[0] if found else None
-
-
 _missing_headers = 0
 # `get_identity` is a plain function, so FastAPI runs it on a worker
 # thread: the count and the once-only check share a lock.

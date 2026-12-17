@@ -700,13 +700,6 @@
                 <strong>{{ _who }}</strong>
                 {% if viewer.email %}<span>{{ viewer.email }}</span>{% endif %}
               </div>
-              {# The account's entries, each omitted on its own area (§4). #}
-              {% set _entries = (account_links or ())|rejectattr("label", "equalto", area)|list %}
-              {% if _entries %}
-              <div class="mg">
-                {% for item in _entries %}<a href="{{ url(item.path) }}">{{ item.label }}</a>{% endfor %}
-              </div>
-              {% endif %}
               {# Under 640 px the toggle leaves the bar for here (§2). #}
               <div class="mg narrow-only">
                 <div class="theme-toggle" role="group" aria-label="Display mode">
@@ -714,6 +707,14 @@
                   <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
                 </div>
               </div>
+              {# The account's entries, each omitted on its own area (§4); About
+                 carries where it was opened from (segment 21G). #}
+              {% set _entries = (account_links or ())|rejectattr("label", "equalto", area)|list %}
+              {% if _entries %}
+              <div class="mg">
+                {% for item in _entries %}<a href="{{ url(item.path) }}{% if item.label == 'About' %}{{ '&' if '?' in item.path else '?' }}return_to={{ this_page() | urlencode }}{% endif %}"{% if item.label == 'About' %} data-about-entry{% endif %}>{{ item.label }}</a>{% endfor %}
+              </div>
+              {% endif %}
               {% set switches = fake_switches(request) %}{% if switches %}<div class="mg">
                 {% for switch in switches %}<a href="{{ host_url(switch.href) }}" data-switch-identity>{{ switch.label }}</a>{% endfor %}
               </div>{% endif %}

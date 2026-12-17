@@ -282,7 +282,8 @@ def test_every_route_but_health_carries_the_gate(factory) -> None:
         assert ra_gated == []  # Support Logs has no RA previewers
     else:
         ra_router = {r.path for r in routes_leave_ra.router.routes if isinstance(r, APIRoute)}
-        assert set(ra_gated) == {"/"} | ra_router
+        # About too, for whoever reaches the pages (segment 21G).
+        assert set(ra_gated) == {"/", "/about"} | ra_router
 
 
 SECTIONED = """# Residential preview
