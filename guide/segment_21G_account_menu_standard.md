@@ -38,8 +38,8 @@ Taken 2026-12-17 at `04fb5ae2f`.
 
 1. **Plan** (this file), its README row, and AD1U Item 6's rung 3 moved here. Prose only.
 2. **More accounts.** `cordware/identity.py`, `cordware/settings.py`, the switch route: the list, the cookie by address, `fake_switches`; every menu lists them, Utilities and the landing page included. Tests on the guards. Record rung 2's base SHA in its PR body.
-3. **About everywhere.** Utilities', Residential's and the host's About pages, each with its version (`APP_VERSION` until rung 4), and every menu put in the standard order. **Last build rung in this repository:** `diff-reviewer` on the cumulative diff from rung 2's base.
-4. **Each app's version (Cordware).** The importer's per-app entries and `verify`, the release's `<APP>_VERSION`, in `philoyhc/cordware`; each About reading its own here.
+3. **About everywhere.** Utilities', Residential's and the host's About pages, each with its version, and every menu put in the standard order. Every About reads its own `<APP>_VERSION` and falls back to `APP_VERSION`, so rung 4 needs no change here. **Last build rung in this repository:** `diff-reviewer` on the cumulative diff from rung 2's base.
+4. **Each app's version (Cordware).** The importer's per-app entries and `verify`, the release's `<APP>_VERSION`, in `philoyhc/cordware` only. Should it need a change in this repository after all, that rung takes its own read.
 5. **Close** after the author's browser check.
 
 ## Definition of done
