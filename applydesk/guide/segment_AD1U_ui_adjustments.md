@@ -356,7 +356,9 @@ Taken 2026-12-17 at `221d52553`.
 
 ### Doc impact
 
-- `applydesk/spec/applications.md` — the account menu's items and the three pages.
+- `applydesk/spec/applications.md` — the account menu's items and the three pages; "Who reaches what" rows for `/about`, `/guide` and `/operator/settings`.
+- `applydesk/spec/architecture.md` — `routes_account.py` in the routing modules; `web.back_link` and `web.app_version`.
+- `cordware/spec/header_chrome.md` — §4's application entries name Apply Desk's.
 - `cordware/spec/identity.md` — the switch among several fake accounts, `FAKE_AUTH_MORE`.
 - `spec/settings_inventory.md` — `FAKE_AUTH_MORE`.
 - `applydesk/guide/todo_master.md` — the account-menu follow-up's pointer, then its deletion at close.

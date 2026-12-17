@@ -11,6 +11,8 @@ comparisons read ``is_here()``.
 
 from __future__ import annotations
 
+import os
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Protocol
@@ -91,14 +93,41 @@ def _fake_switch(request: Request) -> FakeSwitch | None:
 _add_globals(templates.env, fake_switch=_fake_switch)
 
 
-def _app_version() -> str:
-    """The account menu's version stamp (AD1U Item 6), as `/about` shows it."""
-    from applydesk.routes_account import version
+def app_version() -> str:
+    """The version every application on the host shows (AD1U Item 6): the
+    release's ``APP_VERSION`` (Cordware's release sets it), else ``dev``.
+    The account menu's stamp and `/about` both read it."""
+    return os.environ.get("APP_VERSION", "").strip() or "dev"
 
-    return version()
+
+_add_globals(templates.env, app_version=app_version)
+
+#: The pages a *Back to …* link may return to, each with how it names
+#: them (Admin's, segment AD2A; the account pages', AD1U Item 6): only an
+#: Apply Desk page path, matched whole, so no query, fragment or dot
+#: segment rides along (bug sweep at the AD2A close). The Lobby's first:
+#: the exercise pattern would match ``archived`` too (the cold read).
+_BACK = (
+    (re.compile(r"/operator/exercises(/archived)?"), "Back to Operator Lobby"),
+    (re.compile(r"/operator/exercises/[a-z0-9]+(/[a-z0-9_-]+)*"), "Back to the exercise"),
+    (re.compile(r"/admin(/[a-z0-9_-]+)*"), "Back to Admin"),
+    (re.compile(r"/me(/[a-z0-9_-]+)*"), "Back to User Lobby"),
+    # The account menu's own pages, opened from one another (Codex on #4483).
+    (re.compile(r"/about"), "Back to About"),
+    (re.compile(r"/guide"), "Back to Guide"),
+    (re.compile(r"/operator/settings"), "Back to Settings"),
+)
 
 
-_add_globals(templates.env, app_version=_app_version)
+def back_link(return_to: str, fallback: tuple[str, str]) -> tuple[str, str]:
+    """Where *Back to …* goes and what it says: ``return_to`` when it is
+    one of Apply Desk's pages, else ``fallback``."""
+    for pattern, label in _BACK:
+        if pattern.fullmatch(return_to):
+            return return_to, label
+    return fallback
+
+
 # The exercise's help contact and timezone, read on Home and on every
 # gate's card (AD1G amendment).
 _add_globals(templates.env, help_contact=sample_data.help_contact, timezone=sample_data.timezone)
