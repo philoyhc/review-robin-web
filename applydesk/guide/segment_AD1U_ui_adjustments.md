@@ -273,3 +273,90 @@ None.
 ### Doc impact
 
 - `applydesk/spec/applications.md` — every add button's label as `+Noun`.
+
+## Item 6 — The account menu's fuller set, and more accounts to switch to
+
+### Opportunity
+
+Apply Desk's account menu holds the person, the theme, *Admin*, a local
+run's *Switch to …* and *Sign out*. Review Robin's also offers *Settings*,
+*Guide* and *About* with the version stamp (`app/web/templates/_partials/top_bar.html`).
+The author (2026-12-16, recorded in `applydesk/guide/todo_master.md`; taken
+2026-12-17): Apply Desk takes the fuller set, some items placeholders for
+now. And a local run switches between two fake accounts only, while the
+browser checks keep needing a third (AD5's Priya Rao, AD2V's Aisha Bello):
+each so far took a restart with `FAKE_AUTH_*` changed.
+
+### Decision
+
+- **The menu follows Review Robin's**, in its order: *Settings* (operators
+  only), *Admin*, *Guide*, *About* with the version stamp (operators see
+  the stamp, as Review Robin's do), then the switch, then *Sign out*. Each
+  item carries `?return_to=` the page it was opened from, and is hidden on
+  its own page.
+- **Three pages behind them**, each with *← Back to …*:
+  - `/about`: a card saying what Apply Desk is, and `version …` from the
+    host's `APP_VERSION` (Review Robin's stamp), `dev` on a local run.
+  - `/guide`: a placeholder card; the Guide itself is a later segment.
+  - `/operator/settings`: a placeholder card naming what it will hold, the
+    operator's defaults for a new exercise's help contact and time zone
+    (AD-54), not yet stored.
+- **The switch offers every other configured account**, one *Switch to …*
+  per account, not just the second. The host keeps `FAKE_AUTH_ALT_*` as the
+  first alternate and adds `FAKE_AUTH_MORE` (`address=Name; …`), defaulting
+  to Aisha Bello and Priya Rao, so a local run switches among four with no
+  restart. The cookie names the account (its address), checked against the
+  configured list; anything else reads as the main account. Review Robin's
+  menu takes the same list, since the switch is the host's.
+
+Rejected: an account picker page (a menu of four needs no page); reading
+the accounts from Apply Desk's local directory (the host imports no app).
+
+### Blast radius (measured)
+
+Taken 2026-12-17 at `221d52553`.
+
+| What | Count | Command |
+|---|---|---|
+| Files naming the switch | 9 (3 under `cordware/`, 3 Apply Desk, 2 Review Robin, 1 test) | `grep -rln "fake_switch\|switch_allowed\|alternate_identity\|FAKE_AS_COOKIE" --include=*.py --include=*.html .` |
+| Files naming the alternate's settings | 12 | `grep -rln "fake_auth_alt\|FAKE_AUTH_ALT" --include=*.md --include=*.py .` |
+
+### PR ladder
+
+1. **Plan** (this item). Prose only.
+2. **The menu and its pages, scaffolded.** The three menu items, the three
+   pages as placeholder cards with real copy and the real version stamp,
+   tests on who sees what. Must not touch: the host's switch.
+3. **More accounts.** `cordware/identity.py` and `cordware/settings.py`:
+   the list, the cookie by address, `fake_switches`; both apps' menus list
+   them; tests, the guards kept (local only, never a super-admin's or the
+   main account's address). **Last build rung:** `diff-reviewer` on the
+   cumulative diff from rung 2's base.
+4. **Close** after the author's browser check.
+
+### Definition of done
+
+- Apply Desk's menu offers *Settings* (operators only), *Guide* and *About*
+  with the version stamp, each returning to the page it was opened from
+  (tests).
+- A local run's menu offers *Switch to …* for each other configured
+  account, in both apps; a cookie naming no configured account reads as
+  the main one; nothing of it outside `APP_ENV=local` (tests).
+- `### Doc impact` section present and current
+- `python3 tools/close_check.py AD1U.6` exits 0; any warning adjudicated
+- `spec-writer` run against the doc-impact specs; flags adjudicated
+- `### Status` compacted to intended vs done; answered open questions collapsed
+- `guide/todo_master.md` entries deleted; plan moved to `guide/archive/` + index row
+
+### Open questions
+
+- **What *Settings* holds once built**: recommended, the operator's
+  defaults for a new exercise (help contact, time zone), as Review Robin's
+  Settings holds its operator's. The author decides when it is taken.
+
+### Doc impact
+
+- `applydesk/spec/applications.md` — the account menu's items and the three pages.
+- `cordware/spec/identity.md` — the switch among several fake accounts, `FAKE_AUTH_MORE`.
+- `spec/settings_inventory.md` — `FAKE_AUTH_MORE`.
+- `applydesk/guide/todo_master.md` — the account-menu follow-up's pointer, then its deletion at close.

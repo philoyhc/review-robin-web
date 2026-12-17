@@ -940,7 +940,8 @@ Segments in order; each gets a plan in this folder when it starts.
 - **The account menu** (author, 2026-12-16): Apply Desk's holds the
   person, the theme, *Admin* and *Sign out*; it is to gain Review Robin's
   fuller set, *Settings*, *Guide* and *About* with the version stamp
-  (`app/web/templates/base.html`'s menu is the model).
+  (`app/web/templates/base.html`'s menu is the model). Planned as
+  `applydesk/guide/segment_AD1U_ui_adjustments.md` Item 6.
 - **Photo answers** (AD4E's close): a draft's photo is processed
   against the version the draft held, then the draft may move to the
   current one, so a later *Kept as* or ratio change could keep it at the
