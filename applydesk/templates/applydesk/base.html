@@ -1272,8 +1272,8 @@
                 {% if here_path != "/guide" %}<a href="{{ url('/guide') }}?return_to={{ here_path | urlencode }}" data-guide-entry>Guide</a>{% endif %}
                 {% if here_path != "/about" %}<a href="{{ url('/about') }}?return_to={{ here_path | urlencode }}" data-about-entry>About{% if settings_entry %} <small>version {{ app_version() }}</small>{% endif %}</a>{% endif %}
               </div>
-              {% set switch = fake_switch(request) %}{% if switch %}<div class="mg">
-                <a href="{{ host_url(switch.href) }}" data-switch-identity>{{ switch.label }}</a>
+              {% set switches = fake_switches(request) %}{% if switches %}<div class="mg">
+                {% for switch in switches %}<a href="{{ host_url(switch.href) }}" data-switch-identity>{{ switch.label }}</a>{% endfor %}
               </div>{% endif %}
               <div class="mg">
                 <a href="{{ host_url('/.auth/logout') }}">Sign out</a>

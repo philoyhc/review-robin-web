@@ -310,21 +310,17 @@ FAKE_AS_COOKIE = "cordware_fake_as"
 SWITCH_PATH = "/.cordware/switch-identity"
 
 
-def alternate_identity(settings: IdentitySettings) -> Identity | None:
-    """The second fake account, or None when none is set."""
-    email = settings.fake_auth_alt_email.strip()
-    if not email:
-        return None
+def _fake_account(
+    settings: IdentitySettings, email: str, name: str, principal: str = ""
+) -> Identity:
     # A blank ID is derived from the address, as Apply Desk's local
     # directory derives each account's (Codex on #4278), so picking the
     # person there and switching to them bind one person.
-    principal = settings.fake_auth_alt_principal_id.strip() or str(
-        uuid.uuid5(uuid.NAMESPACE_URL, f"mailto:{email.lower()}")
-    )
     return Identity(
-        principal_id=principal,
+        principal_id=principal.strip()
+        or str(uuid.uuid5(uuid.NAMESPACE_URL, f"mailto:{email.lower()}")),
         email=email,
-        name=settings.fake_auth_alt_name,
+        name=name,
         provider="fake",
         is_fake=True,
         is_alternate=True,
@@ -334,22 +330,60 @@ def alternate_identity(settings: IdentitySettings) -> Identity | None:
     )
 
 
+def alternates(settings: IdentitySettings | None = None) -> tuple[Identity, ...]:
+    """The fake accounts a local run may switch to, in order: the second
+    account (``FAKE_AUTH_ALT_*``, segment AD2X), then ``FAKE_AUTH_MORE``'s
+    (segment 21G). Never the main account's address nor a super-admin's
+    (applications that read super-admin by email would grant it, Codex on
+    #4278), and each address once."""
+    settings = _settings(settings)
+    found: list[Identity] = []
+    seen = {settings.fake_auth_email.strip().casefold()}
+    entries = [
+        (
+            settings.fake_auth_alt_email,
+            settings.fake_auth_alt_name,
+            settings.fake_auth_alt_principal_id,
+        )
+    ]
+    for pair in settings.fake_auth_more.split(";"):
+        email, _, name = pair.partition("=")
+        entries.append((email, name, ""))
+    for email, name, principal in entries:
+        email = email.strip()
+        key = email.casefold()
+        if not email or "@" not in email or key in seen or is_super_admin_email(key, settings):
+            continue
+        seen.add(key)
+        found.append(_fake_account(settings, email, name.strip() or email, principal))
+    return tuple(found)
+
+
+def alternate_identity(settings: IdentitySettings) -> Identity | None:
+    """The first account to switch to, or None when none is set."""
+    found = alternates(settings)
+    return found[0] if found else None
+
+
 def switch_allowed(settings: IdentitySettings | None = None) -> bool:
-    """Whether a local run may switch between its two fake accounts: fake
-    auth on, `APP_ENV=local` (the guard fake auth itself has), and a
-    second account set."""
+    """Whether a local run may switch among its fake accounts: fake auth
+    on, `APP_ENV=local` (the guard fake auth itself has), and another
+    account to switch to (`alternates`)."""
     s = _settings(settings)
-    alternate = s.fake_auth_alt_email.strip().casefold()
-    # Never the fake user's own address (the switch would only change
-    # names), nor a super-admin's: applications that read super-admin by
-    # email would grant it otherwise (Codex on #4278).
-    return (
-        s.allow_fake_auth
-        and is_local(s)
-        and bool(alternate)
-        and alternate != s.fake_auth_email.strip().casefold()
-        and not is_super_admin_email(alternate, s)
-    )
+    return s.allow_fake_auth and is_local(s) and bool(alternates(s))
+
+
+def chosen_alternate(request: Request, settings: IdentitySettings) -> Identity | None:
+    """The account `FAKE_AS_COOKIE` names, by address (segment 21G), or the
+    first for the cookie's older ``alt``; None for anything else, which
+    reads as the main account."""
+    asked = (request.cookies.get(FAKE_AS_COOKIE) or "").strip().casefold()
+    if not asked:
+        return None
+    found = alternates(settings)
+    if asked == "alt":
+        return found[0] if found else None
+    return next((a for a in found if (a.email or "").casefold() == asked), None)
 
 
 @dataclass(frozen=True)
@@ -360,36 +394,49 @@ class FakeSwitch:
     href: str
 
 
+def fake_switches(
+    request: Request,
+    settings: IdentitySettings | None = None,
+    *,
+    lands: tuple[str, str] | None = None,
+) -> tuple[FakeSwitch, ...]:
+    """*Switch to …*, one per other fake account (segment 21G), only for a
+    fake identity on a local run. Each comes back to this page, or, with
+    ``lands``, to the first path for the main account and the second for
+    any other (an application's own lobbies)."""
+    from urllib.parse import urlencode
+
+    cfg = _settings(settings)
+    if not switch_allowed(cfg):
+        return ()
+    signed_in = current_identity(request, settings)
+    if signed_in is None or not signed_in.is_fake:
+        return ()
+    here = request.url.path
+    if request.url.query:
+        here += "?" + request.url.query
+    current = (signed_in.email or "").casefold()
+    out: list[FakeSwitch] = []
+    targets = [("main", cfg.fake_auth_name)] + [(a.email or "", a.name) for a in alternates(cfg)]
+    for to, name in targets:
+        email = cfg.fake_auth_email if to == "main" else to
+        if email.strip().casefold() == current:
+            continue
+        back = here if lands is None else (lands[0] if to == "main" else lands[1])
+        query = urlencode({"to": to, "return_to": back})
+        out.append(FakeSwitch(label=f"Switch to {name}", href=f"{SWITCH_PATH}?{query}"))
+    return tuple(out)
+
+
 def fake_switch(
     request: Request,
     settings: IdentitySettings | None = None,
     *,
     lands: tuple[str, str] | None = None,
 ) -> FakeSwitch | None:
-    """*Switch to …* for the account menu, or None: only for a fake
-    identity on a local run with a second account set. It names the
-    account switched to and comes back to this page, or, with ``lands``,
-    to the first path for the main account and the second for the
-    alternate (an application's own lobbies)."""
-    from urllib.parse import urlencode
-
-    cfg = _settings(settings)
-    if not switch_allowed(cfg):
-        return None
-    signed_in = current_identity(request, settings)
-    if signed_in is None or not signed_in.is_fake:
-        return None
-    alternate = alternate_identity(cfg)
-    assert alternate is not None  # switch_allowed holds
-    on_alternate = request.cookies.get(FAKE_AS_COOKIE) == "alt"
-    other = cfg.fake_auth_name if on_alternate else alternate.name
-    here = request.url.path
-    if request.url.query:
-        here += "?" + request.url.query
-    if lands is not None:
-        here = lands[0] if on_alternate else lands[1]
-    query = urlencode({"to": "main" if on_alternate else "alt", "return_to": here})
-    return FakeSwitch(label=f"Switch to {other}", href=f"{SWITCH_PATH}?{query}")
+    """The first of `fake_switches`, or None (segment AD2X's one switch)."""
+    found = fake_switches(request, settings, lands=lands)
+    return found[0] if found else None
 
 
 _missing_headers = 0
@@ -445,9 +492,9 @@ def current_identity(request: Request, settings: IdentitySettings | None = None)
     identity = _identity_from_easy_auth_headers(request)
     if identity is None and cfg.allow_fake_auth:
         identity = _fake_identity(cfg)
-        # The second fake account, picked from the account menu (AD2X).
-        if request.cookies.get(FAKE_AS_COOKIE) == "alt" and switch_allowed(cfg):
-            identity = alternate_identity(cfg)
+        # Another fake account, picked from the account menu (AD2X, 21G).
+        if switch_allowed(cfg):
+            identity = chosen_alternate(request, cfg) or identity
     if identity is None or settings is None:
         return identity
     return replace(identity, resolved_with=settings)

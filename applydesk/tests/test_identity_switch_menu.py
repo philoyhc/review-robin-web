@@ -23,6 +23,21 @@ def test_the_account_menu_switches_identity(monkeypatch: pytest.MonkeyPatch) -> 
     assert "data-switch-identity>Switch to Local Operator</a>" in client.get("/applydesk/me").text
 
 
+def test_the_menu_lists_every_other_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Segment 21G: one *Switch to …* per other configured account."""
+    monkeypatch.setattr(identity_settings, "fake_auth_alt_email", "divya.petrova@example.edu")
+    monkeypatch.setattr(identity_settings, "fake_auth_alt_name", "Divya Petrova")
+    monkeypatch.setattr(
+        identity_settings,
+        "fake_auth_more",
+        "aisha.bello@example.edu=Aisha Bello; priya.rao@example.edu=Priya Rao",
+    )
+    page = TestClient(host_with(("applydesk",))[0]).get("/applydesk/me").text
+    assert page.count("data-switch-identity") == 3
+    for name in ("Divya Petrova", "Aisha Bello", "Priya Rao"):
+        assert f"data-switch-identity>Switch to {name}</a>" in page
+
+
 def test_each_switch_lands_on_its_lobby(monkeypatch: pytest.MonkeyPatch) -> None:
     """The author's check (2026-11-29): to the second account lands on the
     User Lobby, back to the operator on the Operator Lobby, from any page."""
@@ -46,6 +61,7 @@ def test_each_switch_lands_on_its_lobby(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_no_second_account_no_menu_item(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(identity_settings, "fake_auth_alt_email", "")
+    monkeypatch.setattr(identity_settings, "fake_auth_more", "")
     page = TestClient(host_with(("applydesk",))[0]).get("/applydesk/me").text
     assert "data-switch-identity" not in page
 

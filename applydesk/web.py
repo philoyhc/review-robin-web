@@ -27,7 +27,7 @@ from starlette.responses import Response
 from applydesk import sample_data, tones, workflow
 from applydesk.gate import is_operator
 from applydesk.gate import viewer as gate_viewer
-from cordware.identity import FakeSwitch, current_identity, fake_switch, institution_name
+from cordware.identity import FakeSwitch, current_identity, fake_switches, institution_name
 
 
 def root_path(request: HTTPConnection) -> str:
@@ -86,11 +86,11 @@ _add_globals(templates.env, url=_url, is_here=_is_here, host_url=_host_url)
 # A local run's *Switch to …* in the account menu (segment AD2X): to the
 # second account lands on the User Lobby, back to the operator on the
 # Operator Lobby (author, 2026-11-29).
-def _fake_switch(request: Request) -> FakeSwitch | None:
-    return fake_switch(request, lands=(url_path(request, "/operator"), url_path(request, "/me")))
+def _fake_switches(request: Request) -> tuple[FakeSwitch, ...]:
+    return fake_switches(request, lands=(url_path(request, "/operator"), url_path(request, "/me")))
 
 
-_add_globals(templates.env, fake_switch=_fake_switch)
+_add_globals(templates.env, fake_switches=_fake_switches)
 
 
 def app_version() -> str:

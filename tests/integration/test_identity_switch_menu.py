@@ -16,8 +16,10 @@ def test_the_top_bar_offers_the_switch_on_a_local_run(
     monkeypatch.setattr(identity_settings, "allow_fake_auth", True)
     monkeypatch.setattr(identity_settings, "fake_auth_alt_email", "divya.petrova@example.edu")
     monkeypatch.setattr(identity_settings, "fake_auth_alt_name", "Divya Petrova")
+    monkeypatch.setattr(identity_settings, "fake_auth_more", "priya.rao@example.edu=Priya Rao")
     page = mounted_client.get("/reviewrobin/operator/sessions").text
     assert "data-switch-identity>Switch to Divya Petrova</a>" in page
+    assert "data-switch-identity>Switch to Priya Rao</a>" in page  # segment 21G
 
 
 def test_no_switch_without_fake_auth(
