@@ -107,7 +107,9 @@ def add_landing_page(host: FastAPI, links: Sequence[LandingLink]) -> None:
 
     @host.get("/about", include_in_schema=False, name="cordware_about")
     def about(request: Request) -> Response:
-        """The host's About (segment 21G): what Cordware is, and the version."""
+        """The host's About (segment 21G): what Cordware is, and its own
+        version, ``CORDWARE_VERSION``: only a change to the host moves it
+        (author, 2026-12-17)."""
         identity = current_identity(request)
         return _templates.TemplateResponse(
             request,
@@ -118,7 +120,7 @@ def add_landing_page(host: FastAPI, links: Sequence[LandingLink]) -> None:
                 "top_line": institution_name(),
                 "root": request.scope.get("root_path", ""),
                 "on_about": True,
-                "version": app_version(),
+                "version": app_version("cordware"),
             },
         )
 

@@ -28,7 +28,8 @@ def test_an_application_reads_its_own_version_first(monkeypatch: pytest.MonkeyPa
 def test_the_landing_page_has_about(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(identity_settings, "app_env", "local")
     monkeypatch.setattr(identity_settings, "allow_fake_auth", True)
-    monkeypatch.setenv("APP_VERSION", "2026-12-17 09:00 UTC abc1234")
+    monkeypatch.setenv("APP_VERSION", "2026-12-16 15:20 UTC 32c9440")
+    monkeypatch.setenv("CORDWARE_VERSION", "2026-12-17 09:00 UTC abc1234")  # the host's own
     client = TestClient(create_app(apps=()))
     landing = client.get("/").text
     assert 'href="/about" data-about-entry>About</a>' in landing

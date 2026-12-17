@@ -3,8 +3,10 @@
 Cordware's release sets ``APP_VERSION`` for the whole import and, from
 21G rung 4, ``<APP>_VERSION`` per application (``REVIEWROBIN_VERSION``,
 ``APPLYDESK_VERSION``, ...; the host's registry key, upper-cased): the
-last imported commit that changed that application. An application reads
-its own, then ``APP_VERSION``, then ``dev``."""
+last imported commit that changed that application. The host's landing
+page reads ``CORDWARE_VERSION`` alike: a change to the shared host moves
+the landing page's version alone, not the applications' (author,
+2026-12-17). Each reads its own, then ``APP_VERSION``, then ``dev``."""
 
 from __future__ import annotations
 
