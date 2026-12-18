@@ -296,6 +296,12 @@ linked from the account menu (wherever it has other entries; not on
 the not-registered page or a no-grant viewer's `403` page) and from the
 notice on every page that names students.
 
+**About** (`/about`, `residentialapps/supportlogs/routes_about.py`): what
+Support Logs is and its version, `SUPPORTLOGS_VERSION`. It is open to
+anyone who reaches Support Logs, as the explainer is, and is the last of
+the account menu's entries, after *Who can see what*, carrying `?as=` and
+`return_to` (a path within the mount, else Home).
+
 Copy keeps two words apart (author, 2026-11-07): **agree** for consent
 to an action going ahead (a share, a team, a handover, a sys admin's on
 someone's behalf), **acknowledge** for having seen information sent on

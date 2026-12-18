@@ -36,9 +36,16 @@ Taken 2026-12-17 at `04fb5ae2f`.
 
 ## Status
 
-- **2026-12-17, rung 2:** `FAKE_AUTH_MORE` defaults to Priya Rao and Prof Ivan Petrov, panel members, not the Decision's Aisha Bello: she is a sample applicant, and her name in the menu broke Apply Desk's check that a confidential gate's page names no applicant. `fake_switch` retired for `fake_switches`.
-- **2026-12-17, ruling:** a change to the shared host (`cordware/`) moves the landing page's version alone (`CORDWARE_VERSION`), never the applications'. Rung 4's importer records `cordware/` as the host's folder.
-- **2026-12-17, rung 3:** the cumulative read (rungs 2–3) found a missing way back from Residential's About, Residential's narrow toggle after its entries, a no-switch test that could not fail and the Apply Desk seed binding by position; all fixed in rung 3.
+**Closed 2026-12-18**, after the author's browser check (all five steps passed). The ladder ran as planned: plan #4484; rung 2 #4485 (more accounts); rung 3 #4486 (About everywhere, per-app version reading); rung 4 philoyhc/cordware#248 (the importer's `apps` record and the release's `<APP>_VERSION`).
+
+Decisions confirmed at build:
+- **Default accounts** are Priya Rao and Prof Ivan Petrov, panel members, not the Decision's Aisha Bello: a sample applicant's name in the menu broke Apply Desk's check that a confidential gate's page names no applicant.
+- **The host's own version** (author, 2026-12-17): a change to `cordware/` moves only the landing page's `CORDWARE_VERSION`, never an application's.
+- **GitHub's commit list, not `git log`**: the import fetches one commit and no history, so the importer asks GitHub for each folder's last change, and `verify` asks again.
+- **Residential's About** is drawn for the sample viewer it was opened as; a not-registered page keeps its static bar. Utilities' About from a page a form posted goes back to the tool's own page.
+- **Residential's pages ignore the switch** (author, 2026-12-18): they follow the sample viewer (`?as=`), so a switch changes only the menu; recorded as a stub in `residentialapps/guide/todo_master.md`.
+
+Reads: one `diff-reviewer` read of rungs 2–3 (base `13ce4ca46`), which found four defects (Residential's About with no way back, Residential's narrow toggle after the entries, a no-switch test that could not fail, the Apply Desk seed binding by position) and the dead `fake_switch`, all fixed in rung 3. Codex found one plan gap (#4484, the read's placement) and two defects on #4486 (Residential's About with the administrator's bar; Utilities' About recording a POST-only path), all fixed.
 
 ## PR ladder
 
@@ -61,11 +68,12 @@ Taken 2026-12-17 at `04fb5ae2f`.
 
 ## Open questions
 
-- **What Utilities' and Residential's About say beyond the version**: recommended, one line on what the application is, from each package's README. The author decides at the browser check.
+- **What Utilities' and Residential's About say beyond the version**: one line on what the application is; passed at the author's browser check (2026-12-18).
 
 ## Out of scope
 
 - *Settings* and *Guide* pages where an application has none: they come with that application's own segments.
+- Residential's pages following the signed-in account rather than the sample viewer: the wiring's (stub in `residentialapps/guide/todo_master.md`).
 
 ## Doc impact
 
@@ -74,3 +82,9 @@ Taken 2026-12-17 at `04fb5ae2f`.
 - `spec/settings_inventory.md` — `FAKE_AUTH_MORE`; the per-app `<APP>_VERSION`.
 - `docs/deployment.md` — the release's per-app `<APP>_VERSION` beside `APP_VERSION`.
 - `applydesk/guide/segment_AD1U_ui_adjustments.md` — Item 6's rung 3 moved here.
+- `utilityapps/spec/utilities.md` — `/about`, and *About* after *Admin* in the menu (added at build).
+- `residentialapps/spec/residentialops_ui.md` — `/about`, last of the account menu's entries, drawn for the viewer it was opened as (added at build).
+- `residentialapps/spec/supportlogs_ui.md` — `/about`, last of the account menu's entries after *Who can see what* (added at build).
+- `cordware/spec/host.md` — "Identity switch": the cookie by address, `to=main` (found at the close).
+- `applydesk/spec/applications.md` — the menu's switches, one per other account (found at the close).
+- `residentialapps/guide/todo_master.md` — a stub: Residential's pages follow the sample viewer (`?as=`), not the signed-in account, so a switch changes only the menu (author, 2026-12-18).

@@ -81,7 +81,8 @@ while the app was down fires on the next pass or request (a release-window stamp
 | `GRAPH_APP_CLIENT_SECRET` / `GRAPH_APP_MI_CLIENT_ID` | unset | The registration's credential: a client secret (a Key Vault reference), used whenever set, or the client ID of the user-assigned managed identity its federated credential trusts (which needs the `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` App Service supplies). |
 | `UTILITYAPPS_MAIL_CLOCK_SECONDS` | `0` (off) | Seconds between passes of the Utilities mail proof of concept's clock, which sends its queued messages with nobody signed in (`utilityapps/spec/utilities.md`); `30` on a deployment that runs it. |
 | `ALLOW_FAKE_AUTH` | `false` | Local only; the host refuses to start with it on outside `APP_ENV=local`. |
-| `APP_VERSION` | `dev` | Labels the build beside About, for operators. |
+| `APP_VERSION` | `dev` | Labels the build beside About, for operators. The release's, for the whole import; each application's fallback. |
+| `REVIEWROBIN_VERSION`, `APPLYDESK_VERSION`, `UTILITIES_VERSION`, `RESIDENTIALOPS_VERSION`, `SUPPORTLOGS_VERSION`, `CORDWARE_VERSION` | `APP_VERSION` | Each application's own version on its About page (`CORDWARE_VERSION`: the landing page's), set by the release from the importer's record of that application's last change. A change to the shared host moves only `CORDWARE_VERSION` (`spec/settings_inventory.md`). |
 
 `AUDIT_STRICT_MODE` and the `FAKE_AUTH_*` settings are for tests and
 local runs (`docs/local_setup.md`).

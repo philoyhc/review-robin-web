@@ -63,6 +63,7 @@ does the other applications' probes. Cordware's deployment excluded it on
 |---|---|---|
 | Index | `/` (the bare mount) | Resolves the viewer, `401` with none. The platform super-admin sees every tool as a card from `utilityapps/tools.py`, in its order, four across. A listed user (see Access) sees the cards of the tools granted to them, never naming the others, or "No tools have been given to you yet." when they hold none. Anyone not listed gets `403`. Each tool gates its own routes. |
 | Admin | `/admin`, with the routes under it | The platform super-admin only (see Admin page) |
+| About | `/about` | The account menu's *About*, last of its entries (`cordware/spec/header_chrome.md` §4). Any signed-in viewer, `401` with none (not gated by access). See About page |
 | Email Address Checker | `/email-check/` and the steps it posts to | The super-admin and users granted it (`utilityapps/spec/email_check.md` "Access") |
 | Calibrator | `/calibrator/` and the routes it posts to | The super-admin and users granted it (`utilityapps/spec/calibrator.md` "Access"). A card of kind "Tool" on the index, like the Email Address Checker's |
 | Telegram egress probe | `/diagnostics/telegram-egress`, and `…/run` it posts to | The super-admin and users granted it. An operator diagnostic |
@@ -103,6 +104,16 @@ Segment U8 (`utilityapps/guide/archive/segment_U8_admin_and_grants.md`).
 - **Binding is by Entra object ID** (`Identity.principal_id`, compared
   lower-cased), never by an address (`cordware/spec/identity.md` "Matching
   a person"). The name and address kept on a row are display snapshots.
+
+## About page
+
+`/about` (`utilityapps/routes_about.py`): one line on what Utilities is and
+its version, `UTILITIES_VERSION` (else `APP_VERSION`, else `dev`;
+`spec/settings_inventory.md`). It goes back to `return_to` when that is a
+path within the mount (one starting `/` but not `//` or `/\`), else to
+All tools. The menu records the page it was opened from as `return_to`;
+on a page a form posted, that is the tool's own page above it (the path's
+parent), which a GET reaches.
 
 ## Admin page
 

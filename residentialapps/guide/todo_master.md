@@ -4,7 +4,7 @@
 
 ## Stubs
 
-None open.
+- **A switch of account changes only the menu** (author, 2026-12-18, at segment 21G's browser check). Residential's pages are drawn for a sample viewer chosen by `?as=`, not the signed-in account, so *Switch to …* on a local run changes who the account menu names and nothing else. It waits on the wiring (segment 1B items 2–5), when pages read the signed-in identity.
 
 ## Rulings (author, 2026-10-25)
 

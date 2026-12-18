@@ -129,10 +129,10 @@ exercise and application pages only to the people named there.
   Lobby* (`/me`) then *All applications*, the Light/Dark toggle and the
   account menu, which carries *Admin* for Admins and the platform super-admin
   (`cordware/spec/header_chrome.md` §4) and, under the name, a line reading
-  *super admin* or *admin*. On a local run with a second fake account, the
-  menu's *Switch to …* lands on `/me` for the second account and on
-  `/operator` coming back (`cordware.identity.fake_switch`'s `lands`, passed
-  by `web.py`), not on the page left. Each lobby's H1 and tab read its name, as Review Robin's
+  *super admin* or *admin*. On a local run with other fake accounts, the
+  menu's *Switch to …*, one per other account, lands on `/me` for any of them
+  and on `/operator` for the main account (`cordware.identity.fake_switches`'
+  `lands`, passed by `web.py`), not on the page left. Each lobby's H1 and tab read its name, as Review Robin's
   do (author, 2026-11-13). An exercise's operator pages add Review Robin's chrome
   under a breadcrumb (ruling 14, segment AD1D): *Exercise Home*
   double-height on the left; a Setup row (Process, Visibility, Invitees while shown (segment AD2N), Form, Panels,
