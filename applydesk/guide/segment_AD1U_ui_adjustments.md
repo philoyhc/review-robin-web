@@ -321,6 +321,12 @@ Taken 2026-12-17 at `221d52553`.
 | Files naming the switch | 9 (3 under `cordware/`, 3 Apply Desk, 2 Review Robin, 1 test) | `grep -rln "fake_switch\|switch_allowed\|alternate_identity\|FAKE_AS_COOKIE" --include=*.py --include=*.html .` |
 | Files naming the alternate's settings | 12 | `grep -rln "fake_auth_alt\|FAKE_AUTH_ALT" --include=*.md --include=*.py .` |
 
+### Status
+
+**Closed 2026-12-18**, after the author's browser check (both steps passed). Intended versus done: the plan #4482 and the scaffold #4483 landed as written (the three menu items, the three pages, `web.back_link` and `web.app_version`); rung 3, more accounts to switch to, moved to segment 21G and shipped there for every application (#4485, #4486, philoyhc/cordware#248), where `FAKE_AUTH_MORE` defaults to Priya Rao and Prof Ivan Petrov rather than this item's Aisha Bello, and About reads `APPLYDESK_VERSION` ahead of `APP_VERSION`.
+
+Reads: the scaffold's one `diff-reviewer` read found the Archive's back label, a duplicated helper, where the version is read, a stale comment and a missing Doc impact bullet, all fixed in #4483; Codex found the account pages missing as back destinations, fixed there too. The switch's code was read with 21G's rungs.
+
 ### PR ladder
 
 1. **Plan** (this item). Prose only.
@@ -350,9 +356,7 @@ Taken 2026-12-17 at `221d52553`.
 
 ### Open questions
 
-- **What *Settings* holds once built**: recommended, the operator's
-  defaults for a new exercise (help contact, time zone), as Review Robin's
-  Settings holds its operator's. The author decides when it is taken.
+- **What *Settings* holds once built**: the operator's defaults for a new exercise (help contact, time zone), as the placeholder says; decided when the page is taken.
 
 ### Doc impact
 

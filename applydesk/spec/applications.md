@@ -127,12 +127,16 @@ exercise and application pages only to the people named there.
   Review Robin's bar names Review Robin; author, 2026-11-13), a switcher of the
   *Operator Lobby* (`/operator/exercises`, operators only) and the *User
   Lobby* (`/me`) then *All applications*, the Light/Dark toggle and the
-  account menu, which carries *Admin* for Admins and the platform super-admin
-  (`cordware/spec/header_chrome.md` §4) and, under the name, a line reading
-  *super admin* or *admin*. On a local run with other fake accounts, the
-  menu's *Switch to …*, one per other account, lands on `/me` for any of them
-  and on `/operator` for the main account (`cordware.identity.fake_switches`'
-  `lands`, passed by `web.py`), not on the page left. Each lobby's H1 and tab read its name, as Review Robin's
+  account menu: under the name, a line reading *super admin* or *admin*, then
+  in order *Settings* (operators only), *Admin* (Admins and the platform
+  super-admin), *Guide*, *About* (operators also see `version …` after it), on
+  a local run *Switch to …*, one per other account, and *Sign out*
+  (`cordware/spec/header_chrome.md` §4). Each of the four carries
+  `?return_to=` the page it was opened from and is hidden on its own page. The
+  switch lands on `/me` for any other account and on `/operator` for the main
+  account (`cordware.identity.fake_switches`' `lands`, passed by `web.py`),
+  not on the page left. In Residential's applications the switch changes
+  nothing shown yet. Each lobby's H1 and tab read its name, as Review Robin's
   do (author, 2026-11-13). An exercise's operator pages add Review Robin's chrome
   under a breadcrumb (ruling 14, segment AD1D): *Exercise Home*
   double-height on the left; a Setup row (Process, Visibility, Invitees while shown (segment AD2N), Form, Panels,
@@ -162,6 +166,8 @@ exercise and application pages only to the people named there.
   | The landing, `/` and `/operator` | Any operator (so a deployed operator lands on the Lobby); anyone else signed in lands on the User Lobby (`gate.landing`) |
   | `/me`, `/me/exercises/<id>/…` except dossiers | Anyone signed in (`gate.signed_in`); each page then answers only the person it concerns ("The User Lobby") |
   | `/me/exercises/<id>/dossiers/<dossier>` and its photos | Anyone signed in, then the dossier's own check: the exercise's operators, or an evaluator paired with it at a gate in its window (`evaluators.access`; "The dossier"); anyone else 404 |
+  | `/about`, `/guide` | Anyone signed in (`gate.signed_in`) |
+  | `/operator/settings` | Operators only; anyone else a 404 |
 
   The switcher's *User Lobby* is offered to anyone signed in. A dossier's
   *View as evaluators see it* opens for the exercise's operators.
@@ -186,6 +192,18 @@ exercise and application pages only to the people named there.
   - A sign-in with no tenant or object ID cannot be bound and has no access
     (the super-admin excepted, who reaches the Admin pages and the Lobby but can
     make or adopt an exercise only once bound).
+- **The account menu's pages** (`applydesk/routes_account.py`), each opening
+  with *← Back to …*, named by where the menu was opened (`web.back_link`):
+  *Operator Lobby*, *the exercise*, *Admin*, *User Lobby*, or *About*,
+  *Guide* or *Settings* when opened from one another. A `return_to` that is
+  not a whole Apply Desk page path (off-host, with a query or fragment, or
+  unrecognized) falls back to the viewer's lobby.
+  - **`/about`**: a card saying what Apply Desk is, `version …` (`APPLYDESK_VERSION`,
+    else `APP_VERSION`, else `dev`) and an *Access* card.
+  - **`/guide`**: a placeholder card; the Guide is not written.
+  - **`/operator/settings`**: a placeholder card naming what it will hold, an
+    operator's defaults for a new exercise's help contact and time zone; nothing
+    is stored.
 - **Admin** (`/admin/…`): the pages of Admins and the super-admin, laid out as Review Robin's
   Admin and reached, as it is, from the account menu's *Admin* (which opens
   *Accounts Management*), not the switcher. Every page has *← Back*, the
