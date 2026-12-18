@@ -87,9 +87,11 @@ job (RRW's, in `spec/architecture.md` "URL emission"). Easy Auth's
 
 `add_identity_switch(host)` registers `GET /.cordware/switch-identity`
 (`SWITCH_PATH`, `cordware/spec/identity.md` "The second fake account")
-ahead of any mount. While `switch_allowed` holds, `to=alt` sets
-`cordware_fake_as=alt` (path `/`, `HttpOnly`, `SameSite=Lax`) and any other
-`to` clears it, then a 303 to `return_to`. `return_to` is kept only when it
+ahead of any mount. While `switch_allowed` holds, `to=<address>` naming one
+of `alternates()` sets `cordware_fake_as` to that address, casefolded (path
+`/`, `HttpOnly`, `SameSite=Lax`), `to=alt` (the default) the first of them,
+and `to=main` or any other value clears it, then a 303 to `return_to`
+(segment 21G). `return_to` is kept only when it
 is a path on this host: one not starting `/`, starting `//`, or holding a
 backslash goes to `/` instead, so the switch never redirects off the host.
 Anywhere else, the route is a **404**.

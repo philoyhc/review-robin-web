@@ -477,11 +477,11 @@ pattern), `spec/operator_ui_concept.md` (chrome-detour return-to-origin).
 Listed for context — these are not operator-determined. Set in
 `.env` locally and via Azure App Service "Application settings" in
 deployed environments. Source: `app/config.py`, except `LOG_LEVEL` and
-`CORDWARE_APPS`, which are the host's (`cordware/main.py`), and the thirteen
+`CORDWARE_APPS`, which are the host's (`cordware/main.py`), and the
 identity settings (`APP_ENV`, `ALLOW_FAKE_AUTH`, `FAKE_AUTH_PRINCIPAL_ID`,
 `FAKE_AUTH_EMAIL`, `FAKE_AUTH_NAME`, `FAKE_AUTH_TENANT_ID`, `FAKE_AUTH_UPN`,
 `FAKE_AUTH_MAIL`, `FAKE_AUTH_ALT_PRINCIPAL_ID`, `FAKE_AUTH_ALT_EMAIL`,
-`FAKE_AUTH_ALT_NAME`, `FAKE_AUTH_SUPER_ADMIN`, `SUPER_ADMIN_EMAILS`), which are
+`FAKE_AUTH_ALT_NAME`, `FAKE_AUTH_MORE`, `FAKE_AUTH_SUPER_ADMIN`, `SUPER_ADMIN_EMAILS`), which are
 Cordware's: `IdentitySettings` in
 `cordware/settings.py`, read from the same root `.env` under the names and
 defaults below (contract: `cordware/spec/identity.md`). RRW reads them only
@@ -491,7 +491,9 @@ stay RRW's.
 | Var | Default | Purpose |
 |---|---|---|
 | `APP_ENV` | `local` | `local` / `dev` / `prod`. Any value but `local` turns on the boot-time checks: RRW's startup fails when `OPERATOR_EMAILS` and `SYS_ADMIN_EMAILS` are both empty (`app/config.py`), and the host logs a warning when no super-admin is configured (`super_admin.unconfigured`, `cordware/spec/host.md`). Only `local` permits fake auth. |
-| `APP_VERSION` | `dev` | Labels the build in the account menu (operators and sys admins), on the About page and on Admin → System Status. Cordware's release deploy sets it to the imported commit's first seven characters. |
+| `APP_VERSION` | `dev` | The release's version for the whole import: the imported commit's first seven characters. Every application's fallback when its own is unset (below). |
+| `REVIEWROBIN_VERSION` | unset | Review Robin's version: the build label in the account menu (operators and sys admins), on the About page and on Admin → System Status. `app/config.py` reads it ahead of `APP_VERSION`. |
+| `APPLYDESK_VERSION`, `UTILITIES_VERSION`, `RESIDENTIALOPS_VERSION`, `SUPPORTLOGS_VERSION`, `CORDWARE_VERSION` | unset | Each application's own version on its About page; `CORDWARE_VERSION` is the host's landing page. `cordware/version.py` reads the application's own, then `APP_VERSION`, then `dev`. Cordware's release sets each from the importer's record of that application's last change; a change to the shared host moves only `CORDWARE_VERSION`. |
 | `CORDWARE_INSTITUTION_NAME` | empty | The workspace default for the top bar's top line, trimmed; empty means no top line. A Cordware platform setting read through `cordware.identity.institution_name()` (`cordware/spec/identity.md`); an operator's `users.unit` replaces it on their sessions (`cordware/spec/header_chrome.md` §6). |
 | `ALLOW_FAKE_AUTH` | `False` | When `True`, a request without Easy Auth headers is the fake user instead of a 401. **Enforced, not advisory:** with it on and `APP_ENV` not `local`, the host refuses to start (`cordware/spec/host.md` "Fake-auth guard"). |
 | `FAKE_AUTH_PRINCIPAL_ID` | `local-dev` | Fake-auth identity slot. |
@@ -500,9 +502,10 @@ stay RRW's.
 | `FAKE_AUTH_TENANT_ID` | `local-tenant` | Fake-auth identity slot: the fake identity's `tenant_id`. |
 | `FAKE_AUTH_UPN` | empty | Fake-auth identity slot: the fake identity's `upn`; blank is `FAKE_AUTH_EMAIL`. Set apart from the email to try an alias locally. |
 | `FAKE_AUTH_MAIL` | empty | Fake-auth identity slot: the fake identity's `mail`; blank is `FAKE_AUTH_EMAIL`. |
-| `FAKE_AUTH_ALT_PRINCIPAL_ID` | empty | The second fake account's object ID (segment AD2X); blank derives it from `FAKE_AUTH_ALT_EMAIL`, as a local run's directory derives each account's, so a directory pick and a switch bind one person. |
-| `FAKE_AUTH_ALT_EMAIL` | `divya.petrova@example.edu` | The second fake account a local run switches to from the account menu (*Switch to …*, `cordware.identity.fake_switch`); blank turns the switch off. Honored only with `ALLOW_FAKE_AUTH` on and `APP_ENV=local`; never the super-admin. |
-| `FAKE_AUTH_ALT_NAME` | `Divya Petrova` | The second fake account's name. |
+| `FAKE_AUTH_ALT_PRINCIPAL_ID` | empty | The first alternate's object ID; blank derives it from `FAKE_AUTH_ALT_EMAIL`, as a local run's directory derives each account's, so a directory pick and a switch bind one person. |
+| `FAKE_AUTH_ALT_EMAIL` | `divya.petrova@example.edu` | The first fake account a local run switches to from the account menu (*Switch to …*, `cordware.identity.fake_switches`); blank leaves only `FAKE_AUTH_MORE`'s. Honored only with `ALLOW_FAKE_AUTH` on and `APP_ENV=local`; never the super-admin. |
+| `FAKE_AUTH_ALT_NAME` | `Divya Petrova` | The first alternate's name. |
+| `FAKE_AUTH_MORE` | `priya.rao@example.edu=Priya Rao; ivan.petrov@example.edu=Prof Ivan Petrov` | Further accounts to switch among after the first: `address=Name` pairs separated by `;`; blank, none. Same guard and rules as `FAKE_AUTH_ALT_EMAIL` (`cordware/spec/identity.md` "The second fake account"). |
 | `FAKE_AUTH_OPERATOR` | `True` | Sandbox-only: the fake identity is seeded as operator. Honored only for the fake identity (`Identity.is_fake`), which exists only while `ALLOW_FAKE_AUTH` is `True`; inert in deployed envs. |
 | `FAKE_AUTH_SYS_ADMIN` | `True` | Sandbox-only: the fake identity is seeded as sys-admin (admin tier). Same gating. |
 | `FAKE_AUTH_SUPER_ADMIN` | `True` | Sandbox-only: the fake identity is treated as **super-admin** — its email is folded into the effective super-admin list by `cordware.identity`. Honored only when `ALLOW_FAKE_AUTH` is also `True`, so the localhost operator holds super-admin for testing with zero env coordination; inert in deployed envs. |

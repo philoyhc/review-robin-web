@@ -16,8 +16,8 @@ address the applications match on, the UPN and the mail beside it
 (author, 2026-10-26 and 2026-10-31). The raw claims Easy Auth passed
 are a super-admin's alone, since they carry session internals; never
 for the fake identity. The details are the viewer's own sign-in, so the
-page is never cached. The bar's account menu offers no *Switch to …*
-here (author, 2026-12-07).
+page is never cached. The bar's account menu offers *About* and, on a
+local run, *Switch to …* (segment 21G).
 """
 
 from __future__ import annotations

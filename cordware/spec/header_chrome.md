@@ -73,34 +73,38 @@ switcher static, without the ▾, as Residential's does.
 
 ## 4. The account menu
 
-The avatar opens it, in every application; it holds Sign out.
+The avatar opens it, in every application and on the host's landing page,
+in one order:
 
 1. **Who**: the display name in bold; under it the email and the tier,
    "super admin" or "sys admin" when held. Lets a viewer on a shared
    computer confirm who is signed in, which "Signed in as" did.
-2. **Application entries**, each only for a viewer who may use it:
-   - Review Robin: **Settings** (operators and sys admins), **Admin**
-     (sys admins), **Guide** (a viewer who resolves a Guide audience, the
-     fail-open `guide_hidden` flag), **About**, with the
-     version beside it for operators and sys admins.
-   - Residential: **Sys admin**, for a viewer who holds it; in Support
-     Logs, **Who can see what**, its staff explainer (2026-11-07); Guide
-     and About when they exist.
-   - Utilities: **Admin**, for the platform super-admin (the page that
-     grants tools to people; `utilityapps/spec/utilities.md` "Admin
-     page"), omitted on the Admin page itself.
-3. **Under 640 px**: the Light/Dark toggle and the viewer's name.
-4. **Sign out**, last, its own group: `/.auth/logout`. On a local run with
-   a second fake account, **Switch to …** (the other account's name) is a
-   group of its own just above it (`fake_switch`,
-   `cordware/spec/identity.md` "The second fake account"); it is absent
-   anywhere else (segment AD2X), and from Utilities and the host's landing
-   page altogether (author, 2026-12-07).
+2. **Under 640 px only**: the Light/Dark toggle (the name already heads the
+   menu), right after who and before the entries.
+3. **The application's entries**, in the fixed order **Settings, Admin,
+   Guide, About**, each only where the application has it and the viewer
+   may use it (§8 lists them). Review Robin shows the version beside About
+   for operators and sys admins. Residential's *Sys admin* is its Admin;
+   Support Logs' *Who can see what* (its staff explainer) sits between
+   Admin and About.
+4. **On a local run, Switch to …**: one entry per other configured fake
+   account, naming it, as a group of its own (`fake_switches`,
+   `cordware/spec/identity.md` "The second fake account"). Absent
+   anywhere else.
+5. **Sign out**, last, its own group: `/.auth/logout`.
 
-- **Return to origin is kept.** Settings, Admin, Guide and About still
-  carry `?return_to=` the current page.
+- **Return to origin is kept** where the page has a way back: Review
+  Robin's and Apply Desk's Settings, Admin, Guide and About, and the About
+  of Utilities and both Residential applications, carry `?return_to=` the
+  current page; Support Logs' About also the sample viewer (`?as=`).
+  Utilities' Admin, Residential's *Sys admin* and *Who can see what*, and
+  the landing page's About (whose way back is the landing page itself)
+  carry none.
 - **An entry is omitted on its own page**: no Settings on
   Settings, no About on About, and none of them on Sign-in details.
+- **The switch is the same everywhere**: the same accounts in every
+  application and on the landing page. A page with no entries registered
+  keeps its static bar.
 - **Guide sits here, not in the switcher** (author, 2026-11-02): it is
   help, not a place.
 
@@ -188,22 +192,24 @@ own bar to it.
   account menu (§4), the top line's fallback to the workspace default
   (§6), and the toggle moving into the menu under 640 px. Sys admin is an
   account-menu entry, as Review Robin's Settings and Admin are. Its
-  switcher's places and tabs are its own.
+  switcher's places and tabs are its own. Residential Operations'
+  entries end with About;
+  Support Logs' are Sys admin (when held), Who can see what, About.
 - **Apply Desk**: the bar of §2–§4 in
   `applydesk/templates/applydesk/base.html`; its top line is the
   workspace default until its operators have Units.
 - **Utilities**: the bar of §2–§4 in
   `utilityapps/templates/utilities/base.html`, built from Apply Desk's in
   its amber; its top line is the workspace default. The switcher's places
-  are All tools, then Cordware's All applications. The account menu holds
-  who and Sign out; no *Switch to …*, even on a local run (author,
-  2026-12-07). *Admin* is its one application entry (§4).
+  are All tools, then Cordware's All applications. The account menu's
+  entries are Admin (the super-admin, omitted on the Admin page), then
+  About.
 - **The host's landing page** (`cordware/spec/host.md` "Landing page"):
   the bar of §2–§4 in `cordware/web/templates/landing.html`, in ink (the
   Cordware icon's black, near-white in dark mode), its app name
   *Cordware*. The switcher holds only Cordware's All applications,
-  current; the account menu holds who, *super admin* where it holds, and
-  Sign out; no *Switch to …* (author, 2026-12-07).
+  current; the account menu holds who, *super admin* where it holds, About
+  alone, then the switch and Sign out (§4).
 
 ## 9. What holds
 

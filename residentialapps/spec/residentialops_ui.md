@@ -83,8 +83,17 @@ with the page.
   **Sys admin** for sys admins (the account's, not a place, as Review
   Robin's Settings and Admin are; omitted on its own area; author,
   2026-11-02), in Support Logs then **Who can see what** (its staff
-  explainer, 2026-11-07), then **Sign out** (`/.auth/logout`). One menu open at a time; Escape or a
+  explainer, 2026-11-07), then **About**, then **Sign out** (`/.auth/logout`). One menu open at a time; Escape or a
   click outside closes it (`cordware/spec/header_chrome.md` §4, §7).
+- **About** (`/about`, `residentialapps/residentialops/routes_about.py`):
+  what the application is and its version, `RESIDENTIALOPS_VERSION`. Gated
+  as the landing is, RA previewers included. It is the last of the account
+  menu's entries, carrying `return_to` (a path within the mount, else
+  Home), and is drawn for the sample viewer it was opened as: `?as=` from
+  the request, else from `return_to`'s; an RA previewer is always the
+  sample RA. A page with no entries (not registered) keeps its static bar.
+  Pages follow the sample viewer, not the signed-in account, so switching
+  fake accounts changes only the menu for now.
 - **Under the bar, the area's page tabs**, with short labels, scrolling
   sideways on a phone. Rosters and setup's are Home, Assignments, Staff
   roster and RA roster (§7); RA Leave's split by audience (`residentialapps/spec/applications.md`):
