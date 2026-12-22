@@ -60,6 +60,14 @@ order across multiple PRs rather than collapsing them; use the plan's
 "land X first as a self-contained Y" risk notes as the cut points. Don't
 bundle independent changes (e.g. an unrelated bug fix) into the same PR.
 
+**Do what was asked, and check it once.** List other work worth doing at
+the end and leave it alone. Don't re-run tests that already passed on the
+same tree, and don't benchmark or compare old against new, unless asked
+or a gate below requires it. A bug that is hard to reproduce, or a change
+to migrations, auth or deployment, gets as much checking as it needs.
+Judge each Codex, `diff-reviewer` and `spec-writer` finding on its
+merits: fix it, or say why not; another agent's objection is not a ruling.
+
 **Consequential UI lands scaffold-first.** When a change adds a new
 page, a new card, or a new navigation affordance, land the scaffold as
 its own reviewable slice before wiring any behavior: the nav / button
