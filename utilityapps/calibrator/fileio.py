@@ -46,9 +46,11 @@ MAX_COLUMNS = 500
 #: calibrated column per mark column, and the two overalls.
 _EXPORT_ADDS = MAX_MARK_COLUMNS + 2
 MAX_READ = MAX_COLUMNS + _EXPORT_ADDS
-#: An .xlsx unpacked: its parser reads every cell, blank ones too, at about
-#: a second a MiB, and a sheet of nothing else packs to almost nothing.
-MAX_UNPACKED = 16 * 1024 * 1024
+#: An .xlsx unpacked: XML elements, which its parser reads one at a time,
+#: blank cells too, and bytes. Both fit the largest export there can be: a
+#: text cell is three elements (``c``, ``is``, ``t``) and about 60 bytes.
+MAX_ELEMENTS = 3 * (MAX_ROWS + 2) * MAX_READ + 100_000
+MAX_UNPACKED = 80 * 1024 * 1024
 #: The text a loaded file may hold (IDs, headers, carried values): an .xlsx
 #: compresses, so its byte cap does not bound what the page holds and
 #: sends back. The routes size their JSON cap from this.
@@ -196,17 +198,33 @@ def _within(row: Sequence[object]) -> Sequence[object]:
     return row[:MAX_READ]
 
 
+def _too_large_unpacked(data: bytes) -> bool:
+    """Counted without parsing: a sheet of blank cells packs to almost
+    nothing and takes minutes to parse."""
+    with zipfile.ZipFile(io.BytesIO(data)) as packed:
+        parts = packed.infolist()
+        if sum(part.file_size for part in parts) > MAX_UNPACKED:
+            return True
+        elements = 0
+        for part in parts:
+            with packed.open(part) as xml:
+                while chunk := xml.read(1024 * 1024):
+                    elements += chunk.count(b"<") - chunk.count(b"</")
+                    if elements > MAX_ELEMENTS:
+                        return True
+    return False
+
+
 def _rows_xlsx(data: bytes) -> list[list[Cell]]:
     try:
-        with zipfile.ZipFile(io.BytesIO(data)) as packed:
-            unpacked = sum(part.file_size for part in packed.infolist())
-    except zipfile.BadZipFile:
-        unpacked = 0  # refused below, as any other unreadable file
-    if unpacked > MAX_UNPACKED:
+        too_large = _too_large_unpacked(data)
+    except Exception:  # as below: damaged, encrypted, or no zip at all
+        raise Refused(["The file could not be read as an Excel workbook (.xlsx)."]) from None
+    if too_large:
         raise Refused(
             [
-                f"The workbook is over {MAX_UNPACKED // (1024 * 1024)} MiB unpacked, often from"
-                " formatting on blank cells. Copy the marks into a new workbook."
+                "The workbook holds too many cells, often from formatting on blank ones."
+                " Copy the marks into a new workbook."
             ]
         )
     try:

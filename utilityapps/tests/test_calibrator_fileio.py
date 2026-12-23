@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import io
+import zipfile
 from datetime import UTC, datetime
 
 import pytest
@@ -300,10 +301,34 @@ def test_a_space_past_the_column_cap_is_blank() -> None:
 
 def test_a_workbook_too_large_unpacked_is_refused_unread(monkeypatch: pytest.MonkeyPatch) -> None:
     data = _xlsx([[None, 1], ["ID", "A"], ["s1", 70]])
-    monkeypatch.setattr(fileio, "MAX_UNPACKED", 1024)
-    with pytest.raises(Refused) as caught:
-        parse("c.xlsx", data)
-    assert "unpacked" in caught.value.reasons[0]
+    for limit in ("MAX_UNPACKED", "MAX_ELEMENTS"):
+        with monkeypatch.context() as patch:
+            patch.setattr(fileio, limit, 50)
+            with pytest.raises(Refused) as caught:
+                parse("c.xlsx", data)
+            assert "too many cells" in caught.value.reasons[0]
+
+
+def test_the_largest_export_is_within_the_unpacked_limits() -> None:
+    """Per text cell, measured on a small export and scaled to the largest."""
+    n, k = 100, 100
+    loaded = fileio.Loaded(
+        "c.csv",
+        "ID",
+        [f"s{i}" for i in range(n)],
+        ["A", *(f"C{i}" for i in range(k))],
+        [1.0, *([None] * k)],
+        [[70]] * n,
+        [["x"] * k] * n,
+    )
+    data = fileio.to_xlsx(Export(loaded, [1.0], [[72]] * n, [70.0] * n, [72.0] * n))
+    with zipfile.ZipFile(io.BytesIO(data)) as packed:
+        sheet = packed.read("xl/worksheets/sheet1.xml")
+    cells = sheet.count(b"<c ")
+    largest = (fileio.MAX_ROWS + 2) * fileio.MAX_READ
+    elements = sheet.count(b"<") - sheet.count(b"</")
+    assert elements / cells * largest < fileio.MAX_ELEMENTS
+    assert len(sheet) / cells * largest < fileio.MAX_UNPACKED
 
 
 def test_an_export_of_twelve_columns_loads_back_in() -> None:
