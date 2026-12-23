@@ -1195,6 +1195,8 @@ but the lobby's *Stage* column reads:
   *its emails to applicants and evaluators are not written*.
 - `workflow.next_step` is the earliest step not done;
   `workflow.current_stage` is the stage holding it, else the last stage.
+- Setting up and closing are the exercise's state, not stages: neither has a
+  stage card, and *Close and archive* is a step after the last stage.
 
 - **Layout.** The cards in timeline order, the Outline beside them (as
   Form's), *Save* at its foot. *+Stage* is a short button centered in the gap
@@ -1218,6 +1220,11 @@ but the lobby's *Stage* column reads:
   breaks one ("Saving Process"). The kind is stored as `stage.kind` (`form`,
   `candidates`, `outcome`, `gates`, or empty); the server derives it from the
   items a snapshot carries, so the post names no kind.
+
+  An outcome is optional. The Outline warns, without blocking publication, when
+  no outcome follows the last gate, since its results then decide nothing
+  (`timeline_checks.NO_LAST_OUTCOME`), and when Create dossiers has no one on
+  it (`NO_ENTRIES`).
 - **The Kind dropdown** gives a stage its item: *Choose…* (an empty stage),
   *Form*, *Create dossiers*, *Gate*, *Outcome*. A kind the rules refuse is
   greyed, its reason in the option's text:
@@ -1551,12 +1558,15 @@ but the lobby's *Stage* column reads:
   *Rule*, and *When released*. *Combined results* is a weight per gate's
   numeric result, as percentages, and is hidden under two weighed results;
   weights that all sit at 0 are no combined result, flagged only when a rule
-  reads one. Scope is the gates since the previous outcome (ruling 13); the
+  reads one. The combined result is the weighted average (`stages.combined`): a
+  gate the dossier was not entered into is left out and the other weights are
+  rescaled; a gate it was entered into with no result yet, or whose entry is
+  undecided, leaves the combined result blank. Scope is the gates since the previous outcome (ruling 13); the
   weights follow as gates are added, removed or moved, a new gate takes what is
   left of 100, and the item says when the gates changed. *When released*, per
   audience, *Applicants* and *Evaluators* each with *Update timeline*
-  (the timeline they see on signing in to their participant page) and *Send
-  email*. Whether it is released is set on Dossiers.
+  (the timeline they see on signing in to their participant page; the tick is
+  not saved yet, AD7) and *Send email*. Whether it is released is set on Dossiers.
 - **The rule editor** (*Add a rule* / *Edit the rule*, on a gate or an outcome).
   A rule is **branches** (ruling 30): *if … then A; else if … then B; …
   else Z*. Each branch is a row per condition, joined by AND, with its own
@@ -1631,7 +1641,8 @@ but the lobby's *Stage* column reads:
     for none), or ends before it starts; an item's dates (above); the stage before it is not published (a stage is never published
     before the one before it); a form with no questions; a gate with no
     evaluators, a source with none to give, a
-    Total outside its sources' bounds; an outcome with no values; any rule that
+    Total outside its sources' bounds (a gate with no result is to be named too,
+    ruling 24, and is not yet: it publishes, then waits at *No result yet*); an outcome with no values; any rule that
     reads what no longer holds (`stages.rule_problems`). A stage added on the
     page waits to be checked until saved (AD2). Neither an Exercise code nor a
     Description is required. A save that leaves the stage holding the Form
@@ -1730,8 +1741,8 @@ but the lobby's *Stage* column reads:
   and *Upload CSV…*, and a count line, *34 dossiers for 12 people · Manage
   on Dossiers →*. The entries are rows of the Dossiers page's one table
   (author, 2026-11-27), before and after publishing. A Form after it invites
-  from its dossiers (the Form's *Who may apply*); feeding gates as dossiers
-  is not built. It is a stage of its own, the first, undated and never
+  from its dossiers (the Form's *Who may apply*). Its dossiers enter
+  gates like any other (*Dossiers*, below). It is a stage of its own, the first, undated and never
   shown to participants, on neither timeline; at most one stage holds it
   (`stages.problems`). Its *Kind* option is greyed with its reason once an
   exercise has one, and changing its stage's kind removes the item, not the
@@ -2279,6 +2290,9 @@ its load line per panel source (*Ana 6 · Ben 5 …*) and a link, *Pairs (n)
 →*, to the gate's own page. A draft exercise shows neither. Its counts and
 load lines read the gate's stored pairs.
 
+Every gate is assessed in Review Robin. Apply Desk has no assessment
+instrument or scoring page of its own, and no import of assessors' scores.
+
 **The gate page**, `…/evaluations/<key>` (`routes_operator.gate_evaluations`),
 the gate's own key, 404 for a gate the exercise lacks (a removed gate's key
 included: it is never given to another gate) or a draft exercise. An old
@@ -2375,8 +2389,7 @@ keeps all of them.
     typed name and code in the card, the code box marked `aria-invalid`, to be
     corrected; any other answer shows the name and code Review Robin holds.
   - The browser's relay of Review Robin's answers, status and files is accepted
-    as it comes: it is the operator's own, who may enter a gate's results by
-    hand too. Pull's reads are below.
+    as it comes: it is the operator's own. Pull's reads are below.
   - **A sample exercise's gates never call out:** `applydesk/review_robin.py`
     answers them from seeded reports, and every message the card shows for a
     saved step says *(simulated)*. Only a sample's gate page carries the
@@ -2453,6 +2466,12 @@ keeps all of them.
   update replaces them, so a rename arrives) and carries the instrument the
   profile owns (`handoff.owned_settings`), so a changed field or mode arrives
   too.
+- **When to send, and who opens the session.** A *Ready* gate may be sent
+  before its stage's dates; *Send rosters* does not check them. The operator then
+  checks and prepares the session in Review Robin. A gate with dates sends its
+  window, so a prepared session activates at the window's start
+  (`spec/handoffs.md`); otherwise the operator activates it there. Apply Desk
+  never activates it, and learns its state from a pull.
 - **Pull results** (ruling 57) is offered from *sent* on, so a sent gate
   can learn that its session has opened, and a reverted one that it has
   reopened; before the session closes it reads state and progress only. A
@@ -2492,8 +2511,9 @@ keeps all of them.
     (*4.5 from 2 of 3*, counted against the evaluators paired with the
     dossier). A field key no row carries is named in the reply and leaves the
     results collating it blank. `gate.pulled` counts the results written.
-    *Mark concluded* writes none: a detached gate's results are entered on
-    Dossiers.
+    *Mark concluded* writes none: a detached gate keeps the progress last pulled
+    and has no results of its own, and none is entered by hand. Setting up a
+    new session is how it gets them.
 - **Mark concluded** (ruling 58) appears on a *Detached* gate alone, beside
   *Set up in Review Robin*: a gate unlinked in Review Robin never reaches
   *Results in* by a pull, so the operator concludes it, its progress staying as
@@ -2520,7 +2540,7 @@ keeps all of them.
     "Review Robin"): the card's set-up and send, a re-send's comparison and the
     creating transfer an update names are the current session's alone.
   - **The unlinked session is left alone** in Review Robin: Apply Desk neither
-    reads nor discards it. Its own transfer, if left pending, is expired by the
+    reads nor discards it, and never links the gate to it again. Its own transfer, if left pending, is expired by the
     new set-up. A refused new set-up leaves the gate *Detached*.
   - **A sample gate's stand-in** knows only its first session: a new
     session's pull keeps the state last given.
@@ -2586,7 +2606,7 @@ tab, and there is no *Discard changes* or *Undo*.
 
 | Mode | Starts as | Operations |
 |---|---|---|
-| Automatic | every dossier filled as its sources give | *+Pair*, *Remove*: never re-run, only edited by hand (ruling 48) |
+| Automatic | every dossier filled as its sources give | *+Pair*, *Remove*. Until the session opens, a change refills the dossiers it touches, never one edited by hand (ruling 82) |
 | Suggested, then approved | the fill, each pair *Suggested* | *Approve* on any of a dossier's pairs approves them all, as ruling 34 has it (*Approved*, clicked again, takes them back), *Approve all* (asking first while a dossier is short), *Remove*, *+Pair* |
 | Assigned by the operator | empty, every dossier *Not assigned* | *+Pair*, *Remove* |
 
