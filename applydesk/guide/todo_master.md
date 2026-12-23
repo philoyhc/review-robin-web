@@ -1,8 +1,9 @@
 # ApplyDesk — rulings and open work
 
-Open work only, as RRW's `guide/todo_master.md`. The functional baseline
-is `applydesk/docs/applydesk_functional_spec_v0.6b_agent_handoff.md`;
-where a ruling below differs from it, the ruling wins.
+Open work only, as RRW's `guide/todo_master.md`. What Apply Desk does is in
+`applydesk/spec/`. The functional baseline it was built from is archived
+(`applydesk/docs/archive/applydesk_functional_spec_v0.6b_agent_handoff.md`);
+its open gates and the parts of it still wanted are below.
 
 ## Rulings (author, 2026-11-12)
 
@@ -908,11 +909,80 @@ Segments in order; each gets a plan in this folder when it starts.
 |---|---|---|
 | AD2 — Database (a series) | The `applydesk` database, checkable on localhost, area by area: AD2A foundations (people, operators, audit; closed 2026-11-21, `applydesk/guide/archive/segment_AD2A_foundations.md`); AD2W, Accounts Management's table as Review Robin's Workspace users (closed 2026-11-21, `applydesk/guide/archive/segment_AD2W_workspace_users.md`); then exercises, Process (AD2C closed 2026-11-23, `applydesk/guide/archive/segment_AD2C_process.md`); next, in order (author, 2026-11-23): AD2E panels (closed 2026-11-23, `applydesk/guide/archive/segment_AD2E_panels.md`), AD2D version 1, the form's questions (closed 2026-11-23, `applydesk/guide/archive/segment_AD2D_form.md`), AD2L email templates (closed 2026-11-23, `applydesk/guide/archive/segment_AD2L_emails.md`), AD2G Item 1, the browser store removed and test exercises seeded (closed 2026-11-23; plan `applydesk/guide/archive/segment_AD2G_retire_simulation.md`, retired 2026-12-01 with its Item 2 a follow-up); then applications (AD2J, closed 2026-11-26, `applydesk/guide/archive/segment_AD2J_applications.md`), and, split four ways (author, 2026-11-26), dossiers (AD2F, closed 2026-11-27, with AD2K's *Create dossiers* and AD2N's lists off Process, `applydesk/guide/archive/`), gate entries and outcomes (AD2H, closed 2026-12-01, `applydesk/guide/archive/segment_AD2H_gate_entries.md`), pairs (AD2P, closed 2026-12-03, `applydesk/guide/archive/segment_AD2P_pairs.md`) and the gate lifecycle (AD2T, closed 2026-12-03, `applydesk/guide/archive/segment_AD2T_gate_lifecycle.md`), visibility (AD2V, closed 2026-12-11, `applydesk/guide/archive/segment_AD2V_dossier_visibility.md`) and the rest of the simulation's retirement (`applydesk/guide/ad2_series.md`) | Cordware: the database and its runtime principal (private), before AD2's first release |
 | AD2R — Fold the rulings | The list above folded into the specs and archived, with the functional baseline (`applydesk/guide/segment_AD2R_fold_rulings.md`) | Before AD3 (author, 2026-12-23) |
-| AD3 — Exercises | The exercise and its public ID, configuration, draft → published → closed → archived, Validate, the form closing and the next stage opening (ruling 15) | G2 (published changes), G3 (stages) |
-| AD4 — Applicant forms and portal | A series (author, 2026-11-28; taken before AD2H): `applydesk/guide/ad4_series.md`. The applicant form, versioned, each section carrying its visibility grants (ruling 68); drafts, submit, withdraw; who may apply | G1 narrowed to applicant forms (shared package or fork); G4 (allowance) |
+| AD3 — Exercises | *Closed* between published and archived, Validate, the form closing and the next stage opening (ruling 15); and "Kept, by stage" below | G2 (published changes), G3 (stages) |
+| AD4 — Applicant forms and portal | A series (author, 2026-11-28; taken before AD2H): `applydesk/guide/ad4_series.md`. The applicant form, versioned, each section carrying its visibility grants (ruling 68); drafts, submit, withdraw; who may apply | G1 and G4, both settled (the series' rulings) |
 | AD7 — Timeline and outcomes | Milestones, announcements, outcome import, embargo on read, release, correction | G5 (sender), G7 (publication) |
-| AD8 — Dashboard | Counts by state; the export bundle is Extract data, built in AD1J (ruling 14) | — |
+| AD8 — Dashboard | Counts by state, late reviews, submissions by date, export history; the export bundle is Extract data, built in AD1J (ruling 14) | — |
 | Later | Blob storage, then uploads and referees | G8, with IT |
+
+## Open gates
+
+The functional baseline's gates (its §15.2) still open; G1, G4 and G6 are
+settled. A stage does not start on what its gate covers until the author
+has ruled.
+
+| Gate | Left to rule | Stage |
+|---|---|---|
+| G2 | Which edits to a published exercise count as changes worth telling people about, who is told, how several are batched, and what happens when a send fails | AD3 rules, AD7 sends |
+| G3 | What the form's close does by itself; which version of an application a review is of, and whether an earlier response stands after a resubmission | AD3 |
+| G5 | Which mail goes from the operator and which from the notifications mailbox; retries; reminders. IT's half is answered: the mailbox was granted on 2026-12-04 and the host has a sender (`cordware/app_mail.py`) | AD7 |
+| G7 | The embargo's time and time zone; correcting or withdrawing a release | AD7 |
+| G8 | Blob storage and scanning, with IT; how long anything but a photo is kept. What revoking an invitation does to an application already begun is built (`applydesk/spec/permissions.md` §4), not ruled | Later |
+
+## Kept, by stage
+
+Ruled or kept, and not built (author, 2026-12-23; AD2R). Each goes into its
+stage's plan when that starts.
+
+- **AD3:**
+  - closing an exercise after its last release, and the close that comes
+    before archiving (rulings 14, 41);
+  - *Results expected* as free text typed on Details, shown to applicants as
+    an estimate (ruling 40);
+  - a gate shown on Evaluations once saved, before the exercise is published
+    (ruling 60);
+  - photos and scans deleted when the exercise is archived (ruling 85);
+  - each submitted version kept, with a warning when a review was of an
+    earlier one (with G3; ruling 25's version frozen at send);
+  - an audit event for every export and download;
+  - a stronger warning when returning an application already under review.
+- **AD4F:** a later Form writes to dossiers already made, never makes one,
+  and may be answered by everyone with a dossier (rulings 83, 84); a person
+  with several picks which; the form draws the dossier's values and writes
+  back over them (the AD4 series' rulings).
+- **AD7:**
+  - invitations, reminders, receipts and outcome notices sent, each attempt
+    recorded and retried safely, in the email's own layout (rulings 53, 55);
+  - *Update timeline* per audience (ruling 16);
+  - operator-written milestones and announcements;
+  - embargo and scheduled release, enforced on read;
+  - outcomes imported with applicant-facing text and next steps;
+  - a corrected outcome keeping its earlier value, times and who was
+    affected. Today a changed value overwrites it: the riskiest gap here.
+- **After AD7:** how long applicants' data is kept, and its purge (ruling 74).
+- **AD8:**
+  - each evaluator's own answers collated and exported (rulings 11, 26):
+    "Follow-ups from closed plans", *Extract's per-pair answers*;
+  - an export's manifest giving its time, form version and filters;
+  - a line for an application withdrawn after it was paired.
+- **Before the first large exercise:** one load test of lists, bulk actions
+  and exports, at 200 applications and 5,000 pairs.
+- **Small, no stage:**
+  - while filling in the form, applicants see which answers evaluators will
+    read;
+  - pages holding personal data send `no-store`;
+  - *+New panel…*'s members found in the directory, as on Panels (rulings 22,
+    75);
+  - publishing a stage names a gate with no result (ruling 24);
+  - a detached gate's messages stop offering results by hand (ruling 58);
+  - Visibility's *Save* is Secondary (ruling 64);
+  - a release's line says *evaluators*, not *reviewers*.
+- **Later, with referees and uploads (G8):** native referees, their roster,
+  and attachments (rulings 2, 3, 4). Held with them: confidential and
+  non-confidential sections, the applicant's waiver of the right to see a
+  reference, ranked nominees with their order kept, invitations sent from the
+  applicant's own mailbox, and accept or decline.
+- **Later:** a manual gate, whose result an operator enters (ruling 72).
 
 ## Follow-ups from closed plans (AD-124)
 
@@ -972,9 +1042,6 @@ Segments in order; each gets a plan in this folder when it starts.
   every application ID~~ (not raised under the `release` lock, RRW 23F);
   two concurrent first posts of one transfer; the
   new-user race in `get_or_create_user` (`guide/archive/interoperability.md` §4).
-- **Unattended send (AD7):** Cordware's host sends as the signed-in
-  user (`cordware/graph.py`, `/me/sendMail`); a send with no one signed
-  in shares RRW segment 14G's open question for IT.
 - **The applicant photo field:** designed and saved
   (`applydesk/docs/photo_field_design.md`), from Utilities' photo proof of
   concept, which needs no Blob storage. It is in the MVP (ruling 12); how
@@ -990,5 +1057,4 @@ Segments in order; each gets a plan in this folder when it starts.
   forms, or operators keep writing "skip this if…" in help text.
 - **A panel shared across exercises** (AD1F): an institution's standing
   pool, the author's when AD5 stores panels.
-- **Raise early with IT:** Blob storage (spec §5.3) and the `applydesk`
-  database, beside 14G's mailbox question.
+- **Raise early with IT:** Blob storage (G8).

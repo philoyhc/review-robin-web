@@ -350,7 +350,7 @@ These paths in **`philoyhc/review-robin-web`** are the relevant domain specifica
 - [`spec/assignments.md`](https://github.com/philoyhc/review-robin-web/blob/main/spec/assignments.md), [`spec/instruments.md`](https://github.com/philoyhc/review-robin-web/blob/main/spec/instruments.md) — rules, assignments and instrument semantics.
 - [`spec/permissions.md`](https://github.com/philoyhc/review-robin-web/blob/main/spec/permissions.md) — RRW Operator and session-owner authorization.
 - [`spec/extract_data.md`](https://github.com/philoyhc/review-robin-web/blob/main/spec/extract_data.md) — response analysis/download surfaces.
-- [`applydesk/docs/applydesk_functional_spec_v0.6b_agent_handoff.md`](https://github.com/philoyhc/review-robin-web/blob/main/applydesk/docs/applydesk_functional_spec_v0.6b_agent_handoff.md) — specified ApplyDesk, **not** proof of implementation.
+- [`applydesk/docs/archive/applydesk_functional_spec_v0.6b_agent_handoff.md`](https://github.com/philoyhc/review-robin-web/blob/main/applydesk/docs/archive/applydesk_functional_spec_v0.6b_agent_handoff.md) — specified ApplyDesk, **not** proof of implementation.
 
 **State as checked 3–4 November 2026:** RRW's CSV setup and response export machinery exists; the linked-handoff endpoints/status projection/response import are **proposals**. ApplyDesk is an advanced functional specification, not a completed hosted app. Before coding, re-read current `main` and reconcile any changes. Private Cordware deployment/runtime specifics remain owned by the private repo and must not be pasted into public specs.
 
