@@ -1,6 +1,6 @@
 # Findings — corpus sweep (2026-12-23)
 
-**Found by:** `guide/sweep_2026-12-23_corpus.md` · **Read at:** `8979e4543` (#4501) · **Open:** 80 rows (1 high, 26 medium, 53 low)
+**Found by:** `guide/sweep_2026-12-23_corpus.md` · **Read at:** `8979e4543` (#4501) · **Open:** 79 rows (0 high, 26 medium, 53 low)
 
 Every divergence the sweep's five Review Robin reads found between `spec/`,
 `docs/`, the root documents, the `guide/` indexes and `cordware/spec/`, and the
@@ -87,7 +87,7 @@ are at the commit above.
 
 ## E. Style, docs, root, guide and tools
 
-- **E1** (high, doc) — **The babysit-merge skill says every merge to `main` deploys and migrates Azure Postgres.** `.claude/skills/babysit-merge/SKILL.md:60`; `.github/workflows/` holds only `ci.yml` and `ci-postgres.yml`, and `docs/deployment.md:21-28`, `CONTRIBUTING.md:41-48` say this repository deploys nothing; replace with CONTRIBUTING's reason (a release migrates whichever `main` commit it takes). CONFIRMED (listed workflows).
+- ~~**E1**~~ — **Done in #4507**. (high, doc) — **The babysit-merge skill says every merge to `main` deploys and migrates Azure Postgres.** `.claude/skills/babysit-merge/SKILL.md:60`; `.github/workflows/` holds only `ci.yml` and `ci-postgres.yml`, and `docs/deployment.md:21-28`, `CONTRIBUTING.md:41-48` say this repository deploys nothing; replace with CONTRIBUTING's reason (a release migrates whichever `main` commit it takes). CONFIRMED (listed workflows).
 - **E2** (medium, spec) — **The Instruments page is said to carry a Danger Zone and a delete-all for instruments; it has neither.** `spec/visual_style_rrw.md:319`; `app/web/templates/operator/instruments_index.html` has no `danger-zone` or delete-all (per-instrument delete at :7073-7079), as `spec/operator_ui_concept.md:330` says; drop Instruments from both sentences. CONFIRMED (grep).
 - **E3** (medium, doc) — **security_posture's list of GETs that write is incomplete.** `docs/security_posture.md:471-495` omits the handoff `results.csv` / `completion.csv` fetches, which audit and commit (`app/web/routes_operator/_handoffs.py:128,133,145`; `app/services/handoffs.py:978-987`), and `reviewers_service.mark_opened` on the reviewer surface and summary GETs (`app/web/routes_reviewer/_surface/_routes.py:323`, `_summary.py:66`); add both. *By trace*.
 - **E4** (medium, doc) — **security_posture says all the app's POSTs are `<form>`-based.** `docs/security_posture.md:514`; `app/web/templates/operator/partials/_directory_countdown.html:192,270` and `instruments_index.html:3930,4607,7263,7420` POST with `fetch`, and `_handoffs.py:223` takes JSON; reword the custom-header alternative (and drop the "~20+" tally at :509). *By trace*.
