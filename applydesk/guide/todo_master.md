@@ -666,9 +666,8 @@ the rulings it relied on but does not move them.
     operator entries) and derived (results, outcomes); the dossier holds
     what must be read on screen, each item shown as ruling 79's views say;
     extraction, for operators, follows the dossier by default and may
-    carry more from the store. The rulings are gathered in
-    `applydesk/docs/data_and_visibility_model.md`, the draft of an
-    eventual spec.
+    carry more from the store. Now a spec,
+    `applydesk/spec/data_and_visibility.md` (AD2R).
 70. **The model's first answers** (author, 2026-11-21, on ruling 69's
     open questions): extraction has two primary modes, following dossiers
     (around the data collected) and following the process (around the

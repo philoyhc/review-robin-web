@@ -169,7 +169,7 @@ records:
 
 ### Who reads which dossier item
 
-Ruling 79; the Visibility page sets the views (`applydesk/spec/applications.md`, "The Visibility page").
+Ruling 79; the Visibility page sets the views (`applydesk/spec/applications.md`, "The Visibility page"). What a dossier is and what its items are: `applydesk/spec/data_and_visibility.md`.
 
 - **Who opens the dossier page** (`routes_me._admitted`): the exercise's operators, who open every dossier (ruling 9), and an evaluator paired with it (`applydesk/evaluators.py`, `access`), matched by address against the signed-in identity, never by a link: `ProfileLink` grants nothing by itself. The exercise must show on `/me`, and a draft application's dossier is 404 to everyone. A blind exercise redacts what the page names, not who opens it. An evaluator's view is audited `dossier.viewed`; an operator's is not. The same check serves the dossier's pictures, which are further limited to the questions the viewer's views name.
 - **An evaluator** reads, of a dossier they are paired with, the union of the views of the gates whose window admits them (`applydesk/evaluators.py`, `access`): from the gate's send until its results are in (*sent*, *opened*, *closed* or *detached*).

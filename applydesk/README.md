@@ -82,7 +82,6 @@ The local people search finds Cordware's fake accounts and the 48 people of
 | `templates/applydesk/` | Templates; `base.html` carries the favicon and the bar |
 | `tests/` | Apply Desk's tests, with a host harness (`tests/_host.py`) |
 | `docs/applydesk_functional_spec_v0.6b_agent_handoff.md` | The functional baseline (v0.6b, 2 November 2026); where a ruling in `guide/todo_master.md` differs, the ruling wins |
-| `docs/data_and_visibility_model.md` | Draft of an eventual spec (2026-11-21): the store, the dossier and extraction, and who sees each dossier item; the related rulings gathered, with open questions |
 | `docs/photo_field_design.md`, `docs/photo_field/` | The applicant photo field's design and mock-ups (2026-11-12), from Utilities' photo proof of concept; in the MVP since ruling 12, built on Form with a ratio per question |
 | `docs/chrome/` | Mock-ups of the exercise chrome (2026-11-13), for segment AD1D; its Workflow card was removed on 2026-11-15 |
 | `docs/home/` | Mock-ups of Exercise Home (2026-11-17), for segment AD1I: the timeline horizontal (v1, Details locked and unlocked), vertical (v2, desktop and phone) and equal-width (v3, three and five stages and a phone, the one built), and the operator's part below or beside it (v4) |
@@ -90,6 +89,7 @@ The local people search finds Cordware's fake accounts and the 48 people of
 | `docs/process_stages/` | Mock-up of Process with one item per stage (2026-11-29), for segment AD2Z: stages as cards, gates running together with one open at a time, *+Stage* by kind, a new stage opening where the last ends (v1, approved); v3 (2026-11-30, approved with tabs): a *Kind* dropdown per stage, single-item stages flat and named by their stage, a group of gates as tabs; v5 and v6 (2026-11-30, approved): every box on thirds, Publish stage at the card's foot, a gate's settings in five sub-cards |
 | `docs/extract/` | Mock-ups of Extract data (2026-11-18), for segment AD1J: download cards after Review Robin's, desktop and phone (v1) |
 | `spec/applications.md` | Apply Desk as the host sees it: registry entry, health, running alone, the URL map, and each page's contract |
+| `spec/data_and_visibility.md` | The data model: the store, the dossier and extraction, what makes a dossier, what is not kept, who sees which item, and names against IDs (AD2R) |
 | `spec/permissions.md` | Accounts and permissions, the target contract (2026-11-22): workspace roles (Operator, Admin, super-admin), an exercise's Owners and operators, participants, what each may do, guards and audit; each part marked built or to build |
 | `spec/architecture.md` | Package layout, import boundaries, packaging, tests and CI |
 | `guide/todo_master.md` | Rulings, the MVP roadmap and open decisions |
