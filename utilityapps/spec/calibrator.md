@@ -57,6 +57,9 @@ Paths are under the `/utilities` mount.
   form's own lines, so a file a little under the cap may be refused; the
   message says to choose a file under 1 MiB. A missing length, an unreadable
   body or no file is the same `400`.
+- **The work runs off the event loop.** `load`, `calculate` and `export` read
+  the request there and do the rest in the threadpool: a file at the limits
+  takes seconds to write, and the loop serves every application on the host.
 - **Logging.** Logger `utilityapps.calibrator.routes`: `calibrator.loaded`
   (rows, mark columns), `calibrator.refused` (the number of reasons),
   `calibrator.exported` (rows, format, tweak count). Never an ID, a header, a
