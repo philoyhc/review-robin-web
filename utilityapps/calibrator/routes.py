@@ -13,6 +13,11 @@ and sends it back with each recalculation.
 - ``POST /calibrator/export`` — the same JSON plus the file's IDs, columns
   and carried values and a format; recalculates and answers the `.xlsx` or
   `.csv` (brief §4.2). Takes the write header.
+
+The three posts read the request on the event loop and do the rest in the
+threadpool: a file at the limits takes seconds to read or write, and the
+loop serves every application on the host.
+
 - ``GET /calibrator/sample.xlsx`` / ``sample.csv`` — the synthetic sample
   as a file in the input's shape.
 """
@@ -28,6 +33,7 @@ from typing import Any, cast
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
@@ -129,8 +135,13 @@ async def load(request: Request) -> Response:
     if not isinstance(upload, UploadFile) or not upload.filename:
         return _page(request, refused=["Choose a .csv or .xlsx file."], status=400)
     data = await upload.read(fileio.MAX_BYTES + 1)
+    return await run_in_threadpool(_load, request, upload.filename, data)
+
+
+def _load(request: Request, filename: str, data: bytes) -> Response:
+    """The loaded page, or the refusal, for a file read whole."""
     try:
-        loaded = fileio.parse(upload.filename, data)
+        loaded = fileio.parse(filename, data)
     except fileio.Refused as exc:
         log.info(
             "calibrator.refused", extra={"event": "calibrator.refused", "reasons": len(exc.reasons)}
@@ -178,12 +189,12 @@ def _index(value: object) -> int:
 _JSON_LIMIT = 6 * fileio.MAX_TEXT + 1024 * 1024
 
 
-async def _json(request: Request) -> object:
-    """The page's JSON body, its size checked before it is read."""
+async def _body(request: Request) -> bytes:
+    """The page's JSON body as sent, its size checked before it is read."""
     length = request.headers.get("content-length", "")
     if not length.isdecimal() or len(length) > 18 or int(length) > _JSON_LIMIT:
         raise ValueError
-    return json.loads(await request.body())
+    return await request.body()
 
 
 def parse_headers(body: object, width: int) -> list[str] | None:
@@ -239,7 +250,15 @@ async def calculate(request: Request) -> Response:
     if request.headers.get(WRITE_HEADER) != "1":
         return _refused(403, "Refused: the request did not come from this page.")
     try:
-        body = await _json(request)
+        sent = await _body(request)
+    except ValueError:
+        return _refused(400, "The request was not understood.")
+    return await run_in_threadpool(_calculate, sent)
+
+
+def _calculate(sent: bytes) -> Response:
+    try:
+        body: object = json.loads(sent)
         marks, weights, settings, tweaks = parse_request(body)
         headers = parse_headers(body, len(weights))
     except (ValueError, json.JSONDecodeError):
@@ -324,7 +343,15 @@ async def export(request: Request) -> Response:
     if request.headers.get(WRITE_HEADER) != "1":
         return _refused(403, "Refused: the request did not come from this page.")
     try:
-        body = await _json(request)
+        sent = await _body(request)
+    except ValueError:
+        return _refused(400, "The request was not understood.")
+    return await run_in_threadpool(_export, sent)
+
+
+def _export(sent: bytes) -> Response:
+    try:
+        body: object = json.loads(sent)
         marks, weights, settings, tweaks = parse_request(body)
         loaded = parse_file(cast(dict[str, Any], body), marks)
         kind = cast(dict[str, Any], body).get("format")

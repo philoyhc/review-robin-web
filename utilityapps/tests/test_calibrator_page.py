@@ -4,6 +4,7 @@ recalculation. Synthetic data only."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from typing import Any
@@ -12,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cordware.settings import identity_settings
-from utilityapps.calibrator import fileio
+from utilityapps.calibrator import fileio, routes
 from utilityapps.tests._host import host_with
 
 PAGE = "/utilities/calibrator/"
@@ -52,6 +53,56 @@ def test_the_empty_state_takes_a_file(client: TestClient) -> None:
     assert 'name="file" id="cal-file" accept=".xlsx,.csv"' in text
     assert "Row 1 holds the <strong>weights</strong>" in text
     assert 'href="/utilities/calibrator/?sample=1"' in text
+
+
+def _on_the_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
+def test_the_work_runs_off_the_event_loop(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reading, calculating and writing take seconds at the limits, and the
+    loop serves every application on the host."""
+    seen: dict[str, bool] = {}
+
+    def watch(module: Any, name: str) -> None:
+        real = getattr(module, name)
+
+        def watched(*args: Any, **kwargs: Any) -> Any:
+            seen[name] = _on_the_loop()
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(module, name, watched)
+
+    watch(fileio, "parse")
+    watch(fileio, "to_xlsx")
+    watch(routes, "parse_request")
+    watch(routes, "compute")
+
+    page = client.post("/utilities/calibrator/load", files={"file": ("cohort.csv", CSV)})
+    data = _data(page.text)
+    assert seen == {"parse": False, "compute": False}
+    seen.clear()
+    assert client.post(CALC, json=_body(), headers=H).status_code == 200
+    assert seen == {"parse_request": False, "compute": False}
+    seen.clear()
+    file = {
+        "filename": data["filename"],
+        "idHeader": data["idHeader"],
+        "ids": data["ids"],
+        "columns": data["columns"],
+        "weights": data["fileWeights"],
+        "carried": data["carried"],
+    }
+    sent = _body(file=file, format="xlsx")
+    export = client.post("/utilities/calibrator/export", json=sent, headers=H)
+    assert export.status_code == 200
+    assert seen == {"parse_request": False, "compute": False, "to_xlsx": False}
 
 
 def test_loading_a_csv_answers_the_loaded_page(client: TestClient) -> None:
