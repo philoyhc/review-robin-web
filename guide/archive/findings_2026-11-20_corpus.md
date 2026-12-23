@@ -1,6 +1,6 @@
 # Findings — corpus sweep (2026-11-20)
 
-**Found by:** `guide/sweep_2026-11-20_corpus.md` · **Read at:** `6003c8084`
+**Found by:** `guide/archive/sweep_2026-11-20_corpus.md` · **Read at:** `6003c8084`
 (#4063) · **Open:** none; archived 2026-11-21, every row struck with the PR that did it.
 
 The register lists every divergence found when each live file in `spec/`,

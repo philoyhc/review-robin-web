@@ -1,7 +1,7 @@
 # Findings — codebase assessment (2026-11-20)
 
 **Found by:** the defect read and the package read of
-`guide/codebase_assessment_20nov.md` · **Read at:** `6003c8084` (#4063) ·
+`guide/archive/codebase_assessment_20nov.md` · **Read at:** `6003c8084` (#4063) ·
 **Open:** none; archived 2026-11-21, every row struck with the PR that did it.
 
 RRW's defects and notes from the assessment's reads; the fix checklist, struck

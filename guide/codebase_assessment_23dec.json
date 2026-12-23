@@ -1,82 +1,92 @@
 {
- "name": "codebase_assessment_20nov",
+ "name": "codebase_assessment_23dec",
  "config": "file",
  "loc_convention": "physical lines, git-tracked files only",
  "git": {
-  "head": "6003c8084",
-  "since": "c912ae53",
-  "first_parent_commits": 405,
+  "head": "8979e4543",
+  "since": "6003c8084",
+  "first_parent_commits": 438,
   "pr_range": [
-   3658,
-   4063
+   4063,
+   4501
   ]
  },
  "areas": {
   "docs": {
-   "files": 377,
-   "loc": 187796
+   "files": 397,
+   "loc": 192366
   },
   "production": {
-   "files": 264,
-   "loc": 87300
+   "files": 272,
+   "loc": 91521
   },
   "migrations": {
-   "files": 105,
-   "loc": 8406
+   "files": 110,
+   "loc": 8580
   },
   "templates": {
-   "files": 79,
-   "loc": 36669
+   "files": 81,
+   "loc": 38003
   },
   "applydesk": {
-   "files": 113,
-   "loc": 32297
+   "files": 367,
+   "loc": 91490
   },
   "cordware": {
-   "files": 25,
-   "loc": 6218
+   "files": 33,
+   "loc": 8757
   },
   "residentialapps": {
-   "files": 162,
-   "loc": 31076
+   "files": 177,
+   "loc": 33455
   },
   "tests": {
-   "files": 662,
-   "loc": 197120
+   "files": 686,
+   "loc": 204122
   },
   "tooling": {
    "files": 16,
-   "loc": 13353
+   "loc": 13830
   },
   "utilityapps": {
-   "files": 63,
-   "loc": 8116
+   "files": 111,
+   "loc": 18608
   }
  },
  "biggest_production": [
   {
-   "path": "app/web/routes_operator/_quick_setup.py",
-   "loc": 1867,
+   "path": "app/services/session_lifecycle.py",
+   "loc": 1616,
+   "area": "production"
+  },
+  {
+   "path": "app/web/routes_operator/_operations.py",
+   "loc": 1592,
+   "area": "production"
+  },
+  {
+   "path": "app/services/invitations.py",
+   "loc": 1539,
    "area": "production"
   },
   {
    "path": "app/services/instruments/_instrument_crud.py",
-   "loc": 1519,
+   "loc": 1521,
+   "area": "production"
+  },
+  {
+   "path": "app/services/instruments/_band2.py",
+   "loc": 1484,
    "area": "production"
   },
   {
    "path": "app/web/views/_instruments.py",
-   "loc": 1431,
-   "area": "production"
-  },
-  {
-   "path": "app/services/session_lifecycle.py",
-   "loc": 1420,
+   "loc": 1442,
    "area": "production"
   },
   {
    "path": "app/web/routes_operator/_instruments.py",
-   "loc": 1384,
+   "loc": 1407,
    "area": "production"
   },
   {
@@ -85,23 +95,13 @@
    "area": "production"
   },
   {
-   "path": "app/services/invitations.py",
-   "loc": 1274,
-   "area": "production"
-  },
-  {
-   "path": "app/web/routes_operator/_operations.py",
-   "loc": 1262,
-   "area": "production"
-  },
-  {
-   "path": "app/services/instruments/_band2.py",
-   "loc": 1254,
-   "area": "production"
-  },
-  {
    "path": "app/services/audit.py",
-   "loc": 1215,
+   "loc": 1240,
+   "area": "production"
+  },
+  {
+   "path": "app/services/users.py",
+   "loc": 1190,
    "area": "production"
   }
  ],
@@ -109,44 +109,47 @@
   "local": {
    "cores": 4,
    "command": "pytest -n auto",
-   "wall_s": 278,
-   "passed": 9820,
-   "skipped": 12,
-   "collected": 9832,
-   "slowest_test_s": 5.42
+   "wall_s": 847,
+   "passed": 10981,
+   "skipped": 807,
+   "collected": 11788,
+   "slowest_test_s": 18.7,
+   "after_seed_once": {
+    "wall_s": 309,
+    "passed": 10981
+   }
   },
   "ci_main": {
-   "sha": "6003c8084",
+   "sha": "8979e4543",
    "CI": {
-    "wall": "4m31",
-    "unit_tests_s": 144,
-    "unit_pyright_s": 38,
-    "integration_tests_s": 110,
-    "browser_tests_s": 74
+    "wall": "14m18",
+    "unit_tests_s": 39,
+    "unit_pyright_s": 53,
+    "integration_tests_s": 205,
+    "browser_tests_s": 104,
+    "packages_tests_s": 782
    },
    "CI - Postgres": {
-    "wall": "4m02",
-    "unit_migrations_s": 8,
-    "unit_tests_s": 112,
-    "integration_a_tests_s": 191,
-    "integration_b_tests_s": 117
+    "unit_job_s": 1320,
+    "integration_a_job_s": 172,
+    "integration_b_job_s": 190
    }
   },
   "packages": {
-   "applydesk": 681,
-   "residentialapps": 500,
-   "utilityapps": 289,
-   "cordware": 238
+   "applydesk": 1832,
+   "residentialapps": 510,
+   "utilityapps": 648,
+   "cordware": 301
   }
  },
  "metrics": {
-  "duplication_app_10": 4.0,
-  "duplication_tests_10": 9.6,
+  "duplication_app_10": 4.1,
+  "duplication_tests_10": 9.4,
   "churn": {
-   "prs": 4050,
-   "churn_pct": 51.8,
-   "baseline_pct": 44.5,
-   "ratio": 1.2
+   "prs": 4488,
+   "churn_pct": 53.3,
+   "baseline_pct": 47.9,
+   "ratio": 1.1
   }
  },
  "files": {
@@ -175,19 +178,19 @@
    "docs"
   ],
   "AGENTS.md": [
-   345,
+   315,
    "docs"
   ],
   "CLAUDE.md": [
-   345,
+   315,
    "docs"
   ],
   "CONTRIBUTING.md": [
-   82,
+   93,
    "docs"
   ],
   "README.md": [
-   256,
+   258,
    "docs"
   ],
   "alembic/env.py": [
@@ -322,6 +325,10 @@
    45,
    "migrations"
   ],
+  "alembic/versions/a7d3e9f2b4c8_segment_23g_linked_mode.py": [
+   36,
+   "migrations"
+  ],
   "alembic/versions/a7e3b1d92c64_participants_s14_per_window_visibility_.py": [
    146,
    "migrations"
@@ -378,6 +385,10 @@
    68,
    "migrations"
   ],
+  "alembic/versions/b8e4f0a3c5d9_segment_23g_held_field_keys.py": [
+   34,
+   "migrations"
+  ],
   "alembic/versions/b8f4c2a91d35_participants_s14_contract_drop_legacy_visibility_cols.py": [
    135,
    "migrations"
@@ -412,6 +423,10 @@
   ],
   "alembic/versions/c4a8e2f6d1b3_participant_self_fields.py": [
    38,
+   "migrations"
+  ],
+  "alembic/versions/c4e2a9f7d1b3_segment_20s_reviewer_end_at.py": [
+   33,
    "migrations"
   ],
   "alembic/versions/c4e7d2a8f165_observer_cohort_rule_column.py": [
@@ -498,6 +513,10 @@
    54,
    "migrations"
   ],
+  "alembic/versions/d7a3c1e9f4b2_segment_20u_reviewer_closed_early_at.py": [
+   34,
+   "migrations"
+  ],
   "alembic/versions/d81f3c6a2e47_drop_observer_tag.py": [
    38,
    "migrations"
@@ -574,6 +593,10 @@
    165,
    "migrations"
   ],
+  "alembic/versions/e5f9b3a7c2d4_segment_20p_scale.py": [
+   37,
+   "migrations"
+  ],
   "alembic/versions/e6d4a1c8b3f5_segment_18g_pr0a_session_anchor_datetimes.py": [
    61,
    "migrations"
@@ -631,7 +654,7 @@
    "production"
   ],
   "app/config.py": [
-   183,
+   187,
    "production"
   ],
   "app/db/__init__.py": [
@@ -671,11 +694,11 @@
    "production"
   ],
   "app/db/models/instrument.py": [
-   391,
+   416,
    "production"
   ],
   "app/db/models/instrument_field.py": [
-   118,
+   126,
    "production"
   ],
   "app/db/models/instrument_view_policy.py": [
@@ -711,7 +734,7 @@
    "production"
   ],
   "app/db/models/reviewer.py": [
-   48,
+   56,
    "production"
   ],
   "app/db/models/session_field_label.py": [
@@ -751,7 +774,7 @@
    "production"
   ],
   "app/main.py": [
-   181,
+   224,
    "production"
   ],
   "app/schemas/__init__.py": [
@@ -827,7 +850,11 @@
    "production"
   ],
   "app/services/audit.py": [
-   1215,
+   1240,
+   "production"
+  ],
+  "app/services/close_again.py": [
+   130,
    "production"
   ],
   "app/services/collation.py": [
@@ -875,7 +902,7 @@
    "production"
   ],
   "app/services/due_actions.py": [
-   214,
+   239,
    "production"
   ],
   "app/services/email_dispatch.py": [
@@ -887,11 +914,11 @@
    "production"
   ],
   "app/services/email_send.py": [
-   328,
+   405,
    "production"
   ],
   "app/services/email_templates.py": [
-   536,
+   555,
    "production"
   ],
   "app/services/email_test_send.py": [
@@ -959,7 +986,7 @@
    "production"
   ],
   "app/services/handoffs.py": [
-   695,
+   987,
    "production"
   ],
   "app/services/held_uploads.py": [
@@ -967,7 +994,7 @@
    "production"
   ],
   "app/services/instruments/__init__.py": [
-   257,
+   265,
    "production"
   ],
   "app/services/instruments/_band1.py": [
@@ -975,7 +1002,7 @@
    "production"
   ],
   "app/services/instruments/_band2.py": [
-   1254,
+   1484,
    "production"
   ],
   "app/services/instruments/_display_fields.py": [
@@ -991,7 +1018,7 @@
    "production"
   ],
   "app/services/instruments/_instrument_crud.py": [
-   1519,
+   1521,
    "production"
   ],
   "app/services/instruments/_pagination.py": [
@@ -1003,7 +1030,7 @@
    "production"
   ],
   "app/services/instruments/_response_fields.py": [
-   992,
+   1048,
    "production"
   ],
   "app/services/instruments/_state.py": [
@@ -1011,7 +1038,7 @@
    "production"
   ],
   "app/services/invitations.py": [
-   1274,
+   1539,
    "production"
   ],
   "app/services/lifecycle_display.py": [
@@ -1023,11 +1050,11 @@
    "production"
   ],
   "app/services/linked_instruments.py": [
-   293,
+   593,
    "production"
   ],
   "app/services/linked_settings.py": [
-   230,
+   286,
    "production"
   ],
   "app/services/monitoring.py": [
@@ -1106,6 +1133,14 @@
    614,
    "production"
   ],
+  "app/services/reviewer_end.py": [
+   356,
+   "production"
+  ],
+  "app/services/reviewer_end_bulk.py": [
+   279,
+   "production"
+  ],
   "app/services/reviewers.py": [
    626,
    "production"
@@ -1147,19 +1182,27 @@
    "production"
   ],
   "app/services/scheduled_events/_clock.py": [
-   283,
+   430,
+   "production"
+  ],
+  "app/services/scheduled_events/_dispatch.py": [
+   343,
    "production"
   ],
   "app/services/scheduled_events/_duration.py": [
    93,
    "production"
   ],
+  "app/services/scheduled_events/_entry_retry.py": [
+   120,
+   "production"
+  ],
   "app/services/scheduled_events/_fired.py": [
-   180,
+   184,
    "production"
   ],
   "app/services/scheduled_events/_invites.py": [
-   397,
+   434,
    "production"
   ],
   "app/services/scheduled_events/_release.py": [
@@ -1167,7 +1210,7 @@
    "production"
   ],
   "app/services/scheduled_events/_reminders.py": [
-   414,
+   449,
    "production"
   ],
   "app/services/scheduled_events/_shared.py": [
@@ -1195,11 +1238,11 @@
    "production"
   ],
   "app/services/session_config_io/_apply_instrument.py": [
-   640,
+   657,
    "production"
   ],
   "app/services/session_config_io/_apply_parse.py": [
-   941,
+   965,
    "production"
   ],
   "app/services/session_config_io/_apply_rule_set.py": [
@@ -1215,7 +1258,7 @@
    "production"
   ],
   "app/services/session_config_io/_apply_shared.py": [
-   385,
+   411,
    "production"
   ],
   "app/services/session_config_io/_rows.py": [
@@ -1223,7 +1266,7 @@
    "production"
   ],
   "app/services/session_config_io/_serialize.py": [
-   819,
+   827,
    "production"
   ],
   "app/services/session_guard.py": [
@@ -1231,7 +1274,7 @@
    "production"
   ],
   "app/services/session_lifecycle.py": [
-   1420,
+   1616,
    "production"
   ],
   "app/services/session_owners.py": [
@@ -1251,7 +1294,7 @@
    "production"
   ],
   "app/services/sessions.py": [
-   711,
+   725,
    "production"
   ],
   "app/services/setup_templates.py": [
@@ -1263,7 +1306,7 @@
    "production"
   ],
   "app/services/system_status.py": [
-   178,
+   201,
    "production"
   ],
   "app/services/text.py": [
@@ -1303,7 +1346,7 @@
    "production"
   ],
   "app/services/visibility_policies.py": [
-   669,
+   679,
    "production"
   ],
   "app/web/__init__.py": [
@@ -1319,7 +1362,7 @@
    "production"
   ],
   "app/web/deps.py": [
-   571,
+   572,
    "production"
   ],
   "app/web/downloads.py": [
@@ -1336,6 +1379,10 @@
   ],
   "app/web/owner_report_sender.py": [
    74,
+   "production"
+  ],
+  "app/web/quick_setup_pipeline.py": [
+   826,
    "production"
   ],
   "app/web/return_to.py": [
@@ -1387,11 +1434,11 @@
    "production"
   ],
   "app/web/routes_operator/_handoffs.py": [
-   129,
+   487,
    "production"
   ],
   "app/web/routes_operator/_instruments.py": [
-   1384,
+   1407,
    "production"
   ],
   "app/web/routes_operator/_instruments_band2.py": [
@@ -1407,7 +1454,7 @@
    "production"
   ],
   "app/web/routes_operator/_operations.py": [
-   1262,
+   1592,
    "production"
   ],
   "app/web/routes_operator/_preview_surface.py": [
@@ -1415,7 +1462,7 @@
    "production"
   ],
   "app/web/routes_operator/_quick_setup.py": [
-   1867,
+   779,
    "production"
   ],
   "app/web/routes_operator/_rehydrate.py": [
@@ -1423,7 +1470,7 @@
    "production"
   ],
   "app/web/routes_operator/_session_home.py": [
-   844,
+   880,
    "production"
   ],
   "app/web/routes_operator/_settings.py": [
@@ -1451,7 +1498,7 @@
    "production"
   ],
   "app/web/routes_operator/_shared.py": [
-   1159,
+   1162,
    "production"
   ],
   "app/web/routes_operator/_sys_admin.py": [
@@ -1459,7 +1506,7 @@
    "production"
   ],
   "app/web/routes_operator/_workflow.py": [
-   746,
+   832,
    "production"
   ],
   "app/web/routes_reviewer/__init__.py": [
@@ -1495,7 +1542,7 @@
    "production"
   ],
   "app/web/routes_reviewer/_surface/_context.py": [
-   767,
+   791,
    "production"
   ],
   "app/web/routes_reviewer/_surface/_group_collapse.py": [
@@ -1503,7 +1550,7 @@
    "production"
   ],
   "app/web/routes_reviewer/_surface/_routes.py": [
-   722,
+   724,
    "production"
   ],
   "app/web/routes_reviewer/_surface/_status.py": [
@@ -1515,7 +1562,7 @@
    "production"
   ],
   "app/web/spec_registry.py": [
-   204,
+   201,
    "production"
   ],
   "app/web/templates/_partials/breadcrumb.html": [
@@ -1531,7 +1578,7 @@
    "templates"
   ],
   "app/web/templates/_partials/top_bar.html": [
-   105,
+   108,
    "templates"
   ],
   "app/web/templates/_partials/top_bar_icon.html": [
@@ -1543,7 +1590,7 @@
    "templates"
   ],
   "app/web/templates/base.html": [
-   6980,
+   7347,
    "templates"
   ],
   "app/web/templates/error.html": [
@@ -1551,7 +1598,7 @@
    "templates"
   ],
   "app/web/templates/guide.html": [
-   1140,
+   1142,
    "templates"
   ],
   "app/web/templates/me_debug.html": [
@@ -1563,7 +1610,7 @@
    "templates"
   ],
   "app/web/templates/operator/instruments_index.html": [
-   7638,
+   7867,
    "templates"
   ],
   "app/web/templates/operator/operator_settings.html": [
@@ -1638,6 +1685,10 @@
    369,
    "templates"
   ],
+  "app/web/templates/operator/partials/_revert_reopen_checkbox.html": [
+   15,
+   "templates"
+  ],
   "app/web/templates/operator/partials/_reviewee_self_fields.html": [
    56,
    "templates"
@@ -1651,7 +1702,7 @@
    "templates"
   ],
   "app/web/templates/operator/partials/_roster_lock_card.html": [
-   91,
+   92,
    "templates"
   ],
   "app/web/templates/operator/partials/_schedule_ordering_js.html": [
@@ -1679,11 +1730,11 @@
    "templates"
   ],
   "app/web/templates/operator/partials/next_action_card.html": [
-   617,
+   664,
    "templates"
   ],
   "app/web/templates/operator/partials/session_setup_status_row.html": [
-   131,
+   133,
    "templates"
   ],
   "app/web/templates/operator/partials/session_top_nav.html": [
@@ -1711,11 +1762,11 @@
    "templates"
   ],
   "app/web/templates/operator/session_invitations.html": [
-   448,
+   600,
    "templates"
   ],
   "app/web/templates/operator/session_invitations_reviewer_detail.html": [
-   229,
+   346,
    "templates"
   ],
   "app/web/templates/operator/session_new.html": [
@@ -1739,7 +1790,7 @@
    "templates"
   ],
   "app/web/templates/operator/session_responses_reviewee_detail.html": [
-   60,
+   58,
    "templates"
   ],
   "app/web/templates/operator/session_reviewees.html": [
@@ -1779,7 +1830,7 @@
    "templates"
   ],
   "app/web/templates/operator/sys_admin_system.html": [
-   84,
+   92,
    "templates"
   ],
   "app/web/templates/operator/sys_admin_users.html": [
@@ -1791,15 +1842,19 @@
    "templates"
   ],
   "app/web/templates/reviewer/_collation_field_cell.html": [
-   27,
+   29,
    "templates"
   ],
   "app/web/templates/reviewer/_response_control.html": [
-   92,
+   94,
    "templates"
   ],
   "app/web/templates/reviewer/_role_chips.html": [
    105,
+   "templates"
+  ],
+  "app/web/templates/reviewer/_scale_js.html": [
+   358,
    "templates"
   ],
   "app/web/templates/reviewer/_write_refused.html": [
@@ -1807,11 +1862,11 @@
    "templates"
   ],
   "app/web/templates/reviewer/collation.html": [
-   123,
+   125,
    "templates"
   ],
   "app/web/templates/reviewer/dashboard.html": [
-   155,
+   157,
    "templates"
   ],
   "app/web/templates/reviewer/invite_mismatch.html": [
@@ -1823,11 +1878,11 @@
    "templates"
   ],
   "app/web/templates/reviewer/results.html": [
-   213,
+   214,
    "templates"
   ],
   "app/web/templates/reviewer/review_surface.html": [
-   757,
+   783,
    "templates"
   ],
   "app/web/templates/reviewer/summary.html": [
@@ -1835,11 +1890,11 @@
    "templates"
   ],
   "app/web/urls.py": [
-   167,
+   169,
    "production"
   ],
   "app/web/views/__init__.py": [
-   541,
+   562,
    "production"
   ],
   "app/web/views/_accounts.py": [
@@ -1852,6 +1907,10 @@
   ],
   "app/web/views/_audit_log.py": [
    555,
+   "production"
+  ],
+  "app/web/views/_bulk_actions.py": [
+   132,
    "production"
   ],
   "app/web/views/_directory_check.py": [
@@ -1879,11 +1938,11 @@
    "production"
   ],
   "app/web/views/_instruments.py": [
-   1431,
+   1442,
    "production"
   ],
   "app/web/views/_invitations.py": [
-   137,
+   106,
    "production"
   ],
   "app/web/views/_linked_rosters.py": [
@@ -1911,7 +1970,7 @@
    "production"
   ],
   "app/web/views/_participant_status.py": [
-   107,
+   116,
    "production"
   ],
   "app/web/views/_preview_counts.py": [
@@ -1931,7 +1990,7 @@
    "production"
   ],
   "app/web/views/_refused_write.py": [
-   179,
+   197,
    "production"
   ],
   "app/web/views/_responses.py": [
@@ -1940,6 +1999,10 @@
   ],
   "app/web/views/_reviewee_results.py": [
    680,
+   "production"
+  ],
+  "app/web/views/_reviewer_dates.py": [
+   155,
    "production"
   ],
   "app/web/views/_reviewer_self.py": [
@@ -1963,7 +2026,7 @@
    "production"
   ],
   "app/web/views/_system_status.py": [
-   129,
+   140,
    "production"
   ],
   "app/web/views/_top_line.py": [
@@ -1979,39 +2042,363 @@
    "production"
   ],
   "app/web/views/_workflow_card.py": [
-   822,
+   905,
    "production"
   ],
   "applydesk/README.md": [
-   27,
+   109,
    "applydesk"
   ],
   "applydesk/__init__.py": [
    2,
    "applydesk"
   ],
-  "applydesk/docs/applydesk_functional_spec_v0.6b_agent_handoff.md": [
-   496,
+  "applydesk/alembic.ini": [
+   42,
+   "applydesk"
+  ],
+  "applydesk/alembic/env.py": [
+   76,
+   "applydesk"
+  ],
+  "applydesk/alembic/script.py.mako": [
+   30,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2a1_people_operators_audit.py": [
+   89,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2a2_one_owner.py": [
+   34,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2a3_one_pending_per_address.py": [
+   35,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2b1_exercise_settings.py": [
+   90,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2c1_process.py": [
+   283,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2d1_form.py": [
+   74,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2e1_panels.py": [
+   147,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2f1_dossiers.py": [
+   56,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2h1_cells.py": [
+   108,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2i1_invitees.py": [
+   75,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2j1_applications.py": [
+   57,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2k1_entries.py": [
+   57,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2l1_emails.py": [
+   84,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2m1_admins.py": [
+   32,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2m2_many_owners.py": [
+   37,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2p1_pairs.py": [
+   82,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2s1_gate_scale.py": [
+   39,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2t1_gate_lifecycle.py": [
+   87,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2v1_views.py": [
+   84,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2v2_shown_retired.py": [
+   110,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2w1_first_sign_in.py": [
+   59,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2z1_stage_kind.py": [
+   86,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad2z2_gate_shown.py": [
+   40,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad4b1_form_versions.py": [
+   63,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad4c1_answers.py": [
+   35,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad4e1_application_photo.py": [
+   50,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad4e2_form_card_kept_as.py": [
+   34,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad4g1_dossier_fields.py": [
+   58,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad4g2_form_card_prefill.py": [
+   36,
+   "applydesk"
+  ],
+  "applydesk/alembic/versions/ad6d1_session_round.py": [
+   39,
+   "applydesk"
+  ],
+  "applydesk/allowlist.py": [
+   369,
+   "applydesk"
+  ],
+  "applydesk/applications.py": [
+   188,
+   "applydesk"
+  ],
+  "applydesk/audit.py": [
+   328,
+   "applydesk"
+  ],
+  "applydesk/candidates.py": [
+   463,
+   "applydesk"
+  ],
+  "applydesk/cells.py": [
+   633,
+   "applydesk"
+  ],
+  "applydesk/clock.py": [
+   60,
+   "applydesk"
+  ],
+  "applydesk/db.py": [
+   110,
+   "applydesk"
+  ],
+  "applydesk/directory.py": [
+   138,
+   "applydesk"
+  ],
+  "applydesk/directory_check.py": [
+   220,
+   "applydesk"
+  ],
+  "applydesk/docs/archive/applydesk_functional_spec_v0.6b_agent_handoff.md": [
+   504,
+   "applydesk"
+  ],
+  "applydesk/docs/chrome/applications.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/chrome/home.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/extract/extract_v1.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/extract/extract_v1_phone.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/home/v1_horizontal_locked.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/home/v1_horizontal_unlocked.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/home/v2_vertical.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/home/v2_vertical_phone.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/home/v3_equal_width.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/home/v3_equal_width_five_stages.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/home/v3_equal_width_phone.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/home/v4_operator_part_horizontal.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/home/v4_operator_part_vertical.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/me_lobby/v1_empty.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/me_lobby/v1_lobby.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/me_lobby/v1_lobby_phone.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/photo_field/desktop_chosen.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/photo_field/desktop_empty.png": [
+   0,
    "applydesk"
   ],
   "applydesk/docs/photo_field/mockup.html": [
    80,
    "applydesk"
   ],
+  "applydesk/docs/photo_field/phone_chosen.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/photo_field/portrait.jpg": [
+   0,
+   "applydesk"
+  ],
   "applydesk/docs/photo_field_design.md": [
-   90,
+   95,
+   "applydesk"
+  ],
+  "applydesk/docs/process_stages/v1_process.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/process_stages/v3_process.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/process_stages/v5_cards.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/docs/process_stages/v6_gates.png": [
+   0,
+   "applydesk"
+  ],
+  "applydesk/dossier_fields.py": [
+   436,
+   "applydesk"
+  ],
+  "applydesk/dossier_upload.py": [
+   366,
+   "applydesk"
+  ],
+  "applydesk/dossiers.py": [
+   317,
+   "applydesk"
+  ],
+  "applydesk/eligibility.py": [
+   67,
+   "applydesk"
+  ],
+  "applydesk/email_store.py": [
+   197,
+   "applydesk"
+  ],
+  "applydesk/evaluators.py": [
+   250,
+   "applydesk"
+  ],
+  "applydesk/exercises.py": [
+   807,
    "applydesk"
   ],
   "applydesk/extract.py": [
-   584,
+   719,
+   "applydesk"
+  ],
+  "applydesk/form_store.py": [
+   517,
    "applydesk"
   ],
   "applydesk/gate.py": [
-   32,
+   197,
+   "applydesk"
+  ],
+  "applydesk/guide/ad2_deferred_findings.md": [
+   82,
+   "applydesk"
+  ],
+  "applydesk/guide/ad2_series.md": [
+   53,
+   "applydesk"
+  ],
+  "applydesk/guide/ad3_plus_deferred_findings.md": [
+   41,
+   "applydesk"
+  ],
+  "applydesk/guide/ad4_series.md": [
+   48,
    "applydesk"
   ],
   "applydesk/guide/archive/README.md": [
-   35,
+   84,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/findings_2026-11-18_assessment.md": [
+   344,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/findings_2026-11-20.md": [
+   53,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/rulings_ad1_ad4.md": [
+   1285,
    "applydesk"
   ],
   "applydesk/guide/archive/segment_AD1B_form_builder.md": [
@@ -2078,48 +2465,276 @@
    106,
    "applydesk"
   ],
+  "applydesk/guide/archive/segment_AD1R_ui_rows.md": [
+   116,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD1S_home_and_copy.md": [
+   116,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD1T_operator_lobby.md": [
+   115,
+   "applydesk"
+  ],
   "applydesk/guide/archive/segment_AD1_skeleton.md": [
    126,
    "applydesk"
   ],
-  "applydesk/guide/findings_2026-11-18_assessment.md": [
-   342,
+  "applydesk/guide/archive/segment_AD2A_foundations.md": [
+   150,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2B_exercises.md": [
+   175,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2C_process.md": [
+   233,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2D_form.md": [
+   146,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2E_panels.md": [
+   155,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2F_dossiers.md": [
+   103,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2G_retire_simulation.md": [
+   151,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2H_gate_entries.md": [
+   123,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2I_who_may_apply.md": [
+   124,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2J_applications.md": [
+   109,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2K_populate_dossiers.md": [
+   104,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2L_emails.md": [
+   115,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2M_admins.md": [
+   131,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2N_lists_off_process.md": [
+   107,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2O_owners.md": [
+   149,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2P_pairs.md": [
+   151,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2S_gate_scale.md": [
+   78,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2T_gate_lifecycle.md": [
+   136,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2V_dossier_visibility.md": [
+   118,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2W_workspace_users.md": [
+   115,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2Y_directory_on_ingest.md": [
+   125,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD2Z_one_item_stages.md": [
+   206,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD4A_user_lobby.md": [
+   116,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD4B_form_as_published.md": [
+   108,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD4C_drafts_and_submit.md": [
+   150,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD4E_photo_answer.md": [
+   106,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD4G_dossier_fields.md": [
+   131,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD4H_user_lobby_revamp.md": [
+   112,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD5_evaluator_dossiers.md": [
+   104,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD6D_detached_new_session.md": [
+   94,
+   "applydesk"
+  ],
+  "applydesk/guide/archive/segment_AD6_review_robin_handoff.md": [
+   108,
+   "applydesk"
+  ],
+  "applydesk/guide/removed_help_lines.md": [
+   34,
+   "applydesk"
+  ],
+  "applydesk/guide/segment_AD1U_ui_adjustments.md": [
+   368,
+   "applydesk"
+  ],
+  "applydesk/guide/segment_AD2R_fold_rulings.md": [
+   132,
+   "applydesk"
+  ],
+  "applydesk/guide/segment_AD2X_local_seed.md": [
+   121,
+   "applydesk"
+  ],
+  "applydesk/guide/segment_AD4D_dossiers_and_withdrawing.md": [
+   115,
+   "applydesk"
+  ],
+  "applydesk/guide/segment_AD4F_later_form.md": [
+   93,
+   "applydesk"
+  ],
+  "applydesk/guide/things_to_check_in_browser.md": [
+   243,
    "applydesk"
   ],
   "applydesk/guide/todo_master.md": [
-   779,
+   192,
    "applydesk"
   ],
   "applydesk/handoff.py": [
-   224,
+   298,
    "applydesk"
   ],
   "applydesk/home_ops.py": [
-   79,
+   132,
    "applydesk"
   ],
   "applydesk/ids.py": [
-   28,
+   51,
+   "applydesk"
+  ],
+  "applydesk/invitees.py": [
+   197,
+   "applydesk"
+  ],
+  "applydesk/lobby.py": [
+   177,
+   "applydesk"
+  ],
+  "applydesk/local_directory.py": [
+   63,
+   "applydesk"
+  ],
+  "applydesk/local_seed.py": [
+   597,
    "applydesk"
   ],
   "applydesk/locks.py": [
-   258,
+   329,
    "applydesk"
   ],
   "applydesk/lookups.py": [
-   40,
+   41,
    "applydesk"
   ],
   "applydesk/main.py": [
-   25,
+   50,
+   "applydesk"
+  ],
+  "applydesk/me_lobby.py": [
+   202,
+   "applydesk"
+  ],
+  "applydesk/models.py": [
+   1100,
+   "applydesk"
+  ],
+  "applydesk/operators.py": [
+   881,
    "applydesk"
   ],
   "applydesk/paging.py": [
    107,
    "applydesk"
   ],
+  "applydesk/pairs.py": [
+   804,
+   "applydesk"
+  ],
+  "applydesk/panels_store.py": [
+   609,
+   "applydesk"
+  ],
+  "applydesk/participant.py": [
+   156,
+   "applydesk"
+  ],
+  "applydesk/people.py": [
+   319,
+   "applydesk"
+  ],
+  "applydesk/photos.py": [
+   433,
+   "applydesk"
+  ],
   "applydesk/process_save.py": [
-   438,
+   575,
+   "applydesk"
+  ],
+  "applydesk/process_store.py": [
+   1188,
+   "applydesk"
+  ],
+  "applydesk/results_in.py": [
+   245,
+   "applydesk"
+  ],
+  "applydesk/review_robin.py": [
+   87,
+   "applydesk"
+  ],
+  "applydesk/routes_account.py": [
+   72,
+   "applydesk"
+  ],
+  "applydesk/routes_admin.py": [
+   388,
    "applydesk"
   ],
   "applydesk/routes_health.py": [
@@ -2131,47 +2746,71 @@
    "applydesk"
   ],
   "applydesk/routes_me.py": [
-   96,
+   602,
    "applydesk"
   ],
   "applydesk/routes_operator.py": [
-   887,
+   3108,
+   "applydesk"
+  ],
+  "applydesk/rr_store.py": [
+   931,
+   "applydesk"
+  ],
+  "applydesk/rules.py": [
+   403,
    "applydesk"
   ],
   "applydesk/sample_data.py": [
-   1044,
+   1218,
    "applydesk"
   ],
-  "applydesk/scratch.py": [
-   253,
-   "applydesk"
-  ],
-  "applydesk/scratch_panels.py": [
-   218,
+  "applydesk/seed.py": [
+   384,
    "applydesk"
   ],
   "applydesk/spec/applications.md": [
-   1290,
+   2929,
    "applydesk"
   ],
   "applydesk/spec/architecture.md": [
-   59,
+   914,
+   "applydesk"
+  ],
+  "applydesk/spec/data_and_visibility.md": [
+   69,
+   "applydesk"
+  ],
+  "applydesk/spec/permissions.md": [
+   331,
    "applydesk"
   ],
   "applydesk/spec_registry.py": [
-   19,
+   21,
    "applydesk"
   ],
   "applydesk/stages.py": [
-   1654,
+   2146,
+   "applydesk"
+  ],
+  "applydesk/submissions.py": [
+   802,
+   "applydesk"
+  ],
+  "applydesk/team.py": [
+   129,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/_answer_value.html": [
+   4,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/_empty.html": [
+   10,
    "applydesk"
   ],
   "applydesk/templates/applydesk/_exercise_nav.html": [
    20,
-   "applydesk"
-  ],
-  "applydesk/templates/applydesk/_placeholder.html": [
-   6,
    "applydesk"
   ],
   "applydesk/templates/applydesk/_state_chip.html": [
@@ -2179,31 +2818,67 @@
    "applydesk"
   ],
   "applydesk/templates/applydesk/_timeline.html": [
-   75,
+   97,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/account/about.html": [
+   16,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/account/guide.html": [
+   11,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/account/settings.html": [
+   16,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/admin/_tabs.html": [
+   9,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/admin/exercises.html": [
+   72,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/admin/operators.html": [
+   203,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/admin/system.html": [
+   52,
    "applydesk"
   ],
   "applydesk/templates/applydesk/base.html": [
-   1039,
+   1384,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/me/_answer_form.html": [
+   390,
    "applydesk"
   ],
   "applydesk/templates/applydesk/me/application.html": [
-   31,
+   45,
    "applydesk"
   ],
   "applydesk/templates/applydesk/me/dossier.html": [
-   21,
+   29,
    "applydesk"
   ],
   "applydesk/templates/applydesk/me/exercise.html": [
-   31,
+   64,
    "applydesk"
   ],
   "applydesk/templates/applydesk/me/home.html": [
-   27,
+   31,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/not_found.html": [
+   10,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_details.html": [
-   151,
+   147,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_directory_js.html": [
@@ -2211,27 +2886,27 @@
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_dossiers.html": [
-   876,
+   966,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_emails.html": [
-   294,
+   277,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_evaluations.html": [
-   86,
+   54,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_extract.html": [
-   175,
+   186,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_form.html": [
-   399,
+   454,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_form_cards.html": [
-   109,
+   132,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_form_draw.html": [
@@ -2239,11 +2914,23 @@
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_gate_ops_js.html": [
-   384,
+   204,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_gate_state.html": [
    7,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/operator/_invitees.html": [
+   17,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/operator/_operators.html": [
+   72,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/operator/_page_save_js.html": [
+   88,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_panel_pick.html": [
@@ -2255,35 +2942,43 @@
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_panels.html": [
-   968,
+   1150,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/operator/_people_list_js.html": [
+   453,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_process.html": [
-   1536,
+   2407,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_process_cards.html": [
-   430,
+   698,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_rr_js.html": [
-   275,
-   "applydesk"
-  ],
-  "applydesk/templates/applydesk/operator/_scratch_save_js.html": [
-   67,
+   499,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/_unsaved_js.html": [
-   51,
+   52,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/operator/_visibility.html": [
+   109,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/dossier.html": [
-   44,
+   77,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/exercises.html": [
-   52,
+   235,
+   "applydesk"
+  ],
+  "applydesk/templates/applydesk/operator/exercises_archived.html": [
+   67,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/form_preview.html": [
@@ -2291,7 +2986,7 @@
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/gate_evaluations.html": [
-   200,
+   215,
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/home.html": [
@@ -2299,7 +2994,7 @@
    "applydesk"
   ],
   "applydesk/templates/applydesk/operator/section.html": [
-   7,
+   6,
    "applydesk"
   ],
   "applydesk/tests/__init__.py": [
@@ -2307,35 +3002,175 @@
    "applydesk"
   ],
   "applydesk/tests/_fellowship.py": [
-   163,
+   177,
    "applydesk"
   ],
   "applydesk/tests/_host.py": [
    37,
    "applydesk"
   ],
+  "applydesk/tests/_rr.py": [
+   38,
+   "applydesk"
+  ],
+  "applydesk/tests/_sample_directory.py": [
+   44,
+   "applydesk"
+  ],
+  "applydesk/tests/_timeline.py": [
+   32,
+   "applydesk"
+  ],
   "applydesk/tests/conftest.py": [
-   18,
+   144,
+   "applydesk"
+  ],
+  "applydesk/tests/test_account_menu.py": [
+   91,
+   "applydesk"
+  ],
+  "applydesk/tests/test_admin_browser.py": [
+   121,
+   "applydesk"
+  ],
+  "applydesk/tests/test_admins.py": [
+   337,
+   "applydesk"
+  ],
+  "applydesk/tests/test_answers_read.py": [
+   78,
+   "applydesk"
+  ],
+  "applydesk/tests/test_applications.py": [
+   112,
+   "applydesk"
+  ],
+  "applydesk/tests/test_apply_browser.py": [
+   73,
+   "applydesk"
+  ],
+  "applydesk/tests/test_apply_pages.py": [
+   253,
+   "applydesk"
+  ],
+  "applydesk/tests/test_applydesk_db.py": [
+   458,
+   "applydesk"
+  ],
+  "applydesk/tests/test_archive.py": [
+   130,
+   "applydesk"
+  ],
+  "applydesk/tests/test_candidate_dossiers.py": [
+   272,
+   "applydesk"
+  ],
+  "applydesk/tests/test_candidates.py": [
+   317,
+   "applydesk"
+  ],
+  "applydesk/tests/test_candidates_browser.py": [
+   474,
+   "applydesk"
+  ],
+  "applydesk/tests/test_candidates_item_browser.py": [
+   172,
+   "applydesk"
+  ],
+  "applydesk/tests/test_cells_save.py": [
+   331,
+   "applydesk"
+  ],
+  "applydesk/tests/test_cells_seed.py": [
+   134,
+   "applydesk"
+  ],
+  "applydesk/tests/test_clock.py": [
+   87,
+   "applydesk"
+  ],
+  "applydesk/tests/test_directory_check.py": [
+   97,
+   "applydesk"
+  ],
+  "applydesk/tests/test_directory_on_upload.py": [
+   142,
+   "applydesk"
+  ],
+  "applydesk/tests/test_directory_recheck.py": [
+   204,
+   "applydesk"
+  ],
+  "applydesk/tests/test_directory_recheck_browser.py": [
+   44,
+   "applydesk"
+  ],
+  "applydesk/tests/test_dossier_fields.py": [
+   283,
+   "applydesk"
+  ],
+  "applydesk/tests/test_dossier_fields_browser.py": [
+   146,
+   "applydesk"
+  ],
+  "applydesk/tests/test_dossier_prefill.py": [
+   156,
+   "applydesk"
+  ],
+  "applydesk/tests/test_dossier_prefill_browser.py": [
+   75,
+   "applydesk"
+  ],
+  "applydesk/tests/test_dossier_readers.py": [
+   327,
+   "applydesk"
+  ],
+  "applydesk/tests/test_dossier_store.py": [
+   89,
+   "applydesk"
+  ],
+  "applydesk/tests/test_dossier_upload.py": [
+   319,
    "applydesk"
   ],
   "applydesk/tests/test_dossiers.py": [
-   334,
+   423,
    "applydesk"
   ],
   "applydesk/tests/test_dossiers_browser.py": [
-   1014,
+   1230,
+   "applydesk"
+  ],
+  "applydesk/tests/test_eligibility.py": [
+   245,
+   "applydesk"
+  ],
+  "applydesk/tests/test_email_store.py": [
+   169,
+   "applydesk"
+  ],
+  "applydesk/tests/test_email_tables.py": [
+   53,
    "applydesk"
   ],
   "applydesk/tests/test_emails_browser.py": [
-   266,
+   265,
    "applydesk"
   ],
   "applydesk/tests/test_evaluations_browser.py": [
-   524,
+   388,
+   "applydesk"
+  ],
+  "applydesk/tests/test_evaluator_access.py": [
+   255,
+   "applydesk"
+  ],
+  "applydesk/tests/test_exercises.py": [
+   274,
    "applydesk"
   ],
   "applydesk/tests/test_extract.py": [
-   263,
+   317,
    "applydesk"
   ],
   "applydesk/tests/test_extract_browser.py": [
@@ -2343,31 +3178,83 @@
    "applydesk"
   ],
   "applydesk/tests/test_fill.py": [
-   243,
+   244,
    "applydesk"
   ],
   "applydesk/tests/test_form.py": [
-   181,
+   191,
    "applydesk"
   ],
   "applydesk/tests/test_form_browser.py": [
-   728,
+   749,
+   "applydesk"
+  ],
+  "applydesk/tests/test_form_keys.py": [
+   208,
+   "applydesk"
+  ],
+  "applydesk/tests/test_form_moves.py": [
+   393,
+   "applydesk"
+  ],
+  "applydesk/tests/test_form_store.py": [
+   174,
+   "applydesk"
+  ],
+  "applydesk/tests/test_form_tables.py": [
+   63,
+   "applydesk"
+  ],
+  "applydesk/tests/test_form_versions.py": [
+   240,
+   "applydesk"
+  ],
+  "applydesk/tests/test_gate.py": [
+   459,
+   "applydesk"
+  ],
+  "applydesk/tests/test_gate_scale.py": [
+   218,
    "applydesk"
   ],
   "applydesk/tests/test_gate_setup.py": [
-   256,
+   250,
+   "applydesk"
+  ],
+  "applydesk/tests/test_gate_type.py": [
+   156,
    "applydesk"
   ],
   "applydesk/tests/test_handoff.py": [
-   248,
+   303,
    "applydesk"
   ],
   "applydesk/tests/test_home_browser.py": [
-   251,
+   301,
+   "applydesk"
+  ],
+  "applydesk/tests/test_identity_switch_menu.py": [
+   82,
+   "applydesk"
+  ],
+  "applydesk/tests/test_invitees.py": [
+   266,
    "applydesk"
   ],
   "applydesk/tests/test_layout_browser.py": [
-   117,
+   136,
+   "applydesk"
+  ],
+  "applydesk/tests/test_lobby_actions.py": [
+   279,
+   "applydesk"
+  ],
+  "applydesk/tests/test_lobby_browser.py": [
+   105,
+   "applydesk"
+  ],
+  "applydesk/tests/test_local_seed.py": [
+   339,
    "applydesk"
   ],
   "applydesk/tests/test_locks.py": [
@@ -2378,68 +3265,264 @@
    102,
    "applydesk"
   ],
+  "applydesk/tests/test_me_lobby.py": [
+   290,
+   "applydesk"
+  ],
   "applydesk/tests/test_mounts.py": [
-   149,
+   159,
+   "applydesk"
+  ],
+  "applydesk/tests/test_new_exercise.py": [
+   1362,
+   "applydesk"
+  ],
+  "applydesk/tests/test_new_exercise_browser.py": [
+   622,
+   "applydesk"
+  ],
+  "applydesk/tests/test_not_found.py": [
+   38,
+   "applydesk"
+  ],
+  "applydesk/tests/test_operator_list.py": [
+   544,
+   "applydesk"
+  ],
+  "applydesk/tests/test_operators_card.py": [
+   332,
+   "applydesk"
+  ],
+  "applydesk/tests/test_ordinary_exercises.py": [
+   222,
+   "applydesk"
+  ],
+  "applydesk/tests/test_owners.py": [
+   315,
    "applydesk"
   ],
   "applydesk/tests/test_pages.py": [
-   1935,
+   2585,
+   "applydesk"
+  ],
+  "applydesk/tests/test_pairs_edit.py": [
+   377,
+   "applydesk"
+  ],
+  "applydesk/tests/test_pairs_reconcile.py": [
+   360,
+   "applydesk"
+  ],
+  "applydesk/tests/test_pairs_seed.py": [
+   321,
    "applydesk"
   ],
   "applydesk/tests/test_panels_browser.py": [
-   867,
+   1150,
+   "applydesk"
+  ],
+  "applydesk/tests/test_panels_directory.py": [
+   174,
+   "applydesk"
+  ],
+  "applydesk/tests/test_panels_store.py": [
+   209,
+   "applydesk"
+  ],
+  "applydesk/tests/test_people_and_operators.py": [
+   808,
+   "applydesk"
+  ],
+  "applydesk/tests/test_per_person.py": [
+   165,
+   "applydesk"
+  ],
+  "applydesk/tests/test_photo_answer.py": [
+   240,
+   "applydesk"
+  ],
+  "applydesk/tests/test_photo_answer_browser.py": [
+   251,
+   "applydesk"
+  ],
+  "applydesk/tests/test_photo_kept_as.py": [
+   152,
+   "applydesk"
+  ],
+  "applydesk/tests/test_photo_read.py": [
+   228,
+   "applydesk"
+  ],
+  "applydesk/tests/test_photos.py": [
+   222,
+   "applydesk"
+  ],
+  "applydesk/tests/test_photos_pipeline.py": [
+   180,
+   "applydesk"
+  ],
+  "applydesk/tests/test_postgres_locks.py": [
+   94,
    "applydesk"
   ],
   "applydesk/tests/test_process_browser.py": [
-   1753,
+   2630,
+   "applydesk"
+  ],
+  "applydesk/tests/test_process_store.py": [
+   674,
+   "applydesk"
+  ],
+  "applydesk/tests/test_results_in.py": [
+   102,
+   "applydesk"
+  ],
+  "applydesk/tests/test_return_to_draft.py": [
+   159,
+   "applydesk"
+  ],
+  "applydesk/tests/test_return_to_draft_browser.py": [
+   46,
    "applydesk"
   ],
   "applydesk/tests/test_rr_browser.py": [
-   220,
+   448,
    "applydesk"
   ],
-  "applydesk/tests/test_scratch.py": [
-   892,
+  "applydesk/tests/test_rr_discard.py": [
+   140,
    "applydesk"
   ],
-  "applydesk/tests/test_scratch_browser.py": [
-   258,
+  "applydesk/tests/test_rr_discard_browser.py": [
+   58,
+   "applydesk"
+  ],
+  "applydesk/tests/test_rr_live.py": [
+   552,
+   "applydesk"
+  ],
+  "applydesk/tests/test_rr_live_browser.py": [
+   435,
+   "applydesk"
+  ],
+  "applydesk/tests/test_rr_new_session.py": [
+   219,
+   "applydesk"
+  ],
+  "applydesk/tests/test_rr_pulls.py": [
+   141,
+   "applydesk"
+  ],
+  "applydesk/tests/test_rr_seed.py": [
+   94,
+   "applydesk"
+  ],
+  "applydesk/tests/test_rr_steps.py": [
+   260,
+   "applydesk"
+  ],
+  "applydesk/tests/test_rules.py": [
+   246,
+   "applydesk"
+  ],
+  "applydesk/tests/test_rules_parity_browser.py": [
+   208,
+   "applydesk"
+  ],
+  "applydesk/tests/test_same_site.py": [
+   61,
+   "applydesk"
+  ],
+  "applydesk/tests/test_setup_missing.py": [
+   69,
    "applydesk"
   ],
   "applydesk/tests/test_style_parity.py": [
-   119,
+   176,
+   "applydesk"
+  ],
+  "applydesk/tests/test_submission_dossiers.py": [
+   118,
+   "applydesk"
+  ],
+  "applydesk/tests/test_submissions.py": [
+   293,
    "applydesk"
   ],
   "applydesk/tests/test_timeline.py": [
-   330,
+   435,
+   "applydesk"
+  ],
+  "applydesk/tests/test_timeline_checks.py": [
+   97,
    "applydesk"
   ],
   "applydesk/tests/test_unsaved_browser.py": [
-   223,
+   222,
+   "applydesk"
+  ],
+  "applydesk/tests/test_visibility_browser.py": [
+   60,
+   "applydesk"
+  ],
+  "applydesk/tests/test_visibility_outcomes.py": [
+   340,
+   "applydesk"
+  ],
+  "applydesk/tests/test_visibility_page.py": [
+   98,
+   "applydesk"
+  ],
+  "applydesk/tests/test_visibility_save.py": [
+   167,
+   "applydesk"
+  ],
+  "applydesk/tests/test_visibility_store.py": [
+   194,
+   "applydesk"
+  ],
+  "applydesk/tests/test_withdraw.py": [
+   163,
    "applydesk"
   ],
   "applydesk/timeline.py": [
-   166,
+   172,
+   "applydesk"
+  ],
+  "applydesk/timeline_checks.py": [
+   119,
    "applydesk"
   ],
   "applydesk/tones.py": [
-   42,
+   44,
+   "applydesk"
+  ],
+  "applydesk/visibility.py": [
+   326,
+   "applydesk"
+  ],
+  "applydesk/visibility_grid.py": [
+   391,
    "applydesk"
   ],
   "applydesk/web.py": [
-   181,
+   276,
    "applydesk"
   ],
   "applydesk/workflow.py": [
-   739,
+   784,
    "applydesk"
   ],
   "constitution.md": [
-   156,
+   165,
    "docs"
   ],
   "cordware/__init__.py": [
    6,
+   "cordware"
+  ],
+  "cordware/app_mail.py": [
+   734,
    "cordware"
   ],
   "cordware/docs/README.md": [
@@ -2463,7 +3546,7 @@
    "cordware"
   ],
   "cordware/identity.py": [
-   382,
+   515,
    "cordware"
   ],
   "cordware/logging.py": [
@@ -2471,23 +3554,35 @@
    "cordware"
   ],
   "cordware/main.py": [
-   478,
+   580,
    "cordware"
   ],
   "cordware/settings.py": [
-   61,
+   97,
+   "cordware"
+  ],
+  "cordware/spec/header_chrome.md": [
+   225,
    "cordware"
   ],
   "cordware/spec/host.md": [
-   354,
+   398,
    "cordware"
   ],
   "cordware/spec/identity.md": [
-   387,
+   512,
    "cordware"
   ],
   "cordware/tests/__init__.py": [
    0,
+   "cordware"
+  ],
+  "cordware/tests/test_about_and_versions.py": [
+   39,
+   "cordware"
+  ],
+  "cordware/tests/test_app_mail.py": [
+   441,
    "cordware"
   ],
   "cordware/tests/test_graph.py": [
@@ -2502,12 +3597,20 @@
    32,
    "cordware"
   ],
+  "cordware/tests/test_header_name_breakpoint.py": [
+   35,
+   "cordware"
+  ],
   "cordware/tests/test_host.py": [
-   379,
+   408,
    "cordware"
   ],
   "cordware/tests/test_identity.py": [
    722,
+   "cordware"
+  ],
+  "cordware/tests/test_identity_switch.py": [
+   220,
    "cordware"
   ],
   "cordware/tests/test_import_boundary.py": [
@@ -2515,11 +3618,15 @@
    "cordware"
   ],
   "cordware/tests/test_landing.py": [
-   305,
+   418,
    "cordware"
   ],
   "cordware/tests/test_logging.py": [
    314,
+   "cordware"
+  ],
+  "cordware/version.py": [
+   22,
    "cordware"
   ],
   "cordware/web/__init__.py": [
@@ -2531,15 +3638,19 @@
    "cordware"
   ],
   "cordware/web/landing.py": [
-   70,
+   132,
+   "cordware"
+  ],
+  "cordware/web/templates/about.html": [
+   12,
    "cordware"
   ],
   "cordware/web/templates/landing.html": [
-   90,
+   257,
    "cordware"
   ],
   "docs/README.md": [
-   48,
+   47,
    "docs"
   ],
   "docs/archive/cordware_implementation_sequence.md": [
@@ -2595,23 +3706,19 @@
    "docs"
   ],
   "docs/database.md": [
-   257,
+   259,
    "docs"
   ],
   "docs/deployment.md": [
-   93,
-   "docs"
-  ],
-  "cordware/spec/header_chrome.md": [
-   216,
+   99,
    "docs"
   ],
   "docs/interoperability_example.md": [
-   83,
+   98,
    "docs"
   ],
   "docs/known_limitations.md": [
-   116,
+   118,
    "docs"
   ],
   "docs/local_setup.md": [
@@ -2619,7 +3726,7 @@
    "docs"
   ],
   "docs/operations_runbook.md": [
-   188,
+   190,
    "docs"
   ],
   "docs/performance.md": [
@@ -2647,7 +3754,7 @@
    "docs"
   ],
   "docs/security_posture.md": [
-   576,
+   592,
    "docs"
   ],
   "docs/setup_codespaces.md": [
@@ -2655,11 +3762,11 @@
    "docs"
   ],
   "docs/unenforced_conventions.md": [
-   529,
+   548,
    "docs"
   ],
   "guide/README.md": [
-   70,
+   65,
    "docs"
   ],
   "guide/archive/18R_testing.md": [
@@ -2667,7 +3774,7 @@
    "docs"
   ],
   "guide/archive/README.md": [
-   305,
+   328,
    "docs"
   ],
   "guide/archive/admin_pages_refine.md": [
@@ -2716,6 +3823,10 @@
   ],
   "guide/archive/codebase_assessment_05sep.md": [
    425,
+   "docs"
+  ],
+  "guide/archive/codebase_assessment_06nov.md": [
+   449,
    "docs"
   ],
   "guide/archive/codebase_assessment_08sep.md": [
@@ -2822,6 +3933,10 @@
    400,
    "docs"
   ],
+  "guide/archive/email_and_scheduling.md": [
+   117,
+   "docs"
+  ],
   "guide/archive/extract_data.md": [
    1281,
    "docs"
@@ -2882,6 +3997,14 @@
    72,
    "docs"
   ],
+  "guide/archive/findings_2026-11-20_assessment.md": [
+   46,
+   "docs"
+  ],
+  "guide/archive/findings_2026-11-20_corpus.md": [
+   168,
+   "docs"
+  ],
   "guide/archive/functional_spec.md": [
    1174,
    "docs"
@@ -2902,6 +4025,10 @@
    194,
    "docs"
   ],
+  "guide/archive/interoperability.md": [
+   142,
+   "docs"
+  ],
   "guide/archive/landing_pages.md": [
    204,
    "docs"
@@ -2920,6 +4047,10 @@
   ],
   "guide/archive/new_ux_ideas.md": [
    841,
+   "docs"
+  ],
+  "guide/archive/no_scheduling_fallback.md": [
+   60,
    "docs"
   ],
   "guide/archive/observers.md": [
@@ -2984,6 +4115,22 @@
   ],
   "guide/archive/roster_search_filter.md": [
    178,
+   "docs"
+  ],
+  "guide/archive/rrw_mobile_responsive.md": [
+   194,
+   "docs"
+  ],
+  "guide/archive/rrw_reviewer_phone_and_scale.md": [
+   248,
+   "docs"
+  ],
+  "guide/archive/rrw_scale_builder_mockup.html": [
+   302,
+   "docs"
+  ],
+  "guide/archive/rrw_scale_mockup.html": [
+   337,
    "docs"
   ],
   "guide/archive/rules_table.md": [
@@ -3510,6 +4657,10 @@
    101,
    "docs"
   ],
+  "guide/archive/segment_20L_response_row_break.md": [
+   87,
+   "docs"
+  ],
   "guide/archive/segment_20M_instruments_touch_up.md": [
    101,
    "docs"
@@ -3520,6 +4671,42 @@
   ],
   "guide/archive/segment_20O_tab_titles.md": [
    77,
+   "docs"
+  ],
+  "guide/archive/segment_20P_scale_answer.md": [
+   136,
+   "docs"
+  ],
+  "guide/archive/segment_20Q_reviewer_phone.md": [
+   139,
+   "docs"
+  ],
+  "guide/archive/segment_20R_progress_to_surface.md": [
+   122,
+   "docs"
+  ],
+  "guide/archive/segment_20S_reviewer_end.md": [
+   176,
+   "docs"
+  ],
+  "guide/archive/segment_20S_reviewer_end_mockup.html": [
+   135,
+   "docs"
+  ],
+  "guide/archive/segment_20T_invitations_bulk.md": [
+   126,
+   "docs"
+  ],
+  "guide/archive/segment_20T_invitations_bulk_mockup.html": [
+   208,
+   "docs"
+  ],
+  "guide/archive/segment_20U_reviewer_early_end.md": [
+   223,
+   "docs"
+  ],
+  "guide/archive/segment_20V_close_from_draft.md": [
+   106,
    "docs"
   ],
   "guide/archive/segment_21A_cordware_foundations.md": [
@@ -3544,6 +4731,10 @@
   ],
   "guide/archive/segment_21F_directory_rosters.md": [
    154,
+   "docs"
+  ],
+  "guide/archive/segment_21G_account_menu_standard.md": [
+   90,
    "docs"
   ],
   "guide/archive/segment_21_domain_retrofit.md": [
@@ -3590,6 +4781,10 @@
    212,
    "docs"
   ],
+  "guide/archive/segment_22K_package_lanes.md": [
+   125,
+   "docs"
+  ],
   "guide/archive/segment_23A_interop_poc.md": [
    133,
    "docs"
@@ -3614,8 +4809,20 @@
    222,
    "docs"
   ],
+  "guide/archive/segment_23G_linked_custom_instrument.md": [
+   124,
+   "docs"
+  ],
   "guide/archive/segment_23H_practice_reach.md": [
    382,
+   "docs"
+  ],
+  "guide/archive/segment_23I_quick_setup_split.md": [
+   196,
+   "docs"
+  ],
+  "guide/archive/segment_23J_linked_setup_first.md": [
+   162,
    "docs"
   ],
   "guide/archive/self_review_consolidate.md": [
@@ -3664,6 +4871,14 @@
   ],
   "guide/archive/sweep_2026-10-07_corpus.md": [
    154,
+   "docs"
+  ],
+  "guide/archive/sweep_2026-10-22_corpus.md": [
+   134,
+   "docs"
+  ],
+  "guide/archive/sweep_2026-11-06_window.md": [
+   82,
    "docs"
   ],
   "guide/archive/theme_customizer.md": [
@@ -3730,68 +4945,44 @@
    14,
    "docs"
   ],
-  "guide/codebase_assessment_06nov.md": [
-   449,
+  "guide/codebase_assessment_20nov.md": [
+   432,
    "docs"
   ],
   "guide/deferred_consolidated.md": [
-   1887,
-   "docs"
-  ],
-  "guide/email_and_scheduling.md": [
-   117,
+   1879,
    "docs"
   ],
   "guide/import_error_reporting.md": [
    161,
    "docs"
   ],
-  "guide/interoperability.md": [
-   142,
-   "docs"
-  ],
   "guide/magic_links.md": [
    99,
    "docs"
   ],
-  "guide/no_scheduling_fallback.md": [
-   60,
-   "docs"
-  ],
   "guide/post_azure_todo_checklist.md": [
-   205,
+   110,
    "docs"
   ],
-  "guide/rrw_mobile_responsive.md": [
-   184,
+  "guide/rrw_permissions_update.md": [
+   34,
    "docs"
   ],
   "guide/segment_14G_scheduled_email.md": [
-   300,
+   426,
    "docs"
   ],
   "guide/segment_18Q_blob.md": [
    351,
    "docs"
   ],
-  "guide/segment_20L_response_row_break.md": [
-   87,
-   "docs"
-  ],
-  "guide/segment_23G_linked_advanced_instrument.md": [
-   92,
-   "docs"
-  ],
   "guide/segment_plan_template.md": [
-   149,
+   150,
    "docs"
   ],
-  "guide/sweep_2026-10-22_corpus.md": [
-   134,
-   "docs"
-  ],
-  "guide/sweep_2026-11-06_window.md": [
-   82,
+  "guide/sweep_2026-11-20_corpus.md": [
+   163,
    "docs"
   ],
   "guide/sweep_template.md": [
@@ -3799,11 +4990,11 @@
    "docs"
   ],
   "guide/things_to_check_in_browser.md": [
-   59,
+   63,
    "docs"
   ],
   "guide/todo_master.md": [
-   80,
+   76,
    "docs"
   ],
   "new_project_practices_setup.md": [
@@ -3811,15 +5002,59 @@
    "docs"
   ],
   "residentialapps/README.md": [
-   38,
+   40,
    "residentialapps"
   ],
   "residentialapps/__init__.py": [
    6,
    "residentialapps"
   ],
+  "residentialapps/docs/archive/nuscr-res-apps/README.md": [
+   68,
+   "residentialapps"
+  ],
+  "residentialapps/docs/archive/nuscr-res-apps/design_rationale.md": [
+   269,
+   "residentialapps"
+  ],
+  "residentialapps/docs/archive/nuscr-res-apps/docs/database.md": [
+   277,
+   "residentialapps"
+  ],
+  "residentialapps/docs/archive/nuscr-res-apps/guide/archive/segment_01a_repository_initialization.md": [
+   280,
+   "residentialapps"
+  ],
+  "residentialapps/docs/archive/nuscr-res-apps/guide/decisions.md": [
+   208,
+   "residentialapps"
+  ],
+  "residentialapps/docs/archive/nuscr-res-apps/guide/segment_01b_database_role_model.md": [
+   270,
+   "residentialapps"
+  ],
+  "residentialapps/docs/archive/nuscr-res-apps/spec/architecture.md": [
+   543,
+   "residentialapps"
+  ],
+  "residentialapps/docs/archive/nuscr-res-apps/spec/ra_events.md": [
+   50,
+   "residentialapps"
+  ],
+  "residentialapps/docs/archive/nuscr-res-apps/spec/ra_leave.md": [
+   179,
+   "residentialapps"
+  ],
+  "residentialapps/docs/archive/nuscr-res-apps/spec/support_log.md": [
+   81,
+   "residentialapps"
+  ],
+  "residentialapps/docs/archive/residentialapps_roster_structure.md": [
+   279,
+   "residentialapps"
+  ],
   "residentialapps/docs/graph_learnings.md": [
-   117,
+   119,
    "residentialapps"
   ],
   "residentialapps/docs/ra_leave_management_functional_spec_v0.4.md": [
@@ -3831,19 +5066,15 @@
    "residentialapps"
   ],
   "residentialapps/docs/residentialapps_email_identity_matching.md": [
-   148,
+   137,
    "residentialapps"
   ],
   "residentialapps/docs/residentialapps_identity.md": [
-   236,
+   235,
    "residentialapps"
   ],
   "residentialapps/docs/residentialapps_roles.md": [
    27,
-   "residentialapps"
-  ],
-  "residentialapps/docs/residentialapps_roster_structure.md": [
-   273,
    "residentialapps"
   ],
   "residentialapps/docs/sample_data/README.md": [
@@ -3906,10 +5137,6 @@
    147,
    "residentialapps"
   ],
-  "residentialapps/guide/1C_browser_checks.md": [
-   218,
-   "residentialapps"
-  ],
   "residentialapps/guide/1D_browser_checks.md": [
    540,
    "residentialapps"
@@ -3930,12 +5157,16 @@
    255,
    "residentialapps"
   ],
+  "residentialapps/guide/archive/findings_2026-11-20.md": [
+   38,
+   "residentialapps"
+  ],
   "residentialapps/guide/archive/segment_1A_package_and_mounts.md": [
    80,
    "residentialapps"
   ],
   "residentialapps/guide/fake_ids.md": [
-   522,
+   521,
    "residentialapps"
   ],
   "residentialapps/guide/segment_1B_rosters_and_organization.md": [
@@ -3950,6 +5181,10 @@
    146,
    "residentialapps"
   ],
+  "residentialapps/guide/things_to_check_in_browser.md": [
+   20,
+   "residentialapps"
+  ],
   "residentialapps/guide/todo_master.md": [
    168,
    "residentialapps"
@@ -3959,11 +5194,15 @@
    "residentialapps"
   ],
   "residentialapps/residentialops/main.py": [
-   35,
+   37,
    "residentialapps"
   ],
   "residentialapps/residentialops/pages.py": [
-   187,
+   201,
+   "residentialapps"
+  ],
+  "residentialapps/residentialops/routes_about.py": [
+   47,
    "residentialapps"
   ],
   "residentialapps/residentialops/routes_access.py": [
@@ -4127,7 +5366,7 @@
    "residentialapps"
   ],
   "residentialapps/spec/applications.md": [
-   287,
+   295,
    "residentialapps"
   ],
   "residentialapps/spec/architecture.md": [
@@ -4135,15 +5374,15 @@
    "residentialapps"
   ],
   "residentialapps/spec/residentialops_ui.md": [
-   372,
+   382,
    "residentialapps"
   ],
   "residentialapps/spec/supportlogs_ui.md": [
-   419,
+   427,
    "residentialapps"
   ],
   "residentialapps/spec_registry.py": [
-   38,
+   40,
    "residentialapps"
   ],
   "residentialapps/supportlogs/__init__.py": [
@@ -4151,11 +5390,15 @@
    "residentialapps"
   ],
   "residentialapps/supportlogs/main.py": [
-   36,
+   38,
    "residentialapps"
   ],
   "residentialapps/supportlogs/pages.py": [
-   294,
+   295,
+   "residentialapps"
+  ],
+  "residentialapps/supportlogs/routes_about.py": [
+   35,
    "residentialapps"
   ],
   "residentialapps/supportlogs/routes_consultation.py": [
@@ -4171,7 +5414,7 @@
    "residentialapps"
   ],
   "residentialapps/supportlogs/routes_home.py": [
-   93,
+   104,
    "residentialapps"
   ],
   "residentialapps/supportlogs/routes_overview.py": [
@@ -4346,6 +5589,10 @@
    86,
    "residentialapps"
   ],
+  "residentialapps/tests/test_identity_switch_menu.py": [
+   76,
+   "residentialapps"
+  ],
   "residentialapps/tests/test_leave_admin.py": [
    1191,
    "residentialapps"
@@ -4367,11 +5614,11 @@
    "residentialapps"
   ],
   "residentialapps/tests/test_pages.py": [
-   978,
+   980,
    "residentialapps"
   ],
   "residentialapps/tests/test_preview_gate.py": [
-   496,
+   526,
    "residentialapps"
   ],
   "residentialapps/tests/test_sample_data.py": [
@@ -4383,7 +5630,7 @@
    "residentialapps"
   ],
   "residentialapps/tests/test_supportlogs.py": [
-   456,
+   470,
    "residentialapps"
   ],
   "residentialapps/tests/test_supportlogs_consultation.py": [
@@ -4435,7 +5682,7 @@
    "residentialapps"
   ],
   "residentialapps/web/pages.py": [
-   309,
+   335,
    "residentialapps"
   ],
   "residentialapps/web/templates/residential/_people.html": [
@@ -4450,20 +5697,24 @@
    15,
    "residentialapps"
   ],
+  "residentialapps/web/templates/residential/about.html": [
+   9,
+   "residentialapps"
+  ],
   "residentialapps/web/templates/residential/base.html": [
-   1041,
+   1045,
    "residentialapps"
   ],
   "residentialapps/web/urls.py": [
-   89,
+   105,
    "residentialapps"
   ],
   "rrw_design_rationale.md": [
-   228,
+   230,
    "docs"
   ],
   "rrw_sdd_in_practice.md": [
-   364,
+   383,
    "docs"
   ],
   "spec/README.md": [
@@ -4471,7 +5722,7 @@
    "docs"
   ],
   "spec/architecture.md": [
-   1294,
+   1329,
    "docs"
   ],
   "spec/archive/README.md": [
@@ -4511,11 +5762,11 @@
    "docs"
   ],
   "spec/assignments.md": [
-   1557,
+   1564,
    "docs"
   ],
   "spec/audience_and_identity_model.md": [
-   559,
+   563,
    "docs"
   ],
   "spec/color_tokens.md": [
@@ -4523,15 +5774,15 @@
    "docs"
   ],
   "spec/csv_contracts.md": [
-   1399,
+   1425,
    "docs"
   ],
   "spec/email_infra_options.md": [
-   649,
+   666,
    "docs"
   ],
   "spec/email_template_editor.md": [
-   399,
+   402,
    "docs"
   ],
   "spec/extract_data.md": [
@@ -4539,27 +5790,27 @@
    "docs"
   ],
   "spec/handoffs.md": [
-   381,
+   476,
    "docs"
   ],
   "spec/instruments.md": [
-   2029,
+   2095,
    "docs"
   ],
   "spec/lifecycle.md": [
-   1289,
+   1489,
    "docs"
   ],
   "spec/linked_sessions.md": [
-   249,
+   279,
    "docs"
   ],
   "spec/operations_pages.md": [
-   792,
+   978,
    "docs"
   ],
   "spec/operator_button_audit.md": [
-   1051,
+   1070,
    "docs"
   ],
   "spec/operator_ui_concept.md": [
@@ -4567,11 +5818,11 @@
    "docs"
   ],
   "spec/participant_model.md": [
-   213,
+   217,
    "docs"
   ],
   "spec/permissions.md": [
-   429,
+   433,
    "docs"
   ],
   "spec/quick_setup_card_spec.md": [
@@ -4583,7 +5834,7 @@
    "docs"
   ],
   "spec/reviewer-surface.md": [
-   2100,
+   2249,
    "docs"
   ],
   "spec/role_landing_and_visibility.md": [
@@ -4595,11 +5846,11 @@
    "docs"
   ],
   "spec/rrw_functional_spec.md": [
-   1946,
+   1968,
    "docs"
   ],
   "spec/session_home.md": [
-   711,
+   722,
    "docs"
   ],
   "spec/session_owners.md": [
@@ -4607,15 +5858,15 @@
    "docs"
   ],
   "spec/sessions_overview.md": [
-   715,
+   717,
    "docs"
   ],
   "spec/settings_inventory.md": [
-   693,
+   700,
    "docs"
   ],
   "spec/setup_pages.md": [
-   2232,
+   2231,
    "docs"
   ],
   "spec/sort_by_reviewee.md": [
@@ -4627,15 +5878,15 @@
    "docs"
   ],
   "spec/ui_elements.md": [
-   1338,
+   1340,
    "docs"
   ],
   "spec/validate_page.md": [
-   567,
+   568,
    "docs"
   ],
   "spec/visibility_policy.md": [
-   273,
+   290,
    "docs"
   ],
   "spec/visual_style_general.md": [
@@ -4643,11 +5894,11 @@
    "docs"
   ],
   "spec/visual_style_rrw.md": [
-   849,
+   866,
    "docs"
   ],
   "spec/workflow_card.md": [
-   1080,
+   1141,
    "docs"
   ],
   "tests/_mirror_guard.py": [
@@ -4671,11 +5922,11 @@
    "tests"
   ],
   "tests/browser/_builder.py": [
-   250,
+   296,
    "tests"
   ],
   "tests/browser/conftest.py": [
-   281,
+   284,
    "tests"
   ],
   "tests/browser/test_accounts_row_expander.py": [
@@ -4818,6 +6069,10 @@
    108,
    "tests"
   ],
+  "tests/browser/test_linked_custom_rows.py": [
+   85,
+   "tests"
+  ],
   "tests/browser/test_linked_fixed_look.py": [
    46,
    "tests"
@@ -4836,6 +6091,10 @@
   ],
   "tests/browser/test_owners_card.py": [
    212,
+   "tests"
+  ],
+  "tests/browser/test_participant_pages_phone.py": [
+   177,
    "tests"
   ],
   "tests/browser/test_prepare_feedback.py": [
@@ -4858,16 +6117,24 @@
    164,
    "tests"
   ],
+  "tests/browser/test_reviewer_phone_cards.py": [
+   355,
+   "tests"
+  ],
   "tests/browser/test_reviewer_sort_cookie.py": [
    219,
    "tests"
   ],
   "tests/browser/test_role_row_separator.py": [
-   111,
+   122,
    "tests"
   ],
   "tests/browser/test_roster_directory_picker.py": [
    251,
+   "tests"
+  ],
+  "tests/browser/test_scale_answer.py": [
+   883,
    "tests"
   ],
   "tests/browser/test_self_review_chip.py": [
@@ -5219,7 +6486,7 @@
    "tests"
   ],
   "tests/integration/test_chip_edge.py": [
-   289,
+   308,
    "tests"
   ],
   "tests/integration/test_chip_flags_are_roster_wide.py": [
@@ -5232,6 +6499,10 @@
   ],
   "tests/integration/test_chrome_invitations_state.py": [
    235,
+   "tests"
+  ],
+  "tests/integration/test_close_again.py": [
+   188,
    "tests"
   ],
   "tests/integration/test_col_toggle_delegation.py": [
@@ -5331,7 +6602,7 @@
    "tests"
   ],
   "tests/integration/test_due_actions.py": [
-   268,
+   304,
    "tests"
   ],
   "tests/integration/test_email_dates_session_zone.py": [
@@ -5348,6 +6619,10 @@
   ],
   "tests/integration/test_email_template_editor.py": [
    551,
+   "tests"
+  ],
+  "tests/integration/test_email_template_pill.py": [
+   62,
    "tests"
   ],
   "tests/integration/test_email_test_send.py": [
@@ -5442,12 +6717,20 @@
    283,
    "tests"
   ],
+  "tests/integration/test_handoff_discard.py": [
+   177,
+   "tests"
+  ],
+  "tests/integration/test_handoff_set_up_first.py": [
+   180,
+   "tests"
+  ],
   "tests/integration/test_handoff_update.py": [
-   659,
+   689,
    "tests"
   ],
   "tests/integration/test_handoffs.py": [
-   1081,
+   1134,
    "tests"
   ],
   "tests/integration/test_held_upload_quick_setup.py": [
@@ -5460,6 +6743,10 @@
   ],
   "tests/integration/test_held_uploads.py": [
    212,
+   "tests"
+  ],
+  "tests/integration/test_identity_switch_menu.py": [
+   30,
    "tests"
   ],
   "tests/integration/test_import_config_route.py": [
@@ -5479,7 +6766,7 @@
    "tests"
   ],
   "tests/integration/test_instrument_builder_routes.py": [
-   9586,
+   9592,
    "tests"
   ],
   "tests/integration/test_instrument_display_layout.py": [
@@ -5559,7 +6846,11 @@
    "tests"
   ],
   "tests/integration/test_invitations.py": [
-   2419,
+   2805,
+   "tests"
+  ],
+  "tests/integration/test_invitations_bulk.py": [
+   513,
    "tests"
   ],
   "tests/integration/test_invite_directory_check.py": [
@@ -5578,12 +6869,28 @@
    156,
    "tests"
   ],
+  "tests/integration/test_linked_custom.py": [
+   272,
+   "tests"
+  ],
+  "tests/integration/test_linked_custom_resend.py": [
+   274,
+   "tests"
+  ],
   "tests/integration/test_linked_email_schedule.py": [
    45,
    "tests"
   ],
+  "tests/integration/test_linked_lock_signals.py": [
+   358,
+   "tests"
+  ],
+  "tests/integration/test_linked_mode.py": [
+   143,
+   "tests"
+  ],
   "tests/integration/test_linked_sessions.py": [
-   939,
+   998,
    "tests"
   ],
   "tests/integration/test_lobby_enter_does_not_submit.py": [
@@ -5679,7 +6986,7 @@
    "tests"
   ],
   "tests/integration/test_operator_allowlist_gate.py": [
-   642,
+   665,
    "tests"
   ],
   "tests/integration/test_operator_lobby_access_gate.py": [
@@ -5695,7 +7002,7 @@
    "tests"
   ],
   "tests/integration/test_operator_settings.py": [
-   514,
+   516,
    "tests"
   ],
   "tests/integration/test_operator_smoke.py": [
@@ -5771,7 +7078,7 @@
    "tests"
   ],
   "tests/integration/test_preview_pager.py": [
-   400,
+   423,
    "tests"
   ],
   "tests/integration/test_preview_route.py": [
@@ -5831,7 +7138,7 @@
    "tests"
   ],
   "tests/integration/test_quick_setup_turns_tabs_on.py": [
-   255,
+   254,
    "tests"
   ],
   "tests/integration/test_range_conditions_builder.py": [
@@ -5982,6 +7289,10 @@
    525,
    "tests"
   ],
+  "tests/integration/test_results_not_asked.py": [
+   174,
+   "tests"
+  ],
   "tests/integration/test_return_to_origin.py": [
    154,
    "tests"
@@ -6006,12 +7317,24 @@
    340,
    "tests"
   ],
+  "tests/integration/test_reviewer_close_now.py": [
+   300,
+   "tests"
+  ],
   "tests/integration/test_reviewer_dashboard_per_instrument.py": [
    197,
    "tests"
   ],
   "tests/integration/test_reviewer_identity_level.py": [
    434,
+   "tests"
+  ],
+  "tests/integration/test_reviewer_own_end.py": [
+   271,
+   "tests"
+  ],
+  "tests/integration/test_reviewer_phone_tables.py": [
+   163,
    "tests"
   ],
   "tests/integration/test_reviewer_post_urls_revisited.py": [
@@ -6023,7 +7346,7 @@
    "tests"
   ],
   "tests/integration/test_reviewer_refused_writes.py": [
-   519,
+   521,
    "tests"
   ],
   "tests/integration/test_reviewer_response_flow.py": [
@@ -6150,6 +7473,10 @@
    710,
    "tests"
   ],
+  "tests/integration/test_scale_setting.py": [
+   249,
+   "tests"
+  ],
   "tests/integration/test_schedule_ordering_routes.py": [
    442,
    "tests"
@@ -6179,7 +7506,15 @@
    "tests"
   ],
   "tests/integration/test_scheduled_invites.py": [
-   490,
+   504,
+   "tests"
+  ],
+  "tests/integration/test_scheduled_mail_item1.py": [
+   348,
+   "tests"
+  ],
+  "tests/integration/test_scheduled_mail_item2.py": [
+   500,
    "tests"
   ],
   "tests/integration/test_scheduled_reminders.py": [
@@ -6246,6 +7581,10 @@
    125,
    "tests"
   ],
+  "tests/integration/test_session_by_code.py": [
+   73,
+   "tests"
+  ],
   "tests/integration/test_session_clone.py": [
    635,
    "tests"
@@ -6307,7 +7646,7 @@
    "tests"
   ],
   "tests/integration/test_session_lifecycle.py": [
-   660,
+   693,
    "tests"
   ],
   "tests/integration/test_session_lock_timeout.py": [
@@ -6475,7 +7814,7 @@
    "tests"
   ],
   "tests/integration/test_sys_admin_chrome.py": [
-   500,
+   502,
    "tests"
   ],
   "tests/integration/test_sys_admin_invite_card.py": [
@@ -6547,7 +7886,7 @@
    "tests"
   ],
   "tests/integration/test_url_crawl.py": [
-   539,
+   565,
    "tests"
   ],
   "tests/integration/test_urls_mount.py": [
@@ -6595,7 +7934,7 @@
    "tests"
   ],
   "tests/integration/test_workflow_card_context_builder.py": [
-   363,
+   366,
    "tests"
   ],
   "tests/integration/test_workflow_card_w_overlay.py": [
@@ -6607,11 +7946,11 @@
    "tests"
   ],
   "tests/integration/test_workflow_row3_buttons.py": [
-   225,
+   257,
    "tests"
   ],
   "tests/integration/test_workflow_super_button.py": [
-   1147,
+   1167,
    "tests"
   ],
   "tests/integration/test_zip_member_names.py": [
@@ -6652,6 +7991,10 @@
   ],
   "tests/unit/test_app_main_builds_nothing.py": [
    18,
+   "tests"
+  ],
+  "tests/unit/test_app_version_setting.py": [
+   16,
    "tests"
   ],
   "tests/unit/test_apply_cookie_sort.py": [
@@ -6735,7 +8078,7 @@
    "tests"
   ],
   "tests/unit/test_ci_lanes.py": [
-   246,
+   403,
    "tests"
   ],
   "tests/unit/test_ci_shards.py": [
@@ -6855,7 +8198,7 @@
    "tests"
   ],
   "tests/unit/test_email_send.py": [
-   296,
+   352,
    "tests"
   ],
   "tests/unit/test_email_templates.py": [
@@ -6907,7 +8250,7 @@
    "tests"
   ],
   "tests/unit/test_import_order.py": [
-   48,
+   49,
    "tests"
   ],
   "tests/unit/test_incoming_identity.py": [
@@ -7019,7 +8362,7 @@
    "tests"
   ],
   "tests/unit/test_practice_kit.py": [
-   259,
+   298,
    "tests"
   ],
   "tests/unit/test_preview_count_line.py": [
@@ -7067,7 +8410,7 @@
    "tests"
   ],
   "tests/unit/test_reserved_shade.py": [
-   161,
+   164,
    "tests"
   ],
   "tests/unit/test_response_field_branching.py": [
@@ -7176,6 +8519,10 @@
   ],
   "tests/unit/test_rules_schemas.py": [
    355,
+   "tests"
+  ],
+  "tests/unit/test_scale_settings_csv.py": [
+   127,
    "tests"
   ],
   "tests/unit/test_scheduled_events_scaffolding.py": [
@@ -7311,7 +8658,7 @@
    "tooling"
   ],
   "tools/ci_lanes.py": [
-   184,
+   295,
    "tooling"
   ],
   "tools/close_check.py": [
@@ -7359,11 +8706,11 @@
    "tooling"
   ],
   "tools/theme_customizer.html": [
-   6882,
+   7248,
    "tooling"
   ],
   "utilityapps/README.md": [
-   58,
+   70,
    "utilityapps"
   ],
   "utilityapps/__init__.py": [
@@ -7371,7 +8718,15 @@
    "utilityapps"
   ],
   "utilityapps/access.py": [
-   17,
+   71,
+   "utilityapps"
+  ],
+  "utilityapps/admin/__init__.py": [
+   1,
+   "utilityapps"
+  ],
+  "utilityapps/admin/routes.py": [
+   237,
    "utilityapps"
   ],
   "utilityapps/alembic.ini": [
@@ -7390,8 +8745,44 @@
    36,
    "utilityapps"
   ],
+  "utilityapps/alembic/versions/u5a1_mail_poc.py": [
+   60,
+   "utilityapps"
+  ],
+  "utilityapps/alembic/versions/u8a1_grants.py": [
+   51,
+   "utilityapps"
+  ],
+  "utilityapps/alembic/versions/u8a2_photo_owner.py": [
+   25,
+   "utilityapps"
+  ],
+  "utilityapps/calibrator/__init__.py": [
+   1,
+   "utilityapps"
+  ],
+  "utilityapps/calibrator/engine.py": [
+   328,
+   "utilityapps"
+  ],
+  "utilityapps/calibrator/fileio.py": [
+   478,
+   "utilityapps"
+  ],
+  "utilityapps/calibrator/routes.py": [
+   371,
+   "utilityapps"
+  ],
+  "utilityapps/calibrator/view.py": [
+   246,
+   "utilityapps"
+  ],
   "utilityapps/db.py": [
-   54,
+   66,
+   "utilityapps"
+  ],
+  "utilityapps/diaglog.py": [
+   143,
    "utilityapps"
   ],
   "utilityapps/diagnostics/__init__.py": [
@@ -7404,6 +8795,10 @@
   ],
   "utilityapps/diagnostics/telegram_egress.py": [
    289,
+   "utilityapps"
+  ],
+  "utilityapps/docs/calibration_reference.py.txt": [
+   221,
    "utilityapps"
   ],
   "utilityapps/docs/cordware_telegram_egress_probe_handover_v0.1.md": [
@@ -7422,6 +8817,14 @@
    268,
    "utilityapps"
   ],
+  "utilityapps/docs/handoff_calibration_utility_v0.1.md": [
+   442,
+   "utilityapps"
+  ],
+  "utilityapps/docs/handoff_utilities_access_v0.1.md": [
+   348,
+   "utilityapps"
+  ],
   "utilityapps/email_check/__init__.py": [
    1,
    "utilityapps"
@@ -7435,11 +8838,19 @@
    "utilityapps"
   ],
   "utilityapps/email_check/routes.py": [
-   255,
+   256,
+   "utilityapps"
+  ],
+  "utilityapps/grants.py": [
+   178,
    "utilityapps"
   ],
   "utilityapps/guide/U1_browser_checks.md": [
    81,
+   "utilityapps"
+  ],
+  "utilityapps/guide/archive/findings_2026-11-20.md": [
+   19,
    "utilityapps"
   ],
   "utilityapps/guide/archive/segment_U1_email_checker.md": [
@@ -7454,6 +8865,22 @@
    103,
    "utilityapps"
   ],
+  "utilityapps/guide/archive/segment_U5_scheduled_mail_poc.md": [
+   161,
+   "utilityapps"
+  ],
+  "utilityapps/guide/archive/segment_U6_calibrator.md": [
+   199,
+   "utilityapps"
+  ],
+  "utilityapps/guide/archive/segment_U7_chrome_and_landing.md": [
+   158,
+   "utilityapps"
+  ],
+  "utilityapps/guide/archive/segment_U8_admin_and_grants.md": [
+   160,
+   "utilityapps"
+  ],
   "utilityapps/interop_poc/__init__.py": [
    3,
    "utilityapps"
@@ -7466,12 +8893,28 @@
    45,
    "utilityapps"
   ],
+  "utilityapps/mail_poc/__init__.py": [
+   2,
+   "utilityapps"
+  ],
+  "utilityapps/mail_poc/clock.py": [
+   50,
+   "utilityapps"
+  ],
+  "utilityapps/mail_poc/routes.py": [
+   257,
+   "utilityapps"
+  ],
+  "utilityapps/mail_poc/service.py": [
+   417,
+   "utilityapps"
+  ],
   "utilityapps/main.py": [
-   43,
+   89,
    "utilityapps"
   ],
   "utilityapps/models.py": [
-   35,
+   154,
    "utilityapps"
   ],
   "utilityapps/photo_poc/__init__.py": [
@@ -7479,11 +8922,15 @@
    "utilityapps"
   ],
   "utilityapps/photo_poc/routes.py": [
-   145,
+   165,
    "utilityapps"
   ],
   "utilityapps/photo_poc/service.py": [
-   252,
+   262,
+   "utilityapps"
+  ],
+  "utilityapps/routes_about.py": [
+   38,
    "utilityapps"
   ],
   "utilityapps/routes_health.py": [
@@ -7491,19 +8938,35 @@
    "utilityapps"
   ],
   "utilityapps/routes_home.py": [
-   18,
+   27,
+   "utilityapps"
+  ],
+  "utilityapps/spec/calibrator.md": [
+   235,
    "utilityapps"
   ],
   "utilityapps/spec/email_check.md": [
-   214,
+   223,
    "utilityapps"
   ],
   "utilityapps/spec/utilities.md": [
-   228,
+   426,
    "utilityapps"
   ],
   "utilityapps/spec_registry.py": [
-   23,
+   27,
+   "utilityapps"
+  ],
+  "utilityapps/templates/admin/_rows.html": [
+   15,
+   "utilityapps"
+  ],
+  "utilityapps/templates/admin/page.html": [
+   284,
+   "utilityapps"
+  ],
+  "utilityapps/templates/calibrator/page.html": [
+   746,
    "utilityapps"
   ],
   "utilityapps/templates/diagnostics/telegram_egress.html": [
@@ -7530,12 +8993,20 @@
    581,
    "utilityapps"
   ],
+  "utilityapps/templates/mail_poc/page.html": [
+   321,
+   "utilityapps"
+  ],
   "utilityapps/templates/photo_poc/page.html": [
    348,
    "utilityapps"
   ],
+  "utilityapps/templates/utilities/about.html": [
+   9,
+   "utilityapps"
+  ],
   "utilityapps/templates/utilities/base.html": [
-   126,
+   394,
    "utilityapps"
   ],
   "utilityapps/templates/utilities/forbidden.html": [
@@ -7543,7 +9014,7 @@
    "utilityapps"
   ],
   "utilityapps/templates/utilities/index.html": [
-   11,
+   28,
    "utilityapps"
   ],
   "utilityapps/tests/__init__.py": [
@@ -7558,8 +9029,48 @@
    37,
    "utilityapps"
   ],
+  "utilityapps/tests/test_access.py": [
+   223,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_admin_browser.py": [
+   188,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_admin_page.py": [
+   265,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_calibrator_browser.py": [
+   377,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_calibrator_engine.py": [
+   229,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_calibrator_export.py": [
+   141,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_calibrator_fileio.py": [
+   353,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_calibrator_page.py": [
+   190,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_calibrator_view.py": [
+   118,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_chrome.py": [
+   137,
+   "utilityapps"
+  ],
   "utilityapps/tests/test_email_check_access.py": [
-   87,
+   98,
    "utilityapps"
   ],
   "utilityapps/tests/test_email_check_check.py": [
@@ -7578,16 +9089,40 @@
    328,
    "utilityapps"
   ],
+  "utilityapps/tests/test_grants.py": [
+   176,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_index.py": [
+   78,
+   "utilityapps"
+  ],
   "utilityapps/tests/test_interop_poc.py": [
-   210,
+   211,
    "utilityapps"
   ],
   "utilityapps/tests/test_interop_poc_browser.py": [
    127,
    "utilityapps"
   ],
+  "utilityapps/tests/test_mail_poc_browser.py": [
+   161,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_mail_poc_clock.py": [
+   60,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_mail_poc_routes.py": [
+   369,
+   "utilityapps"
+  ],
+  "utilityapps/tests/test_mail_poc_service.py": [
+   280,
+   "utilityapps"
+  ],
   "utilityapps/tests/test_mounts.py": [
-   110,
+   116,
    "utilityapps"
   ],
   "utilityapps/tests/test_photo_poc_browser.py": [
@@ -7595,7 +9130,7 @@
    "utilityapps"
   ],
   "utilityapps/tests/test_photo_poc_routes.py": [
-   174,
+   175,
    "utilityapps"
   ],
   "utilityapps/tests/test_photo_poc_service.py": [
@@ -7607,13 +9142,17 @@
    "utilityapps"
   ],
   "utilityapps/tests/test_utilityapps_db.py": [
-   79,
+   86,
+   "utilityapps"
+  ],
+  "utilityapps/tools.py": [
+   94,
    "utilityapps"
   ],
   "utilityapps/web.py": [
-   52,
+   99,
    "utilityapps"
   ]
  },
- "prior": "codebase_assessment_06nov"
+ "prior": "codebase_assessment_20nov"
 }
