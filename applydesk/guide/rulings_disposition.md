@@ -2,7 +2,7 @@
 
 **Taken:** 2026-12-23 at `5a5a9b1a8`, by reading the specs and the code; no page was run. **Plan:** `applydesk/guide/segment_AD2R_fold_rulings.md`, which defines the dispositions.
 
-This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master.md`) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 292 parts: 159 in the spec, 29 to fold, 68 retired, 28 not built, 8 in conflict.
+This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master.md`) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 292 parts: 164 in the spec, 24 to fold, 68 retired, 28 not built, 8 in conflict.
 
 ## Conflicts, as ruled
 
@@ -324,16 +324,16 @@ Not this segment's; each needs a code change of its own.
 | 67b | The switcher keeps *All applications* | in spec | *applications* "The URL map" (*The chrome*) | `applydesk/templates/applydesk/base.html` |
 | 67c | Form's *Shown* control waits for ruling 33's parts | retired | Ruling 79, built in AD2V, which dropped the control | `applydesk/visibility.py`; no `shown` on `FormCard` in `applydesk/models.py` |
 | 67d | Extract says how `panels.csv` differs from Panels' own CSV | in spec | *applications* "Extract data" (*Setup CSVs*) | `applydesk/templates/applydesk/operator/_extract.html` |
-| 68a | A dossier holds every form section, gate result and outcome | to fold | The new data-and-visibility spec (from `applydesk/docs/data_and_visibility_model.md`), what a dossier is | `applydesk/visibility_grid.py:grid` |
+| 68a | A dossier holds every form section, gate result and outcome | in spec | `applydesk/spec/data_and_visibility.md`, what a dossier is | `applydesk/visibility_grid.py:grid` |
 | 68b | Each item carries its own grants, set on Form and Process | retired | Ruling 79: views, set on one Visibility page | `applydesk/visibility.py:save` |
 | 68c | Operators see every item | in spec | *permissions* "Who reads which dossier item" | `applydesk/routes_me.py:_admitted` |
-| 69a | The store is the one source of truth, holding everything collected and derived | to fold | The new data-and-visibility spec | `applydesk/models.py`: `Application`, `GateResultValue`, `OutcomeDecision`, `Pair` |
-| 69b | The dossier holds what is read on screen, as the views say | to fold | The new data-and-visibility spec | `applydesk/visibility_grid.py:reader_keys`, `candidate_view` |
+| 69a | The store is the one source of truth, holding everything collected and derived | in spec | `applydesk/spec/data_and_visibility.md` | `applydesk/models.py`: `Application`, `GateResultValue`, `OutcomeDecision`, `Pair` |
+| 69b | The dossier holds what is read on screen, as the views say | in spec | `applydesk/spec/data_and_visibility.md` | `applydesk/visibility_grid.py:reader_keys`, `candidate_view` |
 | 69c | Extraction is for operators and may carry more than any view shows | in spec | *applications* "Extract data" (*The route*: the files are the operator's, visibility governs only applicants and evaluators) | `applydesk/extract.py:applications` reads no view |
 | 69d | Extraction follows the dossier by default | not built | No stage. It depends on the in-dossier switch (71c, C3); every form answer is extracted | `applydesk/extract.py:applications`, `all_zip` |
 | 70a | Extraction has two primary modes: following dossiers, following the process | not built | No stage. the data model draft §4 says the cards are only nearer one or the other | `applydesk/extract.py:applications`, `gate`, `outcomes`, `setup` |
 | 70b | An operator entry is either a dossier item or store-only | conflict | C3 | `applydesk/visibility_grid.py:grid` makes every entry and reason an item |
-| 70c | *Candidate* is whom a dossier is about; *applicant*, one who submitted a Form | to fold | The new data-and-visibility spec | `applydesk/models.py`: `Candidate`, `Application`, joined by `Dossier` |
+| 70c | *Candidate* is whom a dossier is about; *applicant*, one who submitted a Form | in spec | `applydesk/spec/data_and_visibility.md` | `applydesk/models.py`: `Candidate`, `Application`, joined by `Dossier` |
 | 70d | A photo is subject to visibility like any item | in spec | *applications* "The Visibility page" (*Rows*; *An evaluator*) | `applydesk/extract.py:viewed_answers` |
 | 71a | The audience is *Candidate*, not *Applicant* | in spec | *applications* "The Visibility page" (*Columns*); *permissions* "4. Participants". The observers paragraph there still lists ruling 68's three audiences; correct it when folding | `applydesk/visibility_grid.py:grid` |
 | 71b | A photo follows its views in a blind exercise too | in spec | *applications* "The Visibility page" (*Blind and Confidential are unchanged*) | `applydesk/extract.py:viewed_answers` |
@@ -341,7 +341,7 @@ Not this segment's; each needs a code change of its own.
 | 71d | A dossier item is meant to be seen: at least one view | in spec | *applications* "The Visibility page" (*Seen by no one but operators*, a flag, not a refusal) | `applydesk/visibility_grid.py:unseen` |
 | 72a | Operators set only outcomes by hand, never a gate's results | in spec | *applications* "The Dossiers page" (*What is kept*); *architecture* "Cells". Two other passages contradict it: C2 | `applydesk/cells.py:save` |
 | 72b | A manual gate, whose result an operator enters, may come later | not built | No stage (the roadmap's Later) | `applydesk/stages.py:GATE_TYPES` has the two Review Robin types only |
-| 72c | Review Robin gives no visibility grants; who sees what is Apply Desk's | to fold | The new data-and-visibility spec | `applydesk/handoff.py:settings_csv` (its docstring: "Never observers, release…"); `applydesk/visibility.py:save` |
+| 72c | Review Robin gives no visibility grants; who sees what is Apply Desk's | in spec | `applydesk/spec/data_and_visibility.md` | `applydesk/handoff.py:settings_csv` (its docstring: "Never observers, release…"); `applydesk/visibility.py:save` |
 | 73a | Owners are operators; only an Owner adds, removes or hands over; maker owns | in spec | *permissions* "3. Exercise roles" | `applydesk/operators.py:add_operator`, `remove_operator`, `transfer`, `create_exercise` |
 | 73b | One Owner, replaced only by handover | retired | Author, 2026-11-22 (AD2O): one or more Owners; *permissions* "The ownership moves" | `applydesk/operators.py:make_owner`, `demote_owner` |
 | 73c | The platform super-admin reaches every exercise | retired | AD2M (2026-11-22): they adopt an exercise first; *permissions* "5. What each kind of account may do" | `applydesk/operators.py:can_operate`, `adopt` |
@@ -416,7 +416,7 @@ Not this segment's; each needs a code change of its own.
 
 ## Sentences to fold
 
-Drafts for rungs 2 to 4, checked again when written. "New spec" is rung 2's.
+Drafts for rungs 3 and 4, checked again when written. Rung 2's are in `applydesk/spec/data_and_visibility.md`.
 
 - **1b**, *applications* "The Evaluations page": "Every gate is assessed in Review Robin. Apply Desk has no assessment instrument or scoring page of its own, and no import of assessors' scores."
 - **4c**, *permissions* "Who reads which dossier item": "To Review Robin a gate's evaluators are ordinary reviewers. It holds no Apply Desk permission: being a reviewer there opens no dossier here."
@@ -439,11 +439,6 @@ Drafts for rungs 2 to 4, checked again when written. "New spec" is rung 2's.
 - **64b** → same heading, its first sentence: "Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.md`), so the two read as one family; they need not match exactly, and a difference is stated here."
 - **64c** → same heading, *Controls*: "A lone on/off setting in a form is a native checkbox."
 - **64d** (once C4 is settled) → same heading, *Buttons*: "Primary comes first in its row and is kept for the page's one affirmative act; a page's *Save* is Secondary, but for Manage panels'."
-- **68a** → new spec, what a dossier is: "A dossier holds every section of the submitted form, when there is one, its dossier fields, every gate's entry and results, and every outcome's value and reason."
-- **69a** → new spec: "The database is the one source of truth. It keeps everything collected (applications, dossier fields, operators' entries) and derived (gate results, outcomes), whoever may see it. Evaluators' own answers stay in Review Robin; Apply Desk keeps the results drawn from them."
-- **69b** → new spec: "The dossier is what is read on screen. Evaluators and candidates read the items their views name; operators read all of it."
-- **70c** → new spec: "A *candidate* is the person a dossier is about. An *applicant* is a candidate who submitted through a Form; a candidate on Create dossiers need not be one."
-- **72c** → new spec: "Who sees what is decided in Apply Desk alone. Review Robin is sent no visibility setting, observer or release, and gives no access to a dossier."
 - **83j** → *applications* "The Process page", after the stage-shape rules: "The Outline also warns, without blocking publication, when Create dossiers has no one on it, and when no outcome follows the last gate, since its results then decide nothing."
 - **85a** → *architecture* "Photo answers": "A submitted application's pictures are kept while its exercise lives, withdrawn or not. Only a draft's may be replaced or removed."
 - **AD4-1a** → *applications* "The lobbies and the applicant's application", *Applying*, *Submit*, replacing "Not built here": "Where the Form is the first item, submitting makes the application's dossier in the same transaction, with an ID of its own (`dossiers.for_application`); there is no setting to make it later. An application that already holds one keeps it." In *architecture* "Dossiers": "`for_application` makes a submission's dossier at submit, audited `dossier.created`." Leave the later Form out: it makes no dossier, and joining one is AD4F's.
@@ -451,40 +446,3 @@ Drafts for rungs 2 to 4, checked again when written. "New spec" is rung 2's.
 - **AD4-3** → same *Applying* heading: "Each application is a new record with its own answers and dossier; starting another leaves earlier ones as they were. A withdrawn application is never reopened, and its dossier is kept. An operator's *Return to draft* is different: the same application becomes a draft again and keeps its dossier and ID."
 - **AD4-4** → *architecture* "Form": "The form engine is Apply Desk's own, not a package shared with Review Robin; where a field rule differs from Review Robin's, the section stating the rule says so."
 - **58d** → *applications* "The Evaluations page", *Detached*: "A detached gate is not linked again to the session it left."
-
-## The data model draft's stale spots
-
-For rung 2.
-
-Lines are of `applydesk/docs/data_and_visibility_model.md`.
-
-| # | Line and quote | Correct statement | Evidence |
-|---|---|---|---|
-| 1 | l.3 "It becomes a spec … once the store is built: AD2 for the tables, AD4 for the form, AD5 for dossiers. Until then the rulings … are the authority." | All three are built; AD2R makes it a spec, and the specs become the authority | `models.py`, `submissions.py`, `evaluators.py`; `applydesk/guide/segment_AD2R_fold_rulings.md` |
-| 2 | l.9 "Evaluators answer in Review Robin, and Apply Desk pulls the answers back"; l.42 "**Evaluators' responses**, pulled from Review Robin" | The final pull carries the answers, but only each gate's derived results are stored; the answers are discarded | `results_in.py:fill`, `models.py:GateResultValue`; `extract.py:_answer` |
-| 3 | l.16 "Everything collected or derived is kept here"; l.21 "Everything goes into the store"; l.27 "Every value is kept" | Not evaluators' answers (row 2), nor a submitted answer or outcome value once overwritten | `results_in.py:fill`, `submissions.py:save`, `cells.py:save` |
-| 4 | l.22 "each item marked at setup with who sees it and from when" | Items carry no audience or start; each gate's and outcome's view names items (ruling 79) | `models.py:ViewItem`, `ViewMode`; `visibility.py:gate_view`, `current` |
-| 5 | l.18 "By default the dossier's content"; l.23 "Extraction follows the dossier by default" | Extraction ignores the views: `applications.csv` carries every question and dossier field | `extract.py:applications`, `application_header` |
-| 6 | l.29 "Pairs and cells hang off it as built; results, parts and the alias key will" | Results do too; parts are retired (ruling 79); the alias key is a file made on request, not stored | `models.py:GateResultValue.dossier_id`; `extract.py:alias_key` |
-| 7 | l.29 "it is to be minted at submit or at the form's close, the operator's choice … (AD4; until then the only form dossiers are the samples' …)" | Minted at submit, with no choice, where the Form is first; kept through a return to draft | `dossiers.py:for_application`; `applydesk/guide/ad4_series.md` |
-| 8 | l.34 "writes to the dossiers already made (AD4's entry rule; until then nothing joins them)" | Still not built, but it is AD4F's: the applicant picks the dossier at *Start*, and the entry rule is only the default (2026-12-08) | `dossiers.py:for_application` (returns None); `applydesk/guide/segment_AD4F_later_form.md` |
-| 9 | l.36 "a CSV gives one entry a row, with an optional title" | The CSV also fills dossier fields, and *Upsert* or *Replace* matches entries by address and title | `dossier_upload.py:preview`, `apply` |
-| 10 | l.40 "A dossier made this way has no page of its own yet (AD2V)" | Operators have its page (AD4G); evaluators do not, and that is AD4F's | `routes_operator.py:operator_dossier`; `evaluators.py:_paired` |
-| 11 | l.50 "a gate *detached* there is concluded by hand (ruling 58)" | Or it sets up a new Review Robin session, pairs and results kept (ruling 58, amended 2026-12-14) | `models.py:Gate.rr_round`; `rr_store.py` |
-| 12 | l.56 "either a dossier item, with grants like the rest, or store-only. Both kinds exist" | Grants are gone (ruling 79). Dossier fields are the built operator-entered item, shown by views; there is no store-only switch | `models.py:DossierField`; `visibility_grid.py:grid` |
-| 13 | l.63 "every section of the submitted form …, every gate's results and every outcome" | Items are per question, plus dossier fields, each gate's results and entry, and each outcome's reason; an outcome's value shows by its release | `visibility_grid.py:grid`; `stages.py:released_results` |
-| 14 | l.66 "during the gate's review window" | From the gate's send until its results are in, whatever its dates (l.73 has it right) | `evaluators.py:OPEN_STATES` |
-| 15 | l.78 "and the application ID otherwise" | A *Create dossiers* dossier has no application, so its Dossier ID is always sent | `handoff.py:reviewee_key`; `stages.py:Dossier.key` |
-| 16 | l.80 "only the stages ticked *Shown to applicants* (ruling 46). That is the stage's visibility"; l.119 "per stage" | The control reads *Shown to candidates*, and each gate in a stage has its own | `models.py:Gate.shown`; `timeline.py:_items` |
-| 17 | l.86 "**In the dossier or not is set on the field** … Dossier-mode extraction follows that setting" | No such setting was built. A field has a ceiling, and the page flags an item no view shows | `models.py:DossierField.ceiling`; `visibility_grid.py:unseen` |
-| 18 | l.87 "**Two primary modes** (ruling 70), and both exist"; l.137 "for the build that stores dossiers" | Extract has six cards by file and no mode; dossiers are stored and the layout question remains | `extract.py:of`; `applydesk/spec/applications.md` "Extract data" |
-| 19 | l.96 "**Downloads are to be logged** once the store exists" | The store exists; downloads are still not logged | `routes_operator.py:extract_file`; `audit.py:EVENT_SCHEMAS` |
-| 20 | l.97 "**Today** Extract data is built on sample data" | It reads the stored exercise; only the per-pair answers are invented | `extract.py:applications`, `_answers`, `_answer` |
-| 21 | l.106 "No uploads in MVP applications: form answers only" | Except a photo question's picture (ruling 12), as l.41 says | `photos.py`; `models.py:ApplicationPhoto` |
-| 22 | l.111 "sending a gate freezes what its panel sees" | Deferred (2026-12-09), as l.74 says; evaluators read the dossier as it stands | `routes_me.py:dossier` |
-| 23 | l.112 "written in parts …, each with an audience and a from-stage; *Create dossiers* where no form comes first" | Parts, audiences and from-stages are superseded by ruling 79; *Create dossiers* must be the first stage (ruling 83) | `visibility.py`; `timeline_checks.py:check` |
-| 24 | l.114 "per dossier part (refined by 68)"; l.121 "Grants per dossier item …, each from a stage; … set on Form and Process" | Both superseded by ruling 79; set on the Visibility page | `visibility.py:save` |
-| 25 | l.123 "a photo subject to grants" | Subject to views and its ceiling | `visibility_grid.py:reader_keys`; `routes_me.py:dossier_photo` |
-| 26 | l.124 "in-dossier or not is set on each field" | Not built (row 17) | `models.py:DossierField`, `FormCard` |
-| 27 | l.126 "minted at submit or form close" | At submit only (row 7) | `dossiers.py:for_application` |
-| 28 | l.128 "a later Form adds to existing dossiers through an entry rule (AD4)" | AD4F's, not built; the applicant picks at *Start* (row 8) | `applydesk/guide/segment_AD4F_later_form.md` |
