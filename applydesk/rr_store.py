@@ -807,7 +807,7 @@ def pull(
     revision: int,
     actor: Person | None,
     reported: Reported | None = None,
-) -> tuple[str, str, tuple[str, ...]]:
+) -> tuple[str, str, results_in.Filled | None]:
     """*Pull results*, saved: what Review Robin reports of a sent gate's
     session recorded (`record`), so the gate learns it has opened, closed
     or been reverted to draft (ruling 48), and each evaluator's progress
@@ -817,11 +817,13 @@ def pull(
     evaluators reported with none done. Refused for a gate never sent, a
     detached one (concluded by hand, ruling 58) and one whose results are
     in. A real gate's final pull derives its results from the answers read
-    (`results_in.fill`), and needs them. Audited as ``gate.pulled``; the
-    gate's state before and after, and the field keys no answer carried.
-    Flushed, not committed."""
+    (`results_in.fill`), and needs them; it is refused ``unmatched`` when
+    there are answers and none is for a dossier here, since a gate's results
+    come in once. Audited as ``gate.pulled``. Returns the gate's state
+    before and after, and what a real final pull brought in. Flushed, not
+    committed."""
     no = "Not pulled"
-    exercise, gate, planned = _locked(session, sample, gate_key, revision, no)
+    exercise, gate, _ = _locked(session, sample, gate_key, revision, no)
     if gate.rr_state in ("", "set_up"):
         raise Refused(f"{no}: it is not sent yet.", "not_sent")
     if gate.rr_state == "detached":
@@ -859,23 +861,30 @@ def pull(
     # Final only if Review Robin still reports it closed: a closed
     # session reverted to draft (ruling 48) is recorded as reported
     # (Codex on #4364).
-    missing: tuple[str, ...] = ()
-    written = 0
+    filled: results_in.Filled | None = None
     if was == "closed" and report.state in ("closed", "results_in"):
         gate.rr_state, gate.concluded_at = "results_in", now
         if reported is not None and reported.results is not None:
             # Results come back now, never before (ruling 24, segment AD6).
-            hidden = handoff.confidential(sample, planned)
-            written, missing = results_in.fill(session, gate, hidden, reported.results, now)
+            filled = results_in.fill(session, gate, reported.results, now)
+            if filled.unmatched and not filled.matched:
+                raise Refused(
+                    f"{no}: none of Review Robin's answers is for a dossier in this exercise,"
+                    " so nothing was changed. If its dossiers are gone, unlink the session in"
+                    " Review Robin, pull again, then mark the gate concluded.",
+                    "unmatched",
+                )
     gate.rr_revision += 1
     session.flush()
     rows = session.scalars(select(GateProgress).where(GateProgress.gate_id == gate.id)).all()
     counted = {"evaluators": len(rows), "done": sum(r.done for r in rows)}
     context = {"gate": gate_key, "from": was, "to": gate.rr_state}
-    if written:
-        counted["results"] = written  # a real gate's final pull (rung 5)
-    if missing:
-        context["missing"] = ", ".join(missing)
+    if filled is not None and filled.written:
+        counted["results"] = filled.written  # a real gate's final pull (rung 5)
+    if filled is not None and filled.unmatched:
+        counted["unmatched"] = len(filled.unmatched)
+    if filled is not None and filled.missing:
+        context["missing"] = ", ".join(filled.missing)
     audit.write_event(
         session,
         event_type="gate.pulled",
@@ -885,7 +894,7 @@ def pull(
         refs={"gate_id": gate.id},
         context=context,
     )
-    return was, gate.rr_state, missing
+    return was, gate.rr_state, filled
 
 
 def conclude(

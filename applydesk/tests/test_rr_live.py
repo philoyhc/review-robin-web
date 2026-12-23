@@ -400,7 +400,7 @@ def test_the_final_pull_derives_each_result_from_the_answers() -> None:
         [first, "comment", "Strong"],
         [first, "comment", "Clear"],
         [second, "score", "3"],  # one score where two are needed: blank
-        ["not-sent", "score", "5"],  # a key Apply Desk never sent: ignored
+        ["not-sent", "score", "5"],  # a key Apply Desk never sent: left out, and named
     ]
     got = _pull(client, {"state": "expired", "reviewers": [], "results": results})
     assert got.status_code == 200, got.json()
@@ -409,6 +409,7 @@ def test_the_final_pull_derives_each_result_from_the_answers() -> None:
     assert got.json()["said"].startswith(
         "Results in: the gate is done, and its results are written to its column on Dossiers."
     )
+    assert "Left out: answers for 1 reviewee with no dossier here (not-sent)." in got.json()["said"]
     assert rr_store.kept(EX, "g3").state == "results_in"
     values = _values()
     one, two = _dossier_of(first), _dossier_of(second)
@@ -421,6 +422,61 @@ def test_the_final_pull_derives_each_result_from_the_answers() -> None:
     # Pulled once: its results are in.
     again = _pull(client, {"state": "expired", "reviewers": [], "results": results})
     assert again.status_code == 409 and again.json()["key"] == "results_in"
+
+
+def _switch(**settings: bool) -> None:
+    """Blind review or g3's *Confidential* changed after the send."""
+    from applydesk.models import Exercise, Gate
+
+    session = db.new_session()
+    try:
+        exercise = session.scalars(select(Exercise).where(Exercise.public_id == EX)).one()
+        gate = session.scalars(
+            select(Gate).where(Gate.exercise_id == exercise.id, Gate.key == "g3")
+        ).one()
+        for name, on in settings.items():
+            row = exercise if name == "blind" else gate
+            assert getattr(row, name) is not on
+            setattr(row, name, on)
+        session.commit()
+    finally:
+        session.close()
+
+
+@pytest.mark.parametrize("setting", ["blind", "confidential"])
+def test_hiding_candidates_after_the_send_loses_no_results(setting: str) -> None:
+    client = _client()
+    first, *_ = _closed(client)
+    assert first != _dossier_of(first), "sent by application ID"
+    _switch(**{setting: True})
+    results = [[first, "score", "4"], [first, "score", "5"], [first, "comment", "Strong"]]
+    got = _pull(client, {"state": "expired", "reviewers": [], "results": results})
+    assert got.status_code == 200, got.json()
+    assert "Left out" not in got.json()["said"]
+    assert _values()[("r1", _dossier_of(first))][0] == 4.5
+
+
+def test_showing_candidates_after_a_confidential_send_loses_no_results() -> None:
+    client = _client()
+    _switch(confidential=True)
+    key, *_ = _closed(client)
+    assert key == _dossier_of(key), "sent by Dossier ID"
+    _switch(confidential=False)
+    results = [[key, "score", "4"], [key, "score", "5"], [key, "comment", "Strong"]]
+    got = _pull(client, {"state": "expired", "reviewers": [], "results": results})
+    assert got.status_code == 200, got.json()
+    assert _values()[("r1", key)][0] == 4.5
+
+
+def test_a_final_pull_that_matches_no_dossier_changes_nothing() -> None:
+    client = _client()
+    _closed(client)
+    before = _values()
+    results = [["not-sent", "score", "4"], ["nor-this", "score", "5"]]
+    got = _pull(client, {"state": "expired", "reviewers": [], "results": results})
+    assert got.status_code == 409 and got.json()["key"] == "unmatched"
+    assert rr_store.kept(EX, "g3").state == "closed"
+    assert _values() == before
 
 
 def test_a_field_no_answer_carries_is_named_and_left_blank() -> None:

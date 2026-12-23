@@ -421,7 +421,8 @@ sample exercises' gates alone (`rr_store.simulated`). The card's contract is
   lifecycle state and each reviewer's completed count by address, or
   `not_linked`, and at the final pull the answered rows) and refuses
   `unreadable` what it cannot place; at the final pull it calls
-  `results_in.fill`, which writes the gate's `gate_result_value` rows.
+  `results_in.fill`, which writes the gate's `gate_result_value` rows, and
+  refuses `unmatched` when there are answers and none is for a dossier here.
 - **`record`** applies a report: sets `rr_state`, stamps each step the gate
   passed once, and replaces the gate's `gate_progress` rows, one per paired
   evaluator, `done` capped at their pairs. `seed_samples` records each sample
@@ -442,8 +443,8 @@ sample exercises' gates alone (`rr_store.simulated`). The card's contract is
   `gate.sent`, told apart by `context.kind`; written when a transfer is
   received), `gate.refused` (a changes envelope, `status`: `pending` to the
   word it closed with or `expired`; `refs.gate_id`; `context`: `gate`, `kind`,
-  `transfer_id`), `gate.pulled` (counts: `evaluators`, `done`, and `results`
-  when a final pull wrote them; `refs.gate_id`; `context`: `gate`, `from`, `to`,
+  `transfer_id`), `gate.pulled` (counts: `evaluators`, `done`, `results`
+  when a final pull wrote them, and `unmatched` for reviewees with no dossier; `refs.gate_id`; `context`: `gate`, `from`, `to`,
   and `missing` for field keys no answer carried) and `gate.concluded` (a
   changes envelope, `rr_state`: `detached` to `results_in`; `refs.gate_id`;
   `context.gate`).

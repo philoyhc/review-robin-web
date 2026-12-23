@@ -2649,6 +2649,10 @@ def _answers(sent: Any) -> tuple[results_in.Answer, ...] | None:
     return tuple(answers)
 
 
+#: How many unmatched reviewees a final pull's reply names.
+_MOST_NAMED = 10
+
+
 def _gate_rr_pulled(
     exercise: sample_data.Exercise,
     found: stages.Gate,
@@ -2665,12 +2669,12 @@ def _gate_rr_pulled(
     try:
         actor = people.resolve(session, identity)
         if kind == "pull":
-            was, now, missing = rr_store.pull(
+            was, now, filled = rr_store.pull(
                 session, exercise, found.key, revision, actor, reported
             )
         else:
             rr_store.conclude(session, exercise, found.key, revision, actor)
-            was, now, missing = "detached", "results_in", ()
+            was, now, filled = "detached", "results_in", None
         session.commit()
     except rr_store.Refused as why:
         session.rollback()
@@ -2697,12 +2701,21 @@ def _gate_rr_pulled(
         # A real gate's pull read Review Robin itself (segment AD6), and its
         # final pull fills the gate's column on Dossiers (AD6's close).
         text = _REAL_RESULTS_IN if said == "results_in" else text.replace(" (simulated)", "")
-    if missing:
+    if filled is not None and filled.missing:
         # A field key no answer carried leaves its results blank (rung 5).
         text += (
             " No answers came back for "
-            + ", ".join(missing)
+            + ", ".join(filled.missing)
             + ", so the results collating them are blank."
+        )
+    if filled is not None and filled.unmatched:
+        # A reviewee added in Review Robin, or whose dossier has gone since.
+        n = len(filled.unmatched)
+        text += (
+            f" Left out: answers for {n} reviewee{'' if n == 1 else 's'} with no dossier here ("
+            + ", ".join(filled.unmatched[:_MOST_NAMED])
+            + (f" and {n - _MOST_NAMED} more" if n > _MOST_NAMED else "")
+            + ")."
         )
     return JSONResponse(
         {
