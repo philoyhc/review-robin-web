@@ -115,6 +115,15 @@ over by name (`babysit-merge`, ruled 2026-10-23): there the agent merges
 each PR once its gates hold on the head, and the author's browser check
 follows the batch rather than each merge.
 
+*(Annotated 2026-12-23.* Two more exceptions, by the author's ruling.
+"Build it" delegates merging for the whole build, on the same terms as
+`babysit-merge`: the agent merges each PR once its gates hold, pauses for
+rulings, and the browser check follows the run. A single PR outside a build
+merges on the same gates unless `CLAUDE.md` "Working approach" reserves it
+for the author. The principle stands: a person still verifies what only a
+browser shows, and still starts, closes and releases the work.
+`rrw_sdd_in_practice.md` §6.6 has the reasons.*)
+
 *Trade-off.* Throughput is bounded by one person's attention, and the
 largest measured class of real defects is the one only that person
 catches. Scaffold-first (a placeholder surface agreed before wiring) is

@@ -20,32 +20,21 @@ other AI coding agent working in this repository.
 - Add or update tests for every behavior change.
 - Prefer explicit types and clear names.
 - Do not introduce a full frontend framework unless explicitly requested.
-- When working on a page, migrate any inline-styled buttons on it
-  to the canonical `.btn` roles defined in `spec/ui_elements.md` §6
-  (Primary / Secondary / Destructive [outline red] / Outline-amber
-  [serious but recoverable, lock-card recovery included] / Toggle
-  [two-state per-row flag]; the filled-amber Alert retired in UX
-  refinements Item 11). Ask first if a button
-  doesn't cleanly fit one of those roles — don't invent a new one
-  without confirmation. (The pre-19B six-name scheme — Primary Outline /
-  Alert Outline / Danger Outline — is superseded, and `.danger` is a
-  context class.) The superseded names and the lifecycle display-label
-  mapping are checked in live `spec/` and `docs/` prose by
+- When working on a page, migrate its inline-styled buttons to the
+  canonical `.btn` roles in `spec/ui_elements.md` §6 (Primary / Secondary /
+  Destructive [outline red] / Outline-amber [serious but recoverable] /
+  Toggle). If a button fits none of them, ask; don't invent a role. The
+  retired names are checked in `spec/` and `docs/` prose by
   `tests/unit/test_doc_conventions.py`; the migration itself is not.
 - Do not implement Microsoft authentication in app code unless
   explicitly requested; assume Azure App Service Easy Auth will provide
   authenticated identity headers in deployed environments.
-- **US spelling in new prose** (author's preference, 2026-09-07):
-  *color*, *behavior*, *materialized*, *anonymized*. New or rewritten
-  prose is US. Existing prose is left alone — live prose measured a dead
-  heat between the two on that date, so this is a tie-breaker, not a
-  campaign: fix a form when you are editing that line anyway, never as a
-  sweep, and nothing enforces it, deliberately. Identifiers, filenames,
-  DB columns and shipped labels are never renamed for spelling.
-  **Where prose names a control, quote the control**: the visibility
-  modes are `Anonymized` / `Summarized`
-  (`app/services/visibility_policies.py`), so prose spells them that way
-  whatever the surrounding convention.
+- **US spelling in new prose** (*color*, *behavior*, *anonymized*).
+  Existing prose is left alone: fix a form only when editing that line,
+  never as a sweep; deliberately, no test enforces this. Never rename
+  identifiers, filenames, DB columns or shipped labels for spelling.
+  **Where prose names a control, quote the control** (the visibility modes
+  are `Anonymized` / `Summarized`, `app/services/visibility_policies.py`).
 - Keep changes small and PR-sized.
 
 ## Working approach
@@ -67,6 +56,30 @@ or a gate below requires it. A bug that is hard to reproduce, or a change
 to migrations, auth or deployment, gets as much checking as it needs.
 Judge each Codex, `diff-reviewer` and `spec-writer` finding on its
 merits: fix it, or say why not; another agent's objection is not a ruling.
+
+**Merge your own PRs without asking** once all of these hold on the head
+commit: every CI job that applies has passed, Codex has reviewed it with no
+valid finding left unfixed, any `diff-reviewer` or `spec-writer` pass owed
+is done, and there are no conflicts or unresolved comments. Then tell the
+author in one line. Ask first when the PR:
+
+- touches migrations (`alembic/`, a package's chain), `app/db/`, auth, or
+  deployment and CI configuration;
+- deletes or overwrites data, or could expose personal data or credentials;
+- changes this rule, `constitution.md`, or anything the author has not yet
+  decided;
+- needs a check only the author can do, such as layout or in-browser
+  behavior;
+- was opened by someone else.
+
+**"Build it" covers the whole build.** Told to build a plan, an item or a
+set of slices, follow the `babysit-merge` skill: keep merging each PR as its
+gates pass, Codex included, and pause only for rulings. Migrations, auth or
+deployment changes that the plan covers don't pause it, and browser checks
+follow the run; the other kinds above still do.
+
+"Don't merge" or "wait" wins. This covers merging only: a segment close, a
+release or an import is still the author's call.
 
 **Consequential UI lands scaffold-first.** When a change adds a new
 page, a new card, or a new navigation affordance, land the scaffold as
@@ -90,7 +103,7 @@ section rather than reproducing it.
 Run all of these from the repository root with the project virtualenv activated (`pip install -e .[dev]` once).
 
 ```bash
-pytest                                   # full suite (SQLite; 287 s with -n auto on 4 cores, 8,381 tests, 2026-11-05)
+pytest                                   # full suite (SQLite; takes minutes, use -n auto)
 pytest tests/integration/test_X.py       # one file
 pytest tests/integration/test_X.py::test_name   # one test
 pytest -k "expression"                   # match by name
@@ -107,9 +120,14 @@ uvicorn cordware.main:app --reload       # local dev server; RRW at http://127.0
 
 Pyright honours no `# type: ignore` (`enableTypeIgnoreComments = false`, segment 22F): to silence a rule on one line, write `# pyright: ignore[<rule>]  -- <reason>`, and prefer fixing the type.
 
-`pytest` collection imports `app/`, so `PYTHONPATH=.` is sometimes needed when invoking from outside the venv (e.g. `PYTHONPATH=. pytest`). Tests use an in-memory SQLite whose schema is built directly from the ORM metadata (`Base.metadata.create_all`) per `tests/conftest.py` — RRW's Alembic migration chain is still round-tripped by the `ci-postgres` job on every PR in the `rrw` or `full` lane (`tools/ci_lanes.py`), and a package's own chain on a PR in its lane. `pytest-xdist` runs the suite in parallel (`pytest -n auto`).
+`pytest` collection imports `app/`; outside the venv, prefix `PYTHONPATH=.`. Tests use an in-memory SQLite built from the ORM metadata (`tests/conftest.py`), so they never run the migrations: CI's `ci-postgres` job round-trips RRW's chain on every PR in the `rrw` or `full` lane, and a package's own chain in its lane.
 
-**Migration portability matters.** Alembic migrations run against both SQLite (default; tests) and Postgres 16 (production + the `ci-postgres` job). SQLite is more permissive than Postgres in several places that have bitten us — `BOOLEAN DEFAULT 1` (use `sa.true()` / `sa.false()`), `WHERE bool_col = 1` (use `IS TRUE`), FK constraints not enforced at `DROP TABLE` time (drop FKs explicitly first, or recreate them on downgrade), and index / FK name mismatches between upgrade and downgrade (use the *original* names so downgrades further back in the chain can drop them). The `ci-postgres` job runs `alembic upgrade head` *and* the full `downgrade base + upgrade head` round-trip, so every migration must survive both directions on Postgres.
+**Migration portability matters.** Migrations must run on SQLite and Postgres 16, in both directions: `ci-postgres` runs `alembic upgrade head`, then `downgrade base` and `upgrade head` again. SQLite hides these Postgres failures:
+
+- `BOOLEAN DEFAULT 1`: use `sa.true()` / `sa.false()`.
+- `WHERE bool_col = 1`: use `IS TRUE`.
+- FKs at `DROP TABLE`: drop them explicitly first, or recreate them on downgrade.
+- Index / FK names that differ between upgrade and downgrade: use the *original* names, so downgrades further back can drop them.
 
 Local auth shortcut: set `ALLOW_FAKE_AUTH=true` plus `FAKE_AUTH_EMAIL`/`FAKE_AUTH_NAME` in `.env` (Cordware's settings, `cordware/settings.py`). In deployed environments Azure Easy Auth supplies the identity headers, and the host refuses to start with this flag on outside `APP_ENV=local`.
 
@@ -180,7 +198,7 @@ reject it.
 ### Database
 
 - One `database_url` in `app/config.py` (Pydantic settings). Production reads Azure Postgres via `psycopg[binary]`; local dev uses SQLite. The same `alembic env.py` works for both.
-- CI runs migrations *and* the pytest suite, less `tests/browser/`, against a real `postgres:16` service container (`.github/workflows/ci-postgres.yml`, three parallel shards, `postgres (unit)` with the migrations and `tests/integration` cut in two, `postgres (integration-a)` and `postgres (integration-b)`, segment 22I) on every PR in the `rrw` or `full` lane (`tools/ci_lanes.py`) and every push to `main`, so dialect-only failures show up in CI alongside the SQLite pytest job. A PR touching only `applydesk/` or `utilityapps/` runs `postgres (<lane>)` instead: that package's own chain and its lane's tests (segment 22K).
+- `.github/workflows/ci-postgres.yml` runs the migrations and the suite, less `tests/browser/`, on a real `postgres:16` for every PR in the `rrw` or `full` lane and every push to `main`; a PR touching only `applydesk/` or `utilityapps/` runs `postgres (<lane>)` instead. `CONTRIBUTING.md` says when a merge must wait for it.
 
 ## Where to look
 
@@ -210,158 +228,88 @@ reject it.
 ## Where work runs
 
 - The author runs the app locally (`uvicorn` with fake auth, per
-  `docs/local_setup.md`) and checks every change in a browser at
-  `http://127.0.0.1:8000/reviewrobin/`. The agent's sandbox remains the pre-PR
-  gate for `pytest`, `ruff` and `pyright`.
-- **While building, run what the change reaches; the change's lane
-  gates the push.** Between edits, run the test files named for the route,
-  service or view module you changed (`pytest
-  tests/integration/test_<area>.py tests/unit/test_<area>.py`), plus
-  `pytest tests/unit` when prose or a template changed: the doc-convention
-  tests and most template checks live there. A few template-wide checks
-  live in `tests/integration/`, such as
-  `tests/integration/test_inline_scripts_parse.py` and
-  `tests/integration/test_url_crawl.py`; add them for a template change,
-  or leave them to the full run. Then run the lane's tests once before
-  pushing, the targets `tools/ci_lanes.py` prints for the branch:
+  `docs/local_setup.md`) and checks changes in a browser at
+  `http://127.0.0.1:8000/reviewrobin/`. The agent's container is the gate
+  before a push.
+- **While building, run what the change reaches.** Between edits, run the
+  test files named for the module you changed
+  (`tests/integration/test_<area>.py`, `tests/unit/test_<area>.py`), plus
+  `pytest tests/unit` when prose or a template changed. For a template
+  change, `tests/integration/test_inline_scripts_parse.py` and
+  `tests/integration/test_url_crawl.py` also apply; the lane run covers
+  them.
+- **Before every push, the lane's tests run once and pass**, with
+  `pytest -n auto` over the targets this prints on stdout (the lane goes
+  to stderr):
 
   ```bash
   git diff --name-only --no-renames origin/main...HEAD | python3 tools/ci_lanes.py --event pull_request --tests
   ```
 
-  It prints the lane on stderr and its pytest targets on stdout: a change
-  to one package (`app/`, `alembic/` and `tests/` are RRW's) runs that
-  package's tests, the host's, the prose lane's and every test elsewhere
-  that imports it or reads its files; the host (`cordware/`), anything
-  shared, or two packages at once is `full`, every testpath (segment
-  22K). A full run after every edit is 4–5 minutes of waiting that finds
-  nothing a targeted run would not; the run before the push finds the
-  rest (segment 22H).
-- The agent's session container is the pre-PR gate: `pytest -n auto`
-  over the lane's targets, `ruff check .`, `ruff format --check .` and `pyright` must all pass
-  there before pushing (pyright
-  with `.venv` active: it resolves imports from the `python` on PATH, and
-  with no venv reports every import missing), with `node`
-  present so `tests/integration/test_inline_scripts_parse.py` runs
-  rather than skips — a silent tool-gated skip, so read the skip list,
-  not just the exit code. The other tool-gated tests are
-  `tests/browser/` and every `*_browser.py` in a package's `tests/`
-  (`git ls-files '*_browser.py'`; `tests/unit/test_browser_gated_names.py`
-  holds every test that imports Playwright to that naming), which need a
-  Chromium build (preinstalled in the web sandbox) and skip with a reason
-  without one; CI sets
-  `RRW_REQUIRE_BROWSER=1` so a missing browser fails there. CI runs the
-  same lanes (`tools/ci_lanes.py`, segments 22A and 22K): a prose-only PR
-  runs the `prose` lane alone, `tests/unit/` plus the tests that read
-  prose; a PR touching prose and one package beside RRW runs `package
-  (<lane>)` in `ci.yml` (`residential`, `applydesk` or `utilities`, with
-  lint), plus `postgres (<lane>)` for Apply Desk and Utilities, which
-  have databases; an `rrw` PR runs `test` and `postgres` without the
-  packages' own tests; anything else, and every push to `main`, runs
-  everything.
-- **The install belongs in whatever step has network**: `pip install
-  -e .[dev]` before the agent phase. `requirements.txt` is the Azure
-  deploy manifest and yields neither `pytest` nor `httpx`.
-- **The web container builds itself.** `.claude/hooks/session-start.sh`
-  is a SessionStart hook that does exactly that install: it resolves a
-  3.12+ interpreter by name (the image's default `python3` is older than
-  the floor `pyproject.toml` pins), builds `.venv/` from it, and exports
-  `.venv/bin` on PATH for the session, so `pytest` and `ruff` are the
-  project's own. It reuses a cached `.venv/` and rebuilds only when that
-  one is missing, too old, or has no working `pip`. It no-ops unless
-  `CLAUDE_CODE_REMOTE=true`, so a local checkout keeps whatever
-  environment its owner made.
-- **A green `ruff` is not evidence.** Much of what gates a merge reads
-  no Python and only `pytest` runs it: `tests/unit/test_doc_references.py`
-  (the twins, every anchored backticked repo path in live prose —
-  top-level `.md` in `spec/`, `docs/`, `guide/` **and the root**, this
-  file included, and each package's `spec/`, `docs/` and `guide/` — every `§N` pointer, and every cited pytest node id),
-  `tests/unit/test_doc_conventions.py`
-  (the checks derived from `app` constants), `tests/unit/test_guide_indexes.py` (a
-  README row per `guide/` document),
-  `tests/unit/test_index_currency.py` (no
-  queued-work plan pointer names an archived plan, and — from segment
-  **19S** on — a `Blast radius` section states the commit or date its
-  numbers were taken at), and
-  `tests/unit/test_generated_tools_are_current.py` plus
-  `tests/unit/test_contrast_audit.py` (both read `base.html`'s inline
-  stylesheet). A lint-only run passes all of them by not running them.
-- **Deleting a file can fail a doc gate in the rung that deletes it**,
-  not the later rung that owns the spec sweep: an anchored backticked
-  path in live prose dangles immediately, so plan that bullet forward
-  in the manifest. Deleting a whole routing module trips
-  `tests/unit/test_spec_coverage.py` the same way (a package's,
-  `tests/unit/test_package_spec_coverage.py`); deleting a single
-  handler trips nothing.
+  One package (`app/`, `alembic/` and `tests/` are RRW's) runs its own
+  lane; the host (`cordware/`), anything shared, or two packages at once
+  is `full`. CI runs the same lanes; `CONTRIBUTING.md` lists the jobs.
+- **`ruff check .`, `ruff format --check .` and `pyright` must pass too**,
+  with `.venv` active: without it pyright reports every import missing.
+- **Read the skip list, not just the exit code.** Without `node`,
+  `tests/integration/test_inline_scripts_parse.py` skips silently. Without
+  a Chromium build, `tests/browser/` and every `*_browser.py` in a
+  package's `tests/` skip (`tests/unit/test_browser_gated_names.py` holds
+  that naming). CI sets `RRW_REQUIRE_BROWSER=1`, so a missing browser
+  fails there.
+- **A green `ruff` is not evidence.** Only `pytest` runs the gates that
+  read prose and templates: `tests/unit/test_doc_references.py` (the
+  twins, backticked repo paths, `§N` pointers, cited test ids),
+  `tests/unit/test_doc_conventions.py`, `tests/unit/test_guide_indexes.py`
+  (a README row per `guide/` document), `tests/unit/test_index_currency.py`
+  (no queued-work pointer to an archived plan; a `Blast radius` section
+  states the commit or date of its numbers),
+  `tests/unit/test_generated_tools_are_current.py` and
+  `tests/unit/test_contrast_audit.py`.
+- **Deleting a file can fail a doc gate in the rung that deletes it**: a
+  backticked path to it in live prose dangles at once, so plan that edit
+  into the same rung. Deleting a whole routing module trips
+  `tests/unit/test_spec_coverage.py` (a package's,
+  `tests/unit/test_package_spec_coverage.py`) the same way.
 - **If the suite could not run at all, say so in the PR body** and name
-  what did. A disclosed gap beats an implied gate.
-- **Stamping the instruction time is a campaign, not a standing rule.**
-  `tools/pace_audit.py` can split *turn* (previous merge → first commit,
-  `rrw_sdd_in_practice.md` §6.4) into the wait for an instruction and
-  the build that followed it, when a slice's first commit carries
-  `Instruction-Received: 2026-09-20T01:02:03Z`. One campaign has run,
-  `#2495`–`#2516`, and §6.4 records what it found. **Stamp only when a
-  figure is being re-taken** — start the slice with `date -u +%FT%TZ`
-  and put the trailer on its first commit, not on fix commits answering
-  a reader or CI. Otherwise don't; a slice without it is not wrong.
-  **If you do stamp, put the trailer in the commit message's final
-  block, beside `Co-Authored-By`**, so git's own trailer parser sees it:
-  21 of the first 37 stamps sat in a paragraph of their own and were
-  lost to that parser (19R Item 7). `tools/pace_audit.py` has read the
-  line anywhere in the message since 2026-09-22, so a misplaced stamp
-  still counts there; no gate checks a missing one.
-- **Two cold readers, different cadences.** A slice is read cold before
-  it is marked **ready for review** — not before it is pushed: a draft
-  PR is not a merge, and an unpushed commit in an ephemeral container is
-  a loss risk. The gates above are owed on **every** push regardless of
-  what follows.
-
-  `diff-reviewer`'s cadence is **per closing unit, not per slice**
-  (author's rulings, 2026-09-18 and 2026-11-20: the read catches real
-  defects on code rungs, overclaimed only prose on plan and close rungs,
-  and roughly doubles a slice's elapsed time — the figures are in
-  `rrw_sdd_in_practice.md` §6.4 and `tools/pace_audit.py` re-takes
-  them). A closing unit is what closes: a segment with no items, or each
-  item of one whose items close independently. Five rules:
-
-  - **Prose-only slices take no read.** A slice is prose-only when its
-    diff touches nothing under `app/`, `tests/` or `alembic/` — plan
-    opens, rung closes, `Status` compaction, `guide/todo_master.md`
-    edits, README rows, registers, spec sweeps. Push, CI, merge. The
-    doc-convention tests cover the pointers and `spec-writer` at the
-    close covers the spec prose.
-  - **Code slices inside a ladder are read once per closing unit.** Mark
-    the rung you expect to be the unit's last build rung; at that rung,
-    before marking it ready for review, run `diff-reviewer` on the
-    unit's **cumulative** diff rather than the rung's —
-    `git diff <main SHA before the unit's rung 1 merged>..HEAD`. Record
-    that base SHA in the rung-1 PR body so the last rung can cite it.
-    Act on the findings in that PR. Past about 1,500 changed lines, read
-    at a rung boundary and start a new base. If a later rung reopens
-    `app/` or `tests/` after the read, that rung takes its own read.
-  - **An author-iteration rung takes no read.** A rung that only adjusts
-    layout or copy after the author's browser check is invisible to
-    `diff-reviewer`; a rung that changes logic or tests still counts
-    toward the unit's read.
-  - **A code slice outside any ladder** — a one-off fix, a CI repair, a
-    scaffold — still takes a read on its own diff.
-  - **Say what the reads found.** At each close, the closing unit's
-    `Status` records how many reads it took and what they turned up, so the
-    next practice audit can re-measure `constitution.md` III's "when
-    run" against this cadence rather than the one it replaced.
-
-  `spec-writer` is unchanged: **at the close** (`segment-plan`, "Closing
-  a segment" step 3), and earlier only when the slice touches `spec/`,
-  touches a path its plan's `Doc impact` names, or is the closing slice.
-  Outside a close `spec-writer` may not re-align a spec to the code, so
-  a deferred slice loses a report, not an alignment — and a later slice
-  can falsify what an earlier pass verified. A package's plan
-  (`<pkg>/guide/`) closes the same way: `close_check` reads it and
-  `spec-writer` writes `<pkg>/spec/`.
-- End-to-end verification is the author's, in a browser, not the
-  agent's sandbox: layout, in-browser behavior and redirects on a local
-  run; real Easy Auth, the deployed configuration and the network only
-  on an Azure deployment. When a change touches UI or anything the test
-  suite can't exercise, say so explicitly in the PR description rather
-  than claiming it was verified.
+  what did.
+- **The install belongs in whatever step has network**: `pip install -e
+  .[dev]`, not `requirements.txt`, which is the Azure deploy manifest and
+  has no `pytest`. In a web session `.claude/hooks/session-start.sh` has
+  already built `.venv/` and put it on PATH.
+- **Don't stamp commits with `Instruction-Received`** unless a pace figure
+  is being re-taken; then put it on the slice's first commit, in the final
+  trailer block (`rrw_sdd_in_practice.md` §6.4, `tools/README.md`).
+- **`diff-reviewer` reads once per closing unit**: a segment with no items,
+  or each item of one whose items close independently. The reasons are in
+  `rrw_sdd_in_practice.md` §6.4.
+  - **Prose-only slices take no read** (nothing under `app/`, `tests/` or
+    `alembic/`).
+  - **Code slices inside a ladder** share one read at the unit's last build
+    rung, before it is marked ready for review, on the cumulative diff:
+    `git diff <main SHA before the unit's rung 1 merged>..HEAD`. Record that
+    SHA in the rung-1 PR body, and act on the findings in the last rung's
+    PR. Past about 1,500 changed lines, read at a rung boundary and start a
+    new base. A later rung that reopens `app/` or `tests/` takes its own
+    read.
+  - **A rung that only adjusts layout or copy** after the author's browser
+    check takes no read; one that changes logic or tests counts toward the
+    unit's.
+  - **A code slice outside any ladder** (a one-off fix, a CI repair, a
+    scaffold) takes a read on its own diff before it is marked ready.
+  - **At each close**, the unit's `Status` records how many reads it took
+    and what they found.
+- **`spec-writer` runs at the close** (`segment-plan`, "Closing a segment"
+  step 3), and earlier only when the slice touches `spec/` or a path its
+  plan's `Doc impact` names. Outside a close it reports divergence and does
+  not re-align the spec. A package's plan (`<pkg>/guide/`) closes the same
+  way, into `<pkg>/spec/`.
+- **Pushing early is fine; the readers come before ready, not before
+  push.** An unpushed commit in an ephemeral container can be lost. The
+  test, lint and type gates are owed on every push.
+- End-to-end verification is the author's, in a browser: layout, in-browser
+  behavior and redirects locally; real Easy Auth, deployed configuration
+  and the network on Azure. When a change touches UI or anything the suite
+  can't exercise, say so in the PR description rather than claiming it was
+  verified.
 - If dependencies or tooling change, update `README.md`.
