@@ -133,6 +133,7 @@ is silently ignored on apply rather than failing the import.
 | Setting | Roster CSV | Clone (`all`) | Notes |
 |---|:--:|:--:|---|
 | Reviewer `name`, `email`, `profile_link`, `tag_1..3` | ✅ | ✅ | |
+| Reviewer `end_at`, `closed_early_at`, `last_opened_at` | ❌ | ❌ *(by design)* | The reviewer's own End, *Close now* and last-opened time belong to the source's cycle; a carried *Close now* would lock the reviewer out of the clone |
 | Reviewee `name`, `email_or_identifier`, `profile_link`, `tag_1..3` | ✅ | ✅ | |
 | Reviewer / Reviewee **`status`** (active vs inactive) | ✅ | ✅ | The roster CSVs carry a `Status` column (blank/absent → active); clone preserves status |
 | Reviewee `results_acknowledged_at` | ❌ | ❌ | Participant-set; carried by no CSV and not cloned |

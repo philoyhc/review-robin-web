@@ -15,7 +15,10 @@ Never copied either way: responses, assignments, invitations, audit
 history, email-outbox rows — a clone always starts as a clean draft.
 Nor is a reviewee's ``results_acknowledged_at``: the acknowledgement
 is the participant's, of the source session's results, so a cloned
-reviewee starts unacknowledged (``spec/roundtrip_coverage.md``).
+reviewee starts unacknowledged (``spec/roundtrip_coverage.md``). Nor
+are a reviewer's own End, *Close now* and last-opened time: they belong
+to the source's cycle, and *Close now* would lock the reviewer out of
+the clone.
 """
 
 from __future__ import annotations
@@ -55,6 +58,9 @@ CLONE_MODES: tuple[str, ...] = ("all", "config")
 # ``id`` plus the ``TimestampMixin`` columns are never carried over —
 # a cloned row is new, so it gets a fresh PK and fresh timestamps.
 _SKIP_BASE: frozenset[str] = frozenset({"id", "created_at", "updated_at"})
+
+# Per-cycle reviewer state, never carried into a clone.
+_SKIP_REVIEWER: frozenset[str] = frozenset({"last_opened_at", "end_at", "closed_early_at"})
 
 # Participant-set reviewee state, never carried into a clone.
 _SKIP_REVIEWEE: frozenset[str] = frozenset({"results_acknowledged_at"})
@@ -113,9 +119,9 @@ def clone_session(
     anchors (``scheduled_activate_at`` / ``responses_release_at`` /
     ``responses_release_until`` / the invite / reminder / archive offset
     lists) are deliberately *not* carried — a clone is a fresh cycle the
-    operator re-schedules. (This is the one intentional gap in
-    ``spec/roundtrip_coverage.md``'s clone column; the settings-CSV path
-    still round-trips those anchors for backup / restore.)
+    operator re-schedules. (The settings-CSV path still
+    round-trips those anchors for backup / restore;
+    ``spec/roundtrip_coverage.md`` lists what a clone leaves behind.)
     """
     if mode not in CLONE_MODES:
         raise ValueError(f"Unknown clone mode {mode!r}")
@@ -330,7 +336,10 @@ def clone_session(
         for reviewer in source.reviewers:
             new_reviewer = Reviewer(
                 session_id=clone.id,
-                **_column_values(reviewer, skip=set(_SKIP_BASE) | {"session_id"}),
+                **_column_values(
+                    reviewer,
+                    skip=set(_SKIP_BASE) | _SKIP_REVIEWER | {"session_id"},
+                ),
             )
             db.add(new_reviewer)
             db.flush()

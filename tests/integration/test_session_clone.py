@@ -190,6 +190,27 @@ def test_clone_all_does_not_copy_results_acknowledgement(
     assert source_reviewee.results_acknowledged_at is not None
 
 
+def test_clone_all_leaves_each_reviewers_cycle_state_behind(db: Session) -> None:
+    """A reviewer's *Close now*, own End and last-opened time are the
+    source cycle's: carried, *Close now* would lock them out of the clone."""
+    source, op = _source_session(db, "clone-closed-early")
+    reviewer = db.execute(select(Reviewer).where(Reviewer.session_id == source.id)).scalar_one()
+    stamp = dt.datetime(2026, 6, 1, 9, 0, tzinfo=dt.UTC)
+    reviewer.closed_early_at = reviewer.end_at = reviewer.last_opened_at = stamp
+    reviewer.tag_1 = "kept"
+    db.commit()
+
+    clone = session_clone.clone_session(db, source=source, user=op, mode="all")
+
+    copied = db.execute(select(Reviewer).where(Reviewer.session_id == clone.id)).scalar_one()
+    assert copied.closed_early_at is None
+    assert copied.end_at is None
+    assert copied.last_opened_at is None
+    assert copied.tag_1 == "kept"
+    db.refresh(reviewer)
+    assert reviewer.closed_early_at is not None
+
+
 def test_clone_all_copies_observers_with_their_cohort_rules(
     db: Session,
 ) -> None:
