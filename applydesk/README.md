@@ -4,8 +4,9 @@ Apply Desk: applications, assessment through Review Robin, and applicant
 communication, mounted under Cordware at `/applydesk`. Segments AD1 to
 AD1K built every page of its URL map as a working scaffold on sample data;
 the AD2 series moves it into its own database, segment by segment (AD2B:
-an exercise's settings, Details and the Operator Lobby). Rulings and the MVP
-roadmap are in `guide/todo_master.md`.
+an exercise's settings, Details and the Operator Lobby). The MVP roadmap is in
+`guide/todo_master.md`; the rulings behind the specs are archived
+(`guide/archive/rulings_ad1_ad4.md`).
 
 **On localhost** (segments AD2A and AD2X, ruling 74), from the repository
 root with the virtualenv active and `APP_ENV=local`, `ALLOW_FAKE_AUTH=true`
@@ -92,10 +93,9 @@ The local people search finds Cordware's fake accounts and the 48 people of
 | `spec/data_and_visibility.md` | The data model: the store, the dossier and extraction, what makes a dossier, what is not kept, who sees which item, and names against IDs (AD2R) |
 | `spec/permissions.md` | Accounts and permissions, the target contract (2026-11-22): workspace roles (Operator, Admin, super-admin), an exercise's Owners and operators, participants, what each may do, guards and audit; each part marked built or to build |
 | `spec/architecture.md` | Package layout, import boundaries, packaging, tests and CI |
-| `guide/todo_master.md` | Rulings, the MVP roadmap and open decisions |
+| `guide/todo_master.md` | The MVP roadmap, open gates, what is kept for each stage, follow-ups and open decisions |
 | `guide/ad2_series.md` | The AD2 series: what every AD2 segment holds to (its own database, checkable on localhost) and the segments AD2A–AD2G in order, each with the findings it takes |
 | `guide/segment_AD2R_fold_rulings.md` | AD2R: the standing rulings folded into the specs, each with a recorded disposition; the data model draft becomes a spec, and the functional baseline and the list are archived |
-| `guide/rulings_disposition.md` | AD2R rung 1: what becomes of each ruling and of the functional baseline's unbuilt parts, with the conflicts and the keep-or-drop list for the author; archived with the rulings at the close |
 | `guide/segment_AD1U_ui_adjustments.md` | AD1U: a standing segment for small UI adjustments the author asks for, each an item closing on its own; Item 1, Admin's pages take the operator pages' layout |
 | `guide/ad4_series.md` | The AD4 series, the applicant's side (2026-11-28): what every AD4 segment holds to, the series' rulings (a submission writes its dossier at submit; a withdrawn one frees a place; each application a new record) and AD4A–AD4F in order |
 | `guide/segment_AD4D_dossiers_and_withdrawing.md` | AD4D: a submission makes its dossier; *Max dossiers per person* held at submit and at start, race-safe; *Withdraw*, and the operator's *Return to draft*, until a gate holding the dossier completes (ruling 49) |

@@ -1,6 +1,6 @@
 # Apply Desk — the AD2 series: from sample data to a database
 
-**Opened:** 2026-11-21 · **Rulings:** 72–75 (`applydesk/guide/todo_master.md`) · **Work list:** `applydesk/guide/ad2_deferred_findings.md` · **Model:** `applydesk/spec/data_and_visibility.md`
+**Opened:** 2026-11-21 · **Rulings:** 72–75 (`applydesk/guide/archive/rulings_ad1_ad4.md`) · **Work list:** `applydesk/guide/ad2_deferred_findings.md` · **Model:** `applydesk/spec/data_and_visibility.md`
 
 The roadmap's AD2 row ("Database and identity") is a series of segments, each its own plan in this folder, not one segment (author, 2026-11-21). Each moves one area from sample data and the scratch store to Apply Desk's own database. The pages keep working between segments. This file holds what the series shares; each plan holds its own work.
 

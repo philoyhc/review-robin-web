@@ -2,7 +2,7 @@
 
 **Saved:** 2026-11-12, by the author's ruling: "Save the spec for Apply
 Desk's use later." A design, not a contract. The photo is in the MVP
-(ruling 12 in `applydesk/guide/todo_master.md`): the one upload ruling 3
+(ruling 12 in `applydesk/guide/archive/rulings_ad1_ad4.md`): the one upload ruling 3
 allows, since it needs no Blob storage. Form builds it as a question type
 with its aspect ratio set per question, kept 600 px on its longer side
 (`applydesk/spec/applications.md`, "The Form page"); the fixed 4:5 and
