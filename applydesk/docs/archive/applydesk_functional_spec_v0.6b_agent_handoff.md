@@ -1,5 +1,13 @@
 # ApplyDesk — Functional Specification
 
+> **Archived 2026-12-23 (segment AD2R).** This was the destination Apply
+> Desk was built toward, kept as written. It is not a contract. What the
+> app does is in `applydesk/spec/applications.md`,
+> `applydesk/spec/data_and_visibility.md`, `applydesk/spec/permissions.md`
+> and `applydesk/spec/architecture.md`; what it asked for that is still
+> wanted, its open gates (§15.2) included, is in
+> `applydesk/guide/todo_master.md`.
+
 **Version:** 0.6b (v0.6a plus the author's rulings of 2 November 2026: hard Application deadline, withdrawal window, Entra-only participants, sizing; and the implementation review's comments)  
 **Date:** 2 November 2026  
 **Status:** Reviewed functional baseline. Suitable for agent planning and explicitly bounded implementation slices; unresolved policy/engineering decisions below must not be invented by an agent. Not a blanket implementation authorization.  

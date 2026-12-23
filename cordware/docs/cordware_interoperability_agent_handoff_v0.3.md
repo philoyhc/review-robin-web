@@ -38,7 +38,7 @@ This file is an **execution brief**, not a replacement for the main spec. Do not
 - `app/services/sessions.py`; `app/services/csv_imports/`; `app/services/relationships.py`; `app/services/session_config_io/`; relevant DB transaction/receipt/audit utilities.
 - `spec/permissions.md`; RRW route dependencies for operator/session-owner gates.
 - `spec/assignments.md`, `spec/instruments.md`, `spec/extract_data.md`, `app/services/extracts/responses_extract.py` — actual RRW assignments and response-export semantics.
-- `applydesk/docs/applydesk_functional_spec_v0.6b_agent_handoff.md` and any newer `applydesk/spec/` and implementation. Check whether ApplyDesk has advanced beyond the cited November 2 spec.
+- `applydesk/docs/archive/applydesk_functional_spec_v0.6b_agent_handoff.md` and any newer `applydesk/spec/` and implementation. Check whether ApplyDesk has advanced beyond the cited November 2 spec.
 - `residentialapps/spec/architecture.md` only for subsequent RA Lifecycle adoption, not needed for first RRW integration slices.
 
 **Private deployment:** Consult private `philoyhc/cordware` import rules, migrations, `deployment/apps.toml`, Azure/Graph readiness and operational plans **only for separately authorized deployment work**. Do not move institutional configuration, credentials or real personnel data into public code/tests.

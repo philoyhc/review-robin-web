@@ -2,7 +2,7 @@
 
 **Taken:** 2026-12-23 at `5a5a9b1a8`, by reading the specs and the code; no page was run. **Plan:** `applydesk/guide/segment_AD2R_fold_rulings.md`, which defines the dispositions.
 
-This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master.md`) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 292 parts: 190 in the spec, 69 retired, 28 not built, 5 in conflict.
+This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master.md`) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 292 parts: 191 in the spec, 74 retired, 27 not built. Every *not built* part has a line in `applydesk/guide/todo_master.md`: "Kept, by stage", "Open decisions" or "Follow-ups from closed plans".
 
 ## Conflicts, as ruled
 
@@ -18,7 +18,7 @@ The author accepted every suggestion on 2026-12-23. C1, C2, C4 and C5 each need 
 
 ## Unbuilt requirements: keep or drop, as ruled
 
-The destination spec's requirements the app does not meet. K1 to K20 were ruled as written here (author, 2026-12-23); the other rows were already settled or had a stage. Rung 5 carries the kept ones into the roadmap. File names are under `applydesk/`.
+The destination spec's requirements the app does not meet. K1 to K20 were ruled as written here (author, 2026-12-23); the other rows were already settled or had a stage. The kept ones are in `applydesk/guide/todo_master.md`, "Kept, by stage". File names are under `applydesk/`.
 
 ### Already ruled KEEP by the author
 
@@ -85,7 +85,7 @@ The destination spec's requirements the app does not meet. K1 to K20 were ruled 
 Not this segment's; each needs a code change of its own.
 
 - **Today was fixed at 17 Nov 2026** for every exercise (`applydesk/clock.py`, `FROZEN`), so a real exercise's timeline, stage status and recorded dates were wrong. Fixed 2026-12-23: the samples alone keep the fixed day.
-- **Conflict C1.**
+- **Conflict C1,** fixed by #4495.
 
 ## The destination spec's gates
 
@@ -197,7 +197,7 @@ Not this segment's; each needs a code change of its own.
 | 24a | Session created through the handoff; Apply Desk keeps the link | in spec | *applications* "The Evaluations page"; *architecture* "Review Robin" | `rr_store.py:receive` |
 | 24b | Publish the whole exercise | retired | Ruling 35 (each stage is published) | `locks.py:exercise_status` |
 | 24c | Publishing refused while a problem is named: no panel, an empty panel | in spec | *applications* "The Process page" (*Stage status*) | `locks.py:publish_problems` |
-| 24r | A gate with no result is such a problem | conflict | C5 | `locks.py:publish_problems` does not name it; `workflow.py:gate_readiness` does |
+| 24r | A gate with no result is such a problem | not built | todo_master "Kept, by stage", small (C5) | `locks.py:publish_problems` does not name it; `workflow.py:gate_readiness` does |
 | 24d | Open, then close the form; no-form exercise loads candidates | in spec | *applications* "The form's state", "The Process page" | `workflow.py:form_action` |
 | 24e | Dossiers made at submit or close, the operator's choice | retired | `applydesk/guide/ad4_series.md` (author, 2026-11-28): at submit. Spec line due at AD4D's close | `dossiers.py:for_application`, `submissions.py:submit` |
 | 24f | Who enters is decided on Dossiers, every row decided | in spec | *applications* "The Dossiers page" | `workflow.py:gate_readiness` |
@@ -230,7 +230,7 @@ Not this segment's; each needs a code change of its own.
 | 26h | Create dossiers uploads candidates; Add dossiers takes late entries | retired | Rulings 77, 81 and 83 | `applydesk/dossiers.py:sync_candidates` |
 | 26i | Apply Desk sends the session's settings, instrument and schedule with rosters | in spec | *applications* "The Evaluations page" (*What is sent*); dates amended by ruling 66 | `applydesk/handoff.py:settings_csv`; `applydesk/stages.py:window` |
 | 27a | Ranked sources with min/max and Total; distinct counts; filling; even spread | in spec | *applications* "The Process page" (*Evaluators*) | `applydesk/stages.py:fill`, sources_of, total_problem |
-| 27b | Nominated evaluators are those the candidate named in *Select people* | conflict | C1 | `applydesk/sample_data.py:nominees`, read by `applydesk/pairs.py:_offers` and `applydesk/stages.py:assignments` |
+| 27b | Nominated evaluators are those the candidate named in *Select people* | in spec | *applications* "The Process page" (C1, fixed by #4495) | `applydesk/sample_data.py:nominees`, read by `applydesk/pairs.py:_offers` and `applydesk/stages.py:assignments` |
 | 27c | Three assignment modes; Ready only when assigned or approved | in spec | *applications* "The Evaluations page" (*Operations*), "The Process page" | `applydesk/workflow.py:gate_readiness`; `applydesk/pairs.py:edit` |
 | 27d | Pairs go as relationships.csv and decide who opens which dossier | in spec | *applications* "The Evaluations page" (*What is sent*), "The URL map" (*The dossier*) | `applydesk/handoff.py:relationships_csv`; `applydesk/evaluators.py:access` |
 | 27e | Referees are not yet a source | in spec | *applications* "The Process page" (*Evaluators*); referees are stage Later (G8) | `applydesk/stages.py:sources_of` (panel and nominated only) |
@@ -315,14 +315,14 @@ Not this segment's; each needs a code change of its own.
 | 69a | The store is the one source of truth, holding everything collected and derived | in spec | `applydesk/spec/data_and_visibility.md` | `applydesk/models.py`: `Application`, `GateResultValue`, `OutcomeDecision`, `Pair` |
 | 69b | The dossier holds what is read on screen, as the views say | in spec | `applydesk/spec/data_and_visibility.md` | `applydesk/visibility_grid.py:reader_keys`, `candidate_view` |
 | 69c | Extraction is for operators and may carry more than any view shows | in spec | *applications* "Extract data" (*The route*: the files are the operator's, visibility governs only applicants and evaluators) | `applydesk/extract.py:applications` reads no view |
-| 69d | Extraction follows the dossier by default | not built | No stage. It depends on the in-dossier switch (71c, C3); every form answer is extracted | `applydesk/extract.py:applications`, `all_zip` |
-| 70a | Extraction has two primary modes: following dossiers, following the process | not built | No stage. the data model draft §4 says the cards are only nearer one or the other | `applydesk/extract.py:applications`, `gate`, `outcomes`, `setup` |
-| 70b | An operator entry is either a dossier item or store-only | conflict | C3 | `applydesk/visibility_grid.py:grid` makes every entry and reason an item |
+| 69d | Extraction follows the dossier by default | retired | With C3 (author, 2026-12-23) | `applydesk/extract.py:applications`, `all_zip` |
+| 70a | Extraction has two primary modes: following dossiers, following the process | retired | With C3 (author, 2026-12-23) | `applydesk/extract.py:applications`, `gate`, `outcomes`, `setup` |
+| 70b | An operator entry is either a dossier item or store-only | retired | C3: the switch is dropped (author, 2026-12-23) | `applydesk/visibility_grid.py:grid` makes every entry and reason an item |
 | 70c | *Candidate* is whom a dossier is about; *applicant*, one who submitted a Form | in spec | `applydesk/spec/data_and_visibility.md` | `applydesk/models.py`: `Candidate`, `Application`, joined by `Dossier` |
 | 70d | A photo is subject to visibility like any item | in spec | *applications* "The Visibility page" (*Rows*; *An evaluator*) | `applydesk/extract.py:viewed_answers` |
 | 71a | The audience is *Candidate*, not *Applicant* | in spec | *applications* "The Visibility page" (*Columns*); *permissions* "4. Participants". The observers paragraph there still lists ruling 68's three audiences; correct it when folding | `applydesk/visibility_grid.py:grid` |
 | 71b | A photo follows its views in a blind exercise too | in spec | *applications* "The Visibility page" (*Blind and Confidential are unchanged*) | `applydesk/extract.py:viewed_answers` |
-| 71c | Whether a field goes into the dossier is set on the field | conflict | C3 | No such column in `applydesk/models.py`: `FormCard`, `DossierField`, `GateResult`, `Outcome` hold at most `ceiling` |
+| 71c | Whether a field goes into the dossier is set on the field | retired | C3: the switch is dropped (author, 2026-12-23) | No such column in `applydesk/models.py`: `FormCard`, `DossierField`, `GateResult`, `Outcome` hold at most `ceiling` |
 | 71d | A dossier item is meant to be seen: at least one view | in spec | *applications* "The Visibility page" (*Seen by no one but operators*, a flag, not a refusal) | `applydesk/visibility_grid.py:unseen` |
 | 72a | Operators set only outcomes by hand, never a gate's results | in spec | *applications* "The Dossiers page" (*What is kept*); *architecture* "Cells". Two other passages contradict it: C2 | `applydesk/cells.py:save` |
 | 72b | A manual gate, whose result an operator enters, may come later | not built | No stage (the roadmap's Later) | `applydesk/stages.py:GATE_TYPES` has the two Review Robin types only |
@@ -354,7 +354,7 @@ Not this segment's; each needs a code change of its own.
 | 79c | Each outcome continues, adds to or resets what audiences see, from release | in spec | *applications* "The Visibility page" (*Columns*; *Who reads what*) | `applydesk/visibility.py:current`; `applydesk/visibility_grid.py:opened_again` |
 | 79d | A candidate always sees their own submitted form | in spec | *permissions* "Who reads which dossier item" | `applydesk/routes_me.py`; `applydesk/participant.py:owns` |
 | 79e | New items start hidden; an item no view shows is flagged | in spec | *applications* "The Visibility page" (*Seen by no one but operators*) | `applydesk/visibility_grid.py:unseen` |
-| 79f | Each field keeps its in-the-dossier switch | conflict | C3 | As 71c |
+| 79f | Each field keeps its in-the-dossier switch | retired | C3: the switch is dropped (author, 2026-12-23) | As 71c |
 | 79g | A field's ceiling, which no view may pass | in spec | *applications* "The Visibility page" (*Ceilings*) | `applydesk/visibility.py:CEILINGS`, `save` |
 | 79h | Operators see every item | in spec | *permissions* "Who reads which dossier item" | `applydesk/routes_me.py:_admitted` |
 | 80a | Set up in Review Robin first, then *Send rosters* when *Ready* | in spec | *applications* "The Evaluations page" (*Set up in Review Robin*) | `applydesk/rr_store.py:step`; `applydesk/workflow.py:gate_readiness` |
