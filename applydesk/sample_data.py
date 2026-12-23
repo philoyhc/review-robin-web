@@ -8,7 +8,7 @@ from __future__ import annotations
 import random
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, TypedDict
 from zoneinfo import ZoneInfo
@@ -121,6 +121,9 @@ class Application:
     #: Stored (segment AD2J): when it was started, and submitted (None for a draft).
     started_at: datetime | None = None
     submitted_at: datetime | None = None
+    #: What the applicant saved, by question key (segment AD4C); None for one
+    #: with nothing saved, as every sample's. Left out of equality, hash and repr.
+    answers: Mapping[str, str | list[str]] | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -925,13 +928,20 @@ def nominees(
     asked: tuple[FormCard, ...] | None = None,
 ) -> tuple[str, ...]:
     """Whom an applicant named in a *Select people* question, named by key
-    (a label stored before keys is read through it), by email (segment
-    AD1G's sample): drawn from the question's pool, up to its max, one
-    applicant in five naming no one, seeded by the question's key so a
-    rename keeps them. Nothing is stored until AD4. ``asked`` is a form
-    version's cards (segment AD4B), else the live form's."""
+    (a label stored before keys is read through it), by email: the saved
+    answer, in the order given (ruling 27). Only a sample's application
+    with nothing saved has its nominees made up (segment AD1G): drawn from
+    the question's pool, up to its max, one applicant in five naming no
+    one, seeded by the question's key so a rename keeps them. ``asked`` is
+    a form version's cards (segment AD4B), else the live form's."""
+    saved = application.answers
+    if saved is None and not is_sample(exercise_id):
+        return ()
     cards = form_cards(exercise_id) if asked is None else asked
     key = field_key(exercise_id, question, "people", cards)
+    if saved is not None:
+        named = saved.get(key, []) if key else []
+        return (named,) if isinstance(named, str) else tuple(named)
     card = next((c for c in cards if key and c.key == key), None)
     if card is None:
         return ()

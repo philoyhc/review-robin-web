@@ -51,6 +51,7 @@ def from_row(
         dossier_id=(dossier_id or "") if row.state != "draft" else "",
         started_at=started,
         submitted_at=submitted,
+        answers=row.answers,
     )
 
 
