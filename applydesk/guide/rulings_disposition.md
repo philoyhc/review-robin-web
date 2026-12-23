@@ -2,7 +2,7 @@
 
 **Taken:** 2026-12-23 at `5a5a9b1a8`, by reading the specs and the code; no page was run. **Plan:** `applydesk/guide/segment_AD2R_fold_rulings.md`, which defines the dispositions.
 
-This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master.md`) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 292 parts: 173 in the spec, 16 to fold, 69 retired, 28 not built, 6 in conflict.
+This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master.md`) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 292 parts: 190 in the spec, 69 retired, 28 not built, 5 in conflict.
 
 ## Conflicts, as ruled
 
@@ -80,18 +80,6 @@ The destination spec's requirements the app does not meet. K1 to K20 were ruled 
 
 **Checked and found built**, so not listed: invitation-only access and its CSV; individual and bulk return to draft; withdrawal with a reason; form versions; post origin checks; formula-guarded CSVs; preview as evaluators see it; audit of evaluators' dossier views. §10 is technical placement; §§12 to 15 restate the rows above.
 
-## Spec lines to correct, no ruling needed
-
-The code and a ruling or a recorded plan agree; one passage does not. Rung 4 corrects these; rung 3 corrected S2, S5 and S6.
-
-| | Passage | Correct |
-|---|---|---|
-| S1 | *applications* "The lobbies and the applicant's application" (*What one reads*): a new exercise has "one stage holding the form" | One blank stage (ruling 83) |
-| S3 | *applications* "The timeline": "Closing and archiving themselves are not built" | Closing only |
-| S4 | *applications* "The Form page": *+New panel…*'s members are "found in the directory" | Checked against the sample institution, as "The Panels page" says |
-| S7 | *permissions* "4. Participants": ruling 68's three audiences | Ruling 79's views |
-| S8 | Lines calling AD4D's work unbuilt: *Withdraw*, *Return to draft*, the dossier made at submit, the per-person maximum, and their audit events | Built. Written with folds 32b, 45b and AD4-1 to AD4-3; AD4D's close then checks them |
-
 ## Found on the way
 
 Not this segment's; each needs a code change of its own.
@@ -125,7 +113,7 @@ Not this segment's; each needs a code change of its own.
 | 3b | Attachments come with Blob storage | not built | Later (G8) | no file question type |
 | 4a | Apply Desk keeps the roster of evaluators | in spec | *applications* "The Panels page" | `panels_store.py:save` |
 | 4b | Apply Desk decides what each evaluator may view | in spec | *permissions* "Who reads which dossier item" | `evaluators.py:access` |
-| 4c | To Review Robin they are ordinary reviewers; it holds no authorization | to fold | *permissions* "Who reads which dossier item" | `handoff.py:reviewers_csv` (no tags), `evaluators.py:access` |
+| 4c | To Review Robin they are ordinary reviewers; it holds no authorization | in spec | *permissions* "Who reads which dossier item" | `handoff.py:reviewers_csv` (no tags), `evaluators.py:access` |
 | 4d | A roster of recognized referees | not built | Later (G8) | none |
 | 5a | Reviewers read on the dossier, linked as `ProfileLink` | in spec | *applications* "The Evaluations page" | `handoff.py:reviewees_csv` |
 | 5b | View decided from the signed-in identity and own roster | in spec | *permissions* "Who reads which dossier item" | `routes_me.py:_admitted` |
@@ -179,7 +167,7 @@ Not this segment's; each needs a code change of its own.
 | 16c | *Update timeline* tick per audience | not built | AD7 (AD-09). *applications* "The Process page" presents it as working: S2 | `process_save.py` (tick not read) |
 | 16d | The label *Panel evaluators* | retired | Ruling 44 (*Evaluators*) | `workflow.py:Email` |
 | 17a | The name is *Apply Desk* on every page and title | in spec | *applications* "The registry entry" | `web.py:APP_NAME` |
-| 17b | Identifiers stay `applydesk`; new prose writes *Apply Desk* | to fold | *applications* "The registry entry" | `web.py:APP_NAME`; old form left in comments only (`ids.py`, `main.py`) |
+| 17b | Identifiers stay `applydesk`; new prose writes *Apply Desk* | in spec | *applications* "The registry entry" | `web.py:APP_NAME`; old form left in comments only (`ids.py`, `main.py`) |
 | 18a | *Operator Lobby* and *User Lobby* in the switcher and titles | in spec | *applications* "The URL map" | `web.py` |
 | 18b | `/` and `/operator` land by role | in spec | *applications* "The URL map" | `gate.py:landing` |
 | 18c | An operator is the super-admin or on the operator list | in spec | *applications* "The URL map" | `gate.py:is_operator` |
@@ -227,7 +215,7 @@ Not this segment's; each needs a code change of its own.
 | 25a | A dossier is what a panel opens, own ID; an application is one source | in spec | *applications* "The URL map" (*The dossier*), "The Dossiers page" | `applydesk/models.py:Dossier`; `applydesk/dossiers.py:for_application` |
 | 25b | A gate may come first, before any form | retired | Ruling 83 (AD2Z rung 7h): the first stage holds the Form or Create dossiers | `applydesk/stages.py:FIRST_HOLDS_COLUMNS` |
 | 25c | A Dossiers item, at most one per stage, makes dossiers | retired | Ruling 26, then 77, 81 and 83 (*Create dossiers*) | `applydesk/dossiers.py:for_application`, sync_candidates |
-| 25d | A dossier reads its sources as they change | to fold | *applications* "The URL map" (*The dossier*) | `applydesk/visibility_grid.py:viewed_results`, reader_keys; `applydesk/stages.py:assignments` (read per request) |
+| 25d | A dossier reads its sources as they change | in spec | *applications* "The URL map" (*The dossier*) | `applydesk/visibility_grid.py:viewed_results`, reader_keys; `applydesk/stages.py:assignments` (read per request) |
 | 25e | Sending a gate freezes the version its panel sees | not built | Deferred (author, 2026-12-09): `applydesk/guide/todo_master.md` "What a linked Review Robin gate still needs". No roadmap stage owns it | No snapshot in `applydesk/handoff.py` or `applydesk/models.py:GateTransfer` (files sent only); the page reads live |
 | 25f | A gate is not Ready until every entered row has a dossier | in spec | *applications* "The Process page" (*fixed* / *Ready*) with "The Dossiers page" (a row with *No dossier yet* cannot be entered) | `applydesk/cells.py:save` (refuses a row with no dossier); `applydesk/workflow.py:gate_readiness` |
 | 25g | The Applications page becomes Dossiers, a row per dossier | in spec | *applications* "The URL map", "The Dossiers page" | `applydesk/routes_operator.py` (`dossiers` section) |
@@ -261,7 +249,7 @@ Not this segment's; each needs a code change of its own.
 | 31a | The rule engine, best N and even spread stay | in spec | *applications* "The Process page" (*The rule editor*, *Evaluators*) | `applydesk/rules.py:propose`; `applydesk/stages.py:fill` |
 | 31b | Where rules are evaluated | retired | Ruling 78, in spec at "The Process page" (*Checked on the server*) | `applydesk/rules.py:propose` |
 | 32a | A dossier has its own table; cells and pairs hang off it | in spec | *architecture* "Cells", "Pairs", "Dossiers" | `applydesk/models.py:Dossier`, GateEntry, OutcomeDecision |
-| 32b | A dossier is minted at submit; a draft has none | to fold | *applications* "The lobbies and the applicant's application" (its "Not built here" line is stale; owed at AD4D's close) | `applydesk/dossiers.py:for_application` |
+| 32b | A dossier is minted at submit; a draft has none | in spec | *applications* "The lobbies and the applicant's application" (its "Not built here" line is stale; owed at AD4D's close) | `applydesk/dossiers.py:for_application` |
 | 33a | The per-card *Shown* / *Not shown* switch goes | in spec | *applications* "The Form page" (*Visibility*) | `applydesk/visibility_grid.py:grid` |
 | 33b | *Part* is the one visibility vocabulary | retired | Ruling 79 (views name items) | `applydesk/visibility_grid.py:reader_keys` |
 | 34 | Approving any pair approves the dossier's whole set | in spec | *applications* "The Evaluations page" (*Operations*) | `applydesk/pairs.py:edit` |
@@ -274,14 +262,14 @@ Not this segment's; each needs a code change of its own.
 | 41a | A Closed exercise stays on /me read-only; Archived drops off | in spec | *applications* "The timeline" and "The lobbies and the applicant's application" | `applydesk/participant.py:on_me` |
 | 41b | The operator closes the exercise after the last release | not built | AD3 | No close action found in `applydesk/routes_operator.py` |
 | 42a | A confidential gate hides names on its page and files | in spec | *applications* "The Evaluations page"; *permissions* "Who reads which dossier item" | `applydesk/handoff.py:confidential`; `applydesk/extract.py:names_by_default` |
-| 42b | A confidential gate leaves its evaluators' dossier naming the applicant | to fold | *applications* "The URL map" (*The dossier*) | `applydesk/templates/applydesk/me/dossier.html` redacts on exercise.blind alone |
+| 42b | A confidential gate leaves its evaluators' dossier naming the applicant | in spec | *applications* "The URL map" (*The dossier*) | `applydesk/templates/applydesk/me/dossier.html` redacts on exercise.blind alone |
 | 43 | Blind or confidential: Dossier ID is the reviewee key; an alias key extracts | in spec | *applications* "The Evaluations page" (*What is sent*), "Extract data" | `applydesk/handoff.py:reviewee_key`; `applydesk/extract.py:alias_key` |
-| 44 | One term, *evaluator*; the root stays *Operator Lobby* | to fold | *applications* "One look across pages" (the root is in spec already) | Only visible *Reviewers* is Review Robin's file name, `applydesk/templates/applydesk/operator/gate_evaluations.html:56` |
+| 44 | One term, *evaluator*; the root stays *Operator Lobby* | in spec | *applications* "One look across pages" (the root is in spec already) | Only visible *Reviewers* is Review Robin's file name, `applydesk/templates/applydesk/operator/gate_evaluations.html:56` |
 | 45a | Withdrawal ends when a gate holding the dossier is sent | retired | Ruling 49 | `applydesk/workflow.py:closed_by` |
-| 45b | Withdraw (Outline-amber, confirm); Return to draft per row and ticked | to fold | *applications* "The lobbies and the applicant's application", "The Dossiers page" (both say disabled; owed at AD4D's close) | `applydesk/submissions.py:withdraw`, return_to_draft, return_many; `applydesk/routes_operator.py:dossiers_redraft` |
+| 45b | Withdraw (Outline-amber, confirm); Return to draft per row and ticked | in spec | *applications* "The lobbies and the applicant's application", "The Dossiers page" (both say disabled; owed at AD4D's close) | `applydesk/submissions.py:withdraw`, return_to_draft, return_many; `applydesk/routes_operator.py:dossiers_redraft` |
 | 45c | *Generate dossiers* goes | retired | Done; superseded by minting at submit (AD4D) | No such control in any template |
 | 46 | *Shown to applicants* is per stage | in spec | *applications* "The Process page" (*Shown to candidates*; per gate in a group) | `applydesk/stages.py:Stage`.shown, Gate.shown |
-| 47 | Pills pick many; a segmented control picks one; no other variant | to fold | *applications* "One look across pages" (*Controls*); stated only for Extract's chips today | `.pn-show` and `.seg` in templates/applydesk/ |
+| 47 | Pills pick many; a segmented control picks one; no other variant | in spec | *applications* "One look across pages" (*Controls*); stated only for Extract's chips today | `.pn-show` and `.seg` in templates/applydesk/ |
 | 48a | A gate reverts to draft until it completes | in spec | *applications* "The Evaluations page" (*A gate's Review Robin state*) | `applydesk/rr_store.py`; `applydesk/workflow.py:gate_opened` |
 | 48b | An evaluator fill, once made, is never regenerated | retired | Ruling 82. One cell of *applications* "The Evaluations page" still says it: S5 | `applydesk/pairs.py:reconcile` |
 | 49 | Withdrawal and Return to draft end when a gate holding the dossier completes | in spec | *applications* "The lobbies and the applicant's application", "The Dossiers page" | `applydesk/workflow.py:closed_by`, withdrawal_closed_by |
@@ -307,11 +295,11 @@ Not this segment's; each needs a code change of its own.
 | 60 | Evaluations shows a gate once saved, before the exercise is published | not built | AD3. The spec states today's opposite: "The Evaluations page", "A draft exercise shows neither" | `applydesk/routes_operator.py:_gate_or_404` 404s a draft |
 | 61 | A gate's card on Process links to its Review Robin card | in spec | *applications* "The Process page" (*Its page*; *Set up in Review Robin*) | `applydesk/templates/applydesk/operator/_process_cards.html` |
 | 62 | *All* takes a whole panel; Total follows the sources, never flagged | in spec | *applications* "The Process page" (*Evaluators*) | `applydesk/stages.py:sources_of`, `_whole_panel`, `fill` |
-| 63 | Every toggle one rounded shape and height; row toggles keep button shape | to fold | *applications* "One look across pages" (only "Extract data" states it now, for its own chips) | `applydesk/templates/applydesk/base.html`: `--tog-h` on `.pn-show`, `.seg`, `.tl-switch`, `.theme-toggle`; `.btn-toggle` apart |
+| 63 | Every toggle one rounded shape and height; row toggles keep button shape | in spec | *applications* "One look across pages" (only "Extract data" states it now, for its own chips) | `applydesk/templates/applydesk/base.html`: `--tog-h` on `.pn-show`, `.seg`, `.tl-switch`, `.theme-toggle`; `.btn-toggle` apart |
 | 64a | One family with Review Robin: palette, uppercase pills, table headers, badges | in spec | *applications* "One look across pages" | `applydesk/tones.py:tone`; `applydesk/templates/applydesk/base.html` |
-| 64b | Apply Desk need not match Review Robin exactly | to fold | *applications* "One look across pages" | Dates, chips and toggles differ by design: `applydesk/clock.py`, `applydesk/templates/applydesk/base.html` |
-| 64c | A lone setting in a form is a native checkbox | to fold | *applications* "One look across pages" (*Controls* names only *Required* and *Released*) | `applydesk/templates/applydesk/operator/_form_cards.html`: *Required* checkbox |
-| 64d | Primary first, for the page's one affirmative act; Save is Secondary | conflict | C4; otherwise to fold into *applications* "One look across pages" (*Buttons*) | Secondary in `applydesk/templates/applydesk/operator/_process.html`, `applydesk/templates/applydesk/operator/_form.html`, `applydesk/templates/applydesk/operator/_panels.html`, `applydesk/templates/applydesk/operator/_emails.html`; Primary in `applydesk/templates/applydesk/operator/_visibility.html` |
+| 64b | Apply Desk need not match Review Robin exactly | in spec | *applications* "One look across pages" | Dates, chips and toggles differ by design: `applydesk/clock.py`, `applydesk/templates/applydesk/base.html` |
+| 64c | A lone setting in a form is a native checkbox | in spec | *applications* "One look across pages" (*Controls* names only *Required* and *Released*) | `applydesk/templates/applydesk/operator/_form_cards.html`: *Required* checkbox |
+| 64d | Primary first, for the page's one affirmative act; Save is Secondary | in spec | *applications* "One look across pages" (*Buttons*) (C4, as ruled) | Secondary in `applydesk/templates/applydesk/operator/_process.html`, `applydesk/templates/applydesk/operator/_form.html`, `applydesk/templates/applydesk/operator/_panels.html`, `applydesk/templates/applydesk/operator/_emails.html`; Primary in `applydesk/templates/applydesk/operator/_visibility.html` |
 | 64e | *Upload CSV* / *Download CSV*; ISO dates on operator pages | in spec | *applications* "One look across pages" (*Controls*; *Dates*) | `applydesk/clock.py:stamp` |
 | 64f | A dossier has an operator page | in spec | *applications* "The Dossiers page" (*A dossier's operator page*) | `applydesk/templates/applydesk/operator/dossier.html` |
 | 65 | Process, gate page and Emails link both ways; the gate card's layout | in spec | *applications* "The Process page" (*Links in*; *Its page*), "The Evaluations page" (*The Review Robin card*), "The Emails page" | `applydesk/templates/applydesk/operator/gate_evaluations.html`; `applydesk/workflow.py:email_anchor` |
@@ -398,40 +386,15 @@ Not this segment's; each needs a code change of its own.
 | 84e | Grips reorder a stage's items | retired | AD2Z (one item a stage): only gates in a group reorder; "The Process page" (*Gates reorder within their group*) | `applydesk/process_store.py:_reorders` |
 | 84f | A later Form's submissions join the dossiers made | not built | AD4F | As 83c |
 | 84g | A blank first stage before a Form may take Create dossiers | in spec | *applications* "The Process page" (*A stage holds one item*; *The Kind dropdown*) | `applydesk/stages.py:problems` |
-| 85a | Photos and scans are kept, withdrawn or not, while the exercise lives | to fold | *architecture* "Photo answers" (it states only the unbuilt deletion) | `applydesk/submissions.py:withdraw` leaves pictures; `applydesk/photos.py:remove` takes a draft's only |
+| 85a | Photos and scans are kept, withdrawn or not, while the exercise lives | in spec | *architecture* "Photo answers" (it states only the unbuilt deletion) | `applydesk/submissions.py:withdraw` leaves pictures; `applydesk/photos.py:remove` takes a draft's only |
 | 85b | They are deleted when the exercise is archived | not built | AD3; *architecture* "Photo answers" already says so | `applydesk/exercises.py:archive` deletes nothing |
-| AD4-1a | A submission creates its dossier at submit | to fold | *applications* "The lobbies and the applicant's application" (*Applying*, *Submit*); *architecture* "Dossiers" | `applydesk/submissions.py:submit`; `applydesk/dossiers.py:for_application` |
+| AD4-1a | A submission creates its dossier at submit | in spec | *applications* "The lobbies and the applicant's application" (*Applying*, *Submit*); *architecture* "Dossiers" | `applydesk/submissions.py:submit`; `applydesk/dossiers.py:for_application` |
 | AD4-1b | It writes to the dossier Create dossiers already made, if any | not built | AD4F | As 83c |
-| AD4-2 | A withdrawn submission frees a place under *Max dossiers per person* | to fold | Same heading (*Applying*). The User Lobby states only when it offers a start | `applydesk/submissions.py:held`, `_at_most` |
-| AD4-3 | Each application is a new record; a withdrawn one is never reopened | to fold | Same heading (*Applying*) | `applydesk/submissions.py:start`, `withdraw`, `return_to_draft` |
-| AD4-4 | Apply Desk keeps its own form engine, not a shared package (G1); deviations from Review Robin's field rules are recorded where they occur | to fold | *architecture* "Form" | `applydesk/form_store.py` imports only `applydesk` modules |
+| AD4-2 | A withdrawn submission frees a place under *Max dossiers per person* | in spec | Same heading (*Applying*). The User Lobby states only when it offers a start | `applydesk/submissions.py:held`, `_at_most` |
+| AD4-3 | Each application is a new record; a withdrawn one is never reopened | in spec | Same heading (*Applying*) | `applydesk/submissions.py:start`, `withdraw`, `return_to_draft` |
+| AD4-4 | Apply Desk keeps its own form engine, not a shared package (G1); deviations from Review Robin's field rules are recorded where they occur | in spec | *architecture* "Form" | `applydesk/form_store.py` imports only `applydesk` modules |
 | AD4-5 | Build order: the Form's submit first, then Create dossiers | retired | Process, followed: AD4B to AD4D's build, then AD4G; AD4F remains. Nothing for a spec | `applydesk/guide/ad4_series.md` |
 | AD4-6 | Create dossiers carries its own typed fields, filled by its CSV | in spec | *applications* "The Process page" (*Dossier fields*). AD4G narrowed the types: no Photo or Select people | `applydesk/dossier_fields.py:save`; `applydesk/candidates.py:read_csv` |
 | AD4-7a | A Form question links to a dossier field: pre-fill, or show only | in spec | *applications* "The Form page" (*From the dossier*) | `applydesk/dossier_fields.py:prefill_problems` |
 | AD4-7b | The form draws the value; a pre-filled answer overwrites the field | not built | AD4F; "The Form page" already says so | `applydesk/templates/applydesk/me/_answer_form.html` reads no `prefill` |
 | AD4-8 | A person with several dossiers picks which one to write to | not built | AD4F | `applydesk/submissions.py:start` takes no dossier |
-
-## Sentences to fold
-
-Drafts for rung 4, checked again when written. Rung 3's are in `applydesk/spec/applications.md`; rung 2's in `applydesk/spec/data_and_visibility.md`.
-
-- **4c**, *permissions* "Who reads which dossier item": "To Review Robin a gate's evaluators are ordinary reviewers. It holds no Apply Desk permission: being a reviewer there opens no dossier here."
-- **17b**, *applications* "The registry entry": "The name is *Apply Desk*, two words, on every page, title and spec. The URL, the package and every identifier are `applydesk`. New prose writes *Apply Desk*; an older *ApplyDesk* is corrected when its line is edited."
-- **25d**, *applications* "The URL map", *The dossier*: "The page reads its sources as they stand at each view: a gate result pulled or an outcome decided since shows at the next load, where a view names it. Nothing is frozen when a gate is sent."
-- **32b**, *applications* "The lobbies and the applicant's application", replacing "Not built here: the per-person maximum and the dossier written at submit, and *Withdraw*": "Submitting writes the application's dossier, with its own ID, where the Form is the exercise's first item (`dossiers.for_application`). A draft has none. An application returned to draft and submitted again keeps the dossier it had." AD4D's close should also cover the maximum there.
-- **42b**, *applications* "The URL map", *The dossier*, after the blind sentence: "A confidential gate does not redact it: the gate hides names on its own page and files, and its evaluators' dossier still names the applicant."
-- **44**, *applications* "One look across pages": "A person who evaluates at a gate is an *evaluator* on every page, the operator's and the applicant's. *Reviewers* and *reviewees* appear only as the names of Review Robin's files." The Visibility page's "released to reviewers" (lines 1924 and 1926) becomes "released to evaluators"; the stored audience value stays `reviewers`.
-- **45b**, two places in *applications*:
-  - "The lobbies and the applicant's application", replacing "(Outline-amber, disabled until AD4D)": "*Withdraw* (Outline-amber) opens a confirm with an optional reason of up to 500 characters. Withdrawing keeps the dossier, read as withdrawn, reconciles its gates' pairs as any entry change does, and cannot be undone; the applicant may start a new application while the form is open."
-  - "The Dossiers page", replacing "both disabled until AD4": "Each takes a submitted application back to a draft its applicant may edit and submit again while the form is open. It is refused while that applicant holds another draft in the exercise. Of the ticked rows, those that can be returned are, and each refused one says why."
-  - "One look across pages" uses "*Withdrawing is not built yet*" as its example of a disabled control; it needs another.
-- **47**, *applications* "One look across pages", *Controls*: "Where several may be chosen, each is a `.pn-show` pill; where one is chosen, a `.seg` control. There is no other variant."
-- **63** → *applications* "One look across pages": "**Toggles** share one shape: rounded sides at one height, `--tog-h`, for a pill (`.pn-show`), a segmented choice (`.seg`) and a switch (`.tl-switch`, `.theme-toggle`) alike. An on/off toggle in a row of buttons, as *All* among a source's controls, keeps the button's shape (`.btn-toggle`)."
-- **64b** → same heading, its first sentence: "Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.md`), so the two read as one family; they need not match exactly, and a difference is stated here."
-- **64c** → same heading, *Controls*: "A lone on/off setting in a form is a native checkbox."
-- **64d** (once C4 is settled) → same heading, *Buttons*: "Primary comes first in its row and is kept for the page's one affirmative act; a page's *Save* is Secondary, but for Manage panels'."
-- **85a** → *architecture* "Photo answers": "A submitted application's pictures are kept while its exercise lives, withdrawn or not. Only a draft's may be replaced or removed."
-- **AD4-1a** → *applications* "The lobbies and the applicant's application", *Applying*, *Submit*, replacing "Not built here": "Where the Form is the first item, submitting makes the application's dossier in the same transaction, with an ID of its own (`dossiers.for_application`); there is no setting to make it later. An application that already holds one keeps it." In *architecture* "Dossiers": "`for_application` makes a submission's dossier at submit, audited `dossier.created`." Leave the later Form out: it makes no dossier, and joining one is AD4F's.
-- **AD4-2** → same *Applying* heading: "A person may hold as many submitted applications as *Max dossiers per person* allows (one when unset). *Start* and *Submit* both refuse one more (`at_most`). A withdrawn application does not count, so withdrawing frees a place while the form is open."
-- **AD4-3** → same *Applying* heading: "Each application is a new record with its own answers and dossier; starting another leaves earlier ones as they were. A withdrawn application is never reopened, and its dossier is kept. An operator's *Return to draft* is different: the same application becomes a draft again and keeps its dossier and ID."
-- **AD4-4** → *architecture* "Form": "The form engine is Apply Desk's own, not a package shared with Review Robin; where a field rule differs from Review Robin's, the section stating the rule says so."

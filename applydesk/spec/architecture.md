@@ -510,11 +510,15 @@ contract.
 - **Audit.** `application.photo_kept` (`refs`: `application_id`, `photo_id`;
   `context`: `question`, `kept_as`, `replaced`) and `application.photo_removed`
   (`refs.application_id`; `context.question`). No event carries bytes.
-- **Not built:** deleting an exercise's pictures when it is archived (ruling 85).
+- **How long.** A submitted application's pictures are kept while its exercise
+  lives, withdrawn or not; only a draft's may be replaced or removed. Deleting
+  them when the exercise is archived is not built (ruling 85).
 
 ### Form
 
-`applydesk/form_store.py` keeps an exercise's form. The pages keep
+The form engine is Apply Desk's own, not a package shared with Review Robin;
+where a field rule differs from Review Robin's, the section stating the rule says
+so. `applydesk/form_store.py` keeps an exercise's form. The pages keep
 `sample_data.FormCard`, now with `key`, which `load` builds from the live
 `form_card` rows and the exercise's heading. Nothing is deleted: a card a save
 drops is retired.
@@ -562,7 +566,9 @@ drops is retired.
 - **Every move checks the applicant**, on the server: `eligibility.may_apply`,
   then `is_open` (Home's *Open form* and a stored close time not passed, to
   the minute in the exercise's zone). `Refused` carries a `key`:
-  `not_admitted`, `closed`, `no_form`, `stale`, `not_yours`, `not_draft`.
+  `not_admitted`, `closed`, `no_form`, `stale`, `not_yours`, `not_draft`,
+  `at_most`. Withdrawing and returning to draft are not held to these two checks;
+  their own refusals are `not_submitted`, `gone_to_gate` and `has_draft`.
 - **Locks.** `start` takes the person's row `FOR NO KEY UPDATE`, so one person's
   starts take turns; `save` takes the application's row `FOR UPDATE`, read
   afresh, so two saves or submits take turns and the second sees the first.
@@ -572,13 +578,19 @@ drops is retired.
   size only) and moves a draft to the current version; **`submit`** saves,
   then `problems` checks the answers against the version's cards, and with none
   broken sets `state` `submitted`, `submitted_at` and `form_revision`.
+- **`withdraw`** (the applicant's) and **`return_to_draft`** (the operator's, over
+  many by `return_many`) change the state and keep the dossier; `withdraw` and
+  `return_many` then reconcile the exercise's pairs (`pairs.reconcile`). A return takes the applicant's row before
+  the application's, as `start` and `submit` do, and raises the revision.
 - **Whom a *Select people* answer may name** is the caller's: `known_in` takes
   the directory's finder from the request, so no module here asks the
   directory itself, and the institution pool is the directory's people alone.
 - **Audit.** `application.started` (`refs.application_id`, `context.version`),
   `application.saved` (a counts envelope, `answered`; `context.revision`,
   `moved_version`) and `application.submitted` (`answered`; `context.revision`);
-  no answer is in any event. A photo question is answered by `application_photo`
+  no answer is in any event. `application.withdrawn` and
+  `application.returned_to_draft` carry `refs.application_id` and the `reason`,
+  if one was given. A photo question is answered by `application_photo`
   ("Photo answers"), the file's name standing in `answers`.
 
 ### Emails
@@ -740,7 +752,10 @@ seed records the samples' dossiers by the IDs they carry
 application or None; Dossiers' grid, gate pages, Extract, rules and the handoff
 read that view. `hand_rows` gives the Dossiers page the entries to draw as
 rows, and `verified_emails` the addresses it shows as a pill: a bound
-applicant's or entry's, unless a pending person on the exercise shares it. Dossier events are `dossier.seeded`, `dossier.minted` (counts) and
+applicant's or entry's, unless a pending person on the exercise shares it. `for_application` makes a
+submission's dossier at submit where the Form is the first item, and keeps one
+already held. Dossier events are `dossier.seeded`, `dossier.created` (a
+submission's), `dossier.minted` (counts) and
 `dossier.retired` (`refs.dossier_id`).
 
 `timeline_checks.check` (errors block publishing the first stage through
@@ -823,7 +838,8 @@ and `retired`; `context.revision`), `exercise.stage_reverted` (`reason`,
 `cards`, `fields`, `retired`; `context.revision`), `exercise.form_frozen`
 (a counts envelope: `cards`, `fields`; `refs.form_version_id`; `context`:
 `version`, `revision`), `application.started`, `application.saved` and
-`application.submitted` ("Applications"), `application.photo_kept` and
+`application.submitted`, `application.withdrawn` and
+`application.returned_to_draft` ("Applications"), `application.photo_kept` and
 `application.photo_removed` ("Photo answers"), `dossier.viewed` ("Evaluators'
 dossiers"), `exercise.email_saved`
 (`context`: `item`, `audience`, `version`, `written`), `candidate.added` (`refs.person_id`, `refs.candidate_id`, `context.via`), `candidate.removed`

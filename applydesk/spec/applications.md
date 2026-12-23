@@ -25,6 +25,9 @@ rulings behind it are `applydesk/guide/todo_master.md`.
 | Landing-page title | `Apply Desk` |
 | Icon | A white application sheet on a rose (`#be123c`) tile, running off the bottom-right, a tick cut in rose (author, 2026-11-02). The source is `applydesk/templates/applydesk/base.html`, copied to `cordware/web/app_icons.py` |
 
+- The name is *Apply Desk*, two words, on every page, title and spec; the URL,
+  the package and every identifier are `applydesk`. An older *ApplyDesk* in
+  prose is corrected when its line is edited.
 - The registry lists it second, after Review Robin and before
   Residential's two applications and Utilities: the landing page's
   order (author, 2026-11-13; `cordware/spec/host.md`).
@@ -104,7 +107,11 @@ exercise and application pages only to the people named there.
 - **The dossier**, what an evaluator opens, one per submitted application
   (`/me/exercises/<id>/dossiers/<dossier>`), is named by its own ID, never the
   application's, and shows only what the viewer's views name ("The Visibility page"). In a blind exercise it
-  redacts the applicant's name and identifiers. It opens to the exercise's
+  redacts the applicant's name and identifiers. A confidential gate does not: it
+  hides names on its own page and files, and its evaluators' dossier still names
+  the applicant. The page reads its sources as they stand at each view: a result
+  pulled or an outcome decided since shows at the next load, where a view names
+  it, and nothing is frozen when a gate is sent. It opens to the exercise's
   operators, who open every dossier (ruling 9), and to an evaluator paired
   with it at a gate in its window: from the gate's send until its results are
   in, i.e. the gate's state is *sent*, *opened*, *closed* or *detached*
@@ -350,7 +357,9 @@ exercise and application pages only to the people named there.
 
 ## One look across pages
 
-Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.md`).
+Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.md`),
+so the two read as one family; they need not match exactly, and a difference is
+stated here.
 
 - **One state-to-tone map** (`applydesk/tones.py`) colors every chip, so no
   page names a state in another color, Home's outcome rows included. Amber: Draft, Not ready, Withdrawn,
@@ -361,7 +370,18 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   is muted text, not a chip.
 - **A gate** is named `Gate N · label` wherever it is listed or chosen (Home's
   timeline rows too), an outcome `Outcome N · label`.
-- **Controls.** *Required* and *Released* are checkboxes, not pills. An add
+- **An evaluator** is a person who evaluates at a gate, on every page, the
+  operator's and the applicant's. *Reviewers* and *reviewees* appear only as the
+  names of Review Robin's files, but for a release's line, which still reads
+  *to applicants and reviewers* (to be changed).
+- **Toggles** share one shape: rounded sides at one height, `--tog-h`, for a pill
+  (`.pn-show`), a segmented choice (`.seg`) and a switch (`.tl-switch`,
+  `.theme-toggle`) alike. An on/off toggle in a row of buttons, as *All* among a
+  source's controls, keeps the button's shape (`.btn-toggle`).
+- **Controls.** Among a form's or toolbar's choices, where several may be chosen
+  each is a `.pn-show` pill, and where one is, a `.seg` control or a menu; a
+  table's ticks are checkboxes. A lone on/off setting in a form is a
+  native checkbox: *Required* and *Released* are checkboxes, not pills. An add
   button reads `+Noun` in a builder (*+Panel*, *+Question*),
   *Add new* in a table's toolbar. Creating a panel is *+Panel*, Secondary,
   wherever it is made. CSV files are *Upload CSV* and *Download CSV*, both
@@ -375,10 +395,12 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   takes the last pill back. A new box of this kind follows the same.
 - **No citations on a page.** A page's copy carries no ruling, segment, AD
   or gate citation. A control not built yet is disabled and its title says
-  *… is not built yet* (*Withdrawing is not built yet*), never *comes with AD4*.
+  *… is not built yet* (*Filtering is not built yet*), never *comes with AD4*.
 - **Buttons** take Review Robin's roles and hovers (`spec/ui_elements.md` §6):
   each of Primary, Secondary, Outline-amber and Destructive has its own hover,
-  none while disabled. A disabled Primary also takes Secondary's colors, so a
+  none while disabled. Primary comes first in its row, but after *Discard changes*, and is kept for the page's
+  one affirmative act; a page's *Save* is Secondary, but for Manage panels'
+  (Visibility's is still Primary, to be changed). A disabled Primary also takes Secondary's colors, so a
   step not yet open never reads as the one to press (the author's browser
   check, 2026-12-14). A page context never reshapes `.btn`. A small button is
   `.btn-short` (`spec/ui_elements.md`); the two exceptions are a field and its
@@ -557,7 +579,7 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
     both pass.
   - **What one reads.** `exercises.from_row` builds it: a blank Draft named
     by its row (*Untitled exercise* when the name is NULL), its *Created* the
-    row's `created_at`, no code, no tags, one stage holding the form, a blank
+    row's `created_at`, no code, no tags, one blank stage (ruling 83), a blank
     form and blank emails (every template *Owed*), no applications, so
     Dossiers and Evaluations show their empty states. `sample_data.exercise`
     and `exercises()` return a sample, else an ordinary exercise's row;
@@ -693,7 +715,7 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
     (`hm-grid ap-grid`; the third is kept for a card to come).
   - Below: a draft with the form *Closed* says *Applications closed on <close>*
     (*Applications closed* with no close set; `stages.closes_text`); a
-    submitted application's *Withdraw* (Outline-amber, disabled until AD4D)
+    submitted application's *Withdraw* (Outline-amber)
     until a gate holding its dossier completes, then *You can no longer
     withdraw: your application has gone to <gate>*
     (`workflow.withdrawal_closed_by`).
@@ -754,8 +776,23 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
     - Section, page-break and Title and Description cards are headings and
       text, never inputs. A photo question needs a held picture to count as
       answered, so *Required* reads *A picture is required.* ("Photo answers").
-    - Not built here: the per-person maximum and the dossier written at
-      submit, and *Withdraw*.
+    - **The dossier.** Where the Form is the first item, submitting makes the
+      application's dossier in the same transaction, with an ID of its own
+      (`dossiers.for_application`); an application never submitted has none,
+      and one already held, as after a return to draft, is kept.
+  - **How many.** A person may hold as many submitted applications as *Max
+    dossiers per person* allows (one when unset). *Start* and *Submit* both
+    refuse one more (`at_most`). Each is a new record with its own answers and
+    dossier; starting another leaves the earlier ones as they were.
+  - **Withdraw** opens a confirm with an optional reason of up to 500
+    characters (`submissions.withdraw`). It is refused once a gate holding the
+    dossier has its results in. Withdrawing keeps the dossier, read as
+    withdrawn. At gates not yet opened its pairs go, as after any entry change;
+    one whose pairs an operator settled by hand keeps them, flagged *No longer
+    entered at this gate*. A withdrawn application is never reopened, but it frees
+    its place: the applicant may start a new one while the form is open. An
+    operator's *Return to draft* is different: the same application becomes a
+    draft again and keeps its dossier ("The Dossiers page").
   - **The form drawn** (`me/_answer_form.html`) on the server from the
     version's cards, each input named by its key. A long String answer (Max
     length over 200) is a box that grows with its text, with no resize handle.
@@ -827,7 +864,8 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
       name. Extract's cell holds the file name ("Extract data").
   - **Audited** (`applydesk/spec/architecture.md` "Audit"): `application.started`,
     `application.saved` (counts only; no answer is in an event),
-    `application.submitted`, and `application.photo_kept` and
+    `application.submitted`, `application.withdrawn`,
+    `application.returned_to_draft`, and `application.photo_kept` and
     `application.photo_removed` (no bytes).
 
 ## The Form page
@@ -873,8 +911,9 @@ blank exercise shows the form's own card and one empty String card, open.
   from* is a menu of *Institution-wide*, then the exercise's panels by name
   (`sample_data.Panel`), then *+New panel…*. That choice opens a box under
   the row: *Panel name* and *Members*, a token box as Residential's people
-  boxes are (names or emails, comma-separated, each found in the directory
-  a pill with ×; one not found stays in the box with the reason), then
+  boxes are (names or emails, comma-separated, each found in the sample
+  institution a pill with ×; one not found stays in the box with
+  the reason), then
   *+Panel* (Secondary, as on Panels) and *Cancel*. A panel created joins every *Chosen from*
   menu on the page and Preview's lookup, and is selected; it is stored, as a
   panel of the exercise, with the page's *Save* ("The Panels page"), under
@@ -1094,10 +1133,10 @@ include.
   not, and their application and dossier pages answer 404 (author,
   2026-11-18). *Your results* is the applicant's own, as the page is.
   A submitted application may be withdrawn (*Withdraw*, Outline-amber, with a
-  confirm, AD4) until a gate holding its dossier completes (ruling 49); then the
+  confirm) until a gate holding its dossier completes (ruling 49); then the
   page names the
   gate it has gone to (`workflow.closed_by`, rulings 45, 49).
-  Closing and archiving themselves are not built (AD3).
+  Closing the exercise is not built (AD3).
   A stage left unticked in Process's *Shown to candidates* is not on it
   (`Stage.shown`, ruling 46), nor a gate unticked in a group (`Gate.shown`);
   the operator's Home shows every stage.
@@ -1932,9 +1971,9 @@ nowhere else: neither a Form question nor a dossier field carries a switch.
     evaluators see it*) sees every gate's view together.
   - **A past evaluator** (their gate's results are in, `evaluators.past_gates_for`)
     reads the dossier again, read-only, once the views are saved and an outcome
-    released to reviewers comes after their gate and the current *Past
+    released to evaluators comes after their gate and the current *Past
     evaluators* view names something. They see that view alone, resolved over the
-    outcomes released to reviewers in Process order, not what their gate showed
+    outcomes released to evaluators in Process order, not what their gate showed
     them. The read is recorded as *opened again*.
   - **A candidate** reads their own submitted form always, and *From the
     evaluation* (see "The applicant's application"): the current *Candidates*
@@ -2122,7 +2161,11 @@ below. *Discard changes* puts the table back as it was when unlocked, then
 *Lock* saves what changed (below); meanwhile a count of the changes shows, and
 leaving the page with changes pending asks first. *Return to draft* is a submitted row's own (Outline-amber)
 until a gate holding its dossier completes, as withdrawal is, and *Return
-ticked to draft* the ticked rows', gates or none (rulings 45, 49; both disabled until AD4). Ticks
+ticked to draft* the ticked rows', gates or none (rulings 45, 49).
+Each takes a submitted application back to a draft its applicant may edit and
+submit again while the form is open, with an optional reason. It is refused
+while that applicant holds another draft in the exercise; of the ticked rows,
+those that can be returned are, and each refused one says why. Ticks
 only choose rows; the *Dossier* header's tick ticks every
 row in view, or clears them, and *Set ticked rows* with none ticked says *No
 rows ticked*. *Download CSV* writes the rows in view in the shape *Upload
