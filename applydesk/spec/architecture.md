@@ -351,8 +351,11 @@ dossier's standing there in `gate_dossier` (rulings 27, 34, 82). The fill
   each flag, the revision; None at revision 0, which `stages.assignments` then
   fills), `revision`, and `departed` (the dossiers no longer entered that still
   hold pairs or a flag). Each reads in a session of its own.
-- **Nominated sources** read `sample_data.nominees` until nominations are
-  stored; the proposer does not care where its offers come from.
+- **Nominated sources** read `sample_data.nominees`: the applicant's saved
+  answer to the question, by address, in the order given, read in the caller's
+  session; no one where nothing was saved. Only a sample's application with
+  nothing saved has its nominees made up, seeded. The proposer does not care
+  where its offers come from.
 
 ### Review Robin
 

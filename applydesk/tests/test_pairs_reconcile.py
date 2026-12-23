@@ -12,8 +12,8 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import cells, db, locks, pairs, people, stages
-from applydesk.models import Dossier, Exercise, Gate, GateDossier, Pair, Person
+from applydesk import applications, cells, db, locks, pairs, people, sample_data, stages
+from applydesk.models import Application, Dossier, Exercise, Gate, GateDossier, Pair, Person
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
 
@@ -309,3 +309,52 @@ def test_process_switching_a_gate_to_assigned_keeps_only_hand_decided_pairs() ->
     finally:
         session.rollback()
         session.close()
+
+
+GRANT = "r6tm4kq9wz"  # its form asks for a preferred evaluator
+
+
+def _offered(session: Session, source: stages.Source) -> tuple[str, ...]:
+    """Whom the source gives the grant's first application, as the fill is
+    offered it, read in ``session``."""
+    exercise = session.scalars(select(Exercise).where(Exercise.public_id == GRANT)).one()
+    app = applications.in_session(session, exercise.id)[0]
+    entered = pairs._Entered(1, app.dossier_id, app.email, app)  # pyright: ignore[reportPrivateUsage]  -- the fill's input
+    return pairs._offers(GRANT, (source,), {}, entered)[0]  # pyright: ignore[reportPrivateUsage]  -- the fill's input
+
+
+def test_a_nominated_source_offers_whom_the_applicant_named() -> None:
+    """Ruling 27: the saved answer, in its order and as not yet committed,
+    never a pick from the question's pool."""
+    key = next(k for k, _ in stages.nominee_questions(GRANT))
+    by_key = stages.Source("nominated", key, 0, 2)
+    by_label = stages.Source("nominated", "Preferred evaluator", 0, 2)  # stored before keys
+    session = db.new_session()
+    try:
+        app = session.scalars(
+            select(Application)
+            .join(Exercise, Exercise.id == Application.exercise_id)
+            .where(Exercise.public_id == GRANT)
+            .order_by(Application.id)
+        ).first()
+        assert app is not None
+        named = ["zed@example.edu", "amy@example.edu"]  # on none of its panels
+        app.answers = {key: named}
+        session.flush()
+        assert _offered(session, by_key) == _offered(session, by_label) == tuple(named)
+        app.answers = {}  # saved, naming no one
+        session.flush()
+        assert _offered(session, by_key) == ()
+    finally:
+        session.rollback()
+        session.close()
+
+
+def test_only_a_sample_s_nominees_are_made_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    key = next(k for k, _ in stages.nominee_questions(GRANT))
+    apps = sample_data.applications_of(GRANT)
+    assert all(a.answers is None for a in apps)
+    assert any(sample_data.nominees(GRANT, a, key) for a in apps)
+    # The same exercise, were it an ordinary one.
+    monkeypatch.setattr(sample_data, "is_sample", lambda _id: False)
+    assert not any(sample_data.nominees(GRANT, a, key) for a in apps)
