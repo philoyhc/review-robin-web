@@ -201,8 +201,8 @@ these are the details that matter.
   "Architecture at a glance" for the new app or reduce it to the
   three-layer rule and a pointer. Regenerate "Where to look" from the
   skeleton indexes. In "Where work runs", the install bullet, the stamp
-  bullet and the two-readers bullet are the practice and stay, and the
-  dated ruling text may be cut to its four rules; the two gate bullets
+  bullet and the `diff-reviewer` and `spec-writer` bullets are the
+  practice and stay; the gate bullets
   keep their shape but name this project's tests — of the tests they
   cite, only `tests/unit/test_doc_references.py` and
   `tests/unit/test_guide_indexes.py` come with the kit, so the
