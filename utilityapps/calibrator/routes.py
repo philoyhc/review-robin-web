@@ -315,6 +315,8 @@ def parse_file(body: dict[str, Any], marks: list[list[int | None]]) -> fileio.Lo
     names = [_text(c) for c in cast(list[object], columns)]
     width = len(file_weights) - sum(1 for w in file_weights if w is not None)
     rows = cast(list[object], carried)
+    if len(names) >= fileio.MAX_READ:  # the ID is one more
+        raise ValueError
     if len(names) != len(file_weights) or len(rows) != len(marks):
         raise ValueError
     if sum(1 for w in file_weights if w is not None) != len(marks[0]):
