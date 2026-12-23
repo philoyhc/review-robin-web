@@ -4,9 +4,11 @@
 
 This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master.md`) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 292 parts: 159 in the spec, 29 to fold, 68 retired, 28 not built, 8 in conflict.
 
-## For the author: conflicts
+## Conflicts, as ruled
 
-| | The two sides | Suggested |
+The author accepted every suggestion on 2026-12-23. C1, C2, C4 and C5 each need a code change outside this segment, whose rungs are prose only.
+
+| | The two sides | Ruled |
 |---|---|---|
 | C1 | **Nominated evaluators** (27b). Ruling 27 and *applications* "The Process page": the people the applicant named. The code (`applydesk/sample_data.py`, `nominees`) draws them at random from the question's pool, on real exercises too, for the gate's pairs and so for what Review Robin is sent. (Extract reads the stored answer.) The applicant's answers have been stored since AD4C; no open plan makes the switch | The ruling stands; fix the code in its own PR, before any real gate uses a *Nominated* source |
 | C2 | **A detached gate's results** (28c, 58b). Ruling 58, two passages of *applications* "The Evaluations page" and the page's own messages: entered by hand on Dossiers. Rulings 28 and 72, *applications* "The Dossiers page" and the code: never entered by hand | Never by hand: a detached gate keeps what was last pulled, or sets up a new session. Correct the spec here and the messages in a follow-up |
@@ -14,13 +16,13 @@ This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master
 | C4 | **Visibility's *Save*** (64d). Ruling 64 (U6): a page's *Save* is Secondary. Visibility's is Primary | The ruling stands; a one-word follow-up |
 | C5 | **Publishing a gate with no result** (24r). Ruling 24 refuses it. *applications* "The Process page" (*Stage status*) and the code let the stage publish; the gate then waits at *No result yet*, and adding one means reverting the stage | The ruling stands: name it before publishing, as an outcome with no values already is; a small follow-up |
 
-## For the author: keep or drop
+## Unbuilt requirements: keep or drop, as ruled
 
-The destination spec's requirements the app does not meet. K1 to K20 need an answer; the other rows are already settled or have a stage. File names are under `applydesk/`.
+The destination spec's requirements the app does not meet. K1 to K20 were ruled as written here (author, 2026-12-23); the other rows were already settled or had a stage. Rung 5 carries the kept ones into the roadmap. File names are under `applydesk/`.
 
 ### Already ruled KEEP by the author
 
-| Section | Requirement (<= 20 words) | Why unbuilt | Suggest keep or drop | One-line reason |
+| Section | Requirement (<= 20 words) | Why unbuilt | Keep or drop | One-line reason |
 |---|---|---|---|---|
 | 4.1, 7 | Referees: up to five per application, letter or narrative, own sign-in | Waiting: Later (ruling 2) | **KEEP** (ruled) | No referee model exists in `models.py` |
 | 5.3, 4(5) | Applicant attachments in private Blob storage, with scanning and quotas | Waiting: Later, G8 with IT (ruling 3) | **KEEP** (ruled) | Only a photo question's JPEG is stored (`photos.py`, `ApplicationPhoto`) |
@@ -28,7 +30,7 @@ The destination spec's requirements the app does not meet. K1 to K20 need an ans
 
 ### Already ruled out: no decision needed
 
-| Section | Requirement (<= 20 words) | Why unbuilt | Suggest keep or drop | One-line reason |
+| Section | Requirement (<= 20 words) | Why unbuilt | Keep or drop | One-line reason |
 |---|---|---|---|---|
 | 4.1, 7.6, 7.7 | Native assessor instruments, whole-panel assignment, assignment CSV, assessor work queue | Ruled out by rulings 1, 27, 62 | Drop: already ruled out | Review Robin runs assessment; Apply Desk makes the pairs (`pairs.py`, `handoff.py`) |
 | 4(6), 4(7), 7.7 | Caps: 50 assessors, 3 instruments, 5 panels of 200 | Ruled out by rulings 1, 27; author's caps in AD2E (2026-11-23) | Drop: already ruled out | A gate's min/max/Total replace them; 50 panels and 2,000 people (`panels_store.py`) |
@@ -40,7 +42,7 @@ The destination spec's requirements the app does not meet. K1 to K20 need an ans
 
 ### Waiting for a stage
 
-| Section | Requirement (<= 20 words) | Why unbuilt | Suggest keep or drop | One-line reason |
+| Section | Requirement (<= 20 words) | Why unbuilt | Keep or drop | One-line reason |
 |---|---|---|---|---|
 | 7.4, 9.2 | Send receipts, reminders, outcome notices, evaluator invitations; record attempts and retry safely | AD7 (G5; ruling 55) | Keep, AD7 | Templates exist, nothing sends (`models.py:EmailTemplate`); Admin's Outbox is a disabled placeholder |
 | 4, 9.1 | A change to a published exercise triggers an announcement email | G2: rule in AD3, send in AD7 | Keep, narrowed: **K1** which edits count (G2) | The baseline requires it; an email per small edit would be noise |
@@ -55,7 +57,7 @@ The destination spec's requirements the app does not meet. K1 to K20 need an ans
 
 ### Never decided
 
-| Section | Requirement (<= 20 words) | Why unbuilt | Suggest keep or drop | One-line reason |
+| Section | Requirement (<= 20 words) | Why unbuilt | Keep or drop | One-line reason |
 |---|---|---|---|---|
 | 7.5 | Reviewers write confidential and non-confidential sections; operator releases whole sections | Never decided; ruling 79's *Candidates* view partly covers it | **K3**: drop for evaluators, hold for referees | A released outcome can already open a chosen gate result to the candidate |
 | 7.5 | Applicant may waive the right to see a reference, locked at submission | Never decided | **K4**: hold with referees, else drop | It only makes sense for references |
