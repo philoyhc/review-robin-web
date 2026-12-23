@@ -1,0 +1,27 @@
+# Findings — codebase assessment (2026-12-23)
+
+**Found by:** the defect read of `guide/codebase_assessment_23dec.md` · **Read at:** `8979e4543` (#4501) · **Open:** 5 rows (1 medium, 4 low), 3 notes
+
+Review Robin's defects from a cold read of the window's `app/`, `cordware/` and
+`alembic/` changes, with scratch tests on SQLite. **The one high defect of this
+round is D1 of `guide/findings_2026-12-23_corpus.md`** (Duplicate carries *Close
+now* into the copy), found by the sweep and not repeated here. Package defects
+are in each package's own `<pkg>/guide/findings_2026-12-23.md`. A row is struck by the
+PR that fixes it, or marked declined with the reason.
+
+## Defects
+
+- **M1** (medium, code) — **A scheduled email that is waiting goes to a reviewer's old address after an operator corrects it.** `EmailOutbox.to_email` is fixed when the pass queues the row (`app/services/invitations.py:558` and `:1139`). `reviewers.update_reviewer` (from `app/services/reviewers.py:485`) changes the address and leaves the row alone. `_dispatch.dispatch_scheduled` (`app/services/scheduled_events/_dispatch.py:277-330`) re-reads the session and reviewer but never compares `row.to_email` with `directory_accounts.recipient(reviewer)`. `spec/lifecycle.md:1300-1301` says both "are read afresh for each row", and its refusal list has no changed-address case. Invitation: queue, correct the address (the session drops to draft), prepare again before the next dispatch; the mail goes to the old address, and the invitation is stamped `sent`, so a later invite entry skips the right person. Reminder: a row already queued also goes to the old address if the address changes. The window is the wait in the outbox: 20 rows a pass, or as long as no mailbox is configured. The old address gets the session name and link, but opening the review still needs the matching sign-in. Fix: re-address the row, or refuse it and leave the invitation `pending`; add the case to the spec. CONFIRMED (scratch tests; they set `validated`, and the reminder's new address, directly on the row rather than through the pages).
+- **L1** (low, author) — **One roster edit while invitations wait can cancel the whole scheduled batch, and preparing again does not requeue it.** Any reviewer edit drops a validated session to draft. A clock pass then fails every waiting row it reaches as "the session was no longer open when its time came" (`_dispatch.py:289-291`). The invite entry already counts as fired, so after a new Prepare nothing is queued. Each step follows `spec/lifecycle.md` ("fails with the reason"; "for an operator's Send or a later invite entry"), but fixing one name leaves everyone in the batch uninvited until the operator notices. Fix, if wanted: let rows wait while the session is `draft`, and refuse only on `expired` or `archived`. CONFIRMED (scratch test).
+- **L2** (low, code) — **A waiting scheduled email states the End as it was when queued.** The body is rendered at queue time (`invitations.py`, `send_invitation`), and dispatch sends it as stored. `spec/email_template_editor.md:238` defines `$deadline` as `session.deadline`. If End moves while the row waits, the reviewer is told the old date. Same window as M1, and one fix could serve both: render again at dispatch, keeping the row's link. CONFIRMED (scratch test).
+- **L3** (low, author) — **Replacing the reviewer roster silently reopens reviewers closed with *Close now*.** `spec/lifecycle.md` §2 (the revert paragraph, about L208) says such a reviewer "stays closed" and "the next run opens without them", unless the operator ticks *Also reopen*. A replacing upload in draft deletes and re-adds the same people, so `closed_early_at` is lost, with no `reviewer.reopened` event. By trace, `end_at` goes the same way. A replace is documented as replacing the roster, so this may be accepted; the spec does not say. Fix: state it in the spec and the replace confirmation, or carry both columns over by email. CONFIRMED for `closed_early_at` through the routes (scratch test).
+- **L4** (low, author) — **A reviewer's own End can be saved already in the past.** `reviewer_end.check_end` uses the session's End as the floor when there is one, and now only when there is none. With the session ended three days ago, an End of yesterday is accepted, although it reopens nothing. `spec/operations_pages.md` ("Save refuses": "not later than the session's End (with no End, than now)") says the same, so the code matches the contract. By trace, bulk *Extend* uses the same check and would report the reviewers as extended. Fix: make the floor the later of the session's End and now, in both. CONFIRMED for `check_end`.
+
+M1 and L2 share a cause, the row's address and body fixed at queue time, and one
+fix could serve both. They reach a deployment only with `RRW_SCHEDULED_SEND` on.
+
+## Notes, not defects
+
+- **N1** — `resend_invitation` checks closed-early and eligibility before the session lock and does not repeat them under it, so a *Close now* in that gap lets one email out. *By trace*.
+- **N2** — The scheduled reminder pass makes an outbox query per reviewer. *By trace*, not measured; the invite pass costs about 4 per reviewer for its writes, and a repeat pass 5 in all.
+- **N3** — D1's reach: only `app/services/session_clone.py` in mode `all` copies the three reviewer columns. Roster upload, handoff create and Rehydrate build reviewers from CSV rows, which hold none of them.

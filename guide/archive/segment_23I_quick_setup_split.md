@@ -2,7 +2,7 @@
 
 **Opened:** 2026-11-20 · **Theme:** move the upload pipeline out of the
 Quick Setup slice, then the handoff routes into `_handoffs.py`; no behavior
-change · **Related:** `guide/codebase_assessment_20nov.md` §9,
+change · **Related:** `guide/archive/codebase_assessment_20nov.md` §9,
 `spec/architecture.md`, `spec/handoffs.md`
 
 ## Opportunity
@@ -181,7 +181,7 @@ None.
   It is New session's route, and Quick Setup's slots ride on its form.
 - **The other §9 watchlist files**: `_instrument_crud.py`, the two large
   templates and Apply Desk's `stages.py`. They are watched, not split
-  (`guide/codebase_assessment_20nov.md` §9).
+  (`guide/archive/codebase_assessment_20nov.md` §9).
 - **Any change to the pipeline's behavior.** That includes the stub "A
   linked re-send may leave an instrument's name out", which stays in
   `guide/todo_master.md` for AD6.

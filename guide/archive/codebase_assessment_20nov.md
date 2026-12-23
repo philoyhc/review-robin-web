@@ -41,7 +41,7 @@ is live on Azure since 2026-10-31, and per-row email has sent since
 **Numbers taken at `6003c8084`**, `main` at #4063: 405 first-parent
 commits, PRs #3658 → #4063, 2026-11-06 → 11-20.
 - **No edits from the reads.** This snapshot ran beside a corpus sweep at
-  the same commit (`guide/sweep_2026-11-20_corpus.md`), whose seven
+  the same commit (`guide/archive/sweep_2026-11-20_corpus.md`), whose seven
   verify reads stand in for a separate spec-vs-code audit. Two assessment
   reads ran by agents with no part in the window's builds:
   - a defect read of the window's `app/`, `cordware/` and `alembic/`
