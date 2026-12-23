@@ -115,6 +115,12 @@ over by name (`babysit-merge`, ruled 2026-10-23): there the agent merges
 each PR once its gates hold on the head, and the author's browser check
 follows the batch rather than each merge.
 
+*(Annotated 2026-12-23.* A second exception, by the author's ruling: an
+agent merges its own PR without asking once the gates hold on the head,
+unless the PR is of a kind `CLAUDE.md` "Working approach" reserves for the
+author. A change only a browser can verify is one of those, so this
+article's principle stands: `rrw_sdd_in_practice.md` §6.6.*)
+
 *Trade-off.* Throughput is bounded by one person's attention, and the
 largest measured class of real defects is the one only that person
 catches. Scaffold-first (a placeholder surface agreed before wiring) is

@@ -57,6 +57,25 @@ to migrations, auth or deployment, gets as much checking as it needs.
 Judge each Codex, `diff-reviewer` and `spec-writer` finding on its
 merits: fix it, or say why not; another agent's objection is not a ruling.
 
+**Merge your own PRs without asking** once all of these hold on the head
+commit: every CI job that applies has passed, Codex has reviewed it with no
+valid finding left unfixed, any `diff-reviewer` or `spec-writer` pass owed
+is done, and there are no conflicts or unresolved comments. Then tell the
+author in one line. Ask first when the PR:
+
+- touches migrations (`alembic/`, a package's chain), `app/db/`, auth, or
+  deployment and CI configuration;
+- deletes or overwrites data, or could expose personal data or credentials;
+- changes this rule, `constitution.md`, or anything the author has not yet
+  decided;
+- needs a check only the author can do, such as layout or in-browser
+  behavior;
+- was opened by someone else.
+
+"Don't merge" or "wait" on a PR wins. A batch handed over as
+`babysit-merge` follows that skill instead. This covers merging only: a
+segment close, a release or an import is still the author's call.
+
 **Consequential UI lands scaffold-first.** When a change adds a new
 page, a new card, or a new navigation affordance, land the scaffold as
 its own reviewable slice before wiring any behavior: the nav / button
