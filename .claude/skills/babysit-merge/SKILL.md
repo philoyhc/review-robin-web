@@ -57,7 +57,7 @@ Batch fixes from all of these into one push where possible, then repeat Stage 1.
 
 **Merge.** `main` has no branch protection by design — the gate is this checklist. Merge only when all hold on the head commit:
 - `CI` green.
-- `CI - Postgres` green — **required** for database-reaching PRs. Every merge to `main` deploys and runs `alembic upgrade head` against Azure Postgres without waiting on CI, so a Postgres-only failure that lands is found in production. For prose-only and `tools/`-only PRs, merging ahead of a still-running `CI - Postgres` is allowed by `CONTRIBUTING.md`; never merge on a red one.
+- `CI - Postgres` green — **required** for database-reaching PRs. This repository deploys nothing, but a release takes a `main` commit and migrates Postgres from it, so a Postgres-only failure that lands is found during a production migration. For prose-only and `tools/`-only PRs, merging ahead of a still-running `CI - Postgres` is allowed by `CONTRIBUTING.md`; never merge on a red one.
 - Repo checks pass; any required `diff-reviewer` read and `spec-writer` pass done and acted on.
 - The latest Codex review is on the head commit and has no unaddressed actionable comments — or, for a Markdown-only PR, Codex stalled past the 30 minutes above.
 
