@@ -8,236 +8,164 @@ once every row in a section is ticked, delete the section, so this file
 lists only what is owed.
 
 Run them locally at `http://127.0.0.1:8000/applydesk/` (`uvicorn`, fake
-auth). Most need the samples loaded first:
-`alembic -c applydesk/alembic.ini upgrade head`, then
-`python -m applydesk.seed`.
+auth), as Local Operator, the super-admin. A second person needs no
+restart: *Switch to …* in the account menu.
 
-## Run order (2026-11-23)
+## Run order (2026-12-23)
 
-The sections below, grouped by the setup each needs, so each setup is
-made once. Tick rows in their own sections as they pass; this section goes
-when they are all ticked.
+Two sittings, one per seed. The sections below are in walking order. Tick
+rows in their own sections as they pass; this section goes when they are
+all ticked. **Stop the server before each seed**; `--reset` empties the
+local Apply Desk database first.
 
-1. **Seeded, as the super-admin** (`.env` as `docs/local_setup.md`; then
-   `alembic -c applydesk/alembic.ini upgrade head` and
-   `python -m applydesk.seed`). Most rows:
-   - Run headless on 2026-11-23 (`041d436d6`): Admin's layout, Owners on
-     record and Details saved passed whole and are gone; the rows ticked
-     below passed too. Left for a person: *The panel, several* (Enter in
-     its Tags box, then *All tags to all* and *Remove from all*).
-   - *Process: Candidates, the form's moves, published stages and outcome
-     values*, on RA-2027 and the samples it names.
-   - *Dossiers saves* and *The Review Robin card saved*, each after
-     `python -m applydesk.seed --reset`.
-   - *Home's timeline*, *Hovers, tables and empty states*: a pass of
-     every operator page at 1300px and 390px, light and dark, in one go.
-   - *Owners and operators*, **Your role**, **The panel** and **Archived is
-     read-only**: these need no second person.
-2. **A second person.** As Local Operator, on Accounts Management, add
-   `jane.tan@example.edu` (Jane Tan, from the fake directory) as an
-   operator. Then sign in as her once: restart with
-   `FAKE_AUTH_EMAIL=jane.tan@example.edu`, `FAKE_AUTH_NAME=Jane Tan` and
-   `FAKE_AUTH_PRINCIPAL_ID=11111111-1111-4111-8111-111111111111` (her
-   fake-directory ID; people are matched by tenant and that ID, not by
-   address), and load the Lobby. Restart as Local Operator, with
-   `FAKE_AUTH_PRINCIPAL_ID` back to `local-dev`, and on RA-2027's Home
-   *Add operator* Jane. Then:
-   - *Owners and operators*: **The card**, **Make Owner, then Step down**,
-     **Leave**, **Transfer**. Do Transfer on a scratch exercise, since it
-     makes Jane the only Owner.
-   - *Admins and adopting*: *Promote to Admin* on Jane (the first half of
-     **Promote and Demote**), then **Revoke skips an Admin**. Leave her an
-     Admin for sitting 3.
-3. **An Admin, not the super-admin.** Local Operator cannot promote its own
-   row, so the Admin is Jane: restart as Jane (her three values from
-   sitting 2) with `FAKE_AUTH_SUPER_ADMIN=false`: **An Admin's view**, read
-   as Jane rather than Local Operator. Then restart as Local Operator
-   (`local-dev`, `FAKE_AUTH_SUPER_ADMIN=true`) and *Demote from Admin* on
-   Jane, the second half of **Promote and Demote**.
-4. **A fresh database, unseeded.** Stop the server (super-admin still on:
-   a fresh database keeps no Admin role, and Exercises Diagnostics needs
-   one), move `applydesk.db` aside,
-   run `alembic -c applydesk/alembic.ini upgrade head` only, and start the
-   server: **Unseeded**.
-5. **Seeded for someone else.** On that database, run
-   `python -m applydesk.seed --owner pat@example.edu`: **Manage adopts,
-   asking first**. Afterwards, restore the moved `applydesk.db` (or
-   re-seed) for everyday use.
+1. **The ordinary exercises.** *Community Project Grant 2027* and *Peer
+   Mentor Nominations 2027*, on the real day:
 
-## Wide tables on a phone (AD1U Item 2)
+   ```
+   alembic -c applydesk/alembic.ini upgrade head
+   python -m applydesk.seed --reset
+   ```
 
-- [ ] **Panels and Exercises Diagnostics at 390px.** The page does not
-  scroll sideways; the table scrolls inside its card.
+2. **The samples.** RA-2027 (*Recruitment and Selection of Residential
+   Assistants*), TEA-2026 and three more, on their fixed day, 17 Nov 2026,
+   with Review Robin simulated:
 
-## Dossiers saves (AD2H: #4343–#4346)
+   ```
+   python -m applydesk.seed --reset --samples --visibility
+   ```
 
-Reseed first (`python -m applydesk.seed --reset`): a database seeded before
-rung 3 holds no gate-note text.
+## Sitting 1: the ordinary exercises
 
-- [ ] **The model's grid.** On `wa9juxbc2t`'s Dossiers, the cells read as
-  before AD2H: Shortlisting's dates (*6 Nov*), the one *Set by hand: panel
-  request*, each gate's result line; no placeholder line.
-- [ ] **Lock saves.** Unlock, change a gate chip and an outcome, *Lock*:
-  "2 cells saved"; reload and they hold, the outcome dated today. A second
-  tab's *Lock* from before is refused, asking for a reload.
-- [ ] **Release and Decided.** Shortlisting shows *Decided*; set one of its
-  cells to *Pending* and it goes. Untick its *Released*, *Lock*, reload:
-  *Not yet*. Tick it again: today's date.
+### Applying, withdrawing and returning (AD4D: #4328–#4331)
 
-## The Review Robin card saved (AD2T: #4360–#4364)
+On *Community Project Grant 2027* (form open; one application each). Open
+it from the Lobby, and change `/operator/exercises/` in its address to
+`/me/exercises/` for the applicant's page.
 
-Reseed first (`python -m applydesk.seed --reset`): a database seeded before
-rung 2 holds no stored gate state. Each step below is simulated; nothing
-reaches Review Robin.
+- [ ] **Submit.** *Start an application*, answer, name
+  `vera.sato@example.edu` as *Mentor*, *Submit*. Dossiers shows your new
+  *Submitted* row with a Dossier ID; the exercise page now says you already
+  hold the most applications this exercise allows.
+- [ ] **Withdraw.** On the application, *Withdraw* opens its card with
+  *Reason (optional)*; *Withdraw application*. The page reads *You withdrew
+  this application*, the User Lobby offers *Start* again, and Dossiers'
+  row reads *Withdrawn*.
+- [ ] **Return to draft.** Submit another, naming the same mentor. On
+  Dossiers, its row's *Return to draft* asks first, with a reason. The row
+  reads *Draft*, *No dossier yet*; *Submit* it again and the same Dossier
+  ID comes back.
+- [ ] **Return ticked to draft.** Tick two *Submitted* rows, *Return ticked
+  to draft*: both read *Draft*, or the one refused is named. Submit yours
+  again.
 
-- [ ] **The samples read as before.** On TEA-2026's gates' Evaluations
-  pages: Gate 1 reads *Sent*, its progress line showing on load; Gate 2 is
-  *Closed*, its button reading *Pull final results*; Gate 3 is *Detached*,
-  with *Mark concluded* showing. RA-2027's Gates 1 and 2 read *Results in*.
-- [ ] **Set up, send, re-send.** On RA-2027's Gate 3 (never sent):
-  *Set up in Review Robin*, reload, and it still reads set up. *Send
-  rosters*: it reads *Sent*. Change one of its settings on Process, save,
-  and *Re-send* sends it; an unchanged *Re-send* is refused. A second tab's
-  move from before is refused, asking for a reload.
-- [ ] **Process's set-up.** On a published exercise's unsent gate card,
-  *Set up in Review Robin* sets up; that gate's Evaluations page then
-  reads set up.
-- [ ] **Pulls.** Gate 1's *Pull results*: the page reloads and says what was
-  pulled once; it stays open. Gate 2's *Pull final results*: it reads
-  *Results in*, and a second pull is refused.
-- [ ] **Mark concluded.** On Gate 3, *Mark concluded*: it reads *Results
-  in*, its progress as last pulled; the button is gone.
-- [ ] **Widths and themes.** The card's buttons and message at 1300px and
-  390px, light and dark.
+### Nominated evaluators (#4495)
 
-## Dossiers from submissions, and withdrawing (AD4D: #4328–#4331)
+Still on *Community Project Grant 2027*, after *Submit* above.
 
-Reseed first (`python -m applydesk.seed --reset`). On *Community Project
-Grant 2027* (the open form; *Max dossiers per person* is 1), as Local
-Operator, who has not applied; *Switch to …* in the account menu is the
-second account.
+- [ ] **The gate's evaluators are whom the applicant named.** On Process,
+  Gate 1's *Evaluators*: *Kind* *Nominated*, its question *Mentor*, *Min*
+  0, *Max* 1, *Total* 0 to 1; *Save*. On Dossiers, *Unlock*, tick the
+  *Submitted* rows, set *Gate 1 · Readers' rating* to *Entered*, *Set
+  ticked rows*, *Lock*. The gate's Evaluations page pairs Local Operator
+  with Vera Sato, *Source* *Nominated*; applicants who named nobody read
+  *None yet*.
 
-- [ ] **Submit makes the dossier.** From `/applydesk/me`, *Start*, answer,
-  *Submit*. The operator's Dossiers shows a new *Submitted* row with a
-  Dossier ID, and Extract's dossiers file has it.
-- [ ] **The maximum.** Back on the lobby, *Start* is gone. The exercise page
-  says you already hold the most applications this exercise allows.
-- [ ] **Withdraw.** On the application, *Withdraw* opens its confirm, with
-  an optional reason; *Withdraw application*. The page reads *You withdrew
-  this application*; the lobby's pill reads *Withdrawn* and *Start* is
-  back; Dossiers shows the row *Withdrawn*. A second tab's *Withdraw* from
-  before is refused and redrawn.
-- [ ] **Return to draft, one row.** Submit a new application. On Dossiers,
-  its row's *Return to draft* asks first, with an optional reason. The row
-  reads *Draft* with no Dossier ID; as the applicant, edit and *Submit*
-  again: the same Dossier ID comes back.
-- [ ] **Return ticked to draft.** Tick that row and a seeded *Submitted*
-  one, *Return ticked to draft*: both go, or the refused one is named (an
-  applicant already holding a draft).
-- [ ] **After a gate's results.** Where a gate holding the dossier reads
-  *Results in* (RA-2027's Gates 1 and 2, on the samples), its Dossiers rows
-  offer no *Return to draft*.
-- [ ] **Widths and themes.** The application page's *Withdraw* confirm and
-  Dossiers' prompt at 1300px and 390px, light and dark.
+### The real day (#4496)
 
-## Process: Candidates, the form's moves, published stages and outcome values (AD2C: #4158, #4161)
+- [ ] **Home and Process.** *Community Project Grant 2027*'s timeline puts
+  *Now* on today, and each stage's chip (*Published*, *Overdue*,
+  *Completed*, *Draft*) fits its dates.
+- [ ] **Emails, for the release.** On Emails, *Start from the default* and
+  *Save* each card *Award* owes: *Saved.*, and a reload keeps it. With a
+  card open in two tabs, the second tab's *Save* is refused, once. (#4183)
+- [ ] **Dates recorded.** On Dossiers, *Unlock*, set every *Award* to
+  *Awarded*, tick its *Released*, *Lock*: both are dated today. *Download
+  all (ZIP)* on Extract data has today's date in its name.
 
-- [x] **The form's move on Home.** A draft exercise's *Open form* is
-  disabled and says why. On `r6tm4kq9wz` (form open), *Close form* closes
-  it and Home says so. Publish a draft exercise's first stage on Process,
-  save, and its Home's *Open form* is enabled.
-- [ ] **Candidates.** On a stage holding Candidates, the search finds
-  someone and *Add* lists them; *Remove* takes them off (two in a row
-  both go); a CSV adds its good rows and lists the rest. None of it marks
-  Process unsaved. The Outline names the item *Candidates*.
-- [ ] **Candidates moved and replicated.** *Take Candidates off this
-  stage*, then *+ Candidates* on another draft stage: the list is as it
-  stands. *Replicate* a stage holding Candidates: the copy has none.
-- [ ] **Published stages.** Extend a published stage's *Ends* and save: it
-  saves. *Revert to draft* asks for a reason; after saving, its name and
-  start are editable.
-- [ ] **Outcome values.** Values show one row each with *Remove* and
-  *+ Value*. Rename one a rule names: the rule line and any later rule
-  reading it follow, with no warning. Swap two labels (each typed into the
-  other's row): the decisions swap with them. Save and reload: values and
-  rules are as left.
+### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
 
+- [ ] **New exercise.** On the Lobby, *New exercise*, name it, *Create*: its
+  Home opens. Its Home, Process, Form, Panels, Dossiers and Extract data
+  read well with nothing in them.
+- [ ] **Process.** Add stages, a gate and an outcome with a rule. *+Stage*'s
+  label sits centered in its button. Rename a value the rule names, *Save*
+  and reload: the rule reads the new name.
+- [ ] **Published.** *Publish stage*, *Save*: later its *Ends* can still
+  move, and *Revert to draft* asks for a reason. While it is published, the
+  code is fixed in the Lobby's panel and in Home's Details.
+- [ ] **Its emails.** On Process, tick and untick an outcome's email, saving
+  each time: its card appears on Emails and goes. (#4183)
 
-## Owners and operators, and *Your role* (AD2O: #4144, #4145, #4146)
+### Accounts and adopting (AD2M: #4124, #4131, #4132)
 
-- [ ] **The card.** On an exercise's Home, the card reads *Owners and
-  operators*, Owners first. As its only Owner, your row offers no *Step
-  down* and says why; another operator's row offers *Make Owner*,
-  *Transfer ownership* and *Remove*, the last two asking first.
-- [ ] **Make Owner, then Step down.** Make a colleague an Owner: both rows
-  say Owner. *Step down* on your row: you are an operator, they the Owner,
-  and your row now offers only *Leave*.
-- [ ] **Leave.** As an operator, *Leave* asks, then lands on the Lobby
-  without that exercise.
-- [ ] **Transfer.** *Transfer ownership* asks, then you are an operator and
-  they the only Owner.
-- [x] **Your role.** The Lobby and the Archive show *Your role* (Owner or
-  Operator) where *Created by* was; the Lobby sorts by it.
-- [ ] **The panel.** Tick an exercise you only operate: *Purge and archive*
-  and *Delete* are disabled and the note names it; untick it and they
-  return.
-- [ ] **Archived is read-only.** On an archived exercise's Home, the card's
-  moves are refused with *Archived: restore it to change who runs it.*
+- [ ] **Accounts Management.** *Switch to Divya Petrova*, then to Priya Rao,
+  then back, so both have signed in. On Admin → Accounts Management, *Add
+  an operator* suggests each as you type; *Add*. The chips and *Exercise
+  role* filter the list, and *Revoke* then *Admit* works on one of them.
+- [ ] **Admins.** Tick both, *Promote to Admin*. *Revoke* on an Admin counts
+  them as skipped. *Demote from Admin* on Priya asks first, and they stay an
+  operator. (The last Admin cannot be demoted.)
+- [ ] **An Admin's view.** *Switch to Divya Petrova*: the account menu reads
+  *admin*, the Admin pages open, and the bulk bar has no *Promote to Admin*
+  or *Demote from Admin*.
+- [ ] **Manage adopts.** Still as Divya, on Exercises Diagnostics, *Manage*
+  on *Peer Mentor Nominations 2027* asks first, then opens its Home with
+  them among the Owners.
 
-## The Lobby wired, and the Archive (AD2B: #4139, #4140)
+### The Lobby and the Operators card (AD2B, AD2O: #4140, #4142, #4144–#4146)
 
-- [x] **Sorting.** Click a header: the rows sort by it, its arrow shows the
-  way; click again to flip it. Reload: the order stays.
-- [x] **Tags and the filter.** Click two tag chips: only exercises carrying
-  both show; click *OR*: either. Type in the filter and press Enter: name,
-  code or tag matches. *Clear* empties each.
-- [x] **The panel, one exercise.** Tick a row, change its name, code and
-  tags, *Save*: it says *Saved.* A code another live exercise holds is
-  refused. *Duplicate settings only* opens "Copy of …"'s Home.
-- [ ] **The panel, several.** Tick two, type tags, *All tags to all*, then
-  *Remove from all*. Press Enter in that Tags box: it does not post Save.
-- [x] **Archive and Restore.** *Purge and archive* moves an exercise to
-  *Go to Archive*; *Restore* brings it back, unless another exercise has
-  taken its code meanwhile.
-- [x] **Delete.** Without *Yes, delete* ticked it says so; ticked, it asks,
-  then the exercise is gone from the Lobby, Admin's Diagnostics and `/me`.
+*Switch to Local Operator* first, who made the new exercise.
 
-## Admins and adopting an exercise (AD2M: #4131, #4132)
+- [ ] **Several at once.** On the Lobby, tick two exercises, type tags, *All
+  tags to all*, then *Remove from all*. Enter in the *Tags* box does not
+  save the panel.
+- [ ] **Owners and operators.** On the new exercise's Home, *Add operator*
+  finds Divya Petrova; *Make Owner*, then *Step down to operator* on your
+  own row: your row now offers only *Leave*. On the Lobby, tick it: *Purge
+  and archive* and *Delete* are disabled and the note names it.
+- [ ] **Transfer.** *Switch to Divya Petrova*: they *Transfer ownership* to
+  Local Operator, which asks first, and are left an operator. *Leave* then
+  lands them on the Lobby without it.
+- [ ] **Archived.** Back as Local Operator, *Purge and archive* it and open
+  it from *Go to Archive*: Home says it is read-only, *Unlock* is disabled,
+  and a move on *Owners and operators* is refused.
 
-- [ ] **Promote and Demote.** On Admin → Accounts Management, tick
-  someone who has signed in and click *Promote to Admin*: the row's
-  *Admin* reads *Admin* and they move under the *Admins* chip. Tick them
-  again and click *Demote from Admin*: it asks first, then they read *no*
-  and stay an operator.
-- [ ] **Revoke skips an Admin.** Tick an Admin and click *Revoke*: the
-  status line counts them as skipped.
-- [ ] **An Admin's view.** With `FAKE_AUTH_SUPER_ADMIN=false` and Local
-  Operator promoted: the account menu reads *admin*, the Admin pages
-  open, and the bulk bar has no *Promote* or *Demote*.
-- [ ] **Manage adopts, asking first.** On a fresh database seeded with
-  `python -m applydesk.seed --owner pat@example.edu`, the Lobby lists no
-  sample. On Admin → Exercises Diagnostics, *Manage* on one asks first;
-  after it the exercise's Home opens, the Lobby lists it, and *Owners*
-  reads `pat@example.edu, Local Operator`.
-- [ ] **Unseeded.** With no seed run, *Manage* says the exercise is not in
-  the database yet and names the command.
+## Sitting 2: the samples
 
-## Home's timeline and the copy sweep (AD1S: #4101, #4102)
+### Dossiers' grid and past evaluators (AD2H, AD4D, #4480)
 
-Moved from `applydesk/guide/todo_master.md` (deferred 2026-11-21).
+- [ ] **The grid.** On RA-2027's Dossiers, Shortlisting reads *Decided*, its
+  cells dated, one *Set by hand: panel request*; each gate's column shows
+  its result line. No row offers *Return to draft*.
+- [ ] **Release and Decided.** *Unlock*, set one Shortlisting cell to
+  *Pending* and untick the column's *Released*, *Lock*: it says what was saved;
+  *Decided* is gone and *Released* reads *Not yet*. Put both back.
+- [ ] **Dossiers you reviewed.** *Switch to Divya Petrova*: the User Lobby
+  shows *Dossiers reviewed* on RA-2027, and its page a *Dossiers you
+  reviewed* card that opens one read-only.
 
-- [ ] **The timeline.** Exercise Home's timeline in both layouts, at
-  1300px and 390px, and the applicant's `/me` exercise page.
-- [ ] **The copy sweep.** Read the pages #4102 touched; restore any cut
-  line still needed (`applydesk/guide/removed_help_lines.md`).
+### A gate's page (AD2P: #4356)
 
-## Hovers, tables and empty states (AD1R: #4096, #4097, #4098)
+*Switch to Local Operator* first. On RA-2027's Gate 3, from Evaluations.
 
-Moved from `applydesk/guide/todo_master.md` (deferred 2026-11-21).
-Tweaks it finds land as their own PRs.
+- [ ] **Saves keep your place.** Scroll down, *Approve* one row, then add a
+  pair with *+Pair* and *Remove* one: the page reloads each time and comes
+  back where you were.
+- [ ] **No longer entered.** On Dossiers, take one you approved: *Unlock*,
+  tick its row, set *Gate 3 · Interviews* to *Not entered*, *Set ticked
+  rows*, *Lock*. The gate's page lists it under *No longer entered*;
+  *Release* clears it.
 
-- [ ] **Hovers and tables** on every operator page.
-- [ ] **The blank draft's empty states** (*Graduate Travel Grant 2027*).
-- [ ] **Widths and themes.** Extract, Dossiers, Panels, Form, Home and the
-  gate page at 1300px and 390px, light and dark.
+### Every page, once (AD1U Item 2, AD1S, AD1R, AD2T, AD4D)
 
+At 1300px and 390px, light and dark. Tweaks land as their own PRs.
+
+- [ ] **Operator pages.** On RA-2027: Home, with its timeline both
+  *Horizontal* and *Vertical*, Process, Form, Panels, Emails, Dossiers,
+  Extract data and Gate 3's page with *Review Robin* open. Then Admin's
+  pages. Hover rows and buttons as you go. At 390px a wide table scrolls
+  inside its card, not the page.
+- [ ] **Applicant pages.** RA-2027's `/me` page with its timeline. In
+  sitting 1, the application page with *Withdraw* open.
+- [ ] **The copy.** Read the same pages for a line that is missed; the cut
+  ones are in `applydesk/guide/removed_help_lines.md`.
