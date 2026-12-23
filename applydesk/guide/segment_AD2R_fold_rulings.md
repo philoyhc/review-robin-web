@@ -40,7 +40,7 @@ A ruling with several parts gets a row per part (15, 25, 55 and 74 at least).
 - **A *not built* ruling never enters a spec as behavior.** A spec may say "not built" where a reader would otherwise expect it.
 - **A ruling's reason moves with it** when the reason still guards against undoing it: one sentence, in the spec.
 - **A number in a spec stays as provenance.** The sentence around it must state the contract without the reader opening the ruling.
-- **A ruling made while this runs** follows Open question 1's answer. Until then it goes at the end of the list and gets a row.
+- **A ruling made while this runs** folds at the close of the segment that builds it (Open question 1), and never joins this list.
 
 ## Judgment calls — decided
 
@@ -101,11 +101,11 @@ Rungs 3 and 4 may split if a diff passes what one sitting can review. The list w
 
 ## Open questions
 
-All three are the author's.
+None open. Answered by the author, 2026-12-23:
 
-1. **Where do rulings go after this?** Recommended: into the spec at the close of the segment that builds them, as in Review Robin. One that outlives its segment is listed in `applydesk/guide/todo_master.md`, numbered from 86, and names the segment that will fold it. The alternative is a second standing list, folded at a named juncture such as AD7's close.
-2. **Which unbuilt parts of the destination spec are still wanted?** Recommended: keep referees and uploads (set aside, not dropped, by rulings 2 and 3) and the dashboard (AD8). Rung 1 lists the rest, such as the applicant's waiver and the release of reviewers' comments, for a keep or drop on each. The alternative is to keep everything as deferred.
-3. **Does this run before AD3, and without waiting for AD4D and AD4F to close?** Recommended: yes to both. AD3 should be planned from specs that agree, and those two plans' own closes update the same specs either way.
+1. **Rulings after this** fold into the spec at the close of the segment that builds them, as in Review Robin. One that outlives its segment is listed in `applydesk/guide/todo_master.md`, numbered from 86, and names the segment that will fold it.
+2. **Unbuilt parts of the destination spec:** referees, uploads and the dashboard are kept. Rung 1 lists the rest for a keep or drop on each.
+3. **Order:** before AD3, without waiting for AD4D or AD4F to close.
 
 ## Out of scope
 
