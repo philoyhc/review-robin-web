@@ -72,9 +72,14 @@ author in one line. Ask first when the PR:
   behavior;
 - was opened by someone else.
 
-"Don't merge" or "wait" on a PR wins. A batch handed over as
-`babysit-merge` follows that skill instead. This covers merging only: a
-segment close, a release or an import is still the author's call.
+**"Build it" covers the whole build.** Told to build a plan, an item or a
+set of slices, follow the `babysit-merge` skill: keep merging each PR as its
+gates pass, Codex included, and pause only for rulings. Migrations, auth or
+deployment changes that the plan covers don't pause it, and browser checks
+follow the run; the other kinds above still do.
+
+"Don't merge" or "wait" wins. This covers merging only: a segment close, a
+release or an import is still the author's call.
 
 **Consequential UI lands scaffold-first.** When a change adds a new
 page, a new card, or a new navigation affordance, land the scaffold as
