@@ -2452,7 +2452,8 @@ keeps all of them.
   state); `pending` (a transfer awaits its answer: another step, or *Mark
   concluded*);
   `unreadable` (a made exercise's pull whose reading of Review Robin could not
-  be placed, or whose final pull came without its results); and Review
+  be placed, or whose final pull came without its results); `unmatched` (a final pull
+  with answers, none for a dossier here); and Review
   Robin's own codes where it would refuse (`spec/handoffs.md`), checked before
   a transfer is prepared, so every transfer sent is one it would accept:
   `invalid_package`, `session_code_conflict` and `invalid_setup`. A name is
@@ -2547,15 +2548,21 @@ keeps all of them.
     collates one response field by its key (`FieldKey`, Apply Desk's own, sent
     in the settings file: no mapping step). Its rows are matched to dossiers
     by `RevieweeEmail`, the key the handoff sent (the application ID, or the
-    Dossier ID when the exercise is blind or the gate confidential, ruling
-    43), derived as the result says (ruling 21: mean, median, lowest,
+    Dossier ID when the exercise was blind or the gate confidential, ruling
+    43); either is taken, so changing those settings after the send loses
+    nothing. They are derived as the result says (ruling 21: mean, median, lowest,
     highest, sum, count, share choosing an option, most common, joined
     comments) and written to `gate_result_value`, replacing the gate's earlier
     values (`applydesk/results_in.py`). Fewer answers than the result's *at
     least* leave a dossier's result blank; a headline keeps its note as its text
     (*4.5 from 2 of 3*, counted against the evaluators paired with the
     dossier). A field key no row carries is named in the reply and leaves the
-    results collating it blank. `gate.pulled` counts the results written.
+    results collating it blank. A reviewee with no dossier here (added in
+    Review Robin, or its dossier gone since) is left out and named, ten at
+    most; when there are answers and none is for a dossier here, the pull is
+    refused `unmatched` and nothing changes; if the dossiers are gone, the
+    way on is to unlink the session in Review Robin, pull, and *Mark
+    concluded*. `gate.pulled` counts the results written.
     *Mark concluded* writes none: a detached gate keeps the progress last pulled
     and has no results of its own, and none is entered by hand. Setting up a
     new session is how it gets them.

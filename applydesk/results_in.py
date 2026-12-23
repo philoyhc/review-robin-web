@@ -4,8 +4,9 @@ read them, become each result's value per dossier in ``gate_result_value``.
 
 Each result collates one response field by the key Apply Desk sent
 (``field_key``), its rows matched to dossiers by the reviewee key it sent:
-the application ID, or the Dossier ID when the exercise is blind or the gate
-confidential (ruling 43). It is derived as the result says: a mean or median
+the application ID, or the Dossier ID when the exercise was blind or the gate
+confidential at the send (ruling 43). Either is taken, so changing those
+settings afterward loses nothing. It is derived as the result says: a mean or median
 (ruling 30's 0s left out on request), the lowest, highest, sum or count, the
 share choosing one option, the most common option, or every answer joined.
 Fewer answers than its *at least* leaves it blank. A field key no row
@@ -129,28 +130,37 @@ def derive(
     return None
 
 
-def _dossiers(session: Session, exercise_id: int, hidden: bool) -> dict[str, int]:
-    """Each reviewee key Apply Desk sent, to its dossier: the Dossier ID
-    when ``hidden``, else the application ID (a dossier with none, its own
-    ID), as ``handoff.reviewee_key`` sends them."""
+@dataclass(frozen=True)
+class Filled:
+    """What a final pull brought in: how many values it wrote, the field
+    keys no answer carries, how many reviewees matched a dossier, and the
+    keys of those that did not."""
+
+    written: int
+    missing: tuple[str, ...]
+    matched: int
+    unmatched: tuple[str, ...]
+
+
+def _dossiers(session: Session, exercise_id: int) -> dict[str, int]:
+    """Each reviewee key ``handoff.reviewee_key`` may have sent, to its
+    dossier: its Dossier ID and its application ID, both random and
+    unique. Which was sent depends on Blind review and *Confidential* as
+    they stood at the send, and either may have changed since."""
     rows = session.execute(
         select(Dossier.id, Dossier.public_id, Application.public_id)
         .outerjoin(Application, Application.id == Dossier.application_id)
         .where(Dossier.exercise_id == exercise_id, Dossier.retired_at.is_(None))
     ).all()
-    return {
-        (dossier_key if hidden or not app_key else app_key): dossier_id
-        for dossier_id, dossier_key, app_key in rows
-    }
+    keys = {app_key: dossier_id for dossier_id, _, app_key in rows if app_key}
+    return keys | {dossier_key: dossier_id for dossier_id, dossier_key, _ in rows}
 
 
-def fill(
-    session: Session, gate: Gate, hidden: bool, answers: Iterable[Answer], now: datetime
-) -> tuple[int, tuple[str, ...]]:
+def fill(session: Session, gate: Gate, answers: Iterable[Answer], now: datetime) -> Filled:
     """The gate's results for each dossier, replaced by what ``answers``
-    derive (ruling 21). Returns how many values it wrote and the field keys
-    a result collates that no answer carries, which leave those results
-    blank. Flushed, not committed."""
+    derive (ruling 21). A field key a result collates that no answer
+    carries leaves that result blank; a reviewee that is no dossier here is
+    left out; both are returned, to be said. Flushed, not committed."""
     results = session.scalars(
         select(GateResult)
         .where(GateResult.gate_id == gate.id, GateResult.retired_at.is_(None))
@@ -162,7 +172,7 @@ def fill(
             select(GateField).where(GateField.gate_id == gate.id, GateField.retired_at.is_(None))
         )
     }
-    dossiers = _dossiers(session, gate.exercise_id, hidden)
+    dossiers = _dossiers(session, gate.exercise_id)
     paired = {
         dossier_id: n
         for dossier_id, n in session.execute(
@@ -174,11 +184,15 @@ def fill(
     by: dict[tuple[str, int], list[str]] = {}
     unasked: dict[tuple[str, int], int] = {}
     carried: set[str] = set()
+    matched: set[int] = set()
+    unmatched: dict[str, None] = {}  # in the order read
     for a in answers:
         carried.add(a.field_key)
         dossier_id = dossiers.get(a.reviewee)
         if dossier_id is None:
+            unmatched[a.reviewee] = None
             continue
+        matched.add(dossier_id)
         if a.asked:
             by.setdefault((a.field_key, dossier_id), []).append(a.value)
         else:
@@ -226,7 +240,7 @@ def fill(
             )
             written += 1
     session.flush()
-    return written, tuple(missing)
+    return Filled(written, tuple(missing), len(matched), tuple(unmatched))
 
 
 def _headline(got: Derived, how: str) -> str:
