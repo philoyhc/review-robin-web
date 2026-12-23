@@ -48,7 +48,7 @@ Paths are under the `/utilities` mount.
   `Content-Length` before it is read: no length, or over the cap, is `400`.
   Malformed JSON, a wrong shape, a mark outside 0-100 or not whole, a weight
   not above zero or not finite, a tweak without a whole-number value, and
-  more than 12 columns or 2,000 rows are `400` ("The request was not
+  more than 12 mark columns, 514 columns or 2,000 rows are `400` ("The request was not
   understood."). Invalid settings are `422` with the problem per field. The
   export recalculates from the marks and settings sent and uses no figure the
   page computed.
@@ -105,8 +105,10 @@ Limits, each refusing the whole file with a plain message:
 | Limit | Value |
 |---|---|
 | File size | 1 MiB (`MAX_BYTES`) |
-| Students | 2,000 (`MAX_ROWS`); an `.xlsx` is scanned a bounded way past it, and only blank rows may follow |
+| Students | 2,000 (`MAX_ROWS`); an `.xlsx` is scanned 10,000 rows past it (`_SCAN_CEILING`), and only blank rows may follow |
 | Mark columns | 12 (`MAX_MARK_COLUMNS`): the last-fraction step tries every subset of a student's freely moving columns |
+| Columns | 500 (`MAX_COLUMNS`), the ID and carried columns included; only blank cells may lie past them. An export may hold 514, the 14 it can add included, so a file at the cap does not outgrow it by being exported; an export of an export near the cap may not |
+| Unpacked size | 16 MiB (`MAX_UNPACKED`), an `.xlsx` alone: its parser reads every cell, blank ones too |
 | Text held | 2,000,000 characters (`MAX_TEXT`) across IDs, headers, carried values and the file name: an `.xlsx` compresses, so its byte cap does not bound what the page holds and sends back |
 | JSON body | `6 × MAX_TEXT + 1 MiB` (`_JSON_LIMIT` in `routes.py`), sized from the text cap |
 

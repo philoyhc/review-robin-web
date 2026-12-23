@@ -25,6 +25,7 @@ import csv
 import io
 import math
 import re
+import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone
@@ -38,6 +39,16 @@ from openpyxl.worksheet.worksheet import Worksheet
 MAX_BYTES = 1024 * 1024
 MAX_ROWS = 2000
 MAX_MARK_COLUMNS = 12
+#: Columns of any kind, the ID included. A sheet's last column is 16,384,
+#: and a blank cell there makes its whole row that wide to read.
+MAX_COLUMNS = 500
+#: What an export adds to its file's columns, so one loads back in: a
+#: calibrated column per mark column, and the two overalls.
+_EXPORT_ADDS = MAX_MARK_COLUMNS + 2
+MAX_READ = MAX_COLUMNS + _EXPORT_ADDS
+#: An .xlsx unpacked: its parser reads every cell, blank ones too, at about
+#: a second a MiB, and a sheet of nothing else packs to almost nothing.
+MAX_UNPACKED = 16 * 1024 * 1024
 #: The text a loaded file may hold (IDs, headers, carried values): an .xlsx
 #: compresses, so its byte cap does not bound what the page holds and
 #: sends back. The routes size their JSON cap from this.
@@ -46,7 +57,7 @@ MAX_TEXT = 2_000_000
 MAX_LISTED = 20
 #: How far past the row limit an .xlsx is scanned for more students: a
 #: sheet whose blank rows run on past this is refused rather than read on.
-_SCAN_CEILING = 50_000
+_SCAN_CEILING = 10_000
 #: A CSV cell spreadsheet software may read as a formula; a leading `'`
 #: keeps it text (as the Email Address Checker's CSV does). So the guard
 #: can be undone, a cell already starting with `'` gets one too, and only
@@ -169,7 +180,35 @@ def _blank(row: Sequence[Cell]) -> bool:
     return all(_cell(row, i) is None for i in range(len(row)))
 
 
+def _too_wide() -> Refused:
+    return Refused([f"At most {MAX_COLUMNS} columns in one file."])
+
+
+def _within(row: Sequence[object]) -> Sequence[object]:
+    """An .xlsx row cut to the widest a file may be; refused if a cell past
+    that holds anything, so a cut never loses data. Counted before it is
+    looped over: a row may be 16,384 cells wide."""
+    past = row[MAX_READ:]
+    if past.count(None) != len(past) and any(
+        v is not None and not (isinstance(v, str) and not v.strip()) for v in past
+    ):
+        raise _too_wide()
+    return row[:MAX_READ]
+
+
 def _rows_xlsx(data: bytes) -> list[list[Cell]]:
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as packed:
+            unpacked = sum(part.file_size for part in packed.infolist())
+    except zipfile.BadZipFile:
+        unpacked = 0  # refused below, as any other unreadable file
+    if unpacked > MAX_UNPACKED:
+        raise Refused(
+            [
+                f"The workbook is over {MAX_UNPACKED // (1024 * 1024)} MiB unpacked, often from"
+                " formatting on blank cells. Copy the marks into a new workbook."
+            ]
+        )
     try:
         book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
         formulas = load_workbook(io.BytesIO(data), read_only=True, data_only=False)
@@ -181,7 +220,8 @@ def _rows_xlsx(data: bytes) -> list[list[Cell]]:
         values = book.worksheets[0].iter_rows(values_only=True)
         written = formulas.worksheets[0].iter_rows(values_only=True)
         rows: list[list[Cell]] = []
-        for n, (row, source) in enumerate(zip(values, written, strict=False), start=1):
+        for n, (wide, wide_source) in enumerate(zip(values, written, strict=False), start=1):
+            row, source = _within(wide), _within(wide_source)
             line = [_xlsx_value(v) for v in row]
             # A formula's value is the one Excel saved (brief §4.1); one never
             # calculated has none, and must not pass as a blank mark.
@@ -240,6 +280,14 @@ def parse(filename: str, data: bytes) -> Loaded:
         raise Refused(["Choose a .csv or .xlsx file."])
     while rows and _blank(rows[-1]):
         rows.pop()
+    # Before the width is worked out, which reads every row once a column.
+    if len(rows) > MAX_ROWS + 2:
+        raise Refused([f"At most {MAX_ROWS} students in one file."])
+    export = len(rows) > 1 and _is_export(rows[0], rows[1])
+    most = MAX_READ if export else MAX_COLUMNS
+    if any(len(r) > most and not _blank(r[most:]) for r in rows):
+        raise _too_wide()
+    rows = [r[:most] for r in rows]
     if len(rows) < 3:
         raise Refused(["Row 1 holds the weights, row 2 the headers, and students start at row 3."])
     width = max(len(r) for r in rows)
@@ -248,8 +296,6 @@ def parse(filename: str, data: bytes) -> Loaded:
     while width > 1 and all(_cell(r, width - 1) is None for r in rows):
         width -= 1
     weight_row, header_row, body = rows[0], rows[1], rows[2:]
-    if len(body) > MAX_ROWS:
-        raise Refused([f"At most {MAX_ROWS} students in one file."])
     reasons: list[str] = []
     weights: list[float | None] = []
     for i in range(1, width):
@@ -422,8 +468,7 @@ def to_input(loaded: Loaded, kind: str) -> bytes:
     book = Workbook()
     sheet = book.active
     assert sheet is not None
-    for row in rows:
-        _append(sheet, row)
+    _write(sheet, rows)
     buffer = io.BytesIO()
     book.save(buffer)
     return buffer.getvalue()
@@ -437,13 +482,17 @@ def _number_text(value: str | int | float) -> str:
     return str(value)
 
 
-def _append(sheet: Worksheet, row: Sequence[Cell]) -> None:
-    """A row whose text cells are text: openpyxl would otherwise write one
-    starting with ``=`` as a formula (file data, so never one)."""
-    sheet.append(list(row))
-    for cell in sheet[sheet.max_row]:
-        if isinstance(cell.value, str):
-            cell.data_type = "s"
+def _write(sheet: Worksheet, rows: Sequence[Sequence[Cell]]) -> None:
+    """Rows whose text cells are text: openpyxl would otherwise write one
+    starting with ``=`` as a formula (file data, so never one). Each cell is
+    placed by number: finding the sheet's last row reads every cell in it."""
+    for n, row in enumerate(rows, start=1):
+        for c, value in enumerate(row, start=1):
+            if value is None:
+                continue
+            cell = sheet.cell(n, c, value)
+            if isinstance(value, str):
+                cell.data_type = "s"
 
 
 def to_xlsx(e: Export, now: datetime | None = None) -> bytes:
@@ -455,8 +504,7 @@ def to_xlsx(e: Export, now: datetime | None = None) -> bytes:
     data = book.active
     assert data is not None
     data.title = "Calibrated"
-    for row in _table(e):
-        _append(data, row)
+    _write(data, _table(e))
     lines: list[list[Cell]] = [
         ["Source file", e.loaded.filename],
         ["Exported (UTC)", when.astimezone(UTC).strftime("%Y-%m-%d %H:%M")],
@@ -471,8 +519,7 @@ def to_xlsx(e: Export, now: datetime | None = None) -> bytes:
         *([student, column, engine, tweak] for student, column, engine, tweak in e.tweaks),
     ]
     sheet = book.create_sheet("Calibration")
-    for line in lines:
-        _append(sheet, line)
+    _write(sheet, lines)
     buffer = io.BytesIO()
     book.save(buffer)
     return buffer.getvalue()

@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font
 
 from utilityapps.calibrator import fileio
 from utilityapps.calibrator.fileio import Export, Refused, parse
@@ -226,6 +227,83 @@ def test_an_xlsx_past_the_row_limit_is_refused_after_a_blank_row() -> None:
     assert caught.value.reasons == ["At most 2000 students in one file."]
     # Blank rows alone past the limit are trimmed: the cohort is whole.
     assert len(parse("c.xlsx", _xlsx(rows[:-1])).ids) == fileio.MAX_ROWS
+
+
+def test_blank_cells_far_to_the_right_are_cut_and_never_a_value() -> None:
+    """A formatted blank cell in the last column makes its row 16,384 wide:
+    cut before it is read. A value or a formula there is refused, not lost."""
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    for row in ([None, 100], ["ID", "A"], ["s1", 70]):
+        sheet.append(row)
+    for n in range(1, 20):
+        sheet.cell(n, 16_384).font = Font(bold=True)
+    buffer = io.BytesIO()
+    book.save(buffer)
+    loaded = parse("c.xlsx", buffer.getvalue())
+    assert loaded.ids == ["s1"] and loaded.columns == ["A"]
+    for held in ("x", "=1+1"):
+        sheet.cell(3, 16_384, held)
+        buffer = io.BytesIO()
+        book.save(buffer)
+        with pytest.raises(Refused) as caught:
+            parse("c.xlsx", buffer.getvalue())
+        assert caught.value.reasons == ["At most 500 columns in one file."]
+
+
+def test_the_column_cap_counts_the_id_and_carried_columns() -> None:
+    carried = fileio.MAX_COLUMNS - 2
+    rows: list[list[object]] = [
+        [None, 100],
+        ["ID", "A", *(f"C{i}" for i in range(carried))],
+        ["s1", 70, *("x" for _ in range(carried))],
+    ]
+    text = "\n".join(",".join("" if v is None else str(v) for v in row) for row in rows)
+    for name, data in (("c.xlsx", _xlsx(rows)), ("c.csv", text.encode())):
+        assert len(parse(name, data).columns) == fileio.MAX_COLUMNS - 1
+    # Blank cells past the cap are trimmed; one that holds something is not.
+    assert len(parse("c.csv", (text + ",,,").encode()).columns) == fileio.MAX_COLUMNS - 1
+    rows[2].append("over")
+    for name, data in (("c.xlsx", _xlsx(rows)), ("c.csv", (text + ",over").encode())):
+        with pytest.raises(Refused) as caught:
+            parse(name, data)
+        assert caught.value.reasons == ["At most 500 columns in one file."]
+
+
+def test_an_export_of_the_widest_file_loads_back_in() -> None:
+    k = fileio.MAX_MARK_COLUMNS
+    carried = fileio.MAX_COLUMNS - 1 - k
+    text = "\n".join(
+        (
+            "," + ",".join(["1"] * k) + "," * carried,
+            "ID," + ",".join([f"M{i}" for i in range(k)] + [f"C{i}" for i in range(carried)]),
+            "s1," + ",".join(["70"] * k + ["x"] * carried),
+        )
+    )
+    loaded = parse("c.csv", text.encode())
+    assert len(loaded.columns) == fileio.MAX_COLUMNS - 1
+    export = Export(loaded, [1.0] * k, [[72] * k], [70.0], [72.0])
+    for again in (
+        parse("again.csv", fileio.to_csv(export)),
+        parse("again.xlsx", fileio.to_xlsx(export)),
+    ):
+        assert again.marks == loaded.marks
+        assert len(again.columns) == len(loaded.columns) + k + 2
+
+
+def test_a_space_past_the_column_cap_is_blank() -> None:
+    row: list[object] = ["s1", 70, *([None] * 600), " "]
+    loaded = parse("c.xlsx", _xlsx([[None, 1], ["ID", "A"], row]))
+    assert loaded.columns == ["A"]
+
+
+def test_a_workbook_too_large_unpacked_is_refused_unread(monkeypatch: pytest.MonkeyPatch) -> None:
+    data = _xlsx([[None, 1], ["ID", "A"], ["s1", 70]])
+    monkeypatch.setattr(fileio, "MAX_UNPACKED", 1024)
+    with pytest.raises(Refused) as caught:
+        parse("c.xlsx", data)
+    assert "unpacked" in caught.value.reasons[0]
 
 
 def test_an_export_of_twelve_columns_loads_back_in() -> None:
