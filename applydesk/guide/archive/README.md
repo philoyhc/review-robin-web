@@ -68,6 +68,12 @@ done. Open work is in `applydesk/guide/todo_master.md`.
 | `segment_AD2A_foundations.md` | AD2A, the first of the AD2 series: Apply Desk's own database and history; people bound by tenant and object ID, found by one search (records, then the directory); the operator allowlist on Admin → Accounts Management, after Review Robin's; an exercise's Owner and operators, with the Operators card on Home; the audit trail; the localhost seed (closed 2026-11-21) |
 | `segment_AD1S_home_and_copy.md` | AD1S: Home's timeline for every participant (*Applicants*, *Now* on the Now stage, one *Operator only*) and a sweep of spec- and ruling-derived copy from the pages; ruling 68 recorded (closed 2026-11-21; the author's browser check is a follow-up in `applydesk/guide/todo_master.md`) |
 
+## Rulings
+
+| File | What it holds |
+|---|---|
+| `rulings_ad1_ad4.md` | Rulings 1 to 85 word for word, with what became of each part, the conflicts found and the functional baseline's gates and unbuilt parts as ruled (AD2R, 2026-12-23) |
+
 ## Findings registers
 
 Registers worked to empty, kept as the record of what was found and what fixed it.

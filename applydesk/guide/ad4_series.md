@@ -6,6 +6,8 @@ AD4 is a series of segments, as AD2 is (author, 2026-11-28), taken before AD2H. 
 
 ## Rulings for the series (author, 2026-11-28)
 
+Folded into `applydesk/spec/applications.md` and `applydesk/spec/architecture.md` on 2026-12-23 (AD2R), but for what AD4F builds. They stay here until the series closes.
+
 - **A submission writes its dossier at submit.** If a *Create dossiers* step has already made the applicant's dossier, the submission writes to it. Otherwise the submission creates the dossier and writes to it. This replaces ruling 81's "at submit or at the form's close, the operator's choice": there is no such setting.
 - **A withdrawn submission frees a place** (G4): it does not count toward the Form's *Max dossiers per person*. While the form is open, the applicant may submit again.
 - **Each application is a new record.** A second application starts fresh, with its own answers and dossier; earlier ones stay as they were. A withdrawn application is never reopened.

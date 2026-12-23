@@ -12,7 +12,9 @@
 
 Apply Desk's contract with the Cordware host. The host's side is
 `cordware/spec/host.md`; this file states only what Apply Desk adds. The
-rulings behind it are `applydesk/guide/todo_master.md`.
+rulings behind it, cited here by number, are archived in
+`applydesk/guide/archive/rulings_ad1_ad4.md`: a number says where a rule came from,
+and the sentence here is the rule.
 
 ## The registry entry
 
