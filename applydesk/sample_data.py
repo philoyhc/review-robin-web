@@ -9,7 +9,7 @@ import random
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, TypedDict
 from zoneinfo import ZoneInfo
 
@@ -70,6 +70,16 @@ def help_contact(e: Exercise) -> str:
 def timezone(e: Exercise) -> str:
     """The exercise's timezone, or the operator settings' default."""
     return e.timezone or DEFAULT_TIMEZONE
+
+
+def today(e: Exercise) -> date:
+    """The exercise's today (`clock.today`): in its timezone, a sample's fixed."""
+    return clock.today(timezone(e), sample=is_sample(e.public_id))
+
+
+def midday(e: Exercise) -> datetime:
+    """Midday of the exercise's today, naive (`clock.midday`)."""
+    return clock.midday(timezone(e), sample=is_sample(e.public_id))
 
 
 def utc_offset(zone: str, at: datetime | None = None) -> str:

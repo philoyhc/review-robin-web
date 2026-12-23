@@ -80,8 +80,6 @@ The destination spec's requirements the app does not meet. K1 to K20 were ruled 
 
 **Checked and found built**, so not listed: invitation-only access and its CSV; individual and bulk return to draft; withdrawal with a reason; form versions; post origin checks; formula-guarded CSVs; preview as evaluators see it; audit of evaluators' dossier views. §10 is technical placement; §§12 to 15 restate the rows above.
 
-**Also noticed** (not a baseline requirement): `clock.py:FROZEN` still fixes today at 17 Nov 2026 for every exercise, so the applicant timeline's *Now* and *Next* are wrong on real ones. The form's closing uses the real clock (`submissions.py:is_open`).
-
 ## Spec lines to correct, no ruling needed
 
 The code and a ruling or a recorded plan agree; one passage does not. Rungs 3 and 4 correct these.
@@ -101,7 +99,7 @@ The code and a ruling or a recorded plan agree; one passage does not. Rungs 3 an
 
 Not this segment's; each needs a code change of its own.
 
-- **Today is fixed at 17 Nov 2026** for every exercise (`applydesk/clock.py`, `FROZEN`), so *Now* and *Next* on a real exercise's timeline are wrong. The form's window reads the real clock. The specs are right and stay as written: *applications* (*Dates*) and *architecture* (*Dates*) give a stored exercise the wall clock.
+- **Today was fixed at 17 Nov 2026** for every exercise (`applydesk/clock.py`, `FROZEN`), so a real exercise's timeline, stage status and recorded dates were wrong. Fixed 2026-12-23: the samples alone keep the fixed day.
 - **Conflict C1.**
 
 ## The destination spec's gates

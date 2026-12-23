@@ -409,9 +409,9 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
   Applicant pages and a dated context keep friendly dates: `short` (*4 Dec*)
   and `span`, a range with its year said once (*1–30 Sep 2026*, *1 Sep – 4 Dec
   2026*). Operator pages print a stored moment as `YYYY-MM-DD HH:MM` in the
-  exercise's own timezone (`stamp`). Today is `clock.today`'s: the sample's
-  fixed day while the sample's stages stand, since they are dated around it,
-  and the wall clock's in the exercise's timezone once stages are stored.
+  exercise's own timezone (`stamp`). Today is the wall clock's in the
+  exercise's timezone (`sample_data.today`); a sample exercise's is a fixed day
+  (`clock.FROZEN`), since its stages are dated around it.
 
 ## The lobbies and the applicant's application
 
@@ -615,7 +615,7 @@ Apply Desk's pages share Review Robin's look and vocabulary (`spec/ui_elements.m
     stage is judged on the form's window, its stage's dates. An
     exercise with no dated stage reads its form's stage, else *Not started*,
     with no line; a Closed exercise reads *Closed*, with no line. The day is
-    the exercise page timeline's, so it follows `clock.FROZEN` until AD2G.
+    the exercise page timeline's.
   - **My participation**, a pill per form the person answers, each linking:
     - Titled as the published form (*Application form* where it has no title),
       and numbered in the order the applications were started when there are
@@ -1034,7 +1034,7 @@ include.
   says where it stands: *Done* when its last date has passed
   (*Closed* for the stage holding the form), *Now* when today falls within it,
   *Next* otherwise (the calendar's, apart from the stage's status); a stage with no (or impossible) dates is *Next* and reads
-  *Dates not set*. Today is `clock.today`'s (the sample's fixed day until stages are stored), marked on the current
+  *Dates not set*. Today ("Dates") is marked on the current
   stage at its share of that stage's days. The marker reads *Now · until
   <the stage's last date>* (*Now* when it has none); between stages the
   line under the timeline says where today falls.
@@ -1622,7 +1622,7 @@ but the lobby's *Stage* column reads:
 - **Stage status** (ruling 35; author, 2026-11-18). Each stage is *Draft*,
   *Published*, *Overdue* or *Completed* (`locks.stage_status`); the operator
   declares only Draft and Published (`Stage.status`), the rest follow from its
-  end and its items, against now (midday of `clock.today`, as `clock.midday` gives it, the sample's fixed day until stages are stored; the page's script
+  end and its items, against now (midday of the exercise's today, `sample_data.midday`; the page's script
   derives them again as an end moves). The status box, in the card's body, and
   its chip carry it.
   - **Publish stage** takes a Draft to Published, and is disabled, saying why,
@@ -2140,7 +2140,7 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   reaching; an outcome's *—* is a clear too.
 - **What is kept.** A gate's cell is *Entered* or *Not entered*, an outcome's
   one of its values, each recorded with how it was set (`rule`, `hand` or
-  `csv`), who and when, the day being the one clock's (`clock.midday`), as the
+  `csv`), who and when, the day being the exercise's today (`sample_data.midday`), as the
   page dates it. A cell with no row is *—* at a gate and *Pending* at an
   outcome; absence is the one "nothing". A CSV's cell, like a hand change,
   overrides its column's rule, so *Apply rules…* leaves it unless *Also replace

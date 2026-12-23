@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
-from applydesk import clock, sample_data, stages, timeline_checks, tones, workflow
+from applydesk import sample_data, stages, timeline_checks, tones, workflow
 from applydesk.sample_data import Exercise
 
 
@@ -62,7 +62,7 @@ def outstanding(e: Exercise, st: stages.Stage) -> tuple[str, ...]:
 def stage_status(e: Exercise, st: stages.Stage, now: datetime | None = None) -> str:
     """Draft, Published, Overdue or Completed (ruling 35; Semantics), at
     `now`, else midday of the exercise's today (`clock`, AD-40)."""
-    now = now or clock.midday(sample_data.timezone(e))
+    now = now or sample_data.midday(e)
     if st.status != "Published":
         return "Draft"
     if st.candidates:

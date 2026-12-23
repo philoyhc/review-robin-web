@@ -1295,7 +1295,7 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
             changes,
             actor,
             lambda g: locks.cells_lock(exercise, g).fixed,
-            clock.midday(sample_data.timezone(exercise)),
+            sample_data.midday(exercise),
             releases,
             lambda o: tuple(
                 cells.RELEASE_AUDIENCE[m.audience]
@@ -2925,7 +2925,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         dossiers_revision=dossiers_revision,
         redraft_closed=workflow.closed_by(exercise.public_id) if section == "dossiers" else {},
         form_taking=submissions.taking(exercise.public_id) if section == "dossiers" else False,
-        today=clock.short(clock.today(sample_data.timezone(exercise))),
+        today=clock.short(sample_data.today(exercise)),
         all_names=extract.names_by_default(exercise, "all.zip"),
         alias_columns=extract.ALIAS_KEYS,
         setup_files=extract.SETUP_FILES,
@@ -3034,7 +3034,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         revert_warnings=functools.partial(locks.revert_warnings, exercise),
         outstanding=functools.partial(locks.outstanding, exercise),
         STATUS_CHIP=locks.STATUS_CHIP,
-        now_value=stages.local_value(clock.midday(sample_data.timezone(exercise))),
+        now_value=stages.local_value(sample_data.midday(exercise)),
         cells_lock=locks.cells_locks(exercise),
         release_lock=functools.partial(locks.release_lock, exercise),
         blind_lock=locks.blind_lock(exercise),
