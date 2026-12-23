@@ -114,6 +114,8 @@ Still on *Community Project Grant 2027*, after *Submit* above.
 
 ### The Lobby and the Operators card (AD2B, AD2O: #4140, #4142, #4144–#4146)
 
+*Switch to Local Operator* first, who made the new exercise.
+
 - [ ] **Several at once.** On the Lobby, tick two exercises, type tags, *All
   tags to all*, then *Remove from all*. Enter in the *Tags* box does not
   save the panel.
@@ -144,7 +146,7 @@ Still on *Community Project Grant 2027*, after *Submit* above.
 
 ### A gate's page (AD2P: #4356)
 
-On RA-2027's Gate 3, from Evaluations.
+*Switch to Local Operator* first. On RA-2027's Gate 3, from Evaluations.
 
 - [ ] **Saves keep your place.** Scroll down, *Approve* one row, then add a
   pair with *+Pair* and *Remove* one: the page reloads each time and comes
