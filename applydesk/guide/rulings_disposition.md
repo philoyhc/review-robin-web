@@ -2,7 +2,7 @@
 
 **Taken:** 2026-12-23 at `5a5a9b1a8`, by reading the specs and the code; no page was run. **Plan:** `applydesk/guide/segment_AD2R_fold_rulings.md`, which defines the dispositions.
 
-This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master.md`) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 290 parts: 158 in the spec, 28 to fold, 68 retired, 29 not built, 7 in conflict.
+This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master.md`) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 292 parts: 159 in the spec, 29 to fold, 68 retired, 28 not built, 8 in conflict.
 
 ## For the author: conflicts
 
@@ -12,6 +12,7 @@ This table moves nothing. It covers rulings 1–85 (`applydesk/guide/todo_master
 | C2 | **A detached gate's results** (28c, 58b). Ruling 58, two passages of *applications* "The Evaluations page" and the page's own messages: entered by hand on Dossiers. Rulings 28 and 72, *applications* "The Dossiers page" and the code: never entered by hand | Never by hand: a detached gate keeps what was last pulled, or sets up a new session. Correct the spec here and the messages in a follow-up |
 | C3 | **A field's own in-the-dossier switch** (70b, 71c, 79f). Rulings 70, 71 and 79 give each field one. AD2V built the ceilings alone and does not say why | Retire the switch: *Operators only*, or no view ticked, already keeps an item from every reader. Ruling 69's "extraction follows the dossier by default" (69d) and ruling 70's two extraction modes (70a) then retire with it |
 | C4 | **Visibility's *Save*** (64d). Ruling 64 (U6): a page's *Save* is Secondary. Visibility's is Primary | The ruling stands; a one-word follow-up |
+| C5 | **Publishing a gate with no result** (24r). Ruling 24 refuses it. *applications* "The Process page" (*Stage status*) and the code let the stage publish; the gate then waits at *No result yet*, and adding one means reverting the stage | The ruling stands: name it before publishing, as an outcome with no values already is; a small follow-up |
 
 ## For the author: keep or drop
 
@@ -98,7 +99,7 @@ The code and a ruling or a recorded plan agree; one passage does not. Rungs 3 an
 
 Not this segment's; each needs a code change of its own.
 
-- **Today is fixed at 17 Nov 2026** for every exercise (`applydesk/clock.py`, `FROZEN`), so *Now* and *Next* on a real exercise's timeline are wrong. The form's window reads the real clock.
+- **Today is fixed at 17 Nov 2026** for every exercise (`applydesk/clock.py`, `FROZEN`), so *Now* and *Next* on a real exercise's timeline are wrong. The form's window reads the real clock. The specs are right and stay as written: *applications* (*Dates*) and *architecture* (*Dates*) give a stored exercise the wall clock.
 - **Conflict C1.**
 
 ## The destination spec's gates
@@ -170,7 +171,7 @@ Not this segment's; each needs a code change of its own.
 | 15g | No form needed; candidates loaded as dossiers | in spec | *applications* "The Process page"; *architecture* "Dossiers" | `dossiers.py:sync_candidates` |
 | 15h | A stage may hold only an outcome | in spec | *applications* "The Process page" | `stages.py:problems` |
 | 15i | An outcome is optional | to fold | *applications* "The Process page" | `timeline_checks.py:NO_LAST_OUTCOME` (a warning, never blocks) |
-| 15j | One application in parts across several form stages | not built | No stage: todo_master "Open decisions" (Applications in parts) | `stages.py:problems` refuses a second form |
+| 15j | One application in parts across several form stages, each stage naming its form, with a status per part | not built | No stage: todo_master "Open decisions" (Applications in parts) | `stages.py:problems` refuses a second form; `models.py:Application` holds one state |
 | 15k | The sample's four stages | retired | Ruling 30 | `sample_data.py` |
 | 15l | Current stage worked out from the next step, not stored | in spec | *applications* "The Process page" | `workflow.py:current_stage` |
 | 15m | Setup and Close are the exercise's state, not stages | to fold | *applications* "The Process page" | `workflow.py:steps` (group *Close*), `locks.py:exercise_status` |
@@ -210,7 +211,8 @@ Not this segment's; each needs a code change of its own.
 | 23f | Manage panels: list changes wait for the card's *Save*; *Close* asks | in spec | *applications* "The Panels page" | Panels template |
 | 24a | Session created through the handoff; Apply Desk keeps the link | in spec | *applications* "The Evaluations page"; *architecture* "Review Robin" | `rr_store.py:receive` |
 | 24b | Publish the whole exercise | retired | Ruling 35 (each stage is published) | `locks.py:exercise_status` |
-| 24c | Publishing refused while a problem is named | in spec | *applications* "The Process page" (*Stage status*) | `locks.py:publish_problems` |
+| 24c | Publishing refused while a problem is named: no panel, an empty panel | in spec | *applications* "The Process page" (*Stage status*) | `locks.py:publish_problems` |
+| 24r | A gate with no result is such a problem | conflict | C5 | `locks.py:publish_problems` does not name it; `workflow.py:gate_readiness` does |
 | 24d | Open, then close the form; no-form exercise loads candidates | in spec | *applications* "The form's state", "The Process page" | `workflow.py:form_action` |
 | 24e | Dossiers made at submit or close, the operator's choice | retired | `applydesk/guide/ad4_series.md` (author, 2026-11-28): at submit. Spec line due at AD4D's close | `dossiers.py:for_application`, `submissions.py:submit` |
 | 24f | Who enters is decided on Dossiers, every row decided | in spec | *applications* "The Dossiers page" | `workflow.py:gate_readiness` |
@@ -303,6 +305,7 @@ Not this segment's; each needs a code change of its own.
 | 58a | An operator marks a detached gate concluded, on what was last pulled | in spec | *applications* "The Evaluations page" (*Mark concluded*) | `applydesk/rr_store.py:conclude` |
 | 58b | A detached gate's results may be entered on Dossiers | conflict | C2 | `applydesk/cells.py:save` writes no result; `applydesk/routes_operator.py:_PULL_SAID` promises it |
 | 58c | A detached gate may set up a new session, code `-2` | in spec | *applications* "The Evaluations page" (*A Detached gate sets up a new session*) | `applydesk/rr_store.py:step` |
+| 58d | A detached gate is never re-linked to its old session | to fold | *applications* "The Evaluations page" (*Detached*) | `applydesk/rr_store.py:step` offers a new session only |
 | 59 | A scratch exercise lives in server memory, per browser | retired | Ruling 74, built by AD2B and AD2G Item 1: *New exercise* makes a stored draft (*applications* "The lobbies and the applicant's application") | `applydesk/exercises.py:make`, `ordinary` |
 | 60 | Evaluations shows a gate once saved, before the exercise is published | not built | AD3. The spec states today's opposite: "The Evaluations page", "A draft exercise shows neither" | `applydesk/routes_operator.py:_gate_or_404` 404s a draft |
 | 61 | A gate's card on Process links to its Review Robin card | in spec | *applications* "The Process page" (*Its page*; *Set up in Review Robin*) | `applydesk/templates/applydesk/operator/_process_cards.html` |
@@ -352,13 +355,13 @@ Not this segment's; each needs a code change of its own.
 | 74g | Nothing is hard-deleted | in spec | *architecture* "Exercises", "Process", "Form", "Emails". Its exceptions are stated where they occur: cleared cells ("Cells"), replaced sources and weights, replaced pictures ("Photo answers") | `applydesk/exercises.py:delete`; `applydesk/cells.py:save` |
 | 74h | Retention of applicants' data comes after AD7 | not built | After AD7 | No retention code found in `applydesk/` |
 | 74i | Versions are stored | in spec | *architecture* "Form" (*freeze*) | `applydesk/form_store.py:freeze` |
-| 74j | What a published exercise fixes is settled later (G2) | not built | AD3 (G2) | Piecemeal locks only: `applydesk/locks.py` |
+| 74j | What a published exercise fixes is settled later (G2) | retired | Ruling 35 settled it, stage by stage: *applications* "The Process page" (*Stage status*). Which changes are announced stays open: K1 | `applydesk/locks.py:publish_problems`, `item_lock` |
 | 75a | Adding a person searches people on record, then the directory | in spec | *applications* "One look across pages" (*find people* box), "The Process page" (*Search*) | `applydesk/directory.py:search` |
 | 75b | The same search in *+New panel…*'s members box | not built | No stage: "The Panels page" says deferred | `applydesk/templates/applydesk/operator/_panel_pick_js.html:directory` reads the sample institution |
 | 75c | Operators come from an allowlist; Owners add only from it | in spec | *permissions* "2. Workspace roles", "8. Guards". Amended by AD2M: Admins keep the list too | `applydesk/operators.py:admit`, `keeps_the_list`, `add_operator` |
 | 76 | *Open form* and *Close form* are Home's next step, not Process's | in spec | *applications* "The form's state" | `applydesk/workflow.py:form_action`; `applydesk/routes_operator.py:form_move` |
 | 77a | A hand-kept list of people, by search or CSV, one per exercise | in spec | *applications* "The Process page" (*The Create dossiers item*) | `applydesk/candidates.py:add`, `read_csv`; `applydesk/stages.py:problems` |
-| 77b | The list can be an *Invitation only* form's roster | retired | Rulings 83 and 84: the Form has its own invite list | `applydesk/invitees.py:add` |
+| 77b | The list can be an *Invitation only* form's roster | in spec | *applications* "The Process page" (*Who may apply: Dossiers*), in ruling 84's words | `applydesk/eligibility.py:may_apply`, `from_dossiers` |
 | 77c | It may share a stage with the form or gates | retired | AD2Z (2026-11-29): one item a stage, and it is the first | `applydesk/stages.py:problems`, `mixed` |
 | 78 | Rules are evaluated by one server-side service only | in spec | *applications* "The Process page" (*Checked on the server*) | `applydesk/rules.py:propose`; `applydesk/stages.py:rule_problems` |
 | 79a | A view per gate × panel, assigned evaluators and whole panel apart | retired | Author, 2026-12-10 (AD2V): one view per gate; *applications* "The Visibility page" (*Columns*) | `applydesk/visibility_grid.py:grid` |
@@ -404,7 +407,7 @@ Not this segment's; each needs a code change of its own.
 | AD4-1b | It writes to the dossier Create dossiers already made, if any | not built | AD4F | As 83c |
 | AD4-2 | A withdrawn submission frees a place under *Max dossiers per person* | to fold | Same heading (*Applying*). The User Lobby states only when it offers a start | `applydesk/submissions.py:held`, `_at_most` |
 | AD4-3 | Each application is a new record; a withdrawn one is never reopened | to fold | Same heading (*Applying*) | `applydesk/submissions.py:start`, `withdraw`, `return_to_draft` |
-| AD4-4 | Apply Desk keeps its own form engine, not a shared package (G1) | to fold | *architecture* "Form" | `applydesk/form_store.py` imports only `applydesk` modules |
+| AD4-4 | Apply Desk keeps its own form engine, not a shared package (G1); deviations from Review Robin's field rules are recorded where they occur | to fold | *architecture* "Form" | `applydesk/form_store.py` imports only `applydesk` modules |
 | AD4-5 | Build order: the Form's submit first, then Create dossiers | retired | Process, followed: AD4B to AD4D's build, then AD4G; AD4F remains. Nothing for a spec | `applydesk/guide/ad4_series.md` |
 | AD4-6 | Create dossiers carries its own typed fields, filled by its CSV | in spec | *applications* "The Process page" (*Dossier fields*). AD4G narrowed the types: no Photo or Select people | `applydesk/dossier_fields.py:save`; `applydesk/candidates.py:read_csv` |
 | AD4-7a | A Form question links to a dossier field: pre-fill, or show only | in spec | *applications* "The Form page" (*From the dossier*) | `applydesk/dossier_fields.py:prefill_problems` |
@@ -446,7 +449,8 @@ Drafts for rungs 2 to 4, checked again when written. "New spec" is rung 2's.
 - **AD4-1a** → *applications* "The lobbies and the applicant's application", *Applying*, *Submit*, replacing "Not built here": "Where the Form is the first item, submitting makes the application's dossier in the same transaction, with an ID of its own (`dossiers.for_application`); there is no setting to make it later. An application that already holds one keeps it." In *architecture* "Dossiers": "`for_application` makes a submission's dossier at submit, audited `dossier.created`." Leave the later Form out: it makes no dossier, and joining one is AD4F's.
 - **AD4-2** → same *Applying* heading: "A person may hold as many submitted applications as *Max dossiers per person* allows (one when unset). *Start* and *Submit* both refuse one more (`at_most`). A withdrawn application does not count, so withdrawing frees a place while the form is open."
 - **AD4-3** → same *Applying* heading: "Each application is a new record with its own answers and dossier; starting another leaves earlier ones as they were. A withdrawn application is never reopened, and its dossier is kept. An operator's *Return to draft* is different: the same application becomes a draft again and keeps its dossier and ID."
-- **AD4-4** → *architecture* "Form": "The form engine is Apply Desk's own, not a package shared with Review Robin."
+- **AD4-4** → *architecture* "Form": "The form engine is Apply Desk's own, not a package shared with Review Robin; where a field rule differs from Review Robin's, the section stating the rule says so."
+- **58d** → *applications* "The Evaluations page", *Detached*: "A detached gate is not linked again to the session it left."
 
 ## The data model draft's stale spots
 
