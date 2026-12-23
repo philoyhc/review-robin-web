@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, make_url, text
+from sqlalchemy import Connection, create_engine, make_url, text
 from starlette.testclient import TestClient
 
 from cordware.settings import identity_settings
@@ -94,44 +95,123 @@ def _fake_super_admin(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(identity_settings, "super_admin_emails", [])
 
 
+@pytest.fixture(scope="session")
+def _seeded_file(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Where this worker keeps its seeded SQLite database: the first test that
+    wants the samples builds it, and every later one starts from a copy."""
+    return tmp_path_factory.mktemp("applydesk") / "seeded.db"
+
+
+class _SeededTables:
+    """The same on Postgres: the seeded rows, kept in a schema beside
+    `public` and copied back, with every sequence where the seed left it."""
+
+    def __init__(self) -> None:
+        self.kept = False
+        self._sequences: dict[str, tuple[int, bool]] = {}
+
+    def keep(self, connection: Connection) -> None:
+        from applydesk import models
+
+        connection.execute(text("DROP SCHEMA IF EXISTS seeded CASCADE"))
+        connection.execute(text("CREATE SCHEMA seeded"))
+        for table in models.Base.metadata.sorted_tables:
+            connection.execute(
+                text(f'CREATE TABLE seeded."{table.name}" AS TABLE public."{table.name}"')
+            )
+        names = connection.execute(
+            text("SELECT sequencename FROM pg_sequences WHERE schemaname = 'public'")
+        ).scalars()
+        for name in names.all():
+            row = connection.execute(text(f'SELECT last_value, is_called FROM public."{name}"'))
+            last, called = row.one()
+            self._sequences[name] = (last, called)
+        self.kept = True
+
+    def put_back(self, connection: Connection) -> None:
+        """Into tables just emptied, parents first."""
+        from applydesk import models
+
+        for table in models.Base.metadata.sorted_tables:
+            columns = ", ".join(f'"{c.name}"' for c in table.columns)
+            connection.execute(
+                text(
+                    f'INSERT INTO public."{table.name}" ({columns})'
+                    f' SELECT {columns} FROM seeded."{table.name}"'
+                )
+            )
+        for name, (last, called) in self._sequences.items():
+            connection.execute(
+                text("SELECT setval(CAST(:name AS regclass), :last, :called)"),
+                {"name": f'public."{name}"', "last": last, "called": called},
+            )
+
+
+@pytest.fixture(scope="session")
+def _seeded_tables() -> _SeededTables:
+    return _SeededTables()
+
+
+def _seed() -> None:
+    from applydesk import db, seed
+
+    session = db.new_session()
+    # Settings recorded, as the localhost seed records them (segment
+    # AD2B rung 3): Details saves against them and refuses a code
+    # another exercise holds.
+    seed.seed(session)
+    session.close()
+
+
 @pytest.fixture(autouse=True)
 def applydesk_db(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     request: pytest.FixtureRequest,
     _applydesk_postgres: str | None,
+    _seeded_file: Path,
+    _seeded_tables: _SeededTables,
+    _fake_super_admin: None,
 ) -> Iterator[None]:
     """Apply Desk's database as a fresh SQLite file for every test, its
     tables made from the models (the migration is round-tripped in
     `test_applydesk_db.py`): the gate reads it (segment AD2A), so no test
     may reach a developer's `./applydesk.db`. With ``TEST_DATABASE_URL``
     on Postgres (`ci-postgres`), it is that run's own database, every
-    table emptied before each test (AD-128)."""
+    table emptied before each test (AD-128).
+
+    The fake identity owns the sample exercises in the ordinary way, as
+    Local Operator does after `python -m applydesk.seed`: the super-admin
+    reaches no exercise it holds no role on (segment AD2M). A test of an
+    unloaded database asks for `unseeded`.
+
+    The seed takes about a second, far longer than most tests, so each
+    worker runs it once and every later test starts from a copy."""
     from applydesk import db, models
 
-    url = _applydesk_postgres or f"sqlite:///{tmp_path / 'applydesk.db'}"
-    monkeypatch.setenv("APPLYDESK_DATABASE_URL", url)
+    file = tmp_path / "applydesk.db"
+    monkeypatch.setenv("APPLYDESK_DATABASE_URL", _applydesk_postgres or f"sqlite:///{file}")
     db.engine.cache_clear()
     db._sessions.cache_clear()  # pyright: ignore[reportPrivateUsage]  -- reset between tests
+    seeded = "unseeded" not in request.fixturenames
     if _applydesk_postgres:
         names = ", ".join(f'"{t.name}"' for t in models.Base.metadata.sorted_tables)
         with db.engine().begin() as connection:
             connection.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+            if seeded and _seeded_tables.kept:
+                _seeded_tables.put_back(connection)
+        if seeded and not _seeded_tables.kept:
+            _seed()
+            with db.engine().begin() as connection:
+                _seeded_tables.keep(connection)
+    elif seeded and _seeded_file.exists():
+        shutil.copyfile(_seeded_file, file)
     else:
         models.Base.metadata.create_all(db.engine())
-    # The fake identity owns the sample exercises in the ordinary way, as
-    # Local Operator does after `python -m applydesk.seed`: the super-admin
-    # reaches no exercise it holds no role on (segment AD2M). A test of an
-    # unloaded database asks for `unseeded`.
-    if "unseeded" not in request.fixturenames:
-        from applydesk import seed
-
-        session = db.new_session()
-        # Settings recorded, as the localhost seed records them (segment
-        # AD2B rung 3): Details saves against them and refuses a code
-        # another exercise holds.
-        seed.seed(session)
-        session.close()
+        if seeded:
+            _seed()
+            db.engine().dispose()
+            shutil.copyfile(file, _seeded_file)
     yield
     db.engine().dispose()
     db.engine.cache_clear()
