@@ -3,7 +3,7 @@
 far today is through it, and its items in words every participant
 reads (segment AD1S: each item names its audience, never *you*).
 Nothing operator-only goes in (panels, rules, pairs, modes), so one shape
-serves both pages. Today is `clock.today`, in the exercise's timezone.
+serves both pages. Today is `sample_data.today`'s.
 """
 
 from __future__ import annotations
@@ -114,7 +114,7 @@ def of(e: Exercise, today: date | None = None, applicant: bool = False) -> Timel
     for an ``applicant``, only the stages *Shown to candidates* (ruling 46).
     Create dossiers is on neither page's timeline: a setup stage, Home
     gives it the operator's lead row (segment AD2Z, `home_ops.lead`)."""
-    today = today or clock.today(sample_data.timezone(e))
+    today = today or sample_data.today(e)
     plan = stages.plan_of(e.public_id)
     kept = [st for st in plan.stages if not st.candidates and (st.shown or not applicant)]
     # A stage's declared start and end (segment AD1K): typed, no parsing.

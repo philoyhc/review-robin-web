@@ -233,9 +233,9 @@ or the first change, records them (`exercise.settings_recorded`).
   blind review once a gate's stage is published. Who may apply is the Form's,
   refused while its stage is published (`exercises.set_eligibility`), and
   a published stage's gates are not reordered (`process_store`).
-- **Dates.** `applydesk/clock.py`: today is the sample's fixed day while the
-  sample's stages stand (`clock.FROZEN`), else the wall clock's in the
-  exercise's timezone.
+- **Dates.** `applydesk/clock.py`: today is the wall clock's in the
+  exercise's timezone, and a sample exercise's a fixed day (`clock.FROZEN`);
+  pages ask `sample_data.today` and `sample_data.midday`.
 
 ### Process
 

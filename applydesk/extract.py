@@ -25,7 +25,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
-from applydesk import clock, dossier_fields, locks, sample_data, stages, workflow
+from applydesk import dossier_fields, locks, sample_data, stages, workflow
 from applydesk.applications import answered_form, stored_answers
 from applydesk.sample_data import Exercise
 
@@ -148,7 +148,7 @@ def zip_name(e: Exercise, kind: str, on: date | None = None, ext: str = "zip") -
     """``<code>_<kind>_<date>.zip`` (Semantics), e.g. ra_2027_extract_2026-11-18.zip;
     ``ext`` names another file the same way (Dossiers' CSV, AD-66). Dated
     by the one clock, in the exercise's timezone (AD-40)."""
-    day = on or clock.today(sample_data.timezone(e))
+    day = on or sample_data.today(e)
     return f"{slug(e.code or e.public_id)}_{kind}_{day.isoformat()}.{ext}"
 
 

@@ -1,11 +1,11 @@
 """Apply Desk's one clock and its date words (segment AD2B rung 4,
 AD-40 and AD-97).
 
-Today is the sample's fixed day while the sample stands: its stages,
-outcomes and gates are dated around it (the model exercise is mid
-Stage 3, ruling 30). `FROZEN` holds that day; set to None (AD2G, once
-stages are stored), today is the wall clock's, in the exercise's own
-timezone, so a stage's state turns at its local midnight.
+Today is the wall clock's, in the exercise's own timezone, so a stage's
+state turns at its local midnight. A sample exercise's is a fixed day,
+`FROZEN`: its stages, outcomes and gates are dated around it (the model
+exercise is mid Stage 3, ruling 30). Pages ask `sample_data.today` and
+`sample_data.midday`, which know a sample from an ordinary exercise.
 
 Every page words a date through here:
 - `short(d)`: a day within its context's year, "4 Dec";
@@ -21,20 +21,20 @@ from zoneinfo import ZoneInfo
 
 #: The sample's today: the day its stages, outcomes and gates are dated around.
 SAMPLE_TODAY = date(2026, 11, 17)
-#: Today while the sample's dates stand (None: the wall clock's).
+#: Today in a sample exercise (None: the wall clock's there too).
 FROZEN: date | None = SAMPLE_TODAY
 
 
-def today(zone: str) -> date:
-    """Today, in `zone` (an IANA name)."""
-    if FROZEN is not None:
+def today(zone: str, *, sample: bool = False) -> date:
+    """Today, in `zone` (an IANA name); a ``sample`` exercise's fixed day."""
+    if sample and FROZEN is not None:
         return FROZEN
     return datetime.now(ZoneInfo(zone)).date()
 
 
-def midday(zone: str) -> datetime:
-    """Midday of today, naive, as the sample's stage dates are."""
-    return datetime.combine(today(zone), time(12))
+def midday(zone: str, *, sample: bool = False) -> datetime:
+    """Midday of `today`, naive, as stage dates are."""
+    return datetime.combine(today(zone, sample=sample), time(12))
 
 
 def short(d: date | datetime) -> str:
