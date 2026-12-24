@@ -58,7 +58,7 @@ from app.services import invitations as invitations_service
 from app.services import session_lifecycle as lifecycle
 from app.services.email_send import AppMailTransport
 
-from ._invites import invites_still_ahead
+from ._invites import invites_still_ahead, invites_unscheduled
 
 _log = logging.getLogger(__name__)
 
@@ -68,6 +68,7 @@ DISPATCH_PER_PASS = 20
 #: Why a scheduled row is not sent after all.
 SESSION_CLOSED_MESSAGE = "Not sent: the session was no longer open when its time came."
 START_MOVED_MESSAGE = "Not sent: Start moved while it waited, and a later invitation is scheduled."
+UNSCHEDULED_MESSAGE = "Not sent: automatic invitations were turned off while it waited."
 REVIEWER_CLOSED_MESSAGE = "Not sent: the reviewer was closed early."
 REVIEWER_GONE_MESSAGE = "Not sent: the reviewer is no longer active with an assignment."
 REVIEWER_DONE_MESSAGE = "Not sent: the reviewer had submitted by the time it was due to go."
@@ -341,6 +342,9 @@ def dispatch_scheduled(
                 if reviewer.id not in incomplete[review_session.id]:
                     _refuse(db, row, REVIEWER_DONE_MESSAGE)
                     continue
+            elif invites_unscheduled(review_session):
+                _refuse(db, row, UNSCHEDULED_MESSAGE)
+                continue
             elif invites_still_ahead(db, review_session, now=current):
                 _refuse(db, row, START_MOVED_MESSAGE)
                 continue

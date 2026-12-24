@@ -230,7 +230,7 @@ Today's `email_outbox` table is the audit log. Its shape:
 | `invitation_id` | FK | Which invitation row this send is for. Nullable, on the same two grounds. |
 | `kind` | enum | Canonical set `EMAIL_OUTBOX_KINDS` — `invitation`, `reminder`, `responses_received`. |
 | `to_email` | text | The recipient. |
-| `cc_emails` / `bcc_emails` | text, comma-separated | Populated from the editor's CC / BCC overrides at queue time. |
+| `cc_emails` / `bcc_emails` | text, comma-separated | Populated from the editor's CC / BCC overrides at queue time; a scheduled row's are written again at its send (`spec/lifecycle.md` §8.3). |
 | `subject` | text | The merged subject. |
 | `body` | text | The merged body. |
 | `status` | enum | Canonical set `EMAIL_OUTBOX_STATUSES` — `{queued, sending, sent, failed}`. **Recorded** is `queued`: an enqueue path wrote the row. The dispatcher claims a `queued` row by a conditional update to `sending`, sends only a row it claimed, then stamps `sent` or `failed`. A row left `sending` by a request that died reads as such and is retried only by hand. **Recorded, sent and failed** are these three states; a recorded email is not a sent one. |

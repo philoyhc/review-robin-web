@@ -966,7 +966,10 @@ def has_sent_invitations(db: Session, session_id: int) -> bool:
 REMINDER_KIND = "reminder"
 RESPONSES_RECEIVED_KIND = "responses_received"
 
-_INVITE_URL_PATTERN = re.compile(r"https?://\S+/me/invite/[A-Za-z0-9_\-]+")
+_INVITE_URL_PATTERN = re.compile(
+    # One URL only: never from an earlier one that runs into it unspaced.
+    r"https?://(?:(?!https?://)\S)+?/me/invite/[A-Za-z0-9_\-]+"
+)
 
 
 def _most_recent_invitation_outbox(db: Session, invitation_id: int) -> EmailOutbox | None:

@@ -600,3 +600,39 @@ def test_a_second_entry_ahead_on_the_same_start_does_not_stop_the_first(db: Sess
     rs.invite_offsets = [*(rs.invite_offsets or []), "-PT1M"]
     db.commit()
     assert len(_send(db)) == 1
+
+
+def test_an_invitation_waiting_when_auto_send_is_turned_off_is_not_sent(db: Session) -> None:
+    rs = _queued_invites(db, "item2-turned-off")
+    rs.invite_offsets = None
+    db.commit()
+    assert _send(db) == []
+    [row] = _rows(db, rs)
+    assert (row.status, row.error_message) == ("failed", _dispatch.UNSCHEDULED_MESSAGE)
+
+
+def test_an_invitation_waiting_goes_though_start_was_cleared(db: Session) -> None:
+    """A scheduled activation that finds the session in draft clears Start."""
+    rs = _queued_invites(db, "item2-start-cleared")
+    rs.scheduled_activate_at = None
+    db.commit()
+    assert len(_send(db)) == 1
+
+
+def test_an_unrecorded_entry_already_due_on_the_new_start_does_not_refuse(db: Session) -> None:
+    rs = _queued_invites(db, "item2-due-unrecorded")
+    rs.scheduled_activate_at = datetime.now(UTC) + timedelta(days=2)
+    rs.invite_offsets = ["-P3D", "-P1D"]
+    db.commit()
+    assert len(_send(db)) == 1
+
+
+def test_a_link_written_against_another_url_is_not_doubled(db: Session) -> None:
+    rs = _due_invites(db, "item2-tight-links", reviewers=1)
+    rs.email_template_overrides = {"invitation_body": "[$invite_url]($invite_url)"}
+    db.commit()
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    [row] = _rows(db, rs)
+    queued = row.body
+    [message] = _send(db)
+    assert message.body == queued and message.body.count("/me/invite/") == 2

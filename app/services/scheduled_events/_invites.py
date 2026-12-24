@@ -97,11 +97,19 @@ def invites_still_ahead(db: Session, session: ReviewSession, *, now: datetime) -
     the entry ahead queues it again (findings L1, 2026-12-23)."""
     if session.scheduled_activate_at is None:
         return False
-    if not any(
-        fire_at is not None and fire_at > now for *_, fire_at in _resolve_invite_fires(session)
-    ):
+    fires = [fire_at for *_, fire_at in _resolve_invite_fires(session) if fire_at is not None]
+    # All ahead: one already due, recorded or not, is this Start's own.
+    if not fires or min(fires) <= now:
         return False
     return not fired_offsets(db, session, "invite", session.scheduled_activate_at)
+
+
+def invites_unscheduled(session: ReviewSession) -> bool:
+    """Whether an operator has since taken the invitations off the
+    schedule: no invite entry is left. A cleared Start says nothing,
+    since activating clears it, and so does a scheduled activation that
+    finds the session in draft."""
+    return not json_list(session.invite_offsets or [])
 
 
 def _observe_scheduled_invites(
