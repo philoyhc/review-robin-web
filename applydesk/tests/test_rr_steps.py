@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from applydesk import db, pairs, rr_store, workflow
-from applydesk.models import AuditEvent, Exercise, Gate, GateTransfer
+from applydesk.models import AuditEvent, Exercise, Gate, GateTransfer, Stage
 from applydesk.tests._host import host_with
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
@@ -108,6 +108,32 @@ def test_set_up_then_send_then_re_send_are_kept() -> None:
         assert types == ["gate.set_up", "gate.sent", "gate.sent"]
     finally:
         session.close()
+
+
+def test_a_re_send_meets_the_ready_check() -> None:
+    """FB1: a sent gate that is no longer ready re-sends nothing, whatever
+    changed since."""
+    client = _client()
+    _approve_g3(client)
+    assert _post(client, "send").status_code == 200
+    session = db.new_session()
+    try:
+        ex = session.scalars(select(Exercise).where(Exercise.public_id == EX)).one()
+        gate = session.scalars(
+            select(Gate).where(Gate.exercise_id == ex.id, Gate.key == "g3")
+        ).one()
+        stage = session.get(Stage, gate.stage_id)
+        assert stage is not None
+        stage.status = "draft"
+        session.commit()
+    finally:
+        session.close()
+    refused = _post(client, "resend", name="RA interviews 2026")
+    assert refused.json() == {
+        "error": "Not re-sent (invalid_setup): Its stage is not published.",
+        "key": "invalid_setup",
+    }
+    assert [t.kind for t in _transfers()] == ["send"]
 
 
 def test_a_send_without_a_set_up_creates_its_session() -> None:

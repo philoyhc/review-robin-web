@@ -775,8 +775,10 @@ stated here.
       marks each question with its reason. The checks:
       - required means not blank;
       - String: its min and max length;
-      - Integer and Decimal: a number (a whole one for Integer) within min and
-        max, on the step counted from min (0 when none);
+      - Integer and Decimal: a number written plainly, in the digits 0 to 9 with an
+        optional minus sign and, for Decimal, a point (never `1e1`, `1_0` or
+        `+5`), within
+        min and max, on the step counted from min (0 when none);
       - List: *Choose one* exactly one of the options, *Choose any* each
         value one of them;
       - Select people: between min and max distinct people (an address in any
@@ -2795,8 +2797,8 @@ seeded sample answers. Downloads are not logged yet (AD3).
     `dossier_id`, applicant and email from its entry, no answers, and its field
     values; an application's field columns are blank. *Last applications* is each applicant's
     last submitted one (Dossiers', ruling 13); *All applications* every
-    submitted one; *Drafts* adds drafts, never a withdrawn application. It
-    always names its applicants. A list answer is one cell, items joined by
+    submitted one; *Drafts* adds every draft, one whose applicant has also
+    submitted included, never a withdrawn application. It always names its applicants. A list answer is one cell, items joined by
     `; ` (Select people: the nominees); a photo its file name. An
     application holding stored answers (`application.answers`) writes those,
     by question key. For one that holds none, where the
