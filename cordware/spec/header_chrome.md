@@ -184,7 +184,7 @@ more than one.
 
 ## 8. Each application's share
 
-**This file is the contract for all four, and the landing page**; each application builds its
+**This file is the contract for every application, and the landing page**; each application builds its
 own bar to it.
 
 - **Review Robin**: every surface, operator and participant (§1).
@@ -213,7 +213,7 @@ own bar to it.
 
 ## 9. What holds
 
-- Every page of the four applications renders the bar of §2, with its
+- Every page of the applications renders the bar of §2, with its
   own icon.
 - Review Robin's bar shows no version, no "Signed in as", no inline
   links; everything they offered is in the account menu.

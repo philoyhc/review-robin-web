@@ -91,10 +91,10 @@ the feature rather than a part of it.
 
 Rehydrate has its **own page**, not a card on Add New Session. It's reached
 from the **Operator Lobby** (`/operator/sessions`): the Filter card's
-button row — today `Clear` · `Add new session` · `Go to Archive`
-(`app/web/templates/operator/sessions_list.html`) — gains a **`Rehydrate`**
-button **between `Add new` and `Go to Archive`**, linking to
-`GET /operator/sessions/rehydrate`. Same `.btn` styling as its siblings.
+button row (`app/web/templates/operator/sessions_list.html`) is `Clear` ·
+`Add new session` · **`Rehydrate`** · `Go to Archive`. `Rehydrate` is a
+`.btn.secondary` linking to `GET /operator/sessions/rehydrate`, rendered
+only while `rehydrate_enabled` is on.
 
 Its own page means there is no create form here for the upload to bleed
 into, and nothing on the page the operator has to be told to ignore.

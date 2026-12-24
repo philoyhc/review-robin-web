@@ -112,8 +112,7 @@ nothing there and the application owns `/`.
 (`cordware/spec/header_chrome.md`; author, 2026-12-07): the Cordware icon,
 the institution name over *Cordware*, a switcher holding only *All
 applications* (marked current), the Light/Dark toggle, the viewer's name
-and an account menu with name, email, *super admin* where it holds, and
-`Sign out` (`/.auth/logout`). It offers no *Switch to …*.
+and the account menu (`cordware/spec/header_chrome.md` §4, §8).
 
 Under the heading *Applications*, a four-column grid: the applications
 fill the first three columns as cards, **in registry order whatever
@@ -283,7 +282,8 @@ Starlette runs no lifespan for a mounted application, so the host does:
 - A failure entering an application's lifespan is logged as
   `host.app_startup_failed` and propagates.
 
-Startup work may also stay in an application's factory. RRW has no lifespan.
+Startup work may also stay in an application's factory. RRW's lifespan
+starts its in-app clock (`spec/lifecycle.md` §8.3).
 
 ## Logging
 

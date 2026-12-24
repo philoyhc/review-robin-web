@@ -1239,8 +1239,7 @@ set. Only reviewees carry a `ProfileLink`, a placeholder under
 
 **No set carries a `settings.csv`, and none is needed.** A new
 session is seeded with a default instrument
-(`ensure_default_instrument`) whose new-model rule defaults to Full
-Matrix, so no rule file is needed: the roster files plus the
+(`ensure_default_instrument`), so no rule file is needed: the roster files plus the
 operator setting that instrument's three Band 1 links (all / all /
 individual — the `Not set` safety gate, `spec/instruments.md`) carry
 a session to `validated` — asserted end-to-end by the demo set's

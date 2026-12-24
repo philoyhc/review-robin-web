@@ -59,6 +59,7 @@ responses. See `spec/rehydrate.md`.
 | `observer_self_fields` | ✅ | ✅ | As `reviewer_self_fields`, row `session.observer_self_fields`: blank restores NULL (the default), `[]` restores "nothing" |
 | `assignment_mode` | ❌ | ❌ | Machine-derived: the Settings CSV drops it, and a clone starts NULL because it copies no assignment rows |
 | `status`, `activated_at`, `created_by_user_id` | — | — | Runtime / identity — intentionally reset |
+| `linked_app` | — | — | Which linked application the session belongs to, set by a handoff alone (`spec/linked_sessions.md`). An import leaves the target's own; a clone is native |
 | `public_id`, `form_key` | — | — | Handle / secret, carried by neither. The Settings CSV does not export them, and its apply leaves the target session's own. A clone draws fresh ones from the column defaults, as every new session does |
 
 ### Instruments (`instruments`)
@@ -71,6 +72,9 @@ responses. See `spec/rehydrate.md`.
 | **`band1_touched_links`** | ✅ | ✅ | `instruments[n].band1_touched_links` in the Settings CSV; clone copies the column |
 | **`self_reviews_active`** (the Assignments page's Self review toggle) | ✅ | ✅ | `instruments[n].self_reviews_active` in the Settings CSV; an older file without the row, or a blank cell, seeds it from the file's `session.self_reviews_active`. Clone copies the column |
 | **`intro_layout`** (the Instruments card's layout chip) | ✅ | ✅ | `instruments[n].intro_layout` in the Settings CSV, an `enum` row; an absent row or blank cell leaves the default `layout_1`, an unknown value is refused. A stored value outside `INTRO_LAYOUTS` exports as `layout_1`. Clone copies the column |
+| **`response_layout`, `display_layout`** (the *Responses* and *Display fields* chips) | ✅ | ✅ | As `intro_layout`, against `RESPONSE_LAYOUTS` (default `columns`) and `DISPLAY_LAYOUTS` (default `across`) |
+| `linked_mode` (a linked instrument's type) | ✅ | ✅ | Exported only when it is not the default `locked` (`spec/csv_contracts.md` §3.3). Inert unless the session is linked |
+| `held_field_keys` (a linked application's fields) | ❌ | ✅ | In no CSV: written by the handoff's create and re-send alone. Inert unless the session is linked |
 | `session_seq` (the stable `Instrument_{N}` number) | ⚠️ | ✅ | Not in the Settings CSV. Import rebuilds the instruments and the column default numbers them 1…n in file order, so a gap (1, 3) or a post-drag sequence (1, 3, 2) comes back renumbered. Clone copies the value verbatim. Both satisfy `uq_instruments_session_seq` (one number per instrument within a session): the import's 1…n are distinct, and the clone's values were unique in the source |
 | `deadline_closed_at`, `cached_group_pair_count/_stamp` | — | — | Runtime / cache |
 | `cached_reconcile_stamp/_stale/_eligible/_self_reviews_excluded` | — | — | Cache. Not in the Settings CSV; the import rebuilds the instruments, so they start NULL, a miss. Clone copies them with the rest of the row, but the stamp hashes the roster and rule-set rows by id, so a copied verdict whose inputs differ reads as a miss and is recomputed |
@@ -88,6 +92,7 @@ responses. See `spec/rehydrate.md`.
 |---|:--:|:--:|---|
 | `field_key`, `label`, `response_type`, `required`, `help_text`, `help_text_visible`, `data_type`, `min`, `max`, `step`, `list_csv`, `visible` | ✅ | ✅ | Inline bounds carried on the response-field row |
 | `validation` (JSON) | ⚠️ | ✅ | Settings-CSV **recomputes** it from the inline bounds on import (derived, not carried); clone copies it verbatim |
+| **`scale`, `scale_labels`** | ✅ | ✅ | `spec/csv_contracts.md` §3.3 |
 | **`branch_mode`** (a parent's `show` / `require`; null reads `show`) | ✅ | ✅ | The Settings CSV exports `require` or blank and imports `require`, `show` or blank (`spec/csv_contracts.md` §3.3); clone and **Replicate instrument** copy it |
 | **`branch_parent_id`, `branch_op`, `branch_value`** (branching) | ✅ | ✅ | The parent goes by `field_key` in the Settings CSV (`spec/csv_contracts.md` §3.3), since ids don't survive an export; clone re-points the parent at its own clone via `response_field_map`. **Replicate instrument** (a same-session duplicate, not a session-porting mechanism) also copies the condition and re-points the parent at its copy |
 
