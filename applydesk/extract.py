@@ -21,12 +21,12 @@ import hashlib
 import io
 import re
 import zipfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
 from applydesk import dossier_fields, locks, sample_data, stages, workflow
-from applydesk.applications import answered_form, stored_answers
+from applydesk.applications import answered_form
 from applydesk.sample_data import Exercise
 
 #: Every application file's first columns: who and when.
@@ -238,6 +238,8 @@ def applications(e: Exercise, rows: str = "last", drafts: bool = False) -> Table
     (author, 2026-12-01: always), its state *By hand*, no application ID
     and no answers."""
     plan = stages.plan_of(e.public_id)
+    # Once, not per row.
+    live, pools = sample_data.form_cards(e.public_id), sample_data.people_pools(e.public_id)
     questions = _questions(e.public_id)
     fields = dossier_fields.of(e.public_id)
     values = dossier_fields.by_dossier(e.public_id)
@@ -255,7 +257,7 @@ def applications(e: Exercise, rows: str = "last", drafts: bool = False) -> Table
             continue
         out.append(
             [a.public_id, a.dossier_id, a.applicant, a.email, a.state, a.submitted]
-            + _answers(e, a, questions)
+            + _answers(e, a, questions, live, pools)
             + [""] * len(fields)
         )
     return application_header(e.public_id), out
@@ -274,6 +276,7 @@ def _form_answer(
     a: sample_data.Application,
     c: sample_data.FormCard,
     asked: tuple[sample_data.FormCard, ...] | None = None,
+    pools: Mapping[str, sample_data.Pool] | None = None,
 ) -> str:
     """An answer the sample does not hold, seeded per application and
     question (module docstring): a Select people question's nominees
@@ -281,7 +284,7 @@ def _form_answer(
     number within its bounds; a photo its file name; text a canned line."""
     n = _seed(a.public_id, c.label)
     if c.type == "people":
-        return "; ".join(sample_data.nominees(e.public_id, a, c.key, asked))
+        return "; ".join(sample_data.nominees(e.public_id, a, c.key, asked, pools))
     if c.type == "list":
         options = [o.strip() for o in c.options.split(",") if o.strip()]
         if not options:
@@ -308,17 +311,18 @@ def _answers(
     a: sample_data.Application,
     questions: tuple[sample_data.FormCard, ...],
     asked: tuple[sample_data.FormCard, ...] | None = None,
+    pools: Mapping[str, sample_data.Pool] | None = None,
 ) -> list[str]:
     """Each question's answer, in order: the applicant's own once saved
     (segment AD4C), several values joined by "; " and a blank one "";
     else the sample's derived one."""
-    stored = stored_answers(a.public_id)
+    stored = a.answers
     if stored is not None:
         return [
             "; ".join(v) if isinstance(v := stored.get(c.key, ""), list) else v for c in questions
         ]
     known = sample_data.answers(e.public_id, a, asked)
-    return [known.get(c.key) or _form_answer(e, a, c, asked) for c in questions]
+    return [known.get(c.key) or _form_answer(e, a, c, asked, pools) for c in questions]
 
 
 def viewed_answers(
