@@ -9,6 +9,7 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, UploadFile
@@ -20,6 +21,7 @@ from applydesk import (
     directory,
     evaluators,
     extract,
+    ids,
     me_lobby,
     participant,
     photos,
@@ -199,7 +201,11 @@ START_SAID = {
     "closed": "Applications are closed.",
     "no_form": "This exercise's form is not published yet.",
     "at_most": "You already hold the most applications this exercise allows.",
+    "again": "Not started: something else changed at the same moment. Try again.",
 }
+
+#: What a save or a withdrawal says when another change won (AP5).
+_LOST = "Not saved: this application changed at the same moment. Check it below and try again."
 
 
 def _row(session: Session, exercise_id: str) -> ExerciseRow:
@@ -240,6 +246,12 @@ def _start(request: Request, exercise_id: str) -> Response:
             path = f"/me/exercises/{exercise_id}?said={refused.key}"
             return RedirectResponse(url_path(request, path), status_code=303)
         session.commit()
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        path = f"/me/exercises/{exercise_id}?said=again"
+    else:
         path = f"/me/exercises/{exercise_id}/applications/{draft.public_id}"
     finally:
         session.close()
@@ -368,8 +380,8 @@ def _save(
     action = str(form.get("action", "save"))
     if action not in ("save", "submit"):
         raise HTTPException(status_code=400)
-    opened_text = str(form.get("revision", ""))
-    if not opened_text.isdigit():
+    opened = ids.revision(str(form.get("revision", "")))
+    if opened is None:
         raise HTTPException(status_code=400)
     photo_refused: dict[str, str] = {}
     session = db.new_session()
@@ -388,17 +400,15 @@ def _save(
             # keeps the draft from being submitted (segment AD4E). The
             # application is locked and its revision checked before any is
             # written, so two first saves take turns (Codex on #4440).
-            row = submissions.guard(session, row, int(opened_text))
+            row = submissions.guard(session, row, opened)
             photo_refused = _pictures(session, exercise, row, person, form, pictures or {})
             if photo_refused:
                 action = "save"
             if action == "submit":
                 known = submissions.known_in(exercise_id, _finder(request))
-                problems = submissions.submit(
-                    session, exercise, row, person, sent, int(opened_text), known
-                )
+                problems = submissions.submit(session, exercise, row, person, sent, opened, known)
             else:
-                submissions.save(session, exercise, row, person, sent, int(opened_text))
+                submissions.save(session, exercise, row, person, sent, opened)
                 problems = {}
         except submissions.Refused as refused:
             # Past the maximum the save stands, its answers kept as a draft
@@ -414,6 +424,12 @@ def _save(
                 request, found, app, sent=kept, said=str(refused), status_code=409
             )
         session.commit()
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        # Redrawn from what is saved, as a stale page is.
+        return _application_page(request, found, app, said=_LOST, status_code=409)
     finally:
         session.close()
     if photo_refused:
@@ -465,6 +481,12 @@ def _withdraw(request: Request, exercise_id: str, application_id: str, reason: s
             fresh = application_or_404(found, application_id)
             return _application_page(request, found, fresh, said=str(refused), status_code=409)
         session.commit()
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        fresh = application_or_404(found, application_id)
+        return _application_page(request, found, fresh, said=_LOST, status_code=409)
     finally:
         session.close()
     path = f"/me/exercises/{exercise_id}/applications/{application_id}?said=withdrawn"

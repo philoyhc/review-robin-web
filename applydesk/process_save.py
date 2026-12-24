@@ -115,9 +115,14 @@ def _when(v: Any, what: str) -> datetime | None:
     if not text:
         return None
     try:
-        return datetime.fromisoformat(text)
+        at = datetime.fromisoformat(text)
     except ValueError:
-        raise Refused(f"{what} is not a date and time.") from None
+        at = None
+    # The page sends the exercise's own local time; one naming a zone is not
+    # comparable with the rest (AP4).
+    if at is None or at.tzinfo is not None:
+        raise Refused(f"{what} is not a date and time.")
+    return at
 
 
 def _span(a: Any, b: Any, what: str) -> StageDates | None:

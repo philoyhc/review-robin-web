@@ -559,6 +559,7 @@ def create_exercise(
 def add_operator(session: Session, exercise: Exercise, actor: Actor, person: Person) -> None:
     """Add `person` as an operator; only the Owner (or the super-admin)."""
     _lock(session, exercise)
+    _not_archived(session, exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only the exercise's Owner adds operators.", key="not_owner")
     if not _allowed(session, person, hold=True):

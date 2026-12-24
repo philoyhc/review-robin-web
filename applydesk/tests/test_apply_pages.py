@@ -10,6 +10,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
 from applydesk import db, local_seed, submissions
 from applydesk.models import Application
@@ -251,3 +252,41 @@ def test_the_typeahead_closes_with_the_form(client: TestClient, open_form: str) 
         f"/applydesk/me/exercises/{open_form}/people", params={"pool": pool, "q": "a"}
     )
     assert closed.status_code == 404
+
+
+def test_a_change_that_loses_a_race_says_so(
+    client: TestClient, open_form: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AP5: a start, save or withdrawal another change beat is said, not a
+    500; any other database error stays one."""
+
+    def busy(*_: object) -> None:
+        raise OperationalError("UPDATE", {}, Exception("database is locked"))
+
+    with monkeypatch.context() as patched:
+        patched.setattr(submissions, "start", busy)
+        got = client.post(f"/applydesk/me/exercises/{open_form}/applications", headers=POST)
+        assert got.status_code == 303 and got.headers["location"].endswith("said=again")
+        assert "Not started" in client.get(got.headers["location"].removeprefix(HERE)).text
+    where = _start(client, open_form).removeprefix(HERE)
+    with monkeypatch.context() as patched:
+        patched.setattr(submissions, "save", busy)
+        patched.setattr(submissions, "withdraw", busy)
+        saved = client.post(where, data={"action": "save", "revision": "0"}, headers=POST)
+        assert saved.status_code == 409 and "changed at the same moment" in saved.text
+        gone = client.post(f"{where}/withdraw", data={}, headers=POST)
+        assert gone.status_code == 409 and "changed at the same moment" in gone.text
+
+    def broken(*_: object) -> None:
+        raise OperationalError("UPDATE", {}, Exception("disk I/O error"))
+
+    monkeypatch.setattr(submissions, "save", broken)
+    with pytest.raises(OperationalError):
+        client.post(where, data={"action": "save", "revision": "0"}, headers=POST)
+
+
+@pytest.mark.parametrize("revision", ["²", "9" * 5000, "-1", ""])
+def test_a_malformed_revision_is_refused(client: TestClient, open_form: str, revision: str) -> None:
+    where = _start(client, open_form).removeprefix(HERE)
+    got = client.post(where, data={"action": "save", "revision": revision}, headers=POST)
+    assert got.status_code == 400

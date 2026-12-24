@@ -58,7 +58,8 @@ from applydesk import (
 )
 from applydesk import exercises as exercise_store
 from applydesk import pairs as pairs_store
-from applydesk.ids import RowId, is_public_id, row_id
+from applydesk.ids import RowId, is_public_id, is_row_id, row_id
+from applydesk.ids import revision as revision_of
 from applydesk.lookups import dossier_or_404, exercise_or_404
 from applydesk.models import Person
 from applydesk.web import (
@@ -220,7 +221,8 @@ def _panel_change(request: Request, action: str, ids: list[str], form: dict[str,
             return form.get(key, [""])[0]
 
         if action == "save":
-            opened = int(first("revision")) if first("revision").isdigit() else -1
+            revision = revision_of(first("revision"))
+            opened = -1 if revision is None else revision
             exercise_store.save_panel(
                 session,
                 ids[0],
@@ -449,10 +451,18 @@ async def _page_json(request: Request, most: int = MAX_BODY) -> Any:
     body = await request.body()
     if len(body) > most:
         raise HTTPException(status_code=413, detail=_TOO_LARGE)
+    return _json_of(body)
+
+
+def _json_of(body: bytes) -> Any:
+    """A page's JSON; 400 when malformed: too deep, or holding half a
+    surrogate pair, which no database column takes."""
     try:
-        return json.loads(body)
-    except (ValueError, RecursionError):  # too deep a body reads as malformed
+        sent = json.loads(body)
+        json.dumps(sent, ensure_ascii=False).encode()
+    except (ValueError, RecursionError):
         raise HTTPException(status_code=400) from None
+    return sent
 
 
 def _made_pools(cards: Any, known: dict[str, Any]) -> set[str]:
@@ -902,7 +912,7 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
                 else svc.already(session, exercise.public_id)
             )
 
-        if action == "add" and isinstance(got.get("person_id"), int):
+        if action == "add" and is_row_id(got.get("person_id")):
             person = session.get(Person, got["person_id"])
             if person is None:
                 raise candidates.Refused("That person is no longer on record; search again.")
@@ -928,7 +938,7 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
                 raise candidates.Refused("The directory no longer has that account; search again.")
             person = people.from_directory(session, found, tenant, actor)
             said = put(person)
-        elif action == "remove" and isinstance(got.get("entry_id"), int):
+        elif action == "remove" and is_row_id(got.get("entry_id")):
             said = (
                 "Removed."
                 if svc.remove(session, exercise.public_id, got["entry_id"], actor)
@@ -1155,10 +1165,7 @@ async def dossiers_proposal(request: Request, exercise_id: str) -> Response:
     body = await request.body()
     if len(body) > _PROPOSAL_BODY:
         raise HTTPException(status_code=413)
-    try:
-        sent = json.loads(body)
-    except (ValueError, RecursionError):  # too deep a body reads as malformed
-        raise HTTPException(status_code=400) from None
+    sent = _json_of(body)
     return await run_in_threadpool(_propose, exercise_id, sent)
 
 
@@ -1223,10 +1230,7 @@ async def dossiers_cells(request: Request, exercise_id: str) -> Response:
     body = await request.body()
     if len(body) > _PROPOSAL_BODY:
         raise HTTPException(status_code=413)
-    try:
-        sent = json.loads(body)
-    except (ValueError, RecursionError):  # too deep a body reads as malformed
-        raise HTTPException(status_code=400) from None
+    sent = _json_of(body)
     return await run_in_threadpool(_save_cells, request, exercise_id, sent)
 
 
@@ -2559,6 +2563,14 @@ def _gate_rr_answer(request: Request, exercise_id: str, gate_key: str, sent: Any
     except rr_store.Refused as why:
         session.rollback()
         return JSONResponse({"error": str(why), "key": why.key}, status_code=409)
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        return JSONResponse(
+            {"error": "Not saved: the card has moved on. Reload and try again."},
+            status_code=409,
+        )
     finally:
         session.close()
     now = rr_store.card(exercise.public_id, found.key)

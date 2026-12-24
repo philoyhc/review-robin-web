@@ -19,6 +19,7 @@ from applydesk.models import Application, AuditEvent, Exercise
 from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
 from applydesk.submissions import Refused
+from cordware.graph import GraphError
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
 
@@ -291,3 +292,17 @@ def test_a_blank_choose_one_is_not_kept() -> None:
     """The page's "No answer" radio sends an empty value: no answer kept."""
     card = _card("list", options="A, B")
     assert submissions._kept((card,), {"q1": ""}) == {}  # pyright: ignore[reportPrivateUsage]  -- the shape a save keeps
+
+
+def test_a_directory_outage_is_not_read_as_nobody_there() -> None:
+    """AP7: neither no directory nor a failed search says *Not found*."""
+
+    class Down:
+        def find_users(self, query: str) -> list[Any]:
+            raise GraphError("network", "down")
+
+    card = _card("people", pool="institution")
+    for finder in (None, Down()):
+        known = submissions.known_in("wa9juxbc2t", finder)
+        said = submissions.problems((card,), {"q1": ["a@x.edu"]}, known)["q1"]
+        assert said.startswith("The directory could not be reached to check a@x.edu.")

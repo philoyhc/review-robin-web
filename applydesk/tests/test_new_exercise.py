@@ -1360,3 +1360,24 @@ def test_a_group_s_stage_is_shown_while_one_gate_is() -> None:
     keyed = [{**st, "key": s.key} for st, s in zip(hidden["stages"], plan, strict=True)]
     assert _post_process(client, made, {"stages": keyed}).status_code == 200
     assert not stages.plan_of(made).stages[1].shown
+
+
+@pytest.mark.parametrize("zone", ["+08:00", "Z"])
+def test_a_process_date_naming_a_zone_is_refused(zone: str) -> None:
+    """AP4: the page sends local times; one with a zone was a 500."""
+    client = _client()
+    made = _create(client)
+    dated = _stage("Review", **{"from": f"2027-01-04T09:00{zone}", "to": f"2027-01-05T09:00{zone}"})
+    refused = _post_process(client, made, {"stages": [dated]})
+    assert refused.status_code == 400 and "not a date and time" in refused.json()["error"]
+
+
+@pytest.mark.parametrize("sent", [{"person_id": 2**70}, {"person_id": True}, {"person_id": 0}])
+def test_a_person_id_no_column_holds_is_never_looked_up(sent: dict[str, object]) -> None:
+    client = _client()
+    made = _create(client)
+    where = f"{LOBBY}/{made}/candidates"
+    added = client.post(where, json={"action": "add", **sent})
+    removed = client.post(where, json={"action": "remove", "entry_id": sent["person_id"]})
+    for got in (added, removed):
+        assert got.status_code == 400 and "malformed" in got.json()["error"]

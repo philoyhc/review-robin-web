@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 
 from applydesk import db, handoff, pairs, rr_store
 from applydesk.models import AuditEvent
@@ -606,3 +607,28 @@ def test_too_many_reviewers_are_refused_not_cut() -> None:
     rows = [[f"r{i}@x.org", 0] for i in range(5001)]
     got = _pull(client, {"state": "ready", "reviewers": rows})
     assert got.status_code == 409 and got.json()["key"] == "unreadable"
+
+
+def test_an_answer_that_loses_a_race_is_refused_not_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AP5: the card's other posts already answer 409."""
+    client = _client()
+    pending = _post(client, "set_up").json()["pending"]
+
+    def busy(*_: object) -> None:
+        raise OperationalError("UPDATE", {}, Exception("database is locked"))
+
+    monkeypatch.setattr(rr_store, "receive", busy)
+    got = _answer(client, pending["transfer"], "created")
+    assert got.status_code == 409 and "Reload and try again" in got.json()["error"]
+
+
+def test_half_a_surrogate_pair_is_malformed() -> None:
+    """AP4: every JSON post is read through one check."""
+    client = _client()
+    for where in (f"{PAGE}/g3/rr/answer", PAGE.replace("evaluations", "dossiers/cells")):
+        got = client.post(
+            where, content=b'{"transfer": "\\ud800"}', headers={"content-type": "application/json"}
+        )
+        assert got.status_code == 400, where
