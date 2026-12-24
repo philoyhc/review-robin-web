@@ -31,6 +31,8 @@ def test_a_published_form_reads_but_does_not_change(page: Page) -> None:
     toggle.click()  # its cards still open, to be read
     assert toggle.get_attribute("aria-expanded") == "true"
     assert page.locator("[data-fb-preview]").is_enabled()
+    save = page.locator("[data-fb-save]")  # FA5: the Outline's Save too
+    assert save.is_disabled() and "is published" in (save.get_attribute("title") or "")
 
 
 def test_an_opened_gate_s_cells_stay_fixed_when_unlocked(page: Page) -> None:

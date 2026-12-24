@@ -2,7 +2,7 @@
    Select people question's *Chosen from* and a gate's evaluators.
    `menu` is the select, `new_box` the *+New panel* box under it; the
    script in `_panel_pick_js.html` wires every pair on the page. A panel
-   made here lives on this page only: nothing is saved until AD2. #}
+   made here is stored by the page's Save (`panels_store.adopt`). #}
 
 {% macro menu(pools, chosen, attrs="", empty="") %}
 <select class="fc-in" data-panel-pick {{ attrs | safe }}>
@@ -28,7 +28,7 @@
     </div>
   </div>
   <p class="np-err" data-np-err aria-live="polite"></p>
-  <p class="muted np-note">Made here, the panel is kept on this page only.</p>
+  <p class="muted np-note">The panel is kept, and added to Panels, when you save this page with it chosen.</p>
   <div class="btnrow">
     <button type="button" class="btn btn-secondary" data-np-act="create">+Panel</button>
     <button type="button" class="btn btn-secondary" data-np-act="cancel">Cancel</button>

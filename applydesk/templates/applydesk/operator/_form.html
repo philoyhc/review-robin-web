@@ -445,7 +445,7 @@
   var root = document.querySelector("[data-form-builder][data-fb-fixed]");
   if (!root) return;
   var why = root.dataset.fbFixed;
-  root.querySelectorAll(".fb-main input, .fb-main select, .fb-main textarea, .fb-main button").forEach(function (c) {
+  root.querySelectorAll(".fb-main input, .fb-main select, .fb-main textarea, .fb-main button, [data-fb-save]").forEach(function (c) {
     if (c.matches("[data-fc-toggle]")) return;
     c.disabled = true;
     c.title = why;
