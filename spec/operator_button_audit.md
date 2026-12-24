@@ -173,7 +173,8 @@ Delete Data / Delete session in the Danger Zone (§5e).
 
 Source: `app/web/templates/operator/session_detail.html` plus the
 included partials `partials/next_action_card.html`,
-`partials/_quick_setup_card.html`, `partials/session_top_nav.html` and
+`partials/_quick_setup_card.html`, `partials/_linked_app_card.html`,
+`partials/session_top_nav.html` and
 `partials/session_setup_status_row.html`.
 
 ### 5a — Workflow card
@@ -192,7 +193,7 @@ each button site carries, and that no site carries an inline style.
 | 147 | Activate session | `<a>` or `<button type="submit">` | `btn` | Primary — anchor to `/validate?activate=1` when warnings need acknowledging, otherwise a direct POST |
 | 148 | Send reminders | `<button type="submit">` | `btn` | Primary |
 | 149 | Revert to draft | `<button type="submit">` | `btn secondary` | Secondary — two sites, per state |
-| 149a | Revert to draft (every revert form: Workflow card, Instruments, roster lock card) | Also reopen the N reviewers closed early | `<input type="checkbox" name="reopen_closed_early">` | — (a checkbox, not a `.btn`) | — | Unticked by default; rendered only while at least one reviewer is closed early. Ticked, the revert clears every `closed_early_at` (`spec/lifecycle.md` §2.5) |
+| 149a | Also reopen the N reviewers closed early | `<input type="checkbox" name="reopen_closed_early">` | — | — (a checkbox, not a `.btn`). On every revert form: Workflow card, Instruments, roster lock card. Unticked by default; rendered only while at least one reviewer is closed early. Ticked, the revert clears every `closed_early_at` (`spec/lifecycle.md` §2.5) |
 | 150 | Close session | `<button type="submit">` | `btn secondary` | Secondary |
 | 284 | Close again | `<button type="submit">` | `btn secondary` | Secondary — label `Close<br>again` on two lines; Draft only, when the session has run and its end has passed or there is none (`spec/workflow_card.md`). Asks first with a browser confirm when closing would start a release at once |
 | 151 | Release responses | `<button type="submit">` | `btn secondary` | Secondary |
@@ -200,6 +201,7 @@ each button site carries, and that no site carries an inline style.
 | 153 | Archive session | `<button type="submit">` | `btn alert` | **Outline-amber** — serious but recoverable, per §6 |
 | 154 | Regenerate & prepare | `<button type="submit">` | `btn destructive` | **Destructive** — it deletes the saved responses on the pairs it drops |
 | 155 | Cancel | `<a>` | `btn secondary` | **Secondary** — the mandatory Cancel on an inline `.banner.banner-warning`, per `spec/ui_elements.md` §5a |
+| 285 | Mark as done | `<button type="submit">` | `btn secondary` | Secondary — one per due line (`spec/workflow_card.md`); posts `/workflow/due-done` |
 
 ### 5b — Session Details card (`#session-config`)
 
@@ -264,6 +266,15 @@ shown, no display/edit swap; full contract in `spec/session_owners.md`.
 Rows 188, 189 and 191 — the card's staged **Save**, **Cancel** and a
 `<noscript>` Remove fallback — are retired with the staging; the
 numbers are not reused.
+
+### 5g — Linked application card (`#linked-app-card`)
+
+Source: `partials/_linked_app_card.html`. Renders only on a linked
+session (`spec/linked_sessions.md`).
+
+| # | Card | Label | Element | CSS class | Canonical | Notes |
+|---|---|---|---|---|---|---|
+| 286 | Linked application | Unlink | `<button type="submit">` | `btn alert` | Outline-amber | Posts `/unlink`, behind a browser `confirm` |
 
 ---
 
@@ -531,6 +542,7 @@ Source: `app/web/templates/operator/session_setupinvite.html`.
 | 65 | Email composer (per-field reset) | Reset {{ row.field }} to default | `<button type="submit">` | `btn-reset` | Inline text-button (`.btn-reset`) | Canonical link-styled inline button — reverts a single field without exiting the editor |
 | 66 | Email composer actions (bottom-left) | Cancel | `<a>` | `btn secondary` | Secondary | Returns to Session Home |
 | 67 | Email composer actions (bottom-left) | Save | `<button type="submit">` | `btn secondary` | Secondary | Disabled until a composer field is touched; posts `/setup-invite` |
+| 287 | Email composer actions (bottom-left) | Send a test to me | `<button type="submit" formaction>` | `btn secondary` | Secondary | Posts the composer form, as edited and unsaved, to `/setup-invite/send-test` (`spec/email_template_editor.md`) |
 
 ---
 
@@ -634,6 +646,7 @@ Source: `app/web/templates/operator/session_invitations.html`.
 | 87o | Bulk actions block → End form | Cancel | `<a>` | `btn secondary` | Secondary | Closes the form (`?bulk=open`), keeping the block open |
 | 87p | Bulk actions block (Closed, before release) | Remove extensions | `<button type="submit">` | `btn alert` | Outline-amber | Serious but recoverable (the operator can extend again). `POST .../invitations/bulk/remove`, no confirm |
 | 87q | Table card → pager | Show all N / Show 200 per page | `<a>` in `.table-showing-hint` | — (a plain link, not a `.btn`) | **Not `.btn`** | *Show all N* (`?show=all`) follows the pager cluster while an unfiltered view is paged; once shown, *Showing all N · Show 200 per page* returns to paging. Neither renders under a filter. Invitations only |
+| 288 | Share the session link | Copy link | `<button type="button">` | `btn secondary` | Secondary | Copies the link box's text; a status line beside it says whether it copied (`spec/operations_pages.md` "Share the session link card") |
 
 **The page body carries no bulk-action bar**; the Bulk actions block above
 sits inside the table card and acts on reviewer End and early close only.
@@ -737,7 +750,10 @@ here acts client-side; the card's bulk Save (#52) writes the rule.
 
 Source: `app/web/templates/_partials/top_bar.html` (the avatar's menu).
 Renders on every page (operator + participant); only the operator view
-is enumerated here.
+is enumerated here. The bar's own controls — the area switcher, the
+Light / Dark toggle and, on a local run, the menu's *Switch to …*
+entries — are host chrome, listed in `cordware/spec/header_chrome.md`
+§§2–4 and not here.
 
 | # | Card | Label | Element | CSS class | Canonical | Notes |
 |---|---|---|---|---|---|---|
@@ -832,10 +848,11 @@ on every selected row, all or nothing (`spec/permissions.md` §4.1).
 | 115 | Workspace users — row expander | Remove from all sessions | `<button type="submit">` | `btn secondary` | Secondary | Under `Operator:`. Renders when every selected row owns at least one session, is the sole owner of none (`data-sole-owner-count`), and none is a super-admin; the server refuses the batch when `sole_owner` would leave a session with no owner after every selected row is detached. |
 | 116 | Workspace users — row expander | Promote / Demote | `<button type="submit">` | `btn secondary` | Secondary | Two buttons, each under `Admin:`, rendered only when the actor can manage admins (`data-can-manage-admins`). `Promote` when every selected row is under **Operators**; `Demote` when every one is under **Admins** and none is a super-admin. A row with no role is never offered Promote (`not_operator`). `last_admin` judges the state after the batch, and `still_owner` refuses it while a row with no Operator flag owns a session. |
 | 117 | Workspace users — row expander | Delete | `<button type="submit">` | `btn destructive` | Destructive | Hard-deletes the `users` rows. Renders for any selection with no super-admin and no row with history (`data-has-history`, the Accounts category rule's history: created a session, owns one, or acted in the audit log), after the group label `\|`; with history in the selection, a muted line takes the confirm's place instead (*This user has sessions or audit-log activity and cannot be deleted.*; for several rows *These users have …* when all have history, else *1 of these users has …* or *N of these users have …*); ships `disabled` behind the `Yes, delete these` confirm beside the count (`data-delete-confirm` / `data-delete-btn="users-bulk-delete"`), and the route re-checks `confirm == "true"` (**400**). Server guards `owns_sessions`, `has_history` (created a session or acted in the audit log), `protected_super_admin` and `last_admin` refuse the whole batch; between them the first two refuse exactly the rows the expander's history rule hides Delete for. The redirect omits `?selected=`. |
+| 289 | Workspace users — row expander | Set unit | `<button type="submit">` | `btn secondary` | Secondary | Under `Unit:`, after a text box. Renders when every selected row is under **Operators** or **Admins**; an empty box clears the Unit. Enter in the box presses it (`spec/permissions.md` §4.1) |
 
 Notes:
 
-- **Group labels.** `Operator:` / `Admin:` / `|` are muted text spans
+- **Group labels.** `Operator:` / `Admin:` / `Unit:` / `|` are muted text spans
   inside `.row-expander-actions.is-labelled`, and each renders only when
   its group has a button for the selection, so a selection that offers
   only `Demote` shows `Admin:` and nothing else. The `|` labels Delete
@@ -876,7 +893,7 @@ Sys-admin-gated.
 | 277 | Filter strip (left column) | `info` / `warning` / `error` | `<label>` around a hidden `severity` checkbox | `pill tag-chip status-chip-{value}` | **Not `.btn`** — on/off chips in a status color (`spec/ui_elements.md` §9) | After `Event type \|` and a `Severity` label, on one line above the event-type list. Pale status tint when off, solid status fill when on; none on is no severity filter. Each carries `title="Show {value} events"`. |
 | 119 | Audit log card heading | Download CSV | `<a download>` | `btn secondary` | Secondary | Links (GET) to `/operator/sessions/{id}/export/audit_log.csv`; the URL forward-carries the active filter set, and `tz` when the page reads in UTC, so the CSV holds the rows on screen. |
 | 120 | Filter strip (right column) | Apply filters | `<button type="submit">` | `btn secondary` | Secondary | Right-aligned under the From / To dates in a `.btn-pair.audit-filter-actions`; **Secondary, never Primary**, so it doesn't compete with the Download CSV button up at the card heading. |
-| 121 | Filter strip (right column) | Clear | `<a>` | `btn secondary` | Secondary | Always rendered, inline before Apply filters (20H Item 3). Resets to the canonical viewer URL, keeping only `tz=utc` when the page reads in UTC. |
+| 121 | Filter strip (right column) | Clear | `<a>` | `btn secondary` | Secondary | Always rendered, inline before Apply filters. Resets to the canonical viewer URL, keeping only `tz=utc` when the page reads in UTC. |
 | 122 | Per-row detail | (expander) | `<summary>` inside `<details>` | `audit-detail summary` | Inline disclosure (custom) | Inline expander surfacing the canonical audit detail envelopes in human-readable sections + raw JSON in a nested `<details>`. Not a `.btn` but interactive — listed for completeness. |
 | 250 | Below the table | Older events → | `<a>` | `chrome-link` | **Not `.btn`** — `chrome-link` reused in page content, as #187 | Renders only when a further page of events exists; carries the cursor and the active filter set |
 
