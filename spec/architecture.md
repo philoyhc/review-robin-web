@@ -760,7 +760,8 @@ decide both again under the session lock (`spec/lifecycle.md` §3.1).
 built; `spec/audience_and_identity_model.md` "Auth posture"). The route
 looks up the invitation by token hash (404 when unknown, its reviewer
 is inactive or its session is archived), refuses with **403** + a dedicated page if the signed-in
-user's email doesn't match the invitation's reviewer email, and
+user isn't the invitation's reviewer (`spec/audience_and_identity_model.md`
+"Identity match"), and
 otherwise stamps `opened_at` once and 303s to `/me/sessions/{id}`.
 
 The `email_outbox` table records each email the app means to send.
@@ -769,7 +770,9 @@ it (`queued` → `sending`, a conditional update, so a row is sent once)
 and sends it in the same request through the signed-in operator's
 delegated Graph mailbox (`cordware/graph.py`, `app/services/email_dispatch.py`;
 `spec/email_infra_options.md`), then stamps `sent` or `failed` and writes
-`email.sent` / `email.send_failed`. Bulk sends are off until 14G,
+`email.sent` / `email.send_failed`. Rows a scheduled pass queued are sent
+by the in-app clock instead, as the host's notifications mailbox
+(`spec/lifecycle.md` §8.3). Bulk sends are off until 14G,
 whatever `RRW_BULK_SEND` says, and the responses-received confirmation stays `queued`.
 The sys-admin outbox page reads the table in any environment.
 
@@ -783,9 +786,8 @@ coverage on the **Responses** page (reviewee-centric); see
 lands somewhere real.
 
 A reviewer is **incomplete** iff their session pill is anything other
-than `submitted` — i.e. any of "never opened", "opened but not
-submitted", or "submitted-with-warn-override that still has missing
-required" classify them as incomplete. The Workflow card's **Send
+than `submitted` — i.e. "never opened" and "opened but not submitted"
+alike. The Workflow card's **Send
 reminders** stepper action targets every incomplete
 reviewer session-wide; the Invitations page's per-row **Send
 reminder** button (`POST /operator/sessions/{id}/invitations/{iid}/remind`)
@@ -848,6 +850,7 @@ are in `spec/setup_pages.md`, `spec/session_home.md` and
   - the services `reviewers.create_reviewer` / `update_reviewer`,
     `roster_bulk`'s status and delete paths, `csv_imports`' reviewer save,
     merge and delete-all, `session_clone`, `participant_info.set_self_fields`,
+    `directory_recheck.recheck`,
     and the Settings CSV apply (`session_config_io.apply_session_config`,
     whose reviewer self-fields and labels reach the mirror);
   - the reviewer tag-label save, a route helper (`roster_import._save_field_labels`).
@@ -1302,9 +1305,10 @@ is. Every write from that date onward is canonical.
   `require_reviewer_in_session` gates the reviewer write-path. All
   refuse with a bare **404**, indistinguishable from an unknown session
   id, so a signed-in stranger cannot enumerate session ids by reading
-  status codes. They match the signed-in user's email
-  (case-insensitive) against the session roster and require the row
-  to be `active`.
+  status codes. They match the signed-in user against the session roster
+  (by object ID for a row bound to a directory account, else by email:
+  `spec/audience_and_identity_model.md` "Identity match") and require the
+  row to be `active`.
 
 ## Implementation principles
 

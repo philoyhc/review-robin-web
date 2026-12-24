@@ -33,7 +33,7 @@ outbox surfaces.
 
 Each host page sets `next_action_return_to` to its slug so that
 every POST the card emits — `/workflow/prepare`, `/workflow/activate`,
-`/workflow/close`, `/workflow/release-responses`, `/workflow/stop-release`,
+`/workflow/close`, `/workflow/close-again`, `/workflow/release-responses`, `/workflow/stop-release`,
 `/workflow/archive`, `/revert`,
 `/invitations/send-all`, `/invitations/remind-incomplete`,
 `/workflow/due-done` —
@@ -125,8 +125,7 @@ returns:
   many follow, or empty). The line then quotes that error in place of
   the generic sentence, with *N more on the Validate page* linking
   there when there are more. The message is read from the setup as it
-  is now, never from the URL, which carries only the code (findings
-  O7). With no error left, the generic sentence stays.
+  is now, never from the URL, which carries only the code. With no error left, the generic sentence stays.
 
   A `close_again` failure at the `validate` step reads its error from
   `close_again.blocking_errors` instead (validation without the past-End
@@ -157,7 +156,7 @@ returns:
   built by `build_auto_send_reminders_caption`. Drives the auto-
   send reminders signal line.
 - `bulk_send_enabled` / `bulk_off_line` — whether bulk email may run,
-  false until 14G whatever `RRW_BULK_SEND` says (findings L2), and the
+  false until 14G whatever `RRW_BULK_SEND` says, and the
   line shown while it is off (`email_dispatch.bulk_send_enabled`,
   `BULK_OFF_LINE`).
 - `due_lines` — `list[dict]`, built by `build_due_lines` from
@@ -675,13 +674,12 @@ States 7's copy names Revert to draft.
   `/operator/sessions/{id}/invitations/send-all` via
   `next-action-send-invites-form`, which calls
   `invitations.send_all_invitations`. **It renders disabled until
-  14G, whatever `RRW_BULK_SEND` says** (findings L2), with
+  14G, whatever `RRW_BULK_SEND` says**, with
   `BULK_OFF_LINE` as its hover title, and the route answers 409 before
   reaching the service; see "Bulk email off" below. Under the session lock the service lists
   `invitations.list_sendable_invitations` — every `pending`
   invitation whose reviewer is **still** assigned and active — sends
-  each via `invitations.send_invitation`, and commits once (findings
-  Bc5). A reviewer
+  each via `invitations.send_invitation`, and commits once. A reviewer
   inactivated or dropped from every included assignment after being
   invited keeps their row and is skipped, not deleted.
 
@@ -725,7 +723,7 @@ only (409 otherwise), each decided again under the session lock by the
 invitation service (`spec/lifecycle.md` §3.1).
 
 **Bulk email off.** Until 14G wires paced bulk dispatch, whatever
-`RRW_BULK_SEND` says (findings L2: on, the routes stamped invitations
+`RRW_BULK_SEND` says (on, the routes stamped invitations
 `sent` and queued outbox rows that nothing dispatched), the two bulk buttons stay
 visible, disabled, rather than hidden: this departs from the card's
 hide-inactive rule on purpose, because the operator asked for them
@@ -751,7 +749,8 @@ per row on Invitations.
     `ready → draft` or `expired → draft` (it accepts
     both starting states), audit `session.reverted_to_draft`.
     Instruments flip `accepting_responses = False`; responses
-    are preserved.
+    are preserved. With reviewers closed early, the card also shows
+    the reopen checkbox (`spec/lifecycle.md` §2.5).
 
 ### Close / Release / Stop / Archive buttons
 
@@ -1030,14 +1029,6 @@ no caption: the trigger skips every entry (`linked_app_email_off`,
 | set | set | yes | yes | ✓ "Auto-send scheduled at «X». System will dispatch automatically; you can also Send all now." |
 
 In this table **Prepared?** follows the trigger: `validated` or `ready`.
-**Known defect** (`guide/segment_14G_scheduled_email.md` Item 3): the
-caption builder tests `is_draft` and then `is_ready`, so it treats
-`expired` and `archived` as prepared — with invitations it shows those
-states the ✓ "System will dispatch automatically" row, without them the
-`validated` row's ⚠ copy — while the trigger skips both with
-`not_prepared` (an inline `is_validated` / `is_ready` test in
-`_fire_invite_entry`, `app/services/scheduled_events/_invites.py`). The caption is wrong in
-those two states, not the contract.
 
 #### Auto-send reminders signal
 
@@ -1099,6 +1090,7 @@ routes:
 | `POST /operator/sessions/{id}/workflow/prepare` | `assignments.replace_assignments` → `lifecycle.mark_validated` (on clean Validate) → `invitations.generate_invitations` | `draft` or `validated` (`is_editable`) | `validated` (or `draft` on Validate errors; detour to host page with `prepare_confirm=responses` in the saved-response case) | `session.workflow_run_started` with `context.button="prepare_session"` + per-step events; `session.workflow_run_failed` on failure |
 | `POST /operator/sessions/{id}/workflow/activate` | `lifecycle.activate_session` (re-validates first) | `validated` | `ready` (or detour to Validate page in the warnings case) | `session.workflow_run_started` with `context.button="activate_session"`; `session.workflow_run_failed` on failure |
 | `POST /operator/sessions/{id}/workflow/close` | `lifecycle.expire_session` | `ready` | `expired` (every instrument flips `accepting_responses = False`) | `session.expired` |
+| `POST /operator/sessions/{id}/workflow/close-again` | `close_again.close_from_draft` | `draft`, activated before, review's end passed or none | `expired` | `session.expired` with `context.from="draft"` |
 | `POST /operator/sessions/{id}/workflow/release-responses` | `lifecycle.release_responses_now` | `expired`, not linked (else `super_error` `archived_*`, `linked_release` or `open_*`) | unchanged (stamps `responses_release_at = now()`, clears `responses_release_until`) | `session.responses_released` |
 | `POST /operator/sessions/{id}/workflow/stop-release` | `lifecycle.stop_responses_release` | `expired`, not linked (else `super_error` `archived_*`, `linked_release` or `open_*`) | unchanged (stamps `responses_release_until = now()`) | `session.responses_release_stopped` |
 | `POST /operator/sessions/{id}/workflow/archive` | `lifecycle.archive_session` | any non-archived state | `archived` (every instrument flips `accepting_responses = False`); 303 → `/operator/sessions/archived` | `session.archived` |
@@ -1106,8 +1098,8 @@ routes:
 | `POST /operator/sessions/{id}/activate` | `lifecycle.activate_session` | `validated` | `ready` | `session.activated` |
 | `POST /operator/sessions/{id}/revert` (when `is_validated`) | `lifecycle.operator_revert` → `invalidate_session` | `validated` | `draft` | `session.invalidated` |
 | `POST /operator/sessions/{id}/revert` (when `is_ready` or `is_expired`) | `lifecycle.operator_revert` → `revert_session_to_draft` | `ready` or `expired` | `draft` | `session.reverted_to_draft` |
-| `POST /operator/sessions/{id}/invitations/send-all` | `invitations.send_all_invitations` (`send_invitation` per row of `list_sendable_invitations` — `pending` **and** still eligible — in one commit) | `validated` or `ready` — but the route answers 409 until 14G whatever `RRW_BULK_SEND` says (findings L2) | unchanged | per-invitation send events |
-| `POST /operator/sessions/{id}/invitations/remind-incomplete` | `invitations.send_reminders_to_incomplete` | `ready` — but the route answers 409 until 14G whatever `RRW_BULK_SEND` says (findings L2) | unchanged | one batch `reminders.sent` |
+| `POST /operator/sessions/{id}/invitations/send-all` | `invitations.send_all_invitations` (`send_invitation` per row of `list_sendable_invitations` — `pending` **and** still eligible — in one commit) | `validated` or `ready` — but the route answers 409 until 14G whatever `RRW_BULK_SEND` says | unchanged | per-invitation send events |
+| `POST /operator/sessions/{id}/invitations/remind-incomplete` | `invitations.send_reminders_to_incomplete` | `ready` — but the route answers 409 until 14G whatever `RRW_BULK_SEND` says | unchanged | one batch `reminders.sent` |
 | `POST /operator/sessions/{id}/workflow/due-done` | `due_actions.mark_done` | any (session operator); only an entry still due is recorded | unchanged | `session.scheduled_invites_handled` / `session.scheduled_reminders_handled` |
 
 **The per-step `/assignments/generate` and `/activate` routes stay
@@ -1135,7 +1127,8 @@ the corresponding child page; values outside the allowlist
 - Per-step invitation routes: `app/web/routes_operator/_operations.py`
   (`invitations_send_all` / `invitations_remind_incomplete`).
   Prepare creates the invitations; there is no per-step route.
-- Lifecycle service: `app/services/session_lifecycle.py`
+- Lifecycle service: `app/services/session_lifecycle.py`; *Close again*:
+  `app/services/close_again.py`
 - Invitations service: `app/services/invitations.py`
 - Audit-event registry: `app/services/audit.py` (`EVENT_SCHEMAS`)
 - CSS: `app/web/templates/base.html` (`.card.next-action` family)

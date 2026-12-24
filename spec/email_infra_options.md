@@ -19,7 +19,7 @@ mailbox with nobody signed in: `AppMailTransport` over `cordware.app_mail`
 The rest of this document is the architectural target: **what the app
 needs in place so that adding any single further email backend is a
 scoped piece of work, not a re-architecture of the invitation /
-reminder paths.** Options B–D below are alternatives, not built.
+reminder paths.** Options C and D below are alternatives, not built.
 
 ## Goals
 
@@ -181,7 +181,7 @@ Graph transport is built per request from the request's mailer
   recorded and never reaches the action. The actor's Sent Items choice
   applies; Bcc to self and Reply-to do not, being about participant mail.
 - **The SMTP transport sets Reply-To** too: `_build_message` writes the
-  header from `EmailMessage.reply_to`, as Graph's `replyTo` (findings D8).
+  header from `EmailMessage.reply_to`, as Graph's `replyTo`.
 - **Send a test to me** (the composer, `spec/email_template_editor.md`)
   does not use the outbox.
 
@@ -208,9 +208,10 @@ operator settings and tomorrow's per-deployment defaults:
 - **Per-operator overrides.** The existing `users.smtp_*` columns,
   with a form to edit them restored where send-as-me SMTP applies.
 - **Per-session overrides.** CC / BCC live on the email-template
-  editor, keyed by template. Reply-To comes from the session's Help
-  contact through the operator's option (see "Delegated Graph, as
-  built"); there is no separate reply-to override.
+  editor, keyed by template. On an operator's send, Reply-To comes from
+  the session's Help contact through the operator's option (see
+  "Delegated Graph, as built"); the clock's is an operator (Option B,
+  "As built"). There is no separate reply-to override.
 
 The dispatcher reconciles these layers when sending a given row.
 
@@ -256,17 +257,16 @@ columns already say.
 
 The dispatcher writes `error_message` (on `failed`), `from_address`
 and `backend` at send time: the operator's address and `graph` for a send
-on a click, the notifications mailbox and `app_mail` for the clock's send
-(14G Item 2).
+on a click, the notifications mailbox and `app_mail` for the clock's send.
 `backend_message_id`, `delivered_at` and `payload_hash` are inert
 schema scaffolding that nothing writes (Graph's `202 Accepted` returns
 no id).
 `correlation_id` is already in use: scheduled reminders stamp it
-(`scheduled-reminder:{session_id}:{reviewer_id}:{offset_index}`; before
-14G Item 2, `reminder:…`, which still counts) and read it back to skip a
+(`scheduled-reminder:{session_id}:{reviewer_id}:{offset_index}`; the
+older `reminder:…` still counts) and read it back to skip a
 reviewer already reminded at that offset
 (`app/services/scheduled_events/_reminders.py`), and scheduled invites
-stamp `scheduled-invite:{session_id}:{invitation_id}` (14G Item 2). The
+stamp `scheduled-invite:{session_id}:{invitation_id}`. The
 two `scheduled-` prefixes are how the clock's dispatch knows its own rows:
 it sends only those, never the older `reminder:` backlog
 (`spec/lifecycle.md` §8.3). The stamp is written
@@ -289,11 +289,10 @@ and re-queue the reminder:
   operation ID, third-party message ID, SMTP server queue ID).
 - `delivered_at` (timestamp, nullable) — when delivery confirmed
   (if backend reports — primarily Graph / ACS / third-party).
-- `payload_hash` (String 64, nullable) — hash of `(to, subject,
-  body)` for dedup detection.
-- `correlation_id` (String 128, nullable, indexed) — the app's
-  deterministic identifier for "this send to this recipient at
-  this intent." Mechanism for idempotent retry.
+- `payload_hash` (String 64, nullable) — inert.
+- `correlation_id` (String 128, nullable, indexed) — the scheduled
+  passes' key for a row, as above; null on a row an operator's click
+  queued. See "Idempotency".
 
 Records are written *before* the send is attempted (status
 `queued`), claimed (`sending`), and updated *after* with the outcome.
@@ -301,25 +300,25 @@ A crash mid-send leaves a `sending` record for a person to reconcile.
 
 ### Idempotency
 
-The app's invitation and reminder paths must be safe to retry. The
-audit log's `payload_hash` and `correlation_id` are the
-mechanisms:
+**One row goes out at most once, by the claim.** Whoever sends a row
+first moves it `queued` → `sending` with a conditional update
+(`email_dispatch.claim`) and sends only if that update took the row, so
+two requests, or a request and the clock, cannot both send it. Nothing
+returns a row to `queued`: a `failed` row, or one left `sending` by a
+crash, is not retried, and a further send is a new row.
 
-- Before sending, the app generates a deterministic
-  `correlation_id` for "this specific send to this specific
-  recipient at this specific intent" (e.g.,
-  `invitation:{session_id}:{reviewer_id}`).
-- If a record with the same `correlation_id` already exists with
-  status `sent`, the send is skipped.
-- If a record exists with status `queued` (probably from a
-  crash), the send is *retried* with the same `correlation_id`,
-  replacing the old record's outcome.
-- For reminders, the `correlation_id` includes a sequence
-  component (`scheduled-reminder:{session_id}:{reviewer_id}:{n}`) so each
-  scheduled reminder is a separate idempotent operation.
+**`correlation_id` is the scheduled passes' alone.** They write it and
+they read it:
 
-This makes the entire send pipeline crash-safe and retry-safe
-without backend-specific logic.
+- a scheduled reminder is queued only if no row carries its key, whatever
+  that row's status, so each reviewer gets each position once;
+- the clock's dispatch sends a `queued` row only if its key has a
+  `scheduled-` prefix. A `queued` row without one is not picked up later.
+
+An operator's Send, Send reminder and Resend invitation write no key and
+check none. A second Send is refused because the invitation is no longer
+`pending` (`spec/lifecycle.md` §3.4); a second Send reminder or Resend
+invitation is a second email.
 
 ### Bulk sending and queueing
 
@@ -344,7 +343,7 @@ place *before* any bulk-send operator workflow ships.
 
 **Bulk sending is built but off.** Send all, Remind incomplete and
 the Workflow card's Send invites render disabled until 14G, whatever
-`RRW_BULK_SEND` says (findings L2; `docs/deployment.md`), and their routes answer `409`.
+`RRW_BULK_SEND` says (`docs/deployment.md`), and their routes answer `409`.
 One message per request stays live as per-row Send and Send reminder.
 A paced, batched bulk send (14G) is what will make the flag mean something again. The fallback is
 the session link (`spec/operations_pages.md`, "Share the session
@@ -356,15 +355,16 @@ If reviewer responses can include replies to invitation /
 reminder emails (questions, accommodation requests), the app
 should:
 
-- Set a meaningful **Reply-To** header on outbound emails (the
-  session's Help contact, when it is an address and the operator has
-  chosen it).
+- Set a meaningful **Reply-To** header on outbound emails (on an
+  operator's send, the session's Help contact, when it is an address and
+  the operator has chosen it; on the clock's, an operator: Option B, "As
+  built").
 - Not attempt to receive or process replies. This is out of scope
   for the app; replies route to the operator's regular inbox.
 
 `EmailMessage.reply_to` carries it at the `EmailTransport` interface
 level. The Graph transport sends it as `replyTo` and the SMTP transport as a
-Reply-To header (findings D8).
+Reply-To header.
 
 ---
 
@@ -455,78 +455,18 @@ holds none and calls the host's mailer. The sender is the notifications
 mailbox (`from_addr` and `from_display_name` are not sent); `reply_to` is
 the operator who last set that kind of schedule, else the session's creator.
 Each message has one addressee in *To*, plus the rendered Cc and Bcc. The
-host never retries, so a refused send is stamped `failed` with its kind.
-The rest of this section describes the option as first scoped; where it
-differs, the host's spec governs.
+host never retries, so a refused send is stamped `failed` with its kind. Scheduled
+sending is off by default (`RRW_SCHEDULED_SEND`, `app/config.py`).
 
-**What it is.** The app authenticates to Microsoft Entra
-(Azure AD) as a registered application, gets a token with
-`Mail.Send` application permission, and calls
-`POST /users/{mailbox}/sendMail` on the Graph API. The mailbox
-is a real M365 mailbox (typically a shared service mailbox like
-`review-robin@institution.edu`), and the institution's
-Application Access Policy scopes the app's permission to that
-one mailbox.
+**What it is.** The host signs in to Microsoft Entra as a registered
+application holding the `Mail.Send` application permission and calls
+`POST /users/{mailbox}/sendMail`. IT limits that permission to the one
+mailbox; without the limit the application could send as *any* mailbox in
+the tenant. Settings, token, errors and tracing are the host's
+(`cordware/spec/identity.md`, "Sending as the notifications mailbox").
 
-**Required configuration.**
-
-Per-deployment (env vars / App Service settings):
-
-- `GRAPH_TENANT_ID` — the institution's Entra tenant ID.
-- `GRAPH_CLIENT_ID` — the registered app's client ID.
-- `GRAPH_CLIENT_SECRET` — the registered app's secret. Should be
-  stored in Key Vault, not plain App Service settings.
-- `GRAPH_SENDER_MAILBOX` — the mailbox the app sends from.
-
-**Required app infrastructure.**
-
-- A Microsoft Authentication Library (MSAL) client. Python:
-  `msal` package — new runtime dependency.
-- Token acquisition and caching. Tokens last ~1 hour; the app
-  should cache and refresh them rather than acquiring per-send.
-- HTTP client capable of calling Microsoft Graph endpoints —
-  `httpx` (already a transitive dev dep, would promote to
-  runtime).
-
-**Required institutional setup (not the app's work, but
-prerequisite).**
-
-- App registered in the institution's Entra tenant.
-- `Mail.Send` application permission granted with admin consent.
-- Application Access Policy scoping the permission to the
-  chosen sender mailbox. Without this scoping, the app
-  technically has permission to send as *any* mailbox in the
-  tenant; with it, scoped to one. This is the conversation with
-  IT.
-- Sender mailbox provisioned (a real M365 mailbox, possibly a
-  shared mailbox).
-- DNS auth for the sending domain (SPF, DKIM, DMARC) — already
-  in place for institutional mail.
-
-**Implementation work to add.**
-
-- An application-token mailer beside `GraphMailer` (MSAL token
-  acquisition, `POST /users/{mailbox}/sendMail`); the message mapping
-  and error mapping in `cordware/graph.py` and `GraphEmailTransport`
-  are reusable.
-
-**Considerations.**
-
-- The send call returns 202 Accepted on success; Graph delivers
-  asynchronously. The future `backend_message_id` field may not
-  be available immediately.
-- Sent items are saved to the sender mailbox's Sent folder by
-  default. To suppress, set `saveToSentItems: false` in the
-  request body. Whether to suppress is a deployment-level
-  choice; saving to Sent gives institutional auditors visibility
-  but generates clutter in a high-volume mailbox.
-- The friendly-name From (the display name reviewers see) can
-  be set via the message's `from` field, but the actual sender
-  remains the configured mailbox. Spoofing the operator's
-  address as the apparent sender is not supported by this
-  backend.
-- Graph throttles aggressively at high volumes. The bulk-send
-  worker should respect 429 responses with exponential backoff.
+**Considerations.** Graph throttles at high volumes, which a paced bulk
+send must respect.
 
 ---
 

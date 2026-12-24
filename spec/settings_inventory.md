@@ -44,12 +44,9 @@ operator sends from Invitations and, for Sent Items and Reply-to, to
 **Send a test to me**; `email_dispatch.send_options_for` reads them. The `← Back to {{ return_to_label }}` chrome back-link returns
 the operator to wherever they came from (`?return_to=<path>`).
 
-**The `smtp_*` columns are kept, and nothing on the page edits them**
-(segment 14C Item 1, 2026-11-01). The Email send (SMTP) and Clear all
-settings (SMTP) cards and their routes (`POST /operator/settings`,
-`POST /operator/settings/clear`) retired once the choice of sender
-narrowed to Microsoft Graph, as the operator or as a dedicated mailbox:
-Microsoft 365 tenants typically block basic SMTP AUTH. The columns,
+**The `smtp_*` columns are kept, and nothing on the page edits them.**
+Mail goes through Microsoft Graph, as the operator or as a dedicated
+mailbox: Microsoft 365 tenants typically block basic SMTP AUTH. The columns,
 `SMTP_ENCRYPTION_KEY` (§8), the service functions
 (`operator_settings.save_email_settings` / `clear_email_settings` /
 `get_email_settings`, the first two still audited as
@@ -291,6 +288,8 @@ Unlock, Save, Cancel, Replicate, Delete (behind a confirm tick),
 | `band1_touched_links` | `JSON` (`list[str] \| None`) | Which Band 1 link pills (`link1` / `link2` / `link3`) the operator has deliberately set. Until all three are present the instrument reads as not yet configured. NULL reads as none. |
 | `response_layout` | `String(16)` | How the instrument lays out its response fields on the reviewer surface and the preview: `columns` (default; a column per field) or `stacked` (one line per field in a single *Responses* cell) — `RESPONSE_LAYOUTS`. Alembic `b9e2d4f7a1c6`. Set by the Instruments card's *Responses* chip through both Saves (`instruments.set_response_layout`); a change invalidates a validated session and writes `instrument.response_layout_set`; a value outside `RESPONSE_LAYOUTS` reads as `columns`; carried by Replicate, Duplicate and the Settings CSV. See `spec/instruments.md`. |
 | `display_layout` | `String(16)` | Where the instrument's selected display fields sit on the reviewer surface and the preview: `across` (default; a column per field), `stacked` (a `Label: value` line per field under the email) or `joined` (the values on one comma-separated line) — `DISPLAY_LAYOUTS`. A group-scoped instrument reads `across` as `joined` (`views.display_layout_for`). Alembic `c3f8a1d6e2b7`. Set by the Instruments card's *Display fields* chip through both Saves (`instruments.set_display_layout`); a change invalidates a validated session and writes `instrument.display_layout_set`; a value outside `DISPLAY_LAYOUTS` reads as `across`; carried by Replicate, Duplicate and the Settings CSV. See `spec/instruments.md`. |
+| `linked_mode` | `String(8)` | **Not operator-editable.** A linked instrument's gate type, `locked` (default) or `custom` (`LINKED_MODES`), set by the linked application's settings rows; inert on any other instrument. See `spec/instruments.md` "A custom linked instrument". |
+| `held_field_keys` | `JSON` (`list[str] \| None`) | **Not operator-editable.** The response-field keys a linked application sent, held in `custom` mode; NULL on any other instrument. Same section. |
 | `column_widths` | `JSON` | Per-column pixel widths from drag-resizing the Band 2 preview table (`{"identity": 200, "df_<id>": 150, ...}`); the reviewer-surface table uses them. A *Responses stacked* instrument adds `stack_label` (the label column) and `stack_input` (the response column), positive integer pixels through `set_column_widths`; `rf_<id>` keys are kept but unused while stacked. Only `stack_label` is set today: `stack_input` is accepted and honored, and the preview's next Save drops a saved one. NULL = auto layout. The Settings CSV carries it by field position, not id (`spec/csv_contracts.md` §3.3). |
 | `band2_state` | `JSON` | The card's Band 2 display-key selections and response-field rows as last saved (`set_band2_state`). NULL = nothing selected. |
 | `cached_reconcile_stamp` / `_stale` / `_eligible` / `_self_reviews_excluded` | `String(80)` / `Boolean` / `Integer` / `Integer`, all nullable | **Not settings: a cache.** The instrument's last reconcile verdict (would regenerating change which pairs exist, how many pairs are eligible, how many self-reviews the rule dropped) and the content stamp it was computed against (`app/services/assignments/_reconcile_cache.py`). Read as one unit: a NULL or mismatched stamp is a miss, and the engine runs again. Written by `assignments._generate`; never operator-editable. Alembic `d8c31f7a6b40`. |
@@ -329,6 +328,8 @@ bulk inactivate-reactivate on all four pages, observers included.
 | `status` | `String(32)` | `active` / `inactive`. Flipped via the per-row Edit / bulk inactivate-reactivate UI. |
 | `tag_1`, `tag_2`, `tag_3` | `String(255)` | Free-form labels. Used by rule-based assignment matching and surfaced on the reviewer surface when the corresponding column toggle is enabled. |
 | `last_opened_at` | `DateTime(timezone=True)`, nullable | **Not a setting: a reading.** When the reviewer last arrived on the review surface or the summary, through the shared session link or a personal one (`reviewers.mark_opened`, audited `reviewer.opened`). Refreshed at most once per `ARRIVAL_GAP` (30 minutes) measured from the last stamp, so it can lag the latest request by that much; it leaves `updated_at` alone, so a visit is not a roster edit. Read by Extract data's Timestamps chip as `LastOpened` (`spec/extract_data.md`). Not in the Reviewers CSV. Alembic `a3d7f1c9e2b4`. |
+| `end_at` | `DateTime(timezone=True)`, nullable | This reviewer's own End, set by an operator once the session has closed (`spec/lifecycle.md` §4.1). NULL for everyone else. |
+| `closed_early_at` | `DateTime(timezone=True)`, nullable | When an operator's *Close now* closed the review for this reviewer alone (`spec/lifecycle.md` §4.1). NULL = not closed early. |
 
 ### Reviewee
 
@@ -403,6 +404,10 @@ session path applies it scopes to the mount root, `/reviewrobin/`.
 | `rrw-admin-return-to` | path `/operator/sys-admin`, `SameSite=Lax`, `HttpOnly`, browser-session lifetime | Where the Admin pages' back link returns: set from `?return_to=` when the chrome's Admin link is followed (or any Admin tab is opened with one), read by every tab, so a later bookmark visit in the same browser session still returns there. The path is re-validated on every read (`app/web/return_to.py`); anything else falls back to the Sessions lobby. |
 | `rrw-accounts-chips` | path `/operator/sys-admin/users`, `SameSite=Lax`, `HttpOnly`, 1-year Max-Age | The Accounts Management chips last asked for, so leaving the tab and coming back keeps them: written on every render as the chips the page shows (a chip `?selected=` turned on included, as a click would be), comma-joined keys or `none` when every chip is off, and read only when the URL carries no `?show=`. On the wire the comma is cookie-quoted (`"operators\054admins"`) and unquoted on read. Unknown keys are dropped on read, as from the URL. |
 | `rrw-validate-severity` | path `/operator/sessions`, `SameSite=Lax`, `HttpOnly`, 1-year Max-Age | The Validate page's severity chips last asked for, one choice for every session: written on every render as the chips the page shows, comma-joined keys (`error`, `warning`, `info`) or `none` when every chip is off, and read only when the URL carries no `?severity=`. Cookie-quoted on the wire as `rrw-accounts-chips` is. Unknown keys are dropped on read, as from the URL, and a value with no known key and no blank reads as all three. |
+
+The table covers Review Robin's cookies; the host's one, the local-only
+`cordware_fake_as`, is in `cordware/spec/identity.md` "The second fake
+account".
 
 ### `localStorage` (per browser, per origin; survives sessions)
 
@@ -486,7 +491,9 @@ Cordware's: `IdentitySettings` in
 `cordware/settings.py`, read from the same root `.env` under the names and
 defaults below (contract: `cordware/spec/identity.md`). RRW reads them only
 through `cordware.identity`; `FAKE_AUTH_OPERATOR` and `FAKE_AUTH_SYS_ADMIN`
-stay RRW's.
+stay RRW's. The host's app-only mail settings (`GRAPH_APP_*`,
+`NOTIFICATIONS_MAILBOX`) are in `cordware/spec/identity.md` "Sending as the
+notifications mailbox".
 
 | Var | Default | Purpose |
 |---|---|---|

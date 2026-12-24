@@ -204,8 +204,8 @@ operator can:
   rosters, instruments, relationships, assignments, email
   templates, schedules, settings.
 - **Validate and activate** sessions they own.
-- **Send invitations and reminders** (manual or via schedule)
-  using their own configured email-send credentials.
+- **Send invitations and reminders**,
+  by hand from their own mailbox, or on a schedule.
 - **Monitor** invitation and response activity on sessions they
   own.
 - **Download all per-session extracts** for sessions they own.
@@ -779,8 +779,10 @@ Reviewers sign in through the same institutional identity layer.
 Two entry paths exist:
 
 - **Direct session link** (`/me/sessions/{id}`). The signed-
-  in user's email must case-insensitively match an active
-  reviewer row on that session. Mismatch answers a **bare 404** —
+  in user must match an active reviewer row on that session: by
+  directory account where the row is bound to one, else by email,
+  case-insensitively (`spec/audience_and_identity_model.md` "Identity
+  match"). Mismatch answers a **bare 404** —
   no banner, no hint that the session exists — so a signed-in
   stranger cannot enumerate session ids. The friendly
   account-mismatch page belongs to the invitation path below, not
@@ -912,8 +914,8 @@ unset-anchor rule (an offset whose anchor is unset never fires).
 Timed steps fire from a clock inside the application, with no page view
 needed; the same work also runs on the next operator or reviewer request
 past the scheduled time, and a step reached by both happens once. Scheduled
-sending of invitations and reminders is switched off per deployment until
-mail can go on a clock: the offset fields are then prompts (they are
+sending of invitations and reminders is built and off by default, per
+deployment. While it is off, the offset fields are prompts (they are
 validated and stored as usual), and nothing fires; an entry that comes due
 raises a prompt for the operator ([§11.4](#114-scheduling--auto-send)).
 The Session details config card shows each offset's resolved moment inline
@@ -1488,7 +1490,7 @@ reviewer has no current link ([§11.1](#111-what-an-invitation-is)), and
 each firing or skip is audited; the Workflow card's right-hand column
 carries them as auto-send captions.
 
-**Scheduled sending is off until mail can go on a clock** (§8.3). While
+**Scheduled sending is off by default** (§8.3). While
 it is off the same offsets are **prompts**: when one comes due and
 someone is left to act on, the Workflow card says so, with a count, and
 the sessions lobby marks the session; the operator sends by hand or
@@ -1523,7 +1525,7 @@ out before the session opens; a reminder waits for it to be open. The
 composer's **Send a test to me** sends the template, as edited, to the
 operator only.
 
-**Nothing sends in bulk, and nothing sends on a clock.** Sending to
+**Nothing sends in bulk, and nothing sends on a clock by default.** Sending to
 everyone at once (Send invites, Send reminders, a queued confirmation)
 is built but switched off: a session of hundreds of reviewers is
 hundreds of messages, more than one request can send and more than the
@@ -1532,13 +1534,14 @@ the **Share the session link** card on Invitations gives the operator to
 paste into their own channel; a signed-in reviewer on the roster reaches
 their work through it ([§7.2](#72-reviewer-identity)). A reviewer's
 submit queues the responses-received confirmation, which stays
-`queued` until a bulk send exists. Scheduled sends wait on the
-deployment being able to mail without an operator present
+`queued` until a bulk send exists. Scheduled sends are built: with
+the deployment's setting on, the clock sends them as Cordware's
+notifications mailbox, with no operator present
 ([§11.4](#114-scheduling--auto-send)).
 
 The transport behind the send is one backend among several the design
 allows ([§11.5](#115-backend-options)); the operator's own Microsoft
-sign-in is the one in use.
+sign-in is the one an operator's click uses.
 
 ---
 
@@ -1845,8 +1848,9 @@ and there is no auto-purge. `spec/lifecycle.md` §8 owns the intent.
 
 Every gate is enforced server-side. Three apply to operator surfaces —
 workspace operator, per-session owner and sys admin — and three to
-participant surfaces, each by a case-insensitive email match against an
-**active** roster row: reviewer, reviewee with a current visibility
+participant surfaces, each by matching the signed-in person to an
+**active** roster row (`spec/audience_and_identity_model.md` "Identity
+match"): reviewer, reviewee with a current visibility
 grant ([§4.4](#44-reviewee)), and observer. An invitation token grants
 nothing on its own. Destructive actions take an explicit confirmation
 and write audit events, reviewer posts act only on the reviewer's own
@@ -1932,8 +1936,10 @@ reader, so a spec missing from it is a spec nobody is sent to.
 | Email backend options | `spec/email_infra_options.md` |
 | Email Template editor (page contract, overrides, merge tags) | `spec/email_template_editor.md` |
 | Group-scoped instruments | `spec/instruments.md` (operator-card / model side); `spec/assignments.md` (fan-out / aggregation) |
+| Handoffs from another application (protocol, receipts, reads) | `spec/handoffs.md` |
 | Instruments page contract | `spec/instruments.md` |
 | Lifecycle states and transitions | `spec/lifecycle.md` |
+| Linked sessions (what each lock turns off) | `spec/linked_sessions.md` |
 | Operations-row pages (Validate / Invitations / Responses) | `spec/operations_pages.md` |
 | Operator button audit (canonical styles) | `spec/operator_button_audit.md` |
 | Operator UI shell + chrome | `spec/operator_ui_concept.md` |

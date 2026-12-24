@@ -234,6 +234,21 @@ application's, which re-sends them rather than Review Robin editing them.
   (`locked` or `custom`, `spec/linked_sessions.md`
   `instrument_structure`): a change is audited `instrument.linked_mode_set`
   (the same type writes nothing), and a blank cell leaves the type.
+  A row of fewer than three
+  cells is refused, as the Settings import refuses it. The rows are
+  checked as the import's row checks check them, plus the schedule's order on the values
+  the session will hold, the stored invite or reminder offsets against
+  a Start or End the file carries (the card's rules, lead time waived, as
+  `spec/csv_contracts.md` §3.3 checks the stored list when the file moves
+  its anchor), a timezone the app knows and a name and code
+  New session would accept (`422 invalid_setup`, `slot` `settings`); a
+  code another session holds is `409 session_code_conflict`. They are
+  written directly (`app/services/linked_settings.py`) through the
+  services that own each field, audited as an operator's edit, in the
+  save's unit with the rosters; name and code are written, not filled
+  only when blank. Nothing else of the draft moves: no instrument is
+  rebuilt. A field the file leaves out keeps the draft's value; tag rows,
+  when present, replace the session's tags.
 - **Into a custom instrument** (`instruments.replace_held_fields`): the
   field rows are the held fields only. A held field is updated in place by
   key and a new one joins at the end, with the sent `required` as its start;
@@ -253,21 +268,6 @@ application's, which re-sends them rather than Review Robin editing them.
   application's order, unbranched, their `required` as stored, and drops
   Review Robin's own. *Locked → custom* keeps everything and holds the
   fields the instrument has.
-  A row of fewer than three
-  cells is refused, as the Settings import refuses it. The rows are
-  checked as the import's row checks check them, plus the schedule's order on the values
-  the session will hold, the stored invite or reminder offsets against
-  a Start or End the file carries (the card's rules, lead time waived, as
-  `spec/csv_contracts.md` §3.3 checks the stored list when the file moves
-  its anchor), a timezone the app knows and a name and code
-  New session would accept (`422 invalid_setup`, `slot` `settings`); a
-  code another session holds is `409 session_code_conflict`. They are
-  written directly (`app/services/linked_settings.py`) through the
-  services that own each field, audited as an operator's edit, in the
-  save's unit with the rosters; name and code are written, not filled
-  only when blank. Nothing else of the draft moves: no instrument is
-  rebuilt. A field the file leaves out keeps the draft's value; tag rows,
-  when present, replace the session's tags.
 - **All or nothing**, through the create's pipeline
   (`quick_setup_pipeline.run_contents`, replacing); a refused file leaves the draft
   as it was (`422 invalid_setup` with `slot`), and a validated draft
