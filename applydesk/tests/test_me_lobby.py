@@ -17,7 +17,7 @@ from applydesk.tests._host import host_with
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
 
-FORM = me_lobby._Form("Nomination form", 3)  # pyright: ignore[reportPrivateUsage]  -- the facts a row reads
+FORM = me_lobby._Form("Nomination form", 3)
 
 
 def _app(exercise_id: str, public_id: str, state: str) -> sample_data.Application:
@@ -205,18 +205,18 @@ def test_not_open_yet_is_the_form_never_opened_on_home(monkeypatch: pytest.Monke
 
     e = sample_data.EXERCISES[0]
     monkeypatch.setattr(workflow, "form_state", lambda _e: "Draft")
-    assert me_lobby._not_yet(e)  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    assert me_lobby._not_yet(e)
     monkeypatch.setattr(workflow, "form_state", lambda _e: "Closed")
-    assert not me_lobby._not_yet(e)  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    assert not me_lobby._not_yet(e)
 
 
 def test_the_form_facts_read_the_published_version() -> None:
     """The local seed's open Form: its published title and its maximum;
     an exercise not stored reads the untitled defaults."""
     made = next(m for m in local_seed.seed_local() if m.name == local_seed.OPEN_FORM)
-    facts = me_lobby._form(made.public_id)  # pyright: ignore[reportPrivateUsage]  -- the facts a row reads
+    facts = me_lobby._form(made.public_id)
     assert facts.title not in ("", me_lobby.UNTITLED) and facts.most >= 1
-    assert me_lobby._form("zz-none") == me_lobby._Form(me_lobby.UNTITLED, 1)  # pyright: ignore[reportPrivateUsage]  -- the defaults
+    assert me_lobby._form("zz-none") == me_lobby._Form(me_lobby.UNTITLED, 1)
 
 
 def test_a_closed_exercise_reads_closed() -> None:

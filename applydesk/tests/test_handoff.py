@@ -170,7 +170,7 @@ def test_a_download_is_guarded_and_the_handoff_is_not(
 
     from applydesk import routes_operator
 
-    real = routes_operator._bundle  # pyright: ignore[reportPrivateUsage]  -- wrapped, not replaced
+    real = routes_operator._bundle
 
     def tainted(
         request: Request, exercise: sample_data.Exercise, gate: stages.Gate

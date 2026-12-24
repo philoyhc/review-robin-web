@@ -243,7 +243,7 @@ def _fresh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     url = f"sqlite:///{tmp_path / 'local.db'}"
     monkeypatch.setenv("APPLYDESK_DATABASE_URL", url)
     db.engine.cache_clear()
-    db._sessions.cache_clear()  # pyright: ignore[reportPrivateUsage]  -- a new database
+    db._sessions.cache_clear()
     command.upgrade(_config(url), "head")
     return url
 

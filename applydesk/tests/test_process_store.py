@@ -20,7 +20,7 @@ from applydesk.models import Gate as GateRow
 from applydesk.process_store import Refused
 from applydesk.tests import _rr
 
-SAMPLES = tuple(stages._STAGES)  # pyright: ignore[reportPrivateUsage]  -- every sample timeline
+SAMPLES = tuple(stages._STAGES)
 MODEL = "wa9juxbc2t"
 
 
@@ -44,7 +44,7 @@ def _as_read(public_id: str, built: tuple[stages.Stage, ...]) -> list[object]:
         out.append((st.name, st.when, st.form, st.status, st.shown, st.candidates))
         for c in st.columns:
             if isinstance(c, stages.Gate):
-                n = process_store._normalized(public_id, c)  # pyright: ignore[reportPrivateUsage]
+                n = process_store._normalized(public_id, c)
                 out.append(
                     (
                         n.key,
@@ -440,14 +440,14 @@ def test_a_stored_time_reads_back_as_utc_wall_clock() -> None:
     from datetime import timedelta, timezone
 
     stored = datetime(2027, 1, 4, 9, 0)
-    elsewhere = process_store._stored(stored).astimezone(timezone(timedelta(hours=8)))  # pyright: ignore[reportOptionalMemberAccess, reportPrivateUsage]
-    assert process_store._naive(elsewhere) == stored  # pyright: ignore[reportPrivateUsage]
+    elsewhere = process_store._stored(stored).astimezone(timezone(timedelta(hours=8)))  # pyright: ignore[reportOptionalMemberAccess]
+    assert process_store._naive(elsewhere) == stored
 
 
 def test_a_weight_in_a_superscript_digit_is_refused() -> None:
     """AD-129: ``"²".isdigit()`` holds and ``int`` refuses it."""
     with pytest.raises(process_save.Refused):
-        process_save._outcome(  # pyright: ignore[reportPrivateUsage]
+        process_save._outcome(
             {"key": "o1", "label": "Shortlist", "values": ["Yes"], "weights": {"g1": "²"}}, 1
         )
 
@@ -524,12 +524,12 @@ def test_value_keys_are_read_from_the_snapshot() -> None:
         "values": ["Yes", "", "No"],
         "value_keys": ["v1", "v9", ""],
     }
-    got = process_save._outcome(raw, 1)  # pyright: ignore[reportPrivateUsage]
+    got = process_save._outcome(raw, 1)
     assert got.values == ("Yes", "No") and got.value_keys == ("v1", "")
     with pytest.raises(SaveRefused):
-        process_save._outcome({**raw, "value_keys": ["v1"]}, 1)  # pyright: ignore[reportPrivateUsage]
+        process_save._outcome({**raw, "value_keys": ["v1"]}, 1)
     with pytest.raises(SaveRefused):
-        process_save._outcome({**raw, "value_keys": ["bad key", "", ""]}, 1)  # pyright: ignore[reportPrivateUsage]
+        process_save._outcome({**raw, "value_keys": ["bad key", "", ""]}, 1)
 
 
 def _gate_post(
@@ -605,7 +605,7 @@ def test_gate_text_wider_than_its_column_is_refused(post: dict[str, object], sai
     write on Postgres, a 500 for the whole Process save; SQLite does not
     enforce the width. Each is refused at its column's width, by name."""
     with pytest.raises(process_save.Refused) as refused:
-        process_save._gate(post, 1, frozenset(), {})  # pyright: ignore[reportPrivateUsage]
+        process_save._gate(post, 1, frozenset(), {})
     assert str(refused.value) == said
 
 
@@ -615,7 +615,7 @@ def test_gate_text_at_its_column_width_is_kept() -> None:
         field={"label": "x" * 200, "min": "1", "max": "9" * 32},
         result={"name": "x" * 200},
     )
-    gate = process_save._gate(post, 1, frozenset(), {})  # pyright: ignore[reportPrivateUsage]
+    gate = process_save._gate(post, 1, frozenset(), {})
     assert len(gate.label) == 200 and len(gate.fields[0].field.max) == 32
 
 
@@ -628,7 +628,7 @@ def test_gate_text_at_its_column_width_is_kept() -> None:
 )
 def test_outcome_text_wider_than_its_column_is_refused(post: dict[str, object], said: str) -> None:
     with pytest.raises(process_save.Refused) as refused:
-        process_save._outcome(post, 1)  # pyright: ignore[reportPrivateUsage]
+        process_save._outcome(post, 1)
     assert str(refused.value) == said
 
 

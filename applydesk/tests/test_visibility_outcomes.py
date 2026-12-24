@@ -97,11 +97,11 @@ def test_an_item_moved_past_its_outcome_is_not_carried_on(
     )
     monkeypatch.setattr(visibility_grid, "_live", lambda exercise_id: {"g1.r1": 5})
     released = (("o1", 3), ("o2", 8))
-    got = visibility_grid._resolved(views, EX, released, visibility.CANDIDATES)  # pyright: ignore[reportPrivateUsage]  -- the rule under test
+    got = visibility_grid._resolved(views, EX, released, visibility.CANDIDATES)
     assert got == frozenset()
     # Before the move it was carried on.
     monkeypatch.setattr(visibility_grid, "_live", lambda exercise_id: {"g1.r1": 1})
-    got = visibility_grid._resolved(views, EX, released, visibility.CANDIDATES)  # pyright: ignore[reportPrivateUsage]  -- the rule under test
+    got = visibility_grid._resolved(views, EX, released, visibility.CANDIDATES)
     assert got == {"g1.r1"}
 
 
@@ -182,7 +182,7 @@ def test_a_real_past_pairing_reopens_only_once_a_view_names_something(
 
 def test_the_release_line_names_its_audiences() -> None:
     """`released_to` reads the outcome's released line as Process writes it."""
-    word = visibility_grid._RELEASE_WORD  # pyright: ignore[reportPrivateUsage]  -- the parse under test
+    word = visibility_grid._RELEASE_WORD
     for line, candidates, evaluators_too in (
         ("6 Nov · to applicants and reviewers", True, True),
         ("6 Nov · to applicants", True, False),

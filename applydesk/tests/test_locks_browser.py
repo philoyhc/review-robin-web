@@ -87,7 +87,7 @@ def test_a_withdrawn_release_waits_on_owed_emails(
 ) -> None:
     """Codex: Shortlisting, released, with its emails now owed, may be
     withdrawn, but not released again until they are written."""
-    monkeypatch.setitem(workflow._WRITTEN, "wa9juxbc2t", frozenset())  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    monkeypatch.setitem(workflow._WRITTEN, "wa9juxbc2t", frozenset())
     page.goto(f"{MODEL}/dossiers")
     page.locator("[data-ap-lock]").click()
     shortlisting = page.locator('[data-ap-release="Shortlisting"]')

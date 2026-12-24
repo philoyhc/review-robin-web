@@ -206,7 +206,7 @@ def _g3(monkeypatch: pytest.MonkeyPatch, *, stage: object = None, **changes: obj
     """The model exercise's Gate 3, not sent, changed for one test."""
     from dataclasses import replace
 
-    model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[RA]
     staged = tuple(
         replace(
             st,

@@ -393,7 +393,7 @@ def test_a_pending_person_bound_by_another_request_is_not_taken_over(
     assert first is not None and first.id == pending.id
 
     looks = iter([stale])
-    real = people._pending_person  # pyright: ignore[reportPrivateUsage]  -- replay the stale read
+    real = people._pending_person
 
     def stale_once(s: Session, *keys: str | None) -> Person | None:
         return next(looks, None) or real(s, *keys)
@@ -484,7 +484,7 @@ def test_two_first_sign_ins_of_one_account_both_get_its_person(
     earlier = people.pending(session, "kept@example.edu", actor=None)  # unrelated, uncommitted
 
     looks = iter([None])
-    real = people._bound_person  # pyright: ignore[reportPrivateUsage]  -- replay the stale look
+    real = people._bound_person
 
     def stale_once(s: Session, tenant_id: str, object_id: str) -> Person | None:
         if next(looks, "real") is None:
@@ -638,7 +638,7 @@ def test_two_requests_adding_one_address_share_one_pending_person(
     other.close()
 
     looks = iter([None])
-    real = people._pending_person  # pyright: ignore[reportPrivateUsage]  -- replay the stale look
+    real = people._pending_person
 
     def stale_once(s: Session, *keys: str | None) -> Person | None:
         if next(looks, "real") is None:
