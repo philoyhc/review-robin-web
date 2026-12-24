@@ -1032,8 +1032,9 @@ def answers(
 ) -> dict[str, str]:
     """The application's answers to the form's *List* questions, by key
     (ruling 30's form-answer condition reads them): a choose-one list's
-    option, seeded per application and question key. ``asked`` is the form version the application answers
-    (segment AD4B), so an answer is one of the options it offered."""
+    option, seeded per application and question key. ``asked`` is the form
+    version the application answers (segment AD4B), so an answer is one of
+    the options it offered."""
     # What the applicant saved, once they have (segment AD4C): a choose-one
     # list's answer is its text.
     stored = application.answers

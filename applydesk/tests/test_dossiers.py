@@ -421,3 +421,28 @@ def test_the_model_exercise_without_its_applications_shows_no_cells() -> None:
     """A database migrated but not seeded (cold read): no applications, so
     the model exercise's rows are empty rather than a failed page."""
     assert stages._model_rows(()) == ()  # pyright: ignore[reportPrivateUsage]  -- the guard itself
+
+
+def test_a_page_reads_the_form_and_pools_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """AP6: not once per application; what each row reads is unchanged."""
+    apps = [a for a in sample_data.applications_of(EX) if a.answers is None]
+    key = next(c.key for c in sample_data.form_cards(EX) if c.type == "people")
+    assert len(apps) > 50
+    singly = [(sample_data.answers(EX, a), sample_data.nominees(EX, a, key)) for a in apps]
+    reads: list[str] = []
+    cards, pools = sample_data.form_cards, sample_data.people_pools
+
+    def counted_cards(exercise_id: str) -> tuple[sample_data.FormCard, ...]:
+        reads.append("form")
+        return cards(exercise_id)
+
+    def counted_pools(exercise_id: str) -> dict[str, sample_data.Pool]:
+        reads.append("pools")
+        return pools(exercise_id)
+
+    monkeypatch.setattr(sample_data, "form_cards", counted_cards)
+    monkeypatch.setattr(sample_data, "people_pools", counted_pools)
+    answers, named = sample_data.answers_of(EX), sample_data.nominees_of(EX)
+    assert [(answers(a), named(a, key)) for a in apps] == singly
+    # Each reader's form, which reads its pools too, and the nominees' own.
+    assert reads.count("form") == 2 and reads.count("pools") == 3

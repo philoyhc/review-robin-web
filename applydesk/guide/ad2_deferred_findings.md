@@ -60,7 +60,7 @@ Conventions, as the source's: `.py` paths are relative to `applydesk/`, `.html` 
 
 | ID | Sev | Finding | Where | Fix | Was |
 |---|---|---|---|---|---|
-| AD-125 *Deferred (AD2)* | M | `plan_of` runs 4–14 times per request and `fill` 1–8 times (Extract page 12 + 3; `all.zip` 14 + 8). The gate page sorts all 2,980 pairs into a 151 KB page; Dossiers is 410 KB for 104 rows; the section route builds every section's data whatever the tab. No load test or over-envelope warning exists (FS §7.8, §14). | `routes_operator.py:232-321`; `extract.py:286-302,366-410` | AD2: a request-scoped loader with eager loads, stored pairs (AD-47), SQL paging and sorting for the gate page, and per-section context. | DM-35 |
+| AD-125 *Deferred (AD2)* | M | `plan_of` runs 4–14 times per request and `fill` 1–8 times (Extract page 12 + 3; `all.zip` 14 + 8). The gate page sorts all 2,980 pairs into a 151 KB page; Dossiers is 410 KB for 104 rows; the section route builds every section's data whatever the tab. Remeasured 2026-12-24 on RA-2027's 104 rows, after AP6's per-row reads went (#4528), in statements and transactions: Dossiers 509 in 142, Evaluations 565 in 159, Process 1,178 in 342, Extract 595 in 167, `all.zip` 670 in 184. No load test or over-envelope warning exists (FS §7.8, §14). | `routes_operator.py:232-321`; `extract.py:286-302,366-410` | AD2: a request-scoped loader with eager loads, stored pairs (AD-47), SQL paging and sorting for the gate page, and per-section context. | DM-35 |
 
 ### 17. Found by the AD2A bug sweep (2026-11-21)
 

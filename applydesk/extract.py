@@ -238,6 +238,7 @@ def applications(e: Exercise, rows: str = "last", drafts: bool = False) -> Table
     (author, 2026-12-01: always), its state *By hand*, no application ID
     and no answers."""
     plan = stages.plan_of(e.public_id)
+    live = sample_data.form_cards(e.public_id)  # once, not per row
     questions = _questions(e.public_id)
     fields = dossier_fields.of(e.public_id)
     values = dossier_fields.by_dossier(e.public_id)
@@ -255,7 +256,7 @@ def applications(e: Exercise, rows: str = "last", drafts: bool = False) -> Table
             continue
         out.append(
             [a.public_id, a.dossier_id, a.applicant, a.email, a.state, a.submitted]
-            + _answers(e, a, questions)
+            + _answers(e, a, questions, live)
             + [""] * len(fields)
         )
     return application_header(e.public_id), out
