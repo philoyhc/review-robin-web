@@ -208,14 +208,16 @@ anchors instead of plain `<code>` for known ref keys.
   (`workspace.operator_admitted` / `.operator_revoked` /
   `sys_admin.role_promoted` / `.role_demoted` from 16A
   PR 6) which have no `session_id`.
-- Sys Admin top nav grows a third tab ("Audit log")
-  alongside Sessions Diagnostics + Accounts Management.
+- Sys Admin top nav grows a fourth tab ("Audit log")
+  alongside Sessions Diagnostics, Accounts Management and
+  System Status.
 - Filter strip gains a session-code dropdown / typeahead.
 - Default date range "last 7 days" to keep the query
   bounded; operators can widen explicitly.
 - Performance guard: query times measured on a fixture
   with N=10000 events per session × 50 sessions; if it
-  bites, add an `(session_id, created_at)` composite index.
+  bites, add an index on `created_at` (the shipped
+  `(session_id, created_at)` one serves a single session).
 
 **Why deferred.** Per-session viewer (PR 1) is the natural
 entry point for "what happened on this session?" — the
@@ -316,7 +318,7 @@ want to nudge at-risk reviewees differently from no-response
 ones, or sequence reminders by escalation tone. Whether that's
 worth the editor complexity (per-cohort template, per-offset
 cohort tag) depends on what operators actually do with the
-single-cohort send when 14B Part C lands and the queue is real.
+single-cohort send once 14G turns bulk sending on.
 
 **Lift trigger.** Pilot operators say they want to send a softer
 nudge to "almost done" reviewers and a firmer one to "not
@@ -342,7 +344,7 @@ in `EVENT_SCHEMAS`.
 
 - A small "Reminders" info card on Manage Invitations —
   reminders sent (operator + scheduled), delivery success rate
-  (reads 14B's `email.sent` / `email.send_failed`), completion-
+  (reads `email.sent` / `email.send_failed`), completion-
   after-reminder rate (responses submitted within N hours of a
   reminder).
 - No new tables; reads the audit log + outbox.
@@ -354,10 +356,9 @@ timestamps and a "Reminders sent" pill in the existing info
 card. A dedicated analytics card is only useful if operators
 want to compare reminder cadences across sessions or tune their
 `reminder_offsets` based on response-after-reminder rates —
-pilot-feedback territory. Also reads 14B's
-`email.sent` / `email.send_failed` audit events, which only
-become meaningfully populated once 14B Part C (the real
-queue / worker) ships and dispatch isn't synchronous.
+pilot-feedback territory. The `email.sent` /
+`email.send_failed` events it reads cover only per-row sends
+until 14G ships bulk and scheduled ones.
 
 **Lift trigger.** Operators ask for reminder-effectiveness
 numbers, or post-pilot tuning needs the data to justify a
@@ -391,42 +392,34 @@ template alongside the existing auto-send captions.
   fires `archive_session` (18A's shipped service) at
   `deadline + archive_offset`. Per-session one-shot dedup via
   audit-event check.
-- Precondition guard: `session.status == "draft"` (18A's locked
-  `draft ⇄ archived` archive model). A running `ready` session
-  must be reverted first. Skip with `reason="not_draft"`, audit
+- Precondition guard: `session_lifecycle.can_archive` (any session
+  but a `ready` or archived one). A session reaches `expired` at its
+  End, so the typical one qualifies. Otherwise skip with
+  `reason="not_archivable"`, audit
   `session.scheduled_archive_skipped`, clear the offset.
 - Two new audit events registered in `EVENT_SCHEMAS`:
   `session.scheduled_archive_fired` (`refs.archive_event_id` +
   `context.{anchor_at, offset, scheduled_at, actual_fired_at}`)
   and `session.scheduled_archive_skipped`
   (`reason` + `context.{anchor_at, offset, scheduled_at}`).
-- `archive_offset` editor input on Create / Edit Session enabled
-  (currently a disabled placeholder). New parser
+- `archive_offset` editor input on Create and Session Home's details
+  card (neither has one; only the Settings CSV sets the column). New
+  parser
   `parse_and_validate_archive_offset` in `scheduled_events.py`
   mirroring `parse_and_validate_invite_offsets` but accepting
   positive durations (fires AFTER deadline). The 10-day cap
   doesn't apply — the default is `P30D`; relax to e.g. 365 days
   or no cap.
-- Workflow card / Sessions lobby caption: amber when the session
-  is `ready` (must revert first), green calm when `draft` and
-  the resolved fire moment is upcoming.
+- Workflow card / Sessions lobby caption naming the resolved fire
+  moment while it is upcoming.
 
-**Why deferred.** Two pragmatic reasons:
-
-1. Manual archiving from the Sessions-lobby row expander
-   (Segment 18A) already handles single-session archiving in
-   one click, and the lobby's bulk-expander handles many
-   sessions at once. Operators routinely sweep the lobby and
-   bulk-archive after data download. A scheduled variant adds
-   editor complexity (`archive_offset` save-time validation +
-   the new caption) and observer wiring for a marginal time
-   saving.
-2. Auto-archive needs the session to be in `draft` — but the
-   typical post-deadline session is in `ready` (or has been
-   manually closed). Without a paired auto-revert-on-deadline
-   trigger, the auto-archive trigger would skip more often
-   than not. Scoping that pair properly is itself a design
-   question best answered with pilot data.
+**Why deferred.** Manual archiving from the Sessions-lobby row
+expander (Segment 18A) already handles single-session archiving in
+one click, and the lobby's bulk-expander handles many sessions at
+once. Operators routinely sweep the lobby and bulk-archive after
+data download. A scheduled variant adds editor complexity
+(`archive_offset` save-time validation + the new caption) and
+observer wiring for a marginal time saving.
 
 **Lift trigger.** Pilot operators say either (a) lobby-driven
 bulk archiving is too slow / too easy to forget after a busy
@@ -435,7 +428,7 @@ sessions they know they won't touch again post-deadline.
 
 **Wire-up.** `_observe_scheduled_archive` in
 `scheduled_events.py`; `parse_and_validate_archive_offset`
-helper; editor enable + per-tone caption (mirrors the
+helper; editor input + caption (mirrors the
 auto-send-invites / reminders captions); two
 `EVENT_SCHEMAS` registrations.
 
@@ -469,8 +462,8 @@ auto-send-invites / reminders captions); two
   `retention_overrides.delete_after_archive` (ISO 8601
   duration, anchored on the system-stamped archive time).
   When set, an archived session is hard-deleted this far past
-  its archive timestamp. Editor surfaces this on Edit Session
-  (currently the disabled `delete_after_archive` placeholder).
+  its archive timestamp. Editor surfaces this on Session Home's
+  details card, which has no field for it.
 - **Trigger** — new `_observe_scheduled_purge(session)` in
   `scheduled_events.py`. Precondition: `session.status ==
   "archived"`. Skip with `reason="not_archived"`, audit
@@ -1225,8 +1218,6 @@ from Segments 4A and 5A.
 There is **no single "deferred infra" segment** — each item
 lands opportunistically as its own small change with its own
 verification, when a real pilot deployment forces the question.
-14A's runbook (PR 6) documents the Azure items as deployment
-prerequisites.
 
 ---
 
@@ -1237,12 +1228,10 @@ actions. Inherited from Segment 5A
 (`guide/archive/segment_05A.md`), which provisioned dev Postgres
 with the simplest acceptable infrastructure choices.
 
-- **Migration-on-deploy safety controls.** Segment 5A's
-  migrate-on-deploy step fails the workflow if migration fails,
-  but does not gate destructive migrations. Add: a
-  manual-approval gate for staging/production deploys, a
-  "long migration" detector, and a documented rollback
-  playbook.
+- **Migration-on-deploy safety controls.** A release has its own
+  approval and migrates before it deploys (`docs/deployment.md`).
+  Still to add: a "long migration" detector and a documented
+  rollback playbook.
 - **Application Insights resource.** Segment 14A PR 1 ships
   structured logging that is App-Insights-ingestible;
   provisioning the resource and wiring its connection string is
@@ -1283,19 +1272,13 @@ and need their own careful pass.
 of the post-Azure checklist's item 4, which chose compression
 instead on 2026-11-01.)
 
-- **Email aliases and identity in RRW** (2026-10-30, from
-  `residentialapps/docs/residentialapps_email_identity_matching.md`). RRW
-  finds a user and a reviewee by email (`get_or_create_user`, the
-  reviewee results gate), so a roster entry under one alias and a sign-in
-  under another lock a reviewee out of their results. Residential binds
-  on the Entra (tenant, object ID) after a first exact match; the note
-  applies the principle to every Cordware application but requires no
-  shared Person table. Whether RRW records the object ID and resolves by
-  it is a separate decision. **What would move it on:** the first
-  reviewee locked out by an alias, or Cordware's `Identity` gaining
-  `tenant_id`, `upn` and `mail` (Residential segment 1B item 3). The
-  second happened 2026-10-30, so the fields RRW would read now exist;
-  RRW reading them is still the open decision.
+- **Email aliases on unbound roster rows** (2026-10-30, from
+  `residentialapps/docs/residentialapps_email_identity_matching.md`). A
+  roster row bound to a directory account matches the signed-in object ID
+  (segment 21F, `app/services/participants.py`); a row with no binding
+  still matches by email alone, so an entry under one alias and a sign-in
+  under another lock that person out. **What would move it on:** the
+  first participant locked out this way.
 - **First-time-user creation auditing.** First sign-in creates
   a `User` row without writing an audit event. Decide whether
   first-sign-in deserves its own audit event, or whether the
@@ -1416,8 +1399,7 @@ cell-edit lifecycle.
   reviewees (a handful to a few dozen), so the one genuinely
   grid-only feature, row virtualisation, solves a problem the
   domain does not really have. The features that *do* matter —
-  cell-level autosave, sticky headers, return-to-place,
-  visible progress — are achievable as targeted progressive
+  cell-level autosave, return-to-place, visible progress — are achievable as targeted progressive
   enhancement without a grid library.
 - *Cost* — AG Grid would be the project's **first JS bundle**
   and would force a Community-vs-Enterprise licensing
@@ -1427,11 +1409,11 @@ cell-edit lifecycle.
 
 **What is being done instead.** The valuable reviewer-surface
 ergonomics that `spec/visual_style_rrw.md` pins as first-class
-(auto-save, return-to-place, visible progress, sticky headers,
+(auto-save, return-to-place, visible progress,
 filter-to-incomplete, keyboard navigation) are pursued
 incrementally as **vanilla progressive enhancement under
 Segment 17B** — debounced `fetch` to the existing `POST /save`
-endpoint, CSS `position: sticky`, and small inline scripts.
+endpoint and small inline scripts.
 The reviewer-surface view-shape payload (`_surface_context`'s
 list-of-dicts) is already stable and serializable, so it would
 *also* feed a JS grid unchanged — keeping this option open at

@@ -479,9 +479,9 @@ decision not to.
   import only from `_shared.py` and from outside the package.
 - **The check.** Walk the package's import statements; fail on one slice
   importing another. Derivable from the file layout alone.
-- **Verified 2026-09-08, re-counted 2026-10-08.** **20 slices, 0
+- **Verified 2026-09-08, re-counted 2026-12-24.** **22 slices, 0
   violations.** The package holds
-  22 `.py` files: the 20 slices `__init__.py` registers, plus
+  24 `.py` files: the 22 slices `__init__.py` registers, plus
   `_shared.py` — which the convention names as the one legal import
   target and so is not itself a slice — plus `__init__.py`. The
   convention is being followed by hand today, which is the best moment

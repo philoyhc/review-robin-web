@@ -68,8 +68,10 @@ Project conventions.
 
 **Afterwards, and from then on**
 
-- **You merge.** No agent merges and nothing runs unattended
-  (`constitution.md` IV). The agent opens drafts; the call is yours.
+- **You start, close and release the work; the agent may merge.**
+  Nothing runs unattended (`constitution.md` IV). An agent merges a pull
+  request once its gates hold, unless `CLAUDE.md` "Working approach"
+  reserves it for you.
 - **You decide when to wait for the slow CI job.** `CONTRIBUTING.md` sets
   the policy and leaves the gate to you.
 - **You verify what the suite cannot see** — layout, rendering,
@@ -212,7 +214,8 @@ these are the details that matter.
   edit below removes. Then `cp CLAUDE.md AGENTS.md` —
   the twins test is in the kit.
 - **`constitution.md`.** The six articles are the practice. Delete the
-  dated annotations under III; change "derived from
+  dated annotations under III, and fold the one under IV into its article,
+  since it states when an agent may merge; change "derived from
   `rrw_sdd_in_practice.md` §6" to say the derivation is owed, so the
   first practice audit writes it.
 - **`CONTRIBUTING.md`.** The merge-policy paragraph is the point of the

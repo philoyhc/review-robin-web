@@ -479,10 +479,14 @@ through on what is already set, never a caller's choice:
 - **The Instruments page and the reviewer surface** run
   `lifecycle.observe_deadline` first, which closes the session's
   instruments and writes the close's audit events once the deadline
-  has passed. The Instruments GET also seeds and prunes the
+  has passed. A reviewer's GET of the surface or the summary also stamps
+  when they last opened it, with an audit row, at most once per half hour
+  (`reviewers.mark_opened`). The Instruments GET also seeds and prunes the
   display-field rows its rosters imply (`build_instruments_context`).
 - **Every extract download** (`/sessions/{id}/export/*` and the saved
-  data-shape `download.csv`) writes and commits its own audit row.
+  data-shape `download.csv`), and a handoff's `results.csv` or
+  `completion.csv` fetch (`spec/handoffs.md` §10), writes and commits its
+  own audit row.
 - **`/me/invite/{token}`** records the invitation open
   (`invitations.record_open`) once the signed-in email matches the
   invited reviewer.
@@ -495,8 +499,8 @@ through on what is already set, never a caller's choice:
 None takes input that changes what is written, and a cross-origin page
 cannot read the response, so a forged navigation gains at most what the
 next legitimate visit would have written anyway: a due transition fired
-early, derived rows brought up to date, or an audit row of a download
-its author never sees.
+early, derived rows brought up to date, an opened stamp, or an audit row
+of a download its author never sees.
 
 **Verification.** The `SameSite=Lax` default has been App Service's
 behaviour since 2020 (Chrome 80). Confirm on the first deployment by inspecting the `Set-Cookie` header on the auth response
@@ -506,12 +510,13 @@ default, this section is the canonical place to revisit the decision.
 **Alternatives ruled out (and why that's fine).**
 
 - *CSRF tokens per form* — would need a token-mint-and-verify
-  middleware + per-form plumbing across ~20+ state-changing POSTs.
+  middleware + per-form plumbing across every state-changing POST.
   Defence in depth, but redundant with `SameSite=Lax` behind Easy Auth.
 - *Origin / Referer checks* — possible without tokens, but again
   redundant with the cookie's `SameSite=Lax`.
-- *Custom request headers (`X-Requested-With`)* — useful for AJAX
-  endpoints; the app's POSTs are all `<form>`-based, so no benefit.
+- *Custom request headers (`X-Requested-With`)* — a `<form>`
+  cannot send one, and most of the app's POSTs are forms, so it could
+  cover only the few sent by `fetch`; redundant there too.
 
 **The posture covers every application the host mounts**, not RRW
 alone: Residential's forms, and the Email Address Checker's `/check` and

@@ -36,8 +36,7 @@ directions and runs the suite, less `tests/browser/`, against a real
 `postgres:16`, in three parallel shards with xdist workers and a database
 each: `postgres (unit)`, which carries the migrations, and
 `tests/integration` cut in two, `postgres (integration-a)` and
-`postgres (integration-b)` (segment 22I). On #3636 they took 1 m 34 s,
-2 m 16 s and 2 m 45 s. It
+`postgres (integration-b)` (segment 22I). It
 matters because a deployment migrates Postgres from a `main` commit:
 the dev slot's workflow did so on every push without depending on
 either CI workflow, and the institutional release migrates whichever
@@ -59,7 +58,7 @@ and `postgres` shards as skipped. One that changes only prose and one
 package runs that package's lane (segment 22K):
 
 - `residentialapps/`, `applydesk/` or `utilityapps/`: the `package (<lane>)`
-  job (`ruff check .`, `pyright`, the package's tests, `cordware/tests`,
+  job (`ruff check .`, `ruff format --check .`, `pyright`, the package's tests, `cordware/tests`,
   every test elsewhere that imports the package or reads its files, and
   the prose lane's), with the `test` and `postgres` shards skipped. Apply
   Desk and Utilities also run `postgres (<lane>)`: their own migration
