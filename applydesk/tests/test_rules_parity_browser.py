@@ -175,7 +175,7 @@ def test_parity_holds_for_entry_combined_and_last_submitted(page: Page) -> None:
     as Process saves them (rung 5) and read by both evaluators."""
     from dataclasses import replace
 
-    from applydesk import db, process_store
+    from applydesk.tests._process import save_edited
 
     plan = stages.plan_of(MODEL)
     rule = stages.Rule(
@@ -194,12 +194,7 @@ def test_parity_holds_for_entry_combined_and_last_submitted(page: Page) -> None:
         )
         for st in plan.stages
     )
-    session = db.new_session()
-    try:
-        process_store.save(session, MODEL, changed, process_store.revision(MODEL), None)
-        session.commit()
-    finally:
-        session.close()
+    save_edited(MODEL, changed)
     page.goto(f"{ORIGIN}/applydesk/operator/exercises/{MODEL}/dossiers")
     page.locator("[data-ap-lock]").click()
     proposed = 0
