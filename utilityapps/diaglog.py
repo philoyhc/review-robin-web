@@ -53,10 +53,13 @@ def record(
     ref: str | None = None,
     now: datetime | None = None,
 ) -> None:
-    """Write one row, in its own session. A failure to write is logged
-    and swallowed: the log must never stop the work it records."""
+    """Write one row, in its own session, then delete the rows past
+    `RETENTION`: the clock that also prunes is off unless set (finding U5
+    of 2026-12-23). A failure of either is logged and swallowed: the log
+    must never stop the work it records."""
+    at = now or datetime.now(UTC)
     row = DiagnosticEvent(
-        at=now or datetime.now(UTC),
+        at=at,
         source=source[:32],
         event=event[:32],
         outcome=outcome[:16],
@@ -79,6 +82,12 @@ def record(
             "diagnostics row not written",
             extra={"event": "diaglog.write_failed", "source": source, "step": event},
         )
+    else:
+        try:
+            prune(session, at)
+        except SQLAlchemyError:
+            session.rollback()
+            log.warning("diagnostics rows not pruned", extra={"event": "diaglog.prune_failed"})
     finally:
         session.close()
 
