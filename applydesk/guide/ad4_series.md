@@ -2,7 +2,7 @@
 
 **Opened:** 2026-11-28 · **Roadmap:** AD4, *Applicant forms and portal* (`applydesk/guide/todo_master.md`, "MVP roadmap") · **Gates:** G1 and G4 (`applydesk/docs/archive/applydesk_functional_spec_v0.6b_agent_handoff.md` §15.2)
 
-AD4 is a series of segments, as AD2 is (author, 2026-11-28), taken before AD2H. Today an operator can build, save and lock a form, but no one can fill one in. The `/me` pages are read-only views of sample data, and they open only on a local run or for the super-admin. Each segment below makes one part real, and each closes on its own.
+AD4 is a series of segments, as AD2 is (author, 2026-11-28), taken before AD2H. When it opened, an operator could build, save and lock a form, but no one could fill one in, and the `/me` pages were read-only views of sample data. Each segment below makes one part real, and each closes on its own.
 
 ## Rulings for the series (author, 2026-11-28)
 
