@@ -1028,6 +1028,37 @@ def row_token_hash(row: EmailOutbox) -> str | None:
     return hash_token(match.group(0).rsplit("/", 1)[-1]) if match else None
 
 
+def refresh_queued_row(
+    db: Session, row: EmailOutbox, review_session: ReviewSession, reviewer: Reviewer
+) -> None:
+    """Write a waiting row again from the session and reviewer as they are
+    now: the address, copies, subject and body, keeping the link it
+    carries. What was queued may be out of date by the time the clock
+    sends it (findings M1 and L2, 2026-12-23). Flushes nothing itself; the
+    row's claim commits it.
+
+    A row whose text carries no link (a reminder template without one)
+    takes the invitation's current link, should the template want it now;
+    with none to be had, its text stays as queued."""
+    row.to_email = directory_accounts.recipient(reviewer)
+    row.cc_emails, row.bcc_emails = email_templates.cc_bcc_for(review_session, row.kind)
+    match = _INVITE_URL_PATTERN.search(row.body)
+    url = match.group(0) if match else None
+    if url is None and row.invitation is not None:
+        latest = most_recent_invitation_url(db, invitation_id=row.invitation.id)
+        if latest is not None and url_matches_current_token(latest, row.invitation):
+            url = latest
+    if url is None:
+        return
+    render = (
+        email_templates.render_reminder
+        if row.kind == REMINDER_KIND
+        else email_templates.render_invitation
+    )
+    subject, row.body = render(review_session, reviewer, url)
+    row.subject = subject[:_SUBJECT_MAX]
+
+
 def url_matches_current_token(url: str, invitation: Invitation) -> bool:
     """Whether ``url``'s token is the one ``invitation`` holds now. A
     regenerate rotates ``token_hash`` without sending, so the last

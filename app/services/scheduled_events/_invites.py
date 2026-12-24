@@ -90,6 +90,20 @@ def _consumed_invite_offset_indices(
     return set(fired_offsets(db, session, "invite", datetime.fromisoformat(anchor_iso)))
 
 
+def invites_still_ahead(db: Session, session: ReviewSession, *, now: datetime) -> bool:
+    """Whether the session's invitations are all still to come: an invite
+    entry lies ahead on its Start, and none has come due there yet. An
+    invitation still waiting then was queued for an earlier Start, and
+    the entry ahead queues it again (findings L1, 2026-12-23)."""
+    if session.scheduled_activate_at is None:
+        return False
+    if not any(
+        fire_at is not None and fire_at > now for *_, fire_at in _resolve_invite_fires(session)
+    ):
+        return False
+    return not fired_offsets(db, session, "invite", session.scheduled_activate_at)
+
+
 def _observe_scheduled_invites(
     db: Session,
     session: ReviewSession,

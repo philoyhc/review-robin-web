@@ -1298,7 +1298,16 @@ the page entirely.
   no longer active with an included assignment, or was removed from the
   roster while the row waited, or (a reminder) has since
   submitted, fails with the reason instead of sending; the session and
-  reviewer are read afresh for each row. A row sent stamps the
+  reviewer are read afresh for each row. **A waiting invitation is held,
+  not failed, while its session is `draft`**: any roster edit drops a
+  prepared session to draft, and the entry that queued the row does not
+  fire again. It goes after the next Prepare, unless Start has moved, no
+  invite entry has come due on the new Start and one lies ahead
+  (`_invites.invites_still_ahead`): then it fails, and that entry queues
+  it again. A reminder in a draft fails. **The email is written at the
+  send**, not as it was queued: address, copies, subject and text come
+  from the session and reviewer as they are then, with the link the row
+  already carries (`invitations.refresh_queued_row`). A row sent stamps the
   invitation `sent` with `invitation.sent` (`context.trigger="scheduled"`)
   if it was still `pending` and still holds the token the row's link
   carries (a regenerate during the send stamps nothing), or gives an
