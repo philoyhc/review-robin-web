@@ -9,6 +9,7 @@ exercise is mid Stage 3, ruling 30). Pages ask `sample_data.today` and
 
 Every page words a date through here:
 - `short(d)`: a day within its context's year, "4 Dec";
+- `short_at(at, zone)`: a stored moment's day in the zone, "4 Dec";
 - `span(a, b)`: a range, its year said once, "1–30 Sep 2026",
   "1 Sep – 4 Dec 2026", "30 Dec 2026 – 4 Jan 2027";
 - `stamp(at, zone)`: a stored moment, "2026-08-04 09:12", in the zone.
@@ -19,6 +20,8 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
 
+#: The operator settings' default zone (`sample_data.DEFAULT_TIMEZONE`).
+DEFAULT_ZONE = "Asia/Singapore"
 #: The sample's today: the day its stages, outcomes and gates are dated around.
 SAMPLE_TODAY = date(2026, 11, 17)
 #: Today in a sample exercise (None: the wall clock's there too).
@@ -40,6 +43,13 @@ def midday(zone: str, *, sample: bool = False) -> datetime:
 def short(d: date | datetime) -> str:
     """A day as the pages print it inside a dated context, e.g. "4 Dec"."""
     return f"{d.day} {d.strftime('%b')}"
+
+
+def short_at(at: datetime, zone: str | None) -> str:
+    """A stored moment's day in ``zone``, the exercise's (None: the operator
+    settings' default). A naive moment is UTC, as `stamp`'s."""
+    aware = at if at.tzinfo else at.replace(tzinfo=UTC)
+    return short(aware.astimezone(ZoneInfo(zone or DEFAULT_ZONE)))
 
 
 def span(a: date | datetime, b: date | datetime) -> str:

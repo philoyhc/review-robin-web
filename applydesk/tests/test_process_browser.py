@@ -176,7 +176,11 @@ def test_stages_are_added_replicated_and_deleted(page: Page) -> None:
     assert _counts(page) == "10 stages · 6 gates · 4 outcomes"
     assert shortlist.locator(".pc-tpl").count() > 0
     assert _cards(page).nth(6).locator(".pc-tpl").count() == 0
-    # Deleting, down to the last stage, which stays.
+    # Deleting, down to the last stage, which stays. The sample's opened
+    # gates would hold their stages (its own test).
+    page.evaluate(
+        "document.querySelectorAll('[data-opened]').forEach(e => e.removeAttribute('data-opened'))"
+    )
     while _cards(page).count() > 1:
         card = _cards(page).nth(0)
         _open(card)
@@ -2002,6 +2006,8 @@ def test_a_reverted_gate_stage_takes_gates_again(page: Page) -> None:
     assert kind.is_disabled() and (kind.get_attribute("title") or "").startswith(
         "Its Review Robin session has opened"
     )
+    delete = review.locator('[data-fc-act="delete"]').first  # and so its Delete
+    assert delete.is_disabled() and "has opened" in (delete.get_attribute("title") or "")
 
 
 def test_a_stage_s_item_keeps_its_saved_name_until_the_stage_s_is_typed(page: Page) -> None:

@@ -832,7 +832,7 @@ async def invitees_change(request: Request, exercise_id: str) -> Response:
     return await run_in_threadpool(_change_list, request, exercise_id, sent, invitees)
 
 
-def _listed_json(rows: tuple[candidates.Listed, ...]) -> list[dict[str, object]]:
+def _listed_json(rows: tuple[candidates.Listed, ...], zone: str) -> list[dict[str, object]]:
     return [
         {
             "id": c.id,
@@ -842,7 +842,7 @@ def _listed_json(rows: tuple[candidates.Listed, ...]) -> list[dict[str, object]]
             "email": c.email,
             "via": c.via,
             "verified": c.verified,
-            "added": clock.short(c.added_at),
+            "added": clock.short_at(c.added_at, zone),
         }
         for c in rows
     ]
@@ -1035,7 +1035,7 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
         {
             "said": said,
             "bad": list(bad),
-            "candidates": _listed_json(listed),
+            "candidates": _listed_json(listed, sample_data.timezone(exercise)),
             "directory": lookup.counts.as_dict(),
         }
     )
@@ -1691,7 +1691,7 @@ async def exercise_details(request: Request, exercise_id: str) -> Response:
 def _locks_hold(exercise: sample_data.Exercise, values: dict[str, Any]) -> None:
     """What the page locks, the server refuses too (cold read): a published
     exercise's code and who may apply (G2), and blind review once a stage
-    holding a gate is published (`locks.blind_lock`)."""
+    holding a gate is published or its session has opened (`locks.blind_lock`)."""
     if values["blind"] != exercise.blind and locks.blind_lock(exercise).fixed:
         raise _Refusal("blind", locks.blind_lock(exercise).reason)
     # By its state or its stages (Codex on cordware#230).

@@ -18,6 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import CursorResult, select, update
 from sqlalchemy.orm import Session
@@ -63,11 +64,17 @@ def store_sample_timeline(session: Session, exercise: Exercise, actor: Person | 
     outcomes = {
         o.key: o for o in session.scalars(select(Outcome).where(Outcome.exercise_id == exercise.id))
     }
+    # A sample's times are wall clock, as its stages' are.
+    zone = ZoneInfo(exercise.timezone or clock.DEFAULT_ZONE)
     for column in (c for st in timeline for c in st.columns):
         if not isinstance(column, stages.Outcome) or not column.released:
             continue
         _, _, to = column.released.partition(" · to ")
-        when = column.due_at.replace(tzinfo=UTC) if column.due_at else datetime.now(UTC)
+        when = (
+            column.due_at.replace(tzinfo=zone).astimezone(UTC)
+            if column.due_at
+            else datetime.now(UTC)
+        )
         for audience in to.split(" and "):
             session.add(
                 OutcomeRelease(
@@ -137,6 +144,7 @@ def record_samples(session: Session, exercise: Exercise, actor: Person | None) -
         if isinstance(c, stages.Outcome)
     }
     now = datetime.now(UTC)
+    zone = ZoneInfo(exercise.timezone or clock.DEFAULT_ZONE)
     by = actor.id if actor else None
     entries = scored = decided = 0
     apps = sample_data.sample_applications(exercise.public_id)
@@ -197,7 +205,7 @@ def record_samples(session: Session, exercise: Exercise, actor: Person | None) -
                         how=how,
                         reason=reason,
                         set_by_id=by,
-                        set_at=when.replace(tzinfo=UTC) if when else now,
+                        set_at=when.replace(tzinfo=zone).astimezone(UTC) if when else now,
                     )
                 )
                 decided += 1
@@ -249,6 +257,7 @@ def rows_of(
             )
         }
         mine = Exercise.public_id == exercise_id
+        zone = session.scalar(select(Exercise.timezone).where(mine))
         entries = {
             (dossier_id, key): (entered, how, reason)
             for dossier_id, key, entered, how, reason in session.execute(
@@ -341,7 +350,7 @@ def rows_of(
                 continue
             label, how, reason, set_at = decision
             # A hand change's reason, else the day it was decided.
-            note = _hand(reason) if how == "hand" and reason else clock.short(set_at)
+            note = _hand(reason) if how == "hand" and reason else clock.short_at(set_at, zone)
             cells[column.key] = stages.Cell(label, note, by_hand=how in _OVERRIDES)
             going = going and label in stages.going_on(column)
         rows.append(stages.Row(d, cells))

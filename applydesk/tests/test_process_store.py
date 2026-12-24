@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import func, select
@@ -114,6 +114,8 @@ def test_a_removed_gate_is_retired_and_its_key_never_reused(session: Session) ->
     stored = process_store.load(session, MODEL)
     assert stored is not None
     first = next(c for st in stored.stages for c in st.columns if isinstance(c, stages.Gate))
+    session.commit()
+    _rr.put(MODEL, first.key, "")  # an opened one is not dropped
     # Drop the first gate and every rule or weight naming it.
     trimmed = _without(stored.stages, first.key)
     _save(session, MODEL, trimmed)
@@ -703,3 +705,37 @@ def test_an_opened_gate_keeps_its_confidential_setting(session: Session, state: 
     assert refused.value.key == "opened"
     session.rollback()
     _save(session, public_id, built)  # unchanged, the save stands
+
+
+def test_an_opened_gate_is_not_dropped_with_its_stage(session: Session) -> None:
+    """Cold read of #4525: its draft stage's *Delete* took it, and blind
+    review came free with it."""
+    public_id = "c4xh2ndv6s"
+    built = _built(public_id)
+    keys = [c.key for st in built for c in st.columns if isinstance(c, stages.Gate)]
+    _rr.put(public_id, keys[-1], "opened")
+    with pytest.raises(process_store.Refused) as refused:
+        _save(session, public_id, _without(built, keys[-1]))
+    assert refused.value.key == "opened"
+
+
+def test_a_release_s_day_is_the_exercise_s_own(session: Session) -> None:
+    row = session.scalars(select(Exercise).where(Exercise.public_id == MODEL)).one()
+    release = session.scalars(
+        select(models.OutcomeRelease)
+        .join(models.Outcome, models.Outcome.id == models.OutcomeRelease.outcome_id)
+        .where(models.Outcome.exercise_id == row.id)
+    ).first()
+    assert release is not None
+    for other in session.scalars(
+        select(models.OutcomeRelease).where(models.OutcomeRelease.outcome_id == release.outcome_id)
+    ):
+        other.released_at = datetime(2026, 9, 4, 23, 30, tzinfo=UTC)
+    session.commit()
+    said = [
+        c.released
+        for st in stages.plan_of(MODEL).stages
+        for c in st.columns
+        if isinstance(c, stages.Outcome) and c.released
+    ]
+    assert any(s.startswith("5 Sep · to ") for s in said)
