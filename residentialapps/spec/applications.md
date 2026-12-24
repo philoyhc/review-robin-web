@@ -194,9 +194,8 @@ Every combination starts and answers both health paths it mounts (ruling 5):
 | `residentialops,supportlogs` | Both; `/` lists both |
 | unset | RRW, Apply Desk, both and Cordware Utilities; `/` lists all five |
 
-A bare mount path answered `404` in 1A. Residential Operations' landing
-(`/residentialops/`) now answers as its placeholders do, behind the
-preview gate; so does Support Logs' Home (`/supportlogs/`, segment 1D).
+Residential Operations' landing (`/residentialops/`) answers as its
+placeholders do, behind the preview gate; so does Support Logs' Home (`/supportlogs/`, segment 1D).
 
 ### The preview gate
 

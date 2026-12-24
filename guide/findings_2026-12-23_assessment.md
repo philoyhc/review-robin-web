@@ -6,7 +6,7 @@ Review Robin's defects from a cold read of the window's `app/`, `cordware/` and
 `alembic/` changes, with scratch tests on SQLite. **The one high defect of this
 round is D1 of `guide/findings_2026-12-23_corpus.md`** (Duplicate carries *Close
 now* into the copy), found by the sweep and not repeated here. Package defects
-are in each package's own `<pkg>/guide/findings_2026-12-23.md`. A row is struck by the
+are in each package's own `<pkg>/guide/findings_2026-12-23.md` (or its `archive/`, once all struck). A row is struck by the
 PR that fixes it, or marked declined with the reason.
 
 ## Defects

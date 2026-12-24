@@ -7,7 +7,8 @@ Every divergence the sweep's five Review Robin reads found between `spec/`,
 code. Nothing was edited; the fixes ship as ordinary PRs, and a row is struck
 with its PR or marked declined with the reason. Defects found by reading the
 code are in `guide/findings_2026-12-23_assessment.md`; each package's rows are in
-its own `<pkg>/guide/findings_2026-12-23.md`.
+its own `<pkg>/guide/findings_2026-12-23.md` (under `<pkg>/guide/archive/` once every
+row is struck).
 
 **Ids** restart in this file: **A** reviewer, access and settings; **B**
 lifecycle, Operations and email; **C** operator and Setup pages; **D** contracts,
