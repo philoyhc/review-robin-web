@@ -524,6 +524,13 @@ def save(
 
 # --- Submit's checks -------------------------------------------------------
 
+#: A number answer as an extract writes it, a number and not text
+#: (`extract.safe`): ASCII digits, a minus sign and a point; never
+#: `Decimal`'s other forms (`1e1`, `1_0`, `+5`, "١٠"; AP8). A whole-number
+#: question takes no point either.
+_PLAIN_DECIMAL = re.compile(r"-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)")
+_PLAIN_WHOLE = re.compile(r"-?[0-9]+")
+
 
 def _number(text: str) -> Decimal | None:
     try:
@@ -567,9 +574,14 @@ def _problem(card: FormCard, value: Value | None, known: Known) -> str:
             return f"At most {most} characters."
         return ""
     if card.type in ("integer", "decimal"):
-        number = _number(value) if isinstance(value, str) else None
-        if number is None or (card.type == "integer" and number != number.to_integral_value()):
-            return "A whole number." if card.type == "integer" else "A number."
+        plain = _PLAIN_WHOLE if card.type == "integer" else _PLAIN_DECIMAL
+        if not isinstance(value, str) or not plain.fullmatch(value.strip()):
+            return (
+                "A whole number, in digits."
+                if card.type == "integer"
+                else "A number, in digits such as 12.5."
+            )
+        number = Decimal(value.strip())
         low, high, step = _bound(card.min), _bound(card.max), _bound(card.step)
         if low is not None and number < low:
             return f"At least {card.min}."

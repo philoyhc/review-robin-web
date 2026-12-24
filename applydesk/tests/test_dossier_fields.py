@@ -130,10 +130,30 @@ def test_a_type_change_waits_for_no_value(session: Session, exercise: Exercise) 
     assert refused.value.key == "in_use"
 
 
+def test_a_held_value_already_refused_does_not_block_a_rename(
+    session: Session, exercise: Exercise
+) -> None:
+    """AP8's cold read: "3.0" was taken for a whole number before the plain
+    digits rule; a rename is not what breaks it, a tighter maximum over a
+    good value still is."""
+    (year,) = dossier_fields.save(session, exercise, [YEAR], None)
+    entry = session.scalars(select(Candidate).where(Candidate.exercise_id == exercise.id)).first()
+    assert entry is not None
+    entry.fields = {year.key: "3.0"}
+    session.flush()
+    renamed = replace(year, label="Year of study")
+    assert dossier_fields.save(session, exercise, [renamed], None)[0].label == "Year of study"
+    entry.fields = {year.key: "3"}
+    session.flush()
+    with pytest.raises(Refused) as refused:
+        dossier_fields.save(session, exercise, [replace(renamed, max="2")], None)
+    assert refused.value.key == "in_use"
+
+
 def test_a_value_takes_the_form_s_rules() -> None:
     assert dossier_fields.check(YEAR, "") == "An answer is required."
     assert dossier_fields.check(YEAR, "5") == "At most 4."
-    assert dossier_fields.check(YEAR, "2.5") == "A whole number."
+    assert dossier_fields.check(YEAR, "2.5") == "A whole number, in digits."
     assert dossier_fields.check(YEAR, "3") == ""
     assert dossier_fields.check(DEPT, "Biology") == "Choose from the options given."
     assert dossier_fields.check(DEPT, "Physics") == ""

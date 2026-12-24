@@ -173,7 +173,7 @@ Table = tuple[tuple[str, ...], list[list[str]]]  # a header and its rows
 
 
 _FORMULA = re.compile(r"[=+\-@\t\r]")
-_NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+_NUMBER = re.compile(r"-?([0-9]+(\.[0-9]+)?|\.[0-9]+)")
 
 
 def safe(cell: str) -> str:
@@ -210,13 +210,14 @@ def _number(x: float | None) -> str:
 
 def _shown(plan: stages.Plan, rows: str, drafts: bool = False) -> list[stages.Row]:
     """*Last applications* or *All applications* (ruling 13), submitted
-    ones only unless drafts are asked for: drafts, never a withdrawn one."""
+    ones only unless drafts are asked for: every draft, its applicant's
+    submitted one shown too (FB4), never a withdrawn one."""
     last = stages.last_submitted(plan.rows) if rows == "last" else None
     return [
         r
         for r in plan.rows
-        if (last is None or r.dossier.key in last)
-        and (r.dossier.enterable or (drafts and r.dossier.state == "Draft"))
+        if (r.dossier.enterable and (last is None or r.dossier.key in last))
+        or (drafts and r.dossier.state == "Draft")
     ]
 
 
