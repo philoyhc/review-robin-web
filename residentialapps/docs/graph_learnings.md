@@ -79,27 +79,27 @@ in Cordware's private records.
 
 ## 4. Email: who can send, and how
 
-- **What's granted** (read 2026-11-01): delegated `Mail.Send` and
-  `User.ReadBasic.All`, with tenant-wide consent, and **no application
-  permission**.
-- **So mail goes out only as the signed-in user**, through `POST
-  /me/sendMail` with their token. That was proved from the Web App:
-  `202`, and the mail was delivered. Sent mail appears in that user's
-  Sent Items.
-- **Nothing can send on a clock yet.** A scheduled reminder or a
-  notice to RAs, sent with nobody signed in, needs a shared mailbox under
-  an application `Mail.Send` permission. IT would scope that to the one
-  mailbox with an Exchange access policy. RRW's
-  `guide/archive/email_and_scheduling.md`, choice 2, asks the same question.
-  Until IT grants it, clock mail can only wait for an operator.
+- **What's granted:** delegated `Mail.Send` and `User.ReadBasic.All`,
+  with tenant-wide consent (read 2026-11-01), and an **application**
+  `Mail.Send` that IT limits to one mailbox, the host's notifications
+  mailbox.
+- **As the signed-in user**, through `POST /me/sendMail` with their
+  token. That was proved from the Web App: `202`, and the mail was
+  delivered. Sent mail appears in that user's Sent Items.
+- **On a clock, with nobody signed in**, as the notifications mailbox:
+  `cordware/app_mail.py`'s `app_mailer` (`cordware/spec/identity.md`,
+  "Sending as the notifications mailbox"). The host holds the token; an
+  application hands over an `AppMessage` and never sees it.
+  `utilityapps/mail_poc/clock.py` is a working clock to copy from. So a
+  scheduled reminder or a notice to RAs needs no operator signed in.
 - **SMTP is out.** Institutional tenants typically block basic SMTP
   AUTH under MFA. RRW is retiring its per-operator SMTP settings
   (`guide/archive/email_and_scheduling.md`, "Narrowed").
-- **The host sends mail as the signed-in user.** `cordware/graph.py`'s
-  `GraphMailer` posts `/me/sendMail` with their delegated token, and
+- **Take the host's mailers.** `cordware/graph.py`'s
+  `GraphMailer` posts `/me/sendMail` with the user's delegated token, and
   RRW's `GraphEmailTransport` (`app/services/email_send.py`) sends
-  through it. Residential should take the host's mailer (`mailer_for`)
-  rather than write its own.
+  through it. Residential should take that mailer (`mailer_for`) and
+  `app_mailer` rather than write its own.
 
 ## 5. Limits worth designing around
 

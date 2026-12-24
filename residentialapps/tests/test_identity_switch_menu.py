@@ -74,3 +74,28 @@ def test_about_keeps_the_viewer_s_own_bar() -> None:
     assert "Sys admin" not in ra and "Rosters and setup" not in ra
     staff = client.get("/about?return_to=/%3Fas%3DSam%2520Lee").text
     assert "Rosters and setup" in staff
+
+
+@pytest.mark.parametrize("factory", ["residentialops", "supportlogs"])
+@pytest.mark.parametrize(
+    "return_to",
+    [
+        "/.auth/logout?post_logout_redirect_uri=https://evil.example",
+        "/x/../../.auth/logout",
+        "/x/%2e%2e/%2E%2E/.auth/logout",
+        "//evil.example",
+        "/\\evil.example",
+        "/\t/evil.example",
+        "https://evil.example",
+        "rosters/",
+    ],
+)
+def test_about_goes_back_only_within_the_application(factory: str, return_to: str) -> None:
+    """The host's sign-out address and anything a browser resolves off the
+    mount give Home (findings 2026-12-23 RP1)."""
+    from residentialapps.supportlogs.main import create_app as logs_app
+
+    app = ops_app() if factory == "residentialops" else logs_app()
+    page = TestClient(app).get("/about", params={"return_to": return_to})
+    assert page.status_code == 200
+    assert 'href="/" data-account-back' in page.text

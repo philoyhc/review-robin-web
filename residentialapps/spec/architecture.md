@@ -13,7 +13,7 @@ its tests run. The two applications' contract with the host is
 
 | Package | Holds | Arrives |
 |---|---|---|
-| `residentialapps/` | The package root. It has no code of its own. | 1A |
+| `residentialapps/` | The package root. No application code: only `spec_registry.py`, which names the spec for each routing module | 1A |
 | `residentialapps/residentialops/` | Residential Operations: its factory (`main.py`), its routes and pages | 1A (factory and health) |
 | `residentialapps/supportlogs/` | Support Logs: its factory, routes, pages, models and services | 1A (factory and health) |
 | `residentialapps/core/` | The shared core: people, identity binding, organization, rosters | 1B |
@@ -79,12 +79,13 @@ depth and including literal dynamic imports.
   `residentialapps/spec/applications.md` "Running alone", with both
   health paths, the landing page, the route-name resolution and the log
   stamps.
-- **The `residential` lane** (built; `tools/ci_lanes.py`, the `residential` job
-  in `ci.yml`): a pull request whose every path is prose or under
+- **The `residential` lane** (built; `tools/ci_lanes.py`, the `package` job
+  in `ci.yml`, shown as `package (residential)`): a pull request whose every path is prose or under
   `residentialapps/` runs
   `residentialapps/tests`, `cordware/tests` (for the boundary file and
-  the host it mounts on) and the prose lane's tests, with Chromium for
-  Residential's browser test, and skips RRW's suite and its Postgres round-trip. A path anywhere else,
+  the host it mounts on), the prose lane's tests and any other test that
+  imports Residential or reads its folder, with Chromium for
+  Residential's browser tests, and skips RRW's suite and its Postgres round-trip. A path anywhere else,
   `pyproject.toml` included, runs everything; every push to `main` runs
   everything. From 1B (contract, not built) the lane also round-trips
   Residential's two histories on Postgres.

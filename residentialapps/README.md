@@ -24,7 +24,7 @@ Residential Apps: one package, mounted under Cordware as two applications, **Res
 | `spec/supportlogs_ui.md` | Support Logs' UI conventions: devices, chrome and tabs by grant, color and safety, controls, lists and tables, what the screens say about privacy, sample data |
 | `guide/archive/segment_1A_package_and_mounts.md` | Segment 1A, closed 2026-10-26 (`#3274`→`#3281`): the package, both mounts with health paths, and the `residential` CI lane. **Read `Status`** for the restructures and what the reads caught |
 | `guide/segment_1B_rosters_and_organization.md` | Segment 1B plan: the shared core's admin screens scaffolded, then databases, identity, organization and rosters wired to them (paused after item 1 for RA Leave's screens, ruling 13) |
-| `guide/segment_1C_ra_leave.md` | Segment 1C plan: RA Leave's screens, phone first, settling Residential's UX conventions (item 1, next); then wired on 1B's core (items 2–5) |
+| `guide/segment_1C_ra_leave.md` | Segment 1C plan: RA Leave's screens, phone first, settling Residential's UX conventions (item 1, built and approved 2026-10-29); then wired on 1B's core (items 2–5) |
 | `guide/1B_browser_checks.md` | Segment 1B item 1's browser walkthrough: the landing, Rosters and setup, a person's page and Sys admin, step by step; deleted when the screens are approved |
 | `guide/segment_1D_support_logs.md` | Segment 1D plan: Support Logs' screens on placeholders, phone first for the frontline, as RA Leave's were; then wired on the shared core |
 | `guide/1D_unit_scoping.md` | Segment 1D: the plan for scoping Support Logs by Residential Unit (opened and closed 2026-11-08, #3731→#3735) |
@@ -32,7 +32,7 @@ Residential Apps: one package, mounted under Cordware as two applications, **Res
 | `guide/1D_sharing_screens.md` | Segment 1D: the plan to bring Support Logs' screens in line with the sharing model, rung by rung (opened 2026-11-07) |
 | `guide/1D_sharing_model.md` | Segment 1D: who sees whose records, decided 2026-11-07: shared past records and shares at logging, agreed to by the receiver; teams for a student, with Students' Teams filter; handovers |
 | `guide/1D_refinements.md` | Segment 1D item 1's rungs 11–12, from the author's browser check of 2026-11-06: the sample viewers cut to the roles in practice, Home's Log encounter button gone, Log's favorites, durations and types |
-| `guide/findings_2026-12-23.md` | **Open findings** from RRW's corpus sweep and codebase assessment of 2026-12-23: 9 rows; a fix strikes its row |
+| `guide/findings_2026-12-23.md` | **Open findings** from RRW's corpus sweep and codebase assessment of 2026-12-23: a fix strikes its row |
 | `guide/things_to_check_in_browser.md` | **Browser checks owed**: the walkthroughs still owed (1B, 1D) and any smaller check, as Review Robin's and Apply Desk's registers (2026-11-22) |
 | `guide/fake_ids.md` | Every command the browser walkthroughs need: copy-and-paste PowerShell blocks that run Residential Apps locally as each sample viewer, the sample-viewer tables, and the browser settings |
 | `guide/todo_master.md` | Rulings, dependencies, open decisions and pending revisions |
