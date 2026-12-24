@@ -1770,11 +1770,19 @@ but the lobby's *Stage* column reads:
     Evaluator sources and outcome weights are replaced by each save.
   - **Published stages** (ruling 35). The server refuses what the page
     disables on a published stage: removing it, changing its name, start or
-    *Shown to candidates* (a gate's too), and adding a gate, outcome or form to
-    it. Its end
-    stays editable. Reverting a stage to draft goes with the save that
-    records it, audited with its reason (`exercise.stage_reverted`). A
-    rule or value edit on a published stage is not refused by the save.
+    *Shown to candidates* (a gate's too), adding a gate, outcome or form to
+    it or taking one off, and changing a gate's or an outcome's settings: a
+    gate's all but its end, an outcome's all but its *On*, their rules and
+    the outcome's values and weights included. So too the emails its form or
+    outcome sends, and, with the Form, *Max dossiers per person*. An opened
+    gate keeps its settings whatever its stage's status (ruling 29), its
+    own start too while it has one: left alone in a draft stage it takes the
+    stage's. The
+    save compares what the page would draw, so one that changes none of it
+    is never refused. Ends stay editable. Reverting a stage to draft goes
+    with the save that records it, audited with its reason
+    (`exercise.stage_reverted`); that save may change the stage's gates,
+    outcome and emails, while *Max dossiers per person* waits for the next.
   - **The form's window and state** are on the stage holding the form: its
     `starts_at` and `ends_at`, and `form_state`; that stage is their one
     source. A form moved to another stage takes its state with it, and the

@@ -51,18 +51,14 @@ def _saved_as(monkeypatch: pytest.MonkeyPatch, key: str, **changes: object) -> N
     pairs; and not sent, so its page takes changes."""
     from dataclasses import replace
 
-    from applydesk import db, process_store, stages
+    from applydesk import stages
+    from applydesk.tests._process import save_edited
 
     built = tuple(
         replace(st, columns=tuple(replace(c, **changes) if c.key == key else c for c in st.columns))
         for st in stages.plan_of(MODEL).stages
     )
-    session = db.new_session()
-    try:
-        process_store.save(session, MODEL, built, process_store.revision(MODEL), None)
-        session.commit()
-    finally:
-        session.close()
+    save_edited(MODEL, built)
     # Not sent: whether it is Ready is derived (AD-33).
     _rr.put(MODEL, key, "")
 

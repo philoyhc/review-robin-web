@@ -607,6 +607,12 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
         # Its gates set up in Review Robin, read before the save removes
         # any (segment AD6 rung 5b, §6b).
         set_up = rr_store.set_up_only(session, exercise.public_id)
+        # How many dossiers one person may hold, one setting for the
+        # exercise (segment AD2K); before the stages, its lock being the
+        # Form's as saved (FA2).
+        most = process_save.per_person(sent)
+        if most is not None:
+            candidates.set_per_person(session, exercise.public_id, most, actor)
         # Codex on #4336: fixed only if Create dossiers is published before
         # this save and after it, so a save reverting it to draft may change
         # them; fields first while it is not yet published, else after the
@@ -623,16 +629,12 @@ def _save_process(request: Request, exercise_id: str, sent: object) -> Response:
             # Saved after the stages, the fields this save keeps are what
             # its rules read (Codex on #4338); `recheck_rules` confirms.
             fields=None if early else fields,
+            sends=ticks,
         )
         if not early and fields is not None:
             dossier_fields.save_for(session, exercise.public_id, fields, actor)
             # The rules read against the fields this save left (Codex on #4338).
             process_store.recheck_rules(session, exercise.public_id, built)
-        # How many dossiers one person may hold, one setting for the
-        # exercise shown on each populating item (segment AD2K).
-        most = process_save.per_person(sent)
-        if most is not None:
-            candidates.set_per_person(session, exercise.public_id, most, actor)
         # The Form's Who may apply (ruling 84, segment AD2I).
         who = process_save.who_may_apply(sent)
         if who is not None:

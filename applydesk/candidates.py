@@ -34,7 +34,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from applydesk import audit, directory_check, dossiers, people
-from applydesk.models import Candidate, Exercise, Person
+from applydesk.models import Candidate, Exercise, Person, Stage
 
 #: How a candidate came: picked in the search, or a CSV row.
 VIA = ("search", "csv")
@@ -157,14 +157,29 @@ def set_per_person(session: Session, public_id: str, most: int, actor: Person | 
     """Set the Form's *Max dossiers per person* (segment AD2K), saved with
     Process. Create dossiers' entries do not count against it (author,
     2026-11-27: Create dossiers has no most per person; Codex on #4265), so
-    entries kept from an earlier timeline never refuse it. True if it
-    changed. Flushes."""
+    entries kept from an earlier timeline never refuse it. Refused while
+    the Form's stage is published as stored, so called before the save's
+    timeline is written, as `exercises.set_eligibility` refuses (FA2). True
+    if it changed. Flushes."""
     if not 1 <= most <= MAX_PER_PERSON:
         raise Refused(f"Dossiers per person is a whole number from 1 to {MAX_PER_PERSON}.")
     exercise = _exercise(session, public_id, lock=True)
     was = exercise.dossiers_per_person
     if most == was:
         return False
+    published = session.scalar(
+        select(Stage.id).where(
+            Stage.exercise_id == exercise.id,
+            Stage.kind == "form",
+            Stage.status == "published",
+            Stage.retired_at.is_(None),
+        )
+    )
+    if published is not None:
+        raise Refused(
+            "The Form is published: Max dossiers per person stays as it is until its stage"
+            " is reverted to draft and saved."
+        )
     exercise.dossiers_per_person = most
     session.flush()
     audit.write_event(

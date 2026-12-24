@@ -558,7 +558,8 @@ def _changed_locked(row: StageRow, st: stages.Stage, gate_rows: dict[str, GateRo
     )
     return (
         (row.name or "") != (st.name or "")
-        or _naive(row.starts_at) != _naive(starts)
+        # A stage whose kind changes is refused as such (`_refuse_fixed`).
+        or (row.kind == st.kind and _naive(row.starts_at) != _naive(starts))
         or row.shown != (st.shown and st.kind != "candidates")  # never shown (AD2Z)
         or gates_shown
     )
@@ -593,6 +594,200 @@ def _reorders(row: StageRow, st: stages.Stage, gate_rows: dict[str, GateRow]) ->
     kept = {g.key for g in held}
     sent = [c.key for c in st.columns if isinstance(c, stages.Gate) and c.key in kept]
     return sent != [g.key for g in held if g.key in sent]
+
+
+@dataclass(frozen=True)
+class _Settings:
+    """How one timeline's gates and outcomes read, for `_refuse_fixed`: its
+    plan, each outcome's value keys by label, and the exercise's panels."""
+
+    public_id: str
+    plan: stages.Plan
+    values: dict[str, dict[str, str]]
+    pools: dict[str, sample_data.Pool]
+
+    def of(self, c: stages.Gate | stages.Outcome) -> tuple[object, ...]:
+        """What the page fixes on ``c`` once its stage is published: all but
+        its dates (`_start_changed`), whether candidates see it and its place, each read as the
+        page draws it, so a save changing none of it compares equal: a
+        value by its key, a field by its type's own settings, a source and
+        the Total as the panels give them, the weights in scope."""
+        rule = rule_json(c.rule, self.values.get(c.key, {}), self.values)
+        if isinstance(c, stages.Outcome):
+            keys = self.values.get(c.key, {})
+            rows = stages.weight_rows(self.plan, c)
+            # Weighed ones, in any order: a gate's place is not its weight.
+            weighed = tuple(sorted(r for r in rows if r[1])) if len(rows) > 1 else ()
+            return (
+                c.label,
+                tuple((keys.get(v, ""), v) for v in c.values),
+                weighed,  # one result alone is not weighed
+                rule,
+            )
+        gate = _normalized(self.public_id, c)
+        return (
+            gate.label,
+            gate.via,
+            gate.description,
+            gate.confidential,
+            gate.mode,
+            tuple((f.key, f.label, _typed(f.field), f.required, f.help) for f in gate.fields),
+            tuple(
+                (
+                    r.key,
+                    r.name,
+                    r.source,
+                    r.derive if r.source else "",
+                    r.value if r.source and r.derive == "share" else "",
+                    r.at_least,
+                    r.ignore_zero,
+                )
+                for r in gate.results
+            ),
+            stages.sources_of(self.public_id, gate, self.pools),
+            rule,
+        )
+
+
+def _start_changed(
+    was: stages.Gate, now: stages.Gate, st: stages.Stage, after: stages.Stage, *, opened: bool
+) -> bool:
+    """Whether a gate's start is not the one it had: its own, or its
+    stage's where it has none. An ``opened`` gate in a draft stage is asked
+    only where it has its own before and after: left alone in its stage it
+    takes the stage's dates, which stay open there."""
+    old = was.when.start if was.when else None
+    new = now.when.start if now.when else None
+    if opened:
+        return old is not None and new is not None and old != new
+    return (old or (st.when.start if st.when else None)) != (
+        new or (after.when.start if after.when else None)
+    )
+
+
+def _typed(f: stages.Field) -> tuple[str, ...]:
+    """A field's definition, its type's own settings alone."""
+    if f.type in ("integer", "decimal"):
+        scale = f.scale_labels if f.scale else ""
+        return (f.type, f.min, f.max, f.step, str(f.scale), scale)
+    return (f.type, f.max if f.type == "string" else f.options)
+
+
+def _refuse_fixed(
+    public_id: str,
+    held: tuple[stages.Stage, ...],
+    built: tuple[stages.Stage, ...],
+    outcome_keys: dict[str, dict[str, str]],
+    opened: set[str],
+) -> None:
+    """Refuse ``built`` where it takes an item off a stage published before
+    and after it, or changes a setting the page fixes there (ruling 35;
+    FA2). A gate in ``opened`` keeps its settings whatever its stage's
+    status (ruling 29). ``held`` is the timeline as stored."""
+    before = {st.key: st for st in held}
+    published = {
+        st.key
+        for st in built
+        if st.status == "Published" and st.key in before and before[st.key].status == "Published"
+    }
+    if not published and not opened:
+        return
+    pools = sample_data.panel_pools(public_id)
+    # Labels and keys as a save would keep them (`form_keyed`).
+    was = _Settings(
+        public_id,
+        stages.Plan(stages.form_keyed(held, public_id), ()),
+        {
+            # A value the save removes reads as its label, as the rules
+            # naming it then do on both sides.
+            c.key: {
+                v: k
+                for v, k in zip(c.values, c.value_keys, strict=True)
+                if k in outcome_keys.get(c.key, {}).values()
+            }
+            for st in held
+            for c in st.columns
+            if isinstance(c, stages.Outcome)
+        },
+        pools,
+    )
+    now = _Settings(public_id, stages.Plan(built, ()), outcome_keys, pools)
+    sent = {c.key: c for c in now.plan.columns}
+    for st in was.plan.stages:
+        after = next((s for s in built if s.key == st.key), None)
+        fixed = st.key in published
+        if (
+            fixed
+            and after is not None
+            and (st.form, st.candidates) != (after.form, after.candidates)
+        ):
+            raise Refused(
+                f"{st.label} is published: revert it to draft and save before changing its kind.",
+                key="published",
+            )
+        kept = {c.key for c in after.columns} if after else set[str]()
+        for c in st.columns:
+            name = c.label or ("A gate" if isinstance(c, stages.Gate) else "An outcome")
+            if fixed and c.key not in kept:
+                raise Refused(
+                    f"{st.label} is published: revert it to draft and save before removing {name}.",
+                    key="published",
+                )
+            if c.key not in sent or not (fixed or c.key in opened):
+                continue
+            held_in = next(s for s in built if any(x.key == c.key for x in s.columns))
+            other = sent[c.key]
+            changed = was.of(c) != now.of(other) or (
+                isinstance(c, stages.Gate)
+                and isinstance(other, stages.Gate)
+                and _start_changed(c, other, st, held_in, opened=not fixed)
+            )
+            if changed and c.key in opened:
+                raise Refused(
+                    f"{name}'s Review Robin session has opened: its settings stay as they were"
+                    " sent.",
+                    key="opened",
+                )
+            if changed:
+                raise Refused(
+                    f"{st.label} is published: revert it to draft and save before changing"
+                    f" {name}'s settings.",
+                    key="published",
+                )
+
+
+def _refuse_fixed_sends(
+    session: Session,
+    public_id: str,
+    held: tuple[stages.Stage, ...],
+    built: tuple[stages.Stage, ...],
+    sends: frozenset[tuple[str, str]],
+) -> None:
+    """Refuse a change to the emails a published stage's form or outcome
+    sends: the page fixes their ticks too (ruling 35; FA2)."""
+    from applydesk import email_store, workflow  # workflow reads this module
+
+    kept = email_store.sends(session, public_id)
+    before = {st.key: st for st in held}
+    for st in built:
+        old = before.get(st.key)
+        if old is None or "Draft" in (old.status, st.status):
+            continue
+        items = {c.key for c in st.columns if isinstance(c, stages.Outcome)}
+        if st.form:
+            items |= {"receipt", "reminder"}
+        was = {
+            (item, to)
+            for item in items
+            for to in (workflow.APPLICANTS, workflow.EVALUATORS)
+            if ((item, to) in kept if kept is not None else workflow.sends(public_id, item, to))
+        }
+        if was != {pair for pair in sends if pair[0] in items}:
+            raise Refused(
+                f"{st.label} is published: revert it to draft and save before changing the"
+                " emails it sends.",
+                key="published",
+            )
 
 
 def _upsert[R: (StageRow, GateRow, Outcome, GateField, GateResult, OutcomeValue)](
@@ -694,13 +889,16 @@ def save(
     actor: Person | None,
     *,
     fields: Sequence[DossierField] | None = None,
+    sends: frozenset[tuple[str, str]] | None = None,
 ) -> int:
     """Keep ``built`` as the exercise's timeline, replacing the draft, if
     no save came between (``opened``, the revision the page loaded); the
     new revision. Flushed, not committed: the caller's transaction holds
     the change and its audit. ``fields`` are the dossier fields the same
     save will keep after the stages, its rules read against those (Codex
-    on #4338); else against the fields as they stand."""
+    on #4338); else against the fields as they stand. ``sends`` are the
+    emails the same save will tick (`email_store.save_sends`), refused here
+    where a published stage fixes them."""
     exercise = precheck(session, public_id, opened)
     # A form condition is stored by its question's key (segment AD2D): a
     # page opened before keys names a label, kept as the key it maps to.
@@ -801,6 +999,37 @@ def save(
                     keys[label] = f"v{n}"
                 outcome_keys[c.key] = keys
 
+    # Ruling 35: what the page locks on a published stage, the save refuses
+    # too; reverting it to draft is its own audited move.
+    for st in built:
+        row = stage_rows.get(st.key)
+        if row is None or row.status != "published" or st.status != "Published":
+            continue
+        if _changed_locked(row, st, gate_rows):
+            raise Refused(
+                f"{st.label} is published: revert it to draft to change its name, "
+                "start or who sees it.",
+                key="published",
+            )
+        if _adds_to(row, st, gate_rows, outcome_rows):
+            raise Refused(
+                f"{st.label} is published: revert it to draft to add to it.",
+                key="published",
+            )
+        if _reorders(row, st, gate_rows):
+            raise Refused(
+                f"{st.label} is published: revert it to draft to reorder its gates.",
+                key="published",
+            )
+    stored = load(session, public_id)
+    if stored is not None:
+        opened_gates = {
+            g.key for g in gate_rows.values() if g.retired_at is None and g.rr_state in RR_OPENED
+        }
+        _refuse_fixed(public_id, stored.stages, built, outcome_keys, opened_gates)
+        if sends is not None:
+            _refuse_fixed_sends(session, public_id, stored.stages, built, sends)
+
     kept_stages: set[str] = set()
     kept_gates: set[str] = set()
     kept_outcomes: set[str] = set()
@@ -822,27 +1051,8 @@ def save(
         kept_stages.add(key)
         counts["stages"] += 1
         before = stage_rows.get(key)
-        if before is not None and before.status == "published":
-            # Ruling 35: what the page locks on a published stage, the save
-            # refuses too; reverting it to draft is its own audited move.
-            if st.status == "Published" and _changed_locked(before, st, gate_rows):
-                raise Refused(
-                    f"{st.label} is published: revert it to draft to change its name, "
-                    "start or who sees it.",
-                    key="published",
-                )
-            if st.status == "Published" and _adds_to(before, st, gate_rows, outcome_rows):
-                raise Refused(
-                    f"{st.label} is published: revert it to draft to add to it.",
-                    key="published",
-                )
-            if st.status == "Published" and _reorders(before, st, gate_rows):
-                raise Refused(
-                    f"{st.label} is published: revert it to draft to reorder its gates.",
-                    key="published",
-                )
-            if st.status != "Published":
-                reverted.append((before, st.revert_reason))
+        if before is not None and before.status == "published" and st.status != "Published":
+            reverted.append((before, st.revert_reason))
         # A single-item stage's dates are its item's (segment AD2Z): an
         # outcome's one date its end, no start; Create dossiers undated.
         due = next((c.due_at for c in st.columns if isinstance(c, stages.Outcome)), None)
@@ -989,14 +1199,6 @@ def _save_gate(
     at: datetime,
 ) -> None:
     total = gate.total
-    held = gate_rows.get(gate.key)
-    if held is not None and held.rr_state in RR_OPENED and held.confidential != gate.confidential:
-        # Its evaluators already read it one way, whatever its stage says.
-        raise Refused(
-            f"{gate.label or 'The gate'}'s Review Robin session has opened: "
-            "Confidential stays as it was sent.",
-            key="opened",
-        )
     grow = _upsert(
         session,
         gate_rows,

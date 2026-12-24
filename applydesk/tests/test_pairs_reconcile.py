@@ -298,11 +298,12 @@ def test_process_switching_a_gate_to_assigned_keeps_only_hand_decided_pairs() ->
         built = tuple(
             replace(
                 st,
+                status="Draft" if n > 2 else st.status,  # a published gate's mode is fixed
                 columns=tuple(
                     replace(c, mode="assigned") if c.key == "g3" else c for c in st.columns
                 ),
             )
-            for st in stages.plan_of(MODEL).stages
+            for n, st in enumerate(stages.plan_of(MODEL).stages)
         )
         process_store.save(session, MODEL, built, process_store.revision(MODEL), None)
         assert _held(session, "g3") == {edited: before[edited]}
