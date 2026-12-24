@@ -389,7 +389,7 @@ KEY UPDATE`, `populate_existing`) and re-reads it:
 | `require_not_ready` | `ready` (Delete Data, Delete session) | `session_ready` |
 | `require_validated_or_ready` | not `validated`/`ready` (invitation Send and Regenerate, per row and bulk, §3.3) | `not_prepared` |
 | `require_ready` | not `ready` (reminders, per row and bulk, §3.4) | `not_ready` |
-| `require_accepting_responses` | not `ready`, or past the deadline (the reviewer's Save, Submit, Clear and Recall, §8.3) | `not_accepting_responses` |
+| `require_accepting_responses` | a session that is not `ready` or is past the review's end, with the two per-reviewer exceptions of §4.1 (the reviewer's Save, Submit, Clear and Recall, §8.3) | `not_accepting_responses` |
 
 A refusal raises `SessionStateConflict`, a `LifecycleError`, which an
 app-level handler (`app/web/error_handlers.py`) renders as the same 409
@@ -517,7 +517,7 @@ the first. The route answers with `?email=already_sent` on Invitations.
 
 The bulk invitation routes (`send-all`, `remind-incomplete`) answer
 **409** until 14G wires paced bulk dispatch, **whatever `RRW_BULK_SEND`
-says** (`email_dispatch.bulk_send_enabled` is false; findings L2:
+says** (`email_dispatch.bulk_send_enabled` is false:
 on, the routes stamped invitations `sent` and queued outbox rows that
 nothing dispatched) and whatever the session's state; the buttons render
 disabled, so only a direct POST reaches it. The flag stays, default off
@@ -584,7 +584,7 @@ What a reviewer reads back after close is the visibility policy's call
   also when its instruments were already shut (an earlier request
   closed them before the session closed, or the retired per-instrument
   Close), once, and with a real End writes `session.deadline_reached`
-  then too (findings L4). A release window set
+  then too. A release window set
   beforehand therefore opens unattended (§8.2.3). Only a `ready`
   session is closed: one still in setup (`draft` or `validated`) has no
   review to end, and an expired or archived one was closed already, so
@@ -666,7 +666,7 @@ upstream of this check:
 - If the session is `draft` or `validated`, the route renders the
   dedicated **pre-open page**
   (`reviewer/pre_open.html`) — "This review is not currently open."
-  for both (participant audit M3), with the scheduled opening on
+  for both, with the scheduled opening on
   a `validated` session, the deadline, and the help contact
   (`spec/reviewer-surface.md` "Pre-open page"). An `archived` session
   never reaches the route: the gate answers 404.
@@ -865,10 +865,8 @@ being explained, and a third lock-card variant would add a shape
 without removing one. See `spec/assignments.md`.
 
 **Operations pages** (Validate / Assignments / Invitations /
-Responses) while session is `draft` / `validated`:
-each page renders its own "session not yet activated" banner if
-the surface needs an active session; most Operations surfaces
-are read-mostly so they work in any state.
+Responses) while session is `draft` / `validated`: most are
+read-mostly, so they work in any state.
 
 ## 6. Audit events
 
@@ -897,7 +895,7 @@ The events the lifecycle transitions and the scheduled triggers write.
 | `session.scheduled_invites_fired` / `session.scheduled_reminders_fired` | the invite / reminder triggers, once per offset fired | `counts={"sent": N}` + `context={"anchor_at", "offset_index", "offset", "scheduled_at", "actual_fired_at"}` |
 | `session.scheduled_invites_skipped` / `session.scheduled_reminders_skipped` | the invite / reminder triggers, once per offset skipped (§8.2.3) | `reason=<skip code>` + `context={"anchor_at", "offset_index", "offset", "scheduled_at"}` |
 | `session.scheduled_invites_handled` / `session.scheduled_reminders_handled` | `due_actions.mark_done` (Workflow-card **Mark as done**, §8.2.6), the operator's actor | `context={"anchor_at", "offset_index", "offset", "scheduled_at"}` |
-| `session.scheduled_invites_retry` / `session.scheduled_invites_failed_persistent` (and `…reminders…`) | the invite / reminder triggers when an entry raises (§8.3, 14G Item 1) | `reason=<error text>` + `context={"anchor_at", "offset_index", "offset", "scheduled_at", "attempt" \| "attempts": N}` |
+| `session.scheduled_invites_retry` / `session.scheduled_invites_failed_persistent` (and `…reminders…`) | the invite / reminder triggers when an entry raises (§8.3) | `reason=<error text>` + `context={"anchor_at", "offset_index", "offset", "scheduled_at", "attempt" \| "attempts": N}` |
 | `session.scheduled_event_failed` | `observe_scheduled_events` when a trigger raises (§8.3) | `reason=<error text>` + `context={"trigger": "invites" \| "activation" \| "reminders" \| "deadline" \| "release"}` |
 | `instrument.opened` | `observe_deadline`'s heal (§4) | `refs={"instrument_id": id}` + `reason="session_wide"`. Older rows, from the retired per-instrument Open, carry no reason. |
 | `instrument.closed` | `observe_deadline` | `refs={"instrument_id": id}` + `reason="deadline"` + `context={"deadline": "..."}`; with no End, `reason="release"` + `context={"release_at": "..."}`. Past rows may carry `reason="manual"` from the retired per-instrument close. |
@@ -979,8 +977,8 @@ Two existing system-stamped datetimes (`activated_at` and the
 in-memory archive timestamp) also serve as anchors for offsets:
 
 - `activated_at` — system-stamped on the first `→ ready`
-  transition (see §2.4). Used today only as a display value
-  ("Start" column on the reviewer lobby).
+  transition (see §2.4). No offset uses it today: it is the "Start"
+  column on the reviewer lobby, and *Close again* requires it (§2.8).
 - The **archive timestamp** (i.e. `updated_at` at the moment
   `archive_session` runs) anchors the auto-delete-after-archive
   offset.
@@ -1148,7 +1146,7 @@ on a due prompt (`due_actions.mark_done`, writing
 consumed by `scheduled_events.fired_offsets` as a sent entry is, so a
 later scheduled send never sends it and a save may not put another entry
 on its position. An entry that **gave up** after its retries
-(`session.scheduled_*_failed_persistent`, 14G Item 1, §8.3) is consumed
+(`session.scheduled_*_failed_persistent`, §8.3) is consumed
 the same way. The observers'
 `session.scheduled_*_fired` / `_skipped` / `_handled` audit rows record
 `context.offset_index` and the entry (`context.offset`), and a recorded
@@ -1156,18 +1154,16 @@ position never fires again on that anchor, whatever entry sits there.
 So a Session Home save, a lobby End edit or a Settings import that
 would put a different entry on a position already sent, skipped or handled, on
 the anchor the session will hold, is refused
-(`scheduled_events.fired_offset_errors`; findings Bc1, ruled
-2026-10-07): a sent entry (or a handled one) stays at its position, new entries go after
+(`scheduled_events.fired_offset_errors`): a sent entry (or a handled one) stays at its position, new entries go after
 it, and one kept in place skips the lead-time floor. A list whose
 entries and anchor both stay as stored is not checked, so a save that
 leaves the schedule alone is never refused over it. The record belongs
 to the anchor's value, so moving Start or End frees the list and moving
 it back restores that value's record. The reminder outbox
 key `scheduled-reminder:{session_id}:{reviewer_id}:{offset_index}`
-(`reminder:…` before 14G Item 2, which still counts as reminded) carries no
+(the older `reminder:…` still counts as reminded) carries no
 anchor, deliberately: a reviewer gets scheduled reminder *n* at most once
-per session, so moving End does not resend it (author's ruling,
-2026-10-07, findings Bc2). An operator who wants another sends it by
+per session, so moving End does not resend it. An operator who wants another sends it by
 hand, with the Workflow card's **Send reminders** or a row's **Send
 reminder** on Manage Invitations; neither carries that key, so neither
 is held back by it (`spec/operations_pages.md`).
@@ -1180,8 +1176,7 @@ Edit / Create routes:
 > `scheduled_activate_at  <  deadline  ≤  responses_release_at  <  responses_release_until`
 
 Start ↔ End is strict: an End equal to Start would close the session as
-it opened, which Validate's `session.end_passed` refuses (findings L3,
-author 2026-11-06). Release-from may equal End.
+it opened, which Validate's `session.end_passed` refuses. Release-from may equal End.
 
 Each pair is checked only when both members are non-NULL;
 NULL slots impose no constraint, with one exception: with no End,
@@ -1211,7 +1206,7 @@ over a stored pair nobody edited (the closed-then-released session
 below holds one). That covers all three pairs, the Release-from ↔
 Release-until order and its 365-day cap included: an import, or Stop
 releasing a year after Release and then a Revert, can store a window
-past the cap (findings L1).
+past the cap.
 
 The **Settings CSV import** enforces the chain too, in its parse phase, so a violating file is refused
 whole and nothing is applied. It checks the pairs through
@@ -1259,14 +1254,13 @@ the page entirely.
   review end, an `expired` one with a release moment within `STAMP_GRACE`;
   never an `archived` session. With sending on and invite links to build
   (below), it also visits a `validated` or `ready` session with an invite
-  or reminder entry due and not yet consumed on its anchor (segment 14G
-  Item 1): those fall before Start or End, which nothing else picks. Each session runs in its own database
+  or reminder entry due and not yet consumed on its anchor: those fall before Start or End, which nothing else picks. Each session runs in its own database
   session under the per-session lock, so one session's failure or
   contention never stops the pass. Events it writes carry
   `context.fired_by="clock"` (`audit.fired_by`; not `context.trigger`,
   which names which trigger raised in `session.activated` and
-  `session.scheduled_event_failed`). **Invite links on the clock**
-  (14G Item 1): a page view builds a link from its request; the clock has
+  `session.scheduled_event_failed`). **Invite links on the clock:**
+  a page view builds a link from its request; the clock has
   none, so it builds one from the application's public base URL, which the
   host stores on RRW's `state` from `CORDWARE_PUBLIC_ORIGIN` and the mount
   path (`cordware/spec/host.md`), and the `reviewer_invite` route's path
@@ -1274,7 +1268,7 @@ the page entirely.
   `scheduled_clock.no_origin` once at start when sending is on, and System
   Status says so: with sending on and no builder the clock holds activation
   for a session with invite offsets, since activating would clear the Start
-  the offsets resolve against. **Queued, not sent** (findings N10): what
+  the offsets resolve against. **Queued, not sent:** what
   either trigger's scheduled pass queues waits in the outbox until the
   clock's dispatch sends it (below), which stamps the invitation it sent. An invitation
   stays `pending`, unstamped, with `invitation.queued` in place of
@@ -1285,7 +1279,7 @@ the page entirely.
   (`invitations.awaiting_dispatch_invitation_ids`), and any send of an
   invitation fails its still-queued rows as replaced
   (`invitations.REPLACED_MESSAGE`), since it rotates the link they carry.
-  **The clock sends them** (14G Item 2, `_dispatch.dispatch_scheduled`):
+  **The clock sends them** (`_dispatch.dispatch_scheduled`):
   at the end of each pass, under the pass's lock and while sending is on,
   it sends up to `DISPATCH_PER_PASS` (20) of the rows a scheduled pass
   queued, oldest first, as the host's notifications mailbox
@@ -1294,7 +1288,7 @@ the page entirely.
   their `correlation_id` starts `scheduled-invite:` or
   `scheduled-reminder:` (`invitations.SCHEDULED_*_PREFIX`), so the backlog
   (the older `reminder:…` rows included) and every row an operator queued
-  stay as 14F left them. The Reply-To is the operator who
+  stay `queued`. The Reply-To is the operator who
   last set that kind of schedule (`session.invite_schedule_updated` /
   `…reminder…`), else the session's creator. A row whose session is no
   longer `validated` or `ready`, or whose reviewer was closed early, is
@@ -1382,8 +1376,7 @@ the page entirely.
   that reads: activation checks its column is set and due in the same
   transaction as the column clear, and the
   invite and reminder passes decide, send and record **one entry per
-  transaction**, re-locking before the next (findings Bc3, ruled
-  2026-10-07). A second racer re-reads after the first commits and
+  transaction**, re-locking before the next. A second racer re-reads after the first commits and
   no-ops, if the first commits within the lock's 5 s bound (§3.1);
   otherwise the observer's pass stops quietly at the first trigger that
   meets the busy lock, writing no `session.scheduled_event_failed`, and
@@ -1412,9 +1405,9 @@ the page entirely.
   went `ready` after the request loaded it; each operator invitation
   action opens with `require_validated_or_ready` / `require_ready`, so a
   send, regenerate or reminder cannot land on one reverted or closed
-  since (findings Bc5); and the reviewer's Save, Submit, Clear and
-  Recall open with `require_accepting_responses` (`ready`, before the
-  deadline), so none lands after a Close or Revert (findings L3). That
+  since; and the reviewer's Save, Submit, Clear and
+  Recall open with `require_accepting_responses` (the rule of §4.1),
+  so none lands after a Close or Revert that shuts that reviewer out. That
   one lock is shared (`FOR SHARE`): a transition waits for the write,
   but reviewers writing at once do not wait on each other, since no
   write updates the session row or locks it again. Its refusal is not
@@ -1423,7 +1416,7 @@ the page entirely.
   `session_guard.require_state`; the route-level `_require_*` checks stay
   as early refusals and the service check can only refuse more. The
   Instruments page's display-field repair
-  (`instruments.repair_display_fields`, findings Bc8) is the one gate that
+  (`instruments.repair_display_fields`) is the one gate that
   skips rather than refuses: when the loaded session looks editable it
   re-checks under the same lock, through `lock_session` and `is_editable`
   rather than `require_state`, and it commits on every path.
@@ -1451,7 +1444,7 @@ the page entirely.
   (15 minutes) after the last one, so the three do not spend themselves
   in a few passes with nobody looking; the spacing holds back a Start
   only, never a close or stamp due on the same session. **Invite and
-  reminder entries** (14G Item 1, `_entry_retry`) follow the same rule
+  reminder entries** (`_entry_retry`) follow the same rule
   per entry: an entry that raises while it queues or records is rolled
   back whole and writes `session.scheduled_invites_retry` /
   `session.scheduled_reminders_retry`, counted on the entry's anchor and

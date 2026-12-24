@@ -270,7 +270,7 @@ Reads: one cumulative `diff-reviewer` read and four Codex rounds on
    (`app/web/views/_workflow_card.py`) treats `expired` and `archived`
    as prepared and can promise a dispatch the trigger skips with
    `not_prepared`; it should use the trigger's own test, `validated` or
-   `ready` (`spec/workflow_card.md` records the defect until then).
+   `ready`, as `spec/workflow_card.md` states.
 2. **Close:** the Guide's "Running a session by hand" says what is now
    automatic. (`guide/archive/no_scheduling_fallback.md` retired early,
    2026-12-06, its open questions moved here.)

@@ -124,8 +124,9 @@ list for the active kind (§6). It changes with the tab.
 `.btn.secondary` anchor back to Session Home, rendered disabled on an
 `archived` session (below) — and **Save** — a
 `.btn.secondary` submit button bound to the composer via `form=`,
-rendered **disabled** until any composer input or change event fires
-(a five-line inline script). A successful save 303s back to the same
+rendered **disabled** until any composer input or change event fires,
+except after *Send a test to me* with unsaved edits, when it renders
+enabled. A successful save 303s back to the same
 tab; the reload puts the form back in a clean state and Save returns
 to disabled. There is no flash banner: the disabled → enabled →
 disabled cycle is the whole "saved" signal. Beside Save sits **Send a test to me**
@@ -215,8 +216,7 @@ answer 409, refused by `email_templates.lock_for_edit` under the
 session lock so an archive committed since the page loaded refuses too, and the page renders its fields disabled, with no Reset
 buttons, under the line "This session is archived, so its email
 templates can no longer be edited." An edit there moved `updated_at`,
-which the Archive page reads as the date the session was archived
-(findings O2, author's ruling 2026-10-22). No lock card is used. Save
+which the Archive page reads as the date the session was archived. No lock card is used. Save
 stays disabled, since no field can be edited, and Cancel renders
 disabled beside it (a `<span>` with `aria-disabled`, not a link), since
 there is nothing to cancel. This holds on all three tabs.
@@ -279,9 +279,9 @@ the send path copies them onto the outbox row's `cc_emails` /
 
 | Consumer | Uses | State |
 |---|---|---|
-| `invitations.send_invitation` / `send_reminder` | `render_invitation` / `render_reminder` + `cc_bcc_for` → an `EmailOutbox` row (`kind`, to / cc / bcc, merged `subject` + `body`) | **Wired.** The row is written `queued` (recorded). The per-row **Send** and **Send reminder** on Invitations then claim it and send it through the operator's mailbox, stamping `sent` or `failed` (`spec/operations_pages.md`, `spec/rrw_functional_spec.md` §11.6). The bulk Send all and Remind incomplete are off until 14G, whatever `RRW_BULK_SEND` says. |
+| `invitations.send_invitation` / `send_reminder` / `resend_invitation` | `render_invitation` / `render_reminder` + `cc_bcc_for` → an `EmailOutbox` row (`kind`, to / cc / bcc, merged `subject` + `body`) | **Wired.** The row is written `queued` (recorded). The per-row **Send** and **Send reminder** on Invitations then claim it and send it through the operator's mailbox, stamping `sent` or `failed` (`spec/operations_pages.md`, `spec/rrw_functional_spec.md` §11.6), as the drill-in's **Resend invitation** does. The scheduled invite and reminder passes queue through the same functions, and the clock sends their rows as the notifications mailbox instead (`spec/lifecycle.md` §8.3). The bulk Send all and Remind incomplete are off until 14G, whatever `RRW_BULK_SEND` says. |
 | Invitations per-reviewer drill-in (`app/web/views/_previews.py`) | all three renderers, with a placeholder invite URL and the named reviewer | Wired. |
-| Reviewer submit (the responses-received confirmation) | `responses_received_enabled` + `render_responses_received` + `cc_bcc_for` → `invitations.queue_responses_received` | **Queued, and work in progress awaiting Azure.** A successful submit (`/me/sessions/{id}/submit`) writes one `responses_received` `EmailOutbox` row when the toggle is on, and nothing when it is off, the submit is blocked or it recorded no response. A reviewer has one queued confirmation: a second submit refreshes it (a read then a write, not a constraint). Queueing runs after the submit commits and never fails it. A recall, a reviewer's clear-all or an operator's Delete Data leaves a queued confirmation in place. The row stays `queued`: no control sends a confirmation yet, since that is a bulk send, off until 14G whatever `RRW_BULK_SEND` says (findings L2; `guide/segment_14G_scheduled_email.md` Item 4). |
+| Reviewer submit (the responses-received confirmation) | `responses_received_enabled` + `render_responses_received` + `cc_bcc_for` → `invitations.queue_responses_received` | **Queued, not sent.** A successful submit (`/me/sessions/{id}/submit`) writes one `responses_received` `EmailOutbox` row when the toggle is on, and nothing when it is off, the submit is blocked or it recorded no response. A reviewer has one queued confirmation: a second submit refreshes it (a read then a write, not a constraint). Queueing runs after the submit commits and never fails it. A recall, a reviewer's clear-all or an operator's Delete Data leaves a queued confirmation in place. The row stays `queued`: no control sends a confirmation yet, since that is a bulk send, off until 14G whatever `RRW_BULK_SEND` says. |
 | Settings CSV export / import, clone | the JSON wholesale (§8) | Wired. |
 
 ---
