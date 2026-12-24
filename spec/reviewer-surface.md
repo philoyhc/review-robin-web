@@ -114,15 +114,9 @@ The target is built in `app/web/routes_reviewer/_dashboard.py`.
 Top-to-bottom, the page renders:
 
 1. **Top bar** — the shared bar (`_partials/top_bar.html`) with
-   `participant_bar=true`, per `spec/visual_style_rrw.md` "Top bar": no
-   breadcrumb row and no version. The switcher offers **User Lobby** (to
-   `/me`, on every page, marked on `/me`) and **All applications**; the
-   account menu shows the viewer's name and email, optional **Guide**,
-   **About** and **Sign out**. About and Guide carry `?return_to=<path>`
-   and are skipped on their own pages, as in the operator view. Guide
-   renders for a viewer who resolves at least one Guide audience (the
-   `request.state.guide_hidden` hide flag, read fail-open) and is absent
-   for one who resolves none.
+   `participant_bar=true`, which only drops the breadcrumb row. Its
+   entries, and which viewer gets each, are `spec/visual_style_rrw.md`
+   "Top bar".
 2. **Preview banner** — `body.ui-v2` only (operator preview mode
    reuses this template); rendered as `.banner.banner-info`. Next, under
    the preview banner when there is one, on the reviewer's surface and
@@ -1598,8 +1592,8 @@ role. The first row that applies wins:
 | Pill | Style | Condition |
 |---|---|---|
 | `Not open yet` | `pill-info` | Session is `draft` or `validated`. |
-| `Open` | `pill-success` | Session is `ready` and the review's end (End, or with no End, Release from) hasn't passed. |
-| `Available` | `pill-success` | Past that (`ready` past the review's end, or `expired`), and one of the row's roles can see something now: it carries `reviewee` (present only while a reviewee grant resolves), or `observer` with an observer grant resolving now (`visibility_policies.observer_has_current_grant`, session-wide, cohort-blind), or `reviewer` with a saved answer, on a field the surface still shows, of an instrument whose `peer_reviewer` setting lets them read it back (`reviewer_sees_own_responses`). |
+| `Open` | `pill-success` | Session is `ready`, the review's end (End, or with no End, Release from) hasn't passed, and the viewer is not a reviewer closed early; or session is `expired` and the viewer is a reviewer whose own End is running (`spec/lifecycle.md` §4.1). |
+| `Available` | `pill-success` | Not `Open` (`ready` past the review's end or closed early, or `expired`), and one of the row's roles can see something now: it carries `reviewee` (present only while a reviewee grant resolves), or `observer` with an observer grant resolving now (`visibility_policies.observer_has_current_grant`, session-wide, cohort-blind), or `reviewer` with a saved answer, on a field the surface still shows, of an instrument whose `peer_reviewer` setting lets them read it back (`reviewer_sees_own_responses`). |
 | `Closed` | `pill-error` | Otherwise. Red matches the past-deadline pill in the End column. |
 
 An archived session has no pill because it is not listed. The label
@@ -1675,10 +1669,12 @@ dashboard's Session column once Reviewer Status is
   section is shown), a
   "Recall my submission" control (`POST /me/sessions/{id}/recall`),
   and a secondary "User Lobby" link. Recall renders
-  only while the session is still `ready` and the review's end has not
-  passed (`can_recall`): past either, the form it would land on is
-  read-only and Submit is refused, so a recall would strand the
-  reviewer at "Saved but not submitted". The
+  only while this reviewer can still write (`can_recall`,
+  `session_lifecycle.recall_allowed`): the session is `ready`, the
+  review's end has not passed and they were not closed early, or their
+  own End is running (`spec/lifecycle.md` §4.1). Otherwise the form it
+  would land on is read-only and Submit is refused, so a recall would
+  strand the reviewer at "Saved but not submitted". The
   route refuses the same states with a 403, and so does a Recall the
   service refuses after the session closed under it. Recall rolls the
   reviewer's submission back to draft (nulls `submitted_at`) and 303s
@@ -2054,8 +2050,7 @@ The mismatch page renders with the participant bar (no breadcrumb row;
 | Action row, review-level slot, after the divider | `Submit` |
 | Danger Zone | `Clear all` — copy explains "every response across every page" |
 
-The top bar's entries are `User Lobby`, `All applications`, `Guide`,
-`About` and `Sign out`.
+The top bar's entries are listed in `spec/visual_style_rrw.md` "Top bar".
 
 ### Friendly short label vs. long description
 

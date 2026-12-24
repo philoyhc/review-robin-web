@@ -119,14 +119,16 @@ session is off limits to every role: no row, and every page answers 404
 |---|---|---|---|
 | `draft` | listed, "Not open yet" | no | — |
 | `validated` | listed, "Not open yet" | no | — |
-| `ready` | listed, "Open" — past the review's end (End, or with no End, Release from) "Available" if a role can read something now, else "Closed" | **yes** | opens |
-| `expired` | listed, "Available" or "Closed", as past the review's end | **yes** | **opens** |
+| `ready` | listed, "Open" — past the review's end (End, or with no End, Release from), or for a reviewer closed early, "Available" if a role can read something now, else "Closed" | **yes** | opens |
+| `expired` | listed, "Available" or "Closed", as past the review's end; "Open" for a reviewer whose own End is running | **yes** | **opens** |
 | `archived` | **absent** | — | **404** |
 
 The surface route admits `is_ready` **or `is_expired`** — a **closed**
-session's review surface still opens. A reviewer past the review's end
-reads their own answers back only inside a release window that grants it,
-so that row reads "Closed" outside one (`spec/visibility_policy.md` §3). Draft and validated render the
+session's review surface still opens. A reviewer past the review's end,
+or closed early, reads their own answers back only inside a release window
+that grants it, so that row reads "Closed" outside one
+(`spec/visibility_policy.md` §3); one whose own End is running reads them as
+while the review is open (`spec/lifecycle.md` §4.1 has both exceptions). Draft and validated render the
 not-open page instead; archived is refused by the gate.
 
 **One status rule for every role** (`spec/reviewer-surface.md`

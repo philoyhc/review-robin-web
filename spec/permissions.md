@@ -67,8 +67,8 @@ reads them only through `app/auth/roles.py` (`is_super_admin`,
 `FAKE_AUTH_SYS_ADMIN` grant an identity those flags on first sign-in when
 `Identity.is_fake` is true and `Identity.is_alternate` false, and on nothing
 else: they do not re-read `ALLOW_FAKE_AUTH`. Cordware sets `is_fake` only on
-its fake accounts; the second one a local run switches to (`is_alternate`,
-segment AD2X) is granted nothing and is never the super-admin. The
+its fake accounts; the others a local run switches to (`is_alternate`)
+are granted nothing and are never the super-admin. The
 host refuses to start with `ALLOW_FAKE_AUTH` on outside `APP_ENV=local`,
 so all three switches are inert in a deployed environment.
 `FAKE_AUTH_SUPER_ADMIN` is Cordware's: it folds the fake email into the
@@ -144,6 +144,7 @@ Two things the table implies and the code relies on:
 | `GET /operator/sessions/{session_id}/directory-search` | `require_session_operator` | the directory pickers on a session's roster rows (`_directory.py`) |
 | `GET /operator/handoffs/{transfer_id}/status`, `…/results.csv`, `…/completion.csv` | `require_operator` (the package gate), then the session check | the sender's reads back (`spec/handoffs.md` §10): keyed by the transfer, and refused (`not_authorized`) unless `permissions.user_can_view_session` holds for the session it made |
 | `POST /operator/handoffs/{transfer_id}/update` | `require_operator` (the package gate), then the session check | the re-send to the draft that transfer created (`spec/handoffs.md` §6a): keyed by the transfer as the reads back are, and refused (`not_authorized`) on the same check, `permissions.user_can_view_session` (through `handoffs.linked`) |
+| `POST /operator/handoffs/{transfer_id}/discard` | `require_operator` (the package gate), then the actor and session check | deletes the empty draft that transfer set up (`spec/handoffs.md` §6b): refused (`not_authorized`) unless the caller made that transfer and `permissions.user_can_view_session` holds |
 | `GET /operator/handoffs/new`, `POST /operator/handoffs/sessions` | `require_operator` (the package gate) | another application's handoff (`spec/handoffs.md`): no session to own yet, so the create makes the caller owner, through the owner-eligibility lock, as New session does. A **replay** re-checks the session it names with `permissions.user_can_view_session`, so only someone who may operate that session now gets its receipt |
 | `GET /operator/sessions/by-code/{code}` | `require_operator` (the package gate), then the session check | a linked application's link by the code it sent (`spec/session_home.md`): a 307 to Session Home when `permissions.user_can_view_session` holds; otherwise the uniform 404, logged, except that a sys-admin is sent on for a session that exists, where `require_session_operator` gives the legible 403 |
 | `GET /operator/directory-search` | `require_operator` (the package gate) | the help-contact boxes on New session and Session Home, where New session has no session yet (`_directory.py`) |
@@ -234,7 +235,7 @@ expander (`spec/setup_pages.md` § *The row expander*): `POST
 taking the repeated `user_ids`, the page's `view` and, for Delete,
 `confirm`. Gate `require_sys_admin`; service `users.apply_batch`.
 
-**Set unit** (segment 20D) is its own route, `POST
+**Set unit** is its own route, `POST
 /operator/sys-admin/users/bulk-set-unit`, taking `user_ids`, `unit` and
 `view`; gate `require_sys_admin`, service `users.set_unit`. All or
 nothing: a row with neither flag is refused (`unit_not_operator`), a
@@ -315,7 +316,7 @@ or deleted between the 422 check and the write is skipped, silently;
 the owners staged after them still land (`spec/session_owners.md` §1).
 Create is an `async` handler, so it takes the creator's lock and each
 staged owner's through `run_in_threadpool`, and a wait never blocks the
-event loop (findings S4, 2026-10-22).
+event loop.
 
 ---
 
