@@ -165,6 +165,7 @@ Still on *Community Project Grant 2027*, after *Submit* above.
   and *Set ticked rows*: the line names each row it skipped and why.
 - [ ] **An archived exercise's Home.** *Owners and operators*' buttons are
   disabled, the reason in each title.
+
 ### An opened gate stays (#4525)
 
 On RA-2027's Process, unlocked.
