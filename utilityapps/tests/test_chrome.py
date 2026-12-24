@@ -129,6 +129,7 @@ def test_about_shows_utilities_own_version(
         "/././applydesk/",
         "/../applydesk/",
         "/%2E%2e/applydesk/",
+        "/.. ",
         "/\\evil.example",
         "/x\\..\\..\\applydesk/",
         "/.\t./applydesk/",

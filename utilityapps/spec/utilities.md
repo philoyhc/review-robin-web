@@ -111,7 +111,7 @@ Segment U8 (`utilityapps/guide/archive/segment_U8_admin_and_grants.md`).
 its version, `UTILITIES_VERSION` (else `APP_VERSION`, else `dev`;
 `spec/settings_inventory.md`). It goes back to `return_to` when that is a
 path within the mount (`own_path` in `utilityapps/web.py`: one starting `/`
-but not `//` or `/.auth/`, with no backslash, control character or dot
+but not `//` or `/.auth/`, with no backslash, control character, trailing space or dot
 segment), else to All tools. The menu records the page it was opened from as `return_to`;
 on a page a form posted, that is the tool's own page above it (the path's
 parent), which a GET reaches.
