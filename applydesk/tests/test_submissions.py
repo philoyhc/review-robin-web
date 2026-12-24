@@ -19,7 +19,7 @@ from applydesk.models import Application, AuditEvent, Exercise
 from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
 from applydesk.submissions import Refused
-from cordware.graph import GraphError
+from cordware.graph import DirectoryUser, GraphError
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
 
@@ -298,8 +298,8 @@ def test_a_directory_outage_is_not_read_as_nobody_there() -> None:
     """AP7: neither no directory nor a failed search says *Not found*."""
 
     class Down:
-        def find_users(self, query: str) -> list[Any]:
-            raise GraphError("network", "down")
+        def find_users(self, address: str) -> list[DirectoryUser]:
+            raise GraphError("network")
 
     card = _card("people", pool="institution")
     for finder in (None, Down()):

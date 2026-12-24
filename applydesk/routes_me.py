@@ -384,6 +384,7 @@ def _save(
     if opened is None:
         raise HTTPException(status_code=400)
     photo_refused: dict[str, str] = {}
+    sent: dict[str, submissions.Value] | None = None
     session = db.new_session()
     try:
         row = session.scalar(select(Application).where(Application.public_id == application_id))
