@@ -92,8 +92,9 @@ pending Owners keep their rows but do not count.
 ownership moves above, and Archive, Restore and Delete, each an Owner's alone: the server refuses an operator,
 whatever the page offers (`applydesk/exercises.py`, checking
 `operators.is_owner`). A ticked set is archived or deleted
-whole or not at all. *To build:* the purge (AD2D, with stored applications:
-*Purge and archive* archives only) and duplicating the whole setup (AD2C–AD2F).
+whole or not at all. *To build:* the purge (after AD7: until then
+*Purge and archive* archives only) and duplicating the whole setup (a small
+segment of its own); both in `applydesk/guide/todo_master.md`.
 
 ### The ownership moves
 
@@ -217,7 +218,7 @@ role, so every change has an Owner on record.
 |---|---|---|
 | `/operator/…` (the Lobby, making an exercise) | an Operator, Admin or the super-admin | Yes |
 | An exercise's pages, `/operator/exercises/<id>/…` | its operators and Owners, an Admin or the super-admin among them once adopted | Yes |
-| Owner-only posts (operators, ownership, archive, restore, purge, delete) | its Owners | Operators and ownership, archive, restore and delete: yes. Purge: to build (AD2D) |
+| Owner-only posts (operators, ownership, archive, restore, purge, delete) | its Owners | Operators and ownership, archive, restore and delete: yes. Purge: to build (after AD7) |
 | `/admin/…` | Admins and the super-admin | Yes |
 | `/me`, `/me/exercises/<id>/…` (not dossiers) | anyone signed in; then by their records (§4): the exercise page to those admitted or applied, an application to its applicant only, its posts and the typeahead to someone who may apply now | Yes |
 | `/me/exercises/<id>/dossiers/<dossier>` and its photos | the exercise's operators, or an evaluator paired with the dossier at a gate in its window (§4, "Who reads which dossier item"); anyone else 404, on a local run too | Yes |

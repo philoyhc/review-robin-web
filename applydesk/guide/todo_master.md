@@ -91,7 +91,11 @@ stage's plan when that starts.
   - outcomes imported with applicant-facing text and next steps;
   - a corrected outcome keeping its earlier value, times and who was
     affected. Today a changed value overwrites it: the riskiest gap here.
-- **After AD7:** how long applicants' data is kept, and its purge (ruling 74).
+- **After AD7:** how long applicants' data is kept, and its purge (ruling 74),
+  with the Lobby's *Purge and archive* and its three boxes, disabled until then.
+- **Its own small segment, any time:** the Lobby's *Duplicate*, copying an
+  exercise's whole setup (its stages, form, panels and emails), not its
+  applications or dossiers. *Duplicate settings only* is built.
 - **AD8:**
   - each evaluator's own answers collated and exported (rulings 11, 26):
     "Follow-ups from closed plans", *Extract's per-pair answers*;

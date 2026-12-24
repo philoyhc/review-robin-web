@@ -485,7 +485,7 @@ stated here.
     when only some are ticked.
     - **One row ticked**: *Name*, *Exercise code* and *Tags* (filled from the
       row), *Yes, delete*, *Archive after purging* with Applications,
-      Dossiers and Audit log (disabled: purging waits for AD2D); buttons
+      Dossiers and Audit log (disabled: purging is not built); buttons
       *Save*, *Cancel*, *Duplicate*, *Duplicate settings only*, *Purge and
       archive* (Outline-amber), *Delete* (Destructive). There is no deadline field: an exercise's dates
       are its stages', set on Process.
@@ -526,11 +526,11 @@ stated here.
       viewer. It is made as *New exercise* makes one (`exercises.make`: the
       same refusals and the same cap, "Ordinary exercises"), and lands on its
       Home. *Duplicate*, which would copy
-      the whole setup, stays disabled: it waits for stages, forms and
-      applications to be stored (AD2C–AD2F).
-    - *Purge and archive* **archives only**: purging waits for AD2D's stored
-      applications, so the Archive after purging boxes stay disabled and the
-      button's title says so.
+      the whole setup, stays disabled until its own segment builds it
+      (`applydesk/guide/todo_master.md`).
+    - *Purge and archive* **archives only**: purging is to build after
+      AD7, so the Archive after purging boxes stay disabled and the button's
+      title says so.
     - *Delete* asks first (*Yes, delete* must be ticked, else *Not
       deleted*). The exercise leaves every page, and its row, grants and
       audit trail stay (nothing is hard-deleted).
@@ -2224,8 +2224,7 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
 - **Notes are derived on read**, never stored. An outcome's: the day it was
   decided, or *Set by hand: <reason>* when a hand change has a reason (a
   reason is optional). A gate's: its headline result's text, or the same hand
-  note. Notes on a gate's session state (*Not yet sent*) are not shown until
-  AD2T stores that state.
+  note.
 - **Retired** dossiers leave the grid and keep their rows; so do the cells of
   a gate or outcome removed on Process.
 - **Release per audience.** *Released* is saved by the same Lock: on records a
