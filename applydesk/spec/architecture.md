@@ -589,7 +589,9 @@ drops is retired.
 - **Locks.** `start` takes the person's row `FOR NO KEY UPDATE`, so one person's
   starts take turns; `save` takes the application's row `FOR UPDATE`, read
   afresh, so two saves or submits take turns and the second sees the first.
-  `application.revision` refuses a save from an older page.
+  `application.revision` refuses a save from an older page. A start, save or
+  withdrawal that loses a race (`db.lost_a_race`) changes nothing and says to
+  try again.
 - **`start`** returns the applicant's open draft or makes one on
   `form_store.current_version`; **`save`** keeps the answers by key (shape and
   size only) and moves a draft to the current version; **`submit`** saves,

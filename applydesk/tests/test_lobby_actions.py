@@ -277,3 +277,11 @@ def test_my_applications_leave_with_a_deleted_exercise() -> None:
     session.close()
     page = _client().get("/applydesk/me").text
     assert all(a.public_id not in page for a in mine if a.exercise_id == gone)
+
+
+@pytest.mark.parametrize("revision", ["²", "9" * 5000])
+def test_a_malformed_revision_reads_as_a_stale_page(revision: str) -> None:
+    """AP4: both pass `str.isdigit` and fail in `int`."""
+    client = _client()
+    fields = {"action": "save", "id": RA, "code": "", "tags": "", "name": "X"}
+    assert _post(client, revision=revision, **fields) == _post(client, revision="999", **fields)

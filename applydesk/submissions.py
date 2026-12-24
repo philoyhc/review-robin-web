@@ -58,7 +58,7 @@ Value = str | list[str]
 
 #: Whether ``address`` is someone a *Select people* question's ``pool``
 #: may name (the caller's: a panel's members, or the directory).
-Known = Callable[[str, str], bool]
+Known = Callable[[str, str], bool | None]
 
 #: The longest text kept for any answer, whatever its question allows.
 MAX_TEXT = 20000
@@ -594,9 +594,16 @@ def _problem(card: FormCard, value: Value | None, known: Known) -> str:
         return f"Name at least {least}."
     if most is not None and len(keys) > most:
         return f"Name at most {most}."
-    unknown = [p for p in picked if not known(card.pool, p)]
+    held = {p: known(card.pool, p) for p in picked}
+    unknown = [p for p in picked if held[p] is False]
     if unknown:
         return f"Not found among those this question names from: {', '.join(unknown)}."
+    unasked = [p for p in picked if held[p] is None]
+    if unasked:  # never read as nobody there (AP7)
+        return (
+            f"The directory could not be reached to check {', '.join(unasked)}. "
+            "Try again in a while, or sign out and in again."
+        )
     return ""
 
 
@@ -699,18 +706,19 @@ def pool_members(exercise_id: str, pool: str) -> tuple[tuple[str, str], ...] | N
 def known_in(exercise_id: str, finder: Finder | None) -> Known:
     """Whom a *Select people* answer may name: a panel pool's members, by
     address in any case; for the institution, an address the directory
-    finds as exactly one account (none without a directory)."""
+    finds as exactly one account. None when the directory could not be
+    asked, which is not the same as finding nobody."""
 
-    def known(pool: str, address: str) -> bool:
+    def known(pool: str, address: str) -> bool | None:
         members = pool_members(exercise_id, pool)
         if members is not None:
             return address.casefold() in {email.casefold() for _, email in members}
         if finder is None:
-            return False
+            return None
         try:
             return len(finder.find_users(address)) == 1
         except GraphError:
-            return False
+            return None
 
     return known
 

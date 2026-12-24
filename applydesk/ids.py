@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from typing import Annotated
+from typing import Annotated, TypeGuard
 
 from fastapi import Path
 
@@ -45,6 +45,21 @@ def row_id(raw: str) -> int | None:
         return None
     value = int(raw)
     return value if value <= ROW_ID_MAX else None
+
+
+def is_row_id(value: object) -> TypeGuard[int]:
+    """Whether a JSON value is a whole number a row ID can be."""
+    return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= ROW_ID_MAX
+
+
+_REVISION = re.compile(r"[0-9]{1,10}")
+
+
+def revision(raw: str) -> int | None:
+    """A form's ``revision`` field, or None: ASCII digits, no more than a
+    counter holds (``"²".isdigit()`` is true, and `int` refuses both it and
+    a number of thousands of digits)."""
+    return int(raw) if _REVISION.fullmatch(raw) else None
 
 
 #: A person's row ID in a route's path: out of range is a 422, not a 500.

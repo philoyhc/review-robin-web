@@ -146,6 +146,7 @@ def test_an_archived_exercise_refuses_every_move(session: Session) -> None:
     exercise.archived_at = datetime.now(UTC)
     session.commit()
     for move in (
+        lambda: operators.add_operator(session, exercise, Actor(ann), ben),
         lambda: operators.make_owner(session, exercise, Actor(ann), ben),
         lambda: operators.transfer(session, exercise, Actor(ann), ben),
         lambda: operators.remove_operator(session, exercise, Actor(ann), cat),
