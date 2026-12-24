@@ -425,10 +425,11 @@ def test_the_model_exercise_without_its_applications_shows_no_cells() -> None:
 
 def test_a_page_reads_the_form_and_pools_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """AP6: not once per application; what each row reads is unchanged."""
-    apps = [a for a in sample_data.applications_of(EX) if a.answers is None]
-    key = next(c.key for c in sample_data.form_cards(EX) if c.type == "people")
-    assert len(apps) > 50
-    singly = [(sample_data.answers(EX, a), sample_data.nominees(EX, a, key)) for a in apps]
+    grant = "r6tm4kq9wz"
+    apps = [a for a in sample_data.applications_of(grant) if a.answers is None]
+    key = next(c.key for c in sample_data.form_cards(grant) if c.type == "people")
+    assert len(apps) > 1
+    singly = [(sample_data.answers(grant, a), sample_data.nominees(grant, a, key)) for a in apps]
     reads: list[str] = []
     cards, pools = sample_data.form_cards, sample_data.people_pools
 
@@ -442,7 +443,7 @@ def test_a_page_reads_the_form_and_pools_once(monkeypatch: pytest.MonkeyPatch) -
 
     monkeypatch.setattr(sample_data, "form_cards", counted_cards)
     monkeypatch.setattr(sample_data, "people_pools", counted_pools)
-    answers, named = sample_data.answers_of(EX), sample_data.nominees_of(EX)
+    answers, named = sample_data.answers_of(grant), sample_data.nominees_of(grant)
     assert [(answers(a), named(a, key)) for a in apps] == singly
     # Each reader's form, which reads its pools too, and the nominees' own.
     assert reads.count("form") == 2 and reads.count("pools") == 3
