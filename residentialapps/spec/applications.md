@@ -94,7 +94,7 @@ holds. RA Events has no spec yet, so its rows are provisional.
 | Events admin | `/ra-events/admin/` | Provisional: event policy · desktop-oriented | — |
 | Home, Assignments, Terms, Staff roster, RA roster | `/rosters/`, `/rosters/assignments`, `/rosters/assignments/terms`, `/rosters/staff`, `/rosters/ras` | Sys admins; Assignments also sets, per term, who is in every slot, by Unit-level appointment or by name, and so oversees every RA (author, 2026-10-29) · desktop-oriented | — |
 | Sys admin | `/sys-admin/` | Audit log; sys admin grants (super-admin) · desktop-oriented | — |
-| About | `/about` (`?return_to=`, a path within the mount, else Home) | What the application is and its version; the account menu's last application entry | The same |
+| About | `/about` (`?return_to=`, a path within the mount, else Home) | What the application is and its version; the account menu's last application entry · responsive | The same |
 
 - **Two routes are not pages.** `/ra-leave/check-dates` answers Apply's
   and Request extra leave's live check of the dates keyed in, as JSON:

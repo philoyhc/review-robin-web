@@ -13,7 +13,7 @@ its tests run. The two applications' contract with the host is
 
 | Package | Holds | Arrives |
 |---|---|---|
-| `residentialapps/` | The package root. No application code: only `spec_registry.py`, which names the spec for each routing module | 1A |
+| `residentialapps/` | The package root. No application code: only `spec_registry.py`, which names the spec for each user-facing routing module | 1A |
 | `residentialapps/residentialops/` | Residential Operations: its factory (`main.py`), its routes and pages | 1A (factory and health) |
 | `residentialapps/supportlogs/` | Support Logs: its factory, routes, pages, models and services | 1A (factory and health) |
 | `residentialapps/core/` | The shared core: people, identity binding, organization, rosters | 1B |

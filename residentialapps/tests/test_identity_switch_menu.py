@@ -83,6 +83,7 @@ def test_about_keeps_the_viewer_s_own_bar() -> None:
         "/.auth/logout?post_logout_redirect_uri=https://evil.example",
         "/x/../../.auth/logout",
         "/x/%2e%2e/%2E%2E/.auth/logout",
+        "/.. ",
         "//evil.example",
         "/\\evil.example",
         "/\t/evil.example",

@@ -284,14 +284,14 @@ ABOUT_LINK: dict[str, str] = {"label": ABOUT, "path": "/about"}
 def own_path(back: str) -> bool:
     """Whether ``back`` is a path under the application: one leading
     slash, not Easy Auth's ``/.auth/…`` (the host's, which signs a person
-    out or in), no backslash or control character (a browser reads the one
-    as a slash and drops some of the others), and no ``.`` or ``..``
-    segment, plain or as ``%2e``, which it resolves off the mount
+    out or in), no backslash, control character or trailing space (a
+    browser reads the first as a slash and drops the others), and no ``.``
+    or ``..`` segment, plain or as ``%2e``, which it resolves off the mount
     (findings 2026-11-20 S11)."""
     if not back.startswith("/") or back.startswith(("//", "/.auth/")):
         return False
     path = back.split("?", 1)[0].split("#", 1)[0]
-    if "\\" in path or any(c < " " for c in back):
+    if "\\" in path or back.endswith(" ") or any(c < " " for c in back):
         return False
     return all(seg.lower().replace("%2e", ".") not in (".", "..") for seg in path.split("/"))
 
