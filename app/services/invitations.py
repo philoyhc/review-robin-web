@@ -30,7 +30,7 @@ from app.db.models import (
     User,
 )
 from app.logging_config import get_logger
-from app.services import audit, directory_accounts, email_templates, linked_apps
+from app.services import audit, directory_accounts, email_send, email_templates, linked_apps
 from app.services import session_lifecycle as lifecycle
 from app.services.session_guard import lock_session
 
@@ -1060,6 +1060,62 @@ def refresh_queued_row(
     )
     subject, row.body = render(review_session, reviewer, url)
     row.subject = subject[:_SUBJECT_MAX]
+
+
+@dataclass(frozen=True)
+class InvitationEmails:
+    """What an invitation's emails say on its card (findings B1 and B7,
+    2026-12-23)."""
+
+    #: The link last issued: carried by an email that may have gone out, or
+    #: that an operator's send recorded, and still the invitation's own.
+    issued_url: str | None
+    #: An earlier email's link was regenerated away.
+    link_regenerated: bool
+    #: Why the latest invitation or reminder email failed, by outbox kind.
+    failures: dict[str, str]
+
+
+def invitation_emails(db: Session, invitation: Invitation) -> InvitationEmails:
+    """Read ``invitation``'s outbox rows, newest first, once.
+
+    A row the clock queued, or one refused outright, has put no link in
+    front of the reviewer. A reminder carries the invitation's link, so one
+    sent issues it too. Once the invitation is past ``pending`` its current
+    link was issued, whatever the last row says: a refused first send puts
+    it back to ``pending``, and one that may have gone does not. A failure
+    is left out once the link it carried is replaced."""
+    rows = db.execute(
+        select(EmailOutbox)
+        .where(EmailOutbox.invitation_id == invitation.id)
+        .order_by(EmailOutbox.created_at.desc(), EmailOutbox.id.desc())
+    ).scalars()
+    recorded = invitation.status != "pending"
+    issued: str | None = None
+    regenerated = False
+    failures: dict[str, str] = {}
+    seen: set[str] = set()
+    for row in rows:
+        match = _INVITE_URL_PATTERN.search(row.body)
+        url = match.group(0) if match else None
+        live = url is None or url_matches_current_token(url, invitation)
+        if row.kind not in seen:
+            seen.add(row.kind)
+            if row.status == "failed" and live:
+                failures[row.kind] = row.error_message or ""
+        if url is None:
+            continue
+        gone = row.status in ("sent", "sending") or (
+            row.status == "failed" and row.error_message in email_send.UNCERTAIN_MESSAGES
+        )
+        if live:
+            if issued is None and (gone or recorded):
+                issued = url
+        # A dead link alone is no regenerate: a Send after a refused one
+        # also mints a new link, and the old one reached no one.
+        elif gone or row.error_message == SUPERSEDED_MESSAGE:
+            regenerated = True
+    return InvitationEmails(issued, regenerated, failures)
 
 
 def url_matches_current_token(url: str, invitation: Invitation) -> bool:

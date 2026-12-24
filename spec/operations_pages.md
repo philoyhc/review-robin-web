@@ -601,6 +601,12 @@ for a reviewer who had no invitation at all):
   `Invitation.last_reminder_at`, which a Regenerate clears with the send
   date.
 
+Where the latest invitation or reminder email **failed**, a line under these
+gives the stored reason: "Last invitation email failed. {reason}" / "Last
+reminder email failed. {reason}". It shows for a failed scheduled send too,
+which leaves the invitation `pending` and so carries no pill, and goes once
+the link that email carried is regenerated.
+
 Both timestamps read the `Invitation` row rather than the outbox, so
 they survive a reviewer leaving the table. The em-dash means *no date*,
 not *no invitation* — Invite already answers that.
@@ -609,9 +615,9 @@ Below them, a **five-state** URL region:
 
 | State | Copy |
 |---|---|
-| A URL was issued and its token is current | `Invitation URL (last issued):` + the URL |
-| A URL was issued, then the token regenerated | `The invitation link was regenerated. The new link has not been sent yet, and the earlier link no longer works.` |
-| Invitation exists, never sent | `No invitation URL has been issued yet.` |
+| An email carrying the invitation's current link went out (a reminder counts, and so does a failure after which it may have gone), or an operator's send recorded one | `Invitation URL (last issued):` + the URL |
+| No current link has gone out, and an earlier email's was regenerated | `The invitation link was regenerated. The new link has not been sent yet, and the earlier link no longer works.` |
+| Invitation exists, no email has gone out (none written, one still waiting for the clock, or a refused send) | `No invitation URL has been issued yet.` |
 | No invitation, reviewer eligible | Points at **Prepare session** on the Workflow card, and says an open session must revert to draft first |
 | No invitation, reviewer **not** eligible | Says **Prepare session** will skip them, and names the two remedies |
 
@@ -626,9 +632,9 @@ caveat because `prepare_visible` is
 `(is_draft and not is_setup_empty) or is_validated`: an open session
 cannot run it.
 
-"Issued" is the accurate verb for the second row: `generate_invitations`
-discards the raw token, so a URL exists only once an invitation has been
-**sent**. The first row shows that link built again from its token, as a
+"Issued" is the accurate verb: `generate_invitations` discards the raw
+token, so a URL exists only once an email is written, and it is shown only
+once that email has been **sent** (`invitations.invitation_emails`). The first row shows that link built again from its token, as a
 reminder would send it (`invitations.current_invite_url`, findings C1);
 it differs from the one in the reviewer's inbox only if the app's host
 or prefix has changed since.

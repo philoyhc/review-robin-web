@@ -274,8 +274,10 @@ with the row, in the same commit, through `send_reminder`'s
 `outbox_correlation_id`, so a later rollback cannot lose the stamp
 and re-queue the reminder:
 
-- `error_message` (Text, nullable) — captured on failure; the Outbox
-  and Invitations surfaces render the reason.
+- `error_message` (Text, nullable) — captured on failure; the
+  admin Outbox page shows it under a `failed` row, and the reviewer's
+  Invitation card for the latest invitation and reminder email
+  (`spec/operations_pages.md`).
 - `from_address` (String 320, nullable) — the address actually
   sent from. Useful when comparing operator-set and deployment-
   default identities.

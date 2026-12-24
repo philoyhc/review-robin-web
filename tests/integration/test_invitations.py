@@ -20,8 +20,8 @@ from app.db.models import (
     ReviewSession,
 )
 from app.db.models.email_outbox import EMAIL_OUTBOX_STATUSES
+from app.services import email_send, reviewer_end
 from app.services import invitations as inv_service
-from app.services import reviewer_end
 from app.services import session_lifecycle as lifecycle
 from app.web import views
 from app.web.views._reviewer_dates import RESEND_NOT_SENT
@@ -1826,6 +1826,132 @@ def test_regenerate_clears_a_stale_delivery_pill(client: TestClient, db: Session
     assert _DELIVERY("failed") not in facts, (
         "the previous token's delivery must not be reported for this one"
     )
+
+
+def _drill_in(client: TestClient, db: Session, code: str) -> tuple[ReviewSession, Invitation, str]:
+    session = _ready_session(client, db, code=code)
+    invitation = db.execute(
+        select(Invitation).where(Invitation.session_id == session.id)
+    ).scalar_one()
+    page = f"/operator/sessions/{session.public_id}/invitations/reviewers/{invitation.reviewer_id}"
+    return session, invitation, page
+
+
+def _latest_email(db: Session, invitation: Invitation, kind: str) -> EmailOutbox:
+    return (
+        db.execute(
+            select(EmailOutbox)
+            .where(EmailOutbox.invitation_id == invitation.id, EmailOutbox.kind == kind)
+            .order_by(EmailOutbox.id.desc())
+        )
+        .scalars()
+        .first()
+    ) or pytest.fail(f"no {kind} email")
+
+
+def test_detail_page_says_why_the_last_emails_failed(client: TestClient, db: Session) -> None:
+    """findings B1 (2026-12-23): the stored reason shows, and goes once
+    the link it was for is regenerated."""
+    session, invitation, page = _drill_in(client, db, "drill-why-failed")
+    base = f"/operator/sessions/{session.public_id}/invitations/{invitation.id}"
+    client.post(f"{base}/send")
+    client.post(f"{base}/remind")
+    assert "data-email-failure" not in client.get(page).text
+    for kind, reason in (("invitation", "Mailbox is full."), ("reminder", "Refused <there>.")):
+        row = _latest_email(db, invitation, kind)
+        row.status, row.error_message = "failed", reason
+    db.commit()
+    card = _invitation_card(client.get(page).text)
+    assert "Last invitation email failed. Mailbox is full." in card
+    assert "Last reminder email failed. Refused &lt;there&gt;." in card
+
+    client.post(f"{base}/regenerate")
+    assert "data-email-failure" not in client.get(page).text
+
+
+def test_detail_page_shows_no_url_until_an_email_goes_out(client: TestClient, db: Session) -> None:
+    """findings B7 (2026-12-23): a scheduled email still waiting, or one
+    that failed, has put no link in front of the reviewer."""
+    session, invitation, page = _drill_in(client, db, "drill-unsent-url")
+    client.post(f"/operator/sessions/{session.public_id}/invitations/{invitation.id}/send")
+    row = _latest_email(db, invitation, "invitation")
+    for status in ("queued", "failed"):
+        # What the clock leaves: the row written, the invitation pending.
+        invitation.status, invitation.sent_at, row.status = "pending", None, status
+        db.commit()
+        card = _invitation_card(client.get(page).text)
+        assert "/me/invite/" not in card, status
+        assert "No invitation URL has been issued yet." in card, status
+    row.status = "sent"
+    db.commit()
+    assert "/me/invite/" in _invitation_card(client.get(page).text)
+
+    # A later resend that failed leaves the link the first one carried.
+    again = EmailOutbox(
+        session_id=session.id,
+        reviewer_id=invitation.reviewer_id,
+        invitation_id=invitation.id,
+        kind="invitation",
+        to_email=row.to_email,
+        subject=row.subject,
+        body=row.body,
+        status="failed",
+        error_message="Refused.",
+    )
+    db.add(again)
+    db.commit()
+    card = _invitation_card(client.get(page).text)
+    assert "/me/invite/" in card and "Last invitation email failed. Refused." in card
+
+
+def _outbox_row(invitation: Invitation, sent: EmailOutbox, **changes: str) -> EmailOutbox:
+    values = {"kind": "invitation", "body": sent.body, "status": "sent", **changes}
+    return EmailOutbox(
+        session_id=invitation.session_id,
+        reviewer_id=invitation.reviewer_id,
+        invitation_id=invitation.id,
+        to_email=sent.to_email,
+        subject=sent.subject,
+        **values,
+    )
+
+
+@pytest.mark.parametrize("message", sorted(email_send.UNCERTAIN_MESSAGES))
+def test_detail_page_keeps_the_url_of_an_email_that_may_have_gone(
+    client: TestClient, db: Session, message: str
+) -> None:
+    session, invitation, page = _drill_in(client, db, "drill-uncertain")
+    client.post(f"/operator/sessions/{session.public_id}/invitations/{invitation.id}/send")
+    row = _latest_email(db, invitation, "invitation")
+    row.status, row.error_message = "failed", message
+    db.commit()
+    assert "/me/invite/" in _invitation_card(client.get(page).text)
+
+
+def test_detail_page_shows_the_url_a_reminder_carried(client: TestClient, db: Session) -> None:
+    session, invitation, page = _drill_in(client, db, "drill-reminder-url")
+    client.post(f"/operator/sessions/{session.public_id}/invitations/{invitation.id}/send")
+    row = _latest_email(db, invitation, "invitation")
+    invitation.status, row.status, row.error_message = "pending", "failed", "Refused."
+    db.add(_outbox_row(invitation, row, kind="reminder"))
+    db.commit()
+    assert "/me/invite/" in _invitation_card(client.get(page).text)
+
+
+def test_detail_page_claims_no_regenerate_after_two_refused_sends(
+    client: TestClient, db: Session
+) -> None:
+    """A Send after a refused one mints a new link; nobody regenerated."""
+    session, invitation, page = _drill_in(client, db, "drill-two-refused")
+    client.post(f"/operator/sessions/{session.public_id}/invitations/{invitation.id}/send")
+    row = _latest_email(db, invitation, "invitation")
+    invitation.status, row.status, row.error_message = "pending", "failed", "Refused."
+    dead = re.sub(r"/me/invite/[\w-]+", "/me/invite/old-token", row.body)
+    db.add(_outbox_row(invitation, row, body=dead, status="failed", error_message="Refused."))
+    db.commit()
+    card = _invitation_card(client.get(page).text)
+    assert "No invitation URL has been issued yet." in card
+    assert "regenerated" not in card
 
 
 def test_per_row_remind_redirects_to_invitations_page(client: TestClient, db: Session) -> None:

@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.db.models import Invitation, ReviewSession
+from app.db.models import EmailOutbox, Invitation, ReviewSession
 
 from ._full_matrix import (
     generate_via_page_button,
@@ -140,6 +140,16 @@ def test_outbox_child_page_lists_seeded_rows(
     assert response.status_code == 200
     assert "rae@example.edu" in response.text
     assert "/me/invite/" in response.text
+    assert "data-outbox-failure" not in response.text
+
+    # A failed row says why (findings B1, 2026-12-23).
+    row = db.execute(
+        select(EmailOutbox).where(EmailOutbox.invitation_id == invitation.id)
+    ).scalar_one()
+    row.status, row.error_message = "failed", "Mailbox is full."
+    db.commit()
+    response = client.get(f"/operator/sys-admin/sessions/{review_session.public_id}/outbox")
+    assert "Mailbox is full." in response.text
 
 
 def test_outbox_child_page_404s_on_missing_session(

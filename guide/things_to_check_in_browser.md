@@ -64,6 +64,12 @@ account you can switch to. Look at each at 1300px, in light and dark.
   an End of their own, and the session in Draft, the replace tick on
   Reviewers and on Quick Setup says so, and the longer label wraps well.
 
+## Why an email failed (#4512)
+
+- [ ] **The Invitation card.** After a failed Send (any bad address), the
+  card adds *Last invitation email failed.* and the reason under its facts,
+  and the admin Outbox page shows the reason under the row.
+
 ## Smaller looks (#4405, #4236)
 
 - [ ] **System Status.** Its *Due next* card ends with *Scheduled sends
