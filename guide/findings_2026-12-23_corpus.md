@@ -1,6 +1,6 @@
 # Findings — corpus sweep (2026-12-23)
 
-**Found by:** `guide/sweep_2026-12-23_corpus.md` · **Read at:** `8979e4543` (#4501) · **Open:** 1 rows (0 high, 0 medium, 1 low)
+**Found by:** `guide/sweep_2026-12-23_corpus.md` · **Read at:** `8979e4543` (#4501) · **Open:** 0 rows (0 high, 0 medium, 0 low)
 
 Every divergence the sweep's five Review Robin reads found between `spec/`,
 `docs/`, the root documents, the `guide/` indexes and `cordware/spec/`, and the
@@ -107,7 +107,7 @@ are at the commit above.
 - ~~**E18**~~ — **Done in #4515**. (low, doc) — **tools/README omits `applydesk/` from the folders `close_check.py` searches, and `directory` from bench subcommands.** `tools/README.md:30` vs `tools/close_check/_manifest.py:39`; `tools/README.md:14` vs `tools/bench_roster_scale.py:758`. CONFIRMED (grep).
 - ~~**E19**~~ — **Done in #4515**. (low, doc) — **CONTRIBUTING's package job omits the format check.** `CONTRIBUTING.md:61-64`; `.github/workflows/ci.yml:219` runs `ruff format --check .` there. CONFIRMED (grep).
 - ~~**E20**~~ — **Done in #4515**. (low, doc) — **sdd says `spec-writer` may write only under `spec/`.** `rrw_sdd_in_practice.md:194`; `.claude/agents/spec-writer.md`, "Only ever write under `spec/`, or ... that package's own `spec/`". *By trace*.
-- **E21** (low, doc) — **No agent instruction says to add owed checks to the browser register.** `guide/README.md:54` and sdd line 256 expect each PR to; `CLAUDE.md` and `.claude/skills/*` never name `guide/things_to_check_in_browser.md`; add one line to "Where work runs". CONFIRMED (grep).
+- ~~**E21**~~ — **Done in #4516**: author's go-ahead, 2026-12-24 (low, doc) — **No agent instruction says to add owed checks to the browser register.** `guide/README.md:54` and sdd line 256 expect each PR to; `CLAUDE.md` and `.claude/skills/*` never name `guide/things_to_check_in_browser.md`; add one line to "Where work runs". CONFIRMED (grep).
 - ~~**E22**~~ — **Done in #4515**. (low, doc) — **Sys Admin "grows a third tab" and needs a `(session_id, created_at)` index; both exist.** `guide/deferred_consolidated.md:211`; `partials/sys_admin_top_nav.html` has three tabs and `app/db/models/audit_event.py:23` has the index. CONFIRMED (grep).
 - ~~**E23**~~ — **Done in #4515**. (low, doc) — **Deferred entries wait on "14B Part C" for sends that exist.** `guide/deferred_consolidated.md:319,359`; `app/services/email_dispatch.py:180` emits `email.sent`, and 14B is retired (`guide/todo_master.md`). *By trace*.
 - ~~**E24**~~ — **Done in #4515**. (low, trim) — **Superseded text in the deferred infrastructure list.** `guide/deferred_consolidated.md:1228` (14A runbook "documents the Azure items"; `docs/operations_runbook.md` does not) and :1243 (staging/production approval gate; staging is superseded just below). *By trace*.

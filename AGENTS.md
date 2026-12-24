@@ -311,5 +311,6 @@ reject it.
   behavior and redirects locally; real Easy Auth, deployed configuration
   and the network on Azure. When a change touches UI or anything the suite
   can't exercise, say so in the PR description rather than claiming it was
-  verified.
+  verified, and in the same PR add the check to
+  `guide/things_to_check_in_browser.md` (a package's, in `<pkg>/guide/`).
 - If dependencies or tooling change, update `README.md`.
