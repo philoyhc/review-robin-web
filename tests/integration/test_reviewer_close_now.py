@@ -298,3 +298,49 @@ def test_per_row_send_refuses_a_closed_reviewer(client: TestClient, db: Session)
         f"/operator/sessions/{review_session.public_id}/invitations/{invitation.id}/send"
     )
     assert sent.status_code == 409 and "closed" in sent.text
+
+
+# --- findings L3 (2026-12-23) ---------------------------------------------------------
+
+
+def test_replacing_the_roster_says_it_reopens_and_merging_keeps_the_close(
+    client: TestClient, db: Session
+) -> None:
+    """A replace deletes and re-adds every reviewer, so the close and a
+    reviewer's own End go with the old rows; the confirmation says so. A
+    merge keeps the row, and both."""
+    review_session = _ready_session(client, db, code="close-now-replace")
+    base = f"/operator/sessions/{review_session.public_id}"
+    client.post(f"{base}/revert", data={"confirm": "true"}, follow_redirects=False)
+    closes = "Replacing the reviewers also reopens the 1 reviewer closed early."
+    ends = "Replacing the reviewers also removes the End of their own that 1 reviewer has."
+    plain = " ".join(client.get(f"{base}/reviewers").text.split())
+    assert "Yes, replace the existing" in plain and "Replacing the reviewers also" not in plain
+
+    rae = _rae(db, review_session)
+    rae.closed_early_at = datetime.now(UTC)
+    rae.end_at = datetime.now(UTC) + timedelta(days=3)
+    db.commit()
+    for page in (f"{base}/reviewers", base):
+        text = " ".join(client.get(page).text.split())
+        assert closes in text and ends in text, page
+
+    roster = b"ReviewerName,ReviewerEmail\nRae Again,rae@example.edu\n"
+
+    def upload(**ticks: str) -> None:
+        reply = client.post(
+            f"{base}/reviewers/import",
+            files={"file": ("r.csv", roster, "text/csv")},
+            data=ticks,
+            follow_redirects=False,
+        )
+        assert reply.status_code == 303, reply.text
+        db.expire_all()
+
+    upload(merge="true")
+    rae = _rae(db, review_session)
+    assert rae.name == "Rae Again"
+    assert rae.closed_early_at is not None and rae.end_at is not None
+    upload(confirm_replace="true", acknowledge_response_loss="true")
+    rae = _rae(db, review_session)
+    assert rae.closed_early_at is None and rae.end_at is None

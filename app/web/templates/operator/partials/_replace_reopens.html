@@ -1,0 +1,8 @@
+{# Findings L3 (2026-12-23): a replacing upload deletes and re-adds every
+   reviewer, so a *Close now* stamp and a reviewer's own End go with the
+   old rows, even for someone in both lists. Said in the confirmation;
+   nothing when there are none. #}
+{%- set _closed_early = session | closed_early_count -%}
+{%- set _own_ends = session | own_end_count -%}
+{%- if _closed_early %} Replacing the reviewers also reopens the {{ _closed_early }} reviewer{{ '' if _closed_early == 1 else 's' }} closed early.{% endif -%}
+{%- if _own_ends %} Replacing the reviewers also removes the End of their own that {{ _own_ends }} reviewer{{ ' has' if _own_ends == 1 else 's have' }}.{% endif -%}

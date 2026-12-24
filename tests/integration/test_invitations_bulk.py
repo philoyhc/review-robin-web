@@ -159,6 +159,19 @@ def test_bulk_extend_refuses_a_bad_end_once(client: TestClient, db: Session) -> 
     assert not any(r.end_at for r in _reviewers(db, review_session).values())
 
 
+def test_bulk_extend_refuses_an_end_already_past(client: TestClient, db: Session) -> None:
+    """Later than the session's End, but not than now (findings L4, 2026-12-23)."""
+    review_session = _ready_session(client, db, code="bulk-extend-past")
+    client.post(f"/operator/sessions/{review_session.public_id}/workflow/close")
+    db.refresh(review_session)
+    review_session.deadline = datetime.now(UTC) - timedelta(days=3)
+    db.commit()
+    past = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%d %H:%M")
+    refused = _bulk(client, review_session, "extend", groups=NOT_SUBMITTED, end_at=past, seen=2)
+    assert "bulk_error=not_later" in refused.headers["location"]
+    assert not any(r.end_at for r in _reviewers(db, review_session).values())
+
+
 def test_bulk_actions_refuse_out_of_phase(client: TestClient, db: Session) -> None:
     review_session = _ready_session(client, db, code="bulk-phase")
     refused = _bulk(client, review_session, "remove", groups=NOT_SUBMITTED)

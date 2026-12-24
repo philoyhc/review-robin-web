@@ -1287,7 +1287,12 @@ usually absent.
 The assignment clause appears when the roster's rows carry
 assignments, the response clause when the session carries responses;
 with neither, the label is the bare "Yes, replace the existing
-3 reviewers." Both pages say **reviewer responses**, Reviewees
+3 reviewers." On Reviewers, where any reviewer is closed early or has
+an End of their own (`spec/lifecycle.md` §4.1), the label ends "Replacing
+the reviewers also reopens the N reviewers closed early." and "Replacing
+the reviewers also removes the End of their own that N reviewers have.",
+since the replaced rows carried both; Quick Setup's replace tick says
+the same. Both pages say **reviewer responses**, Reviewees
 included: the answers are the reviewers' whichever roster is being
 replaced.
 

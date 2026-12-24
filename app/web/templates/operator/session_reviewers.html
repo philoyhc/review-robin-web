@@ -395,7 +395,7 @@
                   <span class="pill pill-empty">{{ roster_response_count }} reviewer response{% if roster_response_count != 1 %}s{% endif %}</span>{% endif %}{% if status_pills.relationship_count > 0 %}
                   and {% if not (assignment_count and assignment_count > 0) %}delete {% endif %}the
                   <span class="pill pill-empty">{{ status_pills.relationship_count }} relationship{% if status_pills.relationship_count != 1 %}s{% endif %}</span>
-                  involving them{% endif %}.{% if session.symmetric_review %} Each is also deleted as a reviewee (symmetric review).{% endif %}</span>
+                  involving them{% endif %}.{% if session.symmetric_review %} Each is also deleted as a reviewee (symmetric review).{% endif %}{% include "operator/partials/_replace_reopens.html" %}</span>
                 </label>
                 {# 19Z: the replace tick's sibling, its own field (`append`), unticked
                    by default as replace is (author, 2026-10-31). The two share an

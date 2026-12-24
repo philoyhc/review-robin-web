@@ -237,7 +237,7 @@
                 {{ datetime_field("bulk-end-at", "end_at", bulk_end_value, label="End for the selected reviewers") }}
                 <span class="form-help">{{ session_zone }}</span>
                 <p class="form-help">
-                  Later than {% if session.deadline %}the session&rsquo;s End ({{ session.deadline | format_datetime }}){% else %}now{% endif %}{% if session.responses_release_at %}, and before responses are released ({{ session.responses_release_at | format_datetime }}){% endif %}.
+                  Later than now{% if session.deadline %} and the session&rsquo;s End ({{ session.deadline | format_datetime }}){% endif %}{% if session.responses_release_at %}, and before responses are released ({{ session.responses_release_at | format_datetime }}){% endif %}.
                   A reviewer whose own End is already later keeps it; one closed with Close now is reopened.
                 </p>
                 <div class="card-action-row">

@@ -211,7 +211,10 @@ revert form, carries a checkbox, unticked by default, *Also reopen the N
 reviewers closed early*, shown only when at least one reviewer is closed early
 (`reopen_closed_early=true`). Ticked, `revert_session_to_draft` clears every
 `closed_early_at` in the same commit, one `reviewer.reopened` (`reason="revert"`)
-each.
+each. **Replacing the reviewer roster** keeps neither this nor a reviewer's
+own End, even for someone in both lists, since it deletes and re-adds every
+row; the replace confirmation says so (`spec/setup_pages.md`, *The Upload
+card's replace*). Append and merge keep both.
 
 Pre-conditions:
 

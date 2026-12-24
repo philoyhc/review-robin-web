@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, object_session
+from sqlalchemy.orm import InstrumentedAttribute, Session, object_session
 
 from app.db.models import AuditEvent, Invitation, Reviewer, ReviewSession
 from app.services import invitations, reviewer_end
@@ -139,6 +139,18 @@ def running_own_ends(
 def closed_early_count(review_session: ReviewSession) -> int:
     """How many reviewers *Close now* has closed (segment 20U): the
     revert confirmation's *Also reopen the N reviewers closed early*."""
+    return _count_with(review_session, Reviewer.closed_early_at)
+
+
+def own_end_count(review_session: ReviewSession) -> int:
+    """How many reviewers have an End of their own (segment 20S), which
+    replacing the roster removes (findings L3, 2026-12-23)."""
+    return _count_with(review_session, Reviewer.end_at)
+
+
+def _count_with(
+    review_session: ReviewSession, column: InstrumentedAttribute[datetime | None]
+) -> int:
     db = object_session(review_session)
     if db is None:
         return 0
@@ -148,7 +160,7 @@ def closed_early_count(review_session: ReviewSession) -> int:
             .select_from(Reviewer)
             .where(
                 Reviewer.session_id == review_session.id,
-                Reviewer.closed_early_at.is_not(None),
+                column.is_not(None),
             )
         )
         or 0
