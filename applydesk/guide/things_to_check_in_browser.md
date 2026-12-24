@@ -162,7 +162,7 @@ Still on *Community Project Grant 2027*, after *Submit* above.
   its email and press Enter. The line says it was not checked, and the row
   reads *Not checked in the directory*, not *Not found*.
 - [ ] **Dossiers.** *Unlock*, tick a draft and a submitted row, set *Gate 1*
-  and *Set ticked rows*: the line names each row it skipped and why.
+  and *Set ticked rows*: the line names the rows it skipped, once per reason.
 - [ ] **An archived exercise's Home.** *Owners and operators*' buttons are
   disabled, the reason in each title.
 

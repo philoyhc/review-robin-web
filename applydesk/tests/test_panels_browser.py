@@ -1172,6 +1172,15 @@ def test_a_directory_that_cannot_be_asked_is_said(page: Page) -> None:
     said, why = page.locator("[data-pn-said]"), zoe.locator("[data-pn-why]")
     expect(said).to_have_text(unasked)
     expect(why).to_have_text("Not checked in the directory.")
+    page.wait_for_timeout(400)  # past the typeahead's wait: it says nothing over it
+    expect(said).to_have_text(unasked)
+    # ✓ refuses a new address, and keeps the row's own, checked or not.
+    zoe.locator('[data-pn-act="save"]').click()
+    expect(said).to_contain_text("is not saved: not checked in the directory")
+    zoe.evaluate("r => { r.pnSnap.email = 'new.person@example.edu'; }")
+    zoe.locator('[data-pn-act="save"]').click()
+    expect(said).to_have_text("Zoe Tan: nothing changed.")
+    _row(page, "new.person@example.edu").locator("[data-pn-select]").check()
     entry.fill("Daniel Koh")
     entry.press("Enter")
     expect(said).to_have_text("The directory could not be searched: try again.")
