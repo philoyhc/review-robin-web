@@ -106,7 +106,10 @@ exercise and application pages only to the people named there.
   any other shape, or names nothing, is a 404 before anything is read. A
   person's row ID (`ids.row_id`) is a whole number from 1 to 2³¹−1: out of
   range in a path it is a 422; a form's malformed one is never looked up
-  (the post is refused, 400, unless it names a directory pick instead).
+  (the post is refused, 400, unless it names a directory pick instead). So
+  are a malformed revision on `/me`'s save (the Lobby panel's reads as a
+  stale page), a Process date naming a timezone, and JSON holding text that
+  is not valid Unicode or has a NUL.
 - **The dossier**, what an evaluator opens, one per submitted application
   (`/me/exercises/<id>/dossiers/<dossier>`), is named by its own ID, never the
   application's, and shows only what the viewer's views name ("The Visibility page"). In a blind exercise it
@@ -779,7 +782,8 @@ stated here.
       - Select people: between min and max distinct people (an address in any
         case), each in the question's pool: a panel's live members; for
         *Institution-wide*, an address the directory finds as exactly one
-        account (`submissions.known_in`; none without a directory).
+        account (`submissions.known_in`). A directory that cannot be asked is
+        said as that, never as the person not found.
     - Section, page-break and Title and Description cards are headings and
       text, never inputs. A photo question needs a held picture to count as
       answered, so *Required* reads *A picture is required.* ("Photo answers").
