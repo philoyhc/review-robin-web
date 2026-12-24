@@ -1,7 +1,8 @@
 """Send one outbox row through a transport, once (segment 14F rung 2).
 
 The outbox row is already rendered: its ``to_email``, ``subject``,
-``body`` and ``bcc_emails`` are what the enqueue paths wrote. This
+``body`` and ``bcc_emails`` are what the enqueue paths wrote, or, for a
+scheduled row, what ``invitations.refresh_queued_row`` has just written. This
 module claims it, sends it and stamps the outcome:
 
 1. **Claim.** One conditional update flips the row ``queued`` →

@@ -9,10 +9,18 @@ backlog queued before a transport existed (the reminder pass's older
 ``reminder:…`` key included), are never sent here: 14F's rule that the
 backlog stays queued holds.
 
-**Before sending,** a row whose session is no longer ``validated`` or
-``ready``, or whose reviewer was closed early (20U) or is no longer
-active with an included assignment, fails with the reason, and
-``email.send_failed`` records it.
+**A scheduled invitation waits while its session is a ``draft``**: one
+roster edit drops a prepared session to draft, and the entry that queued
+the row does not fire again (findings L1, 2026-12-23). It goes once the
+session is prepared again, unless Start has moved and a later invite
+entry will queue it afresh.
+
+**Before sending,** any other row whose session is no longer
+``validated`` or ``ready``, or whose reviewer was closed early (20U) or
+is no longer active with an included assignment, fails with the reason,
+and ``email.send_failed`` records it. A row that goes is first written
+again from the session and reviewer as they are now
+(`invitations.refresh_queued_row`).
 
 **Each row** goes through `email_dispatch.dispatch`, which claims it once
 (``queued`` → ``sending``), sends and stamps it. The sender is the
@@ -50,6 +58,8 @@ from app.services import invitations as invitations_service
 from app.services import session_lifecycle as lifecycle
 from app.services.email_send import AppMailTransport
 
+from ._invites import invites_still_ahead, invites_unscheduled
+
 _log = logging.getLogger(__name__)
 
 #: Rows sent in one pass, until Item 5 measures and paces the mailbox.
@@ -57,6 +67,8 @@ DISPATCH_PER_PASS = 20
 
 #: Why a scheduled row is not sent after all.
 SESSION_CLOSED_MESSAGE = "Not sent: the session was no longer open when its time came."
+START_MOVED_MESSAGE = "Not sent: Start moved while it waited, and a later invitation is scheduled."
+UNSCHEDULED_MESSAGE = "Not sent: automatic invitations were turned off while it waited."
 REVIEWER_CLOSED_MESSAGE = "Not sent: the reviewer was closed early."
 REVIEWER_GONE_MESSAGE = "Not sent: the reviewer is no longer active with an assignment."
 REVIEWER_DONE_MESSAGE = "Not sent: the reviewer had submitted by the time it was due to go."
@@ -74,11 +86,22 @@ def _scheduled() -> ColumnElement[bool]:
 
 
 def scheduled_rows(db: Session, *, limit: int = DISPATCH_PER_PASS) -> list[EmailOutbox]:
-    """The oldest rows a scheduled pass queued and nothing has sent."""
+    """The oldest rows a scheduled pass queued and nothing has sent, less
+    the invitations waiting on a draft, which would fill the batch and
+    hold up every other session's mail."""
+    draft = lifecycle.SessionStatus.draft.value
     return list(
         db.execute(
             select(EmailOutbox)
-            .where(EmailOutbox.status == "queued", _scheduled())
+            .join(ReviewSession, ReviewSession.id == EmailOutbox.session_id)
+            .where(
+                EmailOutbox.status == "queued",
+                _scheduled(),
+                or_(
+                    ReviewSession.status != draft,
+                    EmailOutbox.correlation_id.startswith(_REMINDER),
+                ),
+            )
             .order_by(EmailOutbox.id)
             .limit(limit)
         ).scalars()
@@ -286,6 +309,8 @@ def dispatch_scheduled(
             db.refresh(review_session)
             if row.reviewer is not None:
                 db.refresh(row.reviewer)
+            if lifecycle.is_draft(review_session) and not _is_reminder(row):
+                continue  # back to draft since the batch was read: it waits
             if not (lifecycle.is_validated(review_session) or lifecycle.is_ready(review_session)):
                 _refuse(db, row, SESSION_CLOSED_MESSAGE)
                 continue
@@ -317,6 +342,13 @@ def dispatch_scheduled(
                 if reviewer.id not in incomplete[review_session.id]:
                     _refuse(db, row, REVIEWER_DONE_MESSAGE)
                     continue
+            elif invites_unscheduled(review_session):
+                _refuse(db, row, UNSCHEDULED_MESSAGE)
+                continue
+            elif invites_still_ahead(db, review_session, now=current):
+                _refuse(db, row, START_MOVED_MESSAGE)
+                continue
+            invitations_service.refresh_queued_row(db, row, review_session, reviewer)
             result = email_dispatch.dispatch(
                 db,
                 row,

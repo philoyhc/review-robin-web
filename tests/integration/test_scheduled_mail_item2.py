@@ -109,7 +109,7 @@ def test_a_scheduled_reminder_stamps_the_last_reminder(db: Session) -> None:
 
 def test_a_row_whose_session_closed_fails_with_the_reason(db: Session) -> None:
     rs = _queued_invites(db, "item2-closed")
-    rs.status = lifecycle.SessionStatus.draft.value
+    rs.status = lifecycle.SessionStatus.expired.value
     db.commit()
     sender = FakeAppMailer(mailbox=MAILBOX)
     assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender)) == 0
@@ -243,7 +243,7 @@ def test_a_row_mid_send_keeps_a_later_entry_from_queuing_again(db: Session) -> N
 
 def test_a_refused_row_is_recorded(db: Session) -> None:
     rs = _queued_invites(db, "item2-refused-audit")
-    rs.status = lifecycle.SessionStatus.draft.value
+    rs.status = lifecycle.SessionStatus.expired.value
     db.commit()
     _dispatch.dispatch_scheduled(db, AppMailTransport(FakeAppMailer(MAILBOX)))
     failed = db.execute(
@@ -440,7 +440,7 @@ def test_a_session_closed_mid_batch_stops_the_rest(db: Session) -> None:
             db.execute(
                 update(ReviewSession)
                 .where(ReviewSession.id == rs.id)
-                .values(status=lifecycle.SessionStatus.draft.value)
+                .values(status=lifecycle.SessionStatus.expired.value)
                 .execution_options(synchronize_session=False)
             )
             return receipt
@@ -498,3 +498,141 @@ def test_an_invitation_opened_before_the_stamp_still_gets_its_send_time(db: Sess
         )
     ).scalar_one()
     assert detail_of(sent)["context"]["trigger"] == "scheduled"
+
+
+# --- findings M1, L1 and L2 (2026-12-23) --------------------------------------------
+
+
+def _send(db: Session, now: datetime | None = None) -> list[AppMessage]:
+    sender = FakeAppMailer(mailbox=MAILBOX)
+    _dispatch.dispatch_scheduled(db, AppMailTransport(sender), now=now)
+    return sender.sent
+
+
+@pytest.mark.parametrize("queue", ["invite", "reminder"])
+def test_a_waiting_email_goes_to_the_address_and_end_as_they_are_now(
+    db: Session, queue: str
+) -> None:
+    if queue == "invite":
+        rs = _queued_invites(db, "item2-fresh-invite")
+    else:
+        rs = _due_reminder(db, "item2-fresh-reminder")
+        scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    row = _dispatch.scheduled_rows(db)[-1]
+    old_address, old_body = row.to_email, row.body
+    link = invitations_service.row_token_hash(row)
+    assert row.reviewer is not None and link is not None
+    row.reviewer.email = "corrected@example.edu"
+    rs.deadline = datetime(2031, 5, 6, 9, 0, tzinfo=UTC)
+    db.commit()
+
+    [message] = _send(db)
+    assert message.to == ("corrected@example.edu",) and old_address not in message.to
+    assert "2031-05-06" in message.body and "2031-05-06" not in old_body
+    db.refresh(row)
+    assert (row.status, row.to_email, row.body) == (
+        "sent",
+        "corrected@example.edu",
+        message.body,
+    )
+    assert invitations_service.row_token_hash(row) == link
+
+
+def test_a_reminder_without_a_link_takes_it_when_the_template_now_has_one(db: Session) -> None:
+    rs = _due_reminder(db, "item2-fresh-link")
+    rs.email_template_overrides = {"reminder_body": "No link here."}
+    db.commit()
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    rs.email_template_overrides = {"reminder_body": "Go to $invite_url now."}
+    db.commit()
+    [message] = _send(db)
+    assert "/me/invite/" in message.body and "$invite_url" not in message.body
+
+
+def test_a_waiting_invitation_is_held_in_draft_and_goes_once_prepared_again(db: Session) -> None:
+    rs = _queued_invites(db, "item2-draft-waits", reviewers=2)
+    rs.status = lifecycle.SessionStatus.draft.value
+    db.commit()
+    assert _send(db) == []
+    assert [r.status for r in _rows(db, rs)] == ["queued", "queued"]
+    rs.status = lifecycle.SessionStatus.validated.value
+    db.commit()
+    assert len(_send(db)) == 2
+
+
+def test_invitations_held_in_draft_do_not_hold_up_another_session(db: Session) -> None:
+    held = _queued_invites(db, "item2-held", reviewers=2)
+    held.status = lifecycle.SessionStatus.draft.value
+    db.commit()
+    _queued_invites(db, "item2-not-held")
+    sender = FakeAppMailer(mailbox=MAILBOX)
+    assert _dispatch.dispatch_scheduled(db, AppMailTransport(sender), limit=1) == 1
+
+
+def test_a_reminder_in_a_draft_fails(db: Session) -> None:
+    rs = _due_reminder(db, "item2-draft-reminder")
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    row = _dispatch.scheduled_rows(db)[-1]
+    rs.status = lifecycle.SessionStatus.draft.value
+    db.commit()
+    assert _send(db) == []
+    db.refresh(row)
+    assert (row.status, row.error_message) == ("failed", _dispatch.SESSION_CLOSED_MESSAGE)
+
+
+def test_an_invitation_held_past_a_moved_start_leaves_it_to_the_entry_ahead(db: Session) -> None:
+    rs = _queued_invites(db, "item2-start-moved")
+    now = datetime.now(UTC)
+    rs.scheduled_activate_at = now + timedelta(days=30)
+    rs.invite_offsets = ["-P3D"]
+    db.commit()
+    assert _send(db) == []
+    [row] = _rows(db, rs)
+    assert (row.status, row.error_message) == ("failed", _dispatch.START_MOVED_MESSAGE)
+    # And the entry ahead does queue it, and it goes.
+    later = now + timedelta(days=27, minutes=1)
+    scheduled_events.observe_scheduled_events(db, rs, now=later, build_invite_url=_builder())
+    assert len(_send(db, now=later)) == 1
+
+
+def test_a_second_entry_ahead_on_the_same_start_does_not_stop_the_first(db: Session) -> None:
+    rs = _queued_invites(db, "item2-second-entry")
+    rs.invite_offsets = [*(rs.invite_offsets or []), "-PT1M"]
+    db.commit()
+    assert len(_send(db)) == 1
+
+
+def test_an_invitation_waiting_when_auto_send_is_turned_off_is_not_sent(db: Session) -> None:
+    rs = _queued_invites(db, "item2-turned-off")
+    rs.invite_offsets = None
+    db.commit()
+    assert _send(db) == []
+    [row] = _rows(db, rs)
+    assert (row.status, row.error_message) == ("failed", _dispatch.UNSCHEDULED_MESSAGE)
+
+
+def test_an_invitation_waiting_goes_though_start_was_cleared(db: Session) -> None:
+    """A scheduled activation that finds the session in draft clears Start."""
+    rs = _queued_invites(db, "item2-start-cleared")
+    rs.scheduled_activate_at = None
+    db.commit()
+    assert len(_send(db)) == 1
+
+
+def test_an_unrecorded_entry_already_due_on_the_new_start_does_not_refuse(db: Session) -> None:
+    rs = _queued_invites(db, "item2-due-unrecorded")
+    rs.scheduled_activate_at = datetime.now(UTC) + timedelta(days=2)
+    rs.invite_offsets = ["-P3D", "-P1D"]
+    db.commit()
+    assert len(_send(db)) == 1
+
+
+def test_a_link_written_against_another_url_is_not_doubled(db: Session) -> None:
+    rs = _due_invites(db, "item2-tight-links", reviewers=1)
+    rs.email_template_overrides = {"invitation_body": "[$invite_url]($invite_url)"}
+    db.commit()
+    scheduled_events.observe_scheduled_events(db, rs, build_invite_url=_builder())
+    [row] = _rows(db, rs)
+    queued = row.body
+    [message] = _send(db)
+    assert message.body == queued and message.body.count("/me/invite/") == 2
