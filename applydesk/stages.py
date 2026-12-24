@@ -1798,6 +1798,13 @@ class Assignment:
     approved: bool = False
     flagged: str = ""
 
+    @property
+    def needs_evaluators(self) -> bool:
+        """Short of its Total's or a source's min, or with no evaluator at
+        all, whatever the mins: what keeps a gate from being sent. The rows,
+        the head's counts and the gate's readiness all ask this."""
+        return bool(self.short or self.unmet or not self.evaluators)
+
 
 def source_label(source: Source, pools: dict[str, sample_data.Pool]) -> str:
     """A pill's mark: *Nominated*, or the panel's name."""
@@ -2051,13 +2058,16 @@ def page_data(
 
 def assignment_state(gate: Gate, sent: bool, a: Assignment) -> str:
     """A row's state on Evaluations, by the gate's mode: *Short by n*
-    when the Total's min is not met; else *Filled* (Automatic),
+    when the Total's min is not met, *Short* when a source's is not, and
+    *No evaluators* when none is required; else *Filled* (Automatic),
     *Suggested* or, once approved or sent, *Approved* (Suggested), and
     *Not assigned* or *Assigned* (by the operator)."""
     if gate.mode == "assigned" and not a.evaluators:
         return "Not assigned"
-    if a.short or a.unmet:
-        return f"Short by {a.short}" if a.short else "Short"
+    if a.needs_evaluators:
+        if a.short:
+            return f"Short by {a.short}"
+        return "Short" if a.unmet else "No evaluators"
     if gate.mode == "suggested":
         return "Approved" if sent or a.approved else "Suggested"
     return "Assigned" if gate.mode == "assigned" else "Filled"
@@ -2065,7 +2075,7 @@ def assignment_state(gate: Gate, sent: bool, a: Assignment) -> str:
 
 def assignment_counts(rows: tuple[Assignment, ...]) -> str:
     """A gate card's head: "92 dossiers · 90 filled · 2 short"."""
-    short = sum(1 for a in rows if a.short or a.unmet or not a.evaluators)
+    short = sum(1 for a in rows if a.needs_evaluators)
     parts = [
         f"{len(rows)} {'dossier' if len(rows) == 1 else 'dossiers'}",
         f"{len(rows) - short} filled",

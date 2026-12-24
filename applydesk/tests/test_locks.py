@@ -9,6 +9,7 @@ from datetime import datetime
 import pytest
 
 from applydesk import locks, sample_data, stages, timeline, workflow
+from applydesk.tests import _rr
 from applydesk.tests._timeline import patch_sample_timeline
 
 RA = "wa9juxbc2t"  # stages 1–3 done, stage 4 under way (segment AD2Z: each outcome its own stage)
@@ -112,6 +113,19 @@ def test_a_draft_locks_nothing() -> None:
         locks.blind_lock(e),
     ):
         assert lock == locks.OPEN
+
+
+def test_an_opened_gate_keeps_blind_review_fixed_in_a_draft() -> None:
+    """AP9: a stage reverted to draft freed it, and turning it off after a
+    blind send showed the evaluators the names."""
+    e = _e(DRAFT)
+    gate = _stage(DRAFT, 2).columns[0]
+    for state in ("set_up", "sent"):
+        _rr.put(DRAFT, gate.key, state)
+        assert not locks.blind_lock(e).fixed, state
+    for state in ("opened", "closed", "detached", "results_in"):
+        _rr.put(DRAFT, gate.key, state)
+        assert locks.blind_lock(e).opened, state
 
 
 def test_a_revert_says_what_stays() -> None:

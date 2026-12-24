@@ -48,7 +48,7 @@ class Exercise:
 #: Apply Desk's operator settings' defaults for a new exercise (a sample
 #: value until AD2 keeps the settings).
 DEFAULT_HELP_CONTACT = "applydesk-help@example.edu"
-DEFAULT_TIMEZONE = "Asia/Singapore"
+DEFAULT_TIMEZONE = clock.DEFAULT_ZONE
 #: What Details offers (segment AD1I): the default first, then a few an
 #: exercise run from elsewhere would want, until AD2 offers the full list.
 TIMEZONES = (

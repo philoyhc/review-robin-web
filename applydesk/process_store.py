@@ -39,6 +39,7 @@ from applydesk import audit, clock, db, dossiers, form_store, sample_data, stage
 if TYPE_CHECKING:
     from applydesk.dossier_fields import Field as DossierField
 from applydesk.models import (
+    RR_OPENED,
     Exercise,
     GateField,
     GateResult,
@@ -293,7 +294,7 @@ def load(session: Session, public_id: str) -> Stored | None:
     weights = list(
         session.scalars(select(OutcomeWeight).where(OutcomeWeight.outcome_id.in_(outcome_ids)))
     )
-    released = _released(session, outcome_ids)
+    released = _released(session, outcome_ids, exercise.timezone)
     gate_key = {g.id: g.key for g in gates}
     value_labels: dict[int, dict[str, str]] = {}
     for v in values:
@@ -639,7 +640,7 @@ def _retire_missing[R: (StageRow, GateRow, Outcome, GateField, GateResult, Outco
 _AUDIENCES = ("applicants", "reviewers")
 
 
-def _released(session: Session, outcome_ids: list[int]) -> dict[int, str]:
+def _released(session: Session, outcome_ids: list[int], zone: str | None) -> dict[int, str]:
     """Each released outcome's line, "6 Nov · to applicants", from its live
     releases (segment AD2H): the first day, then each audience; one
     withdrawn is not read."""
@@ -654,7 +655,7 @@ def _released(session: Session, outcome_ids: list[int]) -> dict[int, str]:
         first.setdefault(r.outcome_id, r.released_at)
         to.setdefault(r.outcome_id, set()).add(r.audience)
     return {
-        o: f"{clock.short(when)} · to {' and '.join(a for a in _AUDIENCES if a in to[o])}"
+        o: f"{clock.short_at(when, zone)} · to {' and '.join(a for a in _AUDIENCES if a in to[o])}"
         for o, when in first.items()
     }
 
@@ -927,6 +928,16 @@ def save(
                             outcome_id=orow.id, gate_id=gid, result_key=result_key, weight=weight
                         )
                     )
+    # Ruling 29: an opened gate stays, its stage reverted to draft or not.
+    # Dropped, blind review would come free with it (`locks.blind_lock`).
+    if any(
+        g.retired_at is None and g.key not in kept_gates and g.rr_state in RR_OPENED
+        for g in gate_rows.values()
+    ):
+        raise Refused(
+            "A gate whose Review Robin session has opened stays, and so does its stage.",
+            "opened",
+        )
     retired = (
         _retire_missing(stage_rows, kept_stages, at)
         + _retire_missing(gate_rows, kept_gates, at)
@@ -978,6 +989,14 @@ def _save_gate(
     at: datetime,
 ) -> None:
     total = gate.total
+    held = gate_rows.get(gate.key)
+    if held is not None and held.rr_state in RR_OPENED and held.confidential != gate.confidential:
+        # Its evaluators already read it one way, whatever its stage says.
+        raise Refused(
+            f"{gate.label or 'The gate'}'s Review Robin session has opened: "
+            "Confidential stays as it was sent.",
+            key="opened",
+        )
     grow = _upsert(
         session,
         gate_rows,

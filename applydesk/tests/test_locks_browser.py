@@ -75,7 +75,9 @@ def test_blind_review_is_fixed_once_a_gate_s_stage_is_published(page: Page) -> N
     card.get_by_role("button", name="Unlock").click()
     blind = card.locator('[data-dt="blind"]')
     assert blind.is_disabled()
-    assert "fixed: a stage holding a gate is published" in card.locator(".dt-check").inner_text()
+    assert (
+        "fixed: a gate's Review Robin session has opened" in card.locator(".dt-check").inner_text()
+    )
 
 
 def test_a_withdrawn_release_waits_on_owed_emails(

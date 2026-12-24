@@ -435,7 +435,9 @@ stated here.
   Applicant pages and a dated context keep friendly dates: `short` (*4 Dec*)
   and `span`, a range with its year said once (*1–30 Sep 2026*, *1 Sep – 4 Dec
   2026*). Operator pages print a stored moment as `YYYY-MM-DD HH:MM` in the
-  exercise's own timezone (`stamp`). Today is the wall clock's in the
+  exercise's own timezone (`stamp`), and a stored moment's day (an
+  application's, a release's, a decision's, a listed person's) in the same
+  timezone (`applications.day`, `clock.short_at`). Today is the wall clock's in the
   exercise's timezone (`sample_data.today`); a sample exercise's is a fixed day
   (`clock.FROZEN`), since its stages are dated around it.
 
@@ -1193,7 +1195,8 @@ Unlocked, each is a field with a line saying where it is used.
   waits for re-publishing (G2). Who may apply is not Details': the Form's
   item holds it ("The Process page").
 - **Blind review** is fixed, with its reason, once the first stage holding a
-  gate is published (`locks.blind_lock`).
+  gate is published, and by a gate whose Review Robin session has opened, a
+  revert to draft notwithstanding (`locks.blind_lock`).
 - **The server refuses what the page locks**: a changed Exercise code on a
   published exercise, and a changed Blind review once it is fixed, are
   refused whatever the post says. A post's `eligibility` is not read.
@@ -1439,7 +1442,9 @@ but the lobby's *Stage* column reads:
   The gate is *fixed* once its Review Robin session has opened
   (`workflow.gate_opened`: *Results in*, *Closed* in Review Robin and not
   yet pulled, *Detached* there, or *Sent* with its session under way): every control in it is disabled and a line says so, a revert of its
-  stage leaving it so (ruling 29). Sent but unopened, it is still changed
+  stage leaving it so (ruling 29). A save changing its *Confidential*, or
+  dropping it or its stage, is refused (`process_store`), and its stage's
+  *Delete* is disabled. Sent but unopened, it is still changed
   here, each change re-sent, unless its stage is published ("Stage
   status"). Before it is sent a gate is *Ready* only when its stage is
   published, it has a result and evaluators, every submitted row's entry
@@ -2650,6 +2655,7 @@ keeps all of them.
   and filter keep it. A blind exercise's or a confidential gate's table sorts by dossier ID.
 - **States**, by mode (`stages.assignment_state`): *Short by n* when the
   Total's min is not met, *Short* when a source gives less than its own min,
+  *No evaluators* when no min asks for one and none is paired,
   else *Filled* (Automatic), *Suggested* then *Approved* (Suggested), *Not
   assigned* then *Assigned* (Assigned). The head's counts and the load lines follow **every** pair, not
   the page's.

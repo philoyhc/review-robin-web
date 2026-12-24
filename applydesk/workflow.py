@@ -336,7 +336,7 @@ def gate_readiness(exercise_id: str, gate: stages.Gate) -> str:
         return "No dossiers entered yet"
     if gate.mode == "assigned" and not any(a.evaluators for a in rows):
         return f"{len(rows)} {'dossier' if len(rows) == 1 else 'dossiers'} to assign"
-    short = sum(1 for a in rows if a.short or a.unmet or not a.evaluators)
+    short = sum(1 for a in rows if a.needs_evaluators)
     if short:
         return f"{short} {'dossier' if short == 1 else 'dossiers'} short of evaluators"
     waiting = sum(1 for a in rows if not a.approved)

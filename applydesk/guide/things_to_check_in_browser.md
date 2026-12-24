@@ -156,6 +156,14 @@ Still on *Community Project Grant 2027*, after *Submit* above.
   rows*, *Lock*. The gate's page lists it under *No longer entered*;
   *Release* clears it.
 
+### An opened gate stays (#4525)
+
+On RA-2027's Process, unlocked.
+
+- [ ] **Its stage's *Delete*.** Revert the stage holding Gate 1 to draft: its
+  *Delete* stays disabled, the reason in its title. Home's Details says
+  *Blind review* is fixed because a gate's Review Robin session has opened.
+
 ### Every page, once (AD1U Item 2, AD1S, AD1R, AD2T, AD4D)
 
 At 1300px and 390px, light and dark. Tweaks land as their own PRs.

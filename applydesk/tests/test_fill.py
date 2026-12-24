@@ -160,6 +160,23 @@ def test_a_row_s_state_follows_the_mode() -> None:
     assert stages.assignment_counts((short,)) == "1 dossier · 0 filled · 1 short"
 
 
+def test_a_row_with_no_evaluator_is_never_filled() -> None:
+    """AP1, S2: with every min 0 the row read *Filled* or *Suggested* while
+    the head and the gate's readiness counted it short."""
+    rows, _ = stages.assignments("wa9juxbc2t", _gate("wa9juxbc2t", "g3"))
+    none = stages.Assignment(rows[0].dossier, (), 0, ())
+    for mode, said in (
+        ("automatic", "No evaluators"),
+        ("suggested", "No evaluators"),
+        ("assigned", "Not assigned"),
+    ):
+        gate = Gate("g9", 9, "x", "RRW", mode=mode)
+        assert stages.assignment_state(gate, False, none) == said
+    assert stages.assignment_counts((none,)) == "1 dossier · 0 filled · 1 short"
+    unmet = stages.Assignment(rows[0].dossier, rows[0].evaluators, 0, (0,))
+    assert stages.assignment_state(Gate("g9", 9, "x", "RRW"), False, unmet) == "Short"
+
+
 def test_a_nominee_comes_from_the_question_s_pool() -> None:
     ex = "r6tm4kq9wz"  # the conference grant's form asks for a preferred reviewer
     pool = {e for _, e in sample_data.people_pools(ex)["pool"]["members"]}

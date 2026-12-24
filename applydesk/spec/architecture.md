@@ -242,7 +242,7 @@ or the first change, records them (`exercise.settings_recorded`).
   (`operators.is_owner`); a ticked set is done whole or not at all.
 - **Locks.** Each change takes the exercise's row lock. The route, not the
   service, refuses what the page locks: a published exercise's code, and
-  blind review once a gate's stage is published. Who may apply is the Form's,
+  blind review once a gate's stage is published or its session has opened. Who may apply is the Form's,
   refused while its stage is published (`exercises.set_eligibility`), and
   a published stage's gates are not reordered (`process_store`).
 - **Dates.** `applydesk/clock.py`: today is the wall clock's in the
