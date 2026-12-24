@@ -274,6 +274,10 @@ def test_a_change_that_loses_a_race_says_so(
         patched.setattr(submissions, "withdraw", busy)
         saved = client.post(where, data={"action": "save", "revision": "0"}, headers=POST)
         assert saved.status_code == 409 and "changed at the same moment" in saved.text
+        key = _keys(where.rsplit("/", 1)[-1])["Project title"]
+        # What was typed is kept, no newer save having won.
+        typed = {"action": "save", "revision": "0", key: "Typed and kept"}
+        assert "Typed and kept" in client.post(where, data=typed, headers=POST).text
         gone = client.post(f"{where}/withdraw", data={}, headers=POST)
         assert gone.status_code == 409 and "changed at the same moment" in gone.text
 
