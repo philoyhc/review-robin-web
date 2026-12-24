@@ -192,7 +192,7 @@ def applydesk_db(
     file = tmp_path / "applydesk.db"
     monkeypatch.setenv("APPLYDESK_DATABASE_URL", _applydesk_postgres or f"sqlite:///{file}")
     db.engine.cache_clear()
-    db._sessions.cache_clear()  # pyright: ignore[reportPrivateUsage]  -- reset between tests
+    db._sessions.cache_clear()
     seeded = "unseeded" not in request.fixturenames
     if _applydesk_postgres:
         names = ", ".join(f'"{t.name}"' for t in models.Base.metadata.sorted_tables)
@@ -215,7 +215,7 @@ def applydesk_db(
     yield
     db.engine().dispose()
     db.engine.cache_clear()
-    db._sessions.cache_clear()  # pyright: ignore[reportPrivateUsage]  -- reset between tests
+    db._sessions.cache_clear()
 
 
 @pytest.fixture

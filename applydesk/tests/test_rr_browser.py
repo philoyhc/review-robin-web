@@ -305,7 +305,7 @@ def test_a_scale_review_robin_would_refuse_is_never_sent(
     """Segment AD2S, the cumulative read: publishing is not the only way
     out; a send or a re-send of a field Review Robin's import would
     refuse is refused here, by name."""
-    model = stages._STAGES[EX]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[EX]
     interviews = model[3]
     (g3,) = interviews.columns
     assert isinstance(g3, stages.Gate) and g3.fields

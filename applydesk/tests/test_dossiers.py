@@ -420,7 +420,7 @@ def test_the_last_submitted_goes_by_time_within_a_day_and_across_days() -> None:
 def test_the_model_exercise_without_its_applications_shows_no_cells() -> None:
     """A database migrated but not seeded (cold read): no applications, so
     the model exercise's rows are empty rather than a failed page."""
-    assert stages._model_rows(()) == ()  # pyright: ignore[reportPrivateUsage]  -- the guard itself
+    assert stages._model_rows(()) == ()
 
 
 def test_a_page_reads_the_form_and_pools_once(monkeypatch: pytest.MonkeyPatch) -> None:

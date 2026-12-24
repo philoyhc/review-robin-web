@@ -265,7 +265,7 @@ def test_a_draft_moves_to_a_new_version_on_its_next_save(session: Session, open_
 def test_people_are_kept_once_in_any_case() -> None:
     card = _card("people")
     kept = submissions.from_post((card,), lambda key: ["a@x.edu, A@X.edu; b@x.edu"])
-    assert submissions._kept((card,), kept) == {"q1": ["a@x.edu", "b@x.edu"]}  # pyright: ignore[reportPrivateUsage]  -- the shape a save keeps
+    assert submissions._kept((card,), kept) == {"q1": ["a@x.edu", "b@x.edu"]}
 
 
 def test_the_close_minute_is_open_to_its_end(session: Session, open_form: str) -> None:
@@ -285,13 +285,13 @@ def test_the_close_minute_is_open_to_its_end(session: Session, open_form: str) -
 def test_a_choose_any_list_keeps_options_that_differ_in_case() -> None:
     """Codex on #4300: only people are folded by case."""
     card = _card("list", options="US, us", exclusive=False)
-    assert submissions._kept((card,), {"q1": ["US", "us", "US"]}) == {"q1": ["US", "us"]}  # pyright: ignore[reportPrivateUsage]  -- the shape a save keeps
+    assert submissions._kept((card,), {"q1": ["US", "us", "US"]}) == {"q1": ["US", "us"]}
 
 
 def test_a_blank_choose_one_is_not_kept() -> None:
     """The page's "No answer" radio sends an empty value: no answer kept."""
     card = _card("list", options="A, B")
-    assert submissions._kept((card,), {"q1": ""}) == {}  # pyright: ignore[reportPrivateUsage]  -- the shape a save keeps
+    assert submissions._kept((card,), {"q1": ""}) == {}
 
 
 def test_a_directory_outage_is_not_read_as_nobody_there() -> None:

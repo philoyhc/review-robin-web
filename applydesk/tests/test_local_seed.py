@@ -146,8 +146,8 @@ def test_a_half_built_scenario_is_refused_not_skipped() -> None:
     """Cold read: a run that failed part-way leaves the exercise; a re-run
     says so and points at --reset rather than passing it off as there."""
     owner = local_seed.owner()
-    client = local_seed._client()  # pyright: ignore[reportPrivateUsage]  -- the seed's own
-    local_seed._make(client, local_seed.OPEN_FORM)  # pyright: ignore[reportPrivateUsage]  -- as a failed run leaves it
+    client = local_seed._client()
+    local_seed._make(client, local_seed.OPEN_FORM)
     assert owner.id
     with pytest.raises(local_seed.LocalSeedRefused, match="--reset"):
         local_seed.seed_local()
@@ -225,7 +225,7 @@ def test_the_create_dossiers_scenario_runs_once() -> None:
     again = {m.name: m for m in local_seed.seed_local()}
     made = again[local_seed.CREATE_DOSSIERS]
     assert not made.made and made.public_id == first[local_seed.CREATE_DOSSIERS].public_id
-    assert local_seed._count(made.public_id, local_seed.Candidate) == 10  # pyright: ignore[reportPrivateUsage]  -- the seed's own
+    assert local_seed._count(made.public_id, local_seed.Candidate) == 10
 
 
 def test_a_comma_in_the_operator_s_name_survives_the_csv(monkeypatch: pytest.MonkeyPatch) -> None:

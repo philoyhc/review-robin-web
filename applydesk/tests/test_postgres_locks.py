@@ -47,7 +47,7 @@ def _blocked_by_the_lock(
 ) -> None:
     """``move(other, exercise_there, ...)`` run in a second session while
     ``holder`` holds the exercise's row lock: it must wait, so it times out."""
-    operators._lock(holder, exercise)  # pyright: ignore[reportPrivateUsage]  -- the lock under test
+    operators._lock(holder, exercise)
     other = db.new_session()
     try:
         other.execute(text("SET lock_timeout = '300ms'"))

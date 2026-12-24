@@ -76,25 +76,23 @@ def _field_json(**kw: Any) -> dict[str, Any]:
 
 
 def test_save_reads_the_flag_and_cuts_the_labels() -> None:
-    got = process_save._field_def(  # pyright: ignore[reportPrivateUsage]  -- the parser alone
+    got = process_save._field_def(
         _field_json(scale=True, scale_labels="Weak|" + "y" * 70 + "|Strong"), "Gate 1's field"
     )
     assert got.scale and got.scale_labels == "Weak|" + "y" * 60 + "|Strong"
     # A page that sends no flag (before the card's rung) saves no scale.
-    assert not process_save._field_def(_field_json(), "f").scale  # pyright: ignore[reportPrivateUsage]  -- as above
+    assert not process_save._field_def(_field_json(), "f").scale
 
 
 def test_a_list_or_a_string_keeps_no_scale() -> None:
     for kind in ("list", "string"):
-        got = process_save._field_def(  # pyright: ignore[reportPrivateUsage]  -- the parser alone
-            _field_json(type=kind, scale=True, scale_labels="a|b|c"), "f"
-        )
+        got = process_save._field_def(_field_json(type=kind, scale=True, scale_labels="a|b|c"), "f")
         assert (got.scale, got.scale_labels) == (False, "")
 
 
 def test_a_flag_not_a_boolean_is_refused() -> None:
     with pytest.raises(process_save.Refused, match="malformed"):
-        process_save._field_def(_field_json(scale="yes"), "f")  # pyright: ignore[reportPrivateUsage]  -- the parser alone
+        process_save._field_def(_field_json(scale="yes"), "f")
 
 
 @pytest.fixture
@@ -133,7 +131,7 @@ def test_a_scale_review_robin_would_refuse_blocks_publishing(
 ) -> None:
     e = sample_data.exercise(RA)
     assert e is not None
-    model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[RA]
     interviews = model[3]
     (g3,) = interviews.columns
     assert isinstance(g3, stages.Gate) and g3.fields
