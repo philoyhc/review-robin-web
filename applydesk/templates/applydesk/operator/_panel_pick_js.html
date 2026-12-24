@@ -3,7 +3,8 @@
    it had; *+Panel* checks the name and members, then adds the panel
    to every menu on the page (and to those its templates add) and to
    window.applydeskPools, and picks it. Text goes in by textContent only.
-   A panel made here is kept on this page only. #}
+   A panel made here is stored by the page's Save
+   (`panels_store.adopt`). #}
 {% include "applydesk/operator/_directory_js.html" %}
 <script>
 (function () {

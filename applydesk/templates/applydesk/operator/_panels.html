@@ -195,6 +195,7 @@
   // server, which searches it (typeahead) or looks the address up.
   var SEARCH = {{ url('/operator/exercises/' ~ exercise.public_id ~ '/panels/search') | tojson }};
   var LOOKUP = {{ url('/operator/exercises/' ~ exercise.public_id ~ '/panels/lookup') | tojson }};
+  var UNSEARCHED = "The directory could not be searched: try again.";
   // How many asks are in flight: the page's tests wait on it.
   window.applydeskPanelsBusy = 0;
   function ask(u, body) {
@@ -211,16 +212,22 @@
     var t = (entry || "").trim();
     if (!t) return Promise.resolve({});
     if (EMAIL.test(t)) {
-      return ask(LOOKUP, { addresses: [t] }).then(function (got) { return got.found[t] ? { person: got.found[t] } : {}; }, function (e) { return { error: e.message }; });
+      return ask(LOOKUP, { addresses: [t] }).then(function (got) { return got.found[t] ? { person: got.found[t] } : got.not_checked ? { error: got.said } : {}; }, function (e) { return { error: e.message }; });
     }
     return ask(SEARCH + "?q=" + encodeURIComponent(t)).then(function (got) {
       var low = t.toLowerCase(), hits = (got.people || []).filter(function (p) { return p[0].toLowerCase() === low; });
+      // A name on record is only that person when the directory was
+      // searched too, as the people lists have it.
+      if (got.directory_failed) return { error: UNSEARCHED };
       return hits.length > 1 ? { twice: true } : hits.length ? { person: hits[0] } : {};
     }, function (e) { return { error: e.message }; });
   }
   // The typeahead: the box's last entry searched as it is typed, the
   // people it finds offered under it.
   var offered = document.getElementById("pn-directory"), typing = null;
+  // A failure is said by the box it was typed in: New panel's own line,
+  // else the page's.
+  function tellBy(box, text) { (box.matches("[data-pn-members]") ? newErr : said).textContent = text; }
   function suggest(box) {
     clearTimeout(typing);
     var q = box.value.split(",").pop().trim();
@@ -231,7 +238,8 @@
         if (box.value.split(",").pop().trim() !== q) return;
         offered.textContent = "";
         (got.people || []).forEach(function (p) { var o = document.createElement("option"); o.value = p[1]; o.textContent = p[0]; offered.appendChild(o); });
-      }, function () {});
+        if (got.directory_failed) tellBy(box, UNSEARCHED);
+      }, function (e) { tellBy(box, e.message); });
     }, 250);
   }
   // A CSV's own columns: no panel may take their names.
@@ -252,7 +260,7 @@
     rows().forEach(function (r) {
       var e = val(r, "email"), why = "";
       if (!e) why = "An email is needed.";
-      else if (!r.querySelector("[data-verified]") && !r.querySelector("[data-pn-entry][data-was]")) why = "Not found in the directory.";
+      else if (!r.querySelector("[data-verified]") && !r.querySelector("[data-pn-entry][data-was]")) why = r.pnUnasked && r.pnUnasked === e ? "Not checked in the directory." : "Not found in the directory.";
       else if (seen[e.toLowerCase()] > 1) why = "Listed more than once.";
       r.classList.toggle("pn-bad", !!why);
       r.querySelector("[data-pn-why]").textContent = why;
@@ -463,6 +471,7 @@
       if (r.pnPending === pending) delete r.pnPending;
       if (r.pnGen !== gen || !r.isConnected) return;
       if (found.error) said.textContent = found.error;
+      r.pnUnasked = found.error ? entry.trim() : "";
       markEmail(r, entry, found.person || null);
     });
     return pending;

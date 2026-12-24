@@ -2022,7 +2022,7 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
 def form_preview(request: Request, exercise_id: str) -> Response:
     """The application form as an applicant sees it, in its own tab
     (segment AD1B, iteration): drawn from the Form page that opened it,
-    else from the sample form."""
+    else from the saved form."""
     exercise = exercise_or_404(exercise_id)
     return render(
         request,

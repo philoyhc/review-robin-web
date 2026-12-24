@@ -404,7 +404,7 @@ def test_preview_opens_a_tab_with_the_form_as_it_stands(page: Page) -> None:
 def test_preview_on_its_own_shows_the_sample_form(page: Page) -> None:
     page.goto(PREVIEW)
     _the_applicant_form(page.locator("[data-fb-preview-body]"))
-    assert "sample form" in (page.locator("[data-pv-source]").text_content() or "")
+    assert "saved form" in (page.locator("[data-pv-source]").text_content() or "")
 
 
 def test_preview_of_another_exercise_ignores_this_form(page: Page) -> None:
@@ -415,7 +415,7 @@ def test_preview_of_another_exercise_ignores_this_form(page: Page) -> None:
         page.evaluate(f"window.open('{BLANK}/preview', 'other')")
     other = opened.value
     other.wait_for_load_state()
-    assert "sample form" in (other.locator("[data-pv-source]").text_content() or "")
+    assert "saved form" in (other.locator("[data-pv-source]").text_content() or "")
     assert other.locator("[data-fb-preview-body]").get_by_label("Untitled question").count() == 1
 
 

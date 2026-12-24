@@ -176,6 +176,16 @@ def test_the_lobby_reads_the_stored_form_state() -> None:
     assert "· Closed</span>" in shown
     page = client.get(f"/applydesk/me/exercises/{ex}").text
     assert "Start an application" not in page
+    assert "Applications have closed." in page
+    # FA1: never opened is not closed, as the lobby has it.
+    session = db.new_session()
+    held = session.scalars(select(StageRow).where(StageRow.exercise_id == row.id))
+    for stage in held:
+        stage.form_state = "draft"
+    session.commit()
+    session.close()
+    page = client.get(f"/applydesk/me/exercises/{ex}").text
+    assert "Applications have not opened yet." in page and "have closed" not in page
 
 
 def test_the_lobby_hides_drafts_archived_and_what_does_not_admit() -> None:

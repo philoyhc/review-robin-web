@@ -73,7 +73,7 @@ SAID: dict[str, str] = {
 ADOPT_SAID: dict[str, str] = {
     "not_loaded": (
         "That exercise is not in the database yet; on a local run, load the samples"
-        " with python -m applydesk.seed."
+        " with python -m applydesk.seed --samples."
     ),
     "not_admin": (
         "Only an Admin or the platform super-admin adopts an exercise, signed in with"

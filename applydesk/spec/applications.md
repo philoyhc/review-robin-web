@@ -987,7 +987,7 @@ blank exercise shows the form's own card and one empty String card, open.
   same at `/operator/exercises/<id>/form/preview`, with *Submit* disabled.
   The tab reads the builder that opened it, so a reload picks up later
   edits; opened on its own, or once the Form page has gone to another
-  exercise, it shows the sample form and says so. Both are drawn by one
+  exercise, it shows the saved form and says so. Both are drawn by one
   renderer. A string with a maximum of 200 characters or fewer previews as
   one line, longer or unbounded as a box; a number as a field with its
   bounds; a list as radio buttons (*Choose one*) or tick boxes; a photo as

@@ -7,12 +7,14 @@
    (`routes_operator.operators_*`) and comes back saying how it went;
    Transfer, Remove and Leave ask first. #}
 {% set ops = operators_card %}
+{# An archived exercise refuses every move (`operators._not_archived`). #}
+{% set off = ' disabled title="Archived: restore it to change who runs it"' | safe if archived else '' %}
 {% set base = '/operator/exercises/' ~ exercise.public_id %}
 <section class="card" id="operators" aria-labelledby="ops-h" data-operators{% if ops.manage %} data-ops-manage{% endif %}>
   <div class="cardhead"><h2 id="ops-h">Owners and operators</h2></div>
   {% if ops_said %}<p class="nx-said" role="status" data-ops-said>{{ ops_said }}</p>{% endif %}
   {% if not ops.recorded %}
-    <p class="muted" data-ops-unrecorded>No operators are recorded for this exercise yet: it is sample data not loaded into the database. On localhost, <code>python -m applydesk.seed</code> loads it.</p>
+    <p class="muted" data-ops-unrecorded>No operators are recorded for this exercise yet: it is sample data not loaded into the database. On localhost, <code>python -m applydesk.seed --samples</code> loads it.</p>
   {% else %}
   <p class="muted">{% if ops.manage %}An exercise has one or more Owners, each also an operator. Owners add and remove operators, make Owners, and transfer ownership; it always keeps at least one Owner.{% else %}Everyone here runs this exercise. Only its Owners change who.{% endif %}</p>
   <div class="table-wrap">
@@ -26,13 +28,13 @@
         <td>{% if owner %}<span class="chip chip-ok">Owner</span>{% else %}Operator{% endif %}</td>
         <td class="ops-acts">
         {% if mine %}
-          {% if owner %}{% if ops.owners > 1 %}<form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/step-down') }}"><button class="btn btn-secondary btn-short" type="submit" data-ops-move="step-down">Step down to operator</button></form>{% else %}<span class="muted" data-ops-last>The only Owner: make another Owner or transfer first</span>{% endif %}
-          {% else %}<form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/leave') }}" data-ops-confirm="Leave this exercise? An Owner can add you back."><button class="btn btn-destructive btn-short" type="submit" data-ops-move="leave">Leave</button></form>{% endif %}
+          {% if owner %}{% if ops.owners > 1 %}<form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/step-down') }}"><button{{ off }} class="btn btn-secondary btn-short" type="submit" data-ops-move="step-down">Step down to operator</button></form>{% else %}<span class="muted" data-ops-last>The only Owner: make another Owner or transfer first</span>{% endif %}
+          {% else %}<form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/leave') }}" data-ops-confirm="Leave this exercise? An Owner can add you back."><button{{ off }} class="btn btn-destructive btn-short" type="submit" data-ops-move="leave">Leave</button></form>{% endif %}
         {% elif ops.manage %}
-          {% if owner %}<form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/demote') }}"><button class="btn btn-secondary btn-short" type="submit" data-ops-move="make-operator" aria-label="Make {{ person.label }} an operator">Make operator</button></form>
-          {% else %}<form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/make-owner') }}"><button class="btn btn-secondary btn-short" type="submit" data-ops-move="make-owner" aria-label="Make {{ person.label }} an Owner">Make Owner</button></form>
-          <form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/owner') }}" data-ops-confirm="Transfer ownership to {{ person.label }}? They become an Owner and you an operator."><button class="btn btn-alert btn-short" type="submit" aria-label="Transfer ownership to {{ person.label }}" data-ops-move="transfer">Transfer ownership</button></form>
-          <form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/remove') }}" data-ops-confirm="Remove {{ person.label }} from this exercise?"><button class="btn btn-destructive btn-short" type="submit" aria-label="Remove {{ person.label }}" data-ops-move="remove">Remove</button></form>{% endif %}
+          {% if owner %}<form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/demote') }}"><button{{ off }} class="btn btn-secondary btn-short" type="submit" data-ops-move="make-operator" aria-label="Make {{ person.label }} an operator">Make operator</button></form>
+          {% else %}<form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/make-owner') }}"><button{{ off }} class="btn btn-secondary btn-short" type="submit" data-ops-move="make-owner" aria-label="Make {{ person.label }} an Owner">Make Owner</button></form>
+          <form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/owner') }}" data-ops-confirm="Transfer ownership to {{ person.label }}? They become an Owner and you an operator."><button{{ off }} class="btn btn-alert btn-short" type="submit" aria-label="Transfer ownership to {{ person.label }}" data-ops-move="transfer">Transfer ownership</button></form>
+          <form class="ops-act" method="post" action="{{ url(base ~ '/operators/' ~ person.id ~ '/remove') }}" data-ops-confirm="Remove {{ person.label }} from this exercise?"><button{{ off }} class="btn btn-destructive btn-short" type="submit" aria-label="Remove {{ person.label }}" data-ops-move="remove">Remove</button></form>{% endif %}
         {% endif %}
         </td>
       </tr>
@@ -47,13 +49,13 @@
     <summary class="btn btn-secondary btn-short">Add operator</summary>
     <form class="btnrow" method="get" action="{{ url(base) }}#operators" role="search">
       <label class="fc-l">Name or email, on the operator list<input class="fc-in" type="search" name="op_q" value="{{ op_q }}" minlength="{{ op_min_query }}" required></label>
-      <button class="btn btn-secondary" type="submit">Search</button>
+      <button{{ off }} class="btn btn-secondary" type="submit">Search</button>
     </form>
     {% if op_q %}
       {% for p in op_found %}
-        <form class="ops-hit" method="post" action="{{ url(base ~ '/operators/add') }}" data-ops-hit><input type="hidden" name="person_id" value="{{ p.id }}"><span>{{ p.label }}{% if p.email and p.email != p.label %} <span class="muted">· {{ p.email }}</span>{% endif %}</span> <button class="btn btn-secondary btn-short" type="submit" aria-label="Add {{ p.label }}">Add</button></form>
+        <form class="ops-hit" method="post" action="{{ url(base ~ '/operators/add') }}" data-ops-hit><input type="hidden" name="person_id" value="{{ p.id }}"><span>{{ p.label }}{% if p.email and p.email != p.label %} <span class="muted">· {{ p.email }}</span>{% endif %}</span> <button{{ off }} class="btn btn-secondary btn-short" type="submit" aria-label="Add {{ p.label }}">Add</button></form>
       {% else %}
-        <p class="muted">No one on the operator list matches who is not already an operator. The platform super-admin keeps the list.</p>
+        <p class="muted">No one on the operator list matches who is not already an operator. Admins and the platform super-admin keep the list.</p>
       {% endfor %}
     {% endif %}
   </details>

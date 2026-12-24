@@ -156,6 +156,16 @@ Still on *Community Project Grant 2027*, after *Submit* above.
   rows*, *Lock*. The gate's page lists it under *No longer entered*;
   *Release* clears it.
 
+### States the pages say (#4527)
+
+- [ ] **Panels.** On localhost there is no directory: select a row, change
+  its email and press Enter. The line says it was not checked, and the row
+  reads *Not checked in the directory*, not *Not found*.
+- [ ] **Dossiers.** *Unlock*, tick a draft and a submitted row, set *Gate 1*
+  and *Set ticked rows*: the line names each row it skipped and why.
+- [ ] **An archived exercise's Home.** *Owners and operators*' buttons are
+  disabled, the reason in each title.
+
 ### Every page, once (AD1U Item 2, AD1S, AD1R, AD2T, AD4D)
 
 At 1300px and 390px, light and dark. Tweaks land as their own PRs.
