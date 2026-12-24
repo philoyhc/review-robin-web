@@ -108,7 +108,10 @@ stage's plan when that starts.
   - publishing a stage names a gate with no result (ruling 24);
   - a detached gate's messages stop offering results by hand (ruling 58);
   - Visibility's *Save* is Secondary (ruling 64);
-  - a release's line says *evaluators*, not *reviewers*.
+  - a release's line says *evaluators*, not *reviewers*;
+  - Form Preview's *Institution-wide* pool searches the directory; today it
+    is every sample panel's people and the exercise's own
+    (`sample_data.people_pools`; AD-42).
 - **Later, with referees and uploads (G8):** native referees, their roster,
   and attachments (rulings 2, 3, 4). Held with them: confidential and
   non-confidential sections, the applicant's waiver of the right to see a
@@ -128,8 +131,6 @@ stage's plan when that starts.
 - **Dossiers:** a list headline (Result 1) has no value on Dossiers (AD1F).
 - **Process:** a panel used twice in one gate, or a max above its panel's
   size, is not flagged (AD1G).
-- **AD2:** operator pages' dates as Review Robin's `YYYY-MM-DD HH:MM`
-  through one helper, once dates are stored (U18; AD1P).
 - **Form:** card drag has no Escape and no auto-scroll (AD1B).
 - **Loading at scale** (AD2G Item 2, retired unbuilt 2026-12-01):
   request-scoped loading, SQL paging for the Lobby, Archive and Home
@@ -156,11 +157,8 @@ stage's plan when that starts.
 - **Back to Review Robin (AD1P):** should RRW adopt anything Apply Desk
   settled in its UI sweep, such as U10's link rules? The author. (Add
   buttons: Apply Desk follows Review Robin's `+Noun`, AD1U Item 5.)
-- **Scratch exercises (AD1N): test applications**, so Dossiers and
-  Evaluations can be walked on one too (*Add sample applicants*?), and
-  the applicant's side with them; and **a sample exercise copied into
-  a scratch one**, to edit the model exercise rather than start blank.
-  The author decides.
+- **A sample exercise copied to edit** (AD1N), so the model exercise can be
+  changed rather than started blank. The author decides.
 
 - **Process's Preview** (AD1E): held until the builder is complete
   (author, 2026-11-13); what it shows is decided then.
@@ -174,11 +172,6 @@ stage's plan when that starts.
   every application ID~~ (not raised under the `release` lock, RRW 23F);
   two concurrent first posts of one transfer; the
   new-user race in `get_or_create_user` (`guide/archive/interoperability.md` §4).
-- **The applicant photo field:** designed and saved
-  (`applydesk/docs/photo_field_design.md`), from Utilities' photo proof of
-  concept, which needs no Blob storage. It is in the MVP (ruling 12); how
-  a blind exercise treats a face is still the author's (its Open
-  questions).
 - **Conditional questions: deferred** (author, 2026-11-12). A typical
   application form is linear; optional questions with help text cover
   the rest, and branching would reach Required, server checks, form
@@ -188,5 +181,5 @@ stage's plan when that starts.
   Revisit when a real exercise would otherwise need two near-identical
   forms, or operators keep writing "skip this if…" in help text.
 - **A panel shared across exercises** (AD1F): an institution's standing
-  pool, the author's when AD5 stores panels.
+  pool. The author decides.
 - **Raise early with IT:** Blob storage (G8).
