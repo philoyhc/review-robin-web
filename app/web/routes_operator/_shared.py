@@ -174,6 +174,9 @@ urls.add_filters(
     # Segment 20U: reviewers closed with *Close now*, for the revert
     # confirmation's reopen checkbox (``session | closed_early_count``).
     closed_early_count=views.closed_early_count,
+    # And reviewers with an End of their own, which a roster replace
+    # removes (``session | own_end_count``; findings L3, 2026-12-23).
+    own_end_count=views.own_end_count,
     # Canonical date / time display formatting — Segment 18B PR 1 / PR 2.
     # Context-aware: the filters resolve their display zone from the
     # ``display_timezone`` context key the processor above injects.

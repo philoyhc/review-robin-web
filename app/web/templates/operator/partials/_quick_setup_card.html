@@ -269,7 +269,7 @@
                  {% if quick_setup.is_locked %}disabled aria-disabled="true"{% endif %}>
           Yes, replace existing reviewers, reviewees or settings,
           according to what is uploaded. A settings file rebuilds every
-          instrument and deletes its assignments.
+          instrument and deletes its assignments.{% include "operator/partials/_replace_reopens.html" %}
         </label>
       </p>
     {% endif %}

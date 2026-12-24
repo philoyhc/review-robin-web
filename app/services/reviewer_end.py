@@ -48,9 +48,7 @@ MESSAGES: dict[str, str] = {
     NOT_CLOSED: lifecycle.REVIEWER_END_NOT_CLOSED,
     ARCHIVED: lifecycle.REVIEWER_END_ARCHIVED,
     RELEASED: lifecycle.REVIEWER_END_RELEASED,
-    NOT_LATER: (
-        "The reviewer's End must be later than the session's End, or than now when it has none."
-    ),
+    NOT_LATER: "The reviewer's End must be later than now, and than the session's End.",
     NOT_BEFORE_RELEASE: "The reviewer's End must be before responses are released.",
     INVALID: "Enter a date and a 24-hour time, for example 2026-12-08 17:00.",
     NOT_SET: "This reviewer has no End of their own to remove.",
@@ -101,15 +99,18 @@ def check_end(
 
     The session must be closed and not releasing
     (:func:`session_lifecycle.reviewer_end_refusal`); the new End must be
-    later than the session's End (with no End, than now) and, when
+    later than now and than the session's End, if it has one, and, when
     *Release responses from* is set, before it."""
     current = now or datetime.now(UTC)
     code = end_phase_refusal(review_session, now=current)
     if code is not None:
         return code
     end = end_at if end_at.tzinfo is not None else end_at.replace(tzinfo=UTC)
-    floor = as_utc(review_session.deadline) or current
-    if end <= floor:
+    session_end = as_utc(review_session.deadline)
+    # Later than now as well as the session's End: an End already past
+    # would be stored, reported as an extension, and reopen nothing
+    # (findings L4, 2026-12-23).
+    if end <= current or (session_end is not None and end <= session_end):
         return NOT_LATER
     release = as_utc(review_session.responses_release_at)
     if release is not None and end >= release:

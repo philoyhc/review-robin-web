@@ -1300,7 +1300,13 @@ def test_end_saves_and_extends_one_reviewer(client: TestClient, db: Session) -> 
 
 @pytest.mark.parametrize(
     ("case", "code"),
-    [("not_later", "not_later"), ("release", "not_before_release"), ("garbled", "invalid")],
+    [
+        ("not_later", "not_later"),
+        # Later than the session's End, but already past (findings L4, 2026-12-23).
+        ("past", "not_later"),
+        ("release", "not_before_release"),
+        ("garbled", "invalid"),
+    ],
 )
 def test_end_refusals_keep_the_form_open(
     client: TestClient, db: Session, case: str, code: str
@@ -1313,6 +1319,10 @@ def test_end_refusals_keep_the_form_open(
         session.responses_release_at = now + timedelta(days=1)
         db.commit()
         typed = _box(now + timedelta(days=3))
+    elif case == "past":
+        session.deadline = now - timedelta(days=3)
+        db.commit()
+        typed = _box(now - timedelta(days=1))
     elif case == "not_later":
         typed = _box(now - timedelta(hours=1))
     else:

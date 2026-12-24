@@ -679,7 +679,7 @@ redirect as `end_error`, with `end_value`):
 | not `expired` | "Available once the session has ended, until responses are released" |
 | archived | "The session is archived" |
 | release started | "Responses have been released" |
-| not later than the session's End (with no End, than now) | "The reviewer's End must be later than the session's End, or than now when it has none." |
+| not later than now, or than the session's End | "The reviewer's End must be later than now, and than the session's End." |
 | not before *Release responses from* | "The reviewer's End must be before responses are released." |
 | unparseable | "Enter a date and a 24-hour time, for example 2026-12-08 17:00." |
 | Remove with none set | "This reviewer has no End of their own to remove." |

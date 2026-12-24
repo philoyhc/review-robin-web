@@ -274,7 +274,7 @@
         <span class="form-help">{{ session_zone }}</span>
         {% if end_error %}<p class="row-editor-error" role="alert">{{ end_error }}</p>{% endif %}
         <p class="form-help">
-          Later than {% if dates.end %}the session&rsquo;s End ({{ dates.end | format_datetime }}){% else %}now{% endif %}{% if dates.release_from %}, and before responses are released ({{ dates.release_from | format_datetime }}){% endif %}.
+          Later than now{% if dates.end %} and the session&rsquo;s End ({{ dates.end | format_datetime }}){% endif %}{% if dates.release_from %}, and before responses are released ({{ dates.release_from | format_datetime }}){% endif %}.
           Until then {{ reviewer.name }} can save and submit as if the session were open. No one else is affected.
         </p>
         <div class="card-action-row">

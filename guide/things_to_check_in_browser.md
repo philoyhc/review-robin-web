@@ -58,6 +58,12 @@ account you can switch to. Look at each at 1300px, in light and dark.
   passed: the Workflow card offers *Close again*, and it goes back to
   Closed. Where *Release responses from* has also passed, it asks first.
 
+## Replacing the reviewers (#4511)
+
+- [ ] **The replace confirmation.** With one reviewer closed early or with
+  an End of their own, and the session in Draft, the replace tick on
+  Reviewers and on Quick Setup says so, and the longer label wraps well.
+
 ## Smaller looks (#4405, #4236)
 
 - [ ] **System Status.** Its *Due next* card ends with *Scheduled sends
