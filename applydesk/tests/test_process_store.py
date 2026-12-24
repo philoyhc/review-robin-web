@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from sqlalchemy import func, select
@@ -33,6 +34,18 @@ def session() -> Iterator[Session]:
 
 def _built(public_id: str) -> tuple[stages.Stage, ...]:
     return stages.plan_of(public_id).stages
+
+
+def _drafts(public_id: str) -> tuple[stages.Stage, ...]:
+    """The sample's timeline with every stage a draft, and no gate's session
+    opened, for a test of what an edit does: a published stage's settings,
+    and an opened gate's, are fixed (FA2)."""
+    built = _built(public_id)
+    for st in built:
+        for c in st.columns:
+            if isinstance(c, stages.Gate):
+                _rr.put(public_id, c.key, "")
+    return tuple(replace(st, status="Draft") for st in built)
 
 
 def _as_read(public_id: str, built: tuple[stages.Stage, ...]) -> list[object]:
@@ -109,13 +122,12 @@ def test_a_stale_save_is_refused(session: Session) -> None:
 
 
 def test_a_removed_gate_is_retired_and_its_key_never_reused(session: Session) -> None:
-    built = _built(MODEL)
+    built = _drafts(MODEL)
     _save(session, MODEL, built)
     stored = process_store.load(session, MODEL)
     assert stored is not None
     first = next(c for st in stored.stages for c in st.columns if isinstance(c, stages.Gate))
     session.commit()
-    _rr.put(MODEL, first.key, "")  # an opened one is not dropped
     # Drop the first gate and every rule or weight naming it.
     trimmed = _without(stored.stages, first.key)
     _save(session, MODEL, trimmed)
@@ -330,7 +342,7 @@ def test_a_single_outcome_value_advances(session: Session) -> None:
     an application on; with several, every one but the last does."""
     from applydesk.models import OutcomeValue
 
-    built = _built(MODEL)
+    built = _drafts(MODEL)
     first = next(c for st in built for c in st.columns if isinstance(c, stages.Outcome))
     lone = tuple(
         replace(
@@ -376,7 +388,7 @@ def test_a_field_or_result_removed_then_added_again_saves(session: Session) -> N
     """The cold read on rungs 2-5: the page mints a gate's lowest free field
     key and the next result key, so a removed one comes back; its row is
     revived, not refused (which left Process unsaveable)."""
-    built = _built(MODEL)
+    built = _drafts(MODEL)
     _save(session, MODEL, built)
     stored = process_store.load(session, MODEL)
     assert stored is not None
@@ -472,7 +484,7 @@ def test_a_renamed_value_keeps_its_key(session: Session) -> None:
     so the stored row is relabelled rather than retired and minted anew."""
     from applydesk.models import OutcomeValue
 
-    _save(session, MODEL, _built(MODEL))
+    _save(session, MODEL, _drafts(MODEL))
     stored = process_store.load(session, MODEL)
     assert stored is not None
     first = next(c for st in stored.stages for c in st.columns if isinstance(c, stages.Outcome))
@@ -497,7 +509,7 @@ def test_a_renamed_value_keeps_its_key(session: Session) -> None:
 def test_a_new_value_named_as_a_renamed_one_takes_a_new_key(session: Session) -> None:
     """A value renamed away and a new value under its old label, the new one
     listed first: the carried key stays with the renamed value."""
-    _save(session, MODEL, _built(MODEL))
+    _save(session, MODEL, _drafts(MODEL))
     stored = process_store.load(session, MODEL)
     assert stored is not None
     first = next(c for st in stored.stages for c in st.columns if isinstance(c, stages.Outcome))
@@ -739,3 +751,239 @@ def test_a_release_s_day_is_the_exercise_s_own(session: Session) -> None:
         if isinstance(c, stages.Outcome) and c.released
     ]
     assert any(s.startswith("5 Sep · to ") for s in said)
+
+
+def _gate_with(built: tuple[stages.Stage, ...]) -> stages.Gate:
+    return next(
+        c
+        for st in built
+        if st.status == "Published"
+        for c in st.columns
+        if isinstance(c, stages.Gate) and c.fields and c.results
+    )
+
+
+def _put(built: tuple[stages.Stage, ...], c: stages.Gate | stages.Outcome) -> Any:
+    return tuple(
+        replace(st, columns=tuple(c if x.key == c.key else x for x in st.columns)) for st in built
+    )
+
+
+def _published(session: Session) -> tuple[stages.Stage, ...]:
+    """The model's timeline as stored, no gate opened, each stage holding a
+    gate or an outcome published."""
+    for st in _built(MODEL):
+        for c in st.columns:
+            if isinstance(c, stages.Gate):
+                _rr.put(MODEL, c.key, "")
+    for row in session.scalars(
+        select(models.Stage).join(Exercise).where(Exercise.public_id == MODEL)
+    ):
+        row.status = "published"
+    session.commit()
+    stored = process_store.load(session, MODEL)
+    assert stored is not None
+    return stored.stages
+
+
+GATE_EDITS: dict[str, Any] = {
+    "type": lambda g: replace(g, via="RRW" if g.via == "RRW-custom" else "RRW-custom"),
+    "own start": lambda g: replace(
+        g, when=stages.StageDates(datetime(2026, 1, 1, 9), datetime(2030, 1, 1, 9))
+    ),
+    "label": lambda g: replace(g, label="Another name"),
+    "description": lambda g: replace(g, description="Something else"),
+    "confidential": lambda g: replace(g, confidential=not g.confidential),
+    "mode": lambda g: replace(g, mode="all" if g.mode != "all" else "some"),
+    "field label": lambda g: replace(
+        g, fields=(replace(g.fields[0], label="Asked anew"), *g.fields[1:])
+    ),
+    "field dropped": lambda g: replace(g, fields=g.fields[:-1]),
+    "result name": lambda g: replace(
+        g, results=(replace(g.results[0], name="Renamed"), *g.results[1:])
+    ),
+    "at least": lambda g: replace(
+        g, results=(replace(g.results[0], at_least=g.results[0].at_least + 1), *g.results[1:])
+    ),
+    "sources": lambda g: replace(
+        g,
+        sources=tuple(
+            replace(s, max=s.max + 1) for s in stages.sources_of(MODEL, g)[0]
+        ),
+        total=stages.sources_of(MODEL, g)[1],
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("edit", GATE_EDITS)
+def test_a_published_gate_s_settings_are_refused(session: Session, edit: str) -> None:
+    """FA2: the page disables them; a hand-made or stale-script save changed
+    them all the same."""
+    built = _published(session)
+    changed = _put(built, GATE_EDITS[edit](_gate_with(built)))
+    with pytest.raises(Refused) as refused:
+        _save(session, MODEL, changed)
+    assert refused.value.key == "published" and "'s settings" in str(refused.value)
+    session.rollback()
+    _save(session, MODEL, built)  # unchanged, it saves
+    # Its stage reverted in the same save, the edit stands.
+    _save(session, MODEL, tuple(replace(st, status="Draft") for st in changed))
+
+
+OUTCOME_EDITS: dict[str, Any] = {
+    "label": lambda o: replace(o, label="Another name"),
+    "value renamed": lambda o: replace(o, values=("Renamed", *o.values[1:]), rule=None),
+    "values reordered": lambda o: replace(
+        o, values=o.values[::-1], value_keys=o.value_keys[::-1]
+    ),
+    "rule": lambda o: replace(o, rule=None),
+    "weights": lambda o: replace(o, weights=(("g1.r1", 0.5),)),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("edit", OUTCOME_EDITS)
+def test_a_published_outcome_s_settings_are_refused(session: Session, edit: str) -> None:
+    built = _published(session)
+    outcome = next(
+        c for st in built for c in st.columns if isinstance(c, stages.Outcome) and c.rule
+    )
+    with pytest.raises(Refused) as refused:
+        _save(session, MODEL, _put(built, OUTCOME_EDITS[edit](outcome)))
+    assert refused.value.key == "published" and "'s settings" in str(refused.value)
+
+
+def test_a_published_stage_keeps_its_gate_and_its_outcome(session: Session) -> None:
+    built = _published(session)
+    held = [c for st in reversed(built) for c in st.columns]
+    gate = next(c.key for c in held if isinstance(c, stages.Gate))
+    outcome = next(c.key for c in held if isinstance(c, stages.Outcome))
+    for key in (gate, outcome):
+        with pytest.raises(Refused) as refused:
+            _save(session, MODEL, _without(built, key))
+        assert refused.value.key == "published" and "before removing" in str(refused.value)
+        session.rollback()
+
+
+def test_a_published_stage_s_end_may_still_move(session: Session) -> None:
+    built = _published(session)
+    st = next(s for s in built if s.kind == "gates" and s.when)
+    assert st.when is not None
+    later = st.when.end.replace(year=st.when.end.year + 1)
+    moved = replace(st, when=replace(st.when, end=later))
+    due = tuple(
+        moved
+        if s.key == st.key
+        else replace(
+            s,
+            columns=tuple(
+                replace(c, due_at=later) if isinstance(c, stages.Outcome) else c for c in s.columns
+            ),
+        )
+        for s in built
+    )
+    _save(session, MODEL, due)
+
+
+def test_an_opened_gate_s_settings_are_refused_in_a_draft_stage(session: Session) -> None:
+    """Ruling 29: what its session was opened with stays, whatever its
+    stage's status; the page fixes it so."""
+    built = _drafts(MODEL)
+    _save(session, MODEL, built)
+    gate = next(
+        c for st in built for c in st.columns if isinstance(c, stages.Gate) and len(c.fields) > 1
+    )
+    _rr.put(MODEL, gate.key, "opened")
+    with pytest.raises(Refused) as refused:
+        _save(session, MODEL, _put(built, replace(gate, description="Something else")))
+    assert refused.value.key == "opened"
+    session.rollback()
+    _save(session, MODEL, built)
+
+
+def _two_gated(built: tuple[stages.Stage, ...]) -> tuple[stages.Stage, stages.Gate, stages.Gate]:
+    st = next(s for s in built if len([c for c in s.columns if isinstance(c, stages.Gate)]) == 2)
+    first, second = (c for c in st.columns if isinstance(c, stages.Gate))
+    return st, first, second
+
+
+def test_an_opened_gate_is_not_moved_off_a_published_stage(session: Session) -> None:
+    """Cold read: its settings unchanged, it left *Review* published
+    without it."""
+    built = _published(session)
+    st, first, second = _two_gated(built)
+    session.commit()
+    _rr.put(MODEL, first.key, "opened")
+    moved: list[stages.Stage] = []
+    for s in built:
+        if s.key != st.key:
+            moved.append(s)
+            continue
+        moved.append(replace(s, columns=(second,)))
+        moved.append(replace(s, key="", name="Apart", status="Draft", columns=(first,)))
+    with pytest.raises(Refused) as refused:
+        _save(session, MODEL, tuple(moved))
+    assert refused.value.key == "published" and "before removing" in str(refused.value)
+
+
+def test_an_opened_gate_left_alone_takes_its_stage_s_dates(session: Session) -> None:
+    """Cold read: in a draft stage the page moves a lone gate's own dates to
+    its stage, so removing its neighbor left Process unsaveable; its own
+    start, while it has one, still stays."""
+    built = _drafts(MODEL)
+    st, first, second = _two_gated(built)
+    assert st.when is not None
+    own = replace(st.when, start=st.when.start.replace(minute=17))
+    apart = tuple(
+        replace(s, columns=(replace(first, when=own), replace(second, when=st.when)))
+        if s.key == st.key and s.name == st.name
+        else s
+        for s in built
+    )
+    _save(session, MODEL, apart)
+    _rr.put(MODEL, first.key, "opened")
+    stored = process_store.load(session, MODEL)
+    assert stored is not None
+    other = replace(first, when=replace(own, start=own.start.replace(minute=18)))
+    with pytest.raises(Refused) as refused:
+        _save(session, MODEL, _put(stored.stages, other))
+    assert refused.value.key == "opened"
+    session.rollback()
+    alone = tuple(
+        replace(s, when=own, columns=(replace(first, when=None),))
+        if first.key in {c.key for c in s.columns}
+        else s
+        for s in _without(stored.stages, second.key)
+    )
+    _save(session, MODEL, alone)
+
+
+def test_a_value_an_opened_gate_s_rule_reads_may_go(session: Session) -> None:
+    """Cold read: the refusal blamed the gate, which nobody had touched; the
+    rule left naming a missing value is flagged, as any other's is."""
+    built = _drafts(MODEL)
+    _save(session, MODEL, built)
+    stored = process_store.load(session, MODEL)
+    assert stored is not None
+    gate, _, key, value = next(
+        (c, *cond[:2], cond[3])
+        for st in stored.stages
+        for c in st.columns
+        if isinstance(c, stages.Gate) and c.rule
+        for when, _ in c.rule.branches
+        for cond in when
+        if cond[0] == "out"
+    )
+    session.commit()
+    _rr.put(MODEL, gate.key, "opened")
+    o = next(c for st in stored.stages for c in st.columns if c.key == key)
+    assert isinstance(o, stages.Outcome)
+    left = [(v, k) for v, k in zip(o.values, o.value_keys, strict=True) if v != value]
+    assert len(left) == len(o.values) - 1
+    values, keys = zip(*left, strict=True)
+    _save(session, MODEL, _with_values(stored.stages, key, values, keys))
+    session.commit()
+    again = process_store.load(session, MODEL)
+    assert again is not None
+    with pytest.raises(Refused) as refused:  # the rule itself stays
+        _save(session, MODEL, _put(again.stages, replace(gate, rule=None)))
+    assert refused.value.key == "opened"

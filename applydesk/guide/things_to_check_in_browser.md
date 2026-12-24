@@ -174,6 +174,15 @@ On RA-2027's Process, unlocked.
   *Delete* stays disabled, the reason in its title. Home's Details says
   *Blind review* is fixed because a gate's Review Robin session has opened.
 
+### A published stage keeps its settings (#4532)
+
+On a copy of the sample data, unlocked.
+
+- [ ] **Revert, edit, publish.** On RA-2027's Process, change only an end and
+  *Save*: it saves. Revert a published stage to draft, change a setting in it
+  and *Publish* it again before saving: *Save* is refused, naming the stage.
+  Revert it, *Save*, then edit and publish: both saves go through.
+
 ### Every page, once (AD1U Item 2, AD1S, AD1R, AD2T, AD4D)
 
 At 1300px and 390px, light and dark. Tweaks land as their own PRs.

@@ -1313,6 +1313,51 @@ def test_who_may_apply_is_set_on_the_form() -> None:
     assert 'data-rel="who-may-apply" data-stored="invitation" disabled' in cards
 
 
+def test_a_published_stage_s_emails_and_most_per_person_are_refused() -> None:
+    """FA2: the page fixes the Form's email ticks and *Max dossiers per
+    person*, and an outcome's emails, with their stages; so does the save."""
+    from applydesk import stages
+
+    client = _client()
+    made = _create(client)
+    form = {"from": "", "to": "", "receipt": True, "reminder": False}
+    outcome = {
+        "key": "onew1",
+        "label": "Result",
+        "due": "",
+        "values": ["Yes", "No"],
+        "value_keys": ["", ""],
+        "weights": {},
+        "rule": None,
+        "applicants_email": True,
+        "evaluators_email": False,
+    }
+    first = [
+        _stage("Applications", form=form, published=True),
+        _stage("Decision", outcome=outcome, published=True),
+    ]
+    assert _post_process(client, made, {"stages": first, "per_person": 2}).status_code == 200
+    plan = stages.plan_of(made).stages
+    (o,) = (c for c in plan[1].columns if isinstance(c, stages.Outcome))
+    outcome |= {"key": o.key, "value_keys": list(o.value_keys)}
+    kept = [{**st, "key": p.key} for st, p in zip(first, plan, strict=True)]
+    assert _post_process(client, made, {"stages": kept, "per_person": 2}).status_code == 200
+    ticked = [
+        [{**kept[0], "form": {**form, "reminder": True}}, kept[1]],
+        [{**kept[0], "form": {**form, "receipt": False}}, kept[1]],
+        [kept[0], {**kept[1], "outcome": {**outcome, "evaluators_email": True}}],
+    ]
+    for sent in ticked:
+        refused = _post_process(client, made, {"stages": sent})
+        assert refused.status_code == 400 and "emails it sends" in refused.json()["error"]
+    more = _post_process(client, made, {"stages": kept, "per_person": 3})
+    assert more.status_code == 400 and "Max dossiers per person" in more.json()["error"]
+    # Reverted to draft, the emails may change; the maximum once that is saved.
+    drafts = [{**st, "published": False} for st in ticked[0]]
+    assert _post_process(client, made, {"stages": drafts}).status_code == 200
+    assert _post_process(client, made, {"stages": drafts, "per_person": 3}).status_code == 200
+
+
 def test_a_group_s_stage_is_shown_while_one_gate_is() -> None:
     """Segment AD2Z rung 7e (author, 2026-11-30): a gate among several says
     of itself whether candidates see it, and its stage is shown while one

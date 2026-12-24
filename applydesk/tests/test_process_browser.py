@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 from playwright.sync_api import Dialog, Error, Locator, Page, Route, sync_playwright
 
 from applydesk import sample_data, stages
-from applydesk.tests import _fellowship
+from applydesk.tests import _fellowship, _rr
 from applydesk.tests._host import host_with
 
 ORIGIN = "http://applydesk.test"
@@ -2634,3 +2634,87 @@ def test_create_waits_for_the_save(page: Page) -> None:
     assert button.get_attribute("title") == "Save the page first: the gate is set up as saved"
     page.locator("[data-unsaved]").evaluate("m => { m.hidden = true; }")
     assert button.is_enabled()
+
+
+@pytest.mark.parametrize("opened", ["", "opened"])
+@pytest.mark.parametrize("draft", [False, True])
+@pytest.mark.parametrize("public_id", tuple(stages._STAGES))
+def test_an_untouched_page_saves_whatever_is_published(
+    page: Page, public_id: str, draft: bool, opened: str
+) -> None:
+    """FA2: the save refuses a published stage's settings changed, and an
+    opened gate's whatever its stage's status; what the page sends of a
+    timeline nobody edited changes none of them."""
+    from sqlalchemy import select
+
+    from applydesk import db, models
+
+    session = db.new_session()
+    try:
+        exercise = session.scalars(
+            select(models.Exercise).where(models.Exercise.public_id == public_id)
+        ).one()
+        for st in session.scalars(
+            select(models.Stage).where(models.Stage.exercise_id == exercise.id)
+        ):
+            st.status = "draft" if draft else "published"
+        gates = list(
+            session.scalars(
+                select(models.Gate.key).where(
+                    models.Gate.exercise_id == exercise.id, models.Gate.retired_at.is_(None)
+                )
+            )
+        )
+        session.commit()
+    finally:
+        session.close()
+    for key in gates:
+        _rr.put(public_id, key, opened)
+    url = f"{ORIGIN}/applydesk/operator/exercises/{public_id}/process"
+    page.goto(url)
+    said = page.evaluate(
+        """async (url) => {
+          const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(window.applydeskProcessSnapshot())});
+          return [r.status, await r.text()];
+        }""",
+        url,
+    )
+    assert said[0] == 200, said[1]
+
+
+def test_an_opened_gate_s_stage_may_still_be_split(page: Page) -> None:
+    """FA2's cold read: *Split* gives each gate its stage's place for its
+    dates; the save read the opened gate's as changed and refused."""
+    from sqlalchemy import select
+
+    from applydesk import db, models
+
+    session = db.new_session()
+    try:
+        exercise = session.scalars(
+            select(models.Exercise).where(models.Exercise.public_id == "wa9juxbc2t")
+        ).one()
+        for st in session.scalars(
+            select(models.Stage).where(models.Stage.exercise_id == exercise.id)
+        ):
+            st.status = "draft"
+        session.commit()
+    finally:
+        session.close()
+    for key, state in (("g1", "opened"), ("g2", ""), ("g3", "")):
+        _rr.put("wa9juxbc2t", key, state)
+    page.goto(MODEL)
+    before = _cards(page).count()
+    card = page.locator('#pc-cards > .pc:has(.pc-item[data-key="g1"])')
+    card.locator("[data-pc-split]").evaluate("b => b.click()")
+    assert _cards(page).count() == before + 1
+    said = page.evaluate(
+        """async (url) => {
+          const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(window.applydeskProcessSnapshot())});
+          return [r.status, await r.text()];
+        }""",
+        MODEL,
+    )
+    assert said[0] == 200, said[1]
