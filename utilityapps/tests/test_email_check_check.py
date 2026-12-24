@@ -304,7 +304,8 @@ def test_without_a_token_nothing_is_checked(
     monkeypatch.setattr(routes, "directory_for", no_token)
     page = _post_check(client, b"email\r\njane.tan@example.edu\r\n")
     assert page.status_code == 503
-    assert "<strong>Your sign-in has no directory access.</strong> Nothing was checked." in page.text
+    assert "Your sign-in has no directory access." in page.text
+    assert "Nothing was checked." in page.text
     assert "Sign out and in again" in page.text
     assert "data:text/csv" not in page.text
     assert re.search(r'formaction="/utilities/email-check/check" disabled>', page.text)
