@@ -9,12 +9,6 @@ so this file lists only what is owed.
 Run them locally at `http://127.0.0.1:8000/utilities/` (`uvicorn`, fake
 auth), as a super-admin.
 
-## Ruling owed
-
-- [ ] **The Email Address Checker's no-directory message (U1's R3):** is
-  "Sign out and in again" the right first step to offer when the sign-in
-  carries no directory access (`utilityapps/templates/email_check/preview.html`)?
-
 ## The Admin page and who sees what (U8: #4421, #4423)
 
 - [ ] **Full width.** *Admin*, from the account menu: its two cards run the

@@ -124,8 +124,9 @@ that is the fake directory. Alias lookup is not built, so every row's
   `notes` say to sign out and in again.
 
 With no delegated token the check stops before any lookup: the preview
-returns with a `503` and says the directory can't be reached, and
-nothing is checked.
+returns with a `503` and says the sign-in has no directory access and
+nothing was checked: sign out and in again, and if that doesn't help,
+Cordware's directory access isn't set up yet (author, 2026-12-24).
 
 ### From the page, counting down
 

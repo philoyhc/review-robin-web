@@ -85,7 +85,7 @@ One row is a code defect with no prose to fix: **D1**, high (Duplicate carries
 
 ## 4. Retire
 
-- ~~Utilities' U1 browser walkthrough, once walked and ruled (U1).~~ Walked and retired 2026-12-24; R3 is in Utilities' browser register.
+- ~~Utilities' U1 browser walkthrough, once walked and ruled (U1).~~ Walked, ruled and retired 2026-12-24.
 - `spec/email_infra_options.md` Option B's pre-build plan (B12).
 
 ## 5. Move
