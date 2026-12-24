@@ -325,6 +325,8 @@ class Gate(Base):
 
 #: A gate's Review Robin states (segment AD2T), in the order they come.
 RR_STATES = ("set_up", "sent", "opened", "closed", "detached", "results_in")
+#: Those in which its Review Robin session has opened (`workflow.gate_opened`).
+RR_OPENED = ("opened", "closed", "detached", "results_in")
 
 
 class GateTransfer(Base):
