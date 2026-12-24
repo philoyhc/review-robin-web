@@ -114,6 +114,9 @@ class UtilityUser(Base):
     directory's snapshots for display. ``public_id`` names the row in
     URLs."""
 
+    #: The longest name kept.
+    NAME_LENGTH = 200
+
     __tablename__ = "utility_users"
     __table_args__ = (
         UniqueConstraint("public_id", name="uq_utility_users_public_id"),
@@ -126,7 +129,7 @@ class UtilityUser(Base):
     object_id: Mapped[str] = mapped_column(String(64), nullable=False)
     tenant_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     email: Mapped[str] = mapped_column(String(320), nullable=False)
-    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH), nullable=False)
     #: The adding super-admin's object ID, or their email where none.
     added_by: Mapped[str] = mapped_column(String(320), nullable=False)
     added_at: Mapped[datetime] = mapped_column(

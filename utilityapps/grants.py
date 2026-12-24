@@ -72,16 +72,18 @@ def add_people(session: Session, people: list[Person], *, actor: str) -> list[st
         object_id = normalize_object_id(person.object_id)
         if not object_id:
             raise ValueError("a person without an object ID cannot be added")
+        # Postgres refuses a longer name than the column; it is for display.
+        name = person.name[: UtilityUser.NAME_LENGTH]
         existing = session.scalar(select(UtilityUser).where(UtilityUser.object_id == object_id))
         if existing is not None:
-            existing.email, existing.name = person.email, person.name
+            existing.email, existing.name = person.email, name
             continue
         row = UtilityUser(
             public_id=secrets.token_urlsafe(9)[:12],
             object_id=object_id,
             tenant_id=(person.tenant_id or "").strip() or None,
             email=person.email,
-            name=person.name,
+            name=name,
             added_by=actor,
         )
         # The row joins the session inside the savepoint: begin_nested()

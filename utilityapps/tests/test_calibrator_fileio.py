@@ -454,3 +454,20 @@ def test_a_file_with_more_text_than_the_page_takes_is_refused(
     assert caught.value.reasons == [
         "The file holds more text than the Calibrator takes (100 characters)."
     ]
+
+
+def test_a_character_excel_cannot_store_is_refused_naming_its_cells() -> None:
+    text = ",1,\r\nID,A,B\x01\r\ns\x0b1,70,x\r\ns2,71,\x1fy\r\n"
+    with pytest.raises(Refused) as refused:
+        parse("c.csv", text.encode())
+    assert refused.value.reasons == [
+        "Cells holding a hidden character Excel cannot store (retype them): C2, A3, C4."
+    ]
+
+
+def test_a_tab_or_a_line_break_in_a_cell_still_exports() -> None:
+    loaded = parse("c\x0b.csv", b',1,\r\nID,A,B\r\ns1,70,"x\ty\nz"\r\n')
+    assert loaded.filename == "c.csv"
+    assert loaded.carried == [["x\ty\nz"]]
+    data = fileio.to_xlsx(Export(loaded, [1.0], [[70]], [70.0], [70.0]))
+    assert parse("c.xlsx", data).carried[0][0] == "x\ty\nz"

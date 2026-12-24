@@ -172,9 +172,15 @@ def _mark(value: object) -> int | None:
 
 def _number(value: object) -> float:
     """A finite JSON number (Python's JSON reader takes NaN and Infinity)."""
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, int | float):
         raise ValueError
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:  # a whole number past a float's range
+        raise ValueError from None
+    if not math.isfinite(number):
+        raise ValueError
+    return number
 
 
 def _index(value: object) -> int:
@@ -261,7 +267,7 @@ def _calculate(sent: bytes) -> Response:
         body: object = json.loads(sent)
         marks, weights, settings, tweaks = parse_request(body)
         headers = parse_headers(body, len(weights))
-    except (ValueError, json.JSONDecodeError):
+    except (ValueError, RecursionError):  # too deep a body reads as malformed
         return _refused(400, "The request was not understood.")
     problems = settings.problems()
     if problems:
@@ -289,8 +295,9 @@ def _download(data: bytes, name: str, kind: str) -> Response:
 
 def _text(value: object) -> str:
     """Text the page sends back as it loaded it: any length the loaded file
-    had (the body's own cap bounds the whole)."""
-    if not isinstance(value, str):
+    had (the body's own cap bounds the whole), and no character a loaded
+    file is refused for."""
+    if not isinstance(value, str) or not fileio.writable(value):
         raise ValueError
     return value
 
@@ -357,9 +364,9 @@ def _export(sent: bytes) -> Response:
         marks, weights, settings, tweaks = parse_request(body)
         loaded = parse_file(cast(dict[str, Any], body), marks)
         kind = cast(dict[str, Any], body).get("format")
-        if kind not in _TYPES:
+        if not isinstance(kind, str) or kind not in _TYPES:
             raise ValueError
-    except (ValueError, json.JSONDecodeError):
+    except (ValueError, RecursionError):  # too deep a body reads as malformed
         return _refused(400, "The request was not understood.")
     problems = settings.problems()
     if problems:
@@ -390,7 +397,7 @@ def _export(sent: bytes) -> Response:
             "tweaks": len(out.tweaks),
         },
     )
-    return _download(data, f"{stem}_calibrated.{kind}", str(kind))
+    return _download(data, f"{stem}_calibrated.{kind}", kind)
 
 
 @router.get("/sample.{kind}", name="utilities_calibrator_sample")

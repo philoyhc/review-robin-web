@@ -70,6 +70,10 @@ _SCAN_CEILING = 10_000
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 _SGT = timezone(timedelta(hours=8), "SGT")
 
+#: Characters XML has no place for, so an .xlsx cannot hold them; a tab and
+#: a line break are fine.
+_UNWRITABLE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
 Cell = str | int | float | None
 
 
@@ -103,6 +107,11 @@ class Loaded:
     @property
     def mark_weights(self) -> list[float]:
         return [w for w in self.weights if w is not None]
+
+
+def writable(text: str) -> bool:
+    """Whether both exports can hold ``text``."""
+    return _UNWRITABLE.search(text) is None
 
 
 def _text(value: Cell) -> str:
@@ -334,7 +343,10 @@ def parse(filename: str, data: bytes) -> Loaded:
             None if w is not None and h.endswith("-N") and weight_of.get(h[:-2]) == w else w
             for h, w in zip(columns, weights, strict=True)
         ]
+    id_header = _text(_cell(header_row, 0)).strip() or "ID"
+    unwritable = [f"{_name(i)}2" for i, h in enumerate([id_header, *columns]) if not writable(h)]
     mark_cols = [i for i, w in enumerate(weights) if w is not None]
+    carried_cols = [i for i, w in enumerate(weights) if w is None]
     if not mark_cols and not reasons:
         reasons.append("No mark columns: put a weight in row 1 above each mark column.")
     if len(mark_cols) > MAX_MARK_COLUMNS:
@@ -355,6 +367,8 @@ def parse(filename: str, data: bytes) -> Loaded:
         else:
             seen[student] = r
         ids.append(student)
+        if not writable(student):
+            unwritable.append(f"A{r}")
         line: list[int | None] = []
         for c in mark_cols:
             raw = _cell(row, c + 1)
@@ -371,7 +385,13 @@ def parse(filename: str, data: bytes) -> Loaded:
                 rounded += 1
             line.append(whole)
         marks.append(line)
-        carried.append([_text(_cell(row, c + 1)) for c, w in enumerate(weights) if w is None])
+        carry = [_text(_cell(row, c + 1)) for c in carried_cols]
+        unwritable += [
+            f"{_name(c + 1)}{r}"
+            for c, v in zip(carried_cols, carry, strict=True)
+            if not writable(v)
+        ]
+        carried.append(carry)
     reasons += id_reasons[:MAX_LISTED]
     if len(id_reasons) > MAX_LISTED:
         reasons.append(f"And {len(id_reasons) - MAX_LISTED} more rows with a blank or repeated ID.")
@@ -389,11 +409,19 @@ def parse(filename: str, data: bytes) -> Loaded:
             + more
             + "."
         )
+    if unwritable:
+        more = f" and {len(unwritable) - MAX_LISTED} more" if len(unwritable) > MAX_LISTED else ""
+        reasons.append(
+            "Cells holding a hidden character Excel cannot store (retype them): "
+            + ", ".join(unwritable[:MAX_LISTED])
+            + more
+            + "."
+        )
     if reasons:
         raise Refused(reasons)
     return Loaded(
-        filename=filename,
-        id_header=_text(_cell(header_row, 0)).strip() or "ID",
+        filename=_UNWRITABLE.sub("", filename),
+        id_header=id_header,
         ids=ids,
         columns=columns,
         weights=weights,

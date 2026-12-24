@@ -110,6 +110,7 @@ Limits, each refusing the whole file with a plain message:
 | Columns | 500 (`MAX_COLUMNS`), the ID and carried columns included; only blank cells may lie past them. An export may hold 514, the 14 it can add included, so a file at the cap does not outgrow it by being exported; an export of an export near the cap may not |
 | Unpacked size | An `.xlsx` alone: about 3.2 million XML elements (`MAX_ELEMENTS`) and 80 MiB (`MAX_UNPACKED`), counted before it is parsed, since the parser reads every cell, blank ones too. The largest export fits both |
 | Text held | 2,000,000 characters (`MAX_TEXT`) across IDs, headers, carried values and the file name: an `.xlsx` compresses, so its byte cap does not bound what the page holds and sends back |
+| Characters | None an `.xlsx` cannot hold (control characters other than a tab or a line break): an ID, header or carried value with one is refused, naming the cells, at most 20. One in the file name is dropped |
 | JSON body | `6 × MAX_TEXT + 1 MiB` (`_JSON_LIMIT` in `routes.py`), sized from the text cap |
 
 ## The engine

@@ -29,6 +29,20 @@ def url_path(request: HTTPConnection, path: str) -> str:
     return path
 
 
+def own_path(back: str) -> bool:
+    """Whether ``back`` is a path under the application: one leading
+    slash, not Easy Auth's ``/.auth/…`` (the host's, which signs a person
+    out or in), no backslash, control character or trailing space (a
+    browser reads the first as a slash and drops the others), and no ``.``
+    or ``..`` segment, plain or as ``%2e``, which it resolves off the mount."""
+    if not back.startswith("/") or back.startswith(("//", "/.auth/")):
+        return False
+    path = back.split("?", 1)[0].split("#", 1)[0]
+    if "\\" in path or back.endswith(" ") or any(c < " " for c in back):
+        return False
+    return all(seg.lower().replace("%2e", ".") not in (".", "..") for seg in path.split("/"))
+
+
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
 
 

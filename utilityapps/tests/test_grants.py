@@ -174,3 +174,12 @@ def test_a_grant_for_a_user_deleted_meanwhile_says_so(
     monkeypatch.setattr(session, "commit", racing_commit)
     with pytest.raises(UnknownUser):
         grants.set_grant(session, jane, "email_check", True, actor=ADMIN)
+
+
+def test_a_name_longer_than_its_column_is_cut(session: Session) -> None:
+    """Postgres refuses it otherwise; SQLite does not check."""
+    long = Person(JANE.object_id, "tenant-1", JANE.email, "J" * 201)
+    grants.add_people(session, [long], actor=ADMIN)
+    assert [len(r.name) for r in grants.users(session)] == [200]
+    grants.add_people(session, [long], actor=ADMIN)  # and on a refresh
+    assert [len(r.name) for r in grants.users(session)] == [200]

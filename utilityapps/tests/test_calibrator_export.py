@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from typing import Any
 
 import pytest
@@ -91,15 +92,20 @@ def test_the_xlsx_export_has_its_calibration_sheet(client: TestClient) -> None:
     "over",
     [
         {"format": "pdf"},
+        {"format": ["csv"]},
         {"file": None},
         {"file": {**_body()["file"], "ids": ["A1"]}},
         {"file": {**_body()["file"], "weights": [40, 10, 60]}},
         {"file": {**_body()["file"], "carried": [["Tan"], [], ["Ong"]]}},
         {"file": {**_body()["file"], "carried": [["Tan"], [3], ["Ong"]]}},
+        {"file": {**_body()["file"], "carried": [["Tan"], ["\x0b"], ["Ong"]]}},
+        {"file": {**_body()["file"], "filename": "\ud800.csv"}},
     ],
 )
 def test_a_malformed_export_is_refused(client: TestClient, over: dict[str, Any]) -> None:
-    assert client.post(EXPORT, json=_body(**over), headers=H).status_code == 400
+    raw = json.dumps(_body(**over))  # escapes the lone surrogate, as a page would
+    response = client.post(EXPORT, content=raw, headers={**H, "Content-Type": "application/json"})
+    assert response.status_code == 400
 
 
 def test_the_export_needs_the_page_s_header(client: TestClient) -> None:

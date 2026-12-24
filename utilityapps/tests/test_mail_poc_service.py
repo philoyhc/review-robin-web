@@ -57,6 +57,7 @@ def test_times_are_singapore_time_and_blanks_are_ignored() -> None:
         ([local("10:30"), local("10:30")], "Two send times are the same minute."),
         ([local("10:30")] * 6, "At most 5 send times."),
         (["tomorrow"], "is not a date and time."),
+        (["0001-01-01T00:00"], "is not a date and time."),
         (["2026-12-04T10:30+08:00"], "Give the time without a zone"),
     ],
 )
