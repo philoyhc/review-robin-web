@@ -1,8 +1,8 @@
 # Apply Desk — findings deferred past AD2
 
-The rows of the 2026-11-18 assessment (`applydesk/guide/archive/findings_2026-11-18_assessment.md`) that wait on a stage after AD2, moved here on 2026-11-21 and kept verbatim under the source's theme headings: Layer B (AD-31), AD3's exercise lifecycle (AD-37), AD4's dossier parts (AD-64, and AD-69's and AD-93's Shown controls, which ruling 67 leaves for the parts work) and AD7's emails and release (AD-09). The rows waiting on AD2 itself are in `applydesk/guide/ad2_deferred_findings.md`.
+The rows of the 2026-11-18 assessment (`applydesk/guide/archive/findings_2026-11-18_assessment.md`) that wait on a stage after AD2, moved here on 2026-11-21 and kept verbatim under the source's theme headings: Layer B (AD-31), AD3's exercise lifecycle (AD-37), AD4's dossier parts (AD-64, AD-69 and AD-93) and AD7's emails and release (AD-09). The rows waiting on AD2 itself are in `applydesk/guide/ad2_deferred_findings.md`.
 
-Whichever plan opens that stage takes its rows: it absorbs, rules or drops each, and strikes it here with the PR. Conventions are the source's: `.py` paths are relative to `applydesk/`, `.html` paths to `applydesk/templates/applydesk/`, and `spec/` / `guide/` / `docs/` to `applydesk/`; **R*n*** is ruling *n* in `guide/todo_master.md`.
+Whichever plan opens that stage takes its rows: it absorbs, rules or drops each, and strikes it here with the PR. Conventions are the source's: `.py` paths are relative to `applydesk/`, `.html` paths to `applydesk/templates/applydesk/`, and `spec/` / `guide/` / `docs/` to `applydesk/`; **R*n*** is ruling *n* in `applydesk/guide/archive/rulings_ad1_ad4.md`.
 
 ### 2. Honest controls and copy
 
@@ -32,10 +32,10 @@ Whichever plan opens that stage takes its rows: it absorbs, rules or drops each,
 
 | ID | Sev | Finding | Where | Fix | Was |
 |---|---|---|---|---|---|
-| AD-69 *Deferred (dossier parts, R33; ruling 67); grants per item, ruling 68: chips and the Toggle done (R47), Required a checkbox (U5, #4040); Form's per-card "Shown" two-button `.seg` goes with ruling 33's parts* | M | Five on/off primitives (`.seg` 34px, `.btn-toggle` 36px, `.pn-show`, `.tl-switch`/`.theme-toggle`, checkboxes). Like flags get unlike controls: Form's "Shown" is a `.seg` but Process's "Shown to applicants" is a checkbox; "Required" is a toggle but "Blind review" is a checkbox. | `operator/_form_cards.html`; `operator/_process_cards.html`; `operator/_details.html`; `operator/_extract.html:12-14` | Code: `.seg` for one-of-N, the §6 Toggle for per-row flags, pills for multi-select chips; ask before any new variant. | UI-04 |
+| AD-69 *Narrowed: chips and the Toggle done (R47), Required a checkbox (U5, #4040), Form's per-card "Shown" retired for the Visibility page (AD2V). Left: whether the remaining on/off primitives come down further* | M | Five on/off primitives (`.seg` 34px, `.btn-toggle` 36px, `.pn-show`, `.tl-switch`/`.theme-toggle`, checkboxes). Like flags get unlike controls: Form's "Shown" is a `.seg` but Process's "Shown to applicants" is a checkbox; "Required" is a toggle but "Blind review" is a checkbox. | `operator/_form_cards.html`; `operator/_process_cards.html`; `operator/_details.html`; `operator/_extract.html:12-14` | Code: `.seg` for one-of-N, the §6 Toggle for per-row flags, pills for multi-select chips; ask before any new variant. | UI-04 |
 
 ### 11. Terminology
 
 | ID | Sev | Finding | Where | Fix | Was |
 |---|---|---|---|---|---|
-| AD-93 *Deferred (dossier parts, R33; ruling 67); grants per item, ruling 68: cards read "Shown to evaluators" and the Outline "Shown"; both go with ruling 33's parts* | L | Visibility chips are asymmetric: "SHOWN TO REVIEWERS" / "NOT SHOWN" on cards but "SHOWN" / "NOT SHOWN" in the Outline. | Form | Code: "Shown" / "Not shown" in both; name the audience once in the intro. | UI-39 |
+| ~~AD-93~~ *Done (AD2V): the cards' and the Outline's Shown chips are gone; who reads an answer is the Visibility page's* | L | Visibility chips are asymmetric: "SHOWN TO REVIEWERS" / "NOT SHOWN" on cards but "SHOWN" / "NOT SHOWN" in the Outline. | Form | Code: "Shown" / "Not shown" in both; name the audience once in the intro. | UI-39 |
