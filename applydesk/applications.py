@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
@@ -22,14 +23,15 @@ _STATES = {"Draft": "draft", "Submitted": "submitted", "Withdrawn": "withdrawn"}
 _SAID = {stored: said for said, stored in _STATES.items()}
 
 
-def day(when: datetime) -> str:
+def day(when: datetime, zone: str) -> str:
     """A stored time as the pages show an application's day (``3 Sep
-    2026``), in UTC, where the samples' noon keeps it."""
-    return f"{when.astimezone(UTC):%d %b %Y}".lstrip("0")
+    2026``), in ``zone``, the exercise's own; the samples' noon UTC keeps
+    its day there."""
+    return f"{when.astimezone(ZoneInfo(zone)):%d %b %Y}".lstrip("0")
 
 
 def from_row(
-    row: Application, person: Person, exercise_id: str, dossier_id: str | None
+    row: Application, person: Person, exercise_id: str, zone: str | None, dossier_id: str | None
 ) -> sample_data.Application:
     """A stored application in the shape the pages read."""
     started = row.started_at.replace(tzinfo=row.started_at.tzinfo or UTC)
@@ -45,7 +47,7 @@ def from_row(
         email=person.email or "",
         title=row.title,
         state=_SAID[row.state],
-        submitted=day(submitted or started),
+        submitted=day(submitted or started, zone or sample_data.DEFAULT_TIMEZONE),
         # A draft has none to show (ruling 32); one returned to draft keeps
         # its row for its next submit (segment AD4D rung 5).
         dossier_id=(dossier_id or "") if row.state != "draft" else "",
@@ -56,21 +58,21 @@ def from_row(
 
 
 def _read(
-    query: Select[Application, Person, str, str],
+    query: Select[Application, Person, str, str | None, str],
 ) -> tuple[sample_data.Application, ...]:
     session = db.new_session()
     try:
         return tuple(
-            from_row(row, person, exercise_id, dossier_id)
-            for row, person, exercise_id, dossier_id in session.execute(query)
+            from_row(row, person, exercise_id, zone, dossier_id)
+            for row, person, exercise_id, zone, dossier_id in session.execute(query)
         )
     finally:
         session.close()
 
 
-def _query() -> Select[Application, Person, str, str]:
+def _query() -> Select[Application, Person, str, str | None, str]:
     return (
-        select(Application, Person, Exercise.public_id, Dossier.public_id)
+        select(Application, Person, Exercise.public_id, Exercise.timezone, Dossier.public_id)
         .join(Person, Person.id == Application.person_id)
         .outerjoin(Dossier, Dossier.application_id == Application.id)
         .join(Exercise, Exercise.id == Application.exercise_id)
@@ -90,8 +92,8 @@ def in_session(session: Session, exercise_id: int) -> tuple[sample_data.Applicat
     ``session``: for a write that reads what it has not yet committed
     (segment AD2P's reconcile)."""
     return tuple(
-        from_row(row, person, public_id, dossier_id)
-        for row, person, public_id, dossier_id in session.execute(
+        from_row(row, person, public_id, zone, dossier_id)
+        for row, person, public_id, zone, dossier_id in session.execute(
             _query().where(Application.exercise_id == exercise_id)
         )
     )

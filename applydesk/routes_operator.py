@@ -2862,8 +2862,8 @@ def extract_file(
     ``extract.names_by_default``), ``carries`` a ZIP's files (Extract all data's,
     or Extract setup's pages), ``orows`` the
     ZIP's outcomes rows (the Outcomes card's), ``sparts`` its setup pages
-    (Extract setup's). Sample data;
-    logged from AD2."""
+    (Extract setup's). Not logged yet
+    (AD3)."""
     exercise = exercise_or_404(exercise_id)
     rows = _pick(rows, ("last", "all"))
     shape = _pick(shape, ("pair", "application"))

@@ -1,12 +1,9 @@
 # Apply Desk as the host sees it
 
-> **Built:** every page below, as a working scaffold on sample data and stored applications, behind
-> a real check of who may reach it. Every move works on screen. An
-> exercise's own settings (Details, the Lobby's name, code and tags, its
-> archive), its Process (stages, gates, outcomes, rules, the form's state),
-> its Form, its Panels, its Emails, its Create dossiers entries, its applications and its Dossiers cells are
-> stored in the database; the rest of a sample exercise saves nothing until a later AD2
-> segment. A made exercise ("Ordinary exercises") is a row in the database like
+> **Built:** every page below, on the database, behind a real check of who may
+> reach it. Exercises Diagnostics and System Status are scaffolds, and no
+> email is sent yet (AD7). What is still sample data is listed at the top of
+> `applydesk/spec/architecture.md`. A made exercise ("Ordinary exercises") is a row in the database like
 > any other, and its gates reach the real Review Robin; a sample's are simulated
 > ("The Evaluations page").
 
@@ -56,17 +53,20 @@ participants under `/me`. `<id>` is an exercise's public ID, `<app>` an
 application's, `<dossier>` a dossier's and `<gate>` a gate's key (`g1`…).
 Every page is a `GET` (the `/me` posts are named above); the operator's are `applydesk/routes_operator.py`, the
 participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
-`applydesk/routes_admin.py`. The few `POST`s are named where they belong.
+`applydesk/routes_admin.py`, the account menu's `applydesk/routes_account.py`. The few `POST`s are named where they belong.
 
 | Path | Page |
 |---|---|
 | `/health` | Health (above) |
 | `/`, `/operator` | No page: they land by role (below) |
+| `/about`, `/guide` | The account menu's *About* and *Guide* |
+| `/operator/settings` | The account menu's *Settings*; 404 to a non-operator |
 | `/operator/exercises` | The Operator Lobby: the exercises the viewer owns or operates, in two cards over one table |
 | `/operator/exercises/archived` | The Archive: the archived exercises, each with *Restore* |
 | `/operator/exercises/<id>` | Exercise Home: the timeline and Details |
 | `…/<id>/process` | Process: stages, gates, outcomes, their rules, and which items email whom |
 | `…/<id>/visibility` | Visibility: who sees what of a dossier; its post saves the whole grid ("The Visibility page") |
+| `…/<id>/invitees` | Invitees: the Form's invite list; its tab shows only while the Form is for invitees |
 | `…/<id>/form` | Form: the application form builder |
 | `…/<id>/form/preview` | The form as an applicant sees it, in its own tab |
 | `…/<id>/panels` | Panels: the exercise's rosters in one table |
@@ -79,6 +79,7 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/evaluations/<gate>/rr` | Post (JSON): one step of the gate's Review Robin card, saved at once ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>/rr/answer` | Post (JSON): Review Robin's answer to a step the browser sent, recorded ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>` | A gate's pairs, a row each; 404 for a Draft exercise, no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
+| `…/<id>/evaluations/<gate>/<kind>.csv` | One of the files a gate is sent with: `reviewers`, `reviewees`, `relationships` or `settings`; 404 for any other kind, or where the gate's page is |
 | `…/<id>/extract` | Extract data: the download cards |
 | `…/<id>/extract/<file>` | One download (see Extract data, "The route") |
 | `/admin/exercises` | Admin → Exercises Diagnostics: the exercises, a scaffold (Admins and the super-admin) |
@@ -126,10 +127,11 @@ exercise and application pages only to the people named there.
   matches nothing. A draft application's dossier, a hand-made dossier (operators
   only) and an exercise off `/me` answer 404. Each evaluator's view, not an
   operator's, is audited as `dossier.viewed` (the dossier, the gates admitting
-  it, the address matched), once per render. The page's photos follow the same
+  it, the identity's addresses), once per render. The page's photos follow the same
   check ("Photo answers"). It and the applicant's own
-  application page read the Form's questions (text blocks aside), split by
-  what any gate's view names, in the Form's order, with the answers Extract writes, *—*
+  application page read the Form's questions (text blocks aside), the
+  dossier only those its viewer's views name, the applicant's page all, split
+  by what any gate's view names, in the Form's order, with the answers Extract writes, *—*
   where there is none (`extract.form_answers`); the title is the page's
   heading alone. Each reads the version the application answers, not the live
   form ("The applicant's application").
@@ -256,7 +258,7 @@ exercise and application pages only to the people named there.
     or results table. From 2 characters it offers matches as one types
     (`/admin/operators/suggest`, JSON, never cached): at most 20 of each
     kind, people on record first (*On record*), then the directory
-    (*Directory*; Graph on the super-admin's delegated token, the fake
+    (*Directory*; Graph on the searcher's delegated token, the fake
     directory on a local run). People already on the list are left out
     before the limit, and so are their directory entries, so they cannot
     crowd the offers out; a directory person already on record by object ID,
@@ -268,7 +270,7 @@ exercise and application pages only to the people named there.
     *Cancel* clears the box. A post with no pick is refused with a status
     line saying to pick someone from the suggestions (`said=pick`).
   - *Admit* on a directory pick looks the account up again by address,
-    matches its object ID and stores it bound in the super-admin's tenant;
+    matches its object ID and stores it bound in the searcher's tenant;
     nothing about the person is taken from the form. A sign-in naming no
     tenant refuses it.
   - *Workspace users*: everyone on record, as Review Robin's table. Above it,
@@ -435,7 +437,8 @@ stated here.
   Applicant pages and a dated context keep friendly dates: `short` (*4 Dec*)
   and `span`, a range with its year said once (*1–30 Sep 2026*, *1 Sep – 4 Dec
   2026*). Operator pages print a stored moment as `YYYY-MM-DD HH:MM` in the
-  exercise's own timezone (`stamp`). Today is the wall clock's in the
+  exercise's own timezone (`stamp`), and an application's day (*3 Sep 2026*)
+  in the same timezone (`applications.day`). Today is the wall clock's in the
   exercise's timezone (`sample_data.today`); a sample exercise's is a fixed day
   (`clock.FROZEN`), since its stages are dated around it.
 
@@ -637,7 +640,8 @@ stated here.
     labelled. There are no sort or filter controls.
   - **Current stage.** The stage under way, in bold, with *Closes <day>*.
     Before the first stage or in a gap between two, the next stage, with
-    *Opens <day>*. After the last, the last, with *Closed <day>*. The form's
+    *Opens <day>*. After the last, the last, with *Closed <day>*. An Outcome,
+    a milestone, reads *On <day>* in each case. The form's
     stage is judged on the form's window, its stage's dates. An
     exercise with no dated stage reads its form's stage, else *Not started*,
     with no line; a Closed exercise reads *Closed*, with no line. The day is
@@ -928,7 +932,7 @@ blank exercise shows the form's own card and one empty String card, open.
   panel the exercise lacks reads as *Institution-wide* on the card, in its
   summary and in Preview. Help text and descriptions grow to fit what is typed, with no
   resize handle, as does a long answer's box in Preview. Changing the type
-  keeps the question, help text, *Required* and visibility, and empties the
+  keeps the question, help text and *Required*, and empties the
   new type's settings: a photo's ratio starts at 4:5 and its *Kept as* at
   *Photo*, a list at *Choose one* and Select people at *Institution-wide*.
 - **From the dossier.** A question card gets a *From the dossier* menu where
@@ -991,9 +995,9 @@ blank exercise shows the form's own card and one empty String card, open.
   Staff box: each comma-separated name or email found in its pool becomes a
   pill, one not found (or matching more than one person) stays in the box
   with the reason, a repeat is declined, and the box takes no more at the
-  maximum, naming what it dropped. The pools are sample rosters;
-  looking people up in Entra ID through Graph comes with the applicant's
-  form (AD4). Nothing typed in a preview is kept.
+  maximum, naming what it dropped. A panel's pool is its
+  members; the *Institution-wide* pool is a sample roster, where the
+  applicant's form searches the directory. Nothing typed in a preview is kept.
 - **Read-only once its stage is published** (`locks.form_lock`). Every control
   but each card's toggle is disabled with the reason in its title, a line says
   so, and the cards still open and shut to be read; the Outline and Preview
@@ -1193,7 +1197,8 @@ Unlocked, each is a field with a line saying where it is used.
   waits for re-publishing (G2). Who may apply is not Details': the Form's
   item holds it ("The Process page").
 - **Blind review** is fixed, with its reason, once the first stage holding a
-  gate is published (`locks.blind_lock`).
+  gate is published, and by a gate whose Review Robin session has opened, a
+  revert to draft notwithstanding (`locks.blind_lock`).
 - **The server refuses what the page locks**: a changed Exercise code on a
   published exercise, and a changed Blind review once it is fixed, are
   refused whatever the post says. A post's `eligibility` is not read.
@@ -1411,7 +1416,8 @@ but the lobby's *Stage* column reads:
     `invitee.imported`; two addresses of one account are one invitee. Each add and removal is made at once, audited
     (`invitee.added`, `invitee.removed`), outside the Form's lock and not
     waiting for *Save*. Routes: `GET …/invitees/search`, `POST
-    …/invitees` (`search`, `remove` and `csv` changes, as Create dossiers').
+    …/invitees` (`add`, `remove`, `recheck` and `csv` changes, as Create
+    dossiers').
     A person is listed once; *Remove* retires the row and adding them again
     revives it. The list stays when another choice is picked, unused. An
     invitee may submit up to *Max dossiers per person*; their dossiers are made
@@ -1438,7 +1444,8 @@ but the lobby's *Stage* column reads:
   The gate is *fixed* once its Review Robin session has opened
   (`workflow.gate_opened`: *Results in*, *Closed* in Review Robin and not
   yet pulled, *Detached* there, or *Sent* with its session under way): every control in it is disabled and a line says so, a revert of its
-  stage leaving it so (ruling 29). Sent but unopened, it is still changed
+  stage leaving it so (ruling 29). A save changing its *Confidential* is
+  refused (`process_store`). Sent but unopened, it is still changed
   here, each change re-sent, unless its stage is published ("Stage
   status"). Before it is sent a gate is *Ready* only when its stage is
   published, it has a result and evaluators, every submitted row's entry
@@ -1688,7 +1695,7 @@ but the lobby's *Stage* column reads:
     Total outside its sources' bounds (a gate with no result is to be named too,
     ruling 24, and is not yet: it publishes, then waits at *No result yet*); an outcome with no values; any rule that
     reads what no longer holds (`stages.rule_problems`). A stage added on the
-    page waits to be checked until saved (AD2). Neither an Exercise code nor a
+    page waits to be checked until saved. Neither an Exercise code nor a
     Description is required. A save that leaves the stage holding the Form
     *Published* freezes the form ("The Form page", "Published form").
   - **Completed** and **Overdue** are derived, never set: once the stage's end
@@ -1697,14 +1704,15 @@ but the lobby's *Stage* column reads:
     saying *Waiting on* what is outstanding (`locks.outstanding`). Items done
     before the end leave it Published until then. Moving the end, or an item's,
     past now makes it Published again: an **extension** is how a stage is kept
-    open or reopened.
+    open or reopened. Create dossiers has no end: published, it is Completed
+    at once.
   - **Revert to draft** takes a Published stage back, with a reason (required;
     audited as `exercise.stage_reverted` with it), from the last published stage back, so no Draft precedes a
     Published one. Its confirm says an opened gate stays fixed and how many
     submitted applications stay submitted (`locks.revert_warnings`).
   - **The exercise's status** is derived (`locks.exercise_status`): Draft while
     every stage is, Completed when every stage is, otherwise Published. The
-    lobby's *State* chip, the status row and Home read it; Closed and Archived
+    lobby's *Status* chip, the status row and Home read it; Closed and Archived
     stay `Exercise.state`'s (AD3).
   - **A published stage fixes**, each control disabled with its reason
     (`locks.stage_lock`, `item_lock`; one source, so no page disagrees): its
@@ -1958,8 +1966,8 @@ nowhere else: neither a Form question nor a dossier field carries a switch.
   name the item past it. Gate results, entries and outcome reasons have none.
 - **Seen by no one but operators** flags a row no view shows. A new question,
   field, gate or outcome starts in no view; a removed item leaves every view.
-- **Save** writes the whole grid with the exercise's revision the page opened
-  at; one saved since is refused (409), as is an archived exercise, a cell or
+- **Save** writes the whole grid with the views' own revision
+  (`visibility.revision`) the page opened at; one saved since is refused (409), as is an archived exercise, a cell or
   mode the page does not offer, and a ceiling on a question the Form never saved
   (*Save the Form once…*). *Saved.* shows under the button. Audited
   `exercise.visibility_saved`.
@@ -2015,7 +2023,7 @@ A panel made on Form or Process appears here once that page is saved.
   - *Panels*: each panel's name edited in place, *Copy emails* (its addresses,
     comma-separated, to the clipboard) and *Retire*, disabled with its
     reason while a question or gate uses the panel. Each shows its count and
-    *Used by* (*Gate 1: Peer Review*) or *Not used yet*; a panel an opened
+    *Used by* (*Gate 1 · Peer Review*) or *Not used yet*; a panel an opened
     gate uses says that gate keeps it.
   - *Add new panel*: *Name*, then *People* (*None: a blank panel* or *Copy
     from* a panel). A blank panel takes *Members* in the token box Form's
@@ -2079,7 +2087,7 @@ A panel made on Form or Process appears here once that page is saved.
     returns its new revision, which the page keeps, so edits made while it
     was on the way can be saved next.
   - **One transaction** under the exercise's lock, audited as
-    `exercise.panels_saved` (`spec/architecture.md`, "Panels"). Refused on an
+    `exercise.panels_saved`. Refused on an
     archived exercise.
   - **Refused** by the page when a row or a *Manage panels* change is still
     open (✓ or *Save* or *Cancel* it first). Refused by the server (400):
@@ -2434,8 +2442,8 @@ keeps all of them.
     word, audits it `gate.refused` and leaves the gate as it was; the next press
     prepares a new transfer. Each is said in words (`rr_store.REFUSED_SAID`). A
     refused code or setup (`session_code_conflict`, `invalid_setup`) keeps the
-    typed name and code in the card, the code box marked `aria-invalid`, to be
-    corrected; any other answer shows the name and code Review Robin holds.
+    typed name and code in the card to be corrected, the code box marked
+    `aria-invalid` for a code conflict alone; any other answer shows the name and code Review Robin holds.
   - The browser's relay of Review Robin's answers, status and files is accepted
     as it comes: it is the operator's own. Pull's reads are below.
   - **A sample exercise's gates never call out:** `applydesk/review_robin.py`
@@ -2648,6 +2656,7 @@ keeps all of them.
   and filter keep it. A blind exercise's or a confidential gate's table sorts by dossier ID.
 - **States**, by mode (`stages.assignment_state`): *Short by n* when the
   Total's min is not met, *Short* when a source gives less than its own min,
+  *No evaluators* when no min asks for one and none is paired,
   else *Filled* (Automatic), *Suggested* then *Approved* (Suggested), *Not
   assigned* then *Assigned* (Assigned). The head's counts and the load lines follow **every** pair, not
   the page's.
@@ -2668,7 +2677,7 @@ tab, and there is no *Discard changes* or *Undo*.
 - **Refused.** A save whose revision is not the gate's, because another page
   or a reconcile elsewhere moved it, is refused with *Reload to see them*.
   So is one on a gate whose session has opened or an archived exercise, a
-  *+Pair* or *Remove* that breaks a limit ("+Pair"), and an approval under a
+  *+Pair* that breaks a limit ("+Pair"), and an approval under a
   mode other than *Suggested, then approved*. Each is audited `pair.edited`
   when it changes something; one that changes nothing moves no revision and
   clears no flag.
@@ -2717,7 +2726,7 @@ workbench that cuts the exercise's data into files and **shows none of it**
 `applydesk/extract.py` from the stored exercise: its applications, setup and
 applicants' answers. A gate's per-pair answers are not stored (the handoff
 returns each gate's results, not each pair's answers), so those columns are
-seeded sample answers; downloads are logged from AD2.
+seeded sample answers. Downloads are not logged yet (AD3).
 
 - **Cards.** Six, two to a row and one column under 900px: *Extract all
   data*, *Applications*, *By gate*, *Outcomes*, *Alias key*, *Extract
@@ -2786,8 +2795,9 @@ seeded sample answers; downloads are logged from AD2.
     `; ` (Select people: the nominees); a photo its file name. An
     application holding stored answers (`application.answers`) writes those,
     by question key. For one that holds none, where the
-    sample holds no answer, one is seeded per application and question key (a
-    rename keeps it), the same every time.
+    sample holds no answer, one is seeded per application, the same every
+    time: a *Choose one* list's and a Select people's by question key (a
+    rename keeps it), any other's by the question's label.
   - **`gate_<key>.csv`**, by the gate's key and downloaded as
     `<key>_<slug>.csv` (the gate's name in lower case, other runs as `_`). An
     old `gate_<n>.csv` is a 404: only this page links to it.
@@ -2806,7 +2816,8 @@ seeded sample answers; downloads are logged from AD2.
     gate's results (`<gate>: <result>`), then each outcome's value and
     `<outcome> released`, the date once decided and released, else empty.
   - **`alias_key.csv`**: `dossier_id`, `application_id`, `applicant`,
-    `email` for **every** application, drafts included. Never inside *Extract
+    `email` for **every** application, drafts included, and every Create
+    dossiers dossier, its `application_id` blank. Never inside *Extract
     all data*.
   - **Setup CSVs**, one per Setup page, in Setup's order, from `extract.setup`:
     `form.csv` (a row per card: order, kind, type, label, help, bounds,
@@ -2926,8 +2937,8 @@ linked gate come from Apply Desk (AD7; Review Robin sends none).
   application's applicant and ID; `$closes` the form's close date;
   `$help_contact` the exercise's; `$outcome` the outcome's value in that
   row (*Pending* when undecided) or, to evaluators, its tally;
-  `$evaluator_name` the first member of the first panel at that stage's
-  gates; `$exercise_url` the participant page, under the mount (the route
+  `$evaluator_name` the first member of the first panel at the gates the
+  outcome reads, or at a gate email's own stage; `$exercise_url` the participant page, under the mount (the route
   adds it, `_email_sample`). As Review Robin's, a default body drops each
   line whose tag comes out empty; here a body is a default when it equals
   its kind's default, saved or not. Elsewhere, in a subject or a body of one's own, a tag with no

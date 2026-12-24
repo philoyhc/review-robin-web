@@ -39,6 +39,7 @@ from applydesk import audit, clock, db, dossiers, form_store, sample_data, stage
 if TYPE_CHECKING:
     from applydesk.dossier_fields import Field as DossierField
 from applydesk.models import (
+    RR_OPENED,
     Exercise,
     GateField,
     GateResult,
@@ -978,6 +979,14 @@ def _save_gate(
     at: datetime,
 ) -> None:
     total = gate.total
+    held = gate_rows.get(gate.key)
+    if held is not None and held.rr_state in RR_OPENED and held.confidential != gate.confidential:
+        # Its evaluators already read it one way, whatever its stage says.
+        raise Refused(
+            f"{gate.label or 'The gate'}'s Review Robin session has opened: "
+            "Confidential stays as it was sent.",
+            key="opened",
+        )
     grow = _upsert(
         session,
         gate_rows,

@@ -57,9 +57,9 @@ python -m applydesk.seed --reset
 ```
 
 The seed is idempotent (a scenario already there is left alone) and refuses
-to run unless `APP_ENV=local` with fake auth on. An operator's pages answer
-the platform super-admin, or someone on the operator allowlist who operates
-the exercise, and 404 otherwise (`gate.py`). With `FAKE_AUTH_SUPER_ADMIN=false`
+to run unless `APP_ENV=local` with fake auth on. An exercise's operator pages
+answer the platform super-admin or someone on the operator allowlist, and
+either only where they operate the exercise; 404 otherwise (`gate.py`). With `FAKE_AUTH_SUPER_ADMIN=false`
 the fake identity is an ordinary operator, the Owner the seed made it. A run
 that fails part-way is refused next time, not skipped: `--reset` rebuilds.
 
@@ -101,10 +101,9 @@ The local people search finds Cordware's fake accounts and the 48 people of
 | `guide/segment_AD4D_dossiers_and_withdrawing.md` | AD4D: a submission makes its dossier; *Max dossiers per person* held at submit and at start, race-safe; *Withdraw*, and the operator's *Return to draft*, until a gate holding the dossier completes (ruling 49) |
 | `guide/segment_AD4F_later_form.md` | AD4F: a Form after *Create dossiers* writes to the dossiers made; the applicant picks which at *Start*; *From the dossier* drawn into the form and written back at submit; Dossiers, Extract and the `/me` dossier page read the linked application |
 | `guide/segment_AD2X_local_seed.md` | AD2X: the localhost seed as scenario exercises built through the services (an open form with applications; Create dossiers with ten dossiers; two panels each), the local directory a fixed list, and switching between two identities on localhost; the samples stay as test fixtures |
-| `guide/segment_AD2T_gate_lifecycle.md` | AD2T: a gate's Review Robin life in the database: its state with when each step happened, `gate_transfer` keeping what each send sent, progress counted from a pull, the card's steps saved on the server against a simulated Review Robin until AD6 |
 | `guide/things_to_check_in_browser.md` | **Browser checks owed** on merged changes, one section per change, each row ticked and the section deleted once checked (2026-11-22, AD1R and AD1S's moved in from `guide/todo_master.md`) |
 | `guide/findings_2026-12-23.md` | **Open findings** from RRW's corpus sweep and codebase assessment of 2026-12-23: the specs, README and ledgers against the code, and the defects read beside them; a fix strikes its row |
 | `guide/ad2_deferred_findings.md` | The 2026-11-18 assessment's rows that wait on AD2's persistence and identity (28 rows, moved 2026-11-21); AD2's plan absorbs, rules or drops each |
 | `guide/ad3_plus_deferred_findings.md` | The 2026-11-18 assessment's rows that wait on a stage after AD2: Layer B, AD3's lifecycle, AD4's dossier parts and AD7 (6 rows, moved 2026-11-21) |
 | `guide/removed_help_lines.md` | A running tab of help lines taken off the pages: what each told the reader, kept until the author decides how such help is shown |
-| `guide/archive/README.md` | Closed segment plans (AD2N the latest) and worked findings registers (the 2026-11-18 assessment's among them): AD1 (the package and URL map), AD1B (the Form page), AD1C (Dossiers), AD1D (the exercise's chrome), AD1E (Process), AD1F (Gates and Panels), AD1G (Evaluators and Evaluations), AD1H (the RA model exercise), AD1I (Exercise Home), AD1J (Extract data), AD1K (a status per stage, and what locks) |
+| `guide/archive/README.md` | Closed segment plans and worked findings registers (the 2026-11-18 assessment's among them): AD1 (the package and URL map), AD1B (the Form page), AD1C (Dossiers), AD1D (the exercise's chrome), AD1E (Process), AD1F (Gates and Panels), AD1G (Evaluators and Evaluations), AD1H (the RA model exercise), AD1I (Exercise Home), AD1J (Extract data), AD1K (a status per stage, and what locks) |

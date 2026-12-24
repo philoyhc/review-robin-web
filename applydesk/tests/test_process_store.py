@@ -14,10 +14,11 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from applydesk import db, process_save, process_store, stages
+from applydesk import db, models, process_save, process_store, stages
 from applydesk.models import AuditEvent, Exercise
 from applydesk.models import Gate as GateRow
 from applydesk.process_store import Refused
+from applydesk.tests import _rr
 
 SAMPLES = tuple(stages._STAGES)  # pyright: ignore[reportPrivateUsage]  -- every sample timeline
 MODEL = "wa9juxbc2t"
@@ -672,3 +673,33 @@ def test_an_outcome_s_date_is_its_stage_s_and_create_dossiers_is_undated(
     assert not any("People has no" in p for p in locks.publish_problems(e, by_name["People"]))
     blank = replace(by_name["Shortlisting"], when=None, columns=(replace(o1, due_at=None),))
     assert "Shortlisting has no date." in locks.publish_problems(e, blank)
+
+
+@pytest.mark.parametrize("state", models.RR_STATES)
+def test_an_opened_gate_keeps_its_confidential_setting(session: Session, state: str) -> None:
+    """AP9: a save changed it whatever its session's state, so evaluators
+    could be shown the names it was sent without."""
+    public_id = "c4xh2ndv6s"
+    built = _built(public_id)
+    gate = next(c for st in built for c in st.columns if isinstance(c, stages.Gate))
+    _rr.put(public_id, gate.key, state)
+    flipped = tuple(
+        replace(
+            st,
+            columns=tuple(
+                replace(c, confidential=not c.confidential)
+                if isinstance(c, stages.Gate) and c.key == gate.key
+                else c
+                for c in st.columns
+            ),
+        )
+        for st in built
+    )
+    if state in ("set_up", "sent"):
+        _save(session, public_id, flipped)
+        return
+    with pytest.raises(process_store.Refused) as refused:
+        _save(session, public_id, flipped)
+    assert refused.value.key == "opened"
+    session.rollback()
+    _save(session, public_id, built)  # unchanged, the save stands

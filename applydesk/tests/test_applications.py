@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import func, select
 
-from applydesk import db, sample_data
+from applydesk import applications, db, sample_data
 from applydesk.applications import sample_day
-from applydesk.models import Application, AuditEvent, Person
+from applydesk.models import Application, AuditEvent, Exercise, Person
 from applydesk.seed import seed
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
@@ -110,3 +110,26 @@ def test_an_ordinary_exercise_has_none_and_a_blank_dossier_finds_none() -> None:
     session.close()
     assert sample_data.applications_of("zz2zz2zz2z") == ()
     assert sample_data.by_dossier("wa9juxbc2t", "") is None
+
+
+def test_a_submitted_day_is_the_exercise_s_own() -> None:
+    """AP3: 23:30 UTC on 4 Sep is 07:30 on 5 Sep in Singapore; the pages
+    and `applications.csv` showed the UTC day."""
+    session = db.new_session()
+    sample = next(a for a in sample_data.APPLICATIONS if a.state == "Submitted")
+    row = session.scalars(
+        select(Application).where(Application.public_id == sample.public_id)
+    ).one()
+    row.submitted_at = datetime(2026, 9, 4, 23, 30, tzinfo=UTC)
+    exercise = session.get(Exercise, row.exercise_id)
+    assert exercise is not None
+
+    def shown() -> str:
+        session.commit()
+        return applications.with_ids([sample.public_id])[0].submitted
+
+    exercise.timezone = None  # the operator settings' default, Singapore
+    assert shown() == "5 Sep 2026"
+    exercise.timezone = "America/New_York"
+    assert shown() == "4 Sep 2026"
+    session.close()

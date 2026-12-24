@@ -1,6 +1,6 @@
 # Apply Desk architecture
 
-> **Built:** everything below. The pages read sample data; who may reach them, who operates an exercise, an exercise's own settings, its Process (the timeline, gates, outcomes and rules), its Create dossiers entries (*Candidates* in code), its dossiers, its applications, the people and the audit trail are in the database, the rest moving there area by area (`applydesk/guide/ad2_series.md`).
+> **Built:** everything below. The pages read the database. Still sample data: the seeded answers of a sample's applications, every exercise's per-pair answers in Extract, the *Institution-wide* pool in Form's Preview, and a sample gate's simulated Review Robin.
 
 How `applydesk/` is laid out, what it may import, and how its tests run.
 Its contract with the host is `applydesk/spec/applications.md`.
@@ -26,7 +26,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/people.py` | People and their binding: `resolve` at sign-in, `from_directory` for a directory find, `pending` for an address the directory did not find ("Binding") |
 | `applydesk/directory.py` | The people search every place that adds people uses: people on record first, then the directory through `cordware/graph.py`; a failed directory search is reported, never read as nobody there. `for_request` is the request's directory; a local run's fake one finds Cordware's fake accounts first, then `local_directory.PEOPLE` |
 | `applydesk/directory_check.py` | Addresses an upload takes in, looked up in the directory (segment AD2Y): `look_up` asks each distinct address once through `cordware.graph.look_up_all` and counts the answers (`Counts`: by mail, by UPN, not found, ambiguous, not checked, and `held` for *Recheck* only; `unchecked_reason`; `stop` when Graph refused an expired sign-in), touching no database; `bind` binds each resolved address's person (`people.from_directory`) in the caller's transaction. Not found stays the caller's to keep pending. `pending_addresses` names a list's people no account binds yet; `recheck` binds those a lookup found, counts one found on an account another person holds as held, and audits `exercise.directory_rechecked` |
-| `applydesk/operators.py` | The rules of who may operate and who operates each exercise: the allowlist (`admit`, `revoke`), the Admin tier (`promote`, `demote`; `is_admin`; `is_protected` marks a super-admin's row, which no Revoke, Promote or Demote acts on; `keeps_the_list` says who admits and revokes, `makes_admins` who promotes and demotes) and an exercise's Owners and operators (`create_exercise`, `add_operator`, `remove_operator`, `hand_over`, `adopt`, `can_operate`, `is_owner`, `owners_of`; `owner_labels` names each exercise's Owners, comma-separated, for the Owners columns). `Actor` is the person, whether they are the super-admin, and `platform`, the seed acting as no one with every exercise, never built from a sign-in. Refusing with `Refused` and its `key` ("Operators"); `_allowed` re-reads the allowlist row, under `FOR SHARE` where a change rests on it |
+| `applydesk/operators.py` | The rules of who may operate and who operates each exercise: the allowlist (`admit`, `revoke`), the Admin tier (`promote`, `demote`; `is_admin`; `is_protected` marks a super-admin's row, which no Revoke, Promote or Demote acts on; `keeps_the_list` says who admits and revokes, `makes_admins` who promotes and demotes) and an exercise's Owners and operators (`create_exercise`, `add_operator`, `remove_operator`, `transfer`, `adopt`, `can_operate`, `is_owner`, `owners_of`; `owner_labels` names each exercise's Owners, comma-separated, for the Owners columns). `Actor` is the person, whether they are the super-admin, and `platform`, the seed acting as no one with every exercise, never built from a sign-in. Refusing with `Refused` and its `key` ("Operators"); `_allowed` re-reads the allowlist row, under `FOR SHARE` where a change rests on it |
 | `applydesk/audit.py` | `write_event` in Review Robin's envelope, copied, and `EVENT_SCHEMAS` ("Audit") |
 | `applydesk/local_directory.py` | The directory a local run searches (segment AD2X): `PEOPLE`, the RA exercise's panels' 48 people as (name, email) pairs, written out as data, never derived from `sample_data` |
 | `applydesk/local_seed.py` | Localhost's scenario exercises (segment AD2X): `seed_local()` builds each of `SCENARIOS` by posting what the pages post to Apply Desk's own routes, in process, signed in as Cordware's fake identity, so each runs the pages' checks and leaves their audit trail. A scenario is found by name among the exercises its owner made and skipped; a half-built one is refused (`Refused`), pointing at `--reset`. Refused unless `APP_ENV=local` with fake auth on |
@@ -66,9 +66,10 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/form_store.py` | An exercise's form in the database: `parse`, `load`, `stored`, `revision`, `save` (under `panels_store.lock`, guarded by `exercise.form_revision`; "Form"); `freeze` (the form kept as a `form_version` when its stage is published), `current_version` (the latest) and `as_form` (a version in the pages' shape) |
 | `applydesk/submissions.py` | An applicant's draft and its submission ("Applications"): `start`, `save` and `submit` (each checks `eligibility.may_apply` and `is_open`, refusing with `Refused` and its `key`), `problems` (submit's checks over a version's cards), `from_post`, and the readers the routes and pages use: `draft_of`, `start_refusal`, `startable`, `people_pools`, `pool_members`, `pool_search` and `known_in` (whom a *Select people* answer may name, the directory asked only by the caller). Flushes, never commits |
 | `applydesk/email_store.py` | An exercise's emails in the database (segment AD2L): `sends`, `stored_sends` and `save_sends` (Process's ticks, in its transaction); `templates`, `stored_templates` and `save_template` (one card, under `panels_store.lock`, the owed check made under the lock, guarded by the template's `version`; "Emails") |
-| `applydesk/panels_store.py` | An exercise's panels and the Panels roster in the database (segment AD2E): `load`, `stored`, `revision`, `lock`, `save` (guarded by `exercise.panels_revision`) and `adopt` for the panels Form and Process make; `unbound_addresses`, the members no bound person holds (what a save asks the directory); `bound_among`, which addresses a bound person holds (the table's pills); `person_ids`, the people *Recheck* looks at ("Panels") |
+| `applydesk/panels_store.py` | An exercise's panels and the Panels roster in the database (segment AD2E): `load`, `stored`, `revision`, `lock`, `save` (guarded by `exercise.panels_revision`) and `adopt` for the panels Form and Process make; `unbound_addresses`, the members no bound person holds (what a save asks the directory); `bound_among`, which addresses a bound person holds (the table's pills); `person_ids`, the people *Recheck* looks at (`applydesk/spec/applications.md`, "The Panels page") |
 | `applydesk/tones.py` | Each state's chip tone, one map for every page |
 | `applydesk/paging.py` | A long table's pages, 200 rows each, and its sort read from the query |
+| `applydesk/spec_registry.py` | `SPEC_COVERAGE`, the spec that governs each routing module, and `INFRASTRUCTURE_MODULES`, those with none; `tests/unit/test_package_spec_coverage.py` holds it to the routes |
 | `applydesk/templates/applydesk/` | Its templates; `base.html` carries the favicon and the bar |
 | `applydesk/tests/` | Apply Desk's tests, a package with its own `__init__.py`; `_host.py` builds the Cordware host with the real registry |
 | `applydesk/docs/`, `applydesk/guide/`, `applydesk/spec/` | Prose, as RRW's three folders |
@@ -135,7 +136,14 @@ Apply Desk has its own database, `applydesk`, laid out as Utilities'.
   `ad4b1formversions` after `ad2i1invitees`: `form_version` and
   `application.form_version_id`) and `ad4c1_answers.py` (revision
   `ad4c1answers` after `ad4b1formversions`: `application.answers` and
-  `application.revision`) and `ad2h1_cells.py` (revision `ad2h1cells` after
+  `application.revision`) and `ad2z1_stage_kind.py` (revision
+  `ad2z1stagekind` after `ad4c1answers`: `stage.kind`, below) and
+  `ad2z2_gate_shown.py` (revision `ad2z2gateshown` after `ad2z1stagekind`:
+  `gate.shown`, each gate taking its stage's) and `ad4g1_dossier_fields.py`
+  (revision `ad4g1dossierfields` after `ad2z2gateshown`: `dossier_field` and
+  `candidate.fields`) and `ad4g2_form_card_prefill.py` (revision
+  `ad4g2formcardprefill` after `ad4g1dossierfields`: `form_card.prefill` and
+  `form_card.prefill_mode`) and `ad2h1_cells.py` (revision `ad2h1cells` after
   `ad4g2formcardprefill`: `gate_entry`, `gate_result_value`,
   `outcome_decision`, `outcome_release.withdrawn_at` and
   `exercise.dossiers_revision`; existing exercises hold no cells) and
@@ -148,6 +156,10 @@ and `gate_progress`; existing gates hold no state, transfer or progress) and
 `ad2t1gatelifecycle`: `application_photo`; existing applications hold none) and
 `ad4e2_form_card_kept_as.py` (revision `ad4e2formcardkeptas` after
 `ad4e1applicationphoto`: `form_card.kept_as`; existing cards are photos) and
+`ad2v1_views.py` (revision `ad2v1views` after `ad4e2formcardkeptas`:
+`visibility`, `view_item`, `view_mode`, and `ceiling` on `form_card` and
+`dossier_field`) and `ad2v2_shown_retired.py` (revision `ad2v2shownretired`
+after `ad2v1views`: the seed, and `shown` dropped from both, "Visibility") and
 `ad6d1_session_round.py` (revision `ad6d1sessionround` after
 `ad2v2shownretired`: `gate.rr_round` and `gate_transfer.session_round`; every
 existing row is round 1).
@@ -155,7 +167,7 @@ existing row is round 1).
 | Table (model) | Holds |
 |---|---|
 | `person` (`Person`) | Tenant ID and object ID, null while pending; email, `email_key` (the casefolded address), UPN and display name as snapshots, `display_name_key` (the name casefolded, kept in step by the model; three times the name's width, as casefolding can lengthen a name, and searched by the directory and the allowlist in place of `lower(display_name)`, which folds ASCII only on SQLite); `bound_at`; `first_signed_in_at` (the first sign-in, set once; a directory pick is bound without one); `created_at`. The allowlist is on it: `may_operate`, `admitted_by_id`, `admitted_at`, `revoked_at`, `is_admin` (an Admin, always also listed) |
-| `exercise` (`Exercise`) | `public_id`, unique, and `created_at`; `name`, `code` and `code_key` (the code casefolded), `description`, `eligibility` (`open`, `invitation` or NULL), `blind`, `help_contact` and `timezone` (NULL takes the operator settings' default), `created_by_id` (the person who made it), `archived_at`, `deleted_at`, `revision` ("Exercises") and `process_revision` ("Process") and `panels_revision` ("Panels"; 0 until Panels is first saved) and `dossiers_revision` ("Cells"; 0 until Dossiers is first saved) and `sends_saved` ("Emails"; false until Process first records its ticks), and `dossiers_per_person` (the Form's *Max dossiers per person*, 1 to 20, 1 by default), and the form's `form_title`, `form_description` and `form_revision` ("Form") |
+| `exercise` (`Exercise`) | `public_id`, unique, and `created_at`; `name`, `code` and `code_key` (the code casefolded), `description`, `eligibility` (`open`, `invitation` or NULL), `blind`, `help_contact` and `timezone` (NULL takes the operator settings' default), `created_by_id` (the person who made it), `archived_at`, `deleted_at`, `revision` ("Exercises") and `process_revision` ("Process") and `panels_revision` (0 until Panels is first saved) and `dossiers_revision` ("Cells"; 0 until Dossiers is first saved) and `sends_saved` ("Emails"; false until Process first records its ticks), and `dossiers_per_person` (the Form's *Max dossiers per person*, 1 to 20, 1 by default), and the form's `form_title`, `form_description` and `form_revision` ("Form") |
 | `application` (`Application`) | One application: `public_id` (unique), `exercise_id`, `person_id` (the applicant; a pending person until they sign in), `name` (as the applicant gave it; a pending person has none), `title`, `state` (`draft`, `submitted` or `withdrawn`), `started_at`, `submitted_at` (kept when withdrawn), `withdrawn_at`, `withdraw_reason`, `form_revision` (the exercise's when it was submitted; NULL for a draft), `form_version_id` (the `form_version` it answers; NULL for one from before versions), `answers` (JSON: question key to text, or a list for a *Choose any* or *Select people* answer; NULL for a seeded one, whose answers are derived) and `revision` (0 at start, raised by every save: the guard against a save from an older page). Rows are in the order applications came in (`id`); none is deleted. Migration `applydesk/alembic/versions/ad2j1_applications.py`, revision `ad2j1applications` after `ad2s1gatescale` |
 | `application_photo` (`ApplicationPhoto`) | A photo question's answer ("Photo answers"): `application_id`, `question_key` (`q<n>`; (application, key) unique, `uq_application_photo_question`), `file_name` (the upload's own name, never a path), `kept_as` (`photo` or `document`: the size it was kept at), `content_type` (`image/jpeg`), `width`, `height`, `sha256` (the JPEG's, its `ETag`), `content` (the JPEG, `LargeBinary`) and `saved_at`. Migration `applydesk/alembic/versions/ad4e1_application_photo.py` |
 | `form_version` (`FormVersion`) | A form as published: `exercise_id`, `number` (1, 2, … per exercise; (exercise, `number`) unique, `uq_form_version_number`), `form_revision` (the exercise's it froze), `frozen` (JSON: `title`, `description` and `cards`, each card's `FormCard` fields in order, keys included), `frozen_at`, `frozen_by_id`. Written once by `form_store.freeze`, never changed or deleted; an application answers one (`application.form_version_id`). Migration `applydesk/alembic/versions/ad4b1_form_versions.py` |
@@ -230,7 +242,7 @@ or the first change, records them (`exercise.settings_recorded`).
   (`operators.is_owner`); a ticked set is done whole or not at all.
 - **Locks.** Each change takes the exercise's row lock. The route, not the
   service, refuses what the page locks: a published exercise's code, and
-  blind review once a gate's stage is published. Who may apply is the Form's,
+  blind review once a gate's stage is published or its session has opened. Who may apply is the Form's,
   refused while its stage is published (`exercises.set_eligibility`), and
   a published stage's gates are not reordered (`process_store`).
 - **Dates.** `applydesk/clock.py`: today is the wall clock's in the
@@ -252,8 +264,9 @@ one's). Dossiers' cells are read from the store (`cells.rows_of`, "Cells").
   route reports a lost race (`db.lost_a_race`) as a concurrent change.
 - **Keys** are per exercise and never reused: a stage, gate or outcome the
   snapshot drops is retired (`retired_at`), never deleted, and a retired key
-  is refused if sent again. A gate's field, result and value are parts of
-  their gate or outcome and revive on return. Sources and weights are
+  is refused if sent again. A gate's fields and results are parts of
+  their gate and revive on return; an outcome's value that returns takes a
+  new key. Sources and weights are
   replaced on each save. `taken_keys` includes a sample's own keys, which its
   cells are keyed by.
 - **References.** A rule stores every target by key; an outcome value is its
@@ -368,7 +381,8 @@ sample exercises' gates alone (`rr_store.simulated`). The card's contract is
 
 - **States and moves.** `rr_state` is none, then `set_up` (a set-up), then
   `sent` (a send, which may come first). A pull moves `sent` to `opened`,
-  `opened` to `closed` or `detached`, and `opened` back to `sent` when Review
+  `opened` to `closed`, any of the three to `detached` (unlinked in Review
+  Robin, before it opened too), and `opened` back to `sent` when Review
   Robin reports the session reverted to draft (from `closed` too); a made
   exercise's pull places the session's lifecycle state by `rr_store.LIFECYCLE`.
   `closed` becomes `results_in` by a pull that still reports it closed;
@@ -410,8 +424,10 @@ sample exercises' gates alone (`rr_store.simulated`). The card's contract is
 - **`step`**, **`pull(…)`** and **`conclude(…)`** each lock the exercise's
   row, then the gate's, and refuse with `Refused` and a `key` (the route
   answers 409 with it) a stale `revision`, an archived or gone exercise or
-  gate, and what the card's contract refuses. A step raises `gate.rr_revision`,
-  and a recorded transfer writes its `gate_transfer` row, in the caller's
+  gate, and what the card's contract refuses. A pull, a conclude
+  and a transfer's recorded answer, received or refused, raise
+  `gate.rr_revision`; a made exercise's `step`, which only stores the pending
+  transfer, does not. A recorded transfer writes its `gate_transfer` row, in the caller's
   transaction with the audit event. `make_bundle` runs once both locks are held,
   so a Process or pairs save, which takes the exercise's lock too, cannot land
   between the files read and the send recorded. A re-send compares digest, name
@@ -468,7 +484,7 @@ first. Contract: `applydesk/spec/applications.md` ("The dossier");
   viewer, plus the gates whose results are in where a released outcome's
   *Past evaluators* view reopens the dossier (`past_gates_for`), or None.
 - **Audit.** `dossier.viewed` (`refs.dossier_id`; `context`: `dossier`, `gates`,
-  `by`, the address matched), written by `record_view` as an evaluator's page
+  `by`, the identity's addresses), written by `record_view` as an evaluator's page
   renders, once per view and never for an operator.
 
 ### Photo answers
@@ -794,7 +810,7 @@ tenant or object ID cannot be bound and has no person.
 
 ### Operators
 
-- Only the platform super-admin keeps the allowlist (`admit`, `revoke`). Only
+- An Admin or the platform super-admin keeps the allowlist (`admit`, `revoke`). Only
   an allowlisted person may make an exercise, be added to one or own one; the
   super-admin needs no allowlisting but needs a person row, so one whose
   sign-in cannot be bound cannot make an exercise.
@@ -852,9 +868,12 @@ file) and the directory's `directory_*` counts; `context.mode`, `upsert` or `rep
 envelope: `added`, `already`, `bad` and the directory's `directory_*` counts;
 `context.directory_unchecked` when any address went unchecked), `dossier_field.saved` (a counts envelope: `added`, `changed`, `retired`; written when a save changed anything), `exercise.visibility_saved` and `exercise.visibility_seeded` ("Visibility") and
 `exercise.directory_rechecked` (the directory's counts, `directory_held`
-when any; `context.list`: `candidates`, `invitees` or `panels`), and
+when any; `context.list`: `candidates`, `invitees` or `panels`),
 `gate.seeded`, `gate.set_up`, `gate.sent`, `gate.refused`, `gate.pulled` and
-`gate.concluded` ("Review Robin"). A directory find is audited to the searcher, not the
+`gate.concluded` ("Review Robin"), `application.seeded` ("The seed"),
+`dossier.seeded`, `dossier.created`, `dossier.minted` and `dossier.retired`
+("Dossiers"), `cell.seeded` and `cell.saved` ("Cells"), and `pair.seeded`,
+`pair.reconciled` and `pair.edited` ("Pairs"). A directory find is audited to the searcher, not the
 person found.
 
 ### The seed
@@ -913,5 +932,7 @@ depth and including literal dynamic imports.
   application's tests have.
 - Both CI workflows' unit shards run `applydesk/tests`. In `ci-postgres.yml` they run against Postgres: each worker's database is derived from `TEST_DATABASE_URL` as `rrw_ad` and `rrw_ad_gw0` on (`applydesk/tests/conftest.py`), and `applydesk/tests/test_postgres_locks.py` exercises the row locks, which SQLite cannot show. `ci-postgres.yml` also round-trips Apply Desk's history (`upgrade head`, `downgrade base`, `upgrade head`, `check`) on Postgres, beside RRW's and Utilities', sharing the database through its own version table.
 - `tools/ci_lanes.py` lists `applydesk/` in `APP_DIRS`: its `docs/`,
-  `guide/`, `spec/` and `README.md` are prose, and a code change runs the
-  full lane. Apply Desk has no lane of its own.
+  `guide/`, `spec/` and `README.md` are prose, and a change to its code alone
+  runs the `applydesk` lane: its own tests, the host's, the prose lane's and
+  any other that imports it or reads its folder, and on Postgres its
+  migrations and tests (`postgres (applydesk)`).

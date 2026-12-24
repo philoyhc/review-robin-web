@@ -239,8 +239,17 @@ def release_lock(e: Exercise, outcome: stages.Outcome) -> Lock:
 
 def blind_lock(e: Exercise) -> Lock:
     """Blind review, fixed once the first stage holding a gate is
-    published (author, 2026-11-18; AD-05)."""
+    published (author, 2026-11-18; AD-05), and by a gate whose Review Robin
+    session has opened, which a revert to draft does not undo (AP9): its
+    evaluators already read the dossiers one way."""
     plan = stages.plan_of(e.public_id)
+    for c in plan.columns:
+        if isinstance(c, stages.Gate) and workflow.gate_opened(
+            *workflow.gate_sent(e.public_id, c.key)
+        ):
+            return Lock(
+                True, "A gate's Review Robin session has opened: blind review is fixed", opened=True
+            )
     for st in plan.stages:
         if st.status == "Published" and any(isinstance(c, stages.Gate) for c in st.columns):
             return Lock(True, "A stage holding a gate is published: blind review is fixed")
