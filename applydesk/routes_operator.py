@@ -1211,7 +1211,7 @@ def _propose(exercise_id: str, sent: Any) -> Response:
     columns = rules.columns_of(plan, lambda gate: locks.cells_lock(exercise, gate).fixed)
     rows = rules.rows_of(
         plan,
-        functools.partial(sample_data.answers, exercise.public_id),
+        sample_data.answers_of(exercise.public_id),
         table,
         dossier_fields.rule_values(exercise.public_id),
     )
@@ -2989,7 +2989,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         last_submitted=stages.last_submitted,
         scope=stages.scope,
         submitted_rank=stages.submitted_rank,
-        answers=functools.partial(sample_data.answers, exercise.public_id),
+        answers=sample_data.answers_of(exercise.public_id),
         # The form's List questions by key, each its label and options
         # (segment AD2D), and the dossier's List fields (segment AD4G), for
         # Process's rule editor.

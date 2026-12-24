@@ -716,7 +716,7 @@ stated here.
     the card is absent when it names none. The questions are the version the application answers
     (`applications.answered_form`: its `form_version_id`'s, as published), else
     the live form's for one that names none (a sample's). The answers are the
-    applicant's stored ones (`applications.stored_answers`, by question key),
+    applicant's stored ones (its row's `answers`, by question key),
     the sample's derived ones (`sample_data.answers`) only for an application
     holding none; Extract and Dossiers' form conditions read the same
     (`extract.form_answers`).
