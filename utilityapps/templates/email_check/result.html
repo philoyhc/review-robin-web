@@ -1,5 +1,15 @@
 {% extends "utilities/base.html" %}
 {% block title %}Result · Email Address Checker{% endblock %}
+{# A plain label with the CSV's code beside it (author, 2026-12-24). #}
+{% set label = {
+  "OK": "Primary email",
+  "USE_PRIMARY": "Use the primary email",
+  "FOUND_NO_PRIMARY": "No primary email",
+  "NOT_FOUND": "Not found",
+  "AMBIGUOUS": "More than one match",
+  "INVALID_INPUT": "Not an address",
+  "ERROR": "Not finished",
+} %}
 {% set meaning = {
   "OK": "The address is the account's primary email.",
   "USE_PRIMARY": "Found by sign-in name; the account's primary email differs and is suggested.",
@@ -17,7 +27,7 @@
       <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th><th scope="col" class="n">Rows</th></tr></thead>
       <tbody>
         {% for status, n in result.counts.items() %}
-          <tr><td><code class="status">{{ status | replace("_", "_<wbr>") | safe }}</code></td><td>{{ meaning[status] }}</td><td class="n">{{ n }}</td></tr>
+          <tr><td>{{ label[status] }} <code class="status">{{ status | replace("_", "_<wbr>") | safe }}</code></td><td>{{ meaning[status] }}</td><td class="n">{{ n }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
