@@ -1830,6 +1830,7 @@ def assignments(
     }
     for pool in panels.values():
         names.update({e.casefold(): n for n, e in pool["members"]})
+    named = sample_data.nominees_of(exercise_id)
     load: dict[str, int] = {}
     rows: list[Assignment] = []
     from applydesk import pairs  # it stores what this module proposes
@@ -1855,7 +1856,7 @@ def assignments(
             for e, _ in held:
                 load[e.casefold()] = load.get(e.casefold(), 0) + 1
             offers = tuple(
-                (sample_data.nominees(exercise_id, d.application, s.ref) if d.application else ())
+                named(d.application, s.ref)
                 if s.kind == "nominated"
                 else tuple(e for _, e in panels.get(s.ref, {"name": "", "members": []})["members"])
                 for s in sources
@@ -1874,7 +1875,7 @@ def assignments(
             rows.append(Assignment(d, (), total.min, ()))
             continue
         offers = tuple(
-            (sample_data.nominees(exercise_id, d.application, s.ref) if d.application else ())
+            named(d.application, s.ref)
             if s.kind == "nominated"
             else tuple(e for _, e in panels.get(s.ref, {"name": "", "members": []})["members"])
             for s in sources

@@ -26,7 +26,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from applydesk import dossier_fields, locks, sample_data, stages, workflow
-from applydesk.applications import answered_form, stored_answers
+from applydesk.applications import answered_form
 from applydesk.sample_data import Exercise
 
 #: Every application file's first columns: who and when.
@@ -312,7 +312,7 @@ def _answers(
     """Each question's answer, in order: the applicant's own once saved
     (segment AD4C), several values joined by "; " and a blank one "";
     else the sample's derived one."""
-    stored = stored_answers(a.public_id)
+    stored = a.answers
     if stored is not None:
         return [
             "; ".join(v) if isinstance(v := stored.get(c.key, ""), list) else v for c in questions

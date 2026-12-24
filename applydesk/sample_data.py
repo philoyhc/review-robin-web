@@ -5,9 +5,10 @@ public-ID shape (`applydesk/ids.py`)."""
 
 from __future__ import annotations
 
+import functools
 import random
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, TypedDict
@@ -936,6 +937,7 @@ def nominees(
     application: Application,
     question: str,
     asked: tuple[FormCard, ...] | None = None,
+    pools: Mapping[str, Pool] | None = None,
 ) -> tuple[str, ...]:
     """Whom an applicant named in a *Select people* question, named by key
     (a label stored before keys is read through it), by email: the saved
@@ -943,7 +945,8 @@ def nominees(
     with nothing saved has its nominees made up (segment AD1G): drawn from
     the question's pool, up to its max, one applicant in five naming no
     one, seeded by the question's key so a rename keeps them. ``asked`` is
-    a form version's cards (segment AD4B), else the live form's."""
+    a form version's cards (segment AD4B), else the live form's;
+    ``pools`` are `people_pools`, when the caller holds them."""
     saved = application.answers
     if saved is None and not is_sample(exercise_id):
         return ()
@@ -955,13 +958,31 @@ def nominees(
     card = next((c for c in cards if key and c.key == key), None)
     if card is None:
         return ()
-    pools = people_pools(exercise_id)
+    pools = people_pools(exercise_id) if pools is None else pools
     members = pools.get(card.pool, pools["institution"])["members"]
     rng = random.Random(f"nominee {application.public_id} {card.key}")
     if not members or rng.random() < 0.2:
         return ()
     most = int(card.max) if _DIGITS.fullmatch(card.max) else 1
     return tuple(email for _, email in rng.sample(members, min(max(most, 1), len(members))))
+
+
+def nominees_of(exercise_id: str) -> Callable[[Application | None, str], tuple[str, ...]]:
+    """`nominees` for many applications: the form and the pools are read
+    once, at the first that needs them; none for no application."""
+    cards = functools.cache(lambda: form_cards(exercise_id))
+    pools = functools.cache(lambda: people_pools(exercise_id))
+
+    def named(application: Application | None, question: str) -> tuple[str, ...]:
+        if application is None:
+            return ()
+        if application.answers is not None:  # saved: its pool is not asked
+            return nominees(exercise_id, application, question, cards())
+        if not is_sample(exercise_id):
+            return ()
+        return nominees(exercise_id, application, question, cards(), pools())
+
+    return named
 
 
 @dataclass(frozen=True)
@@ -1011,14 +1032,11 @@ def answers(
 ) -> dict[str, str]:
     """The application's answers to the form's *List* questions, by key
     (ruling 30's form-answer condition reads them): a choose-one list's
-    option, seeded per application and question key. Nothing is stored
-    until AD4. ``asked`` is the form version the application answers
+    option, seeded per application and question key. ``asked`` is the form version the application answers
     (segment AD4B), so an answer is one of the options it offered."""
-    from applydesk import applications  # it builds on this module
-
     # What the applicant saved, once they have (segment AD4C): a choose-one
     # list's answer is its text.
-    stored = applications.stored_answers(application.public_id)
+    stored = application.answers
     if stored is not None:
         return {k: v for k, v in stored.items() if isinstance(v, str)}
     out: dict[str, str] = {}
@@ -1037,6 +1055,13 @@ def answers(
         if keys.get("Residence") in questions:
             out[keys["Residence"]] = application.title.split(" · ")[-1]
     return out
+
+
+def answers_of(exercise_id: str) -> Callable[[Application], dict[str, str]]:
+    """`answers` for many applications: the live form is read once, at the
+    first that has nothing saved."""
+    cards = functools.cache(lambda: form_cards(exercise_id))
+    return lambda a: answers(exercise_id, a, cards() if a.answers is None else None)
 
 
 def roster(exercise_id: str) -> tuple[tuple[Member, frozenset[str]], ...]:
