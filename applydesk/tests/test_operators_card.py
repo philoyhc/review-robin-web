@@ -5,6 +5,9 @@ refused; an exercise not yet loaded says so."""
 
 from __future__ import annotations
 
+import re
+from datetime import UTC, datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -132,7 +135,7 @@ def test_an_exercise_not_loaded_is_reached_by_no_one(unseeded: None) -> None:
     assert client.get(HOME).status_code == 404
     manage = client.post(f"/applydesk/admin/exercises/{EX}/manage", follow_redirects=False)
     assert manage.headers["location"].endswith("said=not_loaded")
-    assert "python -m applydesk.seed" in client.get(manage.headers["location"]).text
+    assert "python -m applydesk.seed --samples" in client.get(manage.headers["location"]).text
 
 
 def test_every_refusal_key_has_a_status_line() -> None:
@@ -330,3 +333,20 @@ def test_step_down_is_for_your_own_row_only(owner: TestClient) -> None:
     refused = owner.post(f"{HOME}/operators/{ben}/step-down", follow_redirects=False)
     assert refused.headers["location"].endswith("ops_said=not_self#operators")
     assert _roles()[ben] is True
+
+
+def test_an_archived_exercise_s_moves_are_disabled(owner: TestClient) -> None:
+    """S3: the server refuses each, so the card offers none."""
+    owner.post(f"{HOME}/operators/add", data={"person_id": str(_colleague())})
+
+    def moves() -> list[str]:
+        card = owner.get(HOME).text.split("data-operators", 1)[1].split("</section>", 1)[0]
+        return re.findall(r"<button[^>]*data-ops-move[^>]*>", card)
+
+    assert moves() and not any("disabled" in b for b in moves())
+    session = db.new_session()
+    row = session.scalars(select(Exercise).where(Exercise.public_id == EX)).one()
+    row.archived_at = datetime.now(UTC)
+    session.commit()
+    session.close()
+    assert moves() and all("disabled" in b and "Archived" in b for b in moves())

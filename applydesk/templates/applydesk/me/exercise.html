@@ -28,6 +28,8 @@
       <p>You already hold the most applications this exercise allows. Withdrawing one frees a place.</p>
     {% elif form_state(exercise) == "Open" and start_refusal == "no_form" %}
       <p>Applications are open, but the form is not published yet.</p>
+    {% elif form_state(exercise) == "Draft" %}
+      <p>Applications have not opened yet.</p>
     {% else %}
       <p>Applications have closed.</p>
     {% endif %}

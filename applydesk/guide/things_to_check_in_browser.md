@@ -156,6 +156,16 @@ Still on *Community Project Grant 2027*, after *Submit* above.
   rows*, *Lock*. The gate's page lists it under *No longer entered*;
   *Release* clears it.
 
+### States the pages say (#4527)
+
+- [ ] **Panels.** On localhost there is no directory: select a row, change
+  its email and press Enter. The line says it was not checked, and the row
+  reads *Not checked in the directory*, not *Not found*.
+- [ ] **Dossiers.** *Unlock*, tick a draft and a submitted row, set *Gate 1*
+  and *Set ticked rows*: the line names the rows it skipped, once per reason.
+- [ ] **An archived exercise's Home.** *Owners and operators*' buttons are
+  disabled, the reason in each title.
+
 ### An opened gate stays (#4525)
 
 On RA-2027's Process, unlocked.

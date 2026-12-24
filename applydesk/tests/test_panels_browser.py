@@ -1148,3 +1148,45 @@ def test_close_calls_off_a_panel_waiting_on_its_members(page: Page) -> None:
         route.fallback()
     _settled(page)
     assert page.locator("th[data-panel]").count() == before
+
+
+def test_a_directory_that_cannot_be_asked_is_said(page: Page) -> None:
+    """FB2: a typed name or address read as not found when the directory
+    had not been asked."""
+    page.route(
+        "**/panels/search*",
+        lambda route: route.fulfill(json={"people": [], "directory_failed": True}),
+    )
+    unasked = "Directory: 0 found, 1 not checked (the directory was busy)."
+    page.route(
+        "**/panels/lookup",
+        lambda route: route.fulfill(json={"found": {}, "said": unasked, "not_checked": 1}),
+    )
+    page.goto(PANELS)
+    zoe = page.locator("[data-pn-row][data-sel]")
+    _row(page, "zoe.tan@example.edu").locator("[data-pn-select]").check()
+    zoe.locator('[data-pn-act="unverify"]').click()
+    entry = zoe.locator("[data-pn-entry]")
+    entry.fill("new.person@example.edu")
+    entry.press("Enter")
+    said, why = page.locator("[data-pn-said]"), zoe.locator("[data-pn-why]")
+    expect(said).to_have_text(unasked)
+    expect(why).to_have_text("Not checked in the directory.")
+    page.wait_for_timeout(400)  # past the typeahead's wait: it says nothing over it
+    expect(said).to_have_text(unasked)
+    # ✓ refuses a new address, and keeps the row's own, checked or not.
+    zoe.locator('[data-pn-act="save"]').click()
+    expect(said).to_contain_text("is not saved: not checked in the directory")
+    zoe.evaluate("r => { r.pnSnap.email = 'new.person@example.edu'; }")
+    zoe.locator('[data-pn-act="save"]').click()
+    expect(said).to_have_text("Zoe Tan: nothing changed.")
+    _row(page, "new.person@example.edu").locator("[data-pn-select]").check()
+    entry.fill("Daniel Koh")
+    entry.press("Enter")
+    expect(said).to_have_text("The directory could not be searched: try again.")
+    _manage(page)
+    members = page.locator("[data-pn-members]")
+    members.fill("Dan")  # the typeahead, by its own box
+    expect(page.locator("[data-pn-newerr]")).to_have_text(
+        "The directory could not be searched: try again."
+    )
