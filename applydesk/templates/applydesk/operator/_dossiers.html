@@ -657,17 +657,20 @@
       if (!unlocked) return;
       // Nothing ticked in view is said, not silently done (AD-22).
       if (!ticked().length) { said.textContent = "No rows ticked: tick the rows to set first."; return; }
-      var label = head[setCol.value].dataset.label, skipped = [];
+      var label = head[setCol.value].dataset.label, skipped = {};
+      function skip(r, why) { (skipped[why] = skipped[why] || []).push(idOf(r) || whoOf(r)); }
       ticked().forEach(function (r) {
         var el = cellOf(r, setCol.value);
-        // As Apply rules and a CSV, what is skipped is named.
-        if (!el) { skipped.push(idOf(r) + ": " + label + " cannot be set (a draft, or never admitted)."); return; }
-        if (el.hasAttribute("data-ap-fixed")) { skipped.push(idOf(r) + ": " + label + " is fixed: its Review Robin session has opened."); return; }
+        // What is skipped is named, once per reason.
+        if (!el) { skip(r, idOf(r) ? "a draft, or never admitted" : "no dossier yet"); return; }
+        if (el.hasAttribute("data-ap-fixed")) { skip(r, "fixed, its Review Robin session has opened"); return; }
         if (el.matches("[data-ap-adm]")) setAdm(el, setVal.value); else setOutcome(el, setVal.value);
         byHand(el, true);
       });
       recount();
-      said.textContent = skipped.length ? "Not set: " + skipped.join(" ") : "";
+      said.textContent = Object.keys(skipped).map(function (why) {
+        return label + " not set (" + why + "): " + skipped[why].join(", ") + ".";
+      }).join(" ");
     });
   }
   // --- Proposals: a rule or a CSV says what it would change; Apply

@@ -242,7 +242,7 @@ exercise and application pages only to the people named there.
     an Owner, adopts the exercise (`operators.adopt`) and opens Home. A refusal
     redirects back with a status line chosen by key (`said`): `not_loaded` for
     an exercise with no database row (a sample not yet seeded: load the samples
-    with `python -m applydesk.seed`), `not_admin` for a viewer who cannot adopt
+    with `python -m applydesk.seed --samples`), `not_admin` for a viewer who cannot adopt
     (not an Admin or super-admin, or with no person row), `changed` for a lost
     race. A localhost run needs the seed for anyone to reach the samples, the
     super-admin included.
@@ -358,7 +358,7 @@ exercise and application pages only to the people named there.
     text from the URL. An archived exercise refuses every move.
   - An exercise with no row in the database (a sample not yet seeded) shows no
     operators and says so; a localhost run loads it with
-    `python -m applydesk.seed`.
+    `python -m applydesk.seed --samples`.
   - A change that loses a race with another is refused and says to look
     again.
 
@@ -555,7 +555,7 @@ stated here.
   - **An archived exercise is read-only** until restored (the author,
     2026-11-22), as Review Robin's archived sessions are. Its pages open, and
     Home says it is archived, linking to the Archive, with Details' *Unlock*
-    disabled. Every post to its pages is refused with a 409 by the operator
+    and the *Owners and operators* buttons disabled. Every post to its pages is refused with a 409 by the operator
     router's gate (`gate.require_exercise_operator`). The Lobby panel's
     *Save* and tag actions refuse it too. Review Robin also offers *Delete*
     on its archived page; Apply Desk deletes only from the Lobby, so an
@@ -2081,6 +2081,8 @@ A panel made on Form or Process appears here once that page is saved.
   a name searched), or picked from the typeahead. An unchanged
   unverified row already on the roster (an upload's not-found address) may
   be kept with ✓.
+  When the directory cannot be asked the row reads *Not checked in the
+  directory*, not *Not found*.
 - **Save** (`routes_operator._save_panels`; `applydesk/panels_store.py`),
   for every exercise: the page's panels and roster are
   kept in the database, and a page saved says *Saved.*.
