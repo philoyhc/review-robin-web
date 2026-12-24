@@ -7072,6 +7072,9 @@
       <form id="instrument-delete-{{ instrument.id }}" method="post"
             action="{{ url('/operator/sessions/' ~ session.public_id ~ '/instruments/' ~ instrument.id ~ '/delete') }}"></form>
       {{ instrument_action_row(session, instrument, is_editing, can_edit, add_delete_disabled, add_delete_disabled_title, delete_disabled, delete_title, page_break_disabled, page_break_title) }}
+      {# A linked instrument has no Delete, so no confirmation for one
+         (findings C3, 2026-12-23). #}
+      {% if not (linked and linked.has("instrument_structure")) %}
       <p style="text-align: right; margin: -12px 0 20px 0;">
         <label style="font-weight: normal;">
           <input type="checkbox" name="confirm" value="true" required
@@ -7087,6 +7090,7 @@
           Yes, delete <strong>{{ instrument_label(instrument) }}</strong> and its associated assignments and reviewer responses.
         </label>
       </p>
+      {% endif %}
       </details>
     </div>
   {% endfor %}

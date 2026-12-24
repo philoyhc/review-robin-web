@@ -243,7 +243,7 @@ missed).
 
 | State | Trigger | Body |
 | --- | --- | --- |
-| **1** | `is_setup_empty` | "Session not fully set up. Make sure that reviewers, reviewees, relationships (optional), and instruments have been set up before continuing." |
+| **1** | `is_setup_empty` | "Session not fully set up. Make sure that reviewers, reviewees, relationships (optional), and instruments have been set up before continuing." Where a linked application takes the rosters: "Session not fully set up. The reviewers and reviewees come from {application}: send them from there. Make sure that the instruments have been set up before continuing." The middle sentence goes once both rosters have arrived. |
 | **2** | `is_draft`, no `validation_summary` | "Run **Prepare session** to generate the assignment pairs, create an invitation for each eligible reviewer, and validate that the setup is ready for prime time. Nothing goes live until you activate." |
 | ~~**3**~~ | Unused | — |
 | **4** | `is_validated` + `can_activate` + no invitations | "Setup is prepared and the reviewer surface is previewable, but there are no invitations. **Prepare session** creates one per eligible reviewer — run it, and if it still creates none, no reviewer is both active and assigned. Or Activate now to receive responses." |

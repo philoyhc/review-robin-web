@@ -190,7 +190,9 @@ Notes specific to Session Home:
   operator to Validate, where every error would amount to
   the same gap. The operator's path forward is the chrome top-nav
   Setup links (Reviewers / Reviewees / Relationships), which stay
-  reachable while this state shows.
+  reachable while this state shows. Where a linked application takes the
+  rosters, the copy says to send them from there instead
+  (`spec/workflow_card.md`, *Per-state body copy*).
 - **Workflow card in `ready`.** The forward action depends on
   invitation state: Send invites (Primary) until they're sent, then
   Send reminders (Primary). **With no invitations at all there is no

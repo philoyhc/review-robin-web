@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import AuditEvent, Instrument, Reviewee, Reviewer, ReviewSession
-from app.services import handoffs, validation
+from app.services import handoffs, linked_apps, validation
 from app.services import session_lifecycle as lifecycle
 from utilityapps.interop_poc import mock
 
@@ -56,6 +56,30 @@ def test_the_empty_draft_cannot_be_validated(client: TestClient, db: Session) ->
     with pytest.raises(lifecycle.LifecycleError) as refused:
         lifecycle.mark_validated(db, review_session=review_session, user=None, report=report)  # pyright: ignore[reportArgumentType]  -- refused before the user is read
     assert refused.value.code == "has_errors"
+
+
+def test_the_empty_draft_says_who_sends_the_rosters(client: TestClient, db: Session) -> None:
+    """findings C6 (2026-12-23): its roster pages are read-only, so the
+    Workflow card does not send the operator to them."""
+    review_session, _ = _set_up(client, db)
+    home = f"/operator/sessions/{review_session.public_id}"
+    own = "Make sure that reviewers, reviewees, relationships (optional), and instruments"
+    text = client.get(home).text
+    assert (
+        f"The reviewers and reviewees come from {linked_apps.linked_name(review_session)}:" in text
+    )
+    assert own not in text
+    # Once both have arrived, only the instruments are left to ask for.
+    db.add(Reviewer(session_id=review_session.id, name="Rae", email="rae@example.edu"))
+    db.add(Reviewee(session_id=review_session.id, name="Una", email_or_identifier="U1"))
+    for field in db.scalars(select(Instrument)).one().response_fields:
+        field.visible = False
+    db.commit()
+    text = client.get(home).text
+    assert "Session not fully set up. Make sure that the instruments" in text
+    review_session.linked_app = None
+    db.commit()
+    assert own in client.get(home).text
 
 
 def test_a_resend_brings_the_rosters(client: TestClient, db: Session) -> None:
