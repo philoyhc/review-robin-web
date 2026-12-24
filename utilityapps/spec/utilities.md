@@ -29,7 +29,9 @@ the two differ.
 - **Utilities' database** (segment U4): `utilityapps`, its own, at
   `UTILITYAPPS_DATABASE_URL` (locally a SQLite file, `utilityapps.db`).
   `utilityapps/db.py` makes the engine and sessions on first use, so the
-  factory, `/health` and the tools that need no database never open it.
+  factory and `/health` never open it. A tool that keeps nothing still
+  reads `utility_grants` at its gate (`utilityapps/access.py`), unless the
+  viewer is the super-admin.
   - **Models** are declared on Utilities' own `Base`
     (`utilityapps/models.py`); no RRW, Residential or Apply Desk model is
     shared. Tables: `photo_poc_photos` (`PhotoPocPhoto`), `mail_poc_sends`
@@ -77,7 +79,8 @@ A card links to its tool's first page.
   (`utilityapps/templates/utilities/base.html`), whose switcher and account
   menu give All applications and Sign out.
 - **Layout.** `main` starts at the bar's top and left margins in a 40 rem
-  column; `main.wide` (the index) takes the full width.
+  column; `main.wide` (the index, the Admin page and the Calibrator) takes
+  up to 1,320 px.
 - **Theme.** A Light/Dark toggle in the bar, on Review Robin's `rrw-theme`
   key so one choice holds across applications; tokens sit under
   `data-theme`.
@@ -125,7 +128,9 @@ from the account menu's *Admin* entry (`cordware/spec/header_chrome.md`
 - **Add user**: a box that searches the directory after two characters
   (`GET /admin/people?q=…`, as the signed-in super-admin; a failure is a
   `502` whose message says whether the directory access expired) and takes
-  typed or pasted addresses as pills, up to 50 at once. *Add user* posts
+  typed or pasted addresses, up to 50 people at once. Someone picked from
+  the search shows as a pill; a typed address is a plain entry until *Add
+  user* finds it. *Add user* posts
   `POST /admin/users` (JSON `{"people": [{"address", "id"}]}`).
 - **The server resolves every address** exactly against the directory
   (`find_users`), all lookups before any write, so a directory failure adds

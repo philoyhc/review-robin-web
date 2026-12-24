@@ -144,11 +144,9 @@ reference is right.
   within the bounds leaves a **residual**, flagged when it is as large as the
   smallest share.
 - **Agreement with Excel is unproven.** The engine is shown equal to the
-  reference port only; no results from the author's workbook (engine 4.1.2)
-  were supplied to compare. The brief's claim of agreement at equal weights
-  rests on the reference's own re-implementation.
-- **Speed.** About 28 ms at 1,200 rows by 4 columns and 80 ms at 12 columns,
-  measured. The test that guards it is relative, not a wall-clock bound.
+  reference port only.
+- **Speed** is guarded by a relative test, not a wall-clock bound: twelve
+  columns may cost only a few times what four do.
 
 ## The page
 
@@ -223,7 +221,7 @@ blocked**, when it reverses a rank.
 ## Export
 
 Two buttons, *Export CSV* and *Export Excel* (the latter primary), disabled
-until a result is shown. The export is built on the server from the marks,
+until a result is shown and while any box holds no usable value. The export is built on the server from the marks,
 weights, settings and tweaks sent.
 
 - **The data** has the same two-row shape as the input, so it loads back in:

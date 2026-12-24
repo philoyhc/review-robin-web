@@ -150,7 +150,7 @@ by one.
 - **When the last key is back,** the page posts the file, the column and
   the outcomes (`outcomes`, JSON) to `/check`. The result is built from
   them and nothing is looked up again. Outcomes are checked for shape against
-  the file, not for truth (they come from the super-admin's own page): a key the file lacks, an unknown status or
+  the file, not for truth (they come from the user's own page): a key the file lacks, an unknown status or
   match type, `INVALID_INPUT`, an account or an error kind that doesn't fit
   its status, a field over 512 characters, or outcomes that aren't JSON
   re-renders the upload page with a `400`.

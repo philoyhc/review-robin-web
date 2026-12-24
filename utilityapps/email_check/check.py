@@ -115,8 +115,8 @@ def _text(value: object, *, optional: bool = False) -> str | None:
 
 def outcomes_from_json(data: object, keys: Iterable[str]) -> dict[str, Outcome]:
     """Carried outcomes, checked against the file's keys. The shape is
-    checked, not the truth: they come from the super-admin's own page and
-    go only into the super-admin's own download (segment U2)."""
+    checked, not the truth: they come from the user's own page and go
+    only into the user's own download (segment U2)."""
     if not isinstance(data, dict):
         raise OutcomesRejected("the outcomes are not an object")
     allowed = set(keys)
