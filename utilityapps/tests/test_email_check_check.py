@@ -173,6 +173,20 @@ def test_lookups_past_the_budget_are_error_and_the_rest_download() -> None:
     assert outcomes["slow@example.edu"].error_kind == "timeout"
 
 
+def test_the_result_page_labels_every_status_beside_its_code(client: TestClient) -> None:
+    text = _post_check(client, b"email\r\njane.tan@example.edu\r\n").text.replace("<wbr>", "")
+    for code, label in {
+        "OK": "Primary email",
+        "USE_PRIMARY": "Use the primary email",
+        "FOUND_NO_PRIMARY": "No primary email",
+        "NOT_FOUND": "Not found",
+        "AMBIGUOUS": "More than one match",
+        "INVALID_INPUT": "Not an address",
+        "ERROR": "Not finished",
+    }.items():
+        assert f'<td>{label} <code class="status">{code}</code></td>' in text
+
+
 def test_the_result_page_says_to_sign_in_again_after_a_refusal(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -290,7 +304,9 @@ def test_without_a_token_nothing_is_checked(
     monkeypatch.setattr(routes, "directory_for", no_token)
     page = _post_check(client, b"email\r\njane.tan@example.edu\r\n")
     assert page.status_code == 503
-    assert "The directory can" in page.text and "nothing was checked" in page.text
+    assert "Your sign-in has no directory access." in page.text
+    assert "Nothing was checked." in page.text
+    assert "Sign out and in again" in page.text
     assert "data:text/csv" not in page.text
     assert re.search(r'formaction="/utilities/email-check/check" disabled>', page.text)
 

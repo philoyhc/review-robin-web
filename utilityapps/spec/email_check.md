@@ -124,8 +124,9 @@ that is the fake directory. Alias lookup is not built, so every row's
   `notes` say to sign out and in again.
 
 With no delegated token the check stops before any lookup: the preview
-returns with a `503` and says the directory can't be reached, and
-nothing is checked.
+returns with a `503` and says the sign-in has no directory access and
+nothing was checked: sign out and in again, and if that doesn't help,
+Cordware's directory access isn't set up yet (author, 2026-12-24).
 
 ### From the page, counting down
 
@@ -199,7 +200,21 @@ in `duplicate_account_group`. Repeats of one key never make a group.
 
 The result page shows the row count, the count per status, the number of
 duplicate groups, a warning when any row is `ERROR`, and the alias
-caveat. The warning depends on why:
+caveat. Each status is a plain label with the CSV's code beside it, and
+the rows themselves are only in the download (author, 2026-12-24):
+
+| Code | Label |
+|---|---|
+| `OK` | *Primary email* |
+| `USE_PRIMARY` | *Use the primary email* |
+| `FOUND_NO_PRIMARY` | *No primary email* |
+| `NOT_FOUND` | *Not found* |
+| `AMBIGUOUS` | *More than one match* |
+| `INVALID_INPUT` | *Not an address* |
+| `ERROR` | *Not finished* |
+
+The warning depends on why:
+
 - **`unauthorized`:** the sign-in's directory access had expired. The
   page renews it as it loads (`window.cordwareRenewGraph()`,
   `cordware/spec/identity.md` "Graph") and says to check the file

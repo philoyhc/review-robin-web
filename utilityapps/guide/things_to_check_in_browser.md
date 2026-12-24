@@ -9,11 +9,6 @@ so this file lists only what is owed.
 Run them locally at `http://127.0.0.1:8000/utilities/` (`uvicorn`, fake
 auth), as a super-admin.
 
-## Walkthrough owed
-
-- [ ] **The Email Address Checker (U1):**
-  `utilityapps/guide/U1_browser_checks.md`, with its rulings R1–R3.
-
 ## The Admin page and who sees what (U8: #4421, #4423)
 
 - [ ] **Full width.** *Admin*, from the account menu: its two cards run the
