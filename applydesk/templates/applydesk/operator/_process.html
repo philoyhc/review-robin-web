@@ -488,6 +488,7 @@
     // which would take it away, is fixed with it (cold read).
     var opened = card.querySelector("[data-pc-lock][data-opened]"), kindSel = card.querySelector('[data-pc="kind"]');
     if (!why && opened) { kindSel.disabled = true; kindSel.title = opened.dataset.opened; }
+    if (!why && opened) { var delBtn = card.querySelector('[data-fc-act="delete"]'); delBtn.disabled = true; delBtn.title = opened.dataset.opened; }
     if (why) {
       card.querySelectorAll('[data-fc-act="delete"], [data-pc-alongside], [data-pc-split]').forEach(function (b) { b.disabled = true; b.title = why; });
     }

@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 
-from applydesk import db, handoff, pairs, rr_store
+from applydesk import db, handoff, pairs, routes_operator, rr_store
 from applydesk.models import AuditEvent
 from applydesk.tests.test_rr_steps import EX, PAGE, _client, _post, _transfers
 
@@ -624,11 +624,21 @@ def test_an_answer_that_loses_a_race_is_refused_not_an_error(
     assert got.status_code == 409 and "Reload and try again" in got.json()["error"]
 
 
-def test_half_a_surrogate_pair_is_malformed() -> None:
-    """AP4: every JSON post is read through one check."""
+@pytest.mark.parametrize("raw", [b"\\ud800", b"\\u0000", b"\\\\\\u0000"])
+def test_text_no_database_takes_is_malformed(raw: bytes) -> None:
+    """AP4: every JSON post is read through one check, Details' too."""
     client = _client()
-    for where in (f"{PAGE}/g3/rr/answer", PAGE.replace("evaluations", "dossiers/cells")):
+    home = PAGE.removesuffix("/evaluations")
+    posts = (f"{PAGE}/g3/rr/answer", f"{home}/dossiers/cells", f"{home}/details")
+    for where in posts:
         got = client.post(
-            where, content=b'{"transfer": "\\ud800"}', headers={"content-type": "application/json"}
+            where,
+            content=b'{"name": "' + raw + b'"}',
+            headers={"content-type": "application/json"},
         )
         assert got.status_code == 400, where
+
+
+def test_a_typed_backslash_u0000_is_only_text() -> None:
+    read = routes_operator._json_of  # pyright: ignore[reportPrivateUsage]  -- the check itself
+    assert read(b'{"a": "\\\\u0000"}') == {"a": "\\u0000"}

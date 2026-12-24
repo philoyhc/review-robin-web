@@ -155,7 +155,7 @@
     {% set cols = 4 + (1 if titles else 0) + (1 if via else 0) %}
     <thead><tr><th scope="col">Name</th><th scope="col">Email</th>{% if titles %}<th scope="col">Title</th>{% endif %}{% if via %}<th scope="col">How added</th>{% endif %}<th scope="col">Added</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
     <tbody>
-    {% for c in listed %}<tr data-cand-id="{{ c.id }}"><td>{{ c.name or "—" }}</td><td><span class="pl-addr"{% if c.verified %} data-verified title="Matched to a directory account"{% endif %}>{{ c.email }}</span></td>{% if titles %}<td>{{ c.title or "—" }}</td>{% endif %}{% if via %}<td>{{ "CSV" if c.via == "csv" else "Search" }}</td>{% endif %}<td>{{ short(c.added_at) }}</td><td><button type="button" class="btn btn-destructive btn-short" data-cand-remove="{{ c.id }}" aria-label="Remove {{ c.name or c.email }}{% if c.title %} ({{ c.title }}){% endif %}">Remove</button></td></tr>
+    {% for c in listed %}<tr data-cand-id="{{ c.id }}"><td>{{ c.name or "—" }}</td><td><span class="pl-addr"{% if c.verified %} data-verified title="Matched to a directory account"{% endif %}>{{ c.email }}</span></td>{% if titles %}<td>{{ c.title or "—" }}</td>{% endif %}{% if via %}<td>{{ "CSV" if c.via == "csv" else "Search" }}</td>{% endif %}<td>{{ short_at(c.added_at, exercise.timezone) }}</td><td><button type="button" class="btn btn-destructive btn-short" data-cand-remove="{{ c.id }}" aria-label="Remove {{ c.name or c.email }}{% if c.title %} ({{ c.title }}){% endif %}">Remove</button></td></tr>
     {% else %}<tr data-cand-none><td colspan="{{ cols }}" class="muted">No one yet.</td></tr>{% endfor %}
     </tbody>
   </table>

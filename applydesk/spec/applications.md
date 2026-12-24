@@ -107,8 +107,9 @@ exercise and application pages only to the people named there.
   person's row ID (`ids.row_id`) is a whole number from 1 to 2³¹−1: out of
   range in a path it is a 422; a form's malformed one is never looked up
   (the post is refused, 400, unless it names a directory pick instead). So
-  are a malformed revision, a Process date naming a timezone, and text that
-  is not valid Unicode.
+  are a malformed revision on `/me`'s save (the Lobby panel's reads as a
+  stale page), a Process date naming a timezone, and JSON holding text that
+  is not valid Unicode or has a NUL.
 - **The dossier**, what an evaluator opens, one per submitted application
   (`/me/exercises/<id>/dossiers/<dossier>`), is named by its own ID, never the
   application's, and shows only what the viewer's views name ("The Visibility page"). In a blind exercise it
@@ -437,8 +438,9 @@ stated here.
   Applicant pages and a dated context keep friendly dates: `short` (*4 Dec*)
   and `span`, a range with its year said once (*1–30 Sep 2026*, *1 Sep – 4 Dec
   2026*). Operator pages print a stored moment as `YYYY-MM-DD HH:MM` in the
-  exercise's own timezone (`stamp`), and an application's day (*3 Sep 2026*)
-  in the same timezone (`applications.day`). Today is the wall clock's in the
+  exercise's own timezone (`stamp`), and a stored moment's day (an
+  application's, a release's, a decision's, a listed person's) in the same
+  timezone (`applications.day`, `clock.short_at`). Today is the wall clock's in the
   exercise's timezone (`sample_data.today`); a sample exercise's is a fixed day
   (`clock.FROZEN`), since its stages are dated around it.
 
@@ -1444,8 +1446,9 @@ but the lobby's *Stage* column reads:
   The gate is *fixed* once its Review Robin session has opened
   (`workflow.gate_opened`: *Results in*, *Closed* in Review Robin and not
   yet pulled, *Detached* there, or *Sent* with its session under way): every control in it is disabled and a line says so, a revert of its
-  stage leaving it so (ruling 29). A save changing its *Confidential* is
-  refused (`process_store`). Sent but unopened, it is still changed
+  stage leaving it so (ruling 29). A save changing its *Confidential*, or
+  dropping it or its stage, is refused (`process_store`), and its stage's
+  *Delete* is disabled. Sent but unopened, it is still changed
   here, each change re-sent, unless its stage is published ("Stage
   status"). Before it is sent a gate is *Ready* only when its stage is
   published, it has a result and evaluators, every submitted row's entry

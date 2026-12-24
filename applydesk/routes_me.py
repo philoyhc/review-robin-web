@@ -393,7 +393,7 @@ def _save(
         person = _viewer(session, request)
         sent = submissions.from_post(
             submissions.cards(session, row),
-            lambda key: [str(v) for v in form.getlist(key)],
+            lambda key: [str(v).replace("\0", "") for v in form.getlist(key)],
         )
         try:
             # Pictures first, so the save's answers name them; a refused one
@@ -428,8 +428,11 @@ def _save(
         session.rollback()
         if not db.lost_a_race(error):
             raise
-        # Redrawn from what is saved, as a stale page is.
-        return _application_page(request, found, app, said=_LOST, status_code=409)
+        # The typed answers kept, unless a newer save won: then it is drawn,
+        # as for a stale page.
+        now = submissions.draft_of(application_id)
+        kept = sent if now is not None and now.revision == opened else None
+        return _application_page(request, found, app, sent=kept, said=_LOST, status_code=409)
     finally:
         session.close()
     if photo_refused:
@@ -455,7 +458,7 @@ async def withdraw_application(request: Request, exercise_id: str, application_i
     its dossier has *Results in*."""
     same_site(request)
     form = await request.form()
-    reason = str(form.get("reason", ""))
+    reason = str(form.get("reason", "")).replace("\0", "")
     return await run_in_threadpool(_withdraw, request, exercise_id, application_id, reason)
 
 

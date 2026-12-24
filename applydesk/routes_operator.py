@@ -218,7 +218,7 @@ def _panel_change(request: Request, action: str, ids: list[str], form: dict[str,
         session.commit()  # bind the actor first, as `_ops_change` does
 
         def first(key: str) -> str:
-            return form.get(key, [""])[0]
+            return form.get(key, [""])[0].replace("\0", "")
 
         if action == "save":
             revision = revision_of(first("revision"))
@@ -454,12 +454,19 @@ async def _page_json(request: Request, most: int = MAX_BODY) -> Any:
     return _json_of(body)
 
 
+#: A NUL as JSON writes one, not the six characters typed.
+_NUL = re.compile(r"(?<!\\)(?:\\\\)*\\u0000")
+
+
 def _json_of(body: bytes) -> Any:
     """A page's JSON; 400 when malformed: too deep, or holding half a
-    surrogate pair, which no database column takes."""
+    surrogate pair or a NUL, which Postgres takes in no text."""
     try:
         sent = json.loads(body)
-        json.dumps(sent, ensure_ascii=False).encode()
+        text = json.dumps(sent, ensure_ascii=False)
+        text.encode()
+        if _NUL.search(text):
+            raise ValueError("a NUL")
     except (ValueError, RecursionError):
         raise HTTPException(status_code=400) from None
     return sent
@@ -842,7 +849,7 @@ async def invitees_change(request: Request, exercise_id: str) -> Response:
     return await run_in_threadpool(_change_list, request, exercise_id, sent, invitees)
 
 
-def _listed_json(rows: tuple[candidates.Listed, ...]) -> list[dict[str, object]]:
+def _listed_json(rows: tuple[candidates.Listed, ...], zone: str) -> list[dict[str, object]]:
     return [
         {
             "id": c.id,
@@ -852,7 +859,7 @@ def _listed_json(rows: tuple[candidates.Listed, ...]) -> list[dict[str, object]]
             "email": c.email,
             "via": c.via,
             "verified": c.verified,
-            "added": clock.short(c.added_at),
+            "added": clock.short_at(c.added_at, zone),
         }
         for c in rows
     ]
@@ -1045,7 +1052,7 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
         {
             "said": said,
             "bad": list(bad),
-            "candidates": _listed_json(listed),
+            "candidates": _listed_json(listed, sample_data.timezone(exercise)),
             "directory": lookup.counts.as_dict(),
         }
     )
@@ -1685,17 +1692,14 @@ async def exercise_details(request: Request, exercise_id: str) -> Response:
     body = await request.body()
     if len(body) > MAX_BODY:
         raise HTTPException(status_code=413, detail=_TOO_LARGE)
-    try:
-        sent = json.loads(body)
-    except (ValueError, RecursionError):  # too deep a body reads as malformed
-        sent = None
+    sent = _json_of(body)
     return await run_in_threadpool(_save_details, request, exercise_id, sent)
 
 
 def _locks_hold(exercise: sample_data.Exercise, values: dict[str, Any]) -> None:
     """What the page locks, the server refuses too (cold read): a published
     exercise's code and who may apply (G2), and blind review once a stage
-    holding a gate is published (`locks.blind_lock`)."""
+    holding a gate is published or its session has opened (`locks.blind_lock`)."""
     if values["blind"] != exercise.blind and locks.blind_lock(exercise).fixed:
         raise _Refusal("blind", locks.blind_lock(exercise).reason)
     # By its state or its stages (Codex on cordware#230).

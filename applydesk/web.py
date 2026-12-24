@@ -23,7 +23,7 @@ from jinja2.runtime import Context
 from starlette.requests import HTTPConnection
 from starlette.responses import Response
 
-from applydesk import sample_data, tones, workflow
+from applydesk import clock, sample_data, tones, workflow
 from applydesk.gate import is_operator
 from applydesk.gate import viewer as gate_viewer
 from cordware import version
@@ -132,7 +132,7 @@ def back_link(return_to: str, fallback: tuple[str, str]) -> tuple[str, str]:
 # gate's card (AD1G amendment).
 _add_globals(templates.env, help_contact=sample_data.help_contact, timezone=sample_data.timezone)
 # Each state's chip tone, one map for every page (ruling 64, U1).
-_add_globals(templates.env, tone=tones.tone)
+_add_globals(templates.env, tone=tones.tone, short_at=clock.short_at)
 _add_globals(templates.env, email_anchor=workflow.email_anchor)
 
 APP_NAME = "Apply Desk"
