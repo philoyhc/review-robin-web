@@ -419,7 +419,8 @@ as the notifications mailbox").
   token, a secret, a message body or an address; each value is cut to its
   column's length. A row that cannot be written is logged and skipped: the
   log never stops the work it records. Rows are kept 30 days: each
-  write, and each clock pass, deletes the older ones. The card
+  write, and each clock pass, deletes the older ones, and a write whose
+  delete fails is kept and the failure logged. The card
   shows the newest 200, filtered by event (`?event=`, an unknown one
   showing all), times in Singapore time; `GET /mail-poc/diagnostics.csv`
   downloads every kept row, oldest first, times in UTC.

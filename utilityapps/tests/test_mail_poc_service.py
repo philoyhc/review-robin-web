@@ -5,7 +5,7 @@ retrying, and logging each step with no address, body or token."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import cast
 
 import pytest
@@ -105,6 +105,19 @@ def rows() -> list[MailPocSend]:
         return list(session.scalars(select(MailPocSend).order_by(MailPocSend.send_at)))
     finally:
         session.close()
+
+
+@pytest.fixture(autouse=True)
+def _log_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The log's own clock stands at `NOW`: a write prunes by it, and the
+    real one would drop this file's rows once it passes `NOW` + 30 days."""
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return NOW
+
+    monkeypatch.setattr(diaglog, "datetime", Frozen)
 
 
 def log_rows() -> list[DiagnosticEvent]:
