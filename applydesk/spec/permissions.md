@@ -29,7 +29,7 @@ what", Accounts Management, the Owners and operators card, the Operator Lobby).
 - **Fail closed, and say nothing.** A page someone may not reach is a 404,
   so it does not admit to existing. An action refused is said in words, never
   carried out in part.
-- **Every change is audited** (§8). No in-app action makes, demotes or
+- **Every change is audited** (§9). No in-app action makes, demotes or
   removes a super-admin.
 
 ## 2. Workspace roles
@@ -128,7 +128,6 @@ whole or not at all. *To build:* the purge (AD2D, with stored applications:
 | **Applicant** (*Candidate*, ruling 71) | their application | `/me`: the exercises open to them, their applications, and what is released to applicants, and what the released outcomes' *Candidates* views open of their own dossier | The pages read the signed-in person; `/me` is open to anyone signed in |
 | **Invitee** | being on the invite list of a Form whose *Who may apply* is *Invitees* (`applydesk/invitees.py`; "The Process page" in `applydesk/spec/applications.md`) | as an Applicant, for that exercise | `/me` admits them by it (`applydesk/eligibility.py`), and it is checked again on every start, save and submit |
 | **Evaluator** | a pair at a gate: their address (UPN, mail or email, casefolded) is the gate's pair for the dossier; membership of a panel a gate draws on is how the pairs are proposed | the dossiers they are paired with, `/me/…/dossiers/<id>` (a dossier's own ID, never its application's; a dossier created by hand has no page there yet), showing only what the views name ("Who reads which dossier item"), and the exercise page's *Dossiers to review* card, which also lists, read-only, those a released outcome reopens to them after their gate; they respond in Review Robin, never in Apply Desk | AD2E, AD4, AD5, AD2V |
-
 | **Observer** | named on an exercise as observing it (pre-positioned: the model has a place for them; nothing is built until a later segment) | `/me`: what the exercise grants observers, read-only, as Review Robin's observers read `/me/sessions/<id>/collation` | Later |
 
 An observer, as in Review Robin (`spec/participant_model.md`), is a
@@ -142,7 +141,7 @@ exercise and application pages under it are open to anyone signed in
 reads which dossier item"). Each page then answers the signed-in person's own
 records:
 
-- `/me` lists only the person's own applications, and an exercise only where they are invited, hold a dossier, or hold an application; an open call is listed once they start an application there. The exercise page itself still answers anyone its Form admits.
+- `/me` lists only the person's own applications, and an exercise only where they are invited, hold a dossier, hold an application, or have dossiers to review or reopened to them as an evaluator; an open call is listed once they start an application there. The exercise page itself still answers anyone its Form admits.
 - The exercise page (`/me/exercises/<id>`) answers someone whose Form admits
   them (`eligibility.may_apply`), who has an application there
   (`participant.may_see`), or who is paired with a dossier at a gate in its
@@ -158,7 +157,7 @@ records:
   reach (`participant.may_see`). Each is a same-site post, refused on the
   server whatever the page showed; a refusal is said in words, and a post for
   someone else's application is a 404. Starting, saving and submitting are
-  audited (§8).
+  audited (§9).
 - ***Select people*'s typeahead** (`/me/exercises/<id>/people`) answers only
   someone who may see the exercise and for whom *Start an application* is
   offered, and only for a pool a *Select people* question of the published
@@ -296,7 +295,9 @@ role, so every change has an Owner on record.
 
 ## 9. Audit
 
-Every change writes an `audit_event` with the actor.
+Every change writes an `audit_event` with the actor. The table holds the
+events about people and what they reach; the full list is in
+`applydesk/spec/architecture.md`, "Audit".
 
 | Event | When | Built |
 |---|---|---|
@@ -310,13 +311,8 @@ Every change writes an `audit_event` with the actor.
 | `exercise.operator_left` | an operator leaves | Yes |
 | `exercise.adopted` | an Admin or the super-admin adopts an exercise as Owner (not when already an Owner) | Yes |
 | `exercise.archived`, `exercise.restored`, `exercise.deleted` | an Owner archives (*Purge and archive* too, which only archives), restores, or deletes (*Delete* on the Lobby's panel); deleting is Owner-only, with no exception | Yes |
-| `exercise.settings_recorded`, `exercise.details_changed`, `exercise.duplicated` | a sample's settings recorded (the seed), changed (Details' *Lock*, the Lobby's *Save* and tag actions), or copied | Yes |
-| `exercise.process_saved`, `exercise.stage_reverted` | Process saved; a published stage reverted to draft by a save, with its reason | Yes |
-| `exercise.form_opened`, `exercise.form_closed` | Home's *Open form*, *Close form* | Yes |
 | `candidate.added`, `candidate.removed` | an entry added to an exercise's Create dossiers (`context.via`: `search` or `csv`) or taken off | Yes |
-| `dossier.viewed` | an evaluator's dossier page rendered, with the gates admitting it and the address matched | Yes |
-| `dossier.seeded`, `dossier.minted`, `dossier.retired` | the seed records the samples' dossiers; Create dossiers' entries are given dossiers; a removed entry's dossier is retired | Yes |
-| `exercise.dossiers_per_person_set` | the Form's *Max dossiers per person* saved with Process | Yes |
+| `dossier.viewed` | an evaluator's dossier page rendered, with the gates admitting it and the identity's addresses | Yes |
 | `invitee.added`, `invitee.removed` | someone put on a Form's invite list (`context.via`: `search` or `csv`) or taken off | Yes |
 | `person.promoted`, `person.demoted` | Admin granted, taken away; a Promote that lists someone also writes `person.admitted` | Yes |
 
