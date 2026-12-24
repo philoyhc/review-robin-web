@@ -202,9 +202,9 @@ def test_the_form_keeps_its_state_when_it_moves_stage() -> None:
         stored = process_store.load(session, OPEN)
         assert stored is not None
         (first,) = stored.stages
-        # The form moved on to a new draft stage after the published one.
+        # Its stage reverted (FA2), the form moved on to a new one after it.
         later = replace(first, key="", name="Next", status="Draft", columns=())
-        moved = (replace(first, form=False), later)
+        moved = (replace(first, form=False, status="Draft"), later)
         process_store.save(session, OPEN, moved, stored.revision, None)
         session.commit()
         assert process_store.form_state(session, OPEN) == "closed"
@@ -262,7 +262,7 @@ def test_the_form_keeps_its_state_when_removed_and_added_back_later() -> None:
         stored = process_store.load(session, OPEN)
         assert stored is not None
         (first,) = stored.stages
-        without = (replace(first, form=False),)
+        without = (replace(first, form=False, status="Draft"),)
         process_store.save(session, OPEN, without, stored.revision, None)
         session.commit()
         again = process_store.load(session, OPEN)

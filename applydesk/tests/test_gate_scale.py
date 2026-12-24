@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from applydesk import db, locks, process_save, process_store, sample_data, stages
 from applydesk.models import Exercise
+from applydesk.tests import _rr
 from applydesk.tests._timeline import patch_sample_timeline
 
 RA = "wa9juxbc2t"
@@ -102,8 +103,19 @@ def session() -> Iterator[Session]:
     s.close()
 
 
-def test_a_scale_round_trips_through_the_database(session: Session) -> None:
+def _drafts() -> tuple[stages.Stage, ...]:
+    """The sample's timeline, every stage a draft and no gate opened, so a
+    gate's settings may be edited (FA2)."""
     built = stages.plan_of(RA).stages
+    for st in built:
+        for c in st.columns:
+            if isinstance(c, stages.Gate):
+                _rr.put(RA, c.key, "")
+    return tuple(replace(st, status="Draft") for st in built)
+
+
+def test_a_scale_round_trips_through_the_database(session: Session) -> None:
+    built = _drafts()
     gate = next(c for st in built for c in st.columns if isinstance(c, stages.Gate) and c.fields)
     first = gate.fields[0]
     scaled = replace(
@@ -184,7 +196,7 @@ def test_the_page_offers_band_3_s_menu_and_marks_a_saved_scale(session: Session)
 
     from applydesk.tests._host import host_with
 
-    built = stages.plan_of(RA).stages
+    built = _drafts()
     gate = next(c for st in built for c in st.columns if isinstance(c, stages.Gate) and c.fields)
     scaled = replace(gate.fields[0], field=_scale(scale_labels="Weak|Fair|"))
     changed = replace(gate, fields=(scaled, *gate.fields[1:]))
