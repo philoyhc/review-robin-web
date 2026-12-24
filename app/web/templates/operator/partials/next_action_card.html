@@ -123,8 +123,14 @@
       </div>
     {% endif %}
     {% if is_setup_empty %}
-      {# State 1 #}
+      {# State 1. A linked application that takes the rosters sends them
+         itself, and the roster pages are read-only (findings C6,
+         2026-12-23). #}
+      {% if session | linked_locks("rosters") %}
+      <p>Session not fully set up. {% if not (setup_checklist.reviewers_ok and setup_checklist.reviewees_ok) %}The reviewers and reviewees come from {{ session | linked_name }}: send them from there. {% endif %}Make sure that the instruments have been set up before continuing.</p>
+      {% else %}
       <p>Session not fully set up. Make sure that reviewers, reviewees, relationships (optional), and instruments have been set up before continuing.</p>
+      {% endif %}
     {% elif is_draft %}
       {# State 2 — setup populated. A Prepare whose Validate step fails
          lands here too, with the failure signal line below; State 3

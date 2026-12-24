@@ -70,6 +70,12 @@ account you can switch to. Look at each at 1300px, in light and dark.
   card adds *Last invitation email failed.* and the reason under its facts,
   and the admin Outbox page shows the reason under the row.
 
+## A linked instrument's card (#4513)
+
+- [ ] **No delete tick.** On a session made by Apply Desk or the Calibrator,
+  the Instruments page has no *Yes, delete …* tick, and the space under the
+  instrument's card looks right.
+
 ## Smaller looks (#4405, #4236)
 
 - [ ] **System Status.** Its *Due next* card ends with *Scheduled sends

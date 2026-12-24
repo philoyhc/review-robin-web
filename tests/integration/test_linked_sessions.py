@@ -704,12 +704,15 @@ def test_the_page_shows_the_instrument_fixed(client: TestClient, db: Session) ->
     assert "data-linked-rule" in page and "data-linked-fields" in page
     assert "+Instrument</button>" not in page and ">Replicate</button>" not in page
     assert "+Page break</button>" not in page
+    # Nor the confirmation of a Delete it does not have (findings C3, 2026-12-23).
+    assert "Yes, delete <strong>" not in page
 
 
 def test_a_native_page_keeps_its_structure_controls(client: TestClient, db: Session) -> None:
     review_session, _ = _created(client, db, source_app="otherapp", files=_with_settings())
     page = client.get(_base(review_session)).text
     assert "data-linked-rule" not in page and "+Instrument</button>" in page
+    assert "Yes, delete <strong>" in page
 
 
 def test_the_mock_bundle_arrives_paired_and_in_its_timezone(
