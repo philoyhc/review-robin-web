@@ -281,11 +281,24 @@ ABOUT = "About"
 ABOUT_LINK: dict[str, str] = {"label": ABOUT, "path": "/about"}
 
 
+def own_path(back: str) -> bool:
+    """Whether ``back`` is a path under the application: one leading
+    slash, not Easy Auth's ``/.auth/…`` (the host's, which signs a person
+    out or in), no backslash, control character or trailing space (a
+    browser reads the first as a slash and drops the others), and no ``.``
+    or ``..`` segment, plain or as ``%2e``, which it resolves off the mount
+    (findings 2026-11-20 S11)."""
+    if not back.startswith("/") or back.startswith(("//", "/.auth/")):
+        return False
+    path = back.split("?", 1)[0].split("#", 1)[0]
+    if "\\" in path or back.endswith(" ") or any(c < " " for c in back):
+        return False
+    return all(seg.lower().replace("%2e", ".") not in (".", "..") for seg in path.split("/"))
+
+
 def about_back(return_to: str | None) -> str:
     """Where About goes back to: a path within the mount, else Home."""
-    if return_to and return_to.startswith("/") and not return_to.startswith(("//", "/\\")):
-        return return_to
-    return "/"
+    return return_to if return_to and own_path(return_to) else "/"
 
 
 def split_areas[A: Mapping[str, object]](areas: Iterable[A]) -> tuple[tuple[A, ...], tuple[A, ...]]:

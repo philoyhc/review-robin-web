@@ -93,7 +93,7 @@ The administrator should normally correct an **unlinked** roster record. Any pro
 
 ## 7. Graph permissions
 
-The delegated Graph permissions **`User.ReadBasic.All`** and **`Mail.Send`** are declared and tenant-consented, and Easy Auth's token store and login scopes are in place. Application code's Graph calls work in production for staff and student accounts alike; token refresh and a secondary alias have not been exercised. The deployment's own record is Cordware's private repository.
+The delegated Graph permissions **`User.ReadBasic.All`** and **`Mail.Send`** are declared and tenant-consented, and Easy Auth's token store and login scopes are in place. Application code's Graph calls work in production for staff and student accounts alike; an address that is only a secondary alias has not been exercised. The deployment's own record is Cordware's private repository.
 
 - A user is looked up by `GET /users/{userPrincipalName}`; a mail address is not a key there, so a lookup by mail uses `$filter=mail eq '…'`.
 - **Claims at the institution:** the sign-in name and the mail differ; `emailaddress` carries the mail, `preferred_username` the sign-in name, and `tenantid` is present, with no separate `upn` claim. So Cordware's `Identity.mail` (and `email`) is the mail address, `Identity.upn` is the sign-in name by its `preferred_username` fallback, and `tenant_id` is set (`cordware/spec/identity.md`). Rosters and admin lists hold mail addresses.
