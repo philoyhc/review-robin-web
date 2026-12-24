@@ -303,6 +303,14 @@ _APP_MAIL_FAILURE_COPY: dict[str, str] = {
 }
 
 
+#: The stored reasons after which the message may have gone all the same.
+UNCERTAIN_MESSAGES: frozenset[str] = frozenset(
+    copy[kind]
+    for copy in (_GRAPH_FAILURE_COPY, _APP_MAIL_FAILURE_COPY)
+    for kind in ("server", "network")
+)
+
+
 class AppMailSender(Protocol):
     """What the transport uses of the host's ``app_mail.AppSender``: its
     mailbox and a send."""

@@ -139,6 +139,11 @@
           <span class="pill pill-empty">—</span>
         {% endif %}
       </p>
+      {# Findings B1 (2026-12-23): why the last email failed, as the
+         sender stored it. #}
+      {% for kind in ["invitation", "reminder"] if kind in email_failures %}
+        <p class="muted" data-email-failure="{{ kind }}">Last {{ kind }} email failed. {{ email_failures[kind] }}</p>
+      {% endfor %}
     </div>
     {# Three branches, not two. `invite_url` is rebuilt from the token
        recovered by regex from the body of the most recent invitation

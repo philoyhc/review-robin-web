@@ -29,6 +29,9 @@
             <span class="pill pill-empty">{{ row.status }}</span>
           {% endif %}
         </p>
+        {% if row.status == "failed" and row.error_message %}
+          <p class="muted" data-outbox-failure>{{ row.error_message }}</p>
+        {% endif %}
         <p><strong>Subject:</strong> {{ row.subject }}</p>
         <pre class="code-block">{{ row.body }}</pre>
       </div>
