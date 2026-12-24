@@ -364,7 +364,7 @@ def _export(sent: bytes) -> Response:
         marks, weights, settings, tweaks = parse_request(body)
         loaded = parse_file(cast(dict[str, Any], body), marks)
         kind = cast(dict[str, Any], body).get("format")
-        if kind not in _TYPES:
+        if not isinstance(kind, str) or kind not in _TYPES:
             raise ValueError
     except (ValueError, RecursionError):  # too deep a body reads as malformed
         return _refused(400, "The request was not understood.")
@@ -397,7 +397,7 @@ def _export(sent: bytes) -> Response:
             "tweaks": len(out.tweaks),
         },
     )
-    return _download(data, f"{stem}_calibrated.{kind}", str(kind))
+    return _download(data, f"{stem}_calibrated.{kind}", kind)
 
 
 @router.get("/sample.{kind}", name="utilities_calibrator_sample")

@@ -92,6 +92,7 @@ def test_the_xlsx_export_has_its_calibration_sheet(client: TestClient) -> None:
     "over",
     [
         {"format": "pdf"},
+        {"format": ["csv"]},
         {"file": None},
         {"file": {**_body()["file"], "ids": ["A1"]}},
         {"file": {**_body()["file"], "weights": [40, 10, 60]}},
