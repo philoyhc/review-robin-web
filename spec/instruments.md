@@ -96,7 +96,7 @@ instrument, not a card flavour of its own.
 Top → bottom:
 
 1. **Page title** — "Instruments — {session name}" + the standard
-   operator session chrome (Workflow card, breadcrumbs).
+   operator session chrome (top nav, status row, breadcrumbs).
 2. **Guidance card and session status card**, side by side in a
    `.card-columns` pair — so the status card is **half-width**, not
    full.
@@ -572,8 +572,9 @@ restored whole before the change is recorded
 (`linked_instruments.restore_cut_texts`, run as `set_band2_state`'s
 `after_sync`), so a Save that changed nothing records nothing. A held
 field under a hidden parent takes the cascade's visibility, not compared.
-The per-field routes and the legacy `/band2-state` POST still refuse on
-every linked instrument, custom included.
+The per-field routes still refuse on every linked instrument, custom
+included. The legacy `/band2-state` POST ignores the response fields
+there, holds the dossier link and saves the rest.
 
 | Column | Link (operator label) | Vocabulary |
 |---|---|---|
@@ -614,7 +615,7 @@ is removed, a stored person-level rule also fails
 every reader that loads the rule set through the engine: the
 Assignments page names the instrument in a banner, Validate reports
 `instruments.rule_set_unloadable`, and Prepare reports a failure at
-Generate (findings E4, 2026-10-22).
+Generate.
 A Settings import refuses the same rules (`spec/csv_contracts.md` §3.3).
 
 A rule or boundary stored with a tag the card does not offer (a roster
@@ -1032,7 +1033,7 @@ Top-of-band intro card carrying:
   when the heading has none, so no blank line;
   a `data-intro-description-input` textarea when unlocked, which fits
   its text through `base.html`'s shared fit (`data-fit-box`, two rows at
-  least, no drag handle; author, 2026-11-16). The
+  least, no drag handle). The
   textarea binds to the card's `dfsave-{id}` form
   (`name="description"`), so its value commits with the bulk Save
   through the consolidated `/save` endpoint. When the card locks,

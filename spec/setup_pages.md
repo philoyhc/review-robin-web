@@ -2160,7 +2160,7 @@ blocks the import. Emits
 
 Its Upload card takes the replace, append and merge ticks of § *The
 Upload card's modes*; `append` and `merge` are read by the same import
-route. Bulk delete: `POST /operator/sessions/{id}/observers/delete-all`
+route. Delete all: `POST /operator/sessions/{id}/observers/delete-all`
 — emits `observers.deleted_all`.
 
 ## Out of scope for these pages

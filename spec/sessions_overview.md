@@ -20,7 +20,7 @@ archived-sessions child page.
 ## Page identity
 
 - **URL.** `/operator/sessions`. The operator's root page; reached
-  via the top-bar identity link or by signing in. `/` redirects
+  via the top bar's switcher (**Operator Lobby**) or by signing in. `/` redirects
   here for any authenticated operator.
 - **Title.** `Operator Lobby · Review Robin` (browser tab) +
   `Operator Lobby` (page H1).
@@ -674,9 +674,8 @@ lobby's `Go to Archive`. Breadcrumb:
 
 ## Out of scope
 
-- Multi-operator session sharing UI (operator membership is
-  currently set programmatically; there is no "Add operator"
-  button on this page).
+- Multi-operator session sharing UI — that is Session Home's Owners
+  card (`spec/session_owners.md`).
 - Bulk export of session data — that lives on the per-session
   Extract Setup card, on the Extract data Operations tab.
 - "Restore deleted session" — `delete_session` is a hard delete

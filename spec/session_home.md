@@ -388,7 +388,7 @@ plain `<label>` above its value:
   (optional)" and "Prompt to send reminders (optional)", each box's
   anchor and an example below it as helper text ("Offset from Start,
   e.g., -P1D, -PT2H"; "Offset from End, …"), with no placeholder and no
-  further line (author, 2026-11-15; the Create page reads the same). A
+  further line (the Create page reads the same). A
   Save checks them exactly as when on, and each pill still
   shows its resolved moment, now the moment the prompt comes due
   (`spec/lifecycle.md` §8.1, `spec/workflow_card.md` "Due prompts").
@@ -562,8 +562,7 @@ no sub-card, `.card` or `.bottom-grid`; Owners is a card of its own
   back, unless the reader prefers reduced motion — so every other
   navigation stays a plain load. A browser without view transitions
   skips the fade and keeps the scroll; without JS the reload lands at
-  the top of the page (before 19U Item 4 it landed at the card's top
-  edge). An in-place Lock, Unlock or Cancel rewrites `?editing` in the
+  the top of the page. An in-place Lock, Unlock or Cancel rewrites `?editing` in the
   address (`history.replaceState`), so a reload keeps the card's
   mode. The
   tag write runs **after** the config apply, so a save the card
@@ -628,7 +627,6 @@ State-conditional copy only — the card frame is constant:
 are wired. The pattern is documented here because it is the app's one
 shape for an inert card, and any future placeholder on any page must
 match it rather than invent a second. It is a **class, not a macro**.
-No live page uses the placeholder class today.
 
 - **Class:** `body.ui-v2 .card.placeholder` — `--surface-muted`
   background, with `--text-subtle` on both the heading and the body,

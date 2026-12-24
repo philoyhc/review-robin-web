@@ -50,6 +50,7 @@ the per-session chrome.
 | `/operator/sys-admin/sessions/{id}/outbox` | Inline per-session email outbox (sys-admin-gated). |
 | `/operator/sys-admin/sessions/{id}/audit-log` | Per-session audit-log viewer with filter strip + per-row pretty-printer. |
 | `/operator/sys-admin/users` | Workspace user / role management (three-tier operator ⊂ admin ⊂ super-admin, Segment 18S) — admit, revoke, promote, demote, remove, with super-admin-actor + protected-super-admin guards. |
+| `/operator/sys-admin/system` | System Status — read-only: the clock, what is due next, sending, and this instance. |
 
 #### Per-session pages
 

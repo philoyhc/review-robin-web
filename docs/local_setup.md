@@ -55,7 +55,7 @@ review-robin-web/
   cordware/                 The host: the entry point (main.py) that mounts RRW
                             at /reviewrobin, the Easy Auth identity parser
                             (identity.py), host settings and logging
-  app/                      Application code
+  app/                      Review Robin's application code
     main.py                 FastAPI app factory
     config.py               Pydantic settings (env vars)
     auth/                   Identity re-export and roles
@@ -63,7 +63,11 @@ review-robin-web/
       models/               the domain models (User, ReviewSession, ...)
     web/                    Routes and Jinja templates
 
-  alembic/                  Database migrations
+  applydesk/                Apply Desk
+  residentialapps/          Residential Operations and Support Logs
+  utilityapps/              Cordware Utilities
+
+  alembic/                  Review Robin's database migrations
     versions/               Migration files (do not edit after merge)
     env.py                  Reads database_url from app.config.settings
   alembic.ini               Alembic config (sqlalchemy.url left blank by design)
@@ -72,6 +76,7 @@ review-robin-web/
     db/                     Database/model tests with in-memory SQLite
 
   guide/                    Workplan and segment-level planning docs
+  spec/                     The contracts the code is held to
   docs/                     Project documentation (database, deployment, ...)
 
   .env.example              Template for local environment variables
@@ -92,13 +97,13 @@ The repo intentionally does not commit machine-specific files. You'll need:
 
 Without fake auth every RRW page but `/health`, `/reviewrobin/health` and
 `/reviewrobin/docs` returns 401, so copy
-the template and turn fake auth on:
+the template, which turns fake auth on:
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env`:
+It starts with these values; edit them as needed:
 
 ```text
 APP_ENV=local
@@ -159,7 +164,7 @@ pip install -e .[dev]
 
 # 4. Local environment variables
 cp .env.example .env
-# edit .env: set ALLOW_FAKE_AUTH=true (see §3)
+# fake auth is on in the template (see §3)
 
 # 5. Apply database migrations
 alembic upgrade head
