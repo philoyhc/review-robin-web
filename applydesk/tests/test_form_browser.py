@@ -401,7 +401,7 @@ def test_preview_opens_a_tab_with_the_form_as_it_stands(page: Page) -> None:
     assert tab.locator("[data-fb-preview-body]").get_by_label("Final title").count() == 1
 
 
-def test_preview_on_its_own_shows_the_sample_form(page: Page) -> None:
+def test_preview_on_its_own_shows_the_saved_form(page: Page) -> None:
     page.goto(PREVIEW)
     _the_applicant_form(page.locator("[data-fb-preview-body]"))
     assert "saved form" in (page.locator("[data-pv-source]").text_content() or "")

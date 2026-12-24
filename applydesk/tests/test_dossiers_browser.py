@@ -237,12 +237,15 @@ def test_ticked_rows_are_set_together(page: Page) -> None:
         assert _row(page, who).locator('[data-cell="g3"] [data-ap-adm]').text_content() == "Entered"
     # A draft has entered nothing: it is left alone.
     assert _row(page, "wen.novak").locator('[data-cell="g3"] [data-ap-adm]').count() == 0
-    # FB3: and named, as Apply rules and a CSV name what they skip.
+    # FB3: and named, once per reason; an entry with no dossier by its name.
     said = page.locator("[data-ap-said]")
-    assert said.inner_text().startswith("Not set: ") and "cannot be set" in said.inner_text()
-    page.locator("[data-ap-set-col]").select_option("g1")
+    assert " not set (a draft, or never admitted): " in said.inner_text()
+    # A cell as the server draws one whose gate's session has opened.
+    _row(page, "aisha.bello").locator('[data-cell="g3"] [data-ap-adm]').evaluate(
+        "el => el.setAttribute('data-ap-fixed', '')"
+    )
     page.locator("[data-ap-set]").click()
-    assert "is fixed: its Review Robin session has opened" in said.inner_text()
+    assert " not set (fixed, its Review Robin session has opened): " in said.inner_text()
 
 
 def test_the_header_tick_ticks_the_rows_in_view(page: Page) -> None:
