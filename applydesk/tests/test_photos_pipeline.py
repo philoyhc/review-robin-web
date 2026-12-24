@@ -172,7 +172,7 @@ def test_the_window_is_cut_at_its_own_size_and_matches_the_turned_photo(angle: f
     the window is the same size and the same picture at every angle."""
     image = _pattern()
     frame = Frame(500, 500, 400, angle=angle)
-    window = photos._window(image, frame)  # pyright: ignore[reportPrivateUsage]  -- the step under test
+    window = photos._window(image, frame)
     assert window.size == (400, 500)
     whole = image.rotate(-angle, resample=Image.Resampling.BICUBIC, center=(500, 500))
     expected = whole.crop((300, 250, 700, 750))

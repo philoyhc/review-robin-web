@@ -1341,7 +1341,7 @@ def test_an_exercise_whose_applications_came_from_elsewhere(
 ) -> None:
     """Ruling 15: no stage holds the application; the table is loaded
     upstream, so the timeline starts at its first gate."""
-    upstream = stages._STAGES[EX][1:]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    upstream = stages._STAGES[EX][1:]
     patch_sample_timeline(monkeypatch, EX, upstream)
     e = sample_data.exercise(EX)
     assert e is not None
@@ -1365,7 +1365,7 @@ def test_a_gate_stage_may_come_before_the_application(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Author, 2026-11-13: a gate first, its outcome deciding who may apply."""
-    model = stages._STAGES[EX]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[EX]
     patch_sample_timeline(monkeypatch, EX, (model[1], model[0], *model[2:]))
     e = sample_data.exercise(EX)
     assert e is not None
@@ -1384,7 +1384,7 @@ def test_an_application_stage_later_in_the_timeline_keeps_the_headers_aligned(
     """An application stage that is not first, an outcome after it: the
     groups sit at their places, once, and the group spans match the
     columns (the Form's stage, holding no column, has no group)."""
-    model = stages._STAGES[EX]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[EX]
     # An outcome is a stage of its own (segment AD2Z): it follows the Form.
     review, interview, selection = model[1], model[3], model[4]
     when = stages.span(stages.day(2026, 9, 1), stages.day(2026, 10, 15))
@@ -2550,7 +2550,7 @@ def test_create_dossiers_first_heads_the_rows_with_its_stage(
     with its stage's name and dates, as a form's stage does."""
     from dataclasses import replace
 
-    upstream = stages._STAGES[EX][1:]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    upstream = stages._STAGES[EX][1:]
     held = (replace(upstream[0], candidates=True), *upstream[1:])
     patch_sample_timeline(monkeypatch, EX, held)
     text = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
@@ -2565,7 +2565,7 @@ def test_create_dossiers_later_leaves_the_group_dossiers_not_from_elsewhere(
     stage, so the group reads *Dossiers* with no *From elsewhere*."""
     from dataclasses import replace
 
-    upstream = stages._STAGES[EX][1:]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    upstream = stages._STAGES[EX][1:]
     held = (upstream[0], replace(upstream[1], candidates=True), *upstream[2:])
     patch_sample_timeline(monkeypatch, EX, held)
     text = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
@@ -2578,7 +2578,7 @@ def test_a_form_stage_also_holding_create_dossiers_heads_the_rows(
 ) -> None:
     from dataclasses import replace
 
-    model = stages._STAGES[EX]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[EX]
     held = (replace(model[0], candidates=True), *model[1:])
     patch_sample_timeline(monkeypatch, EX, held)
     text = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text

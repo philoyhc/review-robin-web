@@ -230,12 +230,12 @@ def test_a_threshold_python_reads_but_a_rule_cannot_is_not_a_number(text: str) -
     """The cold read on rung 6: ``float`` reads ``1_000``, ``nan`` and
     ``inf``, which the engine would read as ``1`` or never hold; the
     check must flag each, as the deleted page check did."""
-    assert not stages._is_number(text)  # pyright: ignore[reportPrivateUsage]
+    assert not stages._is_number(text)
 
 
 @pytest.mark.parametrize("text", ["1000", " 2.5 ", "-3", "1e3"])
 def test_a_threshold_that_is_a_number_reads_as_one(text: str) -> None:
-    assert stages._is_number(text)  # pyright: ignore[reportPrivateUsage]
+    assert stages._is_number(text)
 
 
 def test_a_body_nested_too_deep_is_refused_not_a_500() -> None:

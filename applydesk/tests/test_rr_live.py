@@ -640,5 +640,5 @@ def test_text_no_database_takes_is_malformed(raw: bytes) -> None:
 
 
 def test_a_typed_backslash_u0000_is_only_text() -> None:
-    read = routes_operator._json_of  # pyright: ignore[reportPrivateUsage]  -- the check itself
+    read = routes_operator._json_of
     assert read(b'{"a": "\\\\u0000"}') == {"a": "\\u0000"}

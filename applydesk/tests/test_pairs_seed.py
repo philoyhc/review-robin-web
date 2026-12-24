@@ -137,7 +137,7 @@ def test_a_source_that_cannot_give_more_is_not_refilled_again() -> None:
     offers = (("one@x.co",), ("two@x.co", "three@x.co"))
     got = stages.fill((a, b), total, offers)
     held = list(got.evaluators)
-    assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    assert pairs._why_wrong((a, b), total, offers, "", held) == ""
 
 
 def test_a_cleared_flag_is_a_change() -> None:
@@ -186,9 +186,9 @@ def test_a_total_the_fill_cannot_meet_is_not_refilled_again() -> None:
     offers = (("one@x.co", "two@x.co", "three@x.co"), ("four@x.co",))
     got = stages.fill((a, b), total, offers)
     held = list(got.evaluators)
-    assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    assert pairs._why_wrong((a, b), total, offers, "", held) == ""
     # One evaluator fewer than the fill gives is short, and refilled.
-    assert pairs._why_wrong((a, b), total, offers, "", held[:-1])  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    assert pairs._why_wrong((a, b), total, offers, "", held[:-1])
 
 
 def test_an_evaluator_is_never_matched_to_a_bound_snapshot() -> None:
@@ -213,7 +213,7 @@ def test_an_evaluator_is_never_matched_to_a_bound_snapshot() -> None:
             RosterEntry(exercise_id=ex.id, person_id=member.id, name="Member", position=999)
         )
         session.flush()
-        ids = pairs._person_ids(session, ex, {"twin@example.edu", "member@example.edu"})  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+        ids = pairs._person_ids(session, ex, {"twin@example.edu", "member@example.edu"})
         assert ids["twin@example.edu"] != bound.id
         assert ids["member@example.edu"] == member.id
     finally:
@@ -269,7 +269,7 @@ def test_two_all_panels_sharing_a_member_are_not_refilled_again() -> None:
     offers = (("x@example.com",), ("x@example.com",))
     got = stages.fill((a, b), total, offers)
     held = list(got.evaluators)
-    assert pairs._why_wrong((a, b), total, offers, "", held) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    assert pairs._why_wrong((a, b), total, offers, "", held) == ""
 
 
 def test_a_refill_is_judged_under_the_load_it_would_see() -> None:
@@ -283,7 +283,7 @@ def test_a_refill_is_judged_under_the_load_it_would_see() -> None:
     got = stages.fill((a, b), total, offers, load=dict(load))
     held = list(got.evaluators)
     assert [e for e, _ in held] == ["x@x.co"]  # the load moved A to x, leaving B none
-    assert pairs._why_wrong((a, b), total, offers, "", held, load) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    assert pairs._why_wrong((a, b), total, offers, "", held, load) == ""
 
 
 def test_a_departed_hand_decision_still_counts_toward_the_load() -> None:
@@ -291,7 +291,7 @@ def test_a_departed_hand_decision_still_counts_toward_the_load() -> None:
     the gate, so they count toward the load a refill spreads by; a departed
     dossier no hand decided lets its pairs go, and they do not."""
     stored = {1: ["a@x.co"], 2: ["b@x.co"], 3: ["c@x.co"]}  # 1 entered, 2 and 3 departed
-    got = pairs._kept_load(stored, still={1}, fixed={2})  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    got = pairs._kept_load(stored, still={1}, fixed={2})
     assert got == {"a@x.co": 1, "b@x.co": 1}
 
 
@@ -301,12 +301,12 @@ def test_pairs_over_a_lowered_maximum_are_refilled() -> None:
     a = stages.Source("panel", "a", 1, 1)
     offers = (("y@x.co", "x@x.co"),)
     held = [("y@x.co", 0), ("x@x.co", 0)]
-    assert pairs._why_wrong((a,), stages.Total(1, 1), offers, "", held) == "Over a source's maximum"  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    assert pairs._why_wrong((a,), stages.Total(1, 1), offers, "", held) == "Over a source's maximum"
     wide = stages.Source("panel", "a", 0, 2)
     assert (
         pairs._why_wrong((wide,), stages.Total(1, 1), offers, "", held)
         == "Over the Total's maximum"
-    )  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    )
 
 
 def test_a_panel_named_on_two_rows_is_two_sources() -> None:
@@ -318,4 +318,4 @@ def test_a_panel_named_on_two_rows_is_two_sources() -> None:
     offers = (("x@x.co", "y@x.co"), ("x@x.co", "y@x.co"))
     got = stages.fill((a, again), total, offers)
     assert len(got.evaluators) == 2
-    assert pairs._why_wrong((a, again), total, offers, "", list(got.evaluators)) == ""  # pyright: ignore[reportPrivateUsage]  -- the rule itself
+    assert pairs._why_wrong((a, again), total, offers, "", list(got.evaluators)) == ""

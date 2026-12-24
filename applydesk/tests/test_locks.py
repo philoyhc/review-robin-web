@@ -144,7 +144,7 @@ def test_publishing_reads_the_outline_s_checks(monkeypatch: pytest.MonkeyPatch) 
     """Codex: a gate whose Total cannot hold, or a rule reading what is
     gone, blocks its stage as Process's Outline says."""
     e = _e(RA)
-    model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[RA]
     interviews, selection = model[3], model[4]
     (g3,), (o2,) = interviews.columns, selection.columns
     assert isinstance(g3, stages.Gate) and isinstance(o2, stages.Outcome) and o2.rule
@@ -163,7 +163,7 @@ def test_publishing_reads_each_source(monkeypatch: pytest.MonkeyPatch) -> None:
     """Codex: a source whose panel is gone gives no evaluators, whatever
     its Total, so the stage cannot be published."""
     e = _e(RA)
-    model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[RA]
     interviews = model[3]
     (g3,) = interviews.columns
     assert isinstance(g3, stages.Gate)
@@ -179,7 +179,7 @@ def test_a_reversed_range_is_no_dates(monkeypatch: pytest.MonkeyPatch) -> None:
     """Codex: an end before the start is refused at publishing, never
     completes a stage, and the timeline shows no dates for it."""
     e = _e(RA)
-    model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[RA]
     interviews = model[3]
     assert interviews.when is not None
     back = replace(interviews, when=stages.StageDates(interviews.when.end, interviews.when.start))
@@ -193,7 +193,7 @@ def test_publishing_reads_how_a_rule_compares(monkeypatch: pytest.MonkeyPatch) -
     """Codex: a result compared with what is not a number, or a combined
     result likewise, blocks the stage as Process's Outline says."""
     e = _e(RA)
-    model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[RA]
     selection = model[4]
     (o2,) = selection.columns
     assert isinstance(o2, stages.Outcome) and o2.rule
@@ -227,7 +227,7 @@ def test_items_fall_inside_their_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     """Author, 2026-11-18: each item's dates sit inside its stage's, and
     an outcome is due no sooner than the gates it reads close."""
     e = _e(RA)
-    model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[RA]
     interviews, selection = model[3], model[4]
     (g3,), (o2,) = interviews.columns, selection.columns
     assert isinstance(g3, stages.Gate) and isinstance(o2, stages.Outcome)
@@ -251,7 +251,7 @@ def test_an_outcome_reads_its_gates_wherever_they_sit(monkeypatch: pytest.Monkey
     """Codex: a gate in an earlier stage, read by an outcome in the next,
     still closes before the outcome is due."""
     e = _e(RA)
-    model = stages._STAGES[RA]  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    model = stages._STAGES[RA]
     interviews, selection = model[3], model[4]
     (g3,), (o2,) = interviews.columns, selection.columns
     assert isinstance(g3, stages.Gate) and isinstance(o2, stages.Outcome)
@@ -296,7 +296,7 @@ def test_a_released_outcome_carries_its_owed_emails(monkeypatch: pytest.MonkeyPa
     (o1,) = short.columns
     assert isinstance(o1, stages.Outcome)
     assert locks.release_lock(e, o1).owed == ""  # its emails are written
-    monkeypatch.setitem(workflow._WRITTEN, RA, frozenset())  # pyright: ignore[reportPrivateUsage]  -- a sample's shape
+    monkeypatch.setitem(workflow._WRITTEN, RA, frozenset())
     lock = locks.release_lock(e, o1)
     assert not lock.fixed and lock.owed.startswith("Write its emails on Emails first:")
 

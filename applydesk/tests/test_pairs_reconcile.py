@@ -319,8 +319,8 @@ def _offered(session: Session, source: stages.Source) -> tuple[str, ...]:
     offered it, read in ``session``."""
     exercise = session.scalars(select(Exercise).where(Exercise.public_id == GRANT)).one()
     app = applications.in_session(session, exercise.id)[0]
-    entered = pairs._Entered(1, app.dossier_id, app.email, app)  # pyright: ignore[reportPrivateUsage]  -- the fill's input
-    return pairs._offers(GRANT, (source,), {}, entered)[0]  # pyright: ignore[reportPrivateUsage]  -- the fill's input
+    entered = pairs._Entered(1, app.dossier_id, app.email, app)
+    return pairs._offers(GRANT, (source,), {}, entered)[0]
 
 
 def test_a_nominated_source_offers_whom_the_applicant_named() -> None:

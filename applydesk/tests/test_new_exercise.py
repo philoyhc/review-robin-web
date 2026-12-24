@@ -636,7 +636,7 @@ def test_form_holds_the_exercise_lock_while_it_checks_and_keeps_the_form(
     client = _client()
     made = _create(client)
     seen: list[str] = []
-    real_lock, real_form = panels_store.lock, routes_operator._form  # pyright: ignore[reportPrivateUsage]  -- watched, not replaced
+    real_lock, real_form = panels_store.lock, routes_operator._form
     monkeypatch.setattr(
         panels_store, "lock", lambda s, p: (seen.append("lock"), real_lock(s, p))[1]
     )

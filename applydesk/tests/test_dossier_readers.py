@@ -173,7 +173,7 @@ def test_extract_carries_a_create_dossiers_dossier_with_no_fields() -> None:
     found = sample_data.exercise(ex)
     assert found is not None
     header, rows = extract.applications(found)
-    assert header == extract.APPLICATION_KEYS + tuple(c.label for c in extract._questions(ex))  # pyright: ignore[reportPrivateUsage]  -- the form's own
+    assert header == extract.APPLICATION_KEYS + tuple(c.label for c in extract._questions(ex))
     assert [(r[0], r[3], r[4]) for r in rows] == [("", "cy@example.edu", "By hand")]
 
 

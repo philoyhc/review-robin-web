@@ -24,7 +24,7 @@ def _row(public_id: str, name: str | None, *, ago: int = 0) -> None:
     try:
         person = people.resolve(
             session,
-            seed._fake_identity(identity_settings),  # pyright: ignore[reportPrivateUsage]  -- the signed-in fake, as the seed binds it
+            seed._fake_identity(identity_settings),
         )
         actor = operators.Actor(person, is_super_admin=True)
         made = operators.create_exercise(session, actor, public_id, name)
@@ -100,8 +100,8 @@ def test_an_ordinary_exercise_starts_with_a_blank_form_and_emails() -> None:
 
     _row("k7m2p9q4re", "Blank")
     assert sample_data.form_is_empty("k7m2p9q4re")
-    assert workflow._blank_emails("k7m2p9q4re")  # pyright: ignore[reportPrivateUsage]  -- the rule itself
-    assert not workflow._blank_emails(sample_data.EXERCISES[0].public_id)  # pyright: ignore[reportPrivateUsage]  -- as above
+    assert workflow._blank_emails("k7m2p9q4re")
+    assert not workflow._blank_emails(sample_data.EXERCISES[0].public_id)
 
 
 def test_diagnostics_lists_ordinary_exercises() -> None:
@@ -169,7 +169,7 @@ def test_another_operator_s_drafts_stay_theirs_until_they_add_you() -> None:
     # Ben adds the viewer as an operator: now it is theirs to see too.
     session = db.new_session()
     try:
-        me = people.resolve(session, seed._fake_identity(identity_settings))  # pyright: ignore[reportPrivateUsage]  -- the signed-in fake
+        me = people.resolve(session, seed._fake_identity(identity_settings))
         found = exercises.row(session, "k7m2p9q4rj")
         ben = session.get(Person, ben_id)
         assert me is not None and found is not None and ben is not None

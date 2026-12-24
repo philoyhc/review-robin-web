@@ -172,6 +172,6 @@ def install(monkeypatch: pytest.MonkeyPatch) -> str:
         return kept(public_id, gate_key)
 
     monkeypatch.setattr(rr_store, "kept", kept_or_fellowship)
-    monkeypatch.setitem(workflow._SENDS, EX, SENDS)  # pyright: ignore[reportPrivateUsage]  -- as above
-    monkeypatch.setitem(workflow._WRITTEN, EX, WRITTEN)  # pyright: ignore[reportPrivateUsage]  -- as above
+    monkeypatch.setitem(workflow._SENDS, EX, SENDS)
+    monkeypatch.setitem(workflow._WRITTEN, EX, WRITTEN)
     return EX

@@ -15,8 +15,8 @@ from applydesk import pairs, stages
 def patch_sample_timeline(
     monkeypatch: pytest.MonkeyPatch, exercise_id: str, timeline: tuple[stages.Stage, ...]
 ) -> None:
-    monkeypatch.setitem(stages._STAGES, exercise_id, timeline)  # pyright: ignore[reportPrivateUsage]  -- a test's sample
-    real = stages._stored_stages  # pyright: ignore[reportPrivateUsage]  -- wrapped, not replaced
+    monkeypatch.setitem(stages._STAGES, exercise_id, timeline)
+    real = stages._stored_stages
 
     def stored(public_id: str) -> tuple[stages.Stage, ...] | None:
         if public_id == exercise_id:
