@@ -5,11 +5,12 @@ retrying, and logging each step with no address, body or token."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import cast
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from cordware.app_mail import (
     AppMailError,
@@ -104,6 +105,19 @@ def rows() -> list[MailPocSend]:
         return list(session.scalars(select(MailPocSend).order_by(MailPocSend.send_at)))
     finally:
         session.close()
+
+
+@pytest.fixture(autouse=True)
+def _log_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The log's own clock stands at `NOW`: a write prunes by it, and the
+    real one would drop this file's rows once it passes `NOW` + 30 days."""
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return NOW
+
+    monkeypatch.setattr(diaglog, "datetime", Frozen)
 
 
 def log_rows() -> list[DiagnosticEvent]:
@@ -268,6 +282,24 @@ def test_rows_older_than_thirty_days_are_pruned() -> None:
     diaglog.record("mail_poc", "send.queued", "ok", now=NOW - timedelta(days=31))
     diaglog.record("mail_poc", "send.queued", "ok", now=NOW - timedelta(days=29))
     run(FakeAppMailer(), NOW)
+    assert len(log_rows()) == 1
+
+
+def test_writing_a_row_prunes_the_old_ones_with_no_clock() -> None:
+    """Finding U5 of 2026-12-23: the token and scope checks write rows
+    with the clock off, so a write prunes too."""
+    diaglog.record("mail_poc", "check.token", "ok", now=NOW - timedelta(days=31))
+    diaglog.record("mail_poc", "check.token", "ok", now=NOW - timedelta(days=29))
+    diaglog.record("mail_poc", "check.scope", "ok", now=NOW)
+    assert [r.event for r in log_rows()] == ["check.token", "check.scope"]
+
+
+def test_a_failed_prune_keeps_the_row_just_written(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*_: object) -> int:
+        raise SQLAlchemyError("no")
+
+    monkeypatch.setattr(diaglog, "prune", broken)
+    diaglog.record("mail_poc", "check.token", "ok", now=NOW)
     assert len(log_rows()) == 1
 
 
