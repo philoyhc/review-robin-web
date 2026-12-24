@@ -141,6 +141,7 @@ commit.
 | `.claude/agents/diff-reviewer.md` | adapt | — | project name in line 1, check 4's seams (routes_operator/_shared.py, base.html) |
 | `.claude/agents/spec-writer.md` | adapt | — | cites this project's specs and close procedure; re-point once your spec/ has a second file |
 | `.claude/skills/segment-plan/SKILL.md` | verbatim | — | the plan / item / close procedure |
+| `.claude/skills/babysit-merge/SKILL.md` | adapt | — | the merge-as-you-go procedure; re-point its gates, app folders and local URL |
 | `.claude/hooks/session-start.sh` | adapt | — | builds the 3.12 venv the pre-PR gate needs; retarget the node-warning comment at your own JS-parsing test |
 | `.claude/settings.json` | verbatim | — | registers the SessionStart hook; project-relative, so it needs no edit |
 | `guide/segment_plan_template.md` | verbatim | — | the shape every plan copies |
@@ -229,6 +230,14 @@ these are the details that matter.
   neighbours respect, a hand-rolled thing the codebase has a helper for".
 - **`.claude/agents/spec-writer.md`.** Leave as is until `spec/` has a
   second file; then re-point the paths it cites.
+- **`.claude/skills/babysit-merge/SKILL.md`.** `CLAUDE.md` "Working
+  approach" sends every build through it, so it comes with the kit. The
+  loop, the stop conditions and the hand-off report are the practice and
+  stay. Re-point what names this project: the `tools/ci_lanes.py`,
+  `pyright` and inline-scripts and index-currency test lines (none comes
+  with the kit), the `cordware/` example and the browser checklist's URL.
+  Without Postgres, drop its `CI - Postgres` lines with the workflow;
+  without Codex installed, drop Stage 3 and its merge conditions.
 - **`.github/workflows/ci.yml`.** Delete the *Install Chromium* step and
   the `RRW_REQUIRE_BROWSER` env on the test step until the project has a
   `tests/browser/`: the step runs `python -m playwright`, which the step-4

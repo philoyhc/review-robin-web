@@ -80,6 +80,12 @@ MANIFEST: tuple[tuple[str, str, str, str], ...] = (
     ),
     (".claude/skills/segment-plan/SKILL.md", "verbatim", "", "the plan / item / close procedure"),
     (
+        ".claude/skills/babysit-merge/SKILL.md",
+        "adapt",
+        "",
+        "the merge-as-you-go procedure; re-point its gates, app folders and local URL",
+    ),
+    (
         ".claude/hooks/session-start.sh",
         "adapt",
         "",
