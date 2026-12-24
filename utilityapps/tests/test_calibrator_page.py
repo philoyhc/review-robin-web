@@ -215,6 +215,18 @@ def test_a_number_that_is_not_finite_is_refused(client: TestClient, text: str) -
     assert response.status_code == 400
 
 
+@pytest.mark.parametrize("path", [CALC, "/utilities/calibrator/export"])
+@pytest.mark.parametrize(
+    "raw",
+    [json.dumps({**_body(), "weights": [10**400, 1, 1]}), "[" * 200_000],
+    ids=["huge", "deep"],
+)
+def test_a_body_no_page_sends_is_refused(client: TestClient, path: str, raw: str) -> None:
+    """A whole number past a float's range, and nesting too deep to read."""
+    response = client.post(path, content=raw, headers={**H, "Content-Type": "application/json"})
+    assert response.status_code == 400
+
+
 def test_a_true_row_is_not_an_index(client: TestClient) -> None:
     body = _body(tweaks=[{"row": True, "column": 0, "value": 70, "seen": None}])
     assert client.post(CALC, json=body, headers=H).status_code == 400

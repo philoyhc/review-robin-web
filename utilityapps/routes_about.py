@@ -10,16 +10,14 @@ from starlette.responses import Response
 
 from cordware.identity import current_identity
 from cordware.version import app_version
-from utilityapps.web import templates
+from utilityapps.web import own_path, templates
 
 router = APIRouter()
 
 
 def _back(return_to: str | None) -> str:
     """A path within the mount to go back to, else the index."""
-    if return_to and return_to.startswith("/") and not return_to.startswith(("//", "/\\")):
-        return return_to
-    return "/"
+    return return_to if return_to and own_path(return_to) else "/"
 
 
 @router.get("/about", name="utilities_about")

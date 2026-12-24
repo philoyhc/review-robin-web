@@ -122,6 +122,29 @@ def test_about_shows_utilities_own_version(
     )
 
 
+@pytest.mark.parametrize(
+    "back",
+    [
+        "/.auth/logout?post_logout_redirect_uri=/",
+        "/././applydesk/",
+        "/../applydesk/",
+        "/%2E%2e/applydesk/",
+        "/\\evil.example",
+        "/x\\..\\..\\applydesk/",
+        "/.\t./applydesk/",
+        "email-check/",
+    ],
+)
+def test_about_never_goes_back_off_the_mount(client: TestClient, back: str) -> None:
+    about = client.get("/utilities/about", params={"return_to": back}).text
+    assert 'href="/utilities/" data-account-back' in about
+
+
+def test_about_goes_back_with_its_query(client: TestClient) -> None:
+    about = client.get("/utilities/about", params={"return_to": "/calibrator/?sample=1"}).text
+    assert 'href="/utilities/calibrator/?sample=1" data-account-back' in about
+
+
 def test_about_from_a_posted_result_goes_back_to_the_tool(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

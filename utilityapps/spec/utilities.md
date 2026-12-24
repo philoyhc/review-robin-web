@@ -110,8 +110,9 @@ Segment U8 (`utilityapps/guide/archive/segment_U8_admin_and_grants.md`).
 `/about` (`utilityapps/routes_about.py`): one line on what Utilities is and
 its version, `UTILITIES_VERSION` (else `APP_VERSION`, else `dev`;
 `spec/settings_inventory.md`). It goes back to `return_to` when that is a
-path within the mount (one starting `/` but not `//` or `/\`), else to
-All tools. The menu records the page it was opened from as `return_to`;
+path within the mount (`own_path` in `utilityapps/web.py`: one starting `/`
+but not `//` or `/.auth/`, with no backslash, control character or dot
+segment), else to All tools. The menu records the page it was opened from as `return_to`;
 on a page a form posted, that is the tool's own page above it (the path's
 parent), which a GET reaches.
 
@@ -131,6 +132,7 @@ from the account menu's *Admin* entry (`cordware/spec/header_chrome.md`
   nobody. A pick's object ID is used only if the lookup returns it; the
   object ID the directory gives is what is stored. Someone already listed
   keeps their row (their snapshots refresh); a new row starts with no tools.
+  A name is kept to 200 characters.
 - **Refused, with the reason beside the address** and the rest still added:
   an address the directory does not know (the list holds only real
   accounts), one that more than one account has and the page did not pick,

@@ -81,7 +81,10 @@ def local_time(value: str) -> datetime:
         raise Refused(f"“{value[:40]}” is not a date and time.") from None
     if naive.tzinfo is not None:
         raise Refused("Give the time without a zone: it is read as Singapore time.")
-    return naive.replace(tzinfo=LOCAL).astimezone(UTC)
+    try:
+        return naive.replace(tzinfo=LOCAL).astimezone(UTC)
+    except OverflowError:  # the first hours of year 1 have no UTC form
+        raise Refused(f"“{value[:40]}” is not a date and time.") from None
 
 
 def _times(values: Sequence[str], now: datetime) -> tuple[datetime, ...]:
