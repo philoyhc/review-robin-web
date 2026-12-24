@@ -93,13 +93,13 @@
       <div class="lb-exp-foot">
         <div class="lb-purge"><label><input type="checkbox" name="confirm" value="yes" data-lb-confirm> <strong>Yes, delete</strong></label><span class="sep" aria-hidden="true">|</span><span class="muted">Archive after purging</span>
           <span class="muted" data-lb-owner-note role="status">Purge and archive and Delete are an Owner's.</span>
-          {% for p in ("Applications", "Dossiers", "Audit log") %}<label><input type="checkbox" disabled title="Purging waits for stored applications: Purge and archive archives only"> {{ p }}</label>{% endfor %}</div>
+          {% for p in ("Applications", "Dossiers", "Audit log") %}<label><input type="checkbox" disabled title="Purging is not built yet: Purge and archive archives only"> {{ p }}</label>{% endfor %}</div>
         <div class="lb-btns" data-lb-one>
           <button class="btn btn-secondary" type="submit" name="action" value="save">Save</button>
           <button class="btn btn-secondary" type="button" data-lb-cancel>Cancel</button>
-          <button class="btn btn-secondary" type="button" disabled title="Duplicating the whole setup waits for its stages, forms and applications to be stored; Duplicate settings only copies the settings and tags">Duplicate</button>
+          <button class="btn btn-secondary" type="button" disabled title="Duplicating the whole setup is not built yet; Duplicate settings only copies the settings and tags">Duplicate</button>
           <button class="btn btn-secondary" type="submit" name="action" value="duplicate" formnovalidate>Duplicate settings only</button>
-          <button class="btn btn-alert" type="submit" name="action" value="archive" title="Archives only: purging waits for stored applications" data-lb-archive>Purge and archive</button>
+          <button class="btn btn-alert" type="submit" name="action" value="archive" title="Archives only: purging is not built yet" data-lb-archive>Purge and archive</button>
           <button class="btn btn-destructive" type="submit" name="action" value="delete" data-lb-delete>Delete</button>
         </div>
         <div class="lb-btns" data-lb-many hidden>
@@ -108,7 +108,7 @@
           <button class="btn btn-secondary" type="button" data-lb-none>Unselect all</button>
           <button class="btn btn-secondary" type="submit" name="action" value="add_tags">All tags to all</button>
           <button class="btn btn-secondary" type="submit" name="action" value="remove_tags">Remove from all</button>
-          <button class="btn btn-alert" type="submit" name="action" value="archive" title="Archives only: purging waits for stored applications" data-lb-archive>Purge and archive all</button>
+          <button class="btn btn-alert" type="submit" name="action" value="archive" title="Archives only: purging is not built yet" data-lb-archive>Purge and archive all</button>
           <button class="btn btn-destructive" type="submit" name="action" value="delete" data-lb-delete>Delete all</button>
         </div>
       </div>

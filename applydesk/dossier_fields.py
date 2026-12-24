@@ -392,7 +392,10 @@ def save(
             raise Refused(
                 f"“{row.label}” holds values from an upload: its type cannot change.", "in_use"
             )
-        broken = next((v for v in held if check(replace(f, required=False), v)), None)
+        # A value today's rules already refuse, uploaded under looser ones,
+        # is not this change's to break (AP8's cold read).
+        was, now_ = (replace(x, required=False) for x in (_field(row), f))
+        broken = next((v for v in held if check(now_, v) and not check(was, v)), None)
         if broken is not None:
             raise Refused(
                 f"“{row.label}” holds values from an upload this change would no longer take, "

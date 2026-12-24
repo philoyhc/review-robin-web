@@ -383,6 +383,8 @@ def step(
             raise Refused(
                 f"{no} (invalid_setup): {why or 'the gate is not ready'}.", "invalid_setup"
             )
+    if kind == "resend" and (why := workflow.gate_unready(sample.public_id, gate_key)):
+        raise Refused(f"{no} (invalid_setup): {why}.", "invalid_setup")
     bundle = make_bundle()
     digest = bundle.digest()
     if kind == "resend":

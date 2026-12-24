@@ -293,7 +293,16 @@ def gate_state(exercise_id: str, key: str) -> tuple[str, str]:
     sent = gate_sent(exercise_id, key)
     if sent[0] != "Not sent":
         return sent
-    gate = next(
+    gate = _planned(exercise_id, key)
+    if gate is None:
+        return ("Not ready", "")
+    why = gate_readiness(exercise_id, gate)
+    return ("Not ready", why) if why else ("Ready", "")
+
+
+def _planned(exercise_id: str, key: str) -> stages.Gate | None:
+    """The gate Process plans under ``key``, else None."""
+    return next(
         (
             c
             for c in stages.plan_of(exercise_id).columns
@@ -301,14 +310,21 @@ def gate_state(exercise_id: str, key: str) -> tuple[str, str]:
         ),
         None,
     )
-    if gate is None:
-        return ("Not ready", "")
-    why = gate_readiness(exercise_id, gate)
-    return ("Not ready", why) if why else ("Ready", "")
+
+
+def gate_unready(exercise_id: str, key: str) -> str:
+    """``gate_readiness`` by key, whatever has been sent: a sent gate's
+    state reads "Sent", and a re-send meets the same check (FB1)."""
+    gate = _planned(exercise_id, key)
+    return (
+        "The gate is no longer in the process"
+        if gate is None
+        else gate_readiness(exercise_id, gate)
+    )
 
 
 def gate_readiness(exercise_id: str, gate: stages.Gate) -> str:
-    """Why a gate not yet sent is not ready, else "" (rulings 24, 27, 34),
+    """Why a gate is not ready to send or re-send, else "" (rulings 24, 27, 34),
     the first reason in this order: its stage published; a result; its
     evaluators; every submitted row's entry decided, at least one entered;
     every dossier entered assigned, none short; and, under *Suggested,

@@ -485,7 +485,7 @@ stated here.
     when only some are ticked.
     - **One row ticked**: *Name*, *Exercise code* and *Tags* (filled from the
       row), *Yes, delete*, *Archive after purging* with Applications,
-      Dossiers and Audit log (disabled: purging waits for AD2D); buttons
+      Dossiers and Audit log (disabled: purging is not built); buttons
       *Save*, *Cancel*, *Duplicate*, *Duplicate settings only*, *Purge and
       archive* (Outline-amber), *Delete* (Destructive). There is no deadline field: an exercise's dates
       are its stages', set on Process.
@@ -526,11 +526,11 @@ stated here.
       viewer. It is made as *New exercise* makes one (`exercises.make`: the
       same refusals and the same cap, "Ordinary exercises"), and lands on its
       Home. *Duplicate*, which would copy
-      the whole setup, stays disabled: it waits for stages, forms and
-      applications to be stored (AD2C–AD2F).
-    - *Purge and archive* **archives only**: purging waits for AD2D's stored
-      applications, so the Archive after purging boxes stay disabled and the
-      button's title says so.
+      the whole setup, stays disabled until its own segment builds it
+      (`applydesk/guide/todo_master.md`).
+    - *Purge and archive* **archives only**: purging is to build after
+      AD7, so the Archive after purging boxes stay disabled and the button's
+      title says so.
     - *Delete* asks first (*Yes, delete* must be ticked, else *Not
       deleted*). The exercise leaves every page, and its row, grants and
       audit trail stay (nothing is hard-deleted).
@@ -775,8 +775,10 @@ stated here.
       marks each question with its reason. The checks:
       - required means not blank;
       - String: its min and max length;
-      - Integer and Decimal: a number (a whole one for Integer) within min and
-        max, on the step counted from min (0 when none);
+      - Integer and Decimal: a number written plainly, in the digits 0 to 9 with an
+        optional minus sign and, for Decimal, a point (never `1e1`, `1_0` or
+        `+5`), within
+        min and max, on the step counted from min (0 when none);
       - List: *Choose one* exactly one of the options, *Choose any* each
         value one of them;
       - Select people: between min and max distinct people (an address in any
@@ -2230,8 +2232,7 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
 - **Notes are derived on read**, never stored. An outcome's: the day it was
   decided, or *Set by hand: <reason>* when a hand change has a reason (a
   reason is optional). A gate's: its headline result's text, or the same hand
-  note. Notes on a gate's session state (*Not yet sent*) are not shown until
-  AD2T stores that state.
+  note.
 - **Retired** dossiers leave the grid and keep their rows; so do the cells of
   a gate or outcome removed on Process.
 - **Release per audience.** *Released* is saved by the same Lock: on records a
@@ -2803,8 +2804,8 @@ seeded sample answers. Downloads are not logged yet (AD3).
     `dossier_id`, applicant and email from its entry, no answers, and its field
     values; an application's field columns are blank. *Last applications* is each applicant's
     last submitted one (Dossiers', ruling 13); *All applications* every
-    submitted one; *Drafts* adds drafts, never a withdrawn application. It
-    always names its applicants. A list answer is one cell, items joined by
+    submitted one; *Drafts* adds every draft, one whose applicant has also
+    submitted included, never a withdrawn application. It always names its applicants. A list answer is one cell, items joined by
     `; ` (Select people: the nominees); a photo its file name. An
     application holding stored answers (`application.answers`) writes those,
     by question key. For one that holds none, where the

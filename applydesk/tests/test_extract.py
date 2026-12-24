@@ -49,6 +49,27 @@ def test_applications_csv_a_row_per_application(client: TestClient) -> None:
     assert {r[4] for r in drafts[1:]} == {"Submitted", "Draft"} and len(drafts) - 1 == 103
 
 
+def test_last_applications_with_drafts_adds_every_draft() -> None:
+    """FB4: a draft is added though its applicant has submitted another."""
+    from applydesk import extract, stages
+    from applydesk.tests.test_dossiers import _timed
+
+    held = (
+        _timed("aa", "2026-09-03T08:00+00:00", "2026-09-03T09:00+00:00"),
+        _timed("bb", "2026-09-04T08:00+00:00", "2026-09-04T09:00+00:00"),
+        _timed("cc", "2026-09-05T08:00+00:00", None),
+    )
+    plan = stages.Plan((), tuple(stages.Row(stages.dossier_of(a), {}) for a in held))
+
+    def keys(rows: str, drafts: bool) -> list[str]:
+        return [r.dossier.key for r in extract._shown(plan, rows, drafts)]
+
+    assert keys("last", False) == ["bb"]
+    assert keys("last", True) == ["bb", "cc"]
+    assert keys("all", False) == ["aa", "bb"]
+    assert keys("all", True) == ["aa", "bb", "cc"]
+
+
 def test_a_gate_csv_by_pair_or_by_application(client: TestClient) -> None:
     pairs = _rows(client.get(f"{BASE}/gate_g1.csv").content)
     assert pairs[0] == ["dossier_id", "evaluator", "evaluator_email", "Score", "Comment"]
@@ -243,6 +264,7 @@ def test_zip_all_names_no_one_by_default_on_a_sensitive_exercise(client: TestCli
 def test_a_cell_never_runs_as_a_formula() -> None:
     assert extract.safe("=HYPERLINK(1)") == "'=HYPERLINK(1)"
     assert extract.safe("@SUM(A1)") == "'@SUM(A1)" and extract.safe("+44 20") == "'+44 20"
+    assert extract.safe("-.5") == "-.5" and extract.safe("+5") == "'+5"
     assert extract.safe("-1") == "-1" and extract.safe("3.81") == "3.81"
     assert extract.safe("- a list") == "'- a list"
     body = extract.csv_bytes((("a",), [["=1+1"]])).decode("utf-8-sig")
