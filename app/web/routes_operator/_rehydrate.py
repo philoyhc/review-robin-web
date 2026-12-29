@@ -160,6 +160,8 @@ def rehydrate_validate(
         # Only a clean set is worth stashing — the Rehydrate button gates
         # on the same verdict, so a failed run has nothing to commit.
         token = rehydrate_stash.put(db, payload=pack_file_set(collected), user=user)
+        # Rehydrate is the next request, so the stash must outlive this one.
+        db.commit()
     return _render(request, user, report=report, token=token)
 
 

@@ -200,6 +200,25 @@ def test_commit_rebuilds_session_from_extract(client: TestClient, db: Session) -
     assert db.execute(select(RehydrateStash)).scalars().first() is None
 
 
+def test_validate_keeps_the_stash_for_the_next_request(client: TestClient, db: Session) -> None:
+    """The app closes its session after each request, which discards
+    whatever was not committed; the shared test session hides that, so
+    the rollback here stands in for it."""
+    rs = _seed(db)
+    files = _file_set(db, rs)
+    db.commit()
+    token = _validate_for_token(client, files)
+    db.rollback()
+
+    response = client.post(
+        "/operator/sessions/rehydrate/commit",
+        data={"token": token},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+
+
 def test_commit_twice_derives_collision_name(client: TestClient, db: Session) -> None:
     rs = _seed(db)
     files = _file_set(db, rs)
