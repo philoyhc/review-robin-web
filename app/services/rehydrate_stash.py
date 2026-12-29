@@ -40,7 +40,10 @@ def _as_aware_utc(value: datetime) -> datetime:
 
 
 def put(db: Session, *, payload: bytes, user: User) -> str:
-    """Stash ``payload`` for ``user`` and return its opaque token."""
+    """Stash ``payload`` for ``user`` and return its opaque token.
+    Sweeps expired stashes first, so an abandoned one goes at the next
+    upload; the caller commits."""
+    sweep(db)
     token = secrets.token_urlsafe(_TOKEN_BYTES)
     db.add(
         RehydrateStash(

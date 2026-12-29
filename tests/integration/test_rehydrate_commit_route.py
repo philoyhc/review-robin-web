@@ -219,6 +219,46 @@ def test_validate_keeps_the_stash_for_the_next_request(client: TestClient, db: S
     assert response.status_code == 303
 
 
+def _age_stash(db: Session, token: str) -> None:
+    row = db.execute(select(RehydrateStash).where(RehydrateStash.token == token)).scalar_one()
+    row.created_at = dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)
+    db.commit()
+
+
+def _stash_tokens(db: Session) -> list[str]:
+    db.rollback()  # as the app's session close does
+    return list(db.execute(select(RehydrateStash.token)).scalars())
+
+
+def test_an_expired_stash_is_deleted_when_read(client: TestClient, db: Session) -> None:
+    rs = _seed(db)
+    files = _file_set(db, rs)
+    db.commit()
+
+    token = _validate_for_token(client, files)
+    _age_stash(db, token)
+    response = client.post("/operator/sessions/rehydrate/commit", data={"token": token})
+    assert "upload expired" in response.text
+    assert _stash_tokens(db) == []
+
+    token = _validate_for_token(client, files)
+    _age_stash(db, token)
+    response = client.get(f"/operator/sessions/rehydrate/dropped.csv?token={token}")
+    assert response.status_code == 404
+    assert _stash_tokens(db) == []
+
+
+def test_validate_sweeps_an_abandoned_stash(client: TestClient, db: Session) -> None:
+    rs = _seed(db)
+    files = _file_set(db, rs)
+    db.commit()
+    _age_stash(db, _validate_for_token(client, files))
+
+    token = _validate_for_token(client, files)
+
+    assert _stash_tokens(db) == [token]
+
+
 def test_commit_twice_derives_collision_name(client: TestClient, db: Session) -> None:
     rs = _seed(db)
     files = _file_set(db, rs)

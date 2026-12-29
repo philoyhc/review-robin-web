@@ -210,6 +210,7 @@ def rehydrate_commit(
     """
     payload = rehydrate_stash.get(db, token=token or "", user=user)
     if payload is None:
+        db.commit()  # keeps ``get``'s delete of an expired stash
         report = RehydrateReport(
             ok=False,
             errors=[
@@ -294,6 +295,7 @@ def rehydrate_dropped_csv(
     bookmarked past the TTL simply expires."""
     payload = rehydrate_stash.get(db, token=token or "", user=user)
     if payload is None:
+        db.commit()  # keeps ``get``'s delete of an expired stash
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return Response(
         content=payload,
