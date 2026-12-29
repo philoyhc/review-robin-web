@@ -193,8 +193,8 @@ open work (`guide/deferred_consolidated.md`).
 
 **Stash mechanism — a Postgres `bytea` row, no blob storage.** The stash
 holds the uploaded set between the Validate and Commit requests, keyed by an
-opaque, operator-scoped, short-TTL token (cleaned up after commit or on
-expiry; a foreign or expired token is rejected and the page asks for a
+opaque, operator-scoped, short-TTL token (cleaned up after commit, or once
+expired, when it is next read or another set is stashed; a foreign or expired token is rejected and the page asks for a
 re-upload). It is backed by a `rehydrate_stashes` row — the zipped file set
 in a `bytea` (`LargeBinary`) `payload` column
 (`app/db/models/rehydrate_stash.py`, migration `a3f1c7e9b204`). This survives

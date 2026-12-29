@@ -53,7 +53,8 @@ landing page has none, so its rows are here.
 
 - [ ] **Rehydrate still takes it.** Give an instrument the short label
   `responses`, then download Extract Setup's Zip all and this Zip all.
-  Rehydrate both zips on the lobby: it accepts them.
+  Rehydrate both zips on the lobby: it accepts them. Rehydrate ships
+  off, so run locally with `REHYDRATE_ENABLED=true`.
 
 ## Sign-in keeps its row when the email changes (P5)
 
