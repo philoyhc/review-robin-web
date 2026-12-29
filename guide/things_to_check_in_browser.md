@@ -8,9 +8,8 @@ section (git history keeps it), so this file lists only what is owed. A
 section may point to upload files under `guide/browser_check_files/`;
 delete them once no remaining section points to them.
 
-**Some rows need more than a local run:** an Azure deployment (#2720, P5,
-the reviewer page on a phone, the landing page's gated cards) or the
-Rehydrate round trip (D28).
+**Some rows need more than a local run:** an Azure deployment (P5, the
+landing page's gated cards) or the Rehydrate round trip (D28).
 
 **Each package keeps its own register**, in its own `guide/`:
 `applydesk/guide/things_to_check_in_browser.md` (Apply Desk),
@@ -76,14 +75,11 @@ account you can switch to. Look at each at 1300px, in light and dark.
   the Instruments page has no *Yes, delete …* tick, and the space under the
   instrument's card looks right.
 
-## Smaller looks (#4405, #4236)
+## Smaller looks (#4405)
 
 - [ ] **System Status.** Its *Due next* card ends with *Scheduled sends
   that gave up, 7 days*, and its *Sending* card with *Invite links on the
   clock*; both rows line up with the rest.
-- [ ] **A reviewer's page on a real phone.** The page sides are narrow and
-  *Cancel* sits centered in its button. *Needs a phone on the Azure
-  deployment.*
 
 ## Cordware's landing page (#4434)
 
@@ -93,13 +89,6 @@ account you can switch to. Look at each at 1300px, in light and dark.
 - [ ] **The gated cards.** Signed in with an account that has no access to
   them, the *Residential Operations* and *Support Logs* cards are not
   there. *Needs an Azure deployment.*
-
-## Email dates in the session's zone (#2720)
-
-- [ ] **The submitted time does too.** Preview the responses-received
-  email for a reviewer who has submitted; `$submitted_at` reads in the
-  session's zone. *Needs an Azure deployment; not checkable locally (author,
-  2026-10-13).*
 
 ## Zip all follows the other cards (D28)
 
