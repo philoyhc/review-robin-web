@@ -17,45 +17,13 @@ landing page's gated cards) or the Rehydrate round trip (D28).
 `utilityapps/guide/things_to_check_in_browser.md` (Utilities). Cordware's
 landing page has none, so its rows are here.
 
-## Closing one reviewer early (20U: #4392–#4394)
+## Prepare's error (20V: #4384)
 
-On an activated session with three or more reviewers, one of them the
-account you can switch to. Look at each at 1300px, in light and dark.
-
-- [ ] **Close now, on the reviewer's page.** On the Invitation card, *Close
-  now* asks first. After it the card shows a *closed for …* pill with the
-  time, and *Open now* where *Close now* was.
-- [ ] **What the reviewer sees.** Open the review as that reviewer before
-  closing them, close them in another window, then save: the page says the
-  review was closed, with the time, and its header reads closed.
-- [ ] **Revert reopens them.** With one reviewer closed early, the Workflow
-  card's revert shows *Also reopen the 1 reviewer closed early.* Untick it:
-  the line under it says they stay closed after the revert.
-
-## Invitations: Bulk actions and Show all (20T: #4397–#4399, #4401, #4402)
-
-- [ ] **The block's look.** On Invitations, *Bulk actions* sits above *Show
-  columns*, closed. Open it: *Not yet invited*, *Not yet started*, *Not yet
-  submitted* and *Submitted*, each with its count, and the buttons under
-  them; nothing crowds the table.
-- [ ] **Close and open a group.** Tick a group, *Close now*: the confirm
-  names how many reviewers, and the page says what was done. *Open now*
-  puts them back.
-- [ ] **Extend a group.** After the session's End, *Extend End…* opens its
-  form in place. Pick a time and press Enter in the box: it does what
-  *Extend* does. *Remove extensions* undoes it.
-- [ ] **Show all.** With more than 200 reviewers, *Show all …* sits under
-  the pager; click it and the line reads *Showing all …*, with *Show 200
-  per page* to go back.
-
-## Prepare's error and Close again (20V: #4384, #4385)
-
-- [ ] **A failed Prepare.** Prepare a session that fails validation: the
-  Workflow card says it failed, quotes the first error and links the rest
-  as *… more on the Validate page*. It reads well with a long error.
-- [ ] **Close again.** Close a session, revert it to Draft, with its End
-  passed: the Workflow card offers *Close again*, and it goes back to
-  Closed. Where *Release responses from* has also passed, it asks first.
+- [ ] **Several errors at once.** When Prepare fails on two or more
+  errors, the Workflow card quotes the first and links the rest as *…
+  more on the Validate page*, and it reads well with a long error. (A
+  single error was checked 2026-12-29; two at once are hard to make by
+  hand, since most are refused on save.)
 
 ## Replacing the reviewers (#4511)
 
@@ -75,17 +43,8 @@ account you can switch to. Look at each at 1300px, in light and dark.
   the Instruments page has no *Yes, delete …* tick, and the space under the
   instrument's card looks right.
 
-## Smaller looks (#4405)
-
-- [ ] **System Status.** Its *Due next* card ends with *Scheduled sends
-  that gave up, 7 days*, and its *Sending* card with *Invite links on the
-  clock*; both rows line up with the rest.
-
 ## Cordware's landing page (#4434)
 
-- [ ] **The page.** `http://127.0.0.1:8000/` at 1300px and 390px, light and
-  dark: the top bar, the *Applications* cards and the *Sign-in details*
-  card.
 - [ ] **The gated cards.** Signed in with an account that has no access to
   them, the *Residential Operations* and *Support Logs* cards are not
   there. *Needs an Azure deployment.*
