@@ -17,6 +17,14 @@ landing page's gated cards) or the Rehydrate round trip (D28).
 `utilityapps/guide/things_to_check_in_browser.md` (Utilities). Cordware's
 landing page has none, so its rows are here.
 
+## Prepare's error (20V: #4384)
+
+- [ ] **Several errors at once.** When Prepare fails on two or more
+  errors, the Workflow card quotes the first and links the rest as *…
+  more on the Validate page*, and it reads well with a long error. (A
+  single error was checked 2026-12-29; two at once are hard to make by
+  hand, since most are refused on save.)
+
 ## Replacing the reviewers (#4511)
 
 - [ ] **The replace confirmation.** With one reviewer closed early or with
