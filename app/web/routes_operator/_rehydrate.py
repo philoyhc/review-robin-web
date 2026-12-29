@@ -160,6 +160,8 @@ def rehydrate_validate(
         # Only a clean set is worth stashing — the Rehydrate button gates
         # on the same verdict, so a failed run has nothing to commit.
         token = rehydrate_stash.put(db, payload=pack_file_set(collected), user=user)
+        # Rehydrate is the next request, so the stash must outlive this one.
+        db.commit()
     return _render(request, user, report=report, token=token)
 
 
@@ -208,6 +210,7 @@ def rehydrate_commit(
     """
     payload = rehydrate_stash.get(db, token=token or "", user=user)
     if payload is None:
+        db.commit()  # keeps ``get``'s delete of an expired stash
         report = RehydrateReport(
             ok=False,
             errors=[
@@ -292,6 +295,7 @@ def rehydrate_dropped_csv(
     bookmarked past the TTL simply expires."""
     payload = rehydrate_stash.get(db, token=token or "", user=user)
     if payload is None:
+        db.commit()  # keeps ``get``'s delete of an expired stash
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return Response(
         content=payload,

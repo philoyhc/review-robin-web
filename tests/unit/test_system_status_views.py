@@ -56,6 +56,8 @@ def test_a_pass_and_a_failure() -> None:
     assert card.last_pass_label == "Took 0.4 s, visited 1 session"
     assert card.last_failure_label == "RuntimeError"
     assert card.skips_label == "2 sessions busy, 1 pass held by another process"
+    none = clock_card(ClockStatus(since=SINCE), interval_setting=120)
+    assert none.skips_label == "0 sessions busy, 0 passes held by another process"
 
 
 def test_duration_label() -> None:

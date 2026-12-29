@@ -101,12 +101,12 @@ The one exception is **Rehydrate** (off by default,
 `REHYDRATE_ENABLED`): it stashes the uploaded file set in the
 `rehydrate_stashes` table between its Validate and Rehydrate
 requests. A stash expires after an hour and is deleted after a
-successful rehydrate, when an expired token is next read, or with
-its operator's `users` row; nothing sweeps abandoned stashes on a
-schedule. A rehydrate that drops responses stashes one more file, the
+successful rehydrate, when an expired token is next read, when any
+operator next validates a clean set, or with its operator's `users`
+row; nothing sweeps abandoned stashes on a schedule. A rehydrate that drops responses stashes one more file, the
 dropped-responses CSV it hands the operator. It is written after the
-successful-rehydrate delete, so it lapses only on expiry or with its
-operator's `users` row.
+successful-rehydrate delete, so it goes only once expired, in the same
+ways, or with its operator's `users` row.
 
 The other exception is an **upload that asks a question**:
 a replace sent without its tick, a relationships replace that would

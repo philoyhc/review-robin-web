@@ -34,8 +34,8 @@ class ClockCard:
     invite_links_label: str
 
 
-def _plural(n: int, word: str) -> str:
-    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+def _plural(n: int, word: str, plural: str | None = None) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {plural or word + 's'}"
 
 
 def duration_label(span: timedelta) -> str:
@@ -90,7 +90,7 @@ def clock_card(
         failures=status.failures,
         skips_label=(
             f"{_plural(status.busy_sessions, 'session')} busy, "
-            f"{_plural(status.held_elsewhere, 'pass')} held by another process"
+            f"{_plural(status.held_elsewhere, 'pass', 'passes')} held by another process"
         ),
         invite_links_label=(
             f"From {status.invite_links_base}"
