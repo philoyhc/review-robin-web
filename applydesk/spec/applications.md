@@ -1177,7 +1177,7 @@ archived exercise has no such card.
 ### Changes for applicants
 
 `applydesk/changes.py` (segment AD3, R5 and R6) records four changes to an
-exercise once its form has opened:
+exercise once its form has opened, though the form be taken off the timeline since:
 
 | Change | Concerns |
 |---|---|
@@ -1198,7 +1198,8 @@ exercise once its form has opened:
   card shows with none. The applicant's exercise page lists those that concern
   the reader under *What has changed*, without who made them or a close's reason.
 - **A closing date** is listed only while it governs: not once the form is
-  closed by hand or the exercise is closed, nor while its stage is in draft. It
+  closed by hand or the exercise is closed, nor while its stage is in draft or
+  the form is off the timeline. It
   stays listed after the date passes.
 - **Nothing is emailed.** AD7 sends what is not yet told and marks it told
   (`told_at`), or an operator dismisses it (`dismissed_at`); nothing sets either yet.
