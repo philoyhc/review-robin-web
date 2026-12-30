@@ -66,8 +66,8 @@ class Item:
     note: str  # its kind, as the row says it
     since: int  # the last gate or outcome before it is written; -1 if none is
     ceilinged: bool  # a form question or dossier field, which carries a ceiling
-    # A dossier field's *Pre-fill, editable* questions, (key, label): their
-    # answers are written to it at submit (segment AD4F).
+    # A dossier field's *Pre-fill, editable* questions among the grid's own
+    # rows, (key, label): their answers are written to it at submit (segment AD4F).
     writers: tuple[tuple[str, str], ...] = ()
 
 
@@ -138,7 +138,9 @@ def grid(exercise_id: str) -> Grid:
             -1,
             True,
             tuple(
-                (c.key, c.label) for c in cards if c.prefill == f.key and c.prefill_mode == "edit"
+                (q.key, q.label)
+                for q in questions
+                if any(c.key == q.key and c.prefill == f.key for c in cards)
             ),
         )
         for f in dossier_fields.of(exercise_id)
