@@ -300,3 +300,26 @@ def test_a_gate_before_the_form_cannot_name_its_answers(
     offers = visibility_grid.offers(visibility_grid.grid(exercise.public_id))
     assert ("g1", "q1") not in offers and ("g2", "q1") in offers
     assert ("g1", "d1") in offers  # a field is there from the start
+
+
+def test_a_field_shown_past_its_questions_ceiling_is_flagged(
+    exercise: Exercise, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """*Department* is kept from evaluators while the field its answer is
+    written to is shown to them; a *Show only* question writes nothing."""
+    made, form = stages.plan_of(exercise.public_id).stages
+    after = stages.Stage(3, "Late", None, (stages.Gate("g1", 1, "Late", "RRW"),))
+    plan = stages.Plan((made, form, after), (), exercise.public_id)
+    monkeypatch.setattr(stages, "plan_of", lambda _: plan)
+    grid = visibility_grid.grid(exercise.public_id)
+    items = {it.key: it for g in grid.groups for it in g.items}
+    assert items["d1"].writers == (("q1", "Department"),)
+    assert items["d2"].writers == items["q1"].writers == ()
+
+    def flagged(ceiling: str, *shown: str) -> bool:
+        views = visibility.Views(True, {"g1": frozenset(shown)}, {}, {"q1": ceiling})
+        return visibility_grid.past_ceiling(views, items["d1"], "q1", grid.views)
+
+    assert flagged("evaluators", "d1") and flagged("both", "d1")
+    assert not flagged("evaluators")  # the field is shown to nobody
+    assert not flagged("", "d1") and not flagged("candidates", "d1")

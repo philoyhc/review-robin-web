@@ -35,7 +35,7 @@
     <tr class="vis-group"><th scope="rowgroup" colspan="{{ 2 + vis.views | length }}">{{ g.title }}</th></tr>
     {% for it in g.items %}
     <tr data-vis-item="{{ it.key }}">
-      <th scope="row" class="vis-item">{{ it.label }}{% if it.note %} <span class="muted">{{ it.note }}</span>{% endif %} <span class="chip chip-warn" data-vis-unseen{% if not vis_unseen(vis_views, it, vis.views) %} hidden{% endif %}>Seen by no one but operators</span></th>
+      <th scope="row" class="vis-item">{{ it.label }}{% if it.note %} <span class="muted">{{ it.note }}</span>{% endif %} <span class="chip chip-warn" data-vis-unseen{% if not vis_unseen(vis_views, it, vis.views) %} hidden{% endif %}>Seen by no one but operators</span>{% for key, label in it.writers %} <span class="chip chip-warn" data-vis-past="{{ key }}"{% if not vis_past_ceiling(vis_views, it, key, vis.views) %} hidden{% endif %}><span>Shows the answer to {{ label }}, set <span data-vis-past-set>{{ dict(vis_ceilings)[vis_views.ceilings.get(key, "")] }}</span></span></span>{% endfor %}</th>
       <td>{% if it.ceilinged %}<select class="ap-sel vis-ceiling" data-vis-ceiling="{{ it.key }}" aria-label="{{ it.label }}: ceiling">{% for k, label in vis_ceilings %}<option value="{{ k }}"{% if k == vis_views.ceilings.get(it.key, "") %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% else %}<span class="muted">—</span>{% endif %}</td>
       {% for v in vis.views %}{% if vis_applies(it, v) %}<td class="vis-cell"><input type="checkbox" data-vis-cell data-view="{{ v.key }}" data-audience="{{ v.audience }}" data-item="{{ it.key }}"{% if vis_shows(vis_views, it, v) %} checked{% endif %} aria-label="{{ it.label }}, seen by {{ v.title }} {{ v.audience }}"></td>{% else %}<td class="vis-cell vis-na" title="Written at or after {{ v.title }}: it cannot show it"></td>{% endif %}{% endfor %}
     </tr>
@@ -81,6 +81,14 @@
     root.querySelectorAll("tr[data-vis-item]").forEach(function (tr) {
       var any = Array.prototype.some.call(tr.querySelectorAll("[data-vis-cell]"), function (b) { return b.checked; });
       tr.querySelector("[data-vis-unseen]").hidden = any;
+      // A field shown to someone the ceiling of a question written to it
+      // bars (as `visibility_grid.past_ceiling`).
+      tr.querySelectorAll("[data-vis-past]").forEach(function (chip) {
+        var sel = root.querySelector('[data-vis-ceiling="' + chip.dataset.visPast + '"]');
+        var bars = BARS[sel ? sel.value : ""];
+        chip.hidden = !Array.prototype.some.call(tr.querySelectorAll("[data-vis-cell]"), function (b) { return b.checked && bars.indexOf(b.dataset.audience) >= 0; });
+        if (sel) chip.querySelector("[data-vis-past-set]").textContent = sel.options[sel.selectedIndex].text;
+      });
     });
   }
   window.applydeskVisibilitySnapshot = function () {

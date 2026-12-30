@@ -9,9 +9,10 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
-from applydesk import visibility, visibility_grid
+from applydesk import local_seed, visibility, visibility_grid
 from applydesk.tests.test_form_browser import ORIGIN
 from applydesk.tests.test_form_browser import page as page  # the fixture, re-exported
+from cordware.settings import identity_settings
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
 
@@ -58,3 +59,29 @@ def test_a_ceiling_turns_off_the_cells_it_bars(page: Page) -> None:
     row.locator("[data-vis-ceiling]").select_option("evaluators")
     expect(cell).to_be_disabled()
     expect(cell).not_to_be_checked()
+
+
+def test_a_field_showing_a_kept_back_answer_warns(page: Page) -> None:
+    """A question kept from evaluators, its field shown to them (author,
+    2026-12-30): the field's row says so, and the page still saves."""
+    made = local_seed.later_form(local_seed._client(), local_seed.owner(), identity_settings)
+    items = {
+        (g.title, it.label): it.key
+        for g in visibility_grid.grid(made.public_id).groups
+        for it in g.items
+    }
+    question, field = items["Form", "Residence"], items["Dossier fields", "Residence"]
+    page.goto(f"{ORIGIN}/applydesk/operator/exercises/{made.public_id}/visibility")
+    chip = page.locator(f'tr[data-vis-item="{field}"] [data-vis-past="{question}"]')
+    page.locator(f'tr[data-vis-item="{field}"] [data-vis-cell]:enabled').first.check()
+    expect(chip).to_be_hidden()
+    ceiling = page.locator(f'[data-vis-ceiling="{question}"]')
+    ceiling.select_option("evaluators")
+    expect(chip).to_have_text("Shows the answer to Residence, set Never to evaluators")
+    expect(chip).to_be_visible()
+    page.get_by_role("button", name="Save").click()
+    expect(page.locator("[data-fb-said]")).to_have_text("Saved.")
+    page.reload()
+    expect(chip).to_be_visible()
+    ceiling.select_option("candidates")
+    expect(chip).to_be_hidden()
