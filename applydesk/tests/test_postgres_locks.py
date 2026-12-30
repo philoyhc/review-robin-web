@@ -4,22 +4,37 @@ second session's ownership move or Revoke waits on it. Each wait is cut
 short by a ``lock_timeout``, so the test sees the block rather than hangs.
 Two of one person's submits sent at once are run through to their end
 instead (segment AD4D): the second waits, then finds the maximum reached.
-So is an application written while its exercise is being closed (AD3).
+So is an application written, or a people list rechecked, while its
+exercise is being closed (AD3).
 Skipped on SQLite, where the whole file is the lock."""
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from applydesk import db, ids, operators, people, submissions
+from applydesk import (
+    candidates,
+    db,
+    directory_check,
+    ids,
+    invitees,
+    operators,
+    people,
+    routes_operator,
+    standing,
+    submissions,
+)
 from applydesk.models import Application, Exercise, Person
 from applydesk.operators import Actor
 from applydesk.tests.test_submissions import _anyone, _applicant, _exercise, _keys, _valid
@@ -221,5 +236,49 @@ def test_an_application_written_during_a_close_is_refused(
             finally:
                 session.commit()  # the close, which the write then sees
             assert sending.result(timeout=10) == "closed"
+    finally:
+        other.close()
+
+
+@pytest.mark.parametrize("listed", ["candidates", "invitees", "panels"])
+def test_a_directory_recheck_during_a_close_is_refused(
+    session: Session, open_form: str, listed: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Codex on #4552: a recheck binds people and is audited, so it waits
+    for the close too, then sees the exercise closed."""
+    exercise = _exercise(session, open_form)
+    operators._lock(session, exercise)
+    exercise.closed_at = datetime.now(UTC)
+    session.flush()
+    other = db.new_session()
+    pid = other.scalar(text("SELECT pg_backend_pid()"))
+    assert pid is not None
+    who = Identity(principal_id="rechecker", email="r@x.edu", name="R", tenant_id="t")
+    asked = directory_check.Lookup(counts=directory_check.Counts(not_checked=1))
+    for name, stub in {
+        "exercise_or_404": lambda _: SimpleNamespace(public_id=open_form),
+        "current_identity": lambda _: who,
+        "_recheck_lookup": lambda *_: asked,
+        "db": SimpleNamespace(new_session=lambda: other, lost_a_race=db.lost_a_race),
+    }.items():
+        monkeypatch.setattr(routes_operator, name, stub)
+    request = cast(Any, None)
+
+    def recheck() -> str:
+        if listed == "panels":
+            reply = routes_operator._recheck_panels(request, open_form)
+        else:
+            svc = candidates if listed == "candidates" else invitees
+            reply = routes_operator._change_list(request, open_form, {"action": "recheck"}, svc)
+        return json.loads(bytes(reply.body)).get("error", "rechecked")
+
+    try:
+        with ThreadPoolExecutor(1) as pool:
+            sending = pool.submit(recheck)
+            try:
+                _wait_until_blocked(session, pid, sending)
+            finally:
+                session.commit()  # the close, which the recheck then sees
+            assert sending.result(timeout=10) == standing.CLOSED.message
     finally:
         other.close()

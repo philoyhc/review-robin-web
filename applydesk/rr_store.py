@@ -706,6 +706,10 @@ def receive(
         .where(Exercise.public_id == sample.public_id, Exercise.deleted_at.is_(None))
         .with_for_update()
     )
+    if exercise is not None and (held := standing.read_only(exercise)) is not None:
+        # Closed or archived since the page's check: the transfer stays
+        # pending, to be sent again unchanged once it is reopened.
+        raise Refused(held.message, held.key)
     gate = (
         session.scalar(
             select(Gate)

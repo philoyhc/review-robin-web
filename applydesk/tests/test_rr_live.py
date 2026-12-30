@@ -601,6 +601,32 @@ def test_an_answer_for_a_gate_removed_meanwhile_is_refused() -> None:
     assert _events("gate.set_up") == 0
 
 
+def test_an_answer_after_the_exercise_closed_is_refused_and_can_be_resent() -> None:
+    """Segment AD3: a close between the page's check and the store's leaves
+    the transfer pending, to be sent again once the exercise is reopened."""
+    from datetime import UTC, datetime
+
+    from applydesk import sample_data
+    from applydesk.models import Exercise
+
+    pending = _post(_client(), "set_up").json()["pending"]
+    sample = next(e for e in sample_data.EXERCISES if e.public_id == EX)
+    session = db.new_session()
+    try:
+        exercise = session.scalars(select(Exercise).where(Exercise.public_id == EX)).one()
+        exercise.closed_at = datetime.now(UTC)
+        session.flush()
+        with pytest.raises(rr_store.Refused, match="Exercise closed"):
+            rr_store.receive(session, sample, "g3", pending["transfer"], "created", None)
+        exercise.closed_at = None
+        session.flush()
+        got = rr_store.receive(session, sample, "g3", pending["transfer"], "created", None)
+        assert got == ("created", "set_up")
+    finally:
+        session.rollback()
+        session.close()
+
+
 def test_too_many_reviewers_are_refused_not_cut() -> None:
     client = _client()
     _sent(client)
