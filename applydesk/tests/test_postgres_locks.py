@@ -2,20 +2,26 @@
 segment AD2C): on Postgres, while one session holds an exercise's lock, a
 second session's ownership move or Revoke waits on it. Each wait is cut
 short by a ``lock_timeout``, so the test sees the block rather than hangs.
+Two of one person's submits sent at once are run through to their end
+instead (segment AD4D): the second waits, then finds the maximum reached.
 Skipped on SQLite, where the whole file is the lock."""
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from applydesk import db, operators, people
-from applydesk.models import Exercise, Person
+from applydesk import db, ids, operators, people, submissions
+from applydesk.models import Application, Exercise, Person
 from applydesk.operators import Actor
+from applydesk.tests.test_submissions import _anyone, _applicant, _exercise, _keys, _valid
+from applydesk.tests.test_submissions import open_form as open_form  # the fixture
 from cordware.identity import Identity
 
 pytestmark = pytest.mark.usefixtures("unseeded")
@@ -92,3 +98,72 @@ def test_revoke_waits_on_the_lock_of_an_exercise_it_owns(session: Session) -> No
         operators.revoke(other, SUPER, target)
 
     _blocked_by_the_lock(session, exercise, revoke)
+
+
+def _wait_until_blocked(session: Session, pid: int) -> None:
+    """Returns once the backend ``pid`` waits on a lock; fails after 10 s."""
+    waits = text("SELECT cardinality(pg_blocking_pids(:pid)) > 0")
+    until = time.monotonic() + 10
+    while not session.scalar(waits, {"pid": pid}):
+        assert time.monotonic() < until, "the second submit never waited"
+        time.sleep(0.02)
+
+
+def test_two_submits_at_once_make_no_more_than_the_maximum(
+    session: Session, open_form: str
+) -> None:
+    """*Max dossiers per person* 1, and two drafts of one person submitted
+    together (AD4D). The pages allow one draft at a time, so the second is
+    made here. The first submit is not yet committed when the second is
+    sent; the second waits for it, then is refused and stays a draft."""
+    exercise = _exercise(session, open_form)
+    exercise.dossiers_per_person = 1
+    person = _applicant(session)
+    first = submissions.start(session, exercise, person)
+    second = Application(
+        public_id=ids.generate_public_id(),
+        exercise_id=exercise.id,
+        person_id=person.id,
+        name=first.name,
+        title="",
+        state="draft",
+        form_version_id=first.form_version_id,
+        answers={},
+        revision=0,
+    )
+    session.add(second)
+    session.commit()
+    sent = _valid(_keys(session, first))
+    exercise_id, person_id, second_id = exercise.id, person.id, second.id
+
+    other = db.new_session()
+    pid = other.scalar(text("SELECT pg_backend_pid()"))
+    assert pid is not None
+
+    def submit_second() -> str:
+        there = other.get(Exercise, exercise_id)
+        me = other.get(Person, person_id)
+        draft = other.get(Application, second_id)
+        assert there is not None and me is not None and draft is not None
+        try:
+            submissions.submit(other, there, draft, me, sent, 0, _anyone)
+        except submissions.Refused as refused:
+            other.commit()  # as the route does, keeping the save
+            return refused.key
+        other.commit()
+        return "submitted"
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        try:
+            assert submissions.submit(session, exercise, first, person, sent, 0, _anyone) == {}
+            sending = pool.submit(submit_second)
+            _wait_until_blocked(session, pid)
+            session.commit()
+            assert sending.result(timeout=10) == "at_most"
+        finally:
+            session.rollback()  # lets a waiting second submit go
+    other.close()
+
+    session.expire_all()
+    assert submissions.held(session, exercise, person) == 1
+    assert (first.state, second.state) == ("submitted", "draft")
