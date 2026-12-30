@@ -29,6 +29,8 @@ def test_a_stored_moment_is_printed_in_the_exercise_s_zone() -> None:
     naive_utc = datetime(2026, 8, 4, 1, 12)  # as SQLite returns it
     assert clock.stamp(naive_utc, "Asia/Singapore") == "2026-08-04 09:12"
     assert clock.stamp(naive_utc, "Europe/London") == "2026-08-04 02:12"
+    assert clock.day_and_time(naive_utc, "Asia/Singapore") == "4 Aug 2026, 09:12"
+    assert clock.day_and_time(naive_utc, "Europe/London") == "4 Aug 2026, 02:12"
 
 
 def test_a_sample_s_today_is_fixed() -> None:

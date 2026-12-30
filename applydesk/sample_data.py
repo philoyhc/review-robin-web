@@ -129,9 +129,11 @@ class Application:
     state: str  # Draft, Submitted, Withdrawn
     submitted: str  # the day it was submitted, else started: "3 Sep 2026"
     dossier_id: str
-    #: Stored (segment AD2J): when it was started, and submitted (None for a draft).
+    #: Stored (segment AD2J): when it was started, submitted (None for a draft)
+    #: and withdrawn (None unless it was).
     started_at: datetime | None = None
     submitted_at: datetime | None = None
+    withdrawn_at: datetime | None = None
     #: What the applicant saved, by question key (segment AD4C); None for one
     #: with nothing saved, as every sample's. Left out of equality, hash and repr.
     answers: Mapping[str, str | list[str]] | None = field(default=None, compare=False, repr=False)

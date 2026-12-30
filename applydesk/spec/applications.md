@@ -437,7 +437,8 @@ stated here.
 - **Dates** are worded by `applydesk/clock.py`, and no page words one itself.
   Applicant pages and a dated context keep friendly dates: `short` (*4 Dec*)
   and `span`, a range with its year said once (*1–30 Sep 2026*, *1 Sep – 4 Dec
-  2026*). Operator pages print a stored moment as `YYYY-MM-DD HH:MM` in the
+  2026*), and print a stored moment as *4 Dec 2026, 09:12* in the exercise's own
+  timezone (`day_and_time`). Operator pages print a stored moment as `YYYY-MM-DD HH:MM` in the
   exercise's own timezone (`stamp`), and a stored moment's day (an
   application's, a release's, a decision's, a listed person's) in the same
   timezone (`applications.day`, `clock.short_at`). Today is the wall clock's in the
@@ -702,8 +703,12 @@ stated here.
   (`participant.owns`); anyone else, the super-admin included, has a 404.
 - **The applicant's application**
   (`applydesk/templates/applydesk/me/application.html`): the crumb *User
-  Lobby / exercise / Your application*; the page's title and heading, the
-  application's title or *Your application* when it has none, with its state.
+  Lobby / exercise / <name>*; the page's title and heading, its name, with
+  its state. An application's name on its applicant's pages
+  (`me_lobby.names`; author, 2026-12-30) is its own title, else the published
+  form's title (*Application form* when it has none), numbered in the order
+  started when the person has several there. A User Lobby pill takes the
+  form's title always, and counts the *Start* it offers as one of the several.
   - **Read**: *Shown to evaluators* and *Not shown to evaluators*, each a
     card of the questions with the answers as one fact list, *—* where there
     is none and *None* for a card with no question; the split is what any
@@ -1141,8 +1146,11 @@ include.
   *Pending*, linking to Dossiers. It never appears on the applicant's page.
 - **The applicant's page** draws the same partial beside *Apply*, without the
   operator's part or the Next step line, for an exercise that shows on `/me`.
-  *Apply* links each of the applicant's own applications there (*Your
-  application*), as the User Lobby's pills list them all
+  *Apply* links each of the applicant's own applications there by
+  its name ("The applicant's application"), with its state and when it came to
+  it (`me_lobby.since`): when it was submitted or withdrawn, or for a draft
+  *started* and when, as *30 Dec 2026, 14:05* in the exercise's timezone. The
+  User Lobby's pills list them all
   (`participant.my_applications`, the stored applications the viewer owns).
   Under each, every outcome released to applicants gives *Your result*
   with the applicant's own value and when (`stages.released_results`; the

@@ -2009,7 +2009,10 @@ def test_crumbs_and_headings_after_the_register(client: TestClient) -> None:
     """AD-100, 101, 103: the /me pages and the gate page carry a crumb
     just under the bar; card and section titles are h2."""
     me = "/applydesk/me/exercises/wa9juxbc2t"
-    for path, current in ((me, ""), (f"{me}/applications/f2ps7nyh4k", "Your application")):
+    for path, current in (
+        (me, ""),
+        (f"{me}/applications/f2ps7nyh4k", "RA application · Saga House"),
+    ):
         page = _get_as_owner(client, path).text
         assert 'class="crumbs" aria-label="Breadcrumb"' in page and 'class=" crumbed"' in page
         assert '<a href="/applydesk/me">User Lobby</a>' in page
