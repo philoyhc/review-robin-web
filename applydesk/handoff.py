@@ -25,7 +25,7 @@ import io
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -56,6 +56,10 @@ class Bundle:
     files: dict[str, str]
     #: How many response fields its instrument holds (``stages.fields_of``).
     fields: int = 0
+    #: The submitted application behind each dossier entered, public IDs
+    #: both, for the send's note of versions (segment AD3); not sent, nor
+    #: part of what *Changed since sent* compares.
+    applications: dict[str, str] = field(default_factory=dict[str, str])
 
     def digest(self) -> str:
         """What *Changed since sent* compares: the files and the names."""
@@ -295,4 +299,9 @@ def bundle(
             "settings": settings_csv(exercise, gate),
         },
         fields=len(stages.fields_of(gate)),
+        applications={
+            a.dossier.public_id: app.public_id
+            for a in rows
+            if (app := a.dossier.answered) is not None and app.state == "Submitted"
+        },
     )

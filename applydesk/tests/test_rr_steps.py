@@ -11,8 +11,16 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from applydesk import db, pairs, rr_store, workflow
-from applydesk.models import AuditEvent, Exercise, Gate, GateTransfer, Stage
+from applydesk import db, pairs, rr_store, stages, workflow
+from applydesk.models import (
+    Application,
+    ApplicationVersion,
+    AuditEvent,
+    Exercise,
+    Gate,
+    GateTransfer,
+    Stage,
+)
 from applydesk.tests._host import host_with
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
@@ -171,6 +179,43 @@ def test_a_name_or_code_review_robin_would_refuse_is_refused(
     got = _post(_client(), "set_up", name=name, code=code or (" " if not name else ""))
     assert got.status_code == 409 and said in got.json()["error"], got.json()
     assert got.json()["error"].startswith("Not set up (")
+
+
+def test_a_send_notes_the_version_each_dossier_entered_with() -> None:
+    """Segment AD3 rung 2 (R3): by Dossier ID, one with no version kept
+    left out; a set-up, which sends no dossiers, has no note."""
+    from datetime import UTC, datetime
+
+    gate = next(c for c in stages.plan_of(EX).columns if c.key == "g3")
+    assert isinstance(gate, stages.Gate)
+    entered = [a.dossier for a in stages.assignments(EX, gate)[0]]
+    one = entered[0].answered
+    assert one is not None and len(entered) > 1
+    session = db.new_session()
+    try:
+        row = session.scalars(
+            select(Application).where(Application.public_id == one.public_id)
+        ).one()
+        for number in (1, 2):
+            session.add(
+                ApplicationVersion(
+                    application_id=row.id,
+                    number=number,
+                    answers={},
+                    pictures={},
+                    submitted_at=datetime.now(UTC),
+                )
+            )
+        session.commit()
+    finally:
+        session.close()
+    client = _client()
+    _post(client, "set_up")
+    _approve_g3(client)
+    assert _post(client, "send").status_code == 200
+    set_up, sent = _transfers()
+    assert set_up.versions is None
+    assert sent.versions == {entered[0].public_id: {"application": one.public_id, "version": 2}}
 
 
 def test_a_code_another_gate_holds_is_refused() -> None:
