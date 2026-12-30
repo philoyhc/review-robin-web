@@ -93,6 +93,7 @@ def test_each_extract_is_audited_with_its_rows() -> None:
         ("gates.zip", "", False),
         ("setup.zip", "?carries=form,panels", False),
         ("all.zip", "?carries=gates&applicants=ids", False),
+        ("all.zip", "?carries=setup&applicants=names", False),
         ("all.zip", "?carries=applications,gates&applicants=ids", True),
     ):
         reply = client.get(f"{LOBBY}/{EX}/extract/{file}{query}")
@@ -111,7 +112,7 @@ def test_each_extract_is_audited_with_its_rows() -> None:
                 )
         assert said["counts"] == {"rows": rows} and rows > 0, file
     assert _last()["context"]["carries"] == "applications, gates"
-    assert len(_downloads()) == 9
+    assert len(_downloads()) == 10
 
 
 def test_a_gate_s_files_are_audited_and_nothing_they_hold_is() -> None:
@@ -133,4 +134,5 @@ def test_a_file_that_is_not_there_is_not_audited() -> None:
 
 def test_rows_leave_the_header_out() -> None:
     assert downloads.rows_in(b'\xef\xbb\xbfa,b\r\n1,"x\r\ny"\r\n') == 1
+    assert downloads.rows_in(b'a\r\n"say ""x""\r\n' + b"y" * 200_000 + b'"\r\n2\r\n') == 2
     assert downloads.rows_in(b"a,b\r\n") == 0 == downloads.rows_in(b"")

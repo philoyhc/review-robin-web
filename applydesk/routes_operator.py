@@ -2195,7 +2195,12 @@ def _gate_or_404(exercise: sample_data.Exercise, gate: str, *, drafts: bool = Fa
 
 
 def _old_gate_link(
-    request: Request, exercise: sample_data.Exercise, gate: str, tail: str = ""
+    request: Request,
+    exercise: sample_data.Exercise,
+    gate: str,
+    tail: str = "",
+    *,
+    drafts: bool = False,
 ) -> RedirectResponse | None:
     """An old ``gate_<n>`` link (sent emails and bookmarks hold them)
     redirected to the gate numbered so now, its query kept: a 302, since
@@ -2207,7 +2212,7 @@ def _old_gate_link(
     if number is None:
         return None
     found = stages.gate_numbered(stages.plan_of(exercise.public_id), int(number.group(1)))
-    if found is None or locks.is_draft(exercise):
+    if found is None or (locks.is_draft(exercise) and not drafts):
         raise HTTPException(status_code=404)
     path = url_path(
         request, f"/operator/exercises/{exercise.public_id}/evaluations/{found.key}{tail}"
@@ -2399,7 +2404,7 @@ def gate_evaluations(
     row each (author, 2026-11-17), 200 at a time, filtered by candidate
     or evaluator."""
     exercise = exercise_or_404(exercise_id)
-    old = _old_gate_link(request, exercise, gate)
+    old = _old_gate_link(request, exercise, gate, drafts=True)
     if old is not None:
         return old
     found = _gate_or_404(exercise, gate, drafts=True)
@@ -3116,7 +3121,8 @@ def extract_file(
         )
         return sent(
             _zip(extract.zip_name(exercise, "extract"), body),
-            names or "applications" in wanted,  # that file always names them
+            # The applications file always names them; setup's never do.
+            "applications" in wanted or (names and bool(wanted & {"gates", "outcomes"})),
             wanted,
         )
     if file == "setup.zip":

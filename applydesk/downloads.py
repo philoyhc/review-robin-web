@@ -21,7 +21,13 @@ def rows_in(body: bytes) -> int:
         with zipfile.ZipFile(io.BytesIO(body)) as z:
             files = csv.DictReader(io.StringIO(z.read("manifest.csv").decode("utf-8-sig")))
             return sum(int(f["rows"]) for f in files if f["rows"])
-    return max(sum(1 for _ in csv.reader(io.StringIO(body.decode("utf-8-sig")))) - 1, 0)
+    # Counted by its line ends outside quotes, not read by `csv`, which
+    # refuses a field over 131,072 characters (a gate's joined comments).
+    rows, within = 0, False
+    for line in body.splitlines(keepends=True):
+        within ^= line.count(b'"') % 2 == 1
+        rows += not within and line.endswith(b"\n")
+    return max(rows - 1, 0)
 
 
 def record(

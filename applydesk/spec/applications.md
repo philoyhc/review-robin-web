@@ -78,8 +78,8 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/evaluations/<gate>/pairs` | Post (JSON): one of the gate page's operations, saved at once ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>/rr` | Post (JSON): one step of the gate's Review Robin card, saved at once ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>/rr/answer` | Post (JSON): Review Robin's answer to a step the browser sent, recorded ("The Evaluations page") |
-| `…/<id>/evaluations/<gate>` | A gate's pairs, a row each; 404 for a Draft exercise, no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
-| `…/<id>/evaluations/<gate>/<kind>.csv` | One of the files a gate is sent with: `reviewers`, `reviewees`, `relationships` or `settings`; 404 for any other kind, or where the gate's page is |
+| `…/<id>/evaluations/<gate>` | A gate's pairs, a row each, read-only for a Draft exercise; 404 for no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
+| `…/<id>/evaluations/<gate>/<kind>.csv` | One of the files a gate is sent with: `reviewers`, `reviewees`, `relationships` or `settings`; 404 for any other kind, a Draft exercise, or where the gate's page is |
 | `…/<id>/extract` | Extract data: the download cards |
 | `…/<id>/extract/<file>` | One download (see Extract data, "The route") |
 | `/admin/exercises` | Admin → Exercises Diagnostics: the exercises, a scaffold (Admins and the super-admin) |
@@ -1184,10 +1184,12 @@ exercise once its form has opened:
 | The closing date moves: the form's stage's end, or the timezone it is read in | A submitted application, a draft, and anyone invited or named on *Create dossiers* who has not begun |
 | The form is republished with its questions changed (order, headings and text do not count) | A submitted application, a draft |
 | *Results expected* changes | A submitted application |
-| The exercise is closed before every outcome is released, or reopened after people were told that | A submitted application, a draft |
+| The exercise is closed before every outcome is released, or with none set up, or reopened after people were told that | A submitted application, a draft |
 
-- **Whom it concerns** is worked out on read, from those who submitted, began
-  or were named before the change. A withdrawn application is not concerned.
+- **Whom it concerns** is worked out on read, from those who began,
+  or were named, before the change (for *Results expected*, first submitted
+  before it), and stays with them if they submit later or again. A withdrawn
+  application is not concerned.
 - **One entry per kind** until it is told. A further change updates it, keeping
   what people last knew; a change back to that takes it off. The audit trail keeps
   each (`exercise.change_noted`).
@@ -1195,8 +1197,9 @@ exercise once its form has opened:
   exercise*: what changed, when, by whom, and how many people it concerns. No
   card shows with none. The applicant's exercise page lists those that concern
   the reader under *What has changed*, without who made them or a close's reason.
-- **A closing date** is listed only while the form is open and its stage
-  published: a form closed by hand does not close on that date.
+- **A closing date** is listed only while it governs: not once the form is
+  closed by hand or the exercise is closed, nor while its stage is in draft. It
+  stays listed after the date passes.
 - **Nothing is emailed.** AD7 sends what is not yet told and marks it told
   (`told_at`), or an operator dismisses it (`dismissed_at`); nothing sets either yet.
 
@@ -1363,8 +1366,8 @@ Unlocked, each is a field with a line saying where it is used.
   An accepted save returns the new revision, which the page then names; a save
   that changes nothing leaves the revision alone. A change is audited
   `exercise.details_changed`.
-- **Unset is NULL**, never the text *Not set*, which the page prints for
-  *Results expected*: a Help
+- **Unset is NULL**, never the text *Not set*. The page prints *Not set* for
+  *Results expected*; a Help
   contact or Timezone left unset, or chosen as the default, is stored unset
   and reads the operator settings' default followed by *· the default*.
 - Process shows Help contact and Timezone read-only.
@@ -2562,7 +2565,8 @@ sent, and a link to the gate's Review Robin card, *Review Robin card
 its mode, its counts (*42 dossiers · 40 filled · 2 short*, over every pair),
 its load line per panel source (*Ana 6 · Ben 5 …*) and a link, *Pairs (n)
 →*, to the gate's own page. A draft exercise's gates show here once saved, to
-read (ruling 60; segment AD3), under a line saying so. The counts and load lines read the gate's stored pairs.
+read (ruling 60; segment AD3), under a line saying so. The counts and load
+lines read the gate's stored pairs.
 
 Every gate is assessed in Review Robin. Apply Desk has no assessment
 instrument or scoring page of its own, and no import of assessors' scores.

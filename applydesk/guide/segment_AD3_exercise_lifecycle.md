@@ -83,8 +83,8 @@ Everything else (name, description, help contact, wording of emails, panels, a g
 - A deleted picture's "size" is its width and height, which the row already kept; dossiers leave its file name out, as it could name a blind exercise's applicant (2026-12-30).
 - *Duplicate settings only* does not copy *Results expected*: it is the original's date (2026-12-30).
 - A new timezone moves the closing date, so it is recorded as that change (2026-12-30).
-- A closing date's change is hidden, not deleted, while the form is closed or its stage is in draft (2026-12-30).
 - The two CSVs a page makes in the browser (Dossiers, Panels) are not audited: nothing reaches the server (2026-12-30).
+- A closing date's change is hidden, not deleted, while the form or the exercise is closed by hand, or its stage is in draft (2026-12-30).
 
 ## Blast radius (measured)
 
