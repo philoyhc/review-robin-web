@@ -55,6 +55,19 @@ def _form_stage(session: Session, exercise: Exercise) -> Stage | None:
     )
 
 
+def _has_opened(session: Session, exercise: Exercise) -> bool:
+    """Whether the form ever opened, though it be off the timeline now: a
+    removed one's stage keeps its state (`process_store.save`)."""
+    return (
+        session.scalar(
+            select(Stage.id)
+            .where(Stage.exercise_id == exercise.id, Stage.form_state.in_(("open", "closed")))
+            .limit(1)
+        )
+        is not None
+    )
+
+
 def moment(wall: datetime | None, zone: str | None) -> str:
     """An end on the exercise's wall clock as the moment it stands for, so
     a change of timezone alone counts as moving it; "" for none."""
@@ -94,10 +107,11 @@ def note(
     actor: Person | None,
 ) -> None:
     """Record that ``kind`` went from ``before`` to ``after``, once the form
-    has opened: before that nobody has applied. The caller holds the
-    exercise's lock, and flushed what it changed."""
-    form = _form_stage(session, exercise)
-    if before == after or form is None or (form.form_state or "draft") == "draft":
+    has opened: before that nobody has applied. A form taken off the
+    timeline counts (Codex on #4554), so one put back with its old closing
+    date is no change. The caller holds the exercise's lock, and flushed
+    what it changed."""
+    if before == after or not _has_opened(session, exercise):
         return
     entry = pending(session, exercise, kind)
     if entry is None:

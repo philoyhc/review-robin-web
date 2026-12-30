@@ -113,6 +113,48 @@ def _move_end(public_id: str, by: timedelta) -> None:
         process_store.save(session, public_id, built, process_store.revision(public_id), None)
 
 
+def _saved(public_id: str, *steps: stages.Stage) -> None:
+    """The timeline saved as each stage in turn."""
+    for only in steps:
+        with _writing() as session:
+            process_store.save(session, public_id, (only,), process_store.revision(public_id), None)
+
+
+def _without_form(public_id: str) -> stages.Stage:
+    """The form's stage reverted, then a published *Create dossiers*. What
+    it was, without its gates, to put back."""
+    held = replace(next(st for st in stages.plan_of(public_id).stages if st.form), columns=())
+    names = replace(held, form=False, candidates=True, when=None, status="Draft")
+    _saved(public_id, names, replace(names, status="Published"))
+    assert not any(st.form for st in stages.plan_of(public_id).stages)
+    return held
+
+
+# --- A form taken off the timeline (Codex on #4554) ---------------------------
+
+
+def test_changes_are_kept_once_an_opened_form_is_taken_off(grant: str) -> None:
+    _without_form(grant)
+    assert _texts(grant) == []  # no closing date governs
+    assert _lock(grant, expected="March 2027").status_code == 200
+    assert [t[:16] for t in _texts(grant)] == ["Results expected"]
+    early = {"anyway": "1", "reason": "Called off"}
+    assert _client().post(f"{LOBBY}/{grant}/close", data=early).status_code == 303
+    assert "The exercise was closed before all its results were released" in _texts(grant)
+    assert len(changes.concerning(grant, _people(grant, "submitted")[0])) == 2
+
+
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_form_put_back_is_a_change_only_if_its_date_moved(grant: str, moved: bool) -> None:
+    held = _without_form(grant)
+    names = replace(held, form=False, candidates=True, when=None, status="Draft")
+    _saved(grant, names, replace(held, status="Draft"), held)
+    assert _texts(grant) == []
+    if moved:
+        _move_end(grant, timedelta(days=2))
+        assert [t[:23] for t in _texts(grant)] == ["Closing date moved from"]
+
+
 # --- Results expected -------------------------------------------------------
 
 
