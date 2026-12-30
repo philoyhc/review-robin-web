@@ -869,25 +869,23 @@ def start_refusal(exercise_id: str, person_id: int | None) -> str:
 
 
 def _holds_draft(session: Session, exercise: Exercise, person: Person) -> bool:
-    """Whether the person has a draft for a dossier that they may still work
-    on while the form is open: one whose dossier was removed keeps its
-    answers, though it left them no other and its submit is refused
-    (segment AD4F)."""
+    """Whether the person has a draft they may still work on while the form
+    is open. One for a dossier since removed keeps its answers, though it
+    left them no other and its submit is refused; one from before segment
+    AD4F, for no dossier, needs them still among those who may apply (Codex
+    on #4542)."""
     if exercise.archived_at is not None or exercise.deleted_at is not None:
         return False
     if not eligibility.from_dossiers(session, exercise) or not is_open(session, exercise):
         return False
-    held = session.scalar(
-        select(Application.id)
-        .where(
-            Application.exercise_id == exercise.id,
-            Application.person_id == person.id,
-            Application.state == "draft",
-            Application.dossier_id.is_not(None),
-        )
-        .limit(1)
+    held = select(Application.id).where(
+        Application.exercise_id == exercise.id,
+        Application.person_id == person.id,
+        Application.state == "draft",
     )
-    return held is not None
+    if eligibility.may_apply(session, exercise, person) is None:
+        held = held.where(Application.dossier_id.is_not(None))
+    return session.scalar(held.limit(1)) is not None
 
 
 def workable(exercise_id: str, person_id: int | None) -> bool:
