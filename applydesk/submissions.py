@@ -45,6 +45,7 @@ from applydesk import (
     ids,
     photos,
     sample_data,
+    versions,
     workflow,
 )
 from applydesk.models import Application, Exercise, FormVersion, Person
@@ -712,6 +713,7 @@ def submit(
     application.state = "submitted"
     application.submitted_at = _now()
     application.form_revision = exercise.form_revision
+    versions.keep(session, application)  # segment AD3, R3
     audit.write_event(
         session,
         event_type="application.submitted",

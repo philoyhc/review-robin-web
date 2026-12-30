@@ -361,6 +361,11 @@ class GateTransfer(Base):
     session_round: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default="1"
     )
+    #: Which version of its application each dossier entered with (segment
+    #: AD3, R3), by Dossier ID: ``{"application": <ID>, "version": <n>}``. One
+    #: with no version kept is left out. None for a set-up, which sends no
+    #: dossiers, and for a transfer from before versions.
+    versions: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
 class GateProgress(Base):
@@ -800,6 +805,33 @@ class Application(Base):
     dossier_id: Mapped[int | None] = mapped_column(
         ForeignKey("dossier.id", name="fk_application_dossier", use_alter=True), index=True
     )
+
+
+class ApplicationVersion(Base):
+    """An application as it was submitted (segment AD3, R3): one row per
+    submit, numbered 1, 2, … per application, written with the submit and
+    never changed, though the application goes back to a draft and is
+    submitted again. ``pictures`` is each photo question's `sha256`, not the
+    picture: a replaced one is not kept. A sample's application has none."""
+
+    __tablename__ = "application_version"
+    __table_args__ = (
+        UniqueConstraint("application_id", "number", name="uq_application_version_number"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("application.id", name="fk_application_version_application"),
+        nullable=False,
+        index=True,
+    )
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    answers: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    pictures: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False)
+    form_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("form_version.id", name="fk_application_version_form_version"), index=True
+    )
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class ApplicationPhoto(Base):

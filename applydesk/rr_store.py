@@ -14,7 +14,16 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, handoff, results_in, review_robin, sample_data, stages, workflow
+from applydesk import (
+    audit,
+    handoff,
+    results_in,
+    review_robin,
+    sample_data,
+    stages,
+    versions,
+    workflow,
+)
 from applydesk.models import RR_STATES, Exercise, Gate, GateProgress, GateTransfer, Pair, Person
 
 #: Each state's own timestamp, and the steps a gate passed to reach it.
@@ -428,6 +437,7 @@ def step(
         made_by_id=actor.id if actor is not None else None,
         made_at=now,
         session_round=session_round,
+        versions=None if kind == "set_up" else versions.entered(session, bundle.applications),
     )
     session.add(row)
     if status == PENDING:

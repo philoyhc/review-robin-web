@@ -858,6 +858,14 @@ stated here.
     frees its place: the applicant may start a new one while the form is open.
     An operator's *Return to draft* is different: the same application becomes
     a draft again and keeps its dossier ("The Dossiers page").
+  - **Versions kept** (AD3, R3). Each submit keeps a numbered copy, from 1, of
+    the answers, the form version they answer, when, and each picture's
+    fingerprint, not the picture (`versions.keep`, `application_version`). A
+    copy is never changed, though the application is returned to draft and
+    submitted again. Every reader, evaluators included, still reads the
+    application itself, its latest answers; no page shows the copies yet.
+    Versions overwritten before this was built are lost, and a sample's
+    application has none.
   - **The form drawn** (`me/_answer_form.html`) on the server from the
     version's cards, each input named by its key. A long String answer (Max
     length over 200) is a box that grows with its text, with no resize handle.
@@ -2616,7 +2624,8 @@ keeps all of them.
   draft's first update.
 - **Send rosters and Re-send** (`_rr_js.html`): a send is a stored transfer
   (`gate_transfer`) holding its name, code, time, transfer ID, the bundle's
-  digest and the four files as sent. The latest send is the gate's frozen
+  digest, the four files as sent and which version of its application each
+  dossier entered with (`versions.entered`). The latest send is the gate's frozen
   copy. The head's chip and Evaluations' row then read *Sent*, and *Send
   rosters* is off. *Re-send* is offered only once the gate is sent (after a
   set-up, the draft's first update is *Send rosters*), and is on while the

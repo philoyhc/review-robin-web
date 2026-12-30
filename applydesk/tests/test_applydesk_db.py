@@ -5,6 +5,7 @@ each sample exercise its row and Owner, once, and only locally."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -49,6 +50,8 @@ TABLES = {
     "candidate",
     # AD2J: applications.
     "application",
+    # AD3: each application as it was submitted.
+    "application_version",
     # AD4E: a photo question's kept picture.
     "application_photo",
     # AD2F: dossiers.
@@ -90,6 +93,48 @@ def test_the_history_round_trips_and_matches_the_models(tmp_path: Path) -> None:
     command.check(config)  # raises if the models and the history differ
     tables = set(inspect(create_engine(url)).get_table_names())
     assert tables == TABLES | {"applydesk_alembic_version"}
+
+
+def test_each_submitted_application_takes_its_first_version(tmp_path: Path) -> None:
+    """Segment AD3 rung 2: what a submitted or withdrawn application holds
+    becomes version 1; a draft, and a sample's with no answers kept, take
+    none."""
+    url = f"sqlite:///{tmp_path / 'a.db'}"
+    config = _config(url)
+    command.upgrade(config, "ad4f1applicationdossier")
+    engine = create_engine(url)
+    at = "2026-12-01 09:00:00.000000"
+    with engine.begin() as connection:
+        rows: list[tuple[int, str, str | None, str | None]] = [
+            (1, "submitted", at, '{"q1": "One"}'),
+            (2, "withdrawn", at, '{"q1": "Two"}'),
+            (3, "draft", None, '{"q1": "Three"}'),
+            (4, "submitted", at, None),
+            (5, "submitted", at, "null"),
+        ]
+        for i, state, submitted, answers in rows:
+            connection.exec_driver_sql(
+                "INSERT INTO application (id, public_id, exercise_id, person_id, name, title,"
+                " state, started_at, submitted_at, withdraw_reason, answers)"
+                " VALUES (?, ?, 1, 1, '', '', ?, ?, ?, '', ?)",
+                (i, f"app{i}", state, at, submitted, answers),
+            )
+        connection.exec_driver_sql(
+            "INSERT INTO application_photo (application_id, question_key, file_name, kept_as,"
+            " content_type, width, height, sha256, content, saved_at)"
+            " VALUES (1, 'q2', 'a.jpg', 'photo', 'image/jpeg', 1, 1, 'abc', x'00', ?)",
+            (at,),
+        )
+    command.upgrade(config, "head")
+    with engine.connect() as connection:
+        kept = connection.exec_driver_sql(
+            "SELECT application_id, number, answers, pictures FROM application_version"
+            " ORDER BY application_id"
+        ).all()
+    assert [(a, n, json.loads(b), json.loads(p)) for a, n, b, p in kept] == [
+        (1, 1, {"q1": "One"}, {"q2": "abc"}),
+        (2, 1, {"q1": "Two"}, {}),
+    ]
 
 
 def test_another_application_s_tables_are_left_alone(tmp_path: Path) -> None:

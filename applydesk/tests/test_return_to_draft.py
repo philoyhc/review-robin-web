@@ -13,8 +13,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import applications, db, submissions, workflow
-from applydesk.models import Application, AuditEvent, Dossier, Person
+from applydesk import applications, db, submissions, versions, workflow
+from applydesk.models import Application, ApplicationVersion, AuditEvent, Dossier, Person
 from applydesk.submissions import Refused
 from applydesk.tests._host import host_with
 from applydesk.tests.test_submissions import _anyone, _applicant, _exercise, _keys, _valid
@@ -68,6 +68,38 @@ def test_returned_and_submitted_again_it_keeps_its_dossier(
     assert submissions.submit(session, exercise, app, person, sent, app.revision, _anyone) == {}
     session.commit()
     assert app.state == "submitted" and _dossier(session, app).public_id == first
+
+
+def test_each_submit_keeps_a_version_and_an_edit_changes_none(
+    session: Session, open_form: str
+) -> None:
+    """Segment AD3 rung 2 (R3)."""
+    exercise = _exercise(session, open_form)
+    person = _applicant(session)
+    app = _submitted(session, open_form, person)
+    keys = _keys(session, app)
+    first = dict(app.answers or {})
+    submissions.return_to_draft(session, exercise, app, None, "")
+    # A draft's save is no version.
+    label, card = next((k, c) for k, c in keys.items() if c.type == "string")
+    changed = {**_valid(keys), card.key: f"{label}, corrected"}
+    submissions.save(session, exercise, app, person, changed, app.revision)
+    assert submissions.submit(session, exercise, app, person, changed, app.revision, _anyone) == {}
+    session.commit()
+    session.expire_all()  # both read back, as SQLite drops the zone
+    kept = session.scalars(
+        select(ApplicationVersion)
+        .where(ApplicationVersion.application_id == app.id)
+        .order_by(ApplicationVersion.number)
+    ).all()
+    assert [v.number for v in kept] == [1, 2]
+    assert kept[0].answers == first and kept[1].answers == app.answers != first
+    assert kept[1].submitted_at == app.submitted_at
+    assert kept[0].form_version_id == app.form_version_id
+    # What a send notes is the latest.
+    assert versions.entered(session, {"d-one": app.public_id, "d-two": "zzzzzzzzzz"}) == {
+        "d-one": {"application": app.public_id, "version": 2}
+    }
 
 
 def test_what_is_refused(session: Session, open_form: str, monkeypatch: pytest.MonkeyPatch) -> None:
