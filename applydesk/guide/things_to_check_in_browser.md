@@ -44,14 +44,6 @@ local Apply Desk database first.
   (a draft: *started* and when) on the line below, at phone width too. Each page's
   heading and breadcrumb carry the same name.
 
-### A field that shows a kept-back answer
-
-- [ ] On *Peer Mentor Reports 2027*'s Visibility page, set the Form question
-  *Residence* to *Never to evaluators* and tick the dossier field *Residence*
-  for the gate's evaluators: the field's row says *Shows the answer to
-  Residence, set Never to evaluators*, on one line or wrapped without
-  crowding. Lift the ceiling or untick the field and it goes.
-
 ### Nominated evaluators (#4495)
 
 On *Community Project Grant 2027*. Change `/operator/exercises/` in its
