@@ -54,7 +54,8 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/workflow.py` | Each item's state, the status row, the emails owed, the counts and the steps. Its email readers read `email_store`, else the sample's: `sends` (the stored ticks), `template_text` (subject, body and version from one read) and `emails` |
 | `applydesk/locks.py` | A stage's status and what a published stage fixes (ruling 35); `status_tally`, the exercises counted by status |
 | `applydesk/timeline.py` | The timeline Home and the applicant's page share: nothing operator-only |
-| `applydesk/closing.py` | What Home's *Close exercise* card shows (segment AD3, R8): what is outstanding and which gates are out; a scaffold, its controls off |
+| `applydesk/closing.py` | What Home's *Close exercise* card shows (segment AD3, R8): what is outstanding and which gates are out, or when it was closed and by whom |
+| `applydesk/standing.py` | Whether an exercise takes changes (segment AD3, R8): `read_only`, asked by every store that writes, and `MOVES`, the states *Close* and *Reopen* start from |
 | `applydesk/home_ops.py` | The operator's part of Home's timeline |
 | `applydesk/extract.py` | Extract data's files: names, columns and rows |
 | `applydesk/handoff.py` | The bundle a gate is sent to Review Robin with: the reviewers, reviewees, relationships and settings CSVs |
@@ -167,16 +168,18 @@ after `ad2v1views`: the seed, and `shown` dropped from both, "Visibility") and
 `ad2v2shownretired`: `gate.rr_round` and `gate_transfer.session_round`; every
 existing row is round 1) and `ad4f1_application_dossier.py` (revision
 `ad4f1applicationdossier` after `ad6d1sessionround`: `application.dossier_id`;
-existing applications name none) and `ad3a1_application_version.py` (revision
+existing applications name none), `ad3a1_application_version.py` (revision
 `ad3a1applicationversion` after `ad4f1applicationdossier`:
 `application_version` and `gate_transfer.versions`; each submitted or
 withdrawn application holding answers takes version 1 from them, and
-existing transfers have no note).
+existing transfers have no note) and `ad3b1_exercise_closed.py` (revision
+`ad3b1exerciseclosed` after `ad3a1applicationversion`: `exercise.closed_at` and
+`closed_by_id`; no existing exercise is closed).
 
 | Table (model) | Holds |
 |---|---|
 | `person` (`Person`) | Tenant ID and object ID, null while pending; email, `email_key` (the casefolded address), UPN and display name as snapshots, `display_name_key` (the name casefolded, kept in step by the model; three times the name's width, as casefolding can lengthen a name, and searched by the directory and the allowlist in place of `lower(display_name)`, which folds ASCII only on SQLite); `bound_at`; `first_signed_in_at` (the first sign-in, set once; a directory pick is bound without one); `created_at`. The allowlist is on it: `may_operate`, `admitted_by_id`, `admitted_at`, `revoked_at`, `is_admin` (an Admin, always also listed) |
-| `exercise` (`Exercise`) | `public_id`, unique, and `created_at`; `name`, `code` and `code_key` (the code casefolded), `description`, `eligibility` (`open`, `invitation` or NULL), `blind`, `help_contact` and `timezone` (NULL takes the operator settings' default), `created_by_id` (the person who made it), `archived_at`, `deleted_at`, `revision` ("Exercises") and `process_revision` ("Process") and `panels_revision` (0 until Panels is first saved) and `dossiers_revision` ("Cells"; 0 until Dossiers is first saved) and `sends_saved` ("Emails"; false until Process first records its ticks), and `dossiers_per_person` (the Form's *Max dossiers per person*, 1 to 20, 1 by default), and the form's `form_title`, `form_description` and `form_revision` ("Form") |
+| `exercise` (`Exercise`) | `public_id`, unique, and `created_at`; `name`, `code` and `code_key` (the code casefolded), `description`, `eligibility` (`open`, `invitation` or NULL), `blind`, `help_contact` and `timezone` (NULL takes the operator settings' default), `created_by_id` (the person who made it), `closed_at` and `closed_by_id` (an Owner's *Close exercise*, cleared by *Reopen*; segment AD3), `archived_at`, `deleted_at`, `revision` ("Exercises") and `process_revision` ("Process") and `panels_revision` (0 until Panels is first saved) and `dossiers_revision` ("Cells"; 0 until Dossiers is first saved) and `sends_saved` ("Emails"; false until Process first records its ticks), and `dossiers_per_person` (the Form's *Max dossiers per person*, 1 to 20, 1 by default), and the form's `form_title`, `form_description` and `form_revision` ("Form") |
 | `application` (`Application`) | One application: `public_id` (unique), `exercise_id`, `person_id` (the applicant; a pending person until they sign in), `name` (as the applicant gave it; a pending person has none), `title`, `state` (`draft`, `submitted` or `withdrawn`), `started_at`, `submitted_at` (kept when withdrawn), `withdrawn_at`, `withdraw_reason`, `form_revision` (the exercise's when it was submitted; NULL for a draft), `form_version_id` (the `form_version` it answers; NULL for one from before versions), `answers` (JSON: question key to text, or a list for a *Choose any* or *Select people* answer; NULL for a seeded one, whose answers are derived) and `revision` (0 at start, raised by every save: the guard against a save from an older page) and `dossier_id` (the Create dossiers `dossier` it is for, set at start and never changed; NULL where the Form is the first item, and on one older than the column). Rows are in the order applications came in (`id`); none is deleted. Migration `applydesk/alembic/versions/ad2j1_applications.py`, revision `ad2j1applications` after `ad2s1gatescale` |
 | `application_version` (`ApplicationVersion`) | An application as it was submitted: `application_id`, `number` (1, 2, … per application; (application, `number`) unique, `uq_application_version_number`), `answers`, `pictures` (each photo question's `sha256`, not the picture), `form_version_id` and `submitted_at`. Written by `versions.keep` in the submit's own transaction, never changed or deleted; a sample's application, whose answers are derived, has none |
 | `application_photo` (`ApplicationPhoto`) | A photo question's answer ("Photo answers"): `application_id`, `question_key` (`q<n>`; (application, key) unique, `uq_application_photo_question`), `file_name` (the upload's own name, never a path), `kept_as` (`photo` or `document`: the size it was kept at), `content_type` (`image/jpeg`), `width`, `height`, `sha256` (the JPEG's, its `ETag`), `content` (the JPEG, `LargeBinary`) and `saved_at`. Migration `applydesk/alembic/versions/ad4e1_application_photo.py` |
@@ -268,7 +271,7 @@ otherwise the sample's (or, for an ordinary exercise not yet saved, a new
 one's). Dossiers' cells are read from the store (`cells.rows_of`, "Cells").
 
 - **One save replaces the draft.** `save` takes the exercise's row lock,
-  refuses an archived exercise, refuses a snapshot built on an older
+  refuses a closed or archived exercise (`standing.read_only`), refuses a snapshot built on an older
   `process_revision` (`Refused`, key `stale`), checks it whole, writes it and
   raises the revision, in the caller's transaction with the audit event. The
   route reports a lost race (`db.lost_a_race`) as a concurrent change.
@@ -885,6 +888,8 @@ Events: `person.created`, `person.bound`, `person.signed_in`, `person.admitted`,
 `exercise.settings_recorded` (a snapshot), `exercise.details_changed` (a
 changes envelope and the new `revision`, from Details' *Lock* and the Lobby's
 *Save* and tag actions), `exercise.archived`, `exercise.restored`,
+`exercise.closed` (`counts.outstanding`, and the `reason` when anything was),
+`exercise.reopened`,
 `exercise.deleted` and `exercise.duplicated` (`refs.source_exercise_id`),
 `exercise.process_saved` (a counts envelope: stages, gates and outcomes kept
 and `retired`; `context.revision`), `exercise.stage_reverted` (`reason`,

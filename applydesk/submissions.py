@@ -45,6 +45,7 @@ from applydesk import (
     ids,
     photos,
     sample_data,
+    standing,
     versions,
     workflow,
 )
@@ -104,6 +105,8 @@ def is_open(session: Session, exercise: Exercise, now: datetime | None = None) -
     """Whether the form takes saves and submissions: *Open*, which it is
     not once its stage's end has passed (`workflow.form_state`). ``now`` is
     a zoned moment, else now."""
+    if exercise.closed_at is not None:  # its form with it (segment AD3, R8)
+        return False
     pages = sample_data.exercise(exercise.public_id)
     return pages is not None and workflow.form_state(pages, now) == "Open"
 
@@ -113,6 +116,14 @@ def _lock(session: Session, person: Person) -> None:
     as `exercises.make` does, so two clicks make one draft and two submits
     cannot both pass the maximum (AD4C, AD4D)."""
     session.scalar(select(Person.id).where(Person.id == person.id).with_for_update(key_share=True))
+
+
+def _hold_open(session: Session, exercise: Exercise) -> None:
+    """The exercise read afresh under a share lock kept to the end of the
+    transaction, taken before any other: a close, an archive or a change to
+    its form waits for this write, or is seen by it (Codex on #4552).
+    Applicants share the lock, so none waits for another."""
+    session.refresh(exercise, with_for_update={"read": True})
 
 
 def held(session: Session, exercise: Exercise, person: Person) -> int:
@@ -201,6 +212,7 @@ def start(
     ``dossier_id`` its Dossier ID, its *Pre-fill, editable* answers copied
     from the dossier: one live application per dossier, whatever the Form's
     own maximum. Flushes."""
+    _hold_open(session, exercise)
     _allowed(session, exercise, person)
     # One person's starts one at a time, so two clicks make one draft (the
     # cold read).
@@ -322,11 +334,14 @@ def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Val
     return kept
 
 
-def guard(session: Session, application: Application, opened: int) -> Application:
+def guard(
+    session: Session, exercise: Exercise, application: Application, opened: int
+) -> Application:
     """The application locked and read afresh, refused (``stale``) when the
     page was opened at an older revision: taken before a save writes its
     pictures (segment AD4E), so the save that follows sees the same row.
     Flushes nothing."""
+    _hold_open(session, exercise)
     application = _locked(session, application)
     if opened != application.revision:
         raise Refused(
@@ -363,15 +378,24 @@ def withdraw(
 ) -> Application:
     """Take back the person's submitted ``application`` (rulings 45 and
     49): refused once a gate holding its dossier has *Results in*, and for
-    a draft or one already withdrawn. The reason, optional, is trimmed and
+    a draft or one already withdrawn, or once the exercise is closed (segment
+    AD3, R8). The reason, optional, is trimmed and
     kept to ``MAX_REASON``. Its dossier is kept, read as withdrawn, and its
     place is freed (G4). Flushes."""
+    # Before the application's, as `return_many` takes them: a close waits
+    # for this withdrawal, or is seen by it.
+    session.refresh(exercise, with_for_update=True)
     application = _locked(session, application)
     if application.person_id != person.id:
         raise Refused("This application is not yours.", "not_yours")
     if application.state != "submitted":
         said = "already withdrawn" if application.state == "withdrawn" else "not submitted"
         raise Refused(f"This application is {said}.", "not_submitted")
+    if standing.read_only(exercise) is not None:
+        raise Refused(
+            "This exercise is closed, so an application can no longer be withdrawn.",
+            "exercise_closed",
+        )
     gone_to = workflow.withdrawal_closed_by(exercise.public_id, application.public_id)
     if gone_to:
         raise Refused(
@@ -472,8 +496,8 @@ def return_many(
     )
     if exercise is None:
         raise Refused("That exercise is no longer on record.", "gone")
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", "archived")
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(no.message, no.key)
     gone = workflow.closed_by(exercise.public_id)  # once, not per row
     returned: list[str] = []
     refused: dict[str, str] = {}
@@ -514,6 +538,7 @@ def save(
     one, its answers carried by key; a question newly linked *Pre-fill,
     editable* there starts with its field's value, as at start, so a submit
     never clears a field its applicant was not shown (AD4F). Flushes."""
+    _hold_open(session, exercise)
     application = _locked(session, application)
     _owned_draft(application, person)
     if application.dossier_id is None or not _holds_draft(session, exercise, person):
@@ -695,6 +720,7 @@ def submit(
     AD4F). Flushes."""
     from applydesk import picking  # as in `_pick`
 
+    _hold_open(session, exercise)  # before the person's, as `start` takes them
     _lock(session, person)  # two submits cannot both pass the maximum
     application = save(session, exercise, application, person, sent, opened)
     asked = cards(session, application)

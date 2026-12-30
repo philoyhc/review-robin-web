@@ -1,25 +1,25 @@
 """Closing an exercise (segment AD3, R8): what Home's *Close exercise*
-card shows. A scaffold: the card's controls do nothing until rung 5.
+card shows. `exercises.close` and `exercises.reopen` make the moves.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from applydesk import locks, stages, workflow
+from applydesk import clock, exercises, locks, sample_data, stages, workflow
 from applydesk.sample_data import Exercise
-
-#: The longest reason an early close takes, as *Return to draft*'s.
-MAX_REASON = 500
 
 
 @dataclass(frozen=True)
 class Card:
     """What is outstanding, in words, and the gates whose Review Robin
-    session is still out; both empty once every stage is Completed."""
+    session is still out; both empty once every stage is Completed. For a
+    closed exercise, when it was closed and by whom."""
 
-    outstanding: tuple[str, ...]
-    gates_out: tuple[str, ...]
+    outstanding: tuple[str, ...] = ()
+    gates_out: tuple[str, ...] = ()
+    closed: str = ""
+    by: str = ""
 
 
 def _holding(e: Exercise, row: locks.StageRow) -> tuple[str, ...]:
@@ -39,6 +39,9 @@ def of(e: Exercise, rows: list[locks.StageRow]) -> Card | None:
     """The card, or None for a draft, which is archived without closing."""
     if locks.is_draft(e):
         return None
+    if e.closed_at is not None:
+        when = clock.day_and_time(e.closed_at, sample_data.timezone(e))
+        return Card(closed=when, by=exercises.closed_by(e.public_id))
     held = tuple(w for row in rows for w in _holding(e, row))
     out = tuple(
         f"Gate {c.number} · {c.label or 'untitled'}"
@@ -47,3 +50,15 @@ def of(e: Exercise, rows: list[locks.StageRow]) -> Card | None:
         and workflow.gate_state(e.public_id, c.key)[0] in ("Sent", "Closed")
     )
     return Card(held, out)
+
+
+def now(public_id: str) -> tuple[str, tuple[str, ...]]:
+    """The exercise's state by its stages and what is outstanding, read
+    afresh for `exercises.close`, which asks under the exercise's lock."""
+    found = sample_data.exercise(public_id)
+    if found is None:
+        return "Draft", ()
+    e = exercises.stored(found)
+    state = "Draft" if locks.is_draft(e) else locks.exercise_status(e)
+    card = of(e, locks.stage_rows(e))
+    return state, card.outstanding if card is not None else ()

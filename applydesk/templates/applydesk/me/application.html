@@ -29,7 +29,8 @@
   <dl class="facts">{% for label, value in opened %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{{ value }}</dd>{% endfor %}</dl>
 </section>{% endif %}
 <div class="btnrow">
-  {% if application.state == "Draft" and form_state == "Closed" %}<p class="muted">Applications closed{% if form_closed %} on {{ form_closed }}{% endif %}.</p>
+  {% if exercise.state == "Closed" %}<p class="muted">This exercise is closed, so {{ "your draft can no longer be submitted" if application.state == "Draft" else "your application can no longer be withdrawn" if application.state == "Submitted" else "no new application can be started" }}.</p>
+  {% elif application.state == "Draft" and form_state == "Closed" %}<p class="muted">Applications closed{% if form_closed %} on {{ form_closed }}{% endif %}.</p>
   {# Rulings 45 and 49 (segment AD4D rung 4): until a gate holding the
      dossier completes; Outline-amber, its confirm the panel it opens. #}
   {% elif application.state == "Submitted" and withdrawal_closed_by %}<p class="muted">You can no longer withdraw: your application has gone to {{ withdrawal_closed_by }}.</p>

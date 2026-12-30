@@ -127,15 +127,16 @@ def require_exercise_operator(request: Request) -> None:
         raise HTTPException(status_code=404)
     # An archived exercise is read-only until restored (the author,
     # 2026-11-22; as Review Robin's archived sessions): its pages open,
-    # but nothing posted to them changes it.
-    if (
-        isinstance(exercise_id, str)
-        and request.method not in ("GET", "HEAD")
-        and exercises.is_archived(exercise_id)
-    ):
-        raise HTTPException(
-            status_code=409, detail="Archived: restore it from the Archive to change it."
-        )
+    # but nothing posted to them changes it. A closed one likewise until an
+    # Owner reopens it (segment AD3, R8): that move, and a close sent twice,
+    # are `exercises`' own to answer.
+    if isinstance(exercise_id, str) and request.method not in ("GET", "HEAD"):
+        route = getattr(request.scope.get("route"), "name", "")
+        no = exercises.read_only(exercise_id)
+        if no is not None and not (
+            no.key == "exercise_closed" and route in ("applydesk_close", "applydesk_reopen")
+        ):
+            raise HTTPException(status_code=409, detail=no.message)
 
 
 def forget_viewer(request: Request) -> None:

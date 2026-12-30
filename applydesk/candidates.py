@@ -33,7 +33,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit, directory_check, dossiers, people
+from applydesk import audit, directory_check, dossiers, people, standing
 from applydesk.models import Candidate, Exercise, Person, Stage
 
 #: How a candidate came: picked in the search, or a CSV row.
@@ -90,7 +90,11 @@ def _exercise(session: Session, public_id: str, *, lock: bool = False) -> Exerci
     # cannot both pass the per-person limit: the row lock on Postgres, and a
     # no-op write on SQLite, which has no row locks but serializes writers
     # (as `panels_store.lock`, cold read).
-    found = session.scalar(query.with_for_update() if lock else query)
+    # Read afresh under it, as `panels_store._exercise`: a copy the session
+    # holds may predate a close.
+    found = session.scalar(
+        query.with_for_update().execution_options(populate_existing=True) if lock else query
+    )
     if found is not None and lock:
         session.execute(
             update(Exercise)
@@ -100,8 +104,8 @@ def _exercise(session: Session, public_id: str, *, lock: bool = False) -> Exerci
         )
     if found is None:
         raise Refused("That exercise is no longer on record.")
-    if found.archived_at is not None:
-        raise Refused("Archived: restore it to change it.")
+    if (no := standing.read_only(found)) is not None:
+        raise Refused(no.message)
     return found
 
 
@@ -271,7 +275,7 @@ def add_many(
 def remove(session: Session, public_id: str, entry_id: int, actor: Person | None) -> bool:
     """Take one entry off the list, retiring its dossier; False if it was
     not on it. Flushes."""
-    exercise = _exercise(session, public_id)
+    exercise = _exercise(session, public_id, lock=True)
     row = session.scalar(
         select(Candidate).where(
             Candidate.exercise_id == exercise.id,
@@ -348,7 +352,7 @@ def read_csv(
     resolved is bound to its account's person first
     (`directory_check.bind`, segment AD2Y), and ``event_type`` records the
     file's counts with the directory's. Flushes."""
-    exercise = _exercise(session, public_id)
+    exercise = _exercise(session, public_id, lock=True)  # before any person is bound
     lookup = lookup or directory_check.Lookup()
     bound = directory_check.bind(session, lookup, tenant_id, actor)
     reader = csv.reader(io.StringIO(text.lstrip("\ufeff")))

@@ -28,7 +28,7 @@ from typing import Any, cast
 from sqlalchemy import CursorResult, Update, or_, select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit
+from applydesk import audit, standing
 from applydesk.models import Exercise, ExerciseOperator, Person
 from cordware.identity import is_super_admin_email, super_admin_configured
 
@@ -559,7 +559,7 @@ def create_exercise(
 def add_operator(session: Session, exercise: Exercise, actor: Actor, person: Person) -> None:
     """Add `person` as an operator; only the Owner (or the super-admin)."""
     _lock(session, exercise)
-    _not_archived(session, exercise)
+    _changeable(session, exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only the exercise's Owner adds operators.", key="not_owner")
     if not _allowed(session, person, hold=True):
@@ -590,7 +590,7 @@ def remove_operator(session: Session, exercise: Exercise, actor: Actor, person: 
     """Remove `person`, an operator; only an Owner. An Owner is made an
     operator first (`applydesk/spec/permissions.md` §3)."""
     _lock(session, exercise)
-    _not_archived(session, exercise)
+    _changeable(session, exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only the exercise's Owner removes operators.", key="not_owner")
     grant = _grant(session, exercise, person)
@@ -629,7 +629,7 @@ def transfer(session: Session, exercise: Exercise, actor: Actor, person: Person)
     Owner. It never leaves the exercise without an Owner, so the last
     Owner may transfer (`applydesk/spec/permissions.md` §3)."""
     _lock(session, exercise)
-    _not_archived(session, exercise)
+    _changeable(session, exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only the exercise's Owner hands ownership over.", key="not_owner")
     if not _allowed(session, person, hold=True):
@@ -729,21 +729,22 @@ def _owner_count(session: Session, exercise: Exercise) -> int:
     )
 
 
-def _not_archived(session: Session, exercise: Exercise) -> None:
-    """An archived exercise is read-only until restored (#4142). Read
+def _changeable(session: Session, exercise: Exercise) -> None:
+    """An archived exercise is read-only until restored (#4142), a closed
+    one until reopened (segment AD3, R8). Read
     fresh under the row lock `_lock` took, which `exercises.archive` takes
     too: the copy loaded before it may predate an archive (Codex on
     #4145)."""
-    session.refresh(exercise, attribute_names=["archived_at"])
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change who runs it.", key="archived")
+    no = standing.read_only_now(session, exercise)
+    if no is not None:
+        raise Refused(no.message, key=no.key)
 
 
 def make_owner(session: Session, exercise: Exercise, actor: Actor, person: Person) -> None:
     """*Make Owner* (segment AD2O): `person`, a current operator on the
     operator list, becomes an Owner beside the others. Only an Owner."""
     _lock(session, exercise)
-    _not_archived(session, exercise)
+    _changeable(session, exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only an Owner makes Owners.", key="not_owner")
     if not _allowed(session, person, hold=True):
@@ -781,7 +782,7 @@ def demote_owner(session: Session, exercise: Exercise, actor: Actor, person: Per
     one (`applydesk/spec/permissions.md` §8): the count is read under the
     row lock, so two Owners demoting each other cannot both succeed."""
     _lock(session, exercise)
-    _not_archived(session, exercise)
+    _changeable(session, exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only an Owner changes who owns the exercise.", key="not_owner")
     grant = _grant(session, exercise, person)
@@ -820,7 +821,7 @@ def leave(session: Session, exercise: Exercise, actor: Actor) -> None:
     """*Leave* (segment AD2O): an operator takes themself off. An Owner
     steps down first (`applydesk/spec/permissions.md` §3)."""
     _lock(session, exercise)
-    _not_archived(session, exercise)
+    _changeable(session, exercise)
     if actor.person is None:
         raise Refused("Not an operator of this exercise.", key="not_operator")
     grant = _grant(session, exercise, actor.person)

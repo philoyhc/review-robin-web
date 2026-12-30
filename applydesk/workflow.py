@@ -216,7 +216,9 @@ def form_state(exercise: Exercise, at: datetime | None = None) -> str:
     timeline is stored, as its stage holds it (ruling 76), an open form
     being Closed when its stage's end has passed (segment AD3, R1): nothing
     is written, so a later end opens it again. Before that, the exercise's.
-    ``at`` is a zoned moment, else now."""
+    A closed exercise's is Closed (R8). ``at`` is a zoned moment, else now."""
+    if exercise.closed_at is not None:
+        return "Closed"
     stored = _stored_form(exercise.public_id)
     if stored is not None:
         if stored.state == "open" and stored.past(sample_data.now(exercise, at)):
@@ -231,8 +233,8 @@ def form_action(exercise: Exercise) -> tuple[str, str, str] | None:
     """The move Home's next step offers on the application form (ruling
     76): its label, the move it posts ("open", "closed" or "reopened"),
     and why it is not offered yet ("" when it is). None with no form, or
-    one closed that cannot reopen (`form_closed`)."""
-    if stages.plan_of(exercise.public_id).form_stage is None:
+    one closed that cannot reopen (`form_closed`), or in a closed exercise."""
+    if exercise.closed_at is not None or stages.plan_of(exercise.public_id).form_stage is None:
         return None
     state = form_state(exercise)
     if state == "Open":
@@ -262,8 +264,14 @@ def form_closed(exercise: Exercise) -> str:
     if form_state(exercise) != "Closed":
         return ""
     stored = _stored_form(exercise.public_id)
+    zone = sample_data.timezone(exercise)
     if stored is not None and stored.state == "closed" and stored.closed_at is not None:
-        return clock.day_and_time(stored.closed_at, sample_data.timezone(exercise))
+        return clock.day_and_time(stored.closed_at, zone)
+    if exercise.closed_at is not None and not (
+        stored is not None and stored.past(clock.wall(zone, at=clock.aware(exercise.closed_at)))
+    ):
+        # Still open when the exercise closed: that closed it (R8).
+        return clock.day_and_time(exercise.closed_at, zone)
     when = stages.closes_text(exercise.public_id)
     return "" if when == "Not set" else when
 
@@ -277,8 +285,9 @@ def closed_on_its_date(exercise: Exercise) -> bool:
 
 def form_note(exercise: Exercise) -> str:
     """Home's line on a form that has closed, and how to open it again
-    while that is possible (segment AD3); "" for any other."""
-    if form_state(exercise) != "Closed":
+    while that is possible (segment AD3), or why it stays closed; "" for any
+    other, and in a closed exercise."""
+    if exercise.closed_at is not None or form_state(exercise) != "Closed":
         return ""
     when, by_date = form_closed(exercise), closed_on_its_date(exercise)
     if by_date:
@@ -287,7 +296,9 @@ def form_note(exercise: Exercise) -> str:
         line = f"The form was closed on {when}." if when else "The form is closed."
     stored = _stored_form(exercise.public_id)
     past = stored is not None and stored.past(sample_data.now(exercise))
-    if past and not concluded_after_form(exercise.public_id):
+    if gate := concluded_after_form(exercise.public_id):
+        line += f" {gate} has its results in, so it stays closed, even if its end moves later."
+    elif past:
         line += " To open it again, move its stage's end later on Process"
         line += "." if by_date else ", then reopen the form."
     return line

@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import CursorResult, select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit, clock, db, process_store, sample_data, stages
+from applydesk import audit, clock, db, process_store, sample_data, stages, standing
 from applydesk.models import (
     Application,
     Dossier,
@@ -493,6 +493,9 @@ def save(
     )
     if moved.rowcount != 1:
         raise Refused("Not saved: the table was saved since this page opened. Reload to see it.")
+    # The update above holds the exercise: closed or archived meanwhile?
+    if (no := standing.read_only_now(session, exercise)) is not None:
+        raise Refused(f"Not saved. {no.message}")
     gates = {
         g.key: g
         for g in session.scalars(

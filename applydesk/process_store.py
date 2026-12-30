@@ -30,11 +30,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, clock, db, dossiers, form_store, sample_data, stages
+from applydesk import audit, clock, db, dossiers, form_store, sample_data, stages, standing
 
 if TYPE_CHECKING:
     from applydesk.dossier_fields import Field as DossierField
@@ -871,8 +872,8 @@ def precheck(session: Session, public_id: str, opened: int) -> Exercise:
     `save`'s first refusals, which a caller writing before it (the dossier
     fields, segment AD4G) takes first so they are the ones said."""
     exercise = _exercise(session, public_id, lock=True)
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", key="archived")
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(no.message, key=no.key)
     if opened != exercise.process_revision:
         raise Refused(
             "Not saved: Process was saved since this page opened. Reload to see it.",
@@ -1050,6 +1051,7 @@ def save(
     for r in recorded:
         if r is not last[0]:
             r.form_state = r.form_opened_at = r.form_closed_at = None
+    form_was, stays = _kept_closed(exercise, last, form_was, built, gate_rows)
     for position, st in enumerate(built, 1):
         key = stage_key(st)
         kept_stages.add(key)
@@ -1167,6 +1169,14 @@ def save(
         payload=audit.counts(**counts, retired=retired),
         context={"revision": exercise.process_revision},
     )
+    if stays:
+        audit.write_event(
+            session,
+            event_type="exercise.form_closed",
+            actor=actor,
+            exercise=exercise,
+            reason=stays,
+        )
     for row, why in reverted:
         audit.write_event(
             session,
@@ -1190,6 +1200,48 @@ def save(
 
     pairs.reconcile(session, exercise, actor)
     return exercise.process_revision
+
+
+_FormWas = tuple[str | None, datetime | None, datetime | None]
+
+
+def _kept_closed(
+    exercise: Exercise,
+    last: list[StageRow],
+    was: _FormWas | None,
+    built: tuple[stages.Stage, ...],
+    gate_rows: dict[str, GateRow],
+) -> tuple[_FormWas | None, str]:
+    """The form's kept state, stored *Closed* at its old end where this save
+    would open it again after a gate has its results in (the author,
+    2026-12-30): a form that closed on its date reopens with a later end only
+    until then. With why, for the audit trail; "" for no change."""
+    form = next((n for n, st in enumerate(built) if st.form), None)
+    if was is None or was[0] != "open" or form is None:
+        return was, ""
+    zone = exercise.timezone or sample_data.DEFAULT_TIMEZONE
+    now = clock.wall(zone, sample=sample_data.is_sample(exercise.public_id))
+    old = _form_of(last[0])
+    when = built[form].when
+    end = when.end if when is not None else None
+    if old.ends_at is None or not old.past(now) or (end is not None and now > end):
+        return was, ""
+    done = next(
+        (
+            c
+            for st in built[form + 1 :]
+            for c in st.columns
+            if isinstance(c, stages.Gate)
+            and (g := gate_rows.get(c.key)) is not None
+            and g.rr_state == "results_in"
+        ),
+        None,
+    )
+    if done is None:
+        return was, ""
+    closed = old.ends_at.replace(tzinfo=ZoneInfo(zone)).astimezone(UTC)
+    why = f"Its end moved later after {done.label or 'a gate'} had its results in"
+    return ("closed", was[1], closed), why
 
 
 def _save_gate(
@@ -1415,8 +1467,8 @@ def move_form(
     if to not in FORM_MOVES:
         raise ValueError(to)
     exercise = _exercise(session, public_id, lock=True)
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", key="archived")
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(no.message, key=no.key)
     if to == "open" and not published:
         raise Refused("A draft's form opens once the exercise is published.", key="draft")
     if exercise.process_revision < 1:

@@ -136,6 +136,7 @@ def test_the_ticked_rows_are_each_returned_on_their_own(open_form: str) -> None:
         b = _submitted(session, open_form, b_person)
         exercise = _exercise(session, open_form)
         exercise.dossiers_per_person = 2
+        session.flush()  # `start` reads the exercise afresh
         submissions.start(session, exercise, b_person)  # b holds another draft
         session.commit()
         names = [a.public_id, b.public_id, "zzzzzzzzzz"]

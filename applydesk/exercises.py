@@ -10,6 +10,7 @@ with `revision` 0 has no settings recorded yet, and the sample's stand.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
@@ -18,7 +19,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, locks, operators, sample_data
+from applydesk import audit, db, locks, operators, sample_data, standing
 from applydesk.ids import generate_public_id
 from applydesk.models import Exercise, ExerciseTag, Person
 
@@ -29,6 +30,8 @@ ELIGIBILITY: dict[str, str] = {
     "invitation": "Invitation only",
 }
 NOT_SET = "Not set"
+#: The longest reason an early close takes, as *Return to draft*'s.
+MAX_REASON = 500
 #: An ordinary exercise's name while its row has none.
 UNTITLED = "Untitled exercise"
 
@@ -61,12 +64,20 @@ def row(session: Session, public_id: str) -> Exercise | None:
     )
 
 
+def _closed(shown: sample_data.Exercise, found: Exercise | None) -> sample_data.Exercise:
+    """`shown` as *Closed* while its row is (segment AD3, R8), whatever its
+    stages say."""
+    if found is None or found.closed_at is None:
+        return shown
+    return replace(shown, state="Closed", closed_at=found.closed_at)
+
+
 def from_row(found: Exercise) -> sample_data.Exercise:
     """An ordinary exercise in the pages' shape (segment AD2G): a blank
     Draft, its *Created* the row's. `overlay` lays its stored settings
     over it, as over a sample's."""
     made = found.created_at if found.created_at.tzinfo else found.created_at.replace(tzinfo=UTC)
-    return sample_data.Exercise(
+    shown = sample_data.Exercise(
         public_id=found.public_id,
         code="",
         name=found.name or UNTITLED,
@@ -80,6 +91,7 @@ def from_row(found: Exercise) -> sample_data.Exercise:
         summary="",
         created=made.isoformat(timespec="minutes"),
     )
+    return _closed(shown, found)
 
 
 def ordinary(public_id: str) -> sample_data.Exercise | None:
@@ -182,7 +194,8 @@ def stored_at(sample: sample_data.Exercise) -> tuple[sample_data.Exercise, int]:
     try:
         found = row(session, sample.public_id)
         settings = settings_of(session, found) if found is not None else None
-        return overlay(sample, settings), settings.revision if settings else 0
+        shown = _closed(overlay(sample, settings), found)
+        return shown, settings.revision if settings else 0
     finally:
         session.close()
 
@@ -222,7 +235,7 @@ def stored_all_at(samples: tuple[sample_data.Exercise, ...]) -> tuple[Stored, ..
             settings = settings_of(session, found) if found is not None and not deleted else None
             out.append(
                 Stored(
-                    overlay(s, settings),
+                    _closed(overlay(s, settings), found),
                     settings.revision if settings else 0,
                     found is not None and found.archived_at is not None,
                     deleted,
@@ -355,6 +368,7 @@ def save_details(
     )
     if exercise is None:
         raise Refused("This exercise is no longer on record.", key="gone")
+    _live(exercise)
     if exercise.revision != opened:
         raise Refused(
             "Not saved: someone else changed the details since this page opened."
@@ -409,6 +423,7 @@ def set_eligibility(
     )
     if exercise is None:
         raise Refused("This exercise is no longer on record.", key="gone")
+    _live(exercise)
     if exercise.revision < 1:
         record_sample(session, exercise, sample, actor)
     was = exercise.eligibility
@@ -495,7 +510,13 @@ def _locked(session: Session, public_id: str) -> Exercise:
 
 def _live(exercise: Exercise) -> None:
     """An archived exercise is read-only until restored (the author,
-    2026-11-22)."""
+    2026-11-22), a closed one until reopened (segment AD3, R8)."""
+    _unarchived(exercise)
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(no.message, key=no.key)
+
+
+def _unarchived(exercise: Exercise) -> None:
     if exercise.archived_at is not None:
         raise Refused(
             "Archived: restore it from the Archive to change it.", key="archived_readonly"
@@ -665,13 +686,81 @@ def restore(session: Session, public_id: str, actor: operators.Actor) -> None:
     )
 
 
+def close(
+    session: Session,
+    public_id: str,
+    actor: operators.Actor,
+    now: Callable[[], tuple[str, tuple[str, ...]]],
+    *,
+    anyway: bool,
+    reason: str,
+) -> None:
+    """*Close exercise* (Owner-only; segment AD3, R8): read-only for its
+    operators until *Reopen exercise*. ``now``, asked under the exercise's
+    lock, gives its state and what is outstanding, in words; anything
+    outstanding asks for the tick (``anyway``) and a reason, kept in the
+    audit trail. Its gates' Review Robin sessions are left as they are."""
+    exercise = _locked(session, public_id)
+    _owned(session, exercise, actor)
+    state, outstanding = now()
+    if exercise.archived_at is not None or exercise.closed_at is not None:
+        state = "Archived" if exercise.archived_at is not None else "Closed"
+    if (no := standing.refusal("close", state)) is not None:
+        raise Refused(no.message, key=no.key)
+    why = " ".join(reason.split())[:MAX_REASON]
+    if outstanding and not (anyway and why):
+        raise Refused("Something is outstanding: tick the box and give a reason.", key="early")
+    exercise.closed_at = datetime.now(UTC)
+    exercise.closed_by_id = actor.person.id if actor.person is not None else None
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="exercise.closed",
+        actor=actor.person,
+        exercise=exercise,
+        payload=audit.counts(outstanding=len(outstanding)),
+        reason=(why or None) if outstanding else None,
+    )
+
+
+def reopen(session: Session, public_id: str, actor: operators.Actor) -> None:
+    """*Reopen exercise* (Owner-only), until it is archived: Published or
+    Completed again, as its stages say."""
+    exercise = _locked(session, public_id)
+    _owned(session, exercise, actor)
+    state = "Published"  # any state it was not closed in is refused alike
+    if exercise.archived_at is not None or exercise.closed_at is not None:
+        state = "Archived" if exercise.archived_at is not None else "Closed"
+    if (no := standing.refusal("reopen", state)) is not None:
+        raise Refused(no.message, key=no.key)
+    exercise.closed_at = exercise.closed_by_id = None
+    session.flush()
+    audit.write_event(
+        session, event_type="exercise.reopened", actor=actor.person, exercise=exercise
+    )
+
+
+def closed_by(public_id: str) -> str:
+    """Who closed the exercise, as the pages name them; "" for none."""
+    session = db.new_session()
+    try:
+        person = session.scalar(
+            select(Person)
+            .join(Exercise, Exercise.closed_by_id == Person.id)
+            .where(Exercise.public_id == public_id)
+        )
+        return person.label if person is not None else ""
+    finally:
+        session.close()
+
+
 def delete(session: Session, public_ids: list[str], actor: operators.Actor) -> None:
     """Delete each exercise (Owner-only, every one or none): it leaves
     every page; its row and audit trail stay (ruling 74)."""
     for public_id in sorted(set(public_ids)):
         exercise = _locked(session, public_id)
         _owned(session, exercise, actor)
-        _live(exercise)  # restored first, as the spec says (cold read)
+        _unarchived(exercise)  # restored first, as the spec says (cold read)
         exercise.deleted_at = datetime.now(UTC)
         exercise.revision += 1
         session.flush()
@@ -803,5 +892,16 @@ def is_archived(public_id: str) -> bool:
             )
             is not None
         )
+    finally:
+        session.close()
+
+
+def read_only(public_id: str) -> standing.Refusal | None:
+    """Why the exercise takes no change: archived until restored, or closed
+    until reopened (segment AD3, R8); None when it does."""
+    session = db.new_session()
+    try:
+        found = row(session, public_id)
+        return standing.read_only(found) if found is not None else None
     finally:
         session.close()

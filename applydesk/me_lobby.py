@@ -116,10 +116,10 @@ def current_stage(e: sample_data.Exercise, today: date | None = None) -> tuple[s
     """The row's *Current stage* and the line under it (author, 2026-11-29):
     the stage under way with *Closes <day>*; else, before the first or in a
     gap between two, the next with *Opens <day>*; after the last, the last
-    with *Closed <day>*. A Closed exercise reads *Closed*; an Outcome,
+    with *Closed <day>*. A closed exercise reads *Exercise closed*; an Outcome,
     *On <day>*."""
     if e.state == "Closed":
-        return "Closed", ""
+        return "Exercise closed", ""
     t = timeline.of(e, today, applicant=True)
     form = next((st.number for st in stages.plan_of(e.public_id).stages if st.form), None)
 
@@ -178,7 +178,8 @@ def pills(
     if offer:
         out.append(Pill(label(len(apps) + 1), "Start", START, base))
     elif admitted and not apps:
-        waits = refusal in ("no_form", "no_dossier") or _not_yet(e)
+        waits = e.closed_at is None and refusal in ("no_form", "no_dossier")
+        waits = waits or _not_yet(e)
         state = "Not open yet" if waits else "Closed"
         out.append(Pill(label(1), state, "mute" if state == "Not open yet" else tone(state), base))
     return tuple(out)

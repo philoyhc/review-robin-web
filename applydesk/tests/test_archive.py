@@ -71,7 +71,7 @@ def test_an_archived_exercise_opens_but_cannot_be_changed() -> None:
     client = _client()
     home = client.get(f"{LOBBY}/wa9juxbc2t")
     assert home.status_code == 200 and "data-archived" in home.text
-    assert 'data-dt-lock disabled title="Archived: restore it to change it"' in home.text
+    assert 'data-dt-lock disabled title="Archived: restore it to change it."' in home.text
     details = client.post(f"{LOBBY}/wa9juxbc2t/details", json={"revision": 1, "name": "X"})
     assert details.status_code == 409 and "restore it" in details.json()["detail"]
     operators = client.post(f"{LOBBY}/wa9juxbc2t/operators/add", data={"person_id": "1"})

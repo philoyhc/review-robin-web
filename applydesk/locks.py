@@ -75,8 +75,8 @@ def stage_status(e: Exercise, st: stages.Stage, now: datetime | None = None) -> 
 
 def exercise_status(e: Exercise, now: datetime | None = None) -> str:
     """The exercise's status from its stages: Draft until one is
-    published, Completed when every one is, else Published. Closed and
-    Archived stay ``Exercise.state``'s until AD3."""
+    published, Completed when every one is, else Published. Closed is
+    stored (segment AD3, R8), an Owner's move, and Archived."""
     if e.state in ("Closed", "Archived"):
         return e.state
     plan = stages.plan_of(e.public_id)

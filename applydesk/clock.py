@@ -52,6 +52,11 @@ def wall(zone: str, *, sample: bool = False, at: datetime | None = None) -> date
     return there.replace(tzinfo=None, second=0, microsecond=0)
 
 
+def aware(at: datetime) -> datetime:
+    """A stored moment, zoned: a naive one is UTC, as `stamp`'s."""
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
 def short(d: date | datetime) -> str:
     """A day as the pages print it inside a dated context, e.g. "4 Dec"."""
     return f"{d.day} {d.strftime('%b')}"

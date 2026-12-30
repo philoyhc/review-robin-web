@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from applydesk import sample_data, stages
+from applydesk import sample_data, stages, standing
 from applydesk.models import DossierField, Exercise, FormCard, Person, ViewItem, ViewMode
 from applydesk.models import Visibility as VisibilityRow
 
@@ -249,8 +249,8 @@ def save(
     from applydesk import audit, panels_store
 
     exercise = panels_store.lock(session, public_id)
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", "archived")
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(no.message, no.key)
     row = session.scalar(select(VisibilityRow).where(VisibilityRow.exercise_id == exercise.id))
     if (row.revision if row is not None else 0) != opened:
         raise Refused(

@@ -44,6 +44,8 @@ class Exercise:
     # offset, shown in the exercise's timezone; "" for none.
     created: str = ""
     tags: tuple[str, ...] = ()
+    # When an Owner closed it, its state then "Closed" (segment AD3, R8).
+    closed_at: datetime | None = None
 
 
 #: Apply Desk's operator settings' defaults for a new exercise (a sample

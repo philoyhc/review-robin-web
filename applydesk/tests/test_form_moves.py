@@ -543,3 +543,46 @@ def test_a_closed_form_does_not_reopen_once_a_gate_s_results_are_in() -> None:
     refused = client.post(f"{LOBBY}/{DONE}/form/move", data={"to": "reopened"})
     assert "form_said=concluded" in refused.headers["location"]
     assert workflow.form_state(exercise_or_404(DONE)) == "Closed"
+
+
+def test_a_later_end_does_not_reopen_the_form_once_a_gate_s_results_are_in() -> None:
+    """The author, 2026-12-30: the date still changes, but the form that
+    closed on it stays closed, and the page says why."""
+    client = _client()
+    session = db.new_session()
+    try:
+        row = session.scalars(
+            select(StageRow)
+            .join(Exercise, Exercise.id == StageRow.exercise_id)
+            .where(Exercise.public_id == DONE, StageRow.kind == "form")
+        ).one()
+        row.form_state, row.form_closed_at = "open", None
+        session.commit()
+    finally:
+        session.close()
+    ended = _now(DONE) - timedelta(days=1)
+    _end(DONE, ended)
+    exercise = exercise_or_404(DONE)
+    assert workflow.form_state(exercise) == "Closed" and workflow.closed_on_its_date(exercise)
+    assert "so it stays closed, even if its end moves later." in workflow.form_note(exercise)
+
+    def save(end: datetime) -> None:
+        built = tuple(
+            replace(st, when=replace(st.when, end=end)) if st.form and st.when else st
+            for st in stages.plan_of(DONE).stages
+        )
+        session = db.new_session()
+        try:
+            process_store.save(session, DONE, built, process_store.revision(DONE), None)
+            session.commit()
+        finally:
+            session.close()
+
+    save(_now(DONE) + timedelta(days=3))
+    exercise = exercise_or_404(DONE)
+    assert workflow.form_state(exercise) == "Closed"
+    assert "results in, so it stays closed" in workflow.form_note(exercise).replace("&#39;", "'")
+    assert _events("exercise.form_closed") == 1
+    assert client.get(f"{LOBBY}/{DONE}").status_code == 200
+    save(_now(DONE) + timedelta(days=5))  # closed already: nothing more to record
+    assert _events("exercise.form_closed") == 1
