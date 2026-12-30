@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import pytest
 from sqlalchemy import text
@@ -100,11 +100,14 @@ def test_revoke_waits_on_the_lock_of_an_exercise_it_owns(session: Session) -> No
     _blocked_by_the_lock(session, exercise, revoke)
 
 
-def _wait_until_blocked(session: Session, pid: int) -> None:
-    """Returns once the backend ``pid`` waits on a lock; fails after 10 s."""
+def _wait_until_blocked(session: Session, pid: int, sending: Future[str]) -> None:
+    """Returns once the backend ``pid``, running ``sending``, waits on a
+    lock; fails after 10 s, or at once when it ends without waiting."""
     waits = text("SELECT cardinality(pg_blocking_pids(:pid)) > 0")
     until = time.monotonic() + 10
     while not session.scalar(waits, {"pid": pid}):
+        ended = sending.result() if sending.done() else None  # raises what it raised
+        assert ended is None, f"the second submit did not wait: {ended}"
         assert time.monotonic() < until, "the second submit never waited"
         time.sleep(0.02)
 
@@ -153,16 +156,19 @@ def test_two_submits_at_once_make_no_more_than_the_maximum(
         other.commit()
         return "submitted"
 
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        try:
-            assert submissions.submit(session, exercise, first, person, sent, 0, _anyone) == {}
-            sending = pool.submit(submit_second)
-            _wait_until_blocked(session, pid)
-            session.commit()
-            assert sending.result(timeout=10) == "at_most"
-        finally:
-            session.rollback()  # lets a waiting second submit go
-    other.close()
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            try:
+                assert submissions.submit(session, exercise, first, person, sent, 0, _anyone) == {}
+                sending = pool.submit(submit_second)
+                _wait_until_blocked(session, pid, sending)
+                session.commit()
+                assert sending.result(timeout=10) == "at_most"
+            finally:
+                session.rollback()  # lets a waiting second submit go
+    finally:  # once its thread has ended; left open, it blocks the next test
+        other.rollback()
+        other.close()
 
     session.expire_all()
     assert submissions.held(session, exercise, person) == 1

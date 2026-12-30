@@ -1,6 +1,6 @@
 # Segment AD4F — A later Form over existing dossiers
 
-**Opened:** 2026-12-08 · **Theme:** a Form that follows *Create dossiers* writes to the dossiers made, the applicant picks which, and the dossier's fields are drawn into the form and written back · **Related:** `applydesk/guide/ad4_series.md`, `applydesk/guide/archive/segment_AD4G_dossier_fields.md`, `applydesk/guide/segment_AD4D_dossiers_and_withdrawing.md`, `applydesk/spec/applications.md`
+**Opened:** 2026-12-08 · **Theme:** a Form that follows *Create dossiers* writes to the dossiers made, the applicant picks which, and the dossier's fields are drawn into the form and written back · **Related:** `applydesk/guide/ad4_series.md`, `applydesk/guide/archive/segment_AD4G_dossier_fields.md`, `applydesk/guide/archive/segment_AD4D_dossiers_and_withdrawing.md`, `applydesk/spec/applications.md`
 
 ## Opportunity
 

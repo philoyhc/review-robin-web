@@ -64,7 +64,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/photos.py` | A photo question's answer ("Photo answers"): `process` (decode, orient, check the frame, crop and turn, sRGB, JPEG with no metadata), `keep`, `remove`, and the readers `held`, `held_by` and `read`. Flushes, never commits |
 | `applydesk/process_save.py` | Process's *Save*, before the store: the page's snapshot shape-checked and built back into stages (`build`), minting the keys of what the page added; `build(checking=True)` serves the rules check |
 | `applydesk/form_store.py` | An exercise's form in the database: `parse`, `load`, `stored`, `revision`, `save` (under `panels_store.lock`, guarded by `exercise.form_revision`; "Form"); `freeze` (the form kept as a `form_version` when its stage is published), `current_version` (the latest) and `as_form` (a version in the pages' shape) |
-| `applydesk/submissions.py` | An applicant's draft and its submission ("Applications"): `start`, `save` and `submit` (each checks `eligibility.may_apply` and `is_open`, refusing with `Refused` and its `key`), `problems` (submit's checks over a version's cards), `from_post`, and the readers the routes and pages use: `draft_of`, `start_refusal`, `startable`, `people_pools`, `pool_members`, `pool_search` and `known_in` (whom a *Select people* answer may name, the directory asked only by the caller). Flushes, never commits |
+| `applydesk/submissions.py` | An applicant's application ("Applications"): `start`, `save` and `submit` (each checks `eligibility.may_apply` and `is_open`, refusing with `Refused` and its `key`), `withdraw`, `return_to_draft` and `return_many` (the operator's), `held` (the count against *Max dossiers per person*), `problems` (submit's checks over a version's cards), `from_post`, and the readers the routes and pages use: `draft_of`, `start_refusal`, `startable`, `people_pools`, `pool_members`, `pool_search` and `known_in` (whom a *Select people* answer may name, the directory asked only by the caller). Flushes, never commits |
 | `applydesk/email_store.py` | An exercise's emails in the database (segment AD2L): `sends`, `stored_sends` and `save_sends` (Process's ticks, in its transaction); `templates`, `stored_templates` and `save_template` (one card, under `panels_store.lock`, the owed check made under the lock, guarded by the template's `version`; "Emails") |
 | `applydesk/panels_store.py` | An exercise's panels and the Panels roster in the database (segment AD2E): `load`, `stored`, `revision`, `lock`, `save` (guarded by `exercise.panels_revision`) and `adopt` for the panels Form and Process make; `unbound_addresses`, the members no bound person holds (what a save asks the directory); `bound_among`, which addresses a bound person holds (the table's pills); `person_ids`, the people *Recheck* looks at (`applydesk/spec/applications.md`, "The Panels page") |
 | `applydesk/tones.py` | Each state's chip tone, one map for every page |
@@ -586,17 +586,21 @@ drops is retired.
   `not_admitted`, `closed`, `no_form`, `stale`, `not_yours`, `not_draft`,
   `at_most`. Withdrawing and returning to draft are not held to these two checks;
   their own refusals are `not_submitted`, `gone_to_gate` and `has_draft`.
-- **Locks.** `start` takes the person's row `FOR NO KEY UPDATE`, so one person's
-  starts take turns; `save` takes the application's row `FOR UPDATE`, read
-  afresh, so two saves or submits take turns and the second sees the first.
-  `application.revision` refuses a save from an older page. A start, save or
-  withdrawal that loses a race (`db.lost_a_race`) changes nothing and says to
-  try again.
+- **Locks.** `start` and `submit` take the person's row `FOR NO KEY UPDATE`, so
+  one person's starts and submits take turns and two cannot pass the maximum;
+  `save` and `withdraw` take the application's row `FOR UPDATE`, read afresh, so
+  the second sees the first. `return_many` holds the exercise's row, refuses an
+  archived or deleted exercise whole (`archived`, `gone`), and returns each
+  application in its own savepoint. `application.revision` refuses a save from
+  an older page. A start, save, withdrawal or return that loses a race
+  (`db.lost_a_race`) changes nothing and says to try again.
 - **`start`** returns the applicant's open draft or makes one on
   `form_store.current_version`; **`save`** keeps the answers by key (shape and
   size only) and moves a draft to the current version; **`submit`** saves,
   then `problems` checks the answers against the version's cards, and with none
-  broken sets `state` `submitted`, `submitted_at` and `form_revision`.
+  broken, and under *Max dossiers per person* (else `at_most`, the save kept by
+  the route), sets `state` `submitted`, `submitted_at` and `form_revision`,
+  makes the dossier (`dossiers.for_application`) and reconciles pairs.
 - **`withdraw`** (the applicant's) and **`return_to_draft`** (the operator's, over
   many by `return_many`) change the state and keep the dossier; `withdraw` and
   `return_many` then reconcile the exercise's pairs (`pairs.reconcile`). A return takes the applicant's row before

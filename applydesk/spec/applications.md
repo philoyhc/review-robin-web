@@ -734,12 +734,13 @@ stated here.
   - **Start.** The exercise page's *Apply* card offers *Start an application*
     (Primary; *Continue your draft* while one is open) to someone for whom
     `submissions.startable` holds: they may apply (`eligibility.may_apply`),
-    the form is open and a version is published. Otherwise the card says why
-    (not admitted, no published form, closed). The post
+    the form is open, a version is published and, with no draft to continue,
+    they are under *Max dossiers per person* ("How many"). Otherwise the card
+    says why (not admitted, no published form, closed, at the maximum). The post
     (`/me/exercises/<id>/applications`, same-site) makes a draft on
     `form_store.current_version` and lands on its page, or returns to the
     exercise page with the refusal's key (`not_admitted`, `closed`,
-    `no_form`), never text from the query. A person has one open draft per
+    `no_form`, `at_most`), never text from the query. A person has one open draft per
     exercise: *Start* returns it, and two clicks at once make one (the person's
     row is locked `FOR NO KEY UPDATE`).
   - **The window.** The form takes a save or a submit only while Home's *Open
@@ -794,12 +795,17 @@ stated here.
       (`dossiers.for_application`); an application never submitted has none,
       and one already held, as after a return to draft, is kept.
   - **How many.** A person may hold as many submitted applications as *Max
-    dossiers per person* allows (one when unset). *Start* and *Submit* both
-    refuse one more (`at_most`). Each is a new record with its own answers and
-    dossier; starting another leaves the earlier ones as they were.
+    dossiers per person* allows (one when unset); drafts and withdrawn ones do
+    not count. *Start* of a new draft and *Submit* both refuse one more
+    (`at_most`), on the server; a refused *Submit* keeps the answers as a draft.
+    Lowering the maximum withdraws nothing. Each application is a new record
+    with its own answers and dossier; starting another leaves the earlier ones
+    as they were.
   - **Withdraw** opens a confirm with an optional reason of up to 500
-    characters (`submissions.withdraw`). It is refused once a gate holding the
-    dossier has its results in. Withdrawing keeps the dossier, read as
+    characters (`submissions.withdraw`). Only the applicant's own submitted
+    application is withdrawn, whether or not the form is open. It is refused
+    once a gate holding the dossier has its results in; a refusal from a stale
+    page is a 409 saying why. Withdrawing keeps the dossier, read as
     withdrawn. At gates not yet opened its pairs go, as after any entry change;
     one whose pairs an operator settled by hand keeps them, flagged *No longer
     entered at this gate*. A withdrawn application is never reopened, but it frees
@@ -877,7 +883,7 @@ stated here.
       name. Extract's cell holds the file name ("Extract data").
   - **Audited** (`applydesk/spec/architecture.md` "Audit"): `application.started`,
     `application.saved` (counts only; no answer is in an event),
-    `application.submitted`, `application.withdrawn`,
+    `application.submitted`, `dossier.created`, `application.withdrawn`,
     `application.returned_to_draft`, and `application.photo_kept` and
     `application.photo_removed` (no bytes).
 
@@ -2189,11 +2195,15 @@ below. *Discard changes* puts the table back as it was when unlocked, then
 *Lock* saves what changed (below); meanwhile a count of the changes shows, and
 leaving the page with changes pending asks first. *Return to draft* is a submitted row's own (Outline-amber)
 until a gate holding its dossier completes, as withdrawal is, and *Return
-ticked to draft* the ticked rows', gates or none (rulings 45, 49).
-Each takes a submitted application back to a draft its applicant may edit and
-submit again while the form is open, with an optional reason. It is refused
-while that applicant holds another draft in the exercise; of the ticked rows,
-those that can be returned are, and each refused one says why. Ticks
+ticked to draft* (Outline-amber) the ticked rows', gates or none (rulings 45, 49).
+Neither waits for *Unlock*; each is kept at once. Its prompt is the confirm,
+takes an optional reason of up to 500 characters and says when applications are
+closed. A submitted application goes back to a draft, keeping its dossier and
+ID, which its applicant may edit and submit again while the form is open; as a
+draft it does not count toward *Max dossiers per person*. It is refused once a
+gate holding its dossier has its results in, and while the applicant holds
+another draft in the exercise. Of the ticked rows the submitted ones are sent,
+each returned or refused on its own, and each refused one says why. Ticks
 only choose rows; the *Dossier* header's tick ticks every
 row in view, or clears them, and *Set ticked rows* with none ticked says *No
 rows ticked*. *Download CSV* writes the rows in view in the shape *Upload
