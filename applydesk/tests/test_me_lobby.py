@@ -107,6 +107,18 @@ def test_a_withdrawn_application_frees_its_place() -> None:
     assert _labels(pills) == [("Nomination form 1", "Withdrawn"), ("Nomination form 2", "Start")]
 
 
+def test_an_application_goes_by_its_own_title_else_the_form_s(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(me_lobby, "_form", lambda _i: FORM)
+    e = sample_data.EXERCISES[0].public_id
+    bare = [dataclasses.replace(_app(e, i, "Withdrawn"), title="") for i in ("x1", "x2")]
+    titled = dataclasses.replace(bare[1], title="Herb garden")
+    assert me_lobby.names(e, bare[:1]) == {"x1": "Nomination form"}
+    assert me_lobby.names(e, bare) == {"x1": "Nomination form 1", "x2": "Nomination form 2"}
+    assert me_lobby.names(e, [bare[0], titled]) == {"x1": "Nomination form 1", "x2": "Herb garden"}
+
+
 def test_an_invitee_with_none_reads_not_open_yet_or_closed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

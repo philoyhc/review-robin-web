@@ -40,6 +40,11 @@ def from_row(
         if row.submitted_at is not None
         else None
     )
+    withdrawn = (
+        row.withdrawn_at.replace(tzinfo=row.withdrawn_at.tzinfo or UTC)
+        if row.withdrawn_at is not None
+        else None
+    )
     return sample_data.Application(
         public_id=row.public_id,
         exercise_id=exercise_id,
@@ -53,6 +58,7 @@ def from_row(
         dossier_id=(dossier_id or "") if row.state != "draft" else "",
         started_at=started,
         submitted_at=submitted,
+        withdrawn_at=withdrawn,
         answers=row.answers,
     )
 

@@ -12,6 +12,8 @@ Every page words a date through here:
 - `short_at(at, zone)`: a stored moment's day in the zone, "4 Dec";
 - `span(a, b)`: a range, its year said once, "1–30 Sep 2026",
   "1 Sep – 4 Dec 2026", "30 Dec 2026 – 4 Jan 2027";
+- `day_and_time(at, zone)`: a stored moment as applicants read it,
+  "4 Dec 2026, 09:12", in the zone;
 - `stamp(at, zone)`: a stored moment, "2026-08-04 09:12", in the zone.
 """
 
@@ -61,6 +63,15 @@ def span(a: date | datetime, b: date | datetime) -> str:
     if a.day != b.day:
         return f"{a.day}–{short(b)} {b.year}"
     return f"{short(b)} {b.year}"
+
+
+def day_and_time(at: datetime, zone: str | None) -> str:
+    """A stored moment as applicants read it, e.g. "30 Dec 2026, 14:05", in
+    ``zone``, the exercise's (None: the operator settings' default). A naive
+    moment is UTC, as `stamp`'s."""
+    aware = at if at.tzinfo else at.replace(tzinfo=UTC)
+    there = aware.astimezone(ZoneInfo(zone or DEFAULT_ZONE))
+    return f"{short(there)} {there.year}, {there:%H:%M}"
 
 
 def stamp(at: datetime, zone: str) -> str:

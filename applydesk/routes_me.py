@@ -62,6 +62,13 @@ def _on_me(found: sample_data.Exercise) -> bool:
     return participant.on_me(found, participant.archived_ids([found.public_id]))
 
 
+def _own(request: Request, found: sample_data.Exercise) -> tuple[sample_data.Application, ...]:
+    """The signed-in person's own applications in the exercise, as started."""
+    return tuple(
+        a for a in participant.my_applications(_person(request)) if a.exercise_id == found.public_id
+    )
+
+
 @router.get("", name="applydesk_me")
 def me(request: Request) -> Response:
     """The User Lobby, the signed-in person's (segments AD4A, AD4H): a row
@@ -97,6 +104,8 @@ def exercise(request: Request, exercise_id: str) -> Response:
         raise HTTPException(status_code=404)
     # The same timeline as the operator's Home (segment AD1I, rung 5): it
     # holds nothing operator-only, and takes no Next step line.
+    # The signed-in person's own here (segment AD4A).
+    mine = _own(request, found)
     return render(
         request,
         "applydesk/me/exercise.html",
@@ -104,12 +113,9 @@ def exercise(request: Request, exercise_id: str) -> Response:
         exercise=found,
         tl=timeline.of(found, applicant=True),
         short=clock.short,
-        # The signed-in person's own here (segment AD4A).
-        mine=tuple(
-            a
-            for a in participant.my_applications(_person(request))
-            if a.exercise_id == found.public_id
-        ),
+        mine=mine,
+        names=me_lobby.names(found.public_id, mine) if mine else {},
+        since=me_lobby.since,
         results=stages.released_results,
         form_state=workflow.form_state,
         # Segment AD4C: offered to someone who may apply while it is open.
@@ -159,6 +165,7 @@ def _application_page(
         area=USER_LOBBY,
         exercise=found,
         application=app,
+        name=me_lobby.names(found.public_id, _own(request, found))[app.public_id],
         draft=draft if editable else None,
         answers=sent if sent is not None else (draft.answers if draft else {}),
         problems=problems or {},

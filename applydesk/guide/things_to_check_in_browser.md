@@ -36,6 +36,14 @@ local Apply Desk database first.
 
 ## Sitting 1: the ordinary exercises
 
+### Telling one's applications apart
+
+- [ ] On *Community Project Grant 2027* at `/applydesk/me`, submit an
+  application, withdraw it and start another. The *Apply* card lists two
+  links with different names, *… 1* and *… 2*, each with its state and when
+  (a draft: *started* and when), and reads well at phone width. Each page's
+  heading and breadcrumb carry the same name.
+
 ### Nominated evaluators (#4495)
 
 On *Community Project Grant 2027*. Change `/operator/exercises/` in its
