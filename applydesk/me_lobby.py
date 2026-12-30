@@ -15,6 +15,9 @@ answer. The template draws them and decides nothing.
   next one while the form takes it, the person holds no draft, and their
   live applications are fewer than *Max dossiers per person*. An invited
   person with none reads *Not open yet* or *Closed*.
+
+The exercise's and the application's own pages take an application's name
+and date from here too (`names`, `since`).
 """
 
 from __future__ import annotations
@@ -86,6 +89,28 @@ def _form(public_id: str) -> _Form:
         return _Form(title or UNTITLED, candidates.per_person(session, public_id))
     finally:
         session.close()
+
+
+def names(exercise_id: str, apps: Iterable[sample_data.Application]) -> dict[str, str]:
+    """What the person's own applications in an exercise go by on their
+    pages, by public ID (author, 2026-12-30): the published form's title,
+    numbered in the order started when they hold several. A pill also counts
+    the *Start* it offers. An application with a title of its own keeps it."""
+    apps = tuple(apps)
+    title = _form(exercise_id).title
+    return {
+        a.public_id: a.title or (f"{title} {n}" if len(apps) > 1 else title)
+        for n, a in enumerate(apps, start=1)
+    }
+
+
+def since(a: sample_data.Application, zone: str | None) -> str:
+    """When the application came to its state, to read after it: when it was
+    submitted or withdrawn, or, for a draft, when it was started."""
+    if a.state == "Draft":
+        return f"started {clock.day_and_time(a.started_at, zone)}" if a.started_at else ""
+    at = a.withdrawn_at if a.state == "Withdrawn" else a.submitted_at
+    return clock.day_and_time(at, zone) if at else ""
 
 
 def _day(at: date) -> str:
