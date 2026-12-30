@@ -275,8 +275,11 @@ one's). Dossiers' cells are read from the store (`cells.rows_of`, "Cells").
   weighing one, and a gate's rule reading a gate. Other problems are
   `stages.rule_problems`', flagged and saved as left.
 - **Published stages** (`status` `published`): the save refuses removing one,
-  changing its name, start or `shown` (a gate's too), and adding to it; a revert to draft
-  is audited with its reason.
+  changing its name, start or `shown` (a gate's too), adding an item to it or
+  taking one off, and changing a gate's or an outcome's settings or the emails
+  its form or outcome sends, each but for what "The Process page" leaves open
+  in `applydesk/spec/applications.md`; an opened gate keeps its settings
+  whatever its stage's status. A revert to draft is audited with its reason.
 - **Dates.** Unset is NULL, never text; a reversed pair is refused.
 - **The form's state** is `stage.form_state`. `move_form` takes the lock,
   records an unsaved timeline first, and moves `draft` to `open` (the
