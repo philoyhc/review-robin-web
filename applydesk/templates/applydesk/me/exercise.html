@@ -19,6 +19,18 @@
     {% for label, value, when in results(exercise.public_id, a.public_id) %}<p class="me-result">Your result, {{ label }}: <strong>{{ value }}</strong> <span class="muted">· released {{ when }}</span></p>{% endfor %}{% endfor %}
     {% if exercise.state == "Closed" %}
       <p>This exercise is closed. What was released to you stays here.</p>
+    {# Segment AD4F: after Create dossiers, an application is for one of
+       the person's dossiers; with several free they pick which. #}
+    {% elif not start_refusal and free | length > 1 %}
+      <p>Choose which of your dossiers to apply for; you can save a draft and come back before applications close.</p>
+      <ul class="me-pick" data-ap-pick>
+      {% for d in free %}<li><span>{{ d.title }}</span>
+        <form method="post" action="{{ url('/me/exercises/' ~ exercise.public_id ~ '/applications') }}"><input type="hidden" name="dossier" value="{{ d.public_id }}"><button class="btn btn-secondary" type="submit" aria-label="Start an application for {{ d.title }}">Start</button></form></li>
+      {% endfor %}
+      </ul>
+    {% elif not start_refusal and free %}
+      <p>Start an application for your dossier <strong>{{ free[0].title }}</strong>; you can save a draft and come back before applications close.</p>
+      <form class="btnrow" method="post" action="{{ url('/me/exercises/' ~ exercise.public_id ~ '/applications') }}" data-ap-start><input type="hidden" name="dossier" value="{{ free[0].public_id }}"><button class="btn btn-primary" type="submit">Start an application</button></form>
     {% elif not start_refusal %}
       <p>Start an application; you can save a draft and come back before applications close.</p>
       <form class="btnrow" method="post" action="{{ url('/me/exercises/' ~ exercise.public_id ~ '/applications') }}" data-ap-start><button class="btn btn-primary" type="submit">{{ "Continue your draft" if mine | selectattr("state", "equalto", "Draft") | list else "Start an application" }}</button></form>
