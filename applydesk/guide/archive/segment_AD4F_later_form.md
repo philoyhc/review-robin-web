@@ -65,7 +65,7 @@ Taken 2026-12-08 at `4d5fbdd`.
 
 ## Status
 
-**Closed 2026-12-30** (#4437 plan, #4540–#4543 rungs 2–5, then the Visibility warning and the close). The ladder ran as planned. The author's browser checks, all passed, were on 2026-12-30.
+**Closed 2026-12-30** (#4437 plan, #4540–#4543 rungs 2–5, #4544 the Visibility warning, then the close). The ladder ran as planned. The author's browser checks, all passed, were on 2026-12-30.
 
 Where it moved from the plan:
 
