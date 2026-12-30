@@ -846,7 +846,8 @@ stated here.
     application is withdrawn, whether or not the form is open. It is refused
     once a gate after the Form holding the dossier has its results in; a refusal from a stale
     page is a 409 saying why. Withdrawing keeps the dossier, read as
-    withdrawn. At gates not yet opened its pairs go, as after any entry change;
+    withdrawn. A Create dossiers dossier stays entered without it (segment
+    AD4F). At gates not yet opened its pairs go, as after any entry change;
     one whose pairs an operator settled by hand keeps them, flagged *No longer
     entered at this gate*. A withdrawn application is never reopened, but it frees
     its place: the applicant may start a new one while the form is open. An
@@ -1981,7 +1982,7 @@ but the lobby's *Stage* column reads:
     and on each later add, a CSV minting once for the file; a timeline never
     saved mints nothing. A dossier made this way has an operator page of its
     own ("The Dossiers page"), its ID a link on Dossiers; its `/me`
-    counterpart answers 404 for it: operators only.
+    counterpart opens for the evaluators paired with it (segment AD4F).
   - **Remove** retires the entry and its dossier; adding the person again
     makes a new entry and dossier (ruling 83).
   - A Form after it invites from these dossiers: a live entry admits
@@ -2243,15 +2244,16 @@ locked until *Unlock*; then every cell, *Set ticked rows*, *Apply rules…*,
 below. *Discard changes* puts the table back as it was when unlocked, then
 *Lock* saves what changed (below); meanwhile a count of the changes shows, and
 leaving the page with changes pending asks first. *Return to draft* is a submitted row's own (Outline-amber)
-until a gate holding its dossier completes, as withdrawal is, and *Return
+until a gate after the Form holding its dossier completes, as withdrawal is, and *Return
 ticked to draft* (Outline-amber) the ticked rows', gates or none (rulings 45, 49).
 Neither waits for *Unlock*; each is kept at once. Its prompt is the confirm,
 takes an optional reason of up to 500 characters and says when applications are
 closed. A submitted application goes back to a draft, keeping its dossier and
 ID, which its applicant may edit and submit again while the form is open; as a
 draft it does not count toward *Max dossiers per person*. It is refused once a
-gate holding its dossier has its results in, and while the applicant holds
-another draft in the exercise. Of the ticked rows the submitted ones are sent,
+gate after the Form holding its dossier has its results in, and, unless it is
+for a Create dossiers dossier, while the applicant holds another draft in the
+exercise. Of the ticked rows the submitted ones are sent,
 each returned or refused on its own, and each refused one says why. Ticks
 only choose rows; the *Dossier* header's tick ticks every
 row in view, or clears them, and *Set ticked rows* with none ticked says *No
@@ -2360,7 +2362,9 @@ verified one (author, 2026-11-28).
   *Download CSV* stand in a row above the table.
 - **The CSV.** *Download CSV* writes `Application ID`, `Applicant`, `Email`,
   `Status`, then a column per gate and outcome headed by its label, UTF-8
-  with a byte-order mark; no status yet (*—*) is written `-`. *Upload CSV*
+  with a byte-order mark; no status yet (*—*) is written `-`. A Create
+  dossiers row is keyed by its Dossier ID, which *Upload CSV* matches, with
+  its application's status once it has one. *Upload CSV*
   needs an `Application ID` column, matched in any case; any other column
   is matched to a gate or outcome by its label, `Gate N: label` or
   `Gate N`, and `Applicant`, `Email` and `Status` are read past. A cell `-`

@@ -345,7 +345,8 @@ dossier's standing there in `gate_dossier` (rulings 27, 34, 82). The fill
   when it is flagged and kept. An *Assigned by the operator* gate fills nothing.
   A gate whose Review Robin session has opened is skipped, except by the
   seed, which records a gate's pairs once. A withdrawn or drafted application
-  is no longer entered. `only` limits it to one gate.
+  is no longer entered; a Create dossiers dossier stays entered whatever its
+  application's state. `only` limits it to one gate.
 - **It runs in the writer's own transaction** from Dossiers' *Lock*
   (`cells.save`, when a gate cell moved), Panels' save (`panels_store.save`),
   Process's save (`process_store.save`), withdraw and *Return to draft*

@@ -47,6 +47,9 @@
 - **A gate before the Form closes neither withdrawal nor *Return to draft*** (2026-12-30): it held the dossier before there was an application.
 - **A *Show only* question is no column, view row or rule question of its own** (2026-12-30): its field already is one, with its own ceiling, and two could disagree.
 - **Evaluators' `/me` page opens for every Create dossiers dossier** (2026-12-30), with an application or none: AD5's operators-only (author, 2026-12-09) held only until this rung, and an evaluator paired with one had nothing to open.
+- **A gate before the Form cannot name its answers** (2026-12-30), as no view names what is written after its gate.
+- **A removed dossier's application is on no operator list** (2026-12-30), as its dossier is on none; the applicant's own page keeps it, and the status row still counts it as submitted.
+- **An answer to a question relinked from one field to another stands** (2026-12-30): it answers the question, whichever field it is written to.
 
 ## Blast radius (measured)
 

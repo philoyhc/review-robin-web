@@ -10,7 +10,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from applydesk import (
@@ -22,9 +22,10 @@ from applydesk import (
     stages,
     submissions,
     visibility,
+    visibility_grid,
     workflow,
 )
-from applydesk.models import Application, Candidate, Dossier, Exercise, Person
+from applydesk.models import Application, Candidate, Dossier, Exercise, Person, ViewItem
 from applydesk.tests._host import host_with
 from applydesk.tests._later_form import later_form
 
@@ -269,3 +270,33 @@ def test_the_applicants_page_shows_the_field(
     # In the form's order, a *Show only* question with its field's value.
     said = re.findall(r"<dt>(Department|Note|Plain)</dt><dd[^>]*>\s*([^<]*?)\s*<", page)
     assert said == [("Department", "Chemistry"), ("Note", "Seen before"), ("Plain", "Said here")]
+
+
+def test_an_answer_read_through_its_field_is_shown_to_evaluators(
+    session: Session, exercise: Exercise
+) -> None:
+    """The views name *Department*'s field and not its question: the answer
+    written back is read, so the applicant's page must not say otherwise."""
+    app = _submitted(session, exercise)
+    session.execute(delete(ViewItem).where(ViewItem.exercise_id == exercise.id))
+    visibility.seed(session, exercise, ["d1"], None)
+    session.commit()
+    found = sample_data.exercise(exercise.public_id)
+    mine = sample_data.application(exercise.public_id, app.public_id)
+    assert found is not None and mine is not None
+    shown, hidden = visibility_grid.evaluators_split(found, mine, {"d2": "Seen before"})
+    assert [label for label, _, _ in shown] == ["Department"]
+    assert [label for label, _, _ in hidden] == ["Note", "Plain"]
+
+
+def test_a_gate_before_the_form_cannot_name_its_answers(
+    exercise: Exercise, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made, form = stages.plan_of(exercise.public_id).stages
+    before = stages.Stage(2, "Early", None, (stages.Gate("g1", 1, "Early", "RRW"),))
+    after = stages.Stage(4, "Late", None, (stages.Gate("g2", 2, "Late", "RRW"),))
+    plan = stages.Plan((made, before, form, after), (), exercise.public_id)
+    monkeypatch.setattr(stages, "plan_of", lambda _: plan)
+    offers = visibility_grid.offers(visibility_grid.grid(exercise.public_id))
+    assert ("g1", "q1") not in offers and ("g2", "q1") in offers
+    assert ("g1", "d1") in offers  # a field is there from the start

@@ -527,7 +527,7 @@
   function keyOf(r, col) {
     if (col === "dossier") return [r.dataset.status === "Draft" || r.dataset.status === "Entry" ? 1 : 0, r.dataset.apName];
     if (col === "applicant") return [r.querySelector(".ap-who strong").textContent.toLowerCase()];
-    if (col === "status") return [STATES[r.dataset.status], when(r.querySelector(".ap-stat .ap-note").textContent)];
+    if (col === "status") return [STATES[r.dataset.appState || r.dataset.status], when(r.querySelector(".ap-stat .ap-note").textContent)];
     if (col.indexOf("df:") === 0) {  // a dossier field (AD4G): blanks last, numbers as numbers
       var f = r.querySelector('[data-df-cell="' + col.slice(3) + '"]'), t = f ? f.dataset.v : "";
       return t === "" ? [1, 0, ""] : isFinite(t) ? [0, +t, ""] : [0, 0, t.toLowerCase()];
@@ -951,7 +951,7 @@
       var lines = [["Application ID", "Applicant", "Email", "Status"].concat(heads.map(function (h) { return h.dataset.label; })).map(q).join(",")];
       rows.forEach(function (r) {
         if (r.hidden || r.dataset.status === "Entry") return;  // no dossier yet: nothing to key
-        var cells = [idOf(r), whoOf(r), r.querySelector(".ap-mail").textContent, r.dataset.status].concat(heads.map(function (h) {
+        var cells = [idOf(r), whoOf(r), r.querySelector(".ap-mail").textContent, r.dataset.appState || r.dataset.status].concat(heads.map(function (h) {
           // "-" for no status: plain ASCII survives a spreadsheet's round trip.
           var el = cellOf(r, h.dataset.col); return el ? (el.dataset.v === "—" ? "-" : el.dataset.v) : "";
         }));

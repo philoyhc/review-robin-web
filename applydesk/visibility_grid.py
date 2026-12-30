@@ -64,7 +64,7 @@ class Item:
     key: str
     label: str
     note: str  # its kind, as the row says it
-    since: int  # the place of the gate or outcome that writes it; -1 for the form's and fields'
+    since: int  # the last gate or outcome before it is written; -1 if none is
     ceilinged: bool  # a form question or dossier field, which carries a ceiling
 
 
@@ -87,7 +87,11 @@ def _label(column: stages.Gate | stages.Outcome) -> str:
 
 def grid(exercise_id: str) -> Grid:
     """The exercise's items and views, in Process order."""
-    columns = stages.plan_of(exercise_id).columns
+    plan = stages.plan_of(exercise_id)
+    columns = plan.columns
+    # What is before a later Form (segment AD4F) is before its answers.
+    form = next((n for n, st in enumerate(plan.stages) if st.form), 0)
+    asked = sum(len(st.columns) for st in plan.stages[:form]) - 1
     views: list[View] = []
     later: list[Group] = []
     for at, column in enumerate(columns):
@@ -112,7 +116,7 @@ def grid(exercise_id: str) -> Grid:
             )
     questions = tuple(
         # A question's row is its title alone (author, 2026-12-11).
-        Item(c.key, c.label, "", -1, True)
+        Item(c.key, c.label, "", asked, True)
         for c in sample_data.form_cards(exercise_id)
         if c.kind == "field"
         and c.type != "text"
@@ -408,10 +412,15 @@ def evaluators_split(
     """The answers some evaluator reads and those none does (segment
     AD2V), as the operator's dossier page and the applicant's own page
     split them: by what any gate's view names (the seed, before a save).
-    ``fields``: `extract.viewed_answers`'s, for the applicant's page."""
+    ``fields``: `extract.viewed_answers`'s, for the applicant's page, where
+    an answer written back to a field some view names is read there, so it
+    is one some evaluator reads (segment AD4F)."""
     from applydesk import extract
 
     shown = reader_keys(found, (), ())
+    form = extract.answered_form(app.public_id) if fields is not None else None
+    if form is not None:
+        shown |= {c.key for c in form.cards if c.prefill_mode == "edit" and c.prefill in shown}
     every = extract.question_keys(found, app) | frozenset(fields or ())
     return (
         extract.viewed_answers(found, app, shown, fields),
