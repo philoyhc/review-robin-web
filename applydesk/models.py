@@ -793,6 +793,13 @@ class Application(Base):
     answers: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     #: Raised by every save: a save from an older page is refused (AD4C).
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    #: The Create dossiers dossier it is for, picked at *Start* where the
+    #: Form follows that item, and never changed (segment AD4F); None where
+    #: the Form is first (`Dossier.application_id` points back instead).
+    #: ``use_alter``: the two tables name each other.
+    dossier_id: Mapped[int | None] = mapped_column(
+        ForeignKey("dossier.id", name="fk_application_dossier", use_alter=True), index=True
+    )
 
 
 class ApplicationPhoto(Base):
@@ -832,9 +839,9 @@ class ApplicationPhoto(Base):
 class Dossier(Base):
     """The record a panel opens about one candidate's one entry (segment
     AD2F; rulings 25, 26, 32, 81): its own public ID, never the
-    application's, and its source, a Create dossiers entry or an application, or
-    both once a later Form adds to a populated dossier (ruling 83, AD4),
-    each at most once. Retiring sets ``retired_at`` (ruling 74)."""
+    application's, and its source, a Create dossiers entry or an application,
+    each at most once. A later Form's applications name the dossier they are
+    for (``application.dossier_id``, segment AD4F). Retiring sets ``retired_at`` (ruling 74)."""
 
     __tablename__ = "dossier"
     __table_args__ = (

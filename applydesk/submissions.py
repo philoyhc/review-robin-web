@@ -198,20 +198,60 @@ def open_draft(session: Session, exercise: Exercise, person: Person) -> Applicat
     ).first()
 
 
-def start(session: Session, exercise: Exercise, person: Person) -> Application:
+def _pick(session: Session, exercise: Exercise, person: Person, wanted: str) -> int:
+    """The row ID of the dossier an application is started for (segment
+    AD4F): the one ``wanted`` by Dossier ID, or, with none said, the only
+    one free."""
+    from applydesk import picking  # it reads `dossier_fields`, which reads this module
+
+    mine = picking.offered(session, exercise, person)
+    if wanted:
+        found = next((d for d in mine if d.public_id == wanted), None)
+        if found is None:
+            raise Refused("That dossier is not one of yours here.", "not_your_dossier")
+        if not found.free:
+            raise Refused("That dossier already has an application.", "dossier_taken")
+        return found.row_id
+    if not mine:
+        raise Refused("Your dossiers here are not ready yet.", "no_dossier")
+    free = [d for d in mine if d.free]
+    if not free:
+        raise Refused("Each of your dossiers here already has an application.", "none_free")
+    if len(free) > 1:
+        raise Refused("Choose which dossier to apply for.", "pick")
+    return free[0].row_id
+
+
+def start(
+    session: Session, exercise: Exercise, person: Person, dossier_id: str = ""
+) -> Application:
     """A draft on the form as last published, or the applicant's open
-    one (one draft per applicant per exercise). Flushes."""
+    one (one draft per applicant per exercise). Where the Form follows
+    Create dossiers (segment AD4F), a draft for the dossier picked,
+    ``dossier_id`` its Dossier ID, its *Pre-fill, editable* answers copied
+    from the dossier: one live application per dossier, whatever the Form's
+    own maximum. Flushes."""
     _allowed(session, exercise, person)
     # One person's starts one at a time, so two clicks make one draft (the
     # cold read).
     _lock(session, person)
-    draft = open_draft(session, exercise, person)
-    if draft is not None:
-        return draft
-    _at_most(session, exercise, person)  # a draft continued is not a new one
+    chosen: int | None = None
+    if eligibility.from_dossiers(session, exercise):
+        chosen = _pick(session, exercise, person, dossier_id)
+    else:
+        draft = open_draft(session, exercise, person)
+        if draft is not None:
+            return draft
+        _at_most(session, exercise, person)  # a draft continued is not a new one
     version = form_store.current_version(session, exercise)
     if version is None:
         raise Refused("This exercise's form is not published yet.", "no_form")
+    answers: dict[str, Value] = {}
+    if chosen is not None:
+        from applydesk import picking  # as in `_pick`
+
+        asked = form_store.as_form(version).cards
+        answers = _kept(asked, picking.first_answers(session, exercise, chosen, asked))
     application = Application(
         public_id=ids.generate_public_id(),
         exercise_id=exercise.id,
@@ -221,8 +261,9 @@ def start(session: Session, exercise: Exercise, person: Person) -> Application:
         state="draft",
         started_at=_now(),
         form_version_id=version.id,
-        answers={},
+        answers=answers,
         revision=0,
+        dossier_id=chosen,
     )
     session.add(application)
     session.flush()
@@ -231,7 +272,8 @@ def start(session: Session, exercise: Exercise, person: Person) -> Application:
         event_type="application.started",
         actor=person,
         exercise=exercise,
-        refs={"application_id": application.id},
+        refs={"application_id": application.id}
+        | ({"dossier_id": chosen} if chosen is not None else {}),
         context={"version": version.number},
     )
     return application
@@ -391,7 +433,8 @@ def return_to_draft(
     rung 5): a submitted application back to a draft its applicant may
     edit and submit again while the form is open. Refused once a gate
     holding its dossier has *Results in*, for one not submitted, and while
-    its applicant holds another draft here (one draft at a time, AD4C).
+    its applicant holds another draft here (one draft at a time, AD4C; one
+    for a Create dossiers dossier is that dossier's alone, AD4F).
     Its dossier is kept, so its ID stands when it is submitted again; as a
     draft it no longer counts toward the maximum. ``gone`` is
     `workflow.closed_by` worked out once for many (cold read). Flushes."""
@@ -420,7 +463,7 @@ def return_to_draft(
             Application.id != application.id,
         )
     )
-    if other is not None:
+    if application.dossier_id is None and other is not None:
         raise Refused("Its applicant has another draft open here.", "has_draft")
     kept = " ".join(reason.split())[:MAX_REASON]
     application.state = "draft"
@@ -660,7 +703,8 @@ def submit(
     found = problems(cards(session, application), application.answers or {}, known)
     if found:
         return found
-    _at_most(session, exercise, person)
+    if application.dossier_id is None:  # else its dossier holds one alone (AD4F)
+        _at_most(session, exercise, person)
     application.state = "submitted"
     application.submitted_at = _now()
     application.form_revision = exercise.form_revision
@@ -763,7 +807,8 @@ def draft_of(public_id: str) -> Draft | None:
 def start_refusal(exercise_id: str, person_id: int | None) -> str:
     """Why *Start an application* is not offered, as a `Refused` key ("" when
     it is): not admitted, closed, no published form (the cold read), or the
-    person at *Max dossiers per person* with no draft to continue (AD4D)."""
+    person at *Max dossiers per person* with no draft to continue (AD4D),
+    or, after Create dossiers, none of their dossiers free (AD4F)."""
     if person_id is None:
         return "not_admitted"
     session = db.new_session()
@@ -776,18 +821,23 @@ def start_refusal(exercise_id: str, person_id: int | None) -> str:
             _allowed(session, exercise, person)
             if form_store.current_version(session, exercise) is None:
                 return "no_form"
-            if open_draft(session, exercise, person) is None:
+            if eligibility.from_dossiers(session, exercise):
+                _pick(session, exercise, person, "")
+            elif open_draft(session, exercise, person) is None:
                 _at_most(session, exercise, person)
         except Refused as refused:
-            return refused.key
+            # Several free is a choice to make, not a refusal.
+            return "" if refused.key == "pick" else refused.key
         return ""
     finally:
         session.close()
 
 
-def startable(exercise_id: str, person_id: int | None) -> bool:
-    """Whether *Start an application* is offered."""
-    return start_refusal(exercise_id, person_id) == ""
+def workable(exercise_id: str, person_id: int | None) -> bool:
+    """Whether the person may work on an application now, a draft they hold
+    or a new one: having no dossier free stops only another *Start*
+    (segment AD4F)."""
+    return start_refusal(exercise_id, person_id) in ("", "none_free", "no_dossier")
 
 
 def people_pools(session: Session, exercise: Exercise) -> frozenset[str]:
