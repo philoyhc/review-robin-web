@@ -73,6 +73,18 @@ A number cited in a spec does not prove that the ruling is stated there, nor its
 - **Not built:** 1 and 2 (native assessment, referees); 3 (uploads, beyond ruling 12's photo); 15's application in parts; 25's frozen version; 41 and 85's archiving (AD3); 55's *Invite* and *Remind* (AD7); 50's consistency sweep.
 - **Gates of the destination spec still open:** G2, G3, G5, G7 and G8. G1 and G4 were settled by the AD4 series; G6 looks settled by AD2E.
 
+## Status
+
+**Closed 2026-12-30** (#4493 plan, #4494 and #4497–#4501, the close). The ladder ran as planned, in one day.
+
+- **The disposition:** 85 rulings and the AD4 series' eight, in 292 parts: 191 in the spec (32 of them folded here), 74 retired, 27 not built, each with a line in `applydesk/guide/todo_master.md`. It heads `applydesk/guide/archive/rulings_ad1_ad4.md`.
+- **Ruled at rung 1:** the author accepted every suggestion on the five conflicts (C1–C5) and the 20 unbuilt requirements (K1–K20). The code they call for is not this segment's, whose rungs are prose: C1 was fixed by #4495; C2's messages, C4 and C5 wait in `applydesk/guide/todo_master.md`; C3 needed none.
+- **The author owed no browser check.**
+
+**Reads:** none by `diff-reviewer` (prose only). `spec-writer` checked each rung that touched the specs, and its findings were fixed there.
+
+**`spec-writer` at close** sampled about 30 *in the spec* rows and all 27 *not built* ones. It found two gaps, both fixed: `applydesk/spec/architecture.md` on what a published stage's save refuses, stale since a later fix, and the dossier page of an application returned to draft (81c).
+
 ## PR ladder
 
 Every rung is prose only. `spec-writer` checks each rung that touches `applydesk/spec/`.

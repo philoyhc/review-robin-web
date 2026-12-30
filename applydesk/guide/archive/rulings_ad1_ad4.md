@@ -2,7 +2,7 @@
 
 > **Archived 2026-12-23 (segment AD2R).** The specs in `applydesk/spec/` are the contract; this file is the record behind them. First the disposition of each part, then the rulings word for word, under "Rulings, as written".
 
-**Taken:** 2026-12-23 at `5a5a9b1a8`, by reading the specs and the code; no page was run. **Plan:** `applydesk/guide/segment_AD2R_fold_rulings.md`, which defines the dispositions.
+**Taken:** 2026-12-23 at `5a5a9b1a8`, by reading the specs and the code; no page was run. **Plan:** `applydesk/guide/archive/segment_AD2R_fold_rulings.md`, which defines the dispositions.
 
 It covers rulings 1–85 (below) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 292 parts: 191 in the spec, 74 retired, 27 not built. Every *not built* part has a line in `applydesk/guide/todo_master.md`: "Kept, by stage", "Open decisions" or "Follow-ups from closed plans".
 
