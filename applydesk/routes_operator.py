@@ -960,7 +960,7 @@ def _change_list(request: Request, exercise_id: str, sent: Any, svc: Any) -> Res
         elif action == "recheck":
             counts = directory_check.recheck(
                 session,
-                candidates.exercise_row(session, exercise.public_id),
+                candidates.exercise_row(session, exercise.public_id, lock=True),
                 lookup,
                 (identity.tenant_id or "").strip(),
                 actor,
@@ -1412,7 +1412,8 @@ def _recheck_panels(request: Request, exercise_id: str) -> Response:
     session = db.new_session()
     try:
         actor = people.resolve(session, identity)
-        row = candidates.exercise_row(session, exercise.public_id)
+        session.commit()  # as `_change_list`: no person row held while it waits
+        row = candidates.exercise_row(session, exercise.public_id, lock=True)
         counts = directory_check.recheck(
             session, row, lookup, (identity.tenant_id or "").strip(), actor, listed="panels"
         )

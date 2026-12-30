@@ -90,7 +90,11 @@ def _exercise(session: Session, public_id: str, *, lock: bool = False) -> Exerci
     # cannot both pass the per-person limit: the row lock on Postgres, and a
     # no-op write on SQLite, which has no row locks but serializes writers
     # (as `panels_store.lock`, cold read).
-    found = session.scalar(query.with_for_update() if lock else query)
+    # Read afresh under it, as `panels_store._exercise`: a copy the session
+    # holds may predate a close.
+    found = session.scalar(
+        query.with_for_update().execution_options(populate_existing=True) if lock else query
+    )
     if found is not None and lock:
         session.execute(
             update(Exercise)
@@ -348,7 +352,7 @@ def read_csv(
     resolved is bound to its account's person first
     (`directory_check.bind`, segment AD2Y), and ``event_type`` records the
     file's counts with the directory's. Flushes."""
-    exercise = _exercise(session, public_id)
+    exercise = _exercise(session, public_id, lock=True)  # before any person is bound
     lookup = lookup or directory_check.Lookup()
     bound = directory_check.bind(session, lookup, tenant_id, actor)
     reader = csv.reader(io.StringIO(text.lstrip("\ufeff")))
