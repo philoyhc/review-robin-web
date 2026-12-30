@@ -120,6 +120,7 @@ def exercise(request: Request, exercise_id: str) -> Response:
         since=me_lobby.since,
         results=stages.released_results,
         form_state=workflow.form_state,
+        form_closed=workflow.form_closed,
         # Segment AD4C: offered to someone who may apply while it is open.
         start_refusal=submissions.start_refusal(found.public_id, _person(request)),
         # Segment AD4F: after Create dossiers, the dossiers to pick from.
@@ -187,8 +188,8 @@ def _application_page(
             f"/me/exercises/{found.public_id}/applications/{app.public_id}/photos/",
         ),
         form_state=workflow.form_state(found),
+        form_closed=workflow.form_closed(found),
         withdrawal_closed_by=workflow.withdrawal_closed_by(found.public_id, app.public_id),
-        closes=stages.closes_text(found.public_id),
         results=stages.released_results(found.public_id, app.public_id),
         # Segment AD2V: what the outcomes released to candidates open to
         # them beyond their form (ruling 79), once a dossier holds it.

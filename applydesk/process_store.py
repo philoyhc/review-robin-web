@@ -1340,14 +1340,45 @@ def _form_seed(public_id: str) -> str:
 #: The form's state on its stage, and the moves Home's next step makes:
 #: only forward, draft to open to closed (ruling 24; reopening is not in
 #: the MVP).
-FORM_MOVES = {"open": "draft", "closed": "open"}
-#: How far along each state is: a form only moves forward.
+#: Reopening (segment AD3) undoes a close an operator made.
+FORM_MOVES = {"open": "draft", "closed": "open", "reopened": "closed"}
+#: How far along each state is.
 _FORM_ORDER = {"draft": 0, "open": 1, "closed": 2}
 
 
+@dataclass(frozen=True)
+class StoredForm:
+    """The form as its stage holds it: its state ("draft", "open" or
+    "closed"), its close, the stage's end (naive, the exercise's wall
+    clock; None unset), and when an operator closed it."""
+
+    state: str
+    ends_at: datetime | None
+    closed_at: datetime | None
+
+    def past(self, now: datetime) -> bool:
+        """Whether its end has passed at ``now`` (`sample_data.now`). The
+        end's own minute is still open: "23:59" holds all of 23:59."""
+        return self.ends_at is not None and now > self.ends_at
+
+
+def _form_of(row: StageRow) -> StoredForm:
+    end = row.ends_at
+    if end is not None and end.tzinfo is not None:
+        end = end.astimezone(UTC).replace(tzinfo=None)
+    return StoredForm(row.form_state or "draft", end, row.form_closed_at)
+
+
 def form_state(session: Session, public_id: str) -> str | None:
-    """The stored form's state ("draft", "open" or "closed"), None while
-    the timeline is not stored or holds no form."""
+    """The form's stored state, whatever its end (`workflow.form_state`
+    reads both); None as `stored_form`."""
+    found = stored_form(session, public_id)
+    return found.state if found is not None else None
+
+
+def stored_form(session: Session, public_id: str) -> StoredForm | None:
+    """The stored form, None while the timeline is not stored or holds no
+    form."""
     exercise = session.scalar(select(Exercise).where(Exercise.public_id == public_id))
     if exercise is None or exercise.process_revision < 1:
         return None
@@ -1358,16 +1389,25 @@ def form_state(session: Session, public_id: str) -> str | None:
             StageRow.retired_at.is_(None),
         )
     )
-    return row.form_state if row is not None else None
+    return _form_of(row) if row is not None else None
 
 
 def move_form(
-    session: Session, public_id: str, to: str, published: bool, actor: Person | None
+    session: Session,
+    public_id: str,
+    to: str,
+    published: bool,
+    actor: Person | None,
+    concluded: str = "",
 ) -> None:
-    """Open or close the application form (ruling 76): ``to`` is "open"
-    or "closed", from the state before it only; opening needs the
-    exercise published (ruling 24). A timeline never saved is recorded
-    first, as Process would save it. Audited; flushed, not committed."""
+    """Open, close or reopen the application form (ruling 76; segment AD3):
+    ``to`` is "open", "closed" or "reopened", from the state before it
+    only; opening needs the exercise published (ruling 24). Each is refused
+    once the stage's end has passed, when the form is closed whatever is
+    stored, and reopening once ``concluded`` names a gate after the form
+    whose results are in (`workflow.concluded_after_form`). A timeline
+    never saved is recorded first, as Process would save it. Audited;
+    flushed, not committed."""
     if to not in FORM_MOVES:
         raise ValueError(to)
     exercise = _exercise(session, public_id, lock=True)
@@ -1390,16 +1430,30 @@ def move_form(
     if row is None:
         raise Refused("This exercise has no application form.", key="no_form")
     if (row.form_state or "draft") != FORM_MOVES[to]:
-        said = {"open": "The form is open already.", "closed": "The form is not open."}[to]
+        said = {
+            "open": "The form is open already.",
+            "closed": "The form is not open.",
+            "reopened": "The form is not closed.",
+        }[to]
         raise Refused(said, key="form_state")
+    zone = exercise.timezone or sample_data.DEFAULT_TIMEZONE
+    if _form_of(row).past(clock.wall(zone, sample=sample_data.is_sample(public_id))):
+        raise Refused("Its stage's end has passed: move it later on Process.", key="past_end")
+    if to == "reopened" and concluded:
+        raise Refused(f"{concluded}'s results are in: the form stays closed.", key="concluded")
     now = _now()
-    row.form_state = to
     if to == "open":
-        row.form_opened_at = now
+        row.form_state, row.form_opened_at = "open", now
+    elif to == "reopened":
+        row.form_state, row.form_closed_at = "open", None
     else:
-        row.form_closed_at = now
+        row.form_state, row.form_closed_at = "closed", now
     session.flush()
-    if to == "open":
+    if to == "reopened":
+        audit.write_event(
+            session, event_type="exercise.form_reopened", actor=actor, exercise=exercise
+        )
+    elif to == "open":
         audit.write_event(
             session, event_type="exercise.form_opened", actor=actor, exercise=exercise
         )

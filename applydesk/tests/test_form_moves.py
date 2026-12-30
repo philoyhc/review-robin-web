@@ -1,19 +1,30 @@
 """The form's moves, Home's next step (ruling 76, segment AD2C rung 9),
-and a published stage's locks on a Process save (ruling 35): the form
-opens once the exercise is published and only moves forward, each move
-audited; a published stage keeps its name and dates until reverted, and
-the revert is audited."""
+its closing on its date and reopening (segment AD3 rung 1), and a
+published stage's locks on a Process save (ruling 35): the form opens
+once the exercise is published, each move audited; a published
+stage keeps its name and dates until reverted, and the revert is
+audited."""
 
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from applydesk import db, extract, handoff, process_store, sample_data, stages, workflow
+from applydesk import (
+    db,
+    extract,
+    handoff,
+    local_seed,
+    locks,
+    process_store,
+    sample_data,
+    stages,
+    workflow,
+)
 from applydesk.lookups import exercise_or_404
 from applydesk.models import AuditEvent, Exercise
 from applydesk.models import Stage as StageRow
@@ -46,7 +57,8 @@ def test_home_offers_the_form_s_next_move() -> None:
     opened = client.get(f"{LOBBY}/{OPEN}").text
     assert ">Close form</button>" in opened and "data-tl-form disabled" not in opened
     assert 'name="to" value="closed"' in opened
-    assert "data-tl-form" not in client.get(f"{LOBBY}/{DONE}").text  # closed: nothing to do
+    done = client.get(f"{LOBBY}/{DONE}").text  # closed, a gate's results in: nothing to do
+    assert "data-tl-form " not in done and "data-tl-form>" not in done
 
 
 def test_closing_the_form_moves_it_forward_once_and_audits_it() -> None:
@@ -391,3 +403,98 @@ def test_a_published_stage_keeps_its_gates_order() -> None:
         assert locked.value.key == "published" and "reorder its gates" in str(locked.value)
     finally:
         session.close()
+
+
+# --- Closing on its date, and reopening (segment AD3 rung 1) ---------------
+
+
+def _end(exercise_id: str, end: datetime | None) -> None:
+    """The form's stage ends at ``end``, the exercise's wall clock."""
+    session = db.new_session()
+    try:
+        row = session.scalars(
+            select(StageRow)
+            .join(Exercise, Exercise.id == StageRow.exercise_id)
+            .where(Exercise.public_id == exercise_id, StageRow.kind == "form")
+        ).one()
+        row.ends_at = end.replace(tzinfo=UTC) if end is not None else None
+        session.commit()
+    finally:
+        session.close()
+
+
+def _now(exercise_id: str) -> datetime:
+    return sample_data.now(exercise_or_404(exercise_id))
+
+
+def _grant() -> str:
+    """The local seed's exercise with an open form, on the real clock."""
+    return next(m for m in local_seed.seed_local() if m.name == local_seed.OPEN_FORM).public_id
+
+
+def test_an_open_form_closes_when_its_stage_ends_and_opens_with_a_later_end() -> None:
+    grant = _grant()
+    client = _client()
+    now = _now(grant)
+    _end(grant, now + timedelta(days=3))
+    assert workflow.form_state(exercise_or_404(grant)) == "Open"
+    _end(grant, now - timedelta(days=1))
+    exercise = exercise_or_404(grant)
+    assert workflow.form_state(exercise) == "Closed"
+    # Its stage does not wait on the form, which closed with it.
+    st = stages.plan_of(grant).form_stage
+    assert st is not None and locks.outstanding(exercise, st) == ()
+    assert locks.stage_status(exercise, st) == "Completed"
+    home = client.get(f"{LOBBY}/{grant}").text
+    when = stages.closes_text(grant)
+    assert "Closed on its date · " in home and f"The form closed on its date, {when}." in home
+    assert "move its stage&#39;s end later on Process." in home
+    assert "data-tl-form>" not in home and "Close form</button>" not in home
+    assert f"Applications closed on {when}." in client.get(f"/applydesk/me/exercises/{grant}").text
+    assert _events("exercise.form_closed") == 0  # nobody acted
+    _end(grant, now + timedelta(days=3))
+    assert workflow.form_state(exercise_or_404(grant)) == "Open"
+
+
+def test_a_form_with_no_end_stays_open_until_closed() -> None:
+    grant = _grant()
+    _end(grant, None)
+    assert workflow.form_state(exercise_or_404(grant)) == "Open"
+
+
+def test_an_operator_reopens_a_form_they_closed() -> None:
+    client = _client()
+    client.post(f"{LOBBY}/{OPEN}/form/move", data={"to": "closed"})
+    home = client.get(f"{LOBBY}/{OPEN}").text
+    assert ">Reopen form</button>" in home and "The form was closed on " in home
+    moved = client.post(f"{LOBBY}/{OPEN}/form/move", data={"to": "reopened"})
+    assert "form_said=reopened" in moved.headers["location"]
+    assert workflow.form_state(exercise_or_404(OPEN)) == "Open"
+    assert _events("exercise.form_reopened") == 1
+    again = client.post(f"{LOBBY}/{OPEN}/form/move", data={"to": "reopened"})
+    assert "form_said=form_state" in again.headers["location"]
+
+
+def test_a_closed_form_does_not_reopen_past_its_end() -> None:
+    client = _client()
+    client.post(f"{LOBBY}/{OPEN}/form/move", data={"to": "closed"})
+    _end(OPEN, _now(OPEN) - timedelta(days=1))
+    home = client.get(f"{LOBBY}/{OPEN}").text
+    assert "Reopen form</button>" not in home and "then reopen the form." in home
+    assert "Closed on its date" not in home  # an operator closed it
+    refused = client.post(f"{LOBBY}/{OPEN}/form/move", data={"to": "reopened"})
+    assert "form_said=past_end" in refused.headers["location"]
+    # Its end moved later, it still waits to be reopened.
+    _end(OPEN, _now(OPEN) + timedelta(days=3))
+    assert workflow.form_state(exercise_or_404(OPEN)) == "Closed"
+    assert ">Reopen form</button>" in client.get(f"{LOBBY}/{OPEN}").text
+
+
+def test_a_closed_form_does_not_reopen_once_a_gate_s_results_are_in() -> None:
+    client = _client()
+    assert workflow.concluded_after_form(DONE)
+    _end(DONE, _now(DONE) + timedelta(days=3))
+    assert "Reopen form</button>" not in client.get(f"{LOBBY}/{DONE}").text
+    refused = client.post(f"{LOBBY}/{DONE}/form/move", data={"to": "reopened"})
+    assert "form_said=concluded" in refused.headers["location"]
+    assert workflow.form_state(exercise_or_404(DONE)) == "Closed"

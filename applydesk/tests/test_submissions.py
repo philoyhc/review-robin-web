@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, select
@@ -292,7 +293,7 @@ def test_the_close_minute_is_open_to_its_end(session: Session, open_form: str) -
     ).one()
     row.ends_at = datetime(2026, 12, 1, 23, 59, tzinfo=UTC)  # wall clock, stored as UTC
     session.commit()
-    zone = submissions.ZoneInfo("Asia/Singapore")
+    zone = ZoneInfo("Asia/Singapore")
     inside = datetime(2026, 12, 1, 23, 59, 30, tzinfo=zone)
     after = datetime(2026, 12, 2, 0, 0, tzinfo=zone)
     assert submissions.is_open(session, exercise, inside)

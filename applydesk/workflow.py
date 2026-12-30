@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from applydesk import clock, sample_data, stages, tones
 from applydesk.sample_data import Exercise
 
 if TYPE_CHECKING:
+    from applydesk import process_store
     from applydesk.email_store import Template
 
 APPLICANTS, EVALUATORS = "Applicants", "Evaluators"
@@ -199,22 +201,27 @@ class Pill:
     tone: str
 
 
-def _stored_form(exercise_id: str) -> str | None:
+def _stored_form(exercise_id: str) -> process_store.StoredForm | None:
     from applydesk import db, process_store
 
     session = db.new_session()
     try:
-        return process_store.form_state(session, exercise_id)
+        return process_store.stored_form(session, exercise_id)
     finally:
         session.close()
 
 
-def form_state(exercise: Exercise) -> str:
-    """The application form's state: Draft, Open or Closed; as stored on
-    its stage once the timeline is (ruling 76), else the exercise's."""
+def form_state(exercise: Exercise, at: datetime | None = None) -> str:
+    """The application form's state: Draft, Open or Closed. Once the
+    timeline is stored, as its stage holds it (ruling 76), an open form
+    being Closed when its stage's end has passed (segment AD3, R1): nothing
+    is written, so a later end opens it again. Before that, the exercise's.
+    ``at`` is a zoned moment, else now."""
     stored = _stored_form(exercise.public_id)
     if stored is not None:
-        return {"draft": "Draft", "open": "Open", "closed": "Closed"}.get(stored, "Draft")
+        if stored.state == "open" and stored.past(sample_data.now(exercise, at)):
+            return "Closed"
+        return {"draft": "Draft", "open": "Open", "closed": "Closed"}.get(stored.state, "Draft")
     if exercise.state == "Draft":
         return "Draft"
     return "Open" if exercise.form_open else "Closed"
@@ -222,15 +229,20 @@ def form_state(exercise: Exercise) -> str:
 
 def form_action(exercise: Exercise) -> tuple[str, str, str] | None:
     """The move Home's next step offers on the application form (ruling
-    76): its label, the move it posts ("open" or "closed"), and why it is
-    not offered yet ("" when it is). None with no form, or one closed."""
+    76): its label, the move it posts ("open", "closed" or "reopened"),
+    and why it is not offered yet ("" when it is). None with no form, or
+    one closed that cannot reopen (`form_closed`)."""
     if stages.plan_of(exercise.public_id).form_stage is None:
         return None
     state = form_state(exercise)
     if state == "Open":
         return ("Close form", "closed", "")
+    stored = _stored_form(exercise.public_id)
+    past = stored is not None and stored.past(sample_data.now(exercise))
     if state == "Closed":
-        return None
+        if stored is None or past or concluded_after_form(exercise.public_id):
+            return None
+        return ("Reopen form", "reopened", "")
     from applydesk import locks  # locks reads this module's steps
 
     # Published as its stages are, not the sample's stored state: an
@@ -238,7 +250,47 @@ def form_action(exercise: Exercise) -> tuple[str, str, str] | None:
     # on #4161).
     if locks.exercise_status(exercise) == "Draft":
         return ("Open form", "open", "A draft's form opens once the exercise is published.")
+    if past:
+        return ("Open form", "open", "Its stage's end has passed: move it later on Process first.")
     return ("Open form", "open", "")
+
+
+def form_closed(exercise: Exercise) -> str:
+    """When a closed form closed, "30 Sep 2026, 23:59": when an operator
+    closed it, else its stage's end (segment AD3). "" for one not closed,
+    or with no time on record."""
+    if form_state(exercise) != "Closed":
+        return ""
+    stored = _stored_form(exercise.public_id)
+    if stored is not None and stored.state == "closed" and stored.closed_at is not None:
+        return clock.day_and_time(stored.closed_at, sample_data.timezone(exercise))
+    when = stages.closes_text(exercise.public_id)
+    return "" if when == "Not set" else when
+
+
+def closed_on_its_date(exercise: Exercise) -> bool:
+    """Whether the form closed because its stage's end passed, no operator
+    having closed it (segment AD3, R1)."""
+    stored = _stored_form(exercise.public_id)
+    return stored is not None and stored.state == "open" and stored.past(sample_data.now(exercise))
+
+
+def form_note(exercise: Exercise) -> str:
+    """Home's line on a form that has closed, and how to open it again
+    while that is possible (segment AD3); "" for any other."""
+    if form_state(exercise) != "Closed":
+        return ""
+    when, by_date = form_closed(exercise), closed_on_its_date(exercise)
+    if by_date:
+        line = f"The form closed on its date, {when}."
+    else:
+        line = f"The form was closed on {when}." if when else "The form is closed."
+    stored = _stored_form(exercise.public_id)
+    past = stored is not None and stored.past(sample_data.now(exercise))
+    if past and not concluded_after_form(exercise.public_id):
+        line += " To open it again, move its stage's end later on Process"
+        line += "." if by_date else ", then reopen the form."
+    return line
 
 
 #: A gate's states once sent (segment AD1M): *Closed* is a session
@@ -568,6 +620,24 @@ class Counts:
     withdrawn: int
 
 
+def _completed_after_form(exercise_id: str, plan: stages.Plan) -> list[stages.Gate]:
+    """The gates after the Form whose results are in, in order."""
+    form = next((n for n, st in enumerate(plan.stages) if st.form), -1)
+    return [
+        c
+        for st in plan.stages[form + 1 :]
+        for c in st.columns
+        if isinstance(c, stages.Gate) and gate_sent(exercise_id, c.key)[0] == "Results in"
+    ]
+
+
+def concluded_after_form(exercise_id: str) -> str:
+    """The first gate after the Form whose results are in, by its label,
+    else "": from then on a closed form stays closed (segment AD3)."""
+    done = _completed_after_form(exercise_id, stages.plan_of(exercise_id))
+    return (done[0].label or f"Gate {done[0].number}") if done else ""
+
+
 def closed_by(exercise_id: str) -> dict[str, str]:
     """Rulings 45 and 49: a submitted application may be withdrawn, or
     returned to draft by the operator, until a gate holding its dossier
@@ -577,13 +647,7 @@ def closed_by(exercise_id: str) -> dict[str, str]:
     counts: one before a later Form (segment AD4F) held the dossier before
     there was an application."""
     plan = stages.plan_of(exercise_id)
-    form = next((n for n, st in enumerate(plan.stages) if st.form), -1)
-    completed = [
-        c
-        for st in plan.stages[form + 1 :]
-        for c in st.columns
-        if isinstance(c, stages.Gate) and gate_sent(exercise_id, c.key)[0] == "Results in"
-    ]
+    completed = _completed_after_form(exercise_id, plan)
     out: dict[str, str] = {}
     for r in plan.rows:
         app = r.dossier.answered

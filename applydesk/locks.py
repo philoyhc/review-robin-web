@@ -41,11 +41,8 @@ OPEN = Lock(False)
 STATUS_CHIP = {s: tones.tone(s) for s in ("Draft", "Published", "Overdue", "Completed")}
 
 
-def _item_open(e: Exercise, st: stages.Stage, item: stages.Gate | stages.Outcome | None) -> str:
-    """What keeps an item from complete, in words; "" when it is complete.
-    ``None`` is the stage's form."""
-    if item is None:
-        return "" if workflow.form_state(e) == "Closed" else "the form is still open"
+def _item_open(e: Exercise, item: stages.Gate | stages.Outcome) -> str:
+    """What keeps an item from complete, in words; "" when it is complete."""
     if isinstance(item, stages.Gate):
         state, _ = workflow.gate_sent(e.public_id, item.key)
         return "" if state == "Results in" else f"{item.label or 'a gate'}'s results are not in"
@@ -53,16 +50,16 @@ def _item_open(e: Exercise, st: stages.Stage, item: stages.Gate | stages.Outcome
 
 
 def outstanding(e: Exercise, st: stages.Stage) -> tuple[str, ...]:
-    """What in the stage is not yet complete, in words."""
-    items: list[stages.Gate | stages.Outcome | None] = [None] if st.form else []
-    items += list(st.columns)
-    return tuple(why for why in (_item_open(e, st, i) for i in items) if why)
+    """What holds the stage back once its end has passed, in words. Never
+    its form, which closes with it (segment AD3, R1)."""
+    return tuple(why for why in (_item_open(e, i) for i in st.columns) if why)
 
 
 def stage_status(e: Exercise, st: stages.Stage, now: datetime | None = None) -> str:
     """Draft, Published, Overdue or Completed (ruling 35; Semantics), at
-    `now`, else midday of the exercise's today (`clock`, AD-40)."""
-    now = now or sample_data.midday(e)
+    `now`, else midday of the exercise's today (`clock`, AD-40); the
+    form's stage at the time on the clock, as its form closes (AD3)."""
+    now = now or (sample_data.now(e) if st.form else sample_data.midday(e))
     if st.status != "Published":
         return "Draft"
     if st.candidates:

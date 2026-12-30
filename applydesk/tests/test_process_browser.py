@@ -2144,13 +2144,9 @@ def test_publishing_waits_on_the_stage_before_and_names_problems(page: Page) -> 
         .endswith("Call for applications is not published yet.")
     )
     first.locator('[data-pc-st="publish"]').click()
-    # Its end has passed and its form is still open: published, overdue.
-    assert first.locator("[data-pc-status]").text_content() == "Overdue"
-    assert (
-        first.locator("[data-pc-overdue]")
-        .inner_text()
-        .startswith("Overdue: the form is still open.")
-    )
+    # Its end has passed, and its form closed with it (segment AD3).
+    assert first.locator("[data-pc-status]").text_content() == "Completed"
+    assert not first.locator("[data-pc-overdue]").is_visible()
     assert first.locator('[data-pc="name"]').is_disabled()
     assert publish.is_enabled()
     assert not review.locator("[data-pc-problems]").is_visible()

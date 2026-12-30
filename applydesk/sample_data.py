@@ -83,6 +83,12 @@ def midday(e: Exercise) -> datetime:
     return clock.midday(timezone(e), sample=is_sample(e.public_id))
 
 
+def now(e: Exercise, at: datetime | None = None) -> datetime:
+    """The exercise's wall clock, naive and to the minute (`clock.wall`):
+    what its form closes against."""
+    return clock.wall(timezone(e), sample=is_sample(e.public_id), at=at)
+
+
 def utc_offset(zone: str, at: datetime | None = None) -> str:
     """``zone``'s offset from UTC at ``at`` (now by default), as the
     Operator Lobby prints it: "GMT+8", "GMT+5:30", "GMT-4", "GMT"."""

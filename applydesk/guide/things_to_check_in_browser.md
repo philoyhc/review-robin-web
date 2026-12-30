@@ -70,6 +70,19 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   *Awarded*, tick its *Released*, *Lock*: both are dated today. *Download
   all (ZIP)* on Extract data has today's date in its name.
 
+### The form closing on its date (AD3 rung 1)
+
+On *Community Project Grant 2027*, as its operator:
+
+- [ ] *Close form* on Home, then *Reopen form* beside the line saying when it
+  closed: the *Form* row reads *Closed*, then *Open*.
+- [ ] On Process, move the form's stage's end to a few minutes ahead and
+  save. Once it passes, Home's *Form* row says *Closed on its date* and its
+  line says how to open it again; Process shows the stage *Completed*, not
+  *Overdue*; the applicant's page says *Applications closed on* that time.
+- [ ] Move the end later again and save: Home says *Open* with no button
+  pressed, and the applicant can submit.
+
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
 
 - [ ] **New exercise.** On the Lobby, *New exercise*, name it, *Create*: its

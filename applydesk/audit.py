@@ -155,6 +155,7 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # A published stage reverted to draft by a Process save (ruling 35).
     "exercise.stage_reverted": EventSchema(_EXERCISE | {"refs", "reason"}),
     "exercise.form_closed": EventSchema(_EXERCISE),
+    "exercise.form_reopened": EventSchema(_EXERCISE),  # segment AD3
     "candidate.added": EventSchema(_EXERCISE | {"refs", "context"}),
     # An upload's counts with the directory's (segment AD2Y); context
     # names why addresses went unchecked.

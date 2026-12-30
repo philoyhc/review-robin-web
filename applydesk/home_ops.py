@@ -36,6 +36,8 @@ def _form(e: Exercise) -> Row:
     detail = f"{counted.submitted:,} submitted" + (
         f" · {workflow.plural(counted.drafts, 'draft')}" if counted.drafts else ""
     )
+    if workflow.closed_on_its_date(e):
+        detail = f"Closed on its date · {detail}"
     return Row("Form", state, tones.tone(state), detail, "dossiers")
 
 
