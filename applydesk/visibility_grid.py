@@ -66,6 +66,9 @@ class Item:
     note: str  # its kind, as the row says it
     since: int  # the last gate or outcome before it is written; -1 if none is
     ceilinged: bool  # a form question or dossier field, which carries a ceiling
+    # A dossier field's *Pre-fill, editable* questions among the grid's own
+    # rows, (key, label): their answers are written to it at submit (segment AD4F).
+    writers: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -114,10 +117,11 @@ def grid(exercise_id: str) -> Grid:
                     (Item(f"{column.key}.reason", "Decision's reason", "Reason", at, False),),
                 )
             )
+    cards = sample_data.form_cards(exercise_id)
     questions = tuple(
         # A question's row is its title alone (author, 2026-12-11).
         Item(c.key, c.label, "", asked, True)
-        for c in sample_data.form_cards(exercise_id)
+        for c in cards
         if c.kind == "field"
         and c.type != "text"
         and c.label
@@ -127,7 +131,20 @@ def grid(exercise_id: str) -> Grid:
         and c.prefill_mode != "show"
     )
     fields = tuple(
-        Item(f.key, f.label, "", -1, True) for f in dossier_fields.of(exercise_id) if f.key
+        Item(
+            f.key,
+            f.label,
+            "",
+            -1,
+            True,
+            tuple(
+                (q.key, q.label)
+                for q in questions
+                if any(c.key == q.key and c.prefill == f.key for c in cards)
+            ),
+        )
+        for f in dossier_fields.of(exercise_id)
+        if f.key
     )
     groups = [Group("Form", questions)] if questions else []
     if fields:
@@ -155,6 +172,16 @@ def shows(views: visibility.Views, item: Item, view: View) -> bool:
 def unseen(views: visibility.Views, item: Item, grid_views: tuple[View, ...]) -> bool:
     """Whether no view shows the item: the page's flag (ruling 79)."""
     return not any(shows(views, item, v) for v in grid_views)
+
+
+def past_ceiling(
+    views: visibility.Views, item: Item, question: str, grid_views: tuple[View, ...]
+) -> bool:
+    """Whether a view shows the dossier field to an audience the ceiling of
+    ``question``, whose answer is written to it, bars: the page warns, and
+    each keeps its own setting (author, 2026-12-30)."""
+    barred = visibility.CEILINGS.get(views.ceilings.get(question, ""), frozenset[str]())
+    return any(v.audience in barred and shows(views, item, v) for v in grid_views)
 
 
 def offered(grid: Grid, view_key: str, item_key: str) -> bool:

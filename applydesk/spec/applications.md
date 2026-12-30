@@ -2031,6 +2031,10 @@ nowhere else: neither a Form question nor a dossier field carries a switch.
   name the item past it. Gate results, entries and outcome reasons have none.
 - **Seen by no one but operators** flags a row no view shows. A new question,
   field, gate or outcome starts in no view; a removed item leaves every view.
+- **Shows the answer to <question>, set <ceiling>** flags a dossier field some
+  view shows to an audience barred by the ceiling of a *Pre-fill, editable*
+  question that writes to it. It warns and does not refuse: the question and
+  the field each keep their own setting (author, 2026-12-30).
 - **Save** writes the whole grid with the views' own revision
   (`visibility.revision`) the page opened at; one saved since is refused (409), as is an archived exercise, a cell or
   mode the page does not offer, and a ceiling on a question the Form never saved

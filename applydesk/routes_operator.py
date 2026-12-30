@@ -3042,6 +3042,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         vis_applies=visibility_grid.applies,
         vis_shows=visibility_grid.shows,
         vis_unseen=visibility_grid.unseen,
+        vis_past_ceiling=visibility_grid.past_ceiling,
         vis_modes=visibility_grid.MODES,
         vis_ceilings=visibility_grid.CEILINGS,
         # A question's or dossier field's ceiling, on its card (segment AD2V).
