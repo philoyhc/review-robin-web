@@ -36,31 +36,11 @@ local Apply Desk database first.
 
 ## Sitting 1: the ordinary exercises
 
-### Applying, withdrawing and returning (AD4D: #4328–#4331)
-
-On *Community Project Grant 2027* (form open; one application each). Open
-it from the Lobby, and change `/operator/exercises/` in its address to
-`/me/exercises/` for the applicant's page.
-
-- [ ] **Submit.** *Start an application*, answer, name
-  `vera.sato@example.edu` as *Mentor*, *Submit*. Dossiers shows your new
-  *Submitted* row with a Dossier ID; the exercise page now says you already
-  hold the most applications this exercise allows.
-- [ ] **Withdraw.** On the application, *Withdraw* opens its card with
-  *Reason (optional)*; *Withdraw application*. The page reads *You withdrew
-  this application*, the User Lobby offers *Start* again, and Dossiers'
-  row reads *Withdrawn*.
-- [ ] **Return to draft.** Submit another, naming the same mentor. On
-  Dossiers, its row's *Return to draft* asks first, with a reason. The row
-  reads *Draft*, *No dossier yet*; *Submit* it again and the same Dossier
-  ID comes back.
-- [ ] **Return ticked to draft.** Tick two *Submitted* rows, *Return ticked
-  to draft*: both read *Draft*, or the one refused is named. Submit yours
-  again.
-
 ### Nominated evaluators (#4495)
 
-Still on *Community Project Grant 2027*, after *Submit* above.
+On *Community Project Grant 2027*. Change `/operator/exercises/` in its
+address to `/me/exercises/` for the applicant's page, and submit an
+application there naming `vera.sato@example.edu` as *Mentor*.
 
 - [ ] **The gate's evaluators are whom the applicant named.** On Process,
   Gate 1's *Evaluators*: *Kind* *Nominated*, its question *Mentor*, *Min*
