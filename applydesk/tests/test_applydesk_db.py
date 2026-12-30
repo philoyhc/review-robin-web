@@ -56,6 +56,8 @@ TABLES = {
     "application_photo",
     # AD2F: dossiers.
     "dossier",
+    # AD3: the changes applicants are told about.
+    "exercise_change",
     # AD2I: a Form's invitees.
     "invitee",
     # AD2E: panels, the Panels roster and memberships.

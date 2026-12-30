@@ -14,12 +14,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from applydesk import audit, clock, db, eligibility
 from applydesk.models import (
     Application,
+    ApplicationVersion,
     Candidate,
     Exercise,
     ExerciseChange,
@@ -131,16 +132,27 @@ def note_reopened(session: Session, exercise: Exercise, actor: Person | None) ->
 
 
 def _concerned(session: Session, exercise: Exercise, change: ExerciseChange) -> set[int]:
-    """Who the change concerns (R5): those with a submitted application, or
-    a draft for all but *Results expected*, begun before it; for the closing
-    date, also those named to apply who have not begun."""
+    """Who the change concerns (R5): those with an application now submitted
+    or in draft, begun before it, whatever they have done since; for *Results
+    expected*, those with one now submitted, first submitted before it; for
+    the closing date, also those named to apply who have not begun."""
     at = change.changed_at
     held = select(Application.person_id).where(Application.exercise_id == exercise.id)
-    submitted = held.where(Application.state == "submitted", Application.submitted_at <= at)
-    found = set(session.scalars(submitted))
-    if change.kind != RESULTS_EXPECTED:
-        drafts = held.where(Application.state == "draft", Application.started_at <= at)
-        found |= set(session.scalars(drafts))
+    if change.kind == RESULTS_EXPECTED:
+        # A submission returned and made again clears `submitted_at`; its
+        # versions keep the first. A sample's application has none.
+        first = (
+            select(func.min(ApplicationVersion.submitted_at))
+            .where(ApplicationVersion.application_id == Application.id)
+            .scalar_subquery()
+        )
+        when = func.coalesce(first, Application.submitted_at)
+        who = held.where(Application.state == "submitted", when <= at)
+    else:
+        who = held.where(
+            Application.state.in_(("submitted", "draft")), Application.started_at <= at
+        )
+    found = set(session.scalars(who))
     if change.kind == CLOSING_DATE:
         named: type[Candidate] | type[Invitee] | None = None
         if eligibility.from_dossiers(session, exercise):
@@ -187,8 +199,8 @@ def _text(change: ExerciseChange, zone: str | None) -> str:
 
 def _shown(session: Session, public_id: str) -> tuple[Exercise | None, list[ExerciseChange]]:
     """The exercise's changes, newest first. The closing date's only while
-    the form is open to it: one closed by hand, or kept closed, does not
-    close on that date, and one whose stage is back in draft may move
+    the date governs: a form closed by hand, kept closed or closed with
+    its exercise did not close on it, and one whose stage is back in draft may move
     again before anyone sees it."""
     exercise = session.scalar(select(Exercise).where(Exercise.public_id == public_id))
     if exercise is None:
@@ -199,7 +211,12 @@ def _shown(session: Session, public_id: str) -> tuple[Exercise | None, list[Exer
         .order_by(ExerciseChange.changed_at.desc(), ExerciseChange.id.desc())
     ).all()
     form = _form_stage(session, exercise)
-    dated = form is not None and form.form_state == "open" and form.status == "published"
+    dated = (
+        exercise.closed_at is None
+        and form is not None
+        and form.form_state == "open"
+        and form.status == "published"
+    )
     return exercise, [c for c in found if dated or c.kind != CLOSING_DATE]
 
 

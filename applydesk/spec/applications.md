@@ -1184,10 +1184,12 @@ exercise once its form has opened:
 | The closing date moves: the form's stage's end, or the timezone it is read in | A submitted application, a draft, and anyone invited or named on *Create dossiers* who has not begun |
 | The form is republished with its questions changed (order, headings and text do not count) | A submitted application, a draft |
 | *Results expected* changes | A submitted application |
-| The exercise is closed before every outcome is released, or reopened after people were told that | A submitted application, a draft |
+| The exercise is closed before every outcome is released, or with none set up, or reopened after people were told that | A submitted application, a draft |
 
-- **Whom it concerns** is worked out on read, from those who submitted, began
-  or were named before the change. A withdrawn application is not concerned.
+- **Whom it concerns** is worked out on read, from those who began,
+  or were named, before the change (for *Results expected*, first submitted
+  before it), and stays with them if they submit later or again. A withdrawn
+  application is not concerned.
 - **One entry per kind** until it is told. A further change updates it, keeping
   what people last knew; a change back to that takes it off. The audit trail keeps
   each (`exercise.change_noted`).
@@ -1195,8 +1197,9 @@ exercise once its form has opened:
   exercise*: what changed, when, by whom, and how many people it concerns. No
   card shows with none. The applicant's exercise page lists those that concern
   the reader under *What has changed*, without who made them or a close's reason.
-- **A closing date** is listed only while the form is open and its stage
-  published: a form closed by hand does not close on that date.
+- **A closing date** is listed only while it governs: not once the form is
+  closed by hand or the exercise is closed, nor while its stage is in draft. It
+  stays listed after the date passes.
 - **Nothing is emailed.** AD7 sends what is not yet told and marks it told
   (`told_at`), or an operator dismisses it (`dismissed_at`); nothing sets either yet.
 
@@ -1363,8 +1366,8 @@ Unlocked, each is a field with a line saying where it is used.
   An accepted save returns the new revision, which the page then names; a save
   that changes nothing leaves the revision alone. A change is audited
   `exercise.details_changed`.
-- **Unset is NULL**, never the text *Not set*, which the page prints for
-  *Results expected*: a Help
+- **Unset is NULL**, never the text *Not set*. The page prints *Not set* for
+  *Results expected*; a Help
   contact or Timezone left unset, or chosen as the default, is stored unset
   and reads the operator settings' default followed by *· the default*.
 - Process shows Help contact and Timezone read-only.

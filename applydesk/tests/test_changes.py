@@ -28,7 +28,15 @@ from applydesk import (
     stages,
 )
 from applydesk.lookups import exercise_or_404
-from applydesk.models import Application, AuditEvent, Exercise, ExerciseChange, Invitee, Person
+from applydesk.models import (
+    Application,
+    ApplicationVersion,
+    AuditEvent,
+    Exercise,
+    ExerciseChange,
+    Invitee,
+    Person,
+)
 from applydesk.models import Stage as StageRow
 from applydesk.tests._host import host_with
 
@@ -255,6 +263,35 @@ def test_someone_who_applied_after_a_change_is_not_shown_it(grant: str) -> None:
     assert changes.concerning(grant, who) == ()
 
 
+def test_a_change_stays_with_someone_who_submits_after_it(grant: str) -> None:
+    """The cold read: submitting, or submitting again, took it off."""
+    _move_end(grant, timedelta(days=2))
+    _lock(grant, expected="March 2027")
+    who, again = _people(grant, "draft")[0], _people(grant, "submitted")[0]
+    later = datetime.now(UTC) + timedelta(minutes=1)
+    with _writing() as session:
+        for person_id in (who, again):
+            row = session.scalars(
+                select(Application)
+                .join(Exercise, Exercise.id == Application.exercise_id)
+                .where(Exercise.public_id == grant, Application.person_id == person_id)
+            ).one()
+            if person_id == again:  # submitted first before the change
+                session.add(
+                    ApplicationVersion(
+                        application_id=row.id,
+                        number=1,
+                        answers={},
+                        pictures={},
+                        submitted_at=row.submitted_at,
+                    )
+                )
+            row.state, row.submitted_at = "submitted", later
+    assert [c.text[:7] for c in changes.concerning(grant, who)] == ["Closing"]
+    assert len(changes.concerning(grant, again)) == 2
+    assert sorted(c.people for c in changes.untold(grant)) == [4, 6]
+
+
 # --- The form's questions ---------------------------------------------------------
 
 
@@ -306,13 +343,14 @@ def test_a_republish_that_leaves_the_questions_alone_is_none(grant: str) -> None
 def test_an_early_close_is_a_change_until_reopened(grant: str) -> None:
     state, outstanding, unreleased = closing.now(grant)
     assert outstanding and unreleased and state == "Published"
+    _move_end(grant, timedelta(days=2))  # its date no longer governs once closed
     early = {"anyway": "1", "reason": "Called off"}
     assert _client().post(f"{LOBBY}/{grant}/close", data=early).status_code == 303
     assert _texts(grant) == ["The exercise was closed before all its results were released"]
     who = _people(grant, "submitted")[0]
     assert "Called off" not in str(changes.concerning(grant, who))
     assert _client().post(f"{LOBBY}/{grant}/reopen").status_code == 303
-    assert _texts(grant) == []
+    assert [t[:12] for t in _texts(grant)] == ["Closing date"]
 
 
 def test_a_reopening_after_people_were_told_is_a_change_of_its_own(grant: str) -> None:
