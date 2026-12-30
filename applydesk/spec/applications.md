@@ -1135,6 +1135,12 @@ Cards side by
 side share a height only when within a fifth of the taller; a short card
 beside a much taller one keeps its own.
 
+Under *Owners and operators*, a published exercise has a **Close exercise** card
+(`applydesk/closing.py`; segment AD3, R8): what closing does, what is still
+outstanding by stage, and any gate still out in Review Robin. It is a scaffold:
+its controls are off and it says so, as does the Lobby panel's *Preview: what
+archiving will ask*. A draft or archived exercise has no such card.
+
 ### The timeline
 
 Drawn from Process's stages by `applydesk/timeline.py` (the participant-safe

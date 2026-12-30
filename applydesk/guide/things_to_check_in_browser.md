@@ -96,6 +96,16 @@ a submitted application of your own entered at it:
 - [ ] The dossier's page has *Earlier versions*: version 1 opens with the old
   answer. *View as evaluators see it* shows only the new one.
 
+### The mock-up of closing (AD3 rung 4)
+
+Nothing here works yet; the shape and the words are the check:
+
+- [ ] A published exercise's Home has *Close exercise* under *Owners and
+  operators*: what closing does, what is outstanding, and, folded, how the
+  card reads once closed. A draft's Home has none.
+- [ ] On the Lobby, tick an exercise and open *Preview: what archiving will
+  ask*.
+
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
 
 - [ ] **New exercise.** On the Lobby, *New exercise*, name it, *Create*: its
