@@ -228,7 +228,7 @@ def test_the_form_facts_read_the_published_version() -> None:
 
 def test_a_closed_exercise_reads_closed() -> None:
     e = dataclasses.replace(sample_data.EXERCISES[0], state="Closed")
-    assert me_lobby.current_stage(e) == ("Closed", "")
+    assert me_lobby.current_stage(e) == ("Exercise closed", "")
 
 
 # --- The page ---------------------------------------------------------------

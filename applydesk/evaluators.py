@@ -61,7 +61,11 @@ def _paired(
     """Each gate in one of ``states`` where the identity is paired, with
     its dossiers; () for none."""
     mine = addresses(identity)
-    if not mine:
+    if exercise.closed_at is not None:
+        # Closed: its unfinished gates end for their evaluators; what an
+        # outcome released to them stays (segment AD3, R8; ruling 41).
+        states -= OPEN_STATES
+    if not mine or not states:
         return ()
     out: list[Reviewing] = []
     for column in stages.plan_of(exercise.public_id).columns:

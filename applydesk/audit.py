@@ -154,7 +154,7 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "exercise.form_opened": EventSchema(_EXERCISE),
     # A published stage reverted to draft by a Process save (ruling 35).
     "exercise.stage_reverted": EventSchema(_EXERCISE | {"refs", "reason"}),
-    "exercise.form_closed": EventSchema(_EXERCISE),
+    "exercise.form_closed": EventSchema(_EXERCISE | {"reason"}),
     "exercise.form_reopened": EventSchema(_EXERCISE),  # segment AD3
     "candidate.added": EventSchema(_EXERCISE | {"refs", "context"}),
     # An upload's counts with the directory's (segment AD2Y); context
@@ -214,6 +214,10 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "candidate.fields_written": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
     "exercise.archived": EventSchema(_EXERCISE),
     "exercise.restored": EventSchema(_EXERCISE),
+    # Segment AD3 (R8): an Owner closes it, with the reason when something
+    # was outstanding, and reopens it.
+    "exercise.closed": EventSchema(_EXERCISE | {"counts", "reason"}),
+    "exercise.reopened": EventSchema(_EXERCISE),
     "exercise.deleted": EventSchema(_EXERCISE),
     "exercise.duplicated": EventSchema(_EXERCISE | {"refs"}),
     # An Admin or the super-admin taking up an exercise as an Owner (AD2M).

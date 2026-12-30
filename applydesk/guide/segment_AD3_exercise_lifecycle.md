@@ -78,6 +78,8 @@ Everything else (name, description, help contact, wording of emails, panels, a g
 - *Results expected* is free text of at most 80 characters and stays editable after publishing.
 - Ruling 60 shows a draft's gates read-only, with *Set up* off and the reason given.
 - An export's audit event records who, which file and how many rows; never contents.
+- Once a gate after the form has *Results in*, moving the form stage's end later no longer opens the form (author, 2026-12-30, amending R1): the date changes, the form stays closed, and Home says why.
+- The exercise also stores who closed it (`closed_by_id`), as the accepted mock-up names them (2026-12-30).
 
 ## Blast radius (measured)
 

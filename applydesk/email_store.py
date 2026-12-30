@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, panels_store
+from applydesk import audit, db, panels_store, standing
 from applydesk.models import EmailSend, EmailTemplate, Exercise, Person
 
 #: A subject's and a body's most characters, as the Emails card says.
@@ -159,8 +159,8 @@ def save_template(
             f"A subject is at most {MAX_SUBJECT} characters, a body {MAX_BODY:,}.", key="long"
         )
     exercise = panels_store.lock(session, public_id)
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", key="archived")
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(no.message, key=no.key)
     if not owed():
         raise Refused("That email is not one Process owes now: reload Emails.", key="not_owed")
     item, audience = pair

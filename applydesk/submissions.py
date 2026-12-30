@@ -45,6 +45,7 @@ from applydesk import (
     ids,
     photos,
     sample_data,
+    standing,
     versions,
     workflow,
 )
@@ -104,6 +105,8 @@ def is_open(session: Session, exercise: Exercise, now: datetime | None = None) -
     """Whether the form takes saves and submissions: *Open*, which it is
     not once its stage's end has passed (`workflow.form_state`). ``now`` is
     a zoned moment, else now."""
+    if exercise.closed_at is not None:  # its form with it (segment AD3, R8)
+        return False
     pages = sample_data.exercise(exercise.public_id)
     return pages is not None and workflow.form_state(pages, now) == "Open"
 
@@ -363,7 +366,8 @@ def withdraw(
 ) -> Application:
     """Take back the person's submitted ``application`` (rulings 45 and
     49): refused once a gate holding its dossier has *Results in*, and for
-    a draft or one already withdrawn. The reason, optional, is trimmed and
+    a draft or one already withdrawn, or once the exercise is closed (segment
+    AD3, R8). The reason, optional, is trimmed and
     kept to ``MAX_REASON``. Its dossier is kept, read as withdrawn, and its
     place is freed (G4). Flushes."""
     application = _locked(session, application)
@@ -372,6 +376,11 @@ def withdraw(
     if application.state != "submitted":
         said = "already withdrawn" if application.state == "withdrawn" else "not submitted"
         raise Refused(f"This application is {said}.", "not_submitted")
+    if standing.read_only_now(session, exercise) is not None:
+        raise Refused(
+            "This exercise is closed, so an application can no longer be withdrawn.",
+            "exercise_closed",
+        )
     gone_to = workflow.withdrawal_closed_by(exercise.public_id, application.public_id)
     if gone_to:
         raise Refused(
@@ -472,8 +481,8 @@ def return_many(
     )
     if exercise is None:
         raise Refused("That exercise is no longer on record.", "gone")
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", "archived")
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(no.message, no.key)
     gone = workflow.closed_by(exercise.public_id)  # once, not per row
     returned: list[str] = []
     refused: dict[str, str] = {}

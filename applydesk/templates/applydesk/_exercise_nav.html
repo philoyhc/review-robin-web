@@ -16,5 +16,7 @@
       {% for t in nav.operations %}<a class="xnav-tab{% if t.on %} on{% endif %}" href="{{ url(t.path) }}"{% if t.on %} aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
     </div>
   </nav>
+  {# Segment AD3 (R8): on every page, why nothing here takes a change. #}
+  {% if exercise.state == "Closed" %}<p class="xnav-status" data-exercise-closed><strong>Exercise closed:</strong> read-only. Downloads still work. <a href="{{ url(nav.home.path) }}#closing">Reopen it on Home</a> to change it.</p>{% endif %}
   <p class="xnav-status" data-status>{% for p in status %}<span class="xs-i">{{ "· " if not loop.first }}{{ p.label }}: <span class="chip chip-{{ p.tone }}">{{ p.text }}</span></span>{{ " " if not loop.last }}{% endfor %}</p>
 </div>

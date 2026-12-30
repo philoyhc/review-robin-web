@@ -33,7 +33,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit, directory_check, dossiers, people
+from applydesk import audit, directory_check, dossiers, people, standing
 from applydesk.models import Candidate, Exercise, Person, Stage
 
 #: How a candidate came: picked in the search, or a CSV row.
@@ -100,8 +100,8 @@ def _exercise(session: Session, public_id: str, *, lock: bool = False) -> Exerci
         )
     if found is None:
         raise Refused("That exercise is no longer on record.")
-    if found.archived_at is not None:
-        raise Refused("Archived: restore it to change it.")
+    if (no := standing.read_only(found)) is not None:
+        raise Refused(no.message)
     return found
 
 

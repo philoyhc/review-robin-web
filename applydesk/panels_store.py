@@ -27,7 +27,7 @@ from typing import Any, cast
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, directory_check, people, sample_data
+from applydesk import audit, db, directory_check, people, sample_data, standing
 from applydesk.models import Exercise, PanelMember, Person, RosterEntry
 from applydesk.models import Panel as PanelRow
 from applydesk.sample_data import Member, Panel
@@ -433,8 +433,8 @@ def save(
     their account's person (segment AD2Y). Flushed, not committed: the caller's
     transaction holds the change and its audit."""
     exercise = lock(session, public_id)
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", key="archived")
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(no.message, key=no.key)
     if opened != exercise.panels_revision:
         raise Refused(
             "Not saved: Panels was saved since this page opened. Reload to see it.", key="stale"
@@ -482,8 +482,8 @@ def adopt(
         raise Refused("A panel made on this page is malformed.")
     pools = cast(dict[str, Any], made)
     exercise = lock(session, public_id)
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", key="archived")
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(no.message, key=no.key)
     before = _before(session, exercise)
     taken = taken_keys(session, exercise)
     panels = [(p.key, p.name) for p in before.panels]

@@ -49,6 +49,7 @@ from applydesk import (
     rules,
     sample_data,
     stages,
+    standing,
     submissions,
     team,
     timeline,
@@ -367,6 +368,7 @@ SAID: dict[str, str] = {
     "tag_long": "Not saved: a tag is at most 40 characters.",
     "tags_many": "Not saved: an exercise carries at most 20 tags.",
     "archived_readonly": "Not saved: an archived exercise is read-only. Restore it first.",
+    "exercise_closed": "Not saved: that exercise is closed. An Owner reopens it on its Home first.",
     "left": "You left the exercise.",
     "restore_taken": "Not restored: another live exercise now has its code. Change one first.",
     "stale": "Not saved: someone else changed it just now. Look again and retry.",
@@ -1787,7 +1789,8 @@ OPS_SAID: dict[str, str] = {
     "not_an_owner": "They are not an Owner of this exercise.",
     "owner_leaving": "An Owner steps down to operator before leaving.",
     "not_self": "Only you can take yourself off.",
-    "archived": "Archived: restore it to change who runs it.",
+    "archived": standing.ARCHIVED.message,
+    "exercise_closed": standing.CLOSED.message,
     "sole_owner": "The only Owner of a live exercise: hand its ownership over first.",
 }
 
@@ -1803,7 +1806,8 @@ FORM_SAID: dict[str, str] = {
     "draft": "A draft's form opens once the exercise is published.",
     "form_state": "The form has moved since this page opened: see where it stands now.",
     "no_form": "This exercise has no application form.",
-    "archived": "Archived: restore it to change it.",
+    "archived": standing.ARCHIVED.message,
+    "exercise_closed": standing.CLOSED.message,
     "changed": "Someone else changed it just now; try again.",
     "unsaved": "Process cannot be saved as it stands: save it there first.",
 }
@@ -1852,6 +1856,88 @@ def _move_form(request: Request, exercise_id: str, to: str) -> Response:
     finally:
         session.close()
     path = f"/operator/exercises/{exercise_id}?{urlencode({'form_said': said})}"
+    return RedirectResponse(url_path(request, path), status_code=303)
+
+
+#: Home's line after *Close exercise* or *Reopen exercise* (segment AD3,
+#: R8), by the key its redirect carries.
+CLOSE_SAID: dict[str, str] = {
+    "closed": "The exercise is closed.",
+    "reopened": "The exercise is open to changes again.",
+    "not_owner": "Only an Owner of this exercise closes or reopens it.",
+    "close_draft": "A draft is archived without being closed.",
+    "closed_already": "This exercise is closed already.",
+    "not_closed": "This exercise is not closed.",
+    "early": "Not closed: something is still outstanding. Tick the box and give a reason.",
+    "archived": standing.ARCHIVED.message,
+    "gone": "That exercise is no longer on record.",
+    "changed": "Someone else changed it just now; look again and retry.",
+}
+
+
+@router.post("/exercises/{exercise_id}/close", name="applydesk_close")
+async def close_exercise(request: Request, exercise_id: str) -> Response:
+    """*Close exercise* on Home (segment AD3, R8), an Owner's."""
+    gate.same_site(request)
+    body = await request.body()
+    if len(body) > MAX_BODY:
+        raise HTTPException(status_code=413)
+    sent = parse_qs(body.decode("utf-8", "replace"))
+    anyway = sent.get("anyway", [""])[0] == "1"
+    reason = sent.get("reason", [""])[0].replace("\0", "")
+
+    def change(session: Session, actor: operators.Actor) -> None:
+        exercise_store.close(
+            session,
+            exercise_id,
+            actor,
+            lambda: closing.now(exercise_id),
+            anyway=anyway,
+            reason=reason,
+        )
+
+    return await run_in_threadpool(_standing_change, request, exercise_id, change, "closed")
+
+
+@router.post("/exercises/{exercise_id}/reopen", name="applydesk_reopen")
+def reopen_exercise(request: Request, exercise_id: str) -> Response:
+    """*Reopen exercise* on Home, an Owner's, until it is archived."""
+    gate.same_site(request)
+    return _standing_change(
+        request,
+        exercise_id,
+        lambda session, actor: exercise_store.reopen(session, exercise_id, actor),
+        "reopened",
+    )
+
+
+def _standing_change(
+    request: Request,
+    exercise_id: str,
+    change: Callable[[Session, operators.Actor], None],
+    done: str,
+) -> Response:
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    said = done
+    session = db.new_session()
+    try:
+        actor = team.actor_for(session, identity)
+        session.commit()  # as `_ops_change`: no person row held while it waits
+        change(session, actor)
+        session.commit()
+    except exercise_store.Refused as why:
+        session.rollback()
+        said = why.key if why.key in CLOSE_SAID else "changed"
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        said = "changed"
+    finally:
+        session.close()
+    path = f"/operator/exercises/{exercise_id}?{urlencode({'close_said': said})}#closing"
     return RedirectResponse(url_path(request, path), status_code=303)
 
 
@@ -1975,6 +2061,7 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
     tl = timeline.of(exercise)
     rows = locks.stage_rows(exercise)
     op_q = request.query_params.get("op_q", "").strip()
+    no = exercise_store.read_only(exercise.public_id)
     session = db.new_session()
     try:
         ops = team.card(session, exercise.public_id, current_identity(request))
@@ -1998,7 +2085,8 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
         form_said=FORM_SAID.get(request.query_params.get("form_said", ""), ""),
         ops=home_ops.of(exercise),
         closing=closing.of(exercise, rows),
-        closing_reason=closing.MAX_REASON,
+        closing_reason=exercise_store.MAX_REASON,
+        close_said=CLOSE_SAID.get(request.query_params.get("close_said", ""), ""),
         missing=sample_data.setup_missing(exercise),
         operators_card=ops,
         op_q=op_q,
@@ -2013,7 +2101,8 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
         exercise_published=not locks.is_draft(exercise),
         revision=revision,
         # Read-only until restored (the author, 2026-11-22).
-        archived=exercise_store.is_archived(exercise.public_id),
+        archived=no is standing.ARCHIVED,
+        read_only=no.message if no is not None else "",
         stage_rows=home_ops.timeline_rows(rows),
         lead=home_ops.lead(exercise, rows),
         STATUS_CHIP=locks.STATUS_CHIP,

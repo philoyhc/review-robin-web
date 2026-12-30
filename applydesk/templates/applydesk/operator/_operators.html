@@ -7,8 +7,8 @@
    (`routes_operator.operators_*`) and comes back saying how it went;
    Transfer, Remove and Leave ask first. #}
 {% set ops = operators_card %}
-{# An archived exercise refuses every move (`operators._not_archived`). #}
-{% set off = ' disabled title="Archived: restore it to change who runs it"' | safe if archived else '' %}
+{# An archived or a closed exercise refuses every move (`operators._changeable`). #}
+{% set off = (' disabled title="' ~ read_only ~ '"') | safe if read_only else '' %}
 {% set base = '/operator/exercises/' ~ exercise.public_id %}
 <section class="card" id="operators" aria-labelledby="ops-h" data-operators{% if ops.manage %} data-ops-manage{% endif %}>
   <div class="cardhead"><h2 id="ops-h">Owners and operators</h2></div>

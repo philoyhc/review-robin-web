@@ -21,6 +21,7 @@ from applydesk import (
     review_robin,
     sample_data,
     stages,
+    standing,
     versions,
     workflow,
 )
@@ -268,8 +269,8 @@ def _locked(
     )
     if exercise is None:
         raise Refused("That exercise is no longer on record.", "gone")
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", "archived")
+    if (held := standing.read_only(exercise)) is not None:
+        raise Refused(held.message, held.key)
     gate = session.scalar(
         select(Gate)
         .where(Gate.exercise_id == exercise.id, Gate.key == gate_key, Gate.retired_at.is_(None))

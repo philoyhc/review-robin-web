@@ -31,7 +31,7 @@ from typing import Any, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, panels_store, photos, sample_data
+from applydesk import audit, db, panels_store, photos, sample_data, standing
 from applydesk.models import Exercise, FormVersion, Person
 from applydesk.models import FormCard as CardRow
 from applydesk.sample_data import FormCard
@@ -398,8 +398,8 @@ def save(
     a Panels save cannot retire a panel a question names in between; a
     caller that read the panels first took it already."""
     exercise = panels_store.lock(session, public_id)
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", key="archived")
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(no.message, key=no.key)
     if published():
         raise Refused(
             "Not saved: the form is published. Revert its stage on Process to change it.",

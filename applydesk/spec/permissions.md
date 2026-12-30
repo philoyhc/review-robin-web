@@ -84,12 +84,13 @@ pending Owners keep their rows but do not count.
 | Make an operator an Owner | — | ✓ |
 | Demote an Owner to operator (another, or themself) | — | ✓, not the last Owner |
 | Transfer ownership to an operator | — | ✓ |
+| Close it, and Reopen a closed one | — | ✓ |
 | Archive it, and Restore an archived one | — | ✓ |
 | Purge it (with *Purge and archive*) | — | ✓ |
 | Delete | — | ✓ |
 
 *Built:* rename and tag in the Lobby, *Duplicate settings only*, the
-ownership moves above, and Archive, Restore and Delete, each an Owner's alone: the server refuses an operator,
+ownership moves above, and Close, Reopen, Archive, Restore and Delete, each an Owner's alone: the server refuses an operator,
 whatever the page offers (`applydesk/exercises.py`, checking
 `operators.is_owner`). A ticked set is archived or deleted
 whole or not at all. *To build:* the purge (after AD7: until then
@@ -313,6 +314,7 @@ events about people and what they reach; the full list is in
 | `exercise.owner_demoted` | an Owner made an operator, or stepping down (`context.stepped_down`) | Yes |
 | `exercise.operator_left` | an operator leaves | Yes |
 | `exercise.adopted` | an Admin or the super-admin adopts an exercise as Owner (not when already an Owner) | Yes |
+| `exercise.closed`, `exercise.reopened` | an Owner closes an exercise (with the reason when something was outstanding) or reopens it | Yes |
 | `exercise.archived`, `exercise.restored`, `exercise.deleted` | an Owner archives (*Purge and archive* too, which only archives), restores, or deletes (*Delete* on the Lobby's panel); deleting is Owner-only, with no exception | Yes |
 | `candidate.added`, `candidate.removed` | an entry added to an exercise's Create dossiers (`context.via`: `search` or `csv`) or taken off | Yes |
 | `dossier.viewed` | an evaluator's dossier page rendered, with the gates admitting it and the identity's addresses | Yes |

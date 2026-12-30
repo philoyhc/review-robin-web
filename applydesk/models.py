@@ -152,6 +152,11 @@ class Exercise(Base):
         ForeignKey("person.id", name="fk_exercise_created_by")
     )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # An Owner's *Close exercise* (segment AD3, R8), cleared by *Reopen*.
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id", name="fk_exercise_closed_by")
+    )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # Process's own revision (segment AD2C): 0 until its timeline is first

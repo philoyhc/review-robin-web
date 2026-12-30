@@ -40,6 +40,7 @@ from applydesk import (
     stages,
     workflow,
 )
+from applydesk import standing as exercise_standing
 from applydesk.models import (
     Candidate,
     Dossier,
@@ -553,8 +554,8 @@ def edit(
     )
     if exercise is None:
         raise Refused("That exercise is no longer on record.", "gone")
-    if exercise.archived_at is not None:
-        raise Refused("Archived: restore it to change it.", "archived")
+    if (no := exercise_standing.read_only(exercise)) is not None:
+        raise Refused(no.message, no.key)
     row = session.scalar(
         select(Gate)
         .where(Gate.exercise_id == exercise.id, Gate.key == gate_key, Gate.retired_at.is_(None))

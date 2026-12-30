@@ -651,7 +651,7 @@ stated here.
     a milestone, reads *On <day>* in each case. The form's
     stage is judged on the form's window, its stage's dates. An
     exercise with no dated stage reads its form's stage, else *Not started*,
-    with no line; a Closed exercise reads *Closed*, with no line. The day is
+    with no line; a closed exercise reads *Exercise closed*, with no line. The day is
     the exercise page timeline's.
   - **My participation**, a pill per form the person answers, each linking:
     - Titled as the published form (*Application form* where it has no title),
@@ -741,7 +741,8 @@ stated here.
     submitted application's *Withdraw* (Outline-amber)
     until a gate holding its dossier completes, then *You can no longer
     withdraw: your application has gone to <gate>*
-    (`workflow.withdrawal_closed_by`).
+    (`workflow.withdrawal_closed_by`). In a closed exercise one line says instead
+    that it is closed and what can no longer be done.
 
 - **Applying** (`applydesk/submissions.py`; the routes are `routes_me.py`'s).
   - **Start.** The exercise page's *Apply* card offers *Start an application*
@@ -1137,9 +1138,25 @@ beside a much taller one keeps its own.
 
 Under *Owners and operators*, a published exercise has a **Close exercise** card
 (`applydesk/closing.py`; segment AD3, R8): what closing does, what is still
-outstanding by stage, and any gate still out in Review Robin. It is a scaffold:
-its controls are off and it says so, as does the Lobby panel's *Preview: what
-archiving will ask*. A draft or archived exercise has no such card.
+outstanding by stage, and any gate still out in Review Robin. A draft or
+archived exercise has no such card. The Lobby panel's *Preview: what archiving
+will ask* is a scaffold: its controls are off and it says so.
+
+- **Closing** is an Owner's; any other operator reads the card with its controls
+  off. With every stage Completed it closes at once. With anything outstanding it
+  asks for a tick and a reason, at most 500 characters and kept in the audit
+  trail. A gate's Review Robin session is left as it is.
+- **A closed exercise is read-only for its operators**: every page still opens
+  and every download still works, under a line saying *Exercise closed*, and any
+  change is refused (`applydesk/standing.py`, asked by each store under its lock,
+  and by the pages' own check). *Duplicate settings only* still copies it.
+- Its application form is *Closed* with it and cannot be opened; nobody can start,
+  save, submit or withdraw an application; evaluators of a gate whose results are
+  not in lose its dossiers, keeping what a released outcome opened to them.
+- **Reopen exercise**, an Owner's, undoes all of that until the exercise is
+  archived. The card then names when it was closed and by whom.
+- `standing.MOVES` names the states each move starts from: *Close* from Published
+  or Completed, *Reopen* from Closed. Any other is refused with a key.
 
 ### The timeline
 
@@ -1216,10 +1233,9 @@ include.
   not, and their application and dossier pages answer 404 (author,
   2026-11-18). *Your results* is the applicant's own, as the page is.
   A submitted application may be withdrawn (*Withdraw*, Outline-amber, with a
-  confirm) until a gate holding its dossier completes (ruling 49); then the
-  page names the
+  confirm) until a gate holding its dossier completes (ruling 49) or the
+  exercise is closed; then the page says so, or names the
   gate it has gone to (`workflow.closed_by`, rulings 45, 49).
-  Closing the exercise is not built (AD3).
   A stage left unticked in Process's *Shown to candidates* is not on it
   (`Stage.shown`, ruling 46), nor a gate unticked in a group (`Gate.shown`);
   the operator's Home shows every stage.
@@ -1238,15 +1254,19 @@ or its stage's end has passed.
   of 23:59; a sample's clock is midday of its fixed day, `sample_data.now`).
   Nothing is written or audited, as nobody acted: a later end opens it again.
   Home's *Form* row says *Closed on its date*, and a line below says when, and
-  that moving the end later opens it again (`workflow.form_note`), which it
-  still does once a later gate has *Results in*. A form
+  that moving the end later opens it again (`workflow.form_note`). A form
   with no end closes only by *Close form*.
+- **Once a gate after the form has *Results in*, a form that closed stays
+  closed** (author, 2026-12-30). Its stage's end can still move later on Process,
+  but the save records the form as closed at its old end
+  (`process_store._kept_closed`, audited `exercise.form_closed` with the reason),
+  and Home's line names the gate.
 - ***Reopen form*** undoes *Close form*. It is refused once the end has passed
   (move the end later first) and once a gate after the form has *Results in*
   (`workflow.concluded_after_form`); Home then offers no button.
 - A move is a same-site form post, from the state before it only, and is
   refused, with the reason in a line on Home, for a form that has moved
-  meanwhile, an exercise with no form or an archived one. A timeline Process
+  meanwhile, an exercise with no form, or a closed or archived one. A timeline Process
   never saved is recorded first, as its save would. Each move is audited
   (`exercise.form_opened`, `exercise.form_closed`, `exercise.form_reopened`);
   opening and closing stamp when, and reopening clears the close.
@@ -1803,8 +1823,8 @@ but the lobby's *Stage* column reads:
     submitted applications stay submitted (`locks.revert_warnings`).
   - **The exercise's status** is derived (`locks.exercise_status`): Draft while
     every stage is, Completed when every stage is, otherwise Published. The
-    lobby's *Status* chip, the status row and Home read it; Closed and Archived
-    stay `Exercise.state`'s (AD3).
+    lobby's *Status* chip, the status row and Home read it. Closed and Archived
+    are stored, each an Owner's move ("Exercise Home").
   - **A published stage fixes**, each control disabled with its reason
     (`locks.stage_lock`, `item_lock`; one source, so no page disagrees): its
     name, *Kind*, *Starts*, *Shown to candidates* (each gate's too) and its

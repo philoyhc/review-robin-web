@@ -96,15 +96,23 @@ a submitted application of your own entered at it:
 - [ ] The dossier's page has *Earlier versions*: version 1 opens with the old
   answer. *View as evaluators see it* shows only the new one.
 
-### The mock-up of closing (AD3 rung 4)
+### Closing and reopening an exercise (AD3 rung 5)
 
-Nothing here works yet; the shape and the words are the check:
+On a published exercise you own, with an application of your own submitted:
 
-- [ ] A published exercise's Home has *Close exercise* under *Owners and
-  operators*: what closing does, what is outstanding, and, folded, how the
-  card reads once closed. A draft's Home has none.
+- [ ] *Close exercise* on Home lists what is outstanding and asks for a tick and
+  a reason. Close it: the card reads *Exercise closed* with the time and your
+  name, and every page of the exercise says it is read-only.
+- [ ] On Details, *Unlock* is off; saving on Process is refused and says why;
+  a file on Extract data still downloads.
+- [ ] As the applicant: the exercise page says it is closed, the application is
+  still there with no *Withdraw*.
+- [ ] *Reopen exercise*: everything is as it was, the form included.
+- [ ] On an exercise whose form closed on its date and whose later gate has its
+  results in, move the form's stage's end later on Process: the date changes,
+  and Home says the form stays closed and names the gate.
 - [ ] On the Lobby, tick an exercise and open *Preview: what archiving will
-  ask*.
+  ask*: the words and shape only, as it does nothing yet.
 
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
 

@@ -1,29 +1,30 @@
-{# Closing the exercise, on Home (segment AD3, R8), and what an archive will
-   ask (R9, on the Lobby's panel). Rung 4's scaffold: real copy, every
-   control off; rung 5 wires the close, rung 6 the archive. #}
-{% set waits = ' disabled title="Not built yet: closing arrives with the next step of this work"' | safe %}
+{# Closing the exercise, on Home, and reopening it (segment AD3, R8): the
+   Owner's forms; `exercises.close` and `exercises.reopen` make the moves.
+   Everyone else reads the card with its controls off. #}
+{% set base = '/operator/exercises/' ~ exercise.public_id %}
+{% set off = '' if operators_card.manage else (' disabled title="Only an Owner closes or reopens the exercise"' | safe) %}
 <section class="card" id="closing" aria-labelledby="cl-h" data-closing>
-  <div class="cardhead"><h2 id="cl-h">Close exercise</h2></div>
-  <p class="placeholder" data-closing-preview>Preview: these controls do nothing yet.</p>
+  <div class="cardhead"><h2 id="cl-h">{{ "Exercise closed" if closing.closed else "Close exercise" }}</h2></div>
+  {% if close_said %}<p class="nx-said" role="status" data-close-said>{{ close_said }}</p>{% endif %}
+  {% if closing.closed %}
+  <p data-closing-when><span class="chip chip-mute">Exercise closed</span> {{ closing.closed }}{% if closing.by %}, by {{ closing.by }}{% endif %}</p>
+  <p class="muted">Read-only. Downloads still work. Reopen it to change anything, or archive it from the Lobby.</p>
+  <form class="btnrow" method="post" action="{{ url(base ~ '/reopen') }}"><button class="btn btn-secondary" type="submit"{{ off }} data-closing-reopen>Reopen exercise</button>{% if off %} <span class="muted">Reopening is an Owner's.</span>{% endif %}</form>
+  {% else %}
   <p class="muted">Closing makes the exercise read-only for its operators, and applicants can no longer withdraw. Downloads still work, and applicants still see their applications and released outcomes. An Owner can reopen it until it is archived.</p>
+  <form method="post" action="{{ url(base ~ '/close') }}">
   {% if closing.outstanding %}
   <p><strong>Still outstanding</strong></p>
   <ul class="ap-newer-list" data-closing-outstanding>
     {% for w in closing.outstanding %}<li>{{ w }}</li>{% endfor %}
   </ul>
   {% if closing.gates_out %}<p class="muted" data-closing-gates>{{ closing.gates_out | join(", ") }}: closing leaves the Review Robin session as it is. Its evaluators can no longer open the dossiers, and its results cannot be pulled unless the exercise is reopened.</p>{% endif %}
-  <label class="fc-l">Reason for closing early <span class="dt-why">· kept in the audit trail, not shown to applicants</span><textarea class="fc-in" rows="2" maxlength="{{ closing_reason }}"{{ waits }}></textarea></label>
-  <p><label><input type="checkbox"{{ waits }}> Close it with these outstanding</label></p>
+  <label class="fc-l">Reason for closing early <span class="dt-why">· kept in the audit trail, not shown to applicants</span><textarea class="fc-in" name="reason" rows="2" maxlength="{{ closing_reason }}" required{{ off }}></textarea></label>
+  <p><label><input type="checkbox" name="anyway" value="1" required{{ off }}> Close it with these outstanding</label></p>
   {% else %}
   <p data-closing-ready>Every stage is completed.</p>
   {% endif %}
-  <div class="btnrow"><button class="btn btn-alert" type="button"{{ waits }} data-closing-close>Close exercise…</button>{% if not operators_card.manage %} <span class="muted">Closing is an Owner's.</span>{% endif %}</div>
-  <details class="gsec" data-closing-after>
-    <summary><span class="gsec-t">Once closed, this card will read</span></summary>
-    <div class="gsec-b">
-    <p><span class="chip chip-mute">Exercise closed</span> 4 Mar 2027, by Local Operator</p>
-    <p class="muted">Read-only. Downloads still work. Reopen it to change anything, or archive it from the Lobby.</p>
-    <div class="btnrow"><button class="btn btn-secondary" type="button"{{ waits }}>Reopen exercise</button></div>
-    </div>
-  </details>
+  <div class="btnrow"><button class="btn btn-alert" type="submit"{{ off }} data-closing-close>Close exercise</button>{% if off %} <span class="muted">Closing is an Owner's.</span>{% endif %}</div>
+  </form>
+  {% endif %}
 </section>
