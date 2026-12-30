@@ -118,6 +118,14 @@ def _lock(session: Session, person: Person) -> None:
     session.scalar(select(Person.id).where(Person.id == person.id).with_for_update(key_share=True))
 
 
+def _hold_open(session: Session, exercise: Exercise) -> None:
+    """The exercise read afresh under a share lock kept to the end of the
+    transaction, taken before any other: a close, an archive or a change to
+    its form waits for this write, or is seen by it (Codex on #4552).
+    Applicants share the lock, so none waits for another."""
+    session.refresh(exercise, with_for_update={"read": True})
+
+
 def held(session: Session, exercise: Exercise, person: Person) -> int:
     """How many of the person's applications count toward *Max dossiers
     per person*: submitted and not withdrawn (segment AD4D). A draft does
@@ -204,6 +212,7 @@ def start(
     ``dossier_id`` its Dossier ID, its *Pre-fill, editable* answers copied
     from the dossier: one live application per dossier, whatever the Form's
     own maximum. Flushes."""
+    _hold_open(session, exercise)
     _allowed(session, exercise, person)
     # One person's starts one at a time, so two clicks make one draft (the
     # cold read).
@@ -325,11 +334,14 @@ def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Val
     return kept
 
 
-def guard(session: Session, application: Application, opened: int) -> Application:
+def guard(
+    session: Session, exercise: Exercise, application: Application, opened: int
+) -> Application:
     """The application locked and read afresh, refused (``stale``) when the
     page was opened at an older revision: taken before a save writes its
     pictures (segment AD4E), so the save that follows sees the same row.
     Flushes nothing."""
+    _hold_open(session, exercise)
     application = _locked(session, application)
     if opened != application.revision:
         raise Refused(
@@ -526,6 +538,7 @@ def save(
     one, its answers carried by key; a question newly linked *Pre-fill,
     editable* there starts with its field's value, as at start, so a submit
     never clears a field its applicant was not shown (AD4F). Flushes."""
+    _hold_open(session, exercise)
     application = _locked(session, application)
     _owned_draft(application, person)
     if application.dossier_id is None or not _holds_draft(session, exercise, person):
@@ -707,6 +720,7 @@ def submit(
     AD4F). Flushes."""
     from applydesk import picking  # as in `_pick`
 
+    _hold_open(session, exercise)  # before the person's, as `start` takes them
     _lock(session, person)  # two submits cannot both pass the maximum
     application = save(session, exercise, application, person, sent, opened)
     asked = cards(session, application)

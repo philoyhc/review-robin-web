@@ -4,6 +4,7 @@ second session's ownership move or Revoke waits on it. Each wait is cut
 short by a ``lock_timeout``, so the test sees the block rather than hangs.
 Two of one person's submits sent at once are run through to their end
 instead (segment AD4D): the second waits, then finds the maximum reached.
+So is an application written while its exercise is being closed (AD3).
 Skipped on SQLite, where the whole file is the lock."""
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
@@ -173,3 +175,51 @@ def test_two_submits_at_once_make_no_more_than_the_maximum(
     session.expire_all()
     assert submissions.held(session, exercise, person) == 1
     assert (first.state, second.state) == ("submitted", "draft")
+
+
+@pytest.mark.parametrize("move", ["start", "save", "submit"])
+def test_an_application_written_during_a_close_is_refused(
+    session: Session, open_form: str, move: str
+) -> None:
+    """Codex on #4552: the close is not yet committed when the write is
+    sent; the write waits for it, then sees the exercise closed."""
+    exercise = _exercise(session, open_form)
+    person = _applicant(session)
+    draft = submissions.start(session, exercise, person)
+    session.commit()
+    sent = _valid(_keys(session, draft))
+    exercise_id, person_id, draft_id = exercise.id, person.id, draft.id
+
+    def write(other: Session) -> str:
+        there = other.get_one(Exercise, exercise_id)
+        me = other.get_one(Person, person_id)
+        mine = other.get_one(Application, draft_id)
+        try:
+            if move == "start":
+                submissions.start(other, there, me)
+            elif move == "save":
+                submissions.save(other, there, mine, me, sent, 0)
+            else:
+                submissions.submit(other, there, mine, me, sent, 0, _anyone)
+            other.commit()
+        except submissions.Refused as refused:
+            other.rollback()
+            return refused.key
+        return "written"
+
+    operators._lock(session, exercise)
+    exercise.closed_at = datetime.now(UTC)
+    session.flush()
+    other = db.new_session()
+    try:
+        pid = other.scalar(text("SELECT pg_backend_pid()"))
+        assert pid is not None
+        with ThreadPoolExecutor(1) as pool:
+            sending = pool.submit(write, other)
+            try:
+                _wait_until_blocked(session, pid, sending)
+            finally:
+                session.commit()  # the close, which the write then sees
+            assert sending.result(timeout=10) == "closed"
+    finally:
+        other.close()
