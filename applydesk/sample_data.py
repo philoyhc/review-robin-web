@@ -38,6 +38,7 @@ class Exercise:
     # (AD1G amendment): the exercise's, "" taking the operator settings'
     # defaults below, as Review Robin's sessions take its own.
     help_contact: str = ""
+    archived: bool = False  # its row's, whatever its state reads (segment AD3)
     timezone: str = ""
     # The Operator Lobby's Created and Tags (segment AD1T): sample values
     # until AD2B records them; ``created`` is an ISO time with its UTC

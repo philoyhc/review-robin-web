@@ -359,7 +359,7 @@ exercise and application pages only to the people named there.
     `demote`, `step-down`, `leave`, `remove`;
     `routes_operator.operators_*`), `owner` being *Transfer ownership*. The
     result is a status line chosen by key (`routes_operator.OPS_SAID`), never
-    text from the URL. An archived exercise refuses every move.
+    text from the URL. An archived or closed exercise refuses every move.
   - An exercise with no row in the database (a sample not yet seeded) shows no
     operators and says so; a localhost run loads it with
     `python -m applydesk.seed --samples`.
@@ -533,9 +533,9 @@ stated here.
       Home. *Duplicate*, which would copy
       the whole setup, stays disabled until its own segment builds it
       (`applydesk/guide/todo_master.md`).
-    - *Purge and archive* **archives only**: purging is to build after
-      AD7, so the Archive after purging boxes stay disabled and the button's
-      title says so.
+    - *Purge and archive* **archives, and deletes the pictures** (below);
+      purging anything else is to build after AD7, so the Archive after
+      purging boxes stay disabled and the button's title says so.
     - **A published exercise is closed before it is archived** ("Exercise
       Home"); a draft is archived directly. While a ticked row is published and
       not closed the button is off and a note names it, and the server refuses
@@ -1158,11 +1158,12 @@ archived exercise has no such card.
 
 - **Closing** is an Owner's; any other operator reads the card with its controls
   off. With every stage Completed it closes at once. With anything outstanding it
-  asks for a tick and a reason, at most 500 characters and kept in the audit
+  asks for a tick and a reason (a gate waiting for Review Robin's answer
+  counts, as its answer would be refused), at most 500 characters and kept in the audit
   trail. A gate's Review Robin session is left as it is.
 - **A closed exercise is read-only for its operators**: every page still opens
   and every download still works, under a line saying *Exercise closed*, and any
-  change is refused (`applydesk/standing.py`, asked by each store under its lock,
+  change is refused (`applydesk/standing.py`, asked by each operator's store under its lock,
   and by the pages' own check). *Duplicate settings only* still copies it.
 - Its application form is *Closed* with it and cannot be opened; nobody can start,
   save, submit or withdraw an application; evaluators of a gate whose results are
@@ -1274,7 +1275,8 @@ or its stage's end has passed.
 - **Once a gate after the form has *Results in*, a form that closed stays
   closed** (author, 2026-12-30). Its stage's end can still move later on Process,
   but the save records the form as closed at its old end
-  (`process_store._kept_closed`, audited `exercise.form_closed` with the reason),
+  (`process_store._kept_closed`, audited `exercise.form_closed` with the reason;
+  a new timezone in Details likewise, `keep_form_closed`),
   and Home's line names the gate.
 - ***Reopen form*** undoes *Close form*. It is refused once the end has passed
   (move the end later first) and once a gate after the form has *Results in*

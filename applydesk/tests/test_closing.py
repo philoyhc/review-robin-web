@@ -4,7 +4,7 @@ what it keeps, and reopening; and every move from every state."""
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,13 +20,14 @@ from applydesk import (
     locks,
     me_lobby,
     operators,
+    rr_store,
     sample_data,
     standing,
     submissions,
     workflow,
 )
 from applydesk.lookups import exercise_or_404
-from applydesk.models import Application, AuditEvent, Exercise, Person
+from applydesk.models import Application, AuditEvent, Exercise, Gate, GateTransfer, Person
 from applydesk.tests._host import host_with
 from cordware.identity import Identity
 
@@ -263,3 +264,49 @@ def test_an_operator_who_is_not_an_owner_reads_the_card(monkeypatch: pytest.Monk
     monkeypatch.setattr(gate, "operates", lambda request, public_id: True)
     html = _section(_get(f"/{PUBLISHED}"))
     assert not _live(html) and "Closing is an Owner's." in html
+
+
+def test_an_archived_exercise_s_pages_point_to_the_archive() -> None:
+    """One closed first is not said to be reopened on Home, which an
+    archived exercise does not offer (the cold read)."""
+    _close(BLIND)
+    assert "Reopen it on Home" in _get(f"/{BLIND}/process")
+    session = db.new_session()
+    try:
+        exercises.archive(session, [BLIND], operators.Actor(None, platform=True), lambda _: False)
+        session.commit()
+    finally:
+        session.close()
+    page = _get(f"/{BLIND}/process")
+    assert "Reopen it on Home" not in page and "data-exercise-archived" in page
+    home = _get(f"/{BLIND}")
+    assert "Reopen it on Home" not in home and home.count("Restore it from the Archive") == 1
+
+
+def test_closing_names_a_gate_waiting_for_review_robin() -> None:
+    """Its answer would be refused once closed (the cold read); one that
+    has waited too long is expired on the next press, so it is not named."""
+    session = db.new_session()
+    try:
+        gate_id = session.scalars(
+            select(Gate.id)
+            .join(Exercise, Exercise.id == Gate.exercise_id)
+            .where(Exercise.public_id == BLIND, Gate.key == "g1")
+        ).one()
+        row = GateTransfer(
+            gate_id=gate_id,
+            transfer_id="t-waiting",
+            kind="resend",
+            session_name="x",
+            session_code="x",
+            status=rr_store.PENDING,
+            made_at=datetime.now(UTC),
+        )
+        session.add(row)
+        session.commit()
+        assert "is waiting for Review Robin" in _section(_get(f"/{BLIND}"))
+        row.made_at = datetime.now(UTC) - rr_store.PENDING_FOR - timedelta(minutes=1)
+        session.commit()
+    finally:
+        session.close()
+    assert "is waiting for Review Robin" not in _section(_get(f"/{BLIND}"))

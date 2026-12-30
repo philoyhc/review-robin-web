@@ -586,3 +586,31 @@ def test_a_later_end_does_not_reopen_the_form_once_a_gate_s_results_are_in() -> 
     assert client.get(f"{LOBBY}/{DONE}").status_code == 200
     save(_now(DONE) + timedelta(days=5))  # closed already: nothing more to record
     assert _events("exercise.form_closed") == 1
+
+
+def test_a_new_timezone_does_not_reopen_the_form_either(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The end is a wall clock's, so a timezone further west would open the
+    form again (the cold read, segment AD3)."""
+    noon = _now(DONE)
+    west = "America/New_York"
+
+    def wall(zone: str, *, sample: bool = False) -> datetime:
+        return noon - timedelta(hours=12) if zone == west else noon
+
+    monkeypatch.setattr(process_store.clock, "wall", wall)
+    _end(DONE, noon - timedelta(hours=2))
+    session = db.new_session()
+    try:
+        exercise = session.scalars(select(Exercise).where(Exercise.public_id == DONE)).one()
+        row = session.scalars(
+            select(StageRow).where(StageRow.exercise_id == exercise.id, StageRow.kind == "form")
+        ).one()
+        row.form_state, row.form_closed_at = "open", None
+        process_store.keep_form_closed(session, exercise, None, None)
+        assert row.form_state == "open"  # its end has passed there too: closed by its date
+        process_store.keep_form_closed(session, exercise, west, None)
+        assert row.form_state == "closed" and row.form_closed_at is not None
+        session.commit()
+    finally:
+        session.close()
+    assert _events("exercise.form_closed") == 1

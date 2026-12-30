@@ -66,8 +66,11 @@ def row(session: Session, public_id: str) -> Exercise | None:
 
 def _closed(shown: sample_data.Exercise, found: Exercise | None) -> sample_data.Exercise:
     """`shown` as *Closed* while its row is (segment AD3, R8), whatever its
-    stages say."""
-    if found is None or found.closed_at is None:
+    stages say, and whether it is archived."""
+    if found is None:
+        return shown
+    shown = replace(shown, archived=found.archived_at is not None)
+    if found.closed_at is None:
         return shown
     return replace(shown, state="Closed", closed_at=found.closed_at)
 
@@ -392,6 +395,10 @@ def save_details(
     changed = {k: [before[k], values[k]] for k in DETAILS if before[k] != values[k]}
     if not changed:
         return exercise.revision
+    if "timezone" in changed:
+        from applydesk import process_store  # it reads the pages' exercises
+
+        process_store.keep_form_closed(session, exercise, values["timezone"], actor)
     for name, value in values.items():
         setattr(exercise, name, value)
     exercise.code_key = _key(values["code"])

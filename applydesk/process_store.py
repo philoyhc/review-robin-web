@@ -1244,6 +1244,57 @@ def _kept_closed(
     return ("closed", was[1], closed), why
 
 
+def keep_form_closed(
+    session: Session, exercise: Exercise, timezone: str | None, actor: Person | None
+) -> None:
+    """The same for Details, whose ``timezone`` is about to be saved: a form
+    that closed on its date is stored *Closed* where the new timezone would
+    open it again after a gate has its results in. The caller holds the
+    exercise's lock."""
+    row = session.scalar(
+        select(StageRow).where(
+            StageRow.exercise_id == exercise.id,
+            StageRow.kind == "form",
+            StageRow.retired_at.is_(None),
+        )
+    )
+    if row is None or row.form_state != "open":
+        return
+    form = _form_of(row)
+    old, new = (z or sample_data.DEFAULT_TIMEZONE for z in (exercise.timezone, timezone))
+    fixed = sample_data.is_sample(exercise.public_id)
+    if (
+        form.ends_at is None
+        or not form.past(clock.wall(old, sample=fixed))
+        or form.past(clock.wall(new, sample=fixed))
+    ):
+        return
+    done = session.scalar(
+        select(GateRow)
+        .join(StageRow, StageRow.id == GateRow.stage_id)
+        .where(
+            GateRow.exercise_id == exercise.id,
+            GateRow.retired_at.is_(None),
+            GateRow.rr_state == "results_in",
+            StageRow.position > row.position,
+        )
+        .order_by(StageRow.position, GateRow.position)
+        .limit(1)
+    )
+    if done is None:
+        return
+    row.form_state = "closed"
+    row.form_closed_at = form.ends_at.replace(tzinfo=ZoneInfo(old)).astimezone(UTC)
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="exercise.form_closed",
+        actor=actor,
+        exercise=exercise,
+        reason=f"The timezone changed after {done.label or 'a gate'} had its results in",
+    )
+
+
 def _save_gate(
     session: Session,
     exercise: Exercise,

@@ -370,13 +370,16 @@ def withdraw(
     AD3, R8). The reason, optional, is trimmed and
     kept to ``MAX_REASON``. Its dossier is kept, read as withdrawn, and its
     place is freed (G4). Flushes."""
+    # Before the application's, as `return_many` takes them: a close waits
+    # for this withdrawal, or is seen by it.
+    session.refresh(exercise, with_for_update=True)
     application = _locked(session, application)
     if application.person_id != person.id:
         raise Refused("This application is not yours.", "not_yours")
     if application.state != "submitted":
         said = "already withdrawn" if application.state == "withdrawn" else "not submitted"
         raise Refused(f"This application is {said}.", "not_submitted")
-    if standing.read_only_now(session, exercise) is not None:
+    if standing.read_only(exercise) is not None:
         raise Refused(
             "This exercise is closed, so an application can no longer be withdrawn.",
             "exercise_closed",

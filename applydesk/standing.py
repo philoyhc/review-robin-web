@@ -1,6 +1,9 @@
 """Whether an exercise takes changes (segment AD3, R8): an archived one and
-a closed one are read-only, and every store that writes asks here, under
-its own lock on the exercise, so none can miss one of the two.
+a closed one are read-only, and every store an operator writes through asks
+here under its lock on the exercise, so none can miss one of the two. An
+applicant's withdrawal does too; their other posts check as they begin. The
+one exception is Review Robin's answer to a transfer (`rr_store.receive`),
+which its route refuses instead (`gate.require_exercise_operator`).
 
 `MOVES` is the exercise's one transition table for its stored states:
 Draft, Published and Completed are worked out from its stages

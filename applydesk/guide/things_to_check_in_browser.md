@@ -125,6 +125,8 @@ picture. **The pictures go for good, so use one made for this.**
 - [ ] Archive it, then *Restore* it from the Archive: it comes back closed. The
   dossier says *Picture deleted* and when; the applicant's page also gives the
   file's name.
+- [ ] Before restoring it, open it from the Archive: every page says *Archived:
+  read-only* and links the Archive, and none says to reopen it.
 - [ ] An exercise with no pictures archives without asking.
 
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)

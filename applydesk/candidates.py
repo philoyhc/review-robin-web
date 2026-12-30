@@ -271,7 +271,7 @@ def add_many(
 def remove(session: Session, public_id: str, entry_id: int, actor: Person | None) -> bool:
     """Take one entry off the list, retiring its dossier; False if it was
     not on it. Flushes."""
-    exercise = _exercise(session, public_id)
+    exercise = _exercise(session, public_id, lock=True)
     row = session.scalar(
         select(Candidate).where(
             Candidate.exercise_id == exercise.id,

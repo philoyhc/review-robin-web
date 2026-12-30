@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from applydesk import (
     audit,
+    db,
     handoff,
     results_in,
     review_robin,
@@ -479,6 +480,26 @@ def _stale(row: GateTransfer, now: datetime | None = None) -> bool:
     """Whether a pending transfer has waited past ``PENDING_FOR``."""
     made = row.made_at if row.made_at.tzinfo else row.made_at.replace(tzinfo=UTC)
     return (now or datetime.now(UTC)) - made > PENDING_FOR
+
+
+def awaiting(public_id: str) -> frozenset[str]:
+    """The keys of the exercise's gates with a transfer still waiting for
+    Review Robin's answer, one past ``PENDING_FOR`` left out."""
+    session = db.new_session()
+    try:
+        rows = session.execute(
+            select(Gate.key, GateTransfer)
+            .join(GateTransfer, GateTransfer.gate_id == Gate.id)
+            .join(Exercise, Exercise.id == Gate.exercise_id)
+            .where(
+                Exercise.public_id == public_id,
+                Gate.retired_at.is_(None),
+                GateTransfer.status == PENDING,
+            )
+        )
+        return frozenset(key for key, row in rows if not _stale(row))
+    finally:
+        session.close()
 
 
 def _expire(
