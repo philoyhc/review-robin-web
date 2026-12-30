@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
@@ -76,6 +76,30 @@ def free_of(exercise_id: str, person_id: int | None) -> tuple[Offered, ...]:
         session.close()
 
 
+def _drawn(card: FormCard, value: Any) -> Any:
+    """A field's value as its question draws it: a choose-any field's one
+    pick, kept as a list, is its value once the field is choose one
+    (`dossier_fields.rule_view`); None where the question cannot draw it."""
+    if card.type == "list" and card.exclusive and isinstance(value, list):
+        picks = cast(list[Any], value)
+        return picks[0] if len(picks) == 1 else None
+    return value
+
+
+def fitting(
+    session: Session, exercise: Exercise, asked: tuple[FormCard, ...]
+) -> tuple[FormCard, ...]:
+    """The questions linked *Pre-fill, editable* to a live field they fit."""
+    live = {f.key: f for f in dossier_fields.listing(session, exercise)}
+    return tuple(
+        c
+        for c in asked
+        if c.prefill_mode == "edit"
+        and (field := live.get(c.prefill)) is not None
+        and dossier_fields.fits(c, field)
+    )
+
+
 def first_answers(
     session: Session, exercise: Exercise, dossier_id: int, asked: tuple[FormCard, ...]
 ) -> dict[str, Any]:
@@ -88,14 +112,10 @@ def first_answers(
         .where(Dossier.id == dossier_id)
     )
     values = held or {}
-    live = {f.key: f for f in dossier_fields.listing(session, exercise)}
     return {
-        c.key: values[c.prefill]
-        for c in asked
-        if c.prefill_mode == "edit"
-        and c.prefill in values
-        and (field := live.get(c.prefill)) is not None
-        and dossier_fields.fits(c, field)
+        c.key: _drawn(c, values[c.prefill])
+        for c in fitting(session, exercise, asked)
+        if c.prefill in values
     }
 
 
@@ -128,7 +148,8 @@ def write_back(
     dossier's entry; a blank one clears it. An answer its field's rules
     refuse is returned by its question's key, and nothing is written. A
     field no longer kept is passed over, and one the question no longer
-    fits is not cleared by a blank, which its applicant never saw filled.
+    fits, or whose value it cannot draw, is not cleared by a blank, which
+    its applicant never saw filled.
     Audited once with the fields changed. Flushes."""
     answers: Mapping[str, Any] = application.answers or {}
     live = {f.key: f for f in dossier_fields.listing(session, exercise)}
@@ -140,7 +161,9 @@ def write_back(
         if field is None:
             continue
         value = answers.get(card.key)
-        if value is None and not dossier_fields.fits(card, field):
+        if value is None and (
+            not dossier_fields.fits(card, field) or _drawn(card, before.get(field.key)) is None
+        ):
             continue
         said = dossier_fields.check(field, value)
         if said:

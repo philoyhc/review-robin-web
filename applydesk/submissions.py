@@ -546,7 +546,8 @@ def save(
     never clears a field its applicant was not shown (AD4F). Flushes."""
     application = _locked(session, application)
     _owned_draft(application, person)
-    _allowed(session, exercise, person)
+    if application.dossier_id is None or not _holds_draft(session, exercise, person):
+        _allowed(session, exercise, person)
     if opened != application.revision:
         raise Refused(
             "Not saved: this application was saved since the page opened. Reload to see it.",
@@ -554,7 +555,7 @@ def save(
         )
     current = form_store.current_version(session, exercise)
     moved = current is not None and current.id != application.form_version_id
-    drawn = {(c.key, c.prefill) for c in cards(session, application) if c.prefill_mode == "edit"}
+    before = cards(session, application)
     if moved and current is not None:
         application.form_version_id = current.id
     asked = cards(session, application)
@@ -562,6 +563,8 @@ def save(
     if moved and application.dossier_id is not None:
         from applydesk import picking  # as in `_pick`
 
+        # A link that does not fit its field was never drawn filled.
+        drawn = {(c.key, c.prefill) for c in picking.fitting(session, exercise, before)}
         new = tuple(c for c in asked if (c.key, c.prefill) not in drawn)
         first = picking.first_answers(session, exercise, application.dossier_id, new)
         kept = _kept(asked, first) | kept
@@ -865,11 +868,44 @@ def start_refusal(exercise_id: str, person_id: int | None) -> str:
         session.close()
 
 
+def _holds_draft(session: Session, exercise: Exercise, person: Person) -> bool:
+    """Whether the person has a draft for a dossier that they may still work
+    on while the form is open: one whose dossier was removed keeps its
+    answers, though it left them no other and its submit is refused
+    (segment AD4F)."""
+    if exercise.archived_at is not None or exercise.deleted_at is not None:
+        return False
+    if not eligibility.from_dossiers(session, exercise) or not is_open(session, exercise):
+        return False
+    held = session.scalar(
+        select(Application.id)
+        .where(
+            Application.exercise_id == exercise.id,
+            Application.person_id == person.id,
+            Application.state == "draft",
+            Application.dossier_id.is_not(None),
+        )
+        .limit(1)
+    )
+    return held is not None
+
+
 def workable(exercise_id: str, person_id: int | None) -> bool:
     """Whether the person may work on an application now, a draft they hold
     or a new one: having no dossier free stops only another *Start*
     (segment AD4F)."""
-    return start_refusal(exercise_id, person_id) in ("", "none_free", "no_dossier")
+    refusal = start_refusal(exercise_id, person_id)
+    if refusal not in ("none_free", "no_dossier", "not_admitted"):
+        return refusal == ""
+    session = db.new_session()
+    try:
+        exercise = session.scalar(select(Exercise).where(Exercise.public_id == exercise_id))
+        person = session.get(Person, person_id) if person_id is not None else None
+        return (
+            exercise is not None and person is not None and _holds_draft(session, exercise, person)
+        )
+    finally:
+        session.close()
 
 
 def people_pools(session: Session, exercise: Exercise) -> frozenset[str]:

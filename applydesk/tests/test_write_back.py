@@ -229,3 +229,64 @@ def test_a_question_linked_since_is_filled_before_it_can_clear(
     assert _submit(session, exercise, app, me) == {}
     assert app.answers == {_keys(session, app)["Department"]: "Physics"}
     assert _entry(session).fields == {"d1": "Physics", "d2": "Seen before"}
+
+
+def test_a_draft_whose_only_dossier_was_removed_keeps_its_answers(
+    session: Session, exercise: Exercise, me: Person
+) -> None:
+    """With no entry left the person is no longer admitted, yet the draft
+    still saves and its submit says why it is not taken."""
+    app = _draft(session, exercise, me)
+    public_id = exercise.public_id
+    for title in ("Mine", "Other"):
+        candidates.remove(session, public_id, _entry(session, title).id, None)
+    session.commit()
+    key = _keys(session, app)["Department"]
+    session.commit()
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    where = f"/applydesk/me/exercises/{public_id}/applications/{app.public_id}"
+    assert f'name="{key}"' in client.get(where).text
+    refused = client.post(where, data={"revision": "0", "action": "submit", key: "Chemistry"})
+    assert refused.status_code == 409
+    assert submissions.REMOVED in html.unescape(refused.text)
+    session.expire_all()
+    assert app.state == "draft" and app.answers == {key: "Chemistry"}
+
+
+def test_one_pick_kept_as_a_list_is_drawn_and_two_are_not_cleared(
+    session: Session, exercise: Exercise, me: Person
+) -> None:
+    """A field uploaded as choose any, then made choose one."""
+    _published(session, exercise, required=False)
+    _entry(session).fields = {"d1": ["Physics"]}
+    _entry(session, "Other").fields = {"d1": ["Physics", "Chemistry"]}
+    session.commit()
+    one = _draft(session, exercise, me)
+    assert one.answers == {_keys(session, one)["Department"]: "Physics"}
+    two = _draft(session, exercise, me, "Other")
+    assert two.answers == {}
+    assert _submit(session, exercise, two, me) == {}
+    assert _entry(session, "Other").fields == {"d1": ["Physics", "Chemistry"]}
+
+
+def test_a_link_that_did_not_fit_is_filled_once_it_does(
+    session: Session, exercise: Exercise, me: Person
+) -> None:
+    _published(session, exercise, required=False, options="Physics")
+    app = _draft(session, exercise, me)
+    assert app.answers == {}
+    field = session.scalars(select(DossierField).where(DossierField.key == "d1")).one()
+    _published(session, exercise, required=False, options=field.options)
+    assert _submit(session, exercise, app, me) == {}
+    assert _entry(session).fields == {"d1": "Physics", "d2": "Seen before"}
+
+
+def test_with_no_draft_and_no_dossier_free_there_is_nothing_to_work_on(
+    session: Session, exercise: Exercise, me: Person
+) -> None:
+    for title in ("Mine", "Other"):
+        app = _draft(session, exercise, me, title)
+        assert submissions.workable(exercise.public_id, me.id)
+        assert _submit(session, exercise, app, me, Department="Physics") == {}
+    assert submissions.start_refusal(exercise.public_id, me.id) == "none_free"
+    assert not submissions.workable(exercise.public_id, me.id)
