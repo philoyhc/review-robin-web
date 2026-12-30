@@ -95,7 +95,6 @@ The local people search finds Cordware's fake accounts and the 48 people of
 | `spec/architecture.md` | Package layout, import boundaries, packaging, tests and CI |
 | `guide/todo_master.md` | The MVP roadmap, open gates, what is kept for each stage, follow-ups and open decisions |
 | `guide/ad2_series.md` | The AD2 series: what every AD2 segment holds to (its own database, checkable on localhost) and the segments AD2A–AD2G in order, each with the findings it takes |
-| `guide/segment_AD2R_fold_rulings.md` | AD2R: the standing rulings folded into the specs, each with a recorded disposition; the data model draft becomes a spec, and the functional baseline and the list are archived |
 | `guide/segment_AD1U_ui_adjustments.md` | AD1U: a standing segment for small UI adjustments the author asks for, each an item closing on its own; Item 1, Admin's pages take the operator pages' layout |
 | `guide/ad4_series.md` | The AD4 series, the applicant's side (2026-11-28): what every AD4 segment holds to, the series' rulings (a submission writes its dossier at submit; a withdrawn one frees a place; each application a new record) and AD4A–AD4F in order |
 | `guide/segment_AD4F_later_form.md` | AD4F: a Form after *Create dossiers* writes to the dossiers made; the applicant picks which at *Start*; *From the dossier* drawn into the form and written back at submit; Dossiers, Extract and the `/me` dossier page read the linked application |

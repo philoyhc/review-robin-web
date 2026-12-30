@@ -2176,7 +2176,8 @@ picture ("Photo answers"), shown or not. *View as evaluators see it
 ↗* opens the dossier's `/me` page, the one evaluators open (every gate's view
 together), in a new tab,
 as Review Robin's *Open reviewer surface*. A draft has no dossier (ruling
-32): its page is a 404; a withdrawn application's still answers.
+32), but for one returned to draft, which keeps its own; either way the page
+is a 404. A withdrawn application's still answers.
 
 **A Create dossiers dossier's own page** (same route, by its Dossier ID,
 linked from the ID on Dossiers): its *Created by hand* card (person, email,
