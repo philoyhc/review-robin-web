@@ -1041,9 +1041,6 @@ def test_a_gate_s_page_is_only_a_gate_s(client: TestClient) -> None:
     base = f"/applydesk/operator/exercises/{EX}/evaluations"
     for tail in ("g9", "g01", "G1", "gate_x", "gate_9", "gate_0", "gate_01"):
         assert client.get(f"{base}/{tail}").status_code == 404, tail
-    # A draft sends nothing, so it has no assignments to show.
-    draft = client.get(f"/applydesk/operator/exercises/{DRAFT}/evaluations/g1")
-    assert draft.status_code == 404
     blind = client.get(f"/applydesk/operator/exercises/{BLIND}/evaluations/g1").text
     assert '>Dossier<a class="ev-sort-btn"' in blind and ">Applicant<a" not in blind
 

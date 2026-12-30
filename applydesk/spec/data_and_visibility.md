@@ -13,6 +13,7 @@ What Apply Desk keeps, what a dossier is, and who sees what of it. This file say
 | 3 | **Extraction**, files | Data taken offline | Operators only |
 
 - **The store is the one source of truth.** It keeps what is collected (applications, dossier fields, operators' entries) and what is derived (gate results, outcomes).
+- **A file the server makes is recorded:** the audit trail keeps who took it, which file and how many rows, never what it held. Dossiers' and Panels' own CSVs are made in the browser from the page already open, and are not recorded.
 - **Extraction reads the store, not the views.** A file may hold what no reader of a dossier is shown (`applydesk/spec/applications.md`, "Extract data"). One exception: a gate file's answer columns are invented sample answers, on real exercises too, because the store keeps no evaluator's answers (§3).
 
 ## 2. The dossier
@@ -63,7 +64,3 @@ Hiding a name is separate from the views, which govern items.
 - **Otherwise** Review Robin receives the application ID, or the Dossier ID for a *Create dossiers* dossier, whatever application a later Form takes for it.
 - **Extracted files** can name applicants or carry Dossier IDs, as the operator chooses. A gate's file starts on Dossier IDs; outcomes start on names unless the exercise is blind; *Extract all data* starts on names unless the exercise is blind or any gate is confidential. `applications.csv` always names them.
 - **The *Alias key*** maps Dossier IDs back to applicants. It is a file made when asked for, for operators, never part of *Extract all data*, and Review Robin never receives it.
-
-## 6. Not built
-
-- **Logging downloads:** no extract is recorded in the audit trail yet.

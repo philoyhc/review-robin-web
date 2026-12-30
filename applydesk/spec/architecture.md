@@ -59,6 +59,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/standing.py` | Whether an exercise takes changes (segment AD3, R8): `read_only`, asked under the lock by every store an operator writes through, and `MOVES`, the states *Close*, *Reopen*, *Archive* and *Restore* start from |
 | `applydesk/home_ops.py` | The operator's part of Home's timeline |
 | `applydesk/extract.py` | Extract data's files: names, columns and rows |
+| `applydesk/downloads.py` | The record of a downloaded file (segment AD3): `record` audits it in a session of its own, `rows_in` counts its rows |
 | `applydesk/handoff.py` | The bundle a gate is sent to Review Robin with: the reviewers, reviewees, relationships and settings CSVs |
 | `applydesk/review_robin.py` | The simulated Review Robin, for the sample exercises' gates alone: `transfer` (a set-up, send or re-send) and `pull`, answered on the server from seeded reports ("Review Robin") |
 | `applydesk/rr_store.py` | A gate's Review Robin life in the database ("Review Robin"): `step` (prepare), `receive` (record), `pull` and `conclude` (the card's saved steps), `envelope` (what the browser sends), `discards`, `seed_samples`, and the readers `kept`, `card` and `creating`. Flushes, never commits |
@@ -903,7 +904,9 @@ changes envelope and the new `revision`, from Details' *Lock* and the Lobby's
 (`counts.pictures_deleted` when any were), `exercise.restored`,
 `exercise.closed` (`counts.outstanding`, and the `reason` when anything was),
 `exercise.reopened`, `exercise.change_noted` (a changes envelope naming the
-kind, "Changes for applicants"),
+kind, "Changes for applicants"), `exercise.file_downloaded` (`counts.rows`;
+`context`: `file`, `named` (applicants are), and a ZIP's `carries` or a gate
+file's `gate`),
 `exercise.deleted` and `exercise.duplicated` (`refs.source_exercise_id`),
 `exercise.process_saved` (a counts envelope: stages, gates and outcomes kept
 and `retired`; `context.revision`), `exercise.stage_reverted` (`reason`,

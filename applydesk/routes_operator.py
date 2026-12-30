@@ -6,7 +6,7 @@ from __future__ import annotations
 import functools
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any, cast
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -29,6 +29,7 @@ from applydesk import (
     dossier_fields,
     dossier_upload,
     dossiers,
+    downloads,
     email_store,
     extract,
     form_store,
@@ -2181,13 +2182,14 @@ def form_preview(request: Request, exercise_id: str) -> Response:
     )
 
 
-def _gate_or_404(exercise: sample_data.Exercise, gate: str) -> stages.Gate:
+def _gate_or_404(exercise: sample_data.Exercise, gate: str, *, drafts: bool = False) -> stages.Gate:
     """The gate a path names by its key (ruling 37, AD-48), 404 for one
-    the exercise lacks or a draft exercise."""
+    the exercise lacks or a draft exercise, whose gate has its page alone,
+    read-only (``drafts``; ruling 60, segment AD3)."""
     found = stages.gate_keyed(stages.plan_of(exercise.public_id), gate)
     # Published by its state or its stages (`locks.is_draft`, Codex on
     # cordware#230).
-    if found is None or locks.is_draft(exercise):
+    if found is None or (locks.is_draft(exercise) and not drafts):
         raise HTTPException(status_code=404)
     return found
 
@@ -2370,11 +2372,17 @@ def gate_bundle_file(request: Request, exercise_id: str, gate: str, kind: str) -
         return old
     found = _gate_or_404(exercise, gate)
     sent = _bundle(request, exercise, found)
-    return _download(
-        f"{sent.code}_{kind}.csv",
-        extract.guarded(sent.files[kind]).encode(),
-        "text/csv; charset=utf-8",
+    body = extract.guarded(sent.files[kind]).encode()
+    # Audited before it is sent (segment AD3 rung 8).
+    downloads.record(
+        exercise.public_id,
+        current_identity(request),
+        body,
+        f"{kind}.csv",
+        gate=found.key,
+        named=kind == "reviewees" and not (exercise.blind or found.confidential),
     )
+    return _download(f"{sent.code}_{kind}.csv", body, "text/csv; charset=utf-8")
 
 
 @router.get("/exercises/{exercise_id}/evaluations/{gate}", name="applydesk_gate_evaluations")
@@ -2394,7 +2402,8 @@ def gate_evaluations(
     old = _old_gate_link(request, exercise, gate)
     if old is not None:
         return old
-    found = _gate_or_404(exercise, gate)
+    found = _gate_or_404(exercise, gate, drafts=True)
+    draft = locks.is_draft(exercise)
     sent_with = _bundle(request, exercise, found)
     # Read before the pairs (the cold read): a save landing between the
     # two leaves the page a step behind, so its next save is refused as
@@ -2437,8 +2446,9 @@ def gate_evaluations(
         sort_badge=paging.sort_badge,
         # Its operations' data (AD1G rung 6b), for a gate still the
         # operator's to change.
+        draft=draft,
         ev_data=None
-        if sent
+        if sent or draft
         else stages.page_data(
             exercise.public_id,
             found,
@@ -2481,7 +2491,9 @@ async def gate_pairs(request: Request, exercise_id: str, gate: str) -> Response:
 
 
 def _gate_pairs(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Response:
-    exercise_or_404(exercise_id)
+    if locks.is_draft(exercise_or_404(exercise_id)):  # its page is read-only (ruling 60)
+        said = "Not saved: the exercise is a draft. Publish it first."
+        return JSONResponse({"error": said, "key": "draft"}, status_code=409)
     identity = current_identity(request)
     if identity is None:
         raise HTTPException(status_code=404)
@@ -3037,6 +3049,7 @@ def operator_dossier_photo(
 
 @router.get("/exercises/{exercise_id}/extract/{file}", name="applydesk_extract_file")
 def extract_file(
+    request: Request,
     exercise_id: str,
     file: str,
     rows: str = "",
@@ -3053,8 +3066,8 @@ def extract_file(
     ``extract.names_by_default``), ``carries`` a ZIP's files (Extract all data's,
     or Extract setup's pages), ``orows`` the
     ZIP's outcomes rows (the Outcomes card's), ``sparts`` its setup pages
-    (Extract setup's). Not logged yet
-    (AD3)."""
+    (Extract setup's). Each is audited
+    before it is sent (`downloads`, segment AD3)."""
     exercise = exercise_or_404(exercise_id)
     rows = _pick(rows, ("last", "all"))
     shape = _pick(shape, ("pair", "application"))
@@ -3063,26 +3076,37 @@ def extract_file(
         if applicants in ("names", "ids")
         else extract.names_by_default(exercise, file)
     )
+
+    def sent(reply: Response, named: bool, carried: Iterable[str] = ()) -> Response:
+        said: dict[str, str | bool] = {"named": named}
+        if carried:
+            said["carries"] = ", ".join(sorted(carried))
+        downloads.record(
+            exercise.public_id, current_identity(request), bytes(reply.body), file, **said
+        )
+        return reply
+
     if file == "applications.csv":
-        return _csv(file, extract.applications(exercise, rows, drafts == "1"))
+        return sent(_csv(file, extract.applications(exercise, rows, drafts == "1")), True)
     if file == "outcomes.csv":
-        return _csv(file, extract.outcomes(exercise, rows, names))
+        return sent(_csv(file, extract.outcomes(exercise, rows, names)), names)
     if file == "alias_key.csv":
-        return _csv(file, extract.alias_key(exercise))
+        return sent(_csv(file, extract.alias_key(exercise)), True)
     gate = re.fullmatch(r"gate_([a-z][a-z0-9]{0,15})\.csv", file)  # its key (AD-48)
     if gate:
         found = extract.gate_file(exercise, gate.group(1), shape, names)
         if found is None:
             raise HTTPException(status_code=404)  # no such gate, or not sent
-        return _csv(*found)
+        return sent(_csv(*found), names)
     if file == "gates.zip":
         body = extract.gates_zip(exercise, shape, names)
-        return _zip(extract.zip_name(exercise, "gates"), body)
+        return sent(_zip(extract.zip_name(exercise, "gates"), body), names)
     if file == "all.zip":
         wanted = frozenset(carries.split(",")) if carries else extract.DEFAULT_CARRIES
+        wanted &= extract.CARRIES
         body = extract.all_zip(
             exercise,
-            wanted & extract.CARRIES,
+            wanted,
             names,
             rows,
             drafts == "1",
@@ -3090,11 +3114,16 @@ def extract_file(
             _pick(orows, ("last", "all")),
             (frozenset(sparts.split(",")) if sparts else extract.SETUP_PARTS) & extract.SETUP_PARTS,
         )
-        return _zip(extract.zip_name(exercise, "extract"), body)
+        return sent(
+            _zip(extract.zip_name(exercise, "extract"), body),
+            names or "applications" in wanted,  # that file always names them
+            wanted,
+        )
     if file == "setup.zip":
         parts = frozenset(carries.split(",")) if carries else extract.SETUP_PARTS
-        body = extract.setup_zip(exercise, parts & extract.SETUP_PARTS)
-        return _zip(extract.zip_name(exercise, "setup"), body)
+        parts &= extract.SETUP_PARTS
+        body = extract.setup_zip(exercise, parts)
+        return sent(_zip(extract.zip_name(exercise, "setup"), body), False, parts)
     raise HTTPException(status_code=404)
 
 

@@ -143,6 +143,15 @@ submitted:
   Move it back: that line goes.
 - [ ] Clear *Results expected* and *Lock*: its line goes too, as nobody was told.
 
+### Evaluations before publishing (AD3 rung 8)
+
+- [ ] On a draft exercise with a saved gate, Evaluations lists the gate and says
+  the exercise is a draft. Its page opens to read: *Set up in Review Robin* and
+  every other control are off, saying *Once the exercise is published*.
+- [ ] The gate's card on Process links that page before publishing.
+- [ ] After publishing, the same page's controls work as before. Files from
+  Extract data and a gate's page still download.
+
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
 
 - [ ] **New exercise.** On the Lobby, *New exercise*, name it, *Create*: its

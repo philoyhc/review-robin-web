@@ -9,13 +9,14 @@
 {% set here = base ~ '/' ~ gate.key %}
 {# Off once its session has opened; off until the operations' script
    has run otherwise, so a page without it offers nothing inert. #}
-{% set off %}{% if sent %} disabled title="Its session has opened: its pairs are Review Robin's to change"{% else %} disabled data-ev-wait{% endif %}{% endset %}
+{% set off %}{% if draft %} disabled title="Once the exercise is published"{% elif sent %} disabled title="Its session has opened: its pairs are Review Robin's to change"{% else %} disabled data-ev-wait{% endif %}{% endset %}
 {% block title %}Gate {{ gate.number }} · {{ gate.label or "Untitled gate" }} · {{ exercise.name }}{% endblock %}
 {% block content %}
 {# The breadcrumb names this gate under Evaluations (AD-100). #}
 <div class="ptitle"><h1>Gate {{ gate.number }} · {{ gate.label or "Untitled gate" }}</h1>
   <span class="ev-head">{% import "applydesk/operator/_gate_state.html" as gs %}{{ gs.chip(state) }}{% if state[0] == "Not ready" and state[1] %} <span class="muted" data-gate-why>{{ state[1] }}</span>{% endif %} <span class="chip chip-mute" data-ev-mode>{{ mode_label }}</span> <span class="muted" data-ev-counts>{{ assignment_counts(all_rows) }}</span> <a class="btn btn-secondary" href="#ev-rr">Review Robin ↓</a></span></div>
 {% if simulated %}<p class="placeholder"><strong>Placeholder.</strong> Sample data: the pairs are saved; Review Robin is simulated.</p>{% endif %}
+{% if draft %}<p class="muted" data-ev-draft>The exercise is a draft: this page is to read until it is published. Nothing can be set up in Review Robin, sent or paired before then.</p>{% endif %}
 {# Back to its card on Process (ruling 65), which opens on the hash. #}
 <p class="muted pc-intro" data-ev-process>Its name, dates, evaluators and rules are set on its card on Process. <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}#gate-{{ gate.key }}">Set on Process →</a></p>
 {# Segment AD3 (R4): each dossier submitted again since the gate was sent,
@@ -32,13 +33,13 @@
    evaluator's progress, and its actions, simulated in the tab (ruling
    55), all worked by _rr_js.html. Off until the script has run, so a
    page without it offers nothing. #}
-{% set rr_wait = ' disabled data-rr-wait' %}
+{% set rr_wait = ' disabled title="Once the exercise is published"' if draft else ' disabled data-rr-wait' %}
 <section class="card rr-card" id="ev-rr" data-rr-gate="{{ gate.key }}" aria-labelledby="ev-rr-h">
   {# The whole card folds, shut as the page loads (author, 2026-11-20), so
      the pairs come first; its line keeps what is sent. A link to it, the
      head's Review Robin ↓ or Evaluations' Review Robin card →, opens it. #}
   {% set n_people = bundle.rows("reviewers") %}{% set n_dossiers = bundle.rows("reviewees") %}{% set n_pairs = bundle.rows("relationships") %}
-  <details class="rr-fold" data-rr-fold>
+  <details class="rr-fold" data-rr-fold{% if draft %} open{% endif %}>
   <summary><h2 id="ev-rr-h">Review Robin</h2><span class="muted rr-fold-s">{{ n_people }} {{ "evaluator" if n_people == 1 else "evaluators" }} · {{ n_dossiers }} {{ "dossier" if n_dossiers == 1 else "dossiers" }} · {{ "{:,}".format(n_pairs) }} {{ "pair" if n_pairs == 1 else "pairs" }}</span></summary>
   {# Two columns (ruling 65): the session's names left, the link's facts right. #}
   <div class="rr-top">
@@ -60,7 +61,7 @@
   {# The four files, built from the gate's pairs and card as saved
      (handoff.bundle). Each downloads guarded against formulas for the
      person who opens it; Review Robin is sent them unguarded (S12). #}
-  {% macro dl(kind) %}<a class="btn btn-secondary" href="{{ url(here ~ '/' ~ kind ~ '.csv') }}" download data-rr-file="{{ kind }}">Download</a>{% endmacro %}
+  {% macro dl(kind) %}{% if draft %}<span class="muted">Once the exercise is published</span>{% else %}<a class="btn btn-secondary" href="{{ url(here ~ '/' ~ kind ~ '.csv') }}" download data-rr-file="{{ kind }}">Download</a>{% endif %}{% endmacro %}
   <div class="rr-files" data-rr-files>
     <div class="rr-file"><h4>Reviewers</h4><p>{{ n_people }} {{ "evaluator" if n_people == 1 else "evaluators" }}, by name and email</p>{{ dl("reviewers") }}</div>
     <div class="rr-file"><h4>Reviewees</h4><p>{{ n_dossiers }} {{ "dossier" if n_dossiers == 1 else "dossiers" }}{% if ids_only %}, each by its Dossier ID, the name redacted{% else %}, each with its <code>ProfileLink</code>{% endif %}</p>{{ dl("reviewees") }}</div>
@@ -129,7 +130,7 @@
        so an Automatic gate takes +Pair and Remove, as the others do. #}
     {% if gate.mode == "suggested" %}<button type="button" class="btn btn-primary" data-ev-act="approve-all"{{ off }}>Approve all</button>{% endif %}
     <button type="button" class="btn btn-secondary" data-ev-act="add" {% if ev_data %} aria-expanded="false" aria-controls="ev-add"{% endif %}{{ off }}>+Pair</button>
-    {% if sent %}<span class="muted">Its session has opened: its pairs are Review Robin's to change.</span>{% endif %}
+    {% if sent and not draft %}<span class="muted">Its session has opened: its pairs are Review Robin's to change.</span>{% endif %}
     <span class="muted" data-ev-said role="status"></span>
   </div>
   {% if ev_data %}
@@ -211,8 +212,8 @@
 </section>
 {% if ev_data %}<script type="application/json" id="ev-data">{{ ev_data | tojson }}</script>
 {% include "applydesk/operator/_gate_ops_js.html" %}{% endif %}
-<script type="application/json" id="rr-data">{{ rr_data | tojson }}</script>
-{% include "applydesk/operator/_rr_js.html" %}
+{% if not draft %}<script type="application/json" id="rr-data">{{ rr_data | tojson }}</script>
+{% include "applydesk/operator/_rr_js.html" %}{% endif %}
 <script>
   // Shift-click on a column's sort adds it to the cascade (as Review
   // Robin's tables); a plain click follows the link.

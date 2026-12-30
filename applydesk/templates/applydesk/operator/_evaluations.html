@@ -6,12 +6,12 @@
 {% from "applydesk/_empty.html" import empty %}
 {% set ex_base = '/operator/exercises/' ~ exercise.public_id %}
 <p class="muted pc-intro">Each gate's progress in Review Robin and its pairs, gate by gate. A gate is sent, and its results pulled, on its own page; Process sets its evaluators and rules.</p>
-{% if not exercise_published %}
-{% call empty("Nothing to send yet", url(ex_base), "Home") %}The exercise is a draft: once it is published, each gate is sent to Review Robin from here when it is Ready, even before its stage's dates.{% endcall %}
-{% elif not gates %}
+{% if not gates %}
 {% call empty("No gates yet", url(ex_base ~ '/process'), "Process") %}Each gate's progress shows here once it is sent; stages and their gates are added on Process.{% endcall %}
 {% else %}
 {% import "applydesk/operator/_gate_state.html" as gs %}
+{# A draft's gates show once saved, to read (ruling 60, segment AD3). #}
+{% if not exercise_published %}<p class="muted" data-ev-draft>The exercise is a draft, so its gates are here to read: once it is published, each is sent to Review Robin when it is Ready, even before its stage's dates.</p>{% endif %}
 <section class="card">
   <h2>Gates</h2>
   <p class="muted em-help">Sending a gate creates a Review Robin session from the dossiers entered at it and its pairs, each dossier with a link to its page here, which evaluators open from Review Robin{% if exercise.blind %}, and by its Dossier ID{% endif %}. Results come back by dossier and fill the gate's column on Dossiers.</p>
