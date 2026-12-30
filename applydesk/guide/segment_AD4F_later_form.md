@@ -42,6 +42,8 @@
 - **A return to draft is refused for another open draft only where the returned one names no dossier** (2026-12-30): one draft at a time is each dossier's.
 - **The seed's Form after Create dossiers is a scenario of its own**, *Peer Mentor Reports 2027* (2026-12-30), landed in rung 3 so the browser checks have something to run on; *Peer Mentor Nominations 2027* stays without a Form.
 - **Rung 2 touched the exercise page after all** (2026-12-30): its card read *Applications have closed* for the two new refusals, so it gained their words.
+- **A draft moved to a newer version takes the field's value for a question linked since** (2026-12-30): left blank, the same submit would have cleared a field its applicant was never shown.
+- **A blank answer does not clear a field its question no longer fits** (2026-12-30), for the same reason: the draft never had its value.
 
 ## Blast radius (measured)
 
@@ -93,5 +95,6 @@ Taken 2026-12-08 at `4d5fbdd`.
 
 - `applydesk/spec/applications.md` — "The lobbies and the applicant's application": picking a dossier at *Start*, the form drawn from the dossier, write-back at submit; "The Form page": the *From the dossier* "not built" line goes; "The Dossiers page": one row per Create dossiers dossier with its application; the `/me` dossier page for a Create dossiers dossier.
 - `applydesk/spec/architecture.md` — `application.dossier_id`; `submissions` holding the pick and write-back; the new audit event; `dossiers.for_application` unchanged for a first Form.
+- `applydesk/spec/data_and_visibility.md` — section 2: a Form after *Create dossiers* writes to the dossiers made.
 - `applydesk/guide/ad4_series.md` — the AD4F row's plan pointer, then its archive pointer (at close).
 - `applydesk/README.md` — a row for this plan while open.

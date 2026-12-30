@@ -209,6 +209,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # Segment AD4G: a Create dossiers item's dossier fields saved with Process.
     "dossier_field.saved": EventSchema(_EXERCISE | {"counts"}),
     "candidate.removed": EventSchema(_EXERCISE | {"refs"}),
+    # Segment AD4F: a submit's answers written back to its dossier's fields.
+    "candidate.fields_written": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
     "exercise.archived": EventSchema(_EXERCISE),
     "exercise.restored": EventSchema(_EXERCISE),
     "exercise.deleted": EventSchema(_EXERCISE),

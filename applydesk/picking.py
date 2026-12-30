@@ -5,18 +5,21 @@ free to apply for, and the draft's first answers drawn from the one picked.
 A dossier is offered once it is minted and while its entry stands, and is
 free while no application for it is a draft or submitted: a withdrawn one
 frees it. The pick is made at *Start* (`submissions.start`) and kept on
-``application.dossier_id``. Reads only; never commits.
+``application.dossier_id``. At submit its *Pre-fill, editable* answers are
+written back to the dossier's fields (``write_back``); a *Show only* question
+takes no answer and is drawn from its field (``shown``). Never commits.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from applydesk import db, dossier_fields, eligibility
+from applydesk import audit, db, dossier_fields, eligibility
 from applydesk.models import Application, Candidate, Dossier, Exercise, Person
 from applydesk.sample_data import FormCard
 
@@ -94,3 +97,110 @@ def first_answers(
         and (field := live.get(c.prefill)) is not None
         and dossier_fields.fits(c, field)
     }
+
+
+def entry_of(session: Session, application: Application) -> Candidate | None:
+    """The Create dossiers entry ``application`` is for, locked and read
+    afresh, so an upload or a removal and this submit take turns; None once
+    it was removed, its dossier retired."""
+    return session.scalar(
+        select(Candidate)
+        .join(Dossier, Dossier.candidate_id == Candidate.id)
+        .where(
+            Dossier.id == application.dossier_id,
+            Dossier.retired_at.is_(None),
+            Candidate.removed_at.is_(None),
+        )
+        .with_for_update(of=Candidate)
+        .execution_options(populate_existing=True)
+    )
+
+
+def write_back(
+    session: Session,
+    exercise: Exercise,
+    application: Application,
+    entry: Candidate,
+    asked: tuple[FormCard, ...],
+    actor: Person,
+) -> dict[str, str]:
+    """Each *Pre-fill, editable* answer written over its field on the
+    dossier's entry; a blank one clears it. An answer its field's rules
+    refuse is returned by its question's key, and nothing is written. A
+    field no longer kept is passed over, and one the question no longer
+    fits is not cleared by a blank, which its applicant never saw filled.
+    Audited once with the fields changed. Flushes."""
+    answers: Mapping[str, Any] = application.answers or {}
+    live = {f.key: f for f in dossier_fields.listing(session, exercise)}
+    before = dict(entry.fields or {})
+    after = dict(before)
+    found: dict[str, str] = {}
+    for card in asked:
+        field = live.get(card.prefill) if card.prefill_mode == "edit" else None
+        if field is None:
+            continue
+        value = answers.get(card.key)
+        if value is None and not dossier_fields.fits(card, field):
+            continue
+        said = dossier_fields.check(field, value)
+        if said:
+            found[card.key] = said
+        elif value is None:
+            after.pop(field.key, None)
+        else:
+            after[field.key] = value
+    if found:
+        return found
+    changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+    if changed:
+        entry.fields = after or None
+        session.flush()
+        audit.write_event(
+            session,
+            event_type="candidate.fields_written",
+            actor=actor,
+            exercise=exercise,
+            payload=audit.counts(changed=len(changed)),
+            refs={
+                "application_id": application.id,
+                "candidate_id": entry.id,
+            },
+            context={"fields": ", ".join(changed)},
+        )
+    return {}
+
+
+@dataclass(frozen=True)
+class Held:
+    """The dossier an application is for, as its page reads it: whether it
+    was removed, and its live fields' values by key, as text."""
+
+    removed: bool
+    fields: Mapping[str, str]
+
+
+def held(application_id: str) -> Held | None:
+    """The dossier the application is for, read in a session of its own;
+    None for one that names none (a Form first)."""
+    session = db.new_session()
+    try:
+        row = session.execute(
+            select(Candidate, Dossier.retired_at, Exercise)
+            .join(Dossier, Dossier.candidate_id == Candidate.id)
+            .join(Application, Application.dossier_id == Dossier.id)
+            .join(Exercise, Exercise.id == Application.exercise_id)
+            .where(Application.public_id == application_id)
+        ).one_or_none()
+        if row is None:
+            return None
+        entry, retired_at, exercise = row
+        values = entry.fields or {}
+        return Held(
+            retired_at is not None or entry.removed_at is not None,
+            {
+                f.key: dossier_fields.text(values.get(f.key))
+                for f in dossier_fields.listing(session, exercise)
+            },
+        )
+    finally:
+        session.close()
