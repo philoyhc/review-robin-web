@@ -160,8 +160,8 @@ records:
   someone else's application is a 404. Starting, saving and submitting are
   audited (§9).
 - ***Select people*'s typeahead** (`/me/exercises/<id>/people`) answers only
-  someone who may see the exercise and for whom *Start an application* is
-  offered, and only for a pool a *Select people* question of the published
+  someone who may see the exercise and may work on an application now, a
+  draft of theirs or a new one, and only for a pool a *Select people* question of the published
   form names (else 404). A panel pool offers that panel's members; the
   institution pool offers the directory's people alone, never Apply Desk's own
   records. It cannot be used to list anyone a question does not name.
