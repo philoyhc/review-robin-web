@@ -290,3 +290,25 @@ def test_with_no_draft_and_no_dossier_free_there_is_nothing_to_work_on(
         assert _submit(session, exercise, app, me, Department="Physics") == {}
     assert submissions.start_refusal(exercise.public_id, me.id) == "none_free"
     assert not submissions.workable(exercise.public_id, me.id)
+
+
+def test_a_draft_from_before_the_link_is_still_worked_on(
+    session: Session, exercise: Exercise, me: Person
+) -> None:
+    """Started before segment AD4F, it names no dossier; every dossier
+    taken since, its form is still drawn and saved."""
+    old = _draft(session, exercise, me)
+    old.dossier_id = None
+    session.commit()
+    for title in ("Mine", "Other"):
+        app = _draft(session, exercise, me, title)
+        assert _submit(session, exercise, app, me, Department="Physics") == {}
+    assert submissions.start_refusal(exercise.public_id, me.id) == "none_free"
+    key = _keys(session, old)["Department"]
+    session.commit()
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    where = f"/applydesk/me/exercises/{exercise.public_id}/applications/{old.public_id}"
+    assert f'name="{key}"' in client.get(where).text
+    sent = {"revision": str(old.revision), "action": "save", key: "Chemistry"}
+    session.commit()
+    assert client.post(where, data=sent).status_code == 303
