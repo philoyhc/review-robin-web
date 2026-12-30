@@ -38,7 +38,7 @@ Segments in order; each gets a plan in this folder when it starts.
 | Segment | Lands | Gates and dependencies |
 |---|---|---|
 | AD2 — Database (a series) | The `applydesk` database, checkable on localhost, area by area: AD2A foundations (people, operators, audit; closed 2026-11-21, `applydesk/guide/archive/segment_AD2A_foundations.md`); AD2W, Accounts Management's table as Review Robin's Workspace users (closed 2026-11-21, `applydesk/guide/archive/segment_AD2W_workspace_users.md`); then exercises, Process (AD2C closed 2026-11-23, `applydesk/guide/archive/segment_AD2C_process.md`); next, in order (author, 2026-11-23): AD2E panels (closed 2026-11-23, `applydesk/guide/archive/segment_AD2E_panels.md`), AD2D version 1, the form's questions (closed 2026-11-23, `applydesk/guide/archive/segment_AD2D_form.md`), AD2L email templates (closed 2026-11-23, `applydesk/guide/archive/segment_AD2L_emails.md`), AD2G Item 1, the browser store removed and test exercises seeded (closed 2026-11-23; plan `applydesk/guide/archive/segment_AD2G_retire_simulation.md`, retired 2026-12-01 with its Item 2 a follow-up); then applications (AD2J, closed 2026-11-26, `applydesk/guide/archive/segment_AD2J_applications.md`), and, split four ways (author, 2026-11-26), dossiers (AD2F, closed 2026-11-27, with AD2K's *Create dossiers* and AD2N's lists off Process, `applydesk/guide/archive/`), gate entries and outcomes (AD2H, closed 2026-12-01, `applydesk/guide/archive/segment_AD2H_gate_entries.md`), pairs (AD2P, closed 2026-12-03, `applydesk/guide/archive/segment_AD2P_pairs.md`) and the gate lifecycle (AD2T, closed 2026-12-03, `applydesk/guide/archive/segment_AD2T_gate_lifecycle.md`), visibility (AD2V, closed 2026-12-11, `applydesk/guide/archive/segment_AD2V_dossier_visibility.md`) and the rest of the simulation's retirement (`applydesk/guide/ad2_series.md`) | Cordware: the database and its runtime principal (private), before AD2's first release |
-| AD3 — Exercises | *Closed* between published and archived, Validate, the form closing and the next stage opening (ruling 15); and "Kept, by stage" below | G2 (published changes), G3 (stages) |
+| AD3 — Exercises | *Closed* between published and archived, Validate, the form closing and the next stage opening (ruling 15); and "Kept, by stage" below. Planned and ruled 2026-12-30, not yet built: `applydesk/guide/segment_AD3_exercise_lifecycle.md` | G2 (published changes), G3 (stages) |
 | AD7 — Timeline and outcomes | Milestones, announcements, outcome import, embargo on read, release, correction | G5 (sender), G7 (publication) |
 | AD8 — Dashboard | Counts by state, late reviews, submissions by date, export history; the export bundle is Extract data, built in AD1J (ruling 14) | — |
 | Later | Blob storage, then uploads and referees | G8, with IT |
@@ -46,13 +46,13 @@ Segments in order; each gets a plan in this folder when it starts.
 ## Open gates
 
 The functional baseline's gates (its §15.2) still open; G1, G4 and G6 are
-settled. A stage does not start on what its gate covers until the author
+settled, and G2 and G3 are ruled and stay listed until AD3 closes. A stage does not start on what its gate covers until the author
 has ruled.
 
 | Gate | Left to rule | Stage |
 |---|---|---|
-| G2 | Which edits to a published exercise count as changes worth telling people about, who is told, how several are batched, and what happens when a send fails | AD3 rules, AD7 sends |
-| G3 | What the form's close does by itself; which version of an application a review is of, and whether an earlier response stands after a resubmission | AD3 |
+| G2 | Which edits to a published exercise count as changes worth telling people about, who is told, how several are batched, and what happens when a send fails. **Ruled 2026-12-30**: the AD3 plan's R5 to R7 | AD3 records, AD7 sends |
+| G3 | What the form's close does by itself; which version of an application a review is of, and whether an earlier response stands after a resubmission. **Ruled 2026-12-30**: the AD3 plan's R1 to R4 | AD3 |
 | G5 | Which mail goes from the operator and which from the notifications mailbox; retries; reminders. IT's half is answered: the mailbox was granted on 2026-12-04 and the host has a sender (`cordware/app_mail.py`) | AD7 |
 | G7 | The embargo's time and time zone; correcting or withdrawing a release | AD7 |
 | G8 | Blob storage and scanning, with IT; how long anything but a photo is kept. What revoking an invitation does to an application already begun is built (`applydesk/spec/permissions.md` §4), not ruled | Later |
