@@ -79,6 +79,7 @@ def test_a_field_showing_a_kept_back_answer_warns(page: Page) -> None:
     ceiling.select_option("evaluators")
     expect(chip).to_have_text("Shows the answer to Residence, set Never to evaluators")
     expect(chip).to_be_visible()
+    expect(chip).to_have_css("white-space", "normal")  # a long title wraps
     page.get_by_role("button", name="Save").click()
     expect(page.locator("[data-fb-said]")).to_have_text("Saved.")
     page.reload()
