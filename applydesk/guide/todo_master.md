@@ -183,6 +183,10 @@ stage's plan when that starts.
   one condition per section, hidden answers discarded on submit.
   Revisit when a real exercise would otherwise need two near-identical
   forms, or operators keep writing "skip this if…" in help text.
+- **Telling a person's applications apart by an answer: deferred** (author,
+  2026-12-30). They read *Application 1*, *Application 2*. Naming each by
+  what the applicant wrote, such as a project's title, needs the operator to
+  mark one question as the form's title question.
 - **A panel shared across exercises** (AD1F): an institution's standing
   pool. The author decides.
 - **Raise early with IT:** Blob storage (G8).

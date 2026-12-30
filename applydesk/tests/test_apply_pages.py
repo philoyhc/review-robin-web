@@ -129,8 +129,8 @@ def test_start_save_and_submit_from_the_page(client: TestClient, open_form: str)
 
 
 def test_one_s_applications_are_told_apart(client: TestClient, open_form: str) -> None:
-    """Named by the form's title, numbered when there are several, each with
-    when it came to its state, in the exercise's timezone (author, 2026-12-30)."""
+    """Numbered as started, each with its state and when it came to it on the
+    line below, in the exercise's timezone (author, 2026-12-30)."""
     here = f"/applydesk/me/exercises/{open_form}"
 
     def listed() -> list[str]:
@@ -151,27 +151,24 @@ def test_one_s_applications_are_told_apart(client: TestClient, open_form: str) -
 
     first = _start(client, open_form)
     dated(first, started_at=datetime(2026, 12, 29, 1, 0, tzinfo=UTC))
-    (alone,) = listed()
-    title = alone.partition(" Draft ")[0]
-    assert title and alone == f"{title} Draft · started 29 Dec 2026, 09:00"
+    assert listed() == ["Application 1 Draft · started 29 Dec 2026, 09:00"]
+    assert ">Application 1</a><br>" in client.get(here).text
     page = client.get(first.removeprefix(HERE)).text
-    assert f"<h1>{title}</h1>" in page and f'aria-current="page">{title}</span>' in page
+    assert "<h1>Application 1</h1>" in page and 'aria-current="page">Application 1</span>' in page
 
     # 17:05 UTC on the 29th is the 30th in Singapore.
     sent, gone = (datetime(2026, 12, 29, h, 5, tzinfo=UTC) for h in (6, 17))
     dated(first, state="submitted", submitted_at=sent)
-    assert listed() == [f"{title} Submitted · 29 Dec 2026, 14:05"]
+    assert listed() == ["Application 1 Submitted · 29 Dec 2026, 14:05"]
     dated(first, state="withdrawn", withdrawn_at=gone)
     second = _start(client, open_form)
     dated(second, started_at=datetime(2026, 12, 30, 2, 0, tzinfo=UTC))
     assert listed() == [
-        f"{title} 1 Withdrawn · 30 Dec 2026, 01:05",
-        f"{title} 2 Draft · started 30 Dec 2026, 10:00",
+        "Application 1 Withdrawn · 30 Dec 2026, 01:05",
+        "Application 2 Draft · started 30 Dec 2026, 10:00",
     ]
     page = client.get(second.removeprefix(HERE)).text
-    assert f"<h1>{title} 2</h1>" in page and f'aria-current="page">{title} 2</span>' in page
-    lobby = client.get("/applydesk/me").text
-    assert f"{title} 1" in lobby and f"{title} 2" in lobby
+    assert "<h1>Application 2</h1>" in page and 'aria-current="page">Application 2</span>' in page
 
 
 def test_a_stale_page_is_refused(client: TestClient, open_form: str) -> None:
