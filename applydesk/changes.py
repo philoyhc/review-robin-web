@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from applydesk import audit, clock, db, eligibility
@@ -135,7 +135,8 @@ def _concerned(session: Session, exercise: Exercise, change: ExerciseChange) -> 
     """Who the change concerns (R5): those with an application now submitted
     or in draft, begun before it, whatever they have done since; for *Results
     expected*, those with one now submitted, first submitted before it; for
-    the closing date, also those named to apply who have not begun."""
+    the closing date, also those named to apply before it, begun or not. A
+    withdrawn application alone concerns nobody."""
     at = change.changed_at
     held = select(Application.person_id).where(Application.exercise_id == exercise.id)
     if change.kind == RESULTS_EXPECTED:
@@ -160,13 +161,15 @@ def _concerned(session: Session, exercise: Exercise, change: ExerciseChange) -> 
         elif exercise.eligibility == "invitation":
             named = Invitee
         if named is not None:
+            live = held.where(Application.state.in_(("submitted", "draft")))
             found |= set(
                 session.scalars(
                     select(named.person_id).where(
                         named.exercise_id == exercise.id,
                         named.removed_at.is_(None),
                         named.added_at <= at,
-                        named.person_id.not_in(held),
+                        # Beginning after it keeps it (Codex on #4554).
+                        or_(named.person_id.not_in(held), named.person_id.in_(live)),
                     )
                 )
             )

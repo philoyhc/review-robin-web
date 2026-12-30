@@ -32,6 +32,7 @@ from applydesk.models import (
     Application,
     ApplicationVersion,
     AuditEvent,
+    Candidate,
     Exercise,
     ExerciseChange,
     Invitee,
@@ -249,6 +250,48 @@ def test_invitees_who_have_not_begun_hear_of_the_closing_date(grant: str) -> Non
     assert sorted(c.people for c in changes.untold(grant)) == [4, 7]
 
 
+@pytest.mark.parametrize("dossiers", [False, True])
+def test_someone_named_who_begins_after_it_keeps_the_closing_date(
+    grant: str, monkeypatch: pytest.MonkeyPatch, dossiers: bool
+) -> None:
+    """Codex on #4554: beginning took it off; withdrawing still does."""
+    monkeypatch.setattr(changes.eligibility, "from_dossiers", lambda *_: dossiers)
+    with _writing() as session:
+        exercise = session.scalars(select(Exercise).where(Exercise.public_id == grant)).one()
+        exercise.eligibility = "invitation"
+        asked = Person(email="new@example.edu")
+        session.add(asked)
+        session.flush()
+        named: dict[str, Any] = {
+            "exercise_id": exercise.id,
+            "person_id": asked.id,
+            "added_at": datetime.now(UTC) - timedelta(days=1),
+        }
+        session.add(
+            Candidate(**named, via="search") if dossiers else Invitee(**named, via="search")
+        )
+        asked_id, exercise_id = asked.id, exercise.id
+    _move_end(grant, timedelta(days=2))
+    assert len(changes.concerning(grant, asked_id)) == 1
+    with _writing() as session:
+        row = Application(
+            exercise_id=exercise_id,
+            person_id=asked_id,
+            public_id="begunafter",
+            state="draft",
+            started_at=datetime.now(UTC) + timedelta(minutes=1),
+        )
+        session.add(row)
+        session.flush()
+        row_id = row.id
+    assert len(changes.concerning(grant, asked_id)) == 1
+    [told] = changes.untold(grant)
+    assert told.people == 7
+    with _writing() as session:
+        session.get_one(Application, row_id).state = "withdrawn"
+    assert changes.concerning(grant, asked_id) == ()
+
+
 def test_someone_who_applied_after_a_change_is_not_shown_it(grant: str) -> None:
     _move_end(grant, timedelta(days=2))
     who = _people(grant, "draft")[0]
@@ -361,6 +404,14 @@ def test_a_reopening_after_people_were_told_is_a_change_of_its_own(grant: str) -
     with _writing() as session:
         exercises.reopen(session, grant, OWNER)
     assert _texts(grant) == ["The exercise was reopened"]
+
+
+def test_a_close_with_nothing_outstanding_but_no_release_is_a_change(grant: str) -> None:
+    """Codex on #4554: every stage completed, and no outcome set up."""
+    with _writing() as session:
+        now = lambda: ("Completed", (), True)  # noqa: E731
+        exercises.close(session, grant, OWNER, now, anyway=False, reason="")
+    assert _texts(grant) == ["The exercise was closed before all its results were released"]
 
 
 def test_a_close_with_every_result_released_is_none(grant: str) -> None:

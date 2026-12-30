@@ -799,7 +799,7 @@ def close(
         payload=audit.counts(outstanding=len(outstanding)),
         reason=(why or None) if outstanding else None,
     )
-    if outstanding and unreleased:
+    if unreleased:
         changes.note(session, exercise, changes.CLOSED, "open", "closed", actor.person)
 
 
