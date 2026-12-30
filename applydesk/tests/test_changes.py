@@ -35,6 +35,7 @@ from applydesk.models import (
     Candidate,
     Exercise,
     ExerciseChange,
+    FormVersion,
     Invitee,
     Person,
 )
@@ -377,6 +378,28 @@ def test_a_republish_that_leaves_the_questions_alone_is_none(grant: str) -> None
     _republish(grant, cards)
     section = {**cards[0], "kind": "section", "key": "", "label": "A new heading"}
     _republish(grant, [section, *cards])
+    assert _texts(grant) == []
+
+
+def test_only_what_takes_an_answer_counts_as_a_question() -> None:
+    """Codex on #4554: a text block's rewording was a change."""
+    asked = sample_data.FormCard("field", label="Title", key="q1")
+    text = sample_data.FormCard("field", "text", "Read this", key="q2")
+    shown = sample_data.FormCard(
+        "field", label="Supervisor", key="q3", prefill="d1", prefill_mode="show"
+    )
+    drawn = replace(asked, key="q4", prefill="d2", prefill_mode="edit")
+    cards = [asdict(c) for c in (asked, text, shown, drawn, sample_data.FormCard("pagebreak"))]
+    version = FormVersion(number=1, form_revision=1, frozen={"cards": cards})
+    assert set(form_store._questions(version)) == {"q1", "q4"}
+
+
+def test_rewording_a_text_block_is_no_change(grant: str) -> None:
+    text = {**_cards(grant)[0], "kind": "field", "type": "text", "key": "", "label": "Read this"}
+    _republish(grant, [text, *_cards(grant)])
+    now = _cards(grant)
+    assert now[0]["type"] == "text" and now[0]["key"]
+    _republish(grant, [{**now[0], "label": "Read this first"}, *now[1:]])
     assert _texts(grant) == []
 
 

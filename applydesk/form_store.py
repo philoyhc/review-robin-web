@@ -456,9 +456,13 @@ def _latest(session: Session, exercise: Exercise) -> FormVersion | None:
 
 
 def _questions(version: FormVersion) -> dict[str, FormCard]:
-    """A version's questions by key, whatever their order; its headings,
-    text and page breaks left out."""
-    return {c.key: c for c in as_form(version).cards if c.kind == "field"}
+    """A version's questions by key, whatever their order; what takes no
+    answer (headings, text, page breaks, *Show only*) left out."""
+    return {
+        c.key: c
+        for c in as_form(version).cards
+        if c.kind == "field" and c.type != "text" and c.prefill_mode != "show"
+    }
 
 
 def _note_questions(
