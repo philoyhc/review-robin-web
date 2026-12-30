@@ -659,11 +659,13 @@ stated here.
       (`/me/exercises/<id>/applications/<app>`).
     - *Start*, outlined, is offered for the next form while the form takes
       applications (`submissions.start_refusal`), the person holds no draft,
-      and their live applications are fewer than *Max dossiers per person*. It
-      links the exercise page, where *Start an application* posts; the lobby
+      and their live applications are fewer than *Max dossiers per person*; for a
+      person with dossiers, while one of theirs is free, whatever draft they
+      hold ("Applying"). It links the exercise page, where *Start an application* posts; the lobby
       posts nothing.
     - An invited person with no application reads *Not open yet* (the form was
-      never opened on Home, or there is no published form; an open time still
+      never opened on Home, there is no published form, or their dossiers are not
+      made yet; an open time still
       ahead does not hold it shut) or *Closed*, linking the exercise page.
     - A withdrawn application keeps its pill and frees its place for the
       offered next form.
@@ -749,8 +751,14 @@ stated here.
     row is locked `FOR NO KEY UPDATE`).
   - **For a dossier.** Where the Form follows *Create dossiers*, each
     application is for one of the person's dossiers there (`picking.offered`:
-    minted, its entry not removed), fixed at start. With one free, *Start* takes
-    it. A dossier is free while no application for it is a draft or submitted;
+    minted, its entry not removed), fixed at start. With one free, the card
+    names it and *Start an application* (Primary) takes it. With several, it
+    lists them by title (*Dossier n* where untitled), each with its own *Start*
+    (Secondary). With none free it says each already has an application, and
+    with none made yet that they are not ready. The post carries the Dossier ID
+    (`dossier`); one that is not the person's, has an application or names none
+    of several returns with its key (`not_your_dossier`, `dossier_taken`,
+    `pick`). A dossier is free while no application for it is a draft or submitted;
     withdrawing one frees it. A person so holds one draft or submitted
     application per dossier, and *Max dossiers per person* is not applied. The
     draft starts with each *Pre-fill, editable* question's field value.
@@ -833,8 +841,8 @@ stated here.
   - **The typeahead** (`GET /me/exercises/<id>/people?pool=<pool>&q=<text>`,
     `routes_me.people_search`) answers JSON, `{"people": [[name, email], …]}`,
     at most 20. It is a 404 unless the exercise shows on `/me` to the person
-    and Start is offered to them (`submissions.workable`), and
-    unless `pool` is one a *Select people* question of the published form names
+    and they may work on an application now, a draft of theirs or a new one
+    (`submissions.workable`), and unless `pool` is one a *Select people* question of the published form names
     (`submissions.people_pools`). A panel pool offers the members whose name
     or address holds the text; the institution offers the directory's people
     for two characters or more, never Apply Desk's own records, and nobody

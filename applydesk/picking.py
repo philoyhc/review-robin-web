@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from applydesk import dossier_fields
+from applydesk import db, dossier_fields, eligibility
 from applydesk.models import Application, Candidate, Dossier, Exercise, Person
 from applydesk.sample_data import FormCard
 
@@ -55,6 +55,22 @@ def offered(session: Session, exercise: Exercise, person: Person) -> tuple[Offer
         for n, (title, row_id, public_id, held) in enumerate(rows, start=1)
         if row_id is not None  # pyright: ignore[reportUnnecessaryComparison]  -- an outer join
     )
+
+
+def free_of(exercise_id: str, person_id: int | None) -> tuple[Offered, ...]:
+    """The person's dossiers free to apply for, read in a session of their
+    own for a page; none where no Create dossiers is on the timeline."""
+    if person_id is None:
+        return ()
+    session = db.new_session()
+    try:
+        exercise = session.scalar(select(Exercise).where(Exercise.public_id == exercise_id))
+        person = session.get(Person, person_id)
+        if exercise is None or person is None or not eligibility.from_dossiers(session, exercise):
+            return ()
+        return tuple(d for d in offered(session, exercise, person) if d.free)
+    finally:
+        session.close()
 
 
 def first_answers(

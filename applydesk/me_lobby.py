@@ -13,7 +13,8 @@ answer. The template draws them and decides nothing.
 - **Pills**: each application, titled as the published form and numbered
   when there are several, its state after the label; then *Start* for the
   next one while the form takes it, the person holds no draft, and their
-  live applications are fewer than *Max dossiers per person*. An invited
+  live applications are fewer than *Max dossiers per person*; or, for a
+  person with dossiers (segment AD4F), while one of theirs is free. An invited
   person with none reads *Not open yet* or *Closed*.
 
 The exercise's and the application's own pages take an application's name
@@ -154,12 +155,16 @@ def pills(
     admitted: bool,
     person_id: int | None,
     form: _Form,
+    by_dossier: bool = False,
 ) -> tuple[Pill, ...]:
-    """The person's pills on one exercise's row, as the module says."""
+    """The person's pills on one exercise's row, as the module says;
+    ``by_dossier``, that each application is for a dossier of theirs."""
     live = [a for a in apps if a.state != "Withdrawn"]
     has_draft = any(a.state == "Draft" for a in apps)
     refusal = submissions.start_refusal(e.public_id, person_id) if admitted else "not_admitted"
-    offer = admitted and refusal == "" and not has_draft and len(live) < form.most
+    offer = admitted and refusal == ""
+    if not by_dossier:  # else a free dossier is all it takes (segment AD4F)
+        offer = offer and not has_draft and len(live) < form.most
     count = len(apps) + (1 if offer else 0)
 
     def label(n: int) -> str:
@@ -173,7 +178,8 @@ def pills(
     if offer:
         out.append(Pill(label(len(apps) + 1), "Start", START, base))
     elif admitted and not apps:
-        state = "Not open yet" if refusal == "no_form" or _not_yet(e) else "Closed"
+        waits = refusal in ("no_form", "no_dossier") or _not_yet(e)
+        state = "Not open yet" if waits else "Closed"
         out.append(Pill(label(1), state, "mute" if state == "Not open yet" else tone(state), base))
     return tuple(out)
 
@@ -210,7 +216,9 @@ def rows(
         form = _form(e.public_id)
         stage, line = current_stage(e)
         apps = held.get(e.public_id, [])
-        held_pills = pills(e, apps, e.public_id in why, person_id, form)
+        held_pills = pills(
+            e, apps, e.public_id in why, person_id, form, why.get(e.public_id) == "dossier"
+        )
         count = reviewing.get(e.public_id)
         if count:
             # Segment AD5: an evaluator's way to the dossiers they review,

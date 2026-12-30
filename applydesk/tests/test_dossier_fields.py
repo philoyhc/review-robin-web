@@ -56,7 +56,11 @@ def test_keys_are_minted_kept_through_a_rename_and_never_reused(
     renamed = Field("d1", "School", "list", options="Physics, Chemistry")
     saved = dossier_fields.save(session, exercise, [renamed], None)
     assert [(f.key, f.label) for f in saved] == [("d1", "School")]
-    retired = session.scalars(select(DossierField).where(DossierField.key == "d2")).one()
+    retired = session.scalars(
+        select(DossierField).where(
+            DossierField.exercise_id == exercise.id, DossierField.key == "d2"
+        )
+    ).one()
     assert retired.retired_at is not None
     # A new field never takes a key held before.
     saved = dossier_fields.save(session, exercise, [renamed, Field("", "Notes")], None)
@@ -64,7 +68,10 @@ def test_keys_are_minted_kept_through_a_rename_and_never_reused(
     events = session.scalar(
         select(func.count())
         .select_from(AuditEvent)
-        .where(AuditEvent.event_type == "dossier_field.saved")
+        .where(
+            AuditEvent.event_type == "dossier_field.saved",
+            AuditEvent.exercise_id == exercise.id,
+        )
     )
     assert events == 3
     # Saving the same again changes nothing and records nothing.
@@ -72,7 +79,10 @@ def test_keys_are_minted_kept_through_a_rename_and_never_reused(
     again = session.scalar(
         select(func.count())
         .select_from(AuditEvent)
-        .where(AuditEvent.event_type == "dossier_field.saved")
+        .where(
+            AuditEvent.event_type == "dossier_field.saved",
+            AuditEvent.exercise_id == exercise.id,
+        )
     )
     assert again == 3
 

@@ -64,6 +64,7 @@ APPLICANTS = 6
 
 OPEN_FORM = "Community Project Grant 2027"
 CREATE_DOSSIERS = "Peer Mentor Nominations 2027"
+LATER_FORM = "Peer Mentor Reports 2027"
 
 
 class LocalSeedRefused(RuntimeError):
@@ -553,31 +554,131 @@ def create_dossiers(client: TestClient, owner: Person, settings: IdentitySetting
     }
     _ok(client.post(f"{base}/process", json=process), "Process's Save")
     holders = [operator, *_people(30, 4, but=settings.fake_auth_alt_email)]
-    # Written by the csv module, so a configured name with a comma stays
-    # one field (Codex on #4280).
+    _dossiers_csv(
+        client,
+        base,
+        ["Name", "Email", "Title"],
+        [
+            [name, email, f"Peer mentor · {term}"]
+            for name, email in holders
+            for term in ("Semester 1", "Semester 2")
+        ],
+    )
+    return Made(CREATE_DOSSIERS, public_id, made=True)
+
+
+def _dossiers_csv(
+    client: TestClient, base: str, header: Sequence[str], entries: Sequence[Sequence[str]]
+) -> None:
+    """Upload Create dossiers' entries. Written by the csv module, so a
+    configured name with a comma stays one field (Codex on #4280)."""
     import csv
     import io
+    import json
 
     out = io.StringIO()
     rows = csv.writer(out, lineterminator="\n")
-    rows.writerow(["Name", "Email", "Title"])
-    for name, email in holders:
-        for term in ("Semester 1", "Semester 2"):
-            rows.writerow([name, email, f"Peer mentor · {term}"])
+    rows.writerow(header)
+    rows.writerows(entries)
     sent = {"action": "csv", "text": out.getvalue()}
     reply = _ok(client.post(f"{base}/candidates", json=sent), "Create dossiers' CSV")
-    import json
-
     bad: list[object] = list(json.loads(reply.text).get("bad") or ())
     if bad:
         raise LocalSeedRefused(f"Create dossiers' CSV refused rows: {bad}")
-    return Made(CREATE_DOSSIERS, public_id, made=True)
+
+
+def later_form(client: TestClient, owner: Person, settings: IdentitySettings) -> Made:
+    """Scenario 3 (segment AD4F): *Create dossiers*, published, then a Form
+    open for 30 days from the run that draws on the dossiers' fields; three
+    people, Local Operator among them, two dossiers each, none applied for;
+    then the Review gate and the Award of scenario 1, in draft."""
+    found = _existing(owner.id, LATER_FORM, lambda e: _count(e, Candidate) >= 6)
+    if found is not None:
+        return Made(LATER_FORM, found, made=False)
+    public_id = _make(client, LATER_FORM)
+    base = f"/operator/exercises/{public_id}"
+    operator = (settings.fake_auth_name, settings.fake_auth_email)
+    readers, _ = _panels(client, public_id, operator, start=40)
+
+    from applydesk import dossier_fields, form_store
+
+    session = db.new_session()
+    try:
+        row = session.scalars(select(Exercise).where(Exercise.public_id == public_id)).one()
+        fields = [
+            dossier_fields.Field("", "Residence", "list", options="North, South, East"),
+            dossier_fields.Field("", "Hours served", "integer", min="0", max="200"),
+            dossier_fields.Field("", "Supervisor", "string"),
+        ]
+        dossier_fields.save(session, row, fields, owner)
+        session.commit()
+        residence, hours, supervisor = (f.key for f in dossier_fields.listing(session, row))
+    finally:
+        session.close()
+    form: dict[str, object] = {
+        "revision": form_store.revision(public_id),
+        "title": "Peer mentor report",
+        "description": "Check what we hold on your term as a peer mentor, and tell us how it went.",
+        "cards": [
+            _field(
+                "Residence",
+                "list",
+                options="North, South, East",
+                prefill=residence,
+                required=True,
+            ),
+            _field("Hours served", "integer", min="0", max="200", prefill=hours),
+            _field("Supervisor", prefill=supervisor, prefill_mode="show"),
+            _field("How it went", max="2000", required=True),
+        ],
+    }
+    _ok(client.post(f"{base}/form", json=form), "Form's Save")
+    zone = ZoneInfo(sample_data.DEFAULT_TIMEZONE)
+    now = datetime.now(zone).replace(second=0, microsecond=0)
+    stage: dict[str, object] = {"shown": True, "published": True, "gates": [], "outcome": None}
+    process: dict[str, object] = {
+        "revision": _revision(client.get(f"{base}/process").text),
+        "per_person": 2,
+        "stages": [
+            {**stage, "name": "Mentors", "from": "", "to": "", "form": None, "candidates": True},
+            {
+                **stage,
+                "name": "Reports",
+                "from": _when(now - OPENED),
+                "to": _when(now + OPEN_FOR),
+                "form": {"receipt": True, "reminder": False},
+            },
+            _review(readers, now + OPEN_FOR),
+            _award(now + OPEN_FOR + REVIEW_FOR + timedelta(days=7)),
+        ],
+    }
+    _ok(client.post(f"{base}/process", json=process), "Process's Save")
+    moved = _ok(
+        client.post(f"{base}/form/move", data={"to": "open"}, follow_redirects=False),
+        "Opening the form",
+    )
+    if not moved.headers.get("location", "").endswith("form_said=open"):
+        raise LocalSeedRefused(f"Opening the form was refused: {moved.headers['location']}")
+    # Last, so that six entries say the scenario is whole (`_existing`).
+    entries = [
+        [name, email, f"Semester {term}", place, str(30 * term), "Vera Sato"]
+        for (name, email), place in zip(
+            (operator, *_people(30, 2, but=settings.fake_auth_alt_email)),
+            ("North", "South", "East"),
+            strict=True,
+        )
+        for term in (1, 2)
+    ]
+    header = ["Name", "Email", "Title", "Residence", "Hours served", "Supervisor"]
+    _dossiers_csv(client, base, header, entries)
+    return Made(LATER_FORM, public_id, made=True)
 
 
 #: Each scenario, in the order the seed builds them.
 SCENARIOS: Sequence[Callable[[TestClient, Person, IdentitySettings], Made]] = (
     open_form,
     create_dossiers,
+    later_form,
 )
 
 

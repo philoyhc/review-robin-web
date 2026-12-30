@@ -29,6 +29,9 @@ by posting what the pages post:
   them (AD4E).
 - **Peer Mentor Nominations 2027**: *Create dossiers* alone, two dossiers a
   person; five people, Local Operator among them, ten dossiers in all.
+- **Peer Mentor Reports 2027**: *Create dossiers*, then a published Form open
+  for 30 days that draws on the dossiers' fields; three people, Local Operator
+  among them, two dossiers each, none applied for yet.
 - Each has two panels, *Readers* (Local Operator among them) and *Mentors*.
 
 New capabilities add a scenario as they land. The tests keep the sample
