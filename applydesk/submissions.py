@@ -290,7 +290,13 @@ def cards(session: Session, application: Application) -> tuple[FormCard, ...]:
 
 
 def _questions(asked: tuple[FormCard, ...]) -> dict[str, FormCard]:
-    return {c.key: c for c in asked if c.kind == "field" and c.type in ANSWERED and c.key}
+    """The questions that take an answer, by key: a *Show only* one takes
+    none (segment AD4F)."""
+    return {
+        c.key: c
+        for c in asked
+        if c.kind == "field" and c.type in ANSWERED and c.key and c.prefill_mode != "show"
+    }
 
 
 def photo_cards(asked: tuple[FormCard, ...]) -> dict[str, FormCard]:
@@ -535,10 +541,13 @@ def save(
 ) -> Application:
     """Keep the draft's answers as typed. Refused when the page was opened
     at an older revision. A draft on an older version moves to the current
-    one, its answers carried by key. Flushes."""
+    one, its answers carried by key; a question newly linked *Pre-fill,
+    editable* there starts with its field's value, as at start, so a submit
+    never clears a field its applicant was not shown (AD4F). Flushes."""
     application = _locked(session, application)
     _owned_draft(application, person)
-    _allowed(session, exercise, person)
+    if application.dossier_id is None or not _holds_draft(session, exercise, person):
+        _allowed(session, exercise, person)
     if opened != application.revision:
         raise Refused(
             "Not saved: this application was saved since the page opened. Reload to see it.",
@@ -546,10 +555,20 @@ def save(
         )
     current = form_store.current_version(session, exercise)
     moved = current is not None and current.id != application.form_version_id
+    before = cards(session, application)
     if moved and current is not None:
         application.form_version_id = current.id
     asked = cards(session, application)
-    answers = _with_photos(session, application, asked, _kept(asked, sent))
+    kept = _kept(asked, sent)
+    if moved and application.dossier_id is not None:
+        from applydesk import picking  # as in `_pick`
+
+        # A link that does not fit its field was never drawn filled.
+        drawn = {(c.key, c.prefill) for c in picking.fitting(session, exercise, before)}
+        new = tuple(c for c in asked if (c.key, c.prefill) not in drawn)
+        first = picking.first_answers(session, exercise, application.dossier_id, new)
+        kept = _kept(asked, first) | kept
+    answers = _with_photos(session, application, asked, kept)
     application.answers = answers
     application.revision += 1
     audit.write_event(
@@ -564,6 +583,9 @@ def save(
     session.flush()
     return application
 
+
+#: Why an application for a removed Create dossiers entry is not taken.
+REMOVED = "Not submitted: the dossier this application is for was removed. Your answers are saved."
 
 # --- Submit's checks -------------------------------------------------------
 
@@ -697,14 +719,27 @@ def submit(
     none broken the draft is submitted; else it stays a draft, its answers
     kept, and the problems are returned by key. Past *Max dossiers per
     person* it is refused (``at_most``) after the save, which the caller
-    keeps. Flushes."""
+    keeps, as it does where the Create dossiers dossier it is for was removed
+    (``dossier_removed``). For such a dossier the *Pre-fill, editable* answers
+    are written back to its fields, under the fields' own rules (segment
+    AD4F). Flushes."""
+    from applydesk import picking  # as in `_pick`
+
     _lock(session, person)  # two submits cannot both pass the maximum
     application = save(session, exercise, application, person, sent, opened)
-    found = problems(cards(session, application), application.answers or {}, known)
+    asked = cards(session, application)
+    entry = picking.entry_of(session, application) if application.dossier_id is not None else None
+    if application.dossier_id is not None and entry is None:
+        raise Refused(REMOVED, "dossier_removed")
+    found = problems(asked, application.answers or {}, known)
     if found:
         return found
-    if application.dossier_id is None:  # else its dossier holds one alone (AD4F)
+    if entry is None:  # else its dossier holds one alone (AD4F)
         _at_most(session, exercise, person)
+    else:
+        found = picking.write_back(session, exercise, application, entry, asked, person)
+        if found:
+            return found
     application.state = "submitted"
     application.submitted_at = _now()
     application.form_revision = exercise.form_revision
@@ -833,11 +868,42 @@ def start_refusal(exercise_id: str, person_id: int | None) -> str:
         session.close()
 
 
+def _holds_draft(session: Session, exercise: Exercise, person: Person) -> bool:
+    """Whether the person has a draft they may still work on while the form
+    is open. One for a dossier since removed keeps its answers, though it
+    left them no other and its submit is refused; one from before segment
+    AD4F, for no dossier, needs them still among those who may apply (Codex
+    on #4542)."""
+    if exercise.archived_at is not None or exercise.deleted_at is not None:
+        return False
+    if not eligibility.from_dossiers(session, exercise) or not is_open(session, exercise):
+        return False
+    held = select(Application.id).where(
+        Application.exercise_id == exercise.id,
+        Application.person_id == person.id,
+        Application.state == "draft",
+    )
+    if eligibility.may_apply(session, exercise, person) is None:
+        held = held.where(Application.dossier_id.is_not(None))
+    return session.scalar(held.limit(1)) is not None
+
+
 def workable(exercise_id: str, person_id: int | None) -> bool:
     """Whether the person may work on an application now, a draft they hold
     or a new one: having no dossier free stops only another *Start*
     (segment AD4F)."""
-    return start_refusal(exercise_id, person_id) in ("", "none_free", "no_dossier")
+    refusal = start_refusal(exercise_id, person_id)
+    if refusal not in ("none_free", "no_dossier", "not_admitted"):
+        return refusal == ""
+    session = db.new_session()
+    try:
+        exercise = session.scalar(select(Exercise).where(Exercise.public_id == exercise_id))
+        person = session.get(Person, person_id) if person_id is not None else None
+        return (
+            exercise is not None and person is not None and _holds_draft(session, exercise, person)
+        )
+    finally:
+        session.close()
 
 
 def people_pools(session: Session, exercise: Exercise) -> frozenset[str]:

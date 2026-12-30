@@ -21,7 +21,7 @@ What Apply Desk keeps, what a dossier is, and who sees what of it. This file say
 - **What makes one** is the exercise's first item:
   - **A Form:** submitting an application makes its dossier. An application never submitted has none. One returned to draft keeps its dossier, which answers 404 to everyone until it is submitted again.
   - ***Create dossiers*:** each entry makes one, once the exercise is published and on each later add.
-  - **A Form after *Create dossiers*** makes none. Joining its applications to the dossiers already made is not built (`applydesk/guide/segment_AD4F_later_form.md`).
+  - **A Form after *Create dossiers*** makes none: each application is for one of the person's dossiers already made, picked when it is started, and submitting it writes its *Pre-fill, editable* answers over that dossier's fields.
 - **A person may have several,** one per submitted application or entry.
 - **Retiring keeps the row.** Removing a *Create dossiers* entry retires its dossier; adding the person again makes a new one.
 - **Whom it is about.** A *candidate* is the person a dossier is about. An *applicant* is a candidate who submitted through a Form; a candidate on *Create dossiers* need not be one.

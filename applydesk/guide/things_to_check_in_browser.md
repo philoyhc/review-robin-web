@@ -55,6 +55,13 @@ Operator holds two dossiers).
   its form opens with *Residence* *North* and *Hours served* 60 filled in.
   Back on the exercise page, the card names *Semester 1* and offers *Start
   an application*.
+- [ ] **The form and the dossier.** In *Semester 2*'s form *Supervisor* reads
+  as plain text among the boxes. Change *Residence* to *South*, fill in *How
+  it went*, *Submit*: on the operator's Dossiers page that dossier's
+  *Residence* is now *South*.
+- [ ] **A dossier removed.** Start *Semester 1*, then on Dossiers tick that
+  entry and *Remove ticked*: the draft's page says *Dossier removed.* above
+  the form, and *Submit* is refused with the answers kept.
 
 ### Nominated evaluators (#4495)
 
