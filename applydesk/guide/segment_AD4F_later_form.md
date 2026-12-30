@@ -38,6 +38,8 @@
 
 - **The link is fixed at *Start*** (2026-12-08): changing dossier mid-draft would leave pre-filled answers belonging to another dossier. No *Discard draft* is built (author, 2026-12-08).
 - **One audit event per submit for write-back** (2026-12-08), not one per field: the submit is the act.
+- **An application started before AD4F keeps no dossier** (2026-12-30): several may fit, so the migration guesses none. It is held to the Form's own maximum as before, and leaves the person's dossiers free.
+- **A return to draft is refused for another open draft only where the returned one names no dossier** (2026-12-30): one draft at a time is each dossier's.
 
 ## Blast radius (measured)
 

@@ -157,7 +157,7 @@ def _application_page(
     and ``problems`` redraw a submit the rules refused."""
     said = said or APPLICATION_SAID.get(request.query_params.get("said", ""), "")
     draft = submissions.draft_of(app.public_id)
-    editable = draft is not None and submissions.startable(found.public_id, _person(request))
+    editable = draft is not None and submissions.workable(found.public_id, _person(request))
     return render(
         request,
         "applydesk/me/application.html",
@@ -208,6 +208,12 @@ START_SAID = {
     "closed": "Applications are closed.",
     "no_form": "This exercise's form is not published yet.",
     "at_most": "You already hold the most applications this exercise allows.",
+    # Segment AD4F: a Form after Create dossiers.
+    "pick": "Choose which dossier to apply for.",
+    "none_free": "Each of your dossiers here already has an application.",
+    "no_dossier": "Your dossiers here are not ready yet.",
+    "dossier_taken": "That dossier already has an application.",
+    "not_your_dossier": "That dossier is not one of yours here.",
     "again": "Not started: something else changed at the same moment. Try again.",
 }
 
@@ -524,7 +530,7 @@ def people_search(request: Request, exercise_id: str, pool: str = "", q: str = "
     # (Codex on #4300: a reverted exercise's panels stayed searchable),
     # and its form open to them, published.
     person = _person(request)
-    if not participant.may_see(person, found) or submissions.start_refusal(found.public_id, person):
+    if not participant.may_see(person, found) or not submissions.workable(found.public_id, person):
         raise HTTPException(status_code=404)
     session = db.new_session()
     try:
