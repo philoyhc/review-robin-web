@@ -1181,7 +1181,7 @@ exercise once its form has opened:
 
 | Change | Concerns |
 |---|---|
-| The closing date moves: the form's stage's end, or the timezone it is read in | A submitted application, a draft, and anyone invited or named on *Create dossiers* who has not begun |
+| The closing date moves: the form's stage's end, or the timezone it is read in | A submitted application, a draft, and anyone invited or named on *Create dossiers*, whether they begin before or after it |
 | The form is republished with its questions changed (order, headings and text do not count) | A submitted application, a draft |
 | *Results expected* changes | A submitted application |
 | The exercise is closed before every outcome is released, or with none set up, or reopened after people were told that | A submitted application, a draft |
