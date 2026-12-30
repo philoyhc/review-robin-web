@@ -196,6 +196,14 @@ def test_another_application_for_the_dossier_is_said_so(session: Session) -> Non
     found = versions.newer(public_id)["g9"][dossier.public_id]
     assert not found.again and found.numbers == ""
     assert found.said.startswith("A new application was submitted on ")
+    # What the gate was sent can still be read, under the current answers.
+    url = f"{public_id}/dossiers/{dossier.public_id}"
+    earlier = _get(url).split('data-od-card="earlier"', 1)[1]
+    assert earlier.count("data-od-version=") == 1 and apps[0].public_id in earlier
+    # With no answers on the page, every version is listed.
+    apps[1].state = "withdrawn"
+    session.commit()
+    assert _get(url).count("data-od-version=") == 2
 
 
 def _any_stage(session: Session, exercise_id: int) -> int:

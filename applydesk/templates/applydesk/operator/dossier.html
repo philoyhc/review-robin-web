@@ -81,7 +81,7 @@
   <p class="muted em-help">The application as it was submitted before. Evaluators read the latest submitted version, not these.</p>
   {% for v, answers in earlier %}
   <details class="gsec" data-od-version="{{ v.number }}">
-    <summary><span class="gsec-t">Version {{ v.number }} · submitted {{ v.submitted }}</span></summary>
+    <summary><span class="gsec-t">Version {{ v.number }} · submitted {{ v.submitted }}</span>{% if application and v.application != application.public_id %}<span class="gsec-s">of another application, <code>{{ v.application }}</code></span>{% endif %}</summary>
     <div class="gsec-b"><dl class="facts">{% for label, value, key in answers %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{% include "applydesk/_answer_value.html" %}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl></div>
   </details>
   {% endfor %}

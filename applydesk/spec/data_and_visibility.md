@@ -26,12 +26,12 @@ What Apply Desk keeps, what a dossier is, and who sees what of it. This file say
 - **Retiring keeps the row.** Removing a *Create dossiers* entry retires its dossier; adding the person again makes a new one.
 - **Whom it is about.** A *candidate* is the person a dossier is about. An *applicant* is a candidate who submitted through a Form; a candidate on *Create dossiers* need not be one.
 - **What it holds:** every section of the submitted form, when there is one; its dossier fields; every gate's entry and results; and every outcome's value and reason.
-- **It is read as it stands.** Nothing is frozen when a gate is sent, so an evaluator sees a later change at the next load. A frozen version per gate is deferred (author, 2026-12-09).
+- **It is read as it stands.** Nothing is frozen when a gate is sent, so an evaluator sees a later change at the next load; the gate notes which version it was sent, and the operator is told of a later one. A frozen version per gate is deferred (author, 2026-12-09).
 
 ## 3. What the store does not keep
 
 - **Evaluators' own answers.** They stay in Review Robin. Pulling a gate's final results reads them, works out the gate's results (up to three) and keeps only those, which may include comments joined as text.
-- **Earlier values.** Saving over an application's answers, an entry or an outcome's value replaces it; the audit trail records that a save happened, not the value before. For entries and outcomes it gives only how many cells changed.
+- **Earlier values, but for a submitted application's.** Each submit keeps its answers as a numbered version, which only the exercise's operators can read, on the dossier's page; a replaced picture is not kept, only its fingerprint. Saving over a draft's answers, an entry or an outcome's value replaces it; the audit trail records that a save happened, not the value before. For entries and outcomes it gives only how many cells changed.
 - **What is worked out on read:** whether an outcome is *Decided*, a combined result, a notes column, and whether an unsent gate is *Ready*.
 
 What a gate was sent is the exception: each transfer keeps its files as sent, and nothing changes or deletes them.

@@ -2262,11 +2262,13 @@ as Review Robin's *Open reviewer surface*. A draft has no dossier (ruling
 32), but for one returned to draft, which keeps its own; either way the page
 is a 404. A withdrawn application's still answers. An **Earlier versions** card
 follows once the application was submitted more than once (AD3, R4): each
-version but the one the page shows, newest first, folded, with when it was
+version but the one the page shows, newest first, folded (so every one on a
+Create dossiers dossier whose application is a draft again or withdrawn, and
+those of an application since replaced, by its ID), with when it was
 submitted and its answers under the questions of the form it answered
 (`versions.earlier`, `extract.version_answers`). A picture is drawn while the
-application still holds the same one, else *Picture since replaced* or *Picture
-since removed*. It is on no page an evaluator or applicant opens.
+application still holds the same one (by file name alone for an application whose
+answers the page does not show), else *Picture since replaced* or *Picture since removed*. It is on no page an evaluator or applicant opens.
 
 **Submitted again after a gate was sent** (AD3, R4; `versions.newer`). A gate's
 latest received send notes the version each dossier entered with. Where the
@@ -2278,8 +2280,9 @@ a Create dossiers dossier's noted application was withdrawn and another
 submitted, it reads *A new application was submitted on 4 Mar, after this gate
 was sent*. A review already given stands, and no record says which version an
 evaluator read: the operator decides whether to ask again. Nothing is said
-while the application is a draft again, once a re-send notes the later version,
-for a detached gate's old session, or for a gate sent before versions were kept.
+while the application is a draft again, once a re-send notes the later version
+(a re-send with nothing else changed is refused, so the note then stays), once a
+detached gate has a new session, or for a gate sent before versions were kept.
 
 **A Create dossiers dossier's own page** (same route, by its Dossier ID,
 linked from the ID on Dossiers): its *Created by hand* card (person, email,

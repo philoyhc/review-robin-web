@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from applydesk import clock
@@ -177,8 +177,10 @@ def newer(exercise_id: str) -> dict[str, dict[str, Newer]]:
 @dataclass(frozen=True)
 class Earlier:
     """A version the operator's dossier page shows under the current
-    answers: ``form`` the one it answers, None for the live form."""
+    answers: ``application`` whose it is, ``form`` the one it answers, None
+    for the live form."""
 
+    application: str
     number: int
     submitted: str
     answers: dict[str, Any]
@@ -186,37 +188,44 @@ class Earlier:
     form: Form | None
 
 
-def earlier(application_public_id: str) -> tuple[Earlier, ...]:
-    """An application's versions but the one its page shows, the newest
-    first: all but the latest, or every one while it is a draft again. Read
-    in a session of its own."""
+def earlier(dossier_public_id: str, shown: str) -> tuple[Earlier, ...]:
+    """Every submitted version of a dossier but the one its page shows, the
+    newest first: the latest of the application ``shown``, "" where the page
+    shows no answers (a Create dossiers dossier whose application is a draft
+    again or withdrawn). Such a dossier's replaced applications count too: a
+    gate may have been sent one. Read in a session of its own."""
     from applydesk import db, form_store  # a reader's own session; it imports this module
 
     session = db.new_session()
     try:
         rows = session.execute(
-            select(ApplicationVersion, Application.state, Exercise.timezone)
+            select(ApplicationVersion, Application.public_id, Exercise.timezone)
             .join(Application, Application.id == ApplicationVersion.application_id)
             .join(Exercise, Exercise.id == Application.exercise_id)
-            .where(Application.public_id == application_public_id)
-            .order_by(ApplicationVersion.number.desc())
+            .join(
+                Dossier,
+                or_(Dossier.id == Application.dossier_id, Dossier.application_id == Application.id),
+            )
+            .where(Dossier.public_id == dossier_public_id)
+            .order_by(Application.id.desc(), ApplicationVersion.number.desc())
         ).all()
-        if rows and rows[0][1] != "draft":
-            rows = rows[1:]
-        asked = {row.form_version_id for row, _, _ in rows if row.form_version_id is not None}
+        current = next((row.id for row, owner, _ in rows if owner == shown), None)
+        kept = [found for found in rows if found[0].id != current]
+        asked = {row.form_version_id for row, _, _ in kept if row.form_version_id is not None}
         forms = {
             f.id: form_store.as_form(f)
             for f in session.scalars(select(FormVersion).where(FormVersion.id.in_(asked)))
         }
         return tuple(
             Earlier(
+                owner,
                 row.number,
                 clock.day_and_time(row.submitted_at, zone),
                 dict(row.answers),
                 dict(row.pictures),
                 forms.get(row.form_version_id) if row.form_version_id is not None else None,
             )
-            for row, _, zone in rows
+            for row, owner, zone in kept
         )
     finally:
         session.close()

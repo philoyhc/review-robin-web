@@ -2815,7 +2815,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
                 columns=plan.columns,
                 cells=held.cells if held else {},
                 newer=_newer_of(exercise.public_id, dossier_id),
-                earlier=_earlier_versions(exercise, later),
+                earlier=_earlier_versions(exercise, dossier_id, answered),
                 going_on=stages.going_on,
                 shown=split[0],
                 not_shown=split[1],
@@ -2842,7 +2842,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
         columns=plan.columns,
         cells=row.cells if row else {},
         newer=_newer_of(exercise.public_id, dossier_id),
-        earlier=_earlier_versions(exercise, app),
+        earlier=_earlier_versions(exercise, dossier_id, app),
         going_on=stages.going_on,
         shown=answered[0],
         not_shown=answered[1],
@@ -2860,15 +2860,21 @@ def _newer_of(exercise_id: str, dossier_id: str) -> dict[str, versions.Newer]:
 
 
 def _earlier_versions(
-    exercise: sample_data.Exercise, app: sample_data.Application | None
+    exercise: sample_data.Exercise, dossier_id: str, shown: sample_data.Application | None
 ) -> list[tuple[versions.Earlier, tuple[tuple[str, str, str], ...]]]:
-    """The application's earlier versions, each with its answers (segment
-    AD3, R4), for its operators alone."""
-    kept = versions.earlier(app.public_id) if app is not None else ()
-    if app is None or not kept:
-        return []
-    held = photos.held_by(app.public_id)
-    return [(v, extract.version_answers(exercise, v, held)) for v in kept]
+    """The dossier's earlier versions, each with its answers (segment AD3,
+    R4), for its operators alone; ``shown`` is the application whose answers
+    the page gives, the only one whose pictures it draws."""
+    current = shown.public_id if shown is not None else ""
+    kept = versions.earlier(dossier_id, current)
+    held = {owner: photos.held_by(owner) for owner in {v.application for v in kept}}
+    out: list[tuple[versions.Earlier, tuple[tuple[str, str, str], ...]]] = []
+    for v in kept:
+        answers = extract.version_answers(exercise, v, held[v.application])
+        if v.application != current:
+            answers = tuple((label, value, "") for label, value, _ in answers)
+        out.append((v, answers))
+    return out
 
 
 def _dossier_pictures(
