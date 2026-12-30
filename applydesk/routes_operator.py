@@ -1795,6 +1795,9 @@ OPS_SAID: dict[str, str] = {
 FORM_SAID: dict[str, str] = {
     "open": "The form is open.",
     "closed": "The form is closed.",
+    "reopened": "The form is open again.",
+    "past_end": "The stage's end has passed: move it later on Process first.",
+    "concluded": "A gate's results are in: the form stays closed.",
     "draft": "A draft's form opens once the exercise is published.",
     "form_state": "The form has moved since this page opened: see where it stands now.",
     "no_form": "This exercise has no application form.",
@@ -1806,8 +1809,8 @@ FORM_SAID: dict[str, str] = {
 
 @router.post("/exercises/{exercise_id}/form/move", name="applydesk_form_move")
 async def form_move(request: Request, exercise_id: str) -> Response:
-    """*Open form* or *Close form*, Home's next step (ruling 76): the
-    form's state moves forward, audited."""
+    """*Open form*, *Close form* or *Reopen form* on Home (ruling 76;
+    segment AD3), audited."""
     gate.same_site(request)
     body = await request.body()
     if len(body) > 1024:
@@ -1827,7 +1830,14 @@ def _move_form(request: Request, exercise_id: str, to: str) -> Response:
         actor = people.resolve(session, identity)
         session.commit()
         published = locks.exercise_status(exercise) != "Draft"  # by its stages
-        process_store.move_form(session, exercise.public_id, to, published, actor)
+        process_store.move_form(
+            session,
+            exercise.public_id,
+            to,
+            published,
+            actor,
+            lambda: workflow.concluded_after_form(exercise.public_id),
+        )
         session.commit()
     except process_store.Refused as why:
         session.rollback()
@@ -1982,6 +1992,7 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
         next_line=timeline.next_step(exercise, tl),
         # Ruling 76: Home's next step carries the form's own move.
         form_action=workflow.form_action(exercise),
+        form_note=workflow.form_note(exercise),
         form_said=FORM_SAID.get(request.query_params.get("form_said", ""), ""),
         ops=home_ops.of(exercise),
         missing=sample_data.setup_missing(exercise),
@@ -3076,6 +3087,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         outstanding=functools.partial(locks.outstanding, exercise),
         STATUS_CHIP=locks.STATUS_CHIP,
         now_value=stages.local_value(sample_data.midday(exercise)),
+        form_now=stages.local_value(sample_data.now(exercise)),
         cells_lock=locks.cells_locks(exercise),
         release_lock=functools.partial(locks.release_lock, exercise),
         blind_lock=locks.blind_lock(exercise),

@@ -735,8 +735,9 @@ stated here.
   - **Edit**: a draft that its applicant may save now (see "Applying") is the
     form in place of the two cards, in two of the page's three columns
     (`hm-grid ap-grid`; the third is kept for a card to come).
-  - Below: a draft with the form *Closed* says *Applications closed on <close>*
-    (*Applications closed* with no close set; `stages.closes_text`); a
+  - Below: a draft with the form *Closed* says *Applications closed on <when>*
+    (*Applications closed* with no time on record; `workflow.form_closed`: when
+    an operator closed it, else its stage's end); a
     submitted application's *Withdraw* (Outline-amber)
     until a gate holding its dossier completes, then *You can no longer
     withdraw: your application has gone to <gate>*
@@ -770,8 +771,8 @@ stated here.
     application per dossier, and *Max dossiers per person* is not applied. The
     draft starts with each *Pre-fill, editable* question's field value.
   - **The window.** The form takes a save or a submit only while Home's *Open
-    form* has opened it (`workflow.form_state`) and the stored close time, the
-    stage's end, has not passed, to the
+    form* has opened it and the stored close time, the
+    stage's end, has not passed (`workflow.form_state`), to the
     minute and in the exercise's timezone ("…, 23:59" holds all of 23:59). An
     open time does not open the form by itself. Before Process has saved a
     timeline there is no close time. The applicant's move is refused on the
@@ -1211,20 +1212,31 @@ include.
 ### The form's state
 
 The application form is `draft`, `open` or `closed`, kept on the stage that
-holds it ("Saving Process"), and moves only forward. Home's next step carries
-the move as a Primary button, *Open form* then *Close form*
-(`workflow.form_action`, posting to `…/form/move`,
+holds it ("Saving Process"). Home's next step carries
+its move, *Open form*, *Close form* (both Primary) or *Reopen form*
+(Secondary) (`workflow.form_action`, posting to `…/form/move`,
 `routes_operator.form_move`): *Open form* is disabled, with its reason, while
-the exercise is a draft (published as its stages are, `locks.exercise_status`),
-and nothing is offered once the form is closed or when no stage holds one.
-Reopening a closed form is not built.
+the exercise is a draft (published as its stages are, `locks.exercise_status`)
+or its stage's end has passed.
+- **It closes on its date** (AD3, R1). An open form is *Closed* once its stage's
+  end has passed, to the minute in the exercise's timezone ("23:59" holds all
+  of 23:59; a sample's clock is midday of its fixed day, `sample_data.now`).
+  Nothing is written or audited, as nobody acted: a later end opens it again.
+  Home's *Form* row says *Closed on its date*, and a line below says when, and
+  that moving the end later opens it again (`workflow.form_note`), which it
+  still does once a later gate has *Results in*. A form
+  with no end closes only by *Close form*.
+- ***Reopen form*** undoes *Close form*. It is refused once the end has passed
+  (move the end later first) and once a gate after the form has *Results in*
+  (`workflow.concluded_after_form`); Home then offers no button.
 - A move is a same-site form post, from the state before it only, and is
   refused, with the reason in a line on Home, for a form that has moved
   meanwhile, an exercise with no form or an archived one. A timeline Process
-  never saved is recorded first, as its save would. Each move stamps when it
-  happened and is audited (`exercise.form_opened`, `exercise.form_closed`).
-- `workflow.form_state` reads the stored state once Process has saved the
-  exercise, else the exercise's: Home's operator part, the applicant's exercise
+  never saved is recorded first, as its save would. Each move is audited
+  (`exercise.form_opened`, `exercise.form_closed`, `exercise.form_reopened`);
+  opening and closing stamp when, and reopening clears the close.
+- `workflow.form_state` reads the stored state and the stage's end once Process
+  has saved the exercise, else the exercise's: Home's operator part, the applicant's exercise
   page, a stage's completion (`locks`) and `workflow.steps` follow it.
 
 ### Details
@@ -1744,7 +1756,8 @@ but the lobby's *Stage* column reads:
 - **Stage status** (ruling 35; author, 2026-11-18). Each stage is *Draft*,
   *Published*, *Overdue* or *Completed* (`locks.stage_status`); the operator
   declares only Draft and Published (`Stage.status`), the rest follow from its
-  end and its items, against now (midday of the exercise's today, `sample_data.midday`; the page's script
+  end and its items, against now (midday of the exercise's today, `sample_data.midday`; for
+  the stage holding the form, the time itself, as the form closes then, `sample_data.now`; the page's script
   derives them again as an end moves). The status box, in the card's body, and
   its chip carry it.
   - **Publish stage** takes a Draft to Published, and is disabled, saying why,
@@ -1760,9 +1773,11 @@ but the lobby's *Stage* column reads:
     Description is required. A save that leaves the stage holding the Form
     *Published* freezes the form ("The Form page", "Published form").
   - **Completed** and **Overdue** are derived, never set: once the stage's end
-    has passed it is Completed when every item is complete (the form closed,
-    each gate's results in, the outcome released) and Overdue otherwise,
-    saying *Waiting on* what is outstanding (`locks.outstanding`). Items done
+    has passed it is Completed when every item is complete (each
+    gate's results in, the outcome released; an open form closes with its
+    stage, and one never opened is outstanding)
+    and Overdue otherwise, saying *Waiting on* what is outstanding
+    (`locks.outstanding`). Items done
     before the end leave it Published until then. Moving the end, or an item's,
     past now makes it Published again: an **extension** is how a stage is kept
     open or reopened. Create dossiers has no end: published, it is Completed

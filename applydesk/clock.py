@@ -42,6 +42,16 @@ def midday(zone: str, *, sample: bool = False) -> datetime:
     return datetime.combine(today(zone, sample=sample), time(12))
 
 
+def wall(zone: str, *, sample: bool = False, at: datetime | None = None) -> datetime:
+    """The time on the wall in `zone`, naive and to the minute, as a form's
+    close is held (segment AD3): ``at``, a zoned moment, else now; midday of
+    a ``sample`` exercise's fixed day."""
+    if at is None and sample and FROZEN is not None:
+        return midday(zone, sample=True)
+    there = (at or datetime.now(UTC)).astimezone(ZoneInfo(zone))
+    return there.replace(tzinfo=None, second=0, microsecond=0)
+
+
 def short(d: date | datetime) -> str:
     """A day as the pages print it inside a dated context, e.g. "4 Dec"."""
     return f"{d.day} {d.strftime('%b')}"

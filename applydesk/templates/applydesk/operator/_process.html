@@ -11,7 +11,7 @@
 {% set issues = stage_problems(plan.stages) %}
 <script type="application/json" id="pc-pools">{{ people | tojson }}</script>
 <script type="application/json" id="pc-form-lists">{{ form_lists | tojson }}</script>
-<div class="fb-split" data-process data-ex="{{ exercise.public_id }}" data-unsaved-root data-rr-by-code="{{ rr_by_code }}" data-rr-handoffs="{{ rr_handoffs }}" data-now="{{ now_value }}" data-pc-problems="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process/problems') }}">
+<div class="fb-split" data-process data-ex="{{ exercise.public_id }}" data-unsaved-root data-rr-by-code="{{ rr_by_code }}" data-rr-handoffs="{{ rr_handoffs }}" data-now="{{ now_value }}" data-form-now="{{ form_now }}" data-pc-problems="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process/problems') }}">
   <div class="fb-main">
     <p class="muted pc-intro">The exercise's timeline, stage by stage. A stage holds one thing: the application form, Create dossiers, an outcome (a result that updates the timeline), or gates, which may run together. Every rule is set here; Dossiers applies them.</p>
     <div class="fb-cards" id="pc-cards">
@@ -520,7 +520,9 @@
   var DF_FIXED = "Create dossiers is published: its dossiers carry these fields. Revert it to draft to change them.";
   // The clock's now (clock.midday), against which a published stage's end
   // decides Published, Overdue or Completed.
-  var NOW = root.dataset.now;
+  // The stage holding the form turns at the time itself, as its form closes
+  // (clock.wall, segment AD3).
+  var NOW = root.dataset.now, FORM_NOW = root.dataset.formNow;
   var STATUS_CHIP = {{ STATUS_CHIP | tojson }};
   function derive(card) {
     // An outcome's stage ends on its one date, the outcome's Due (AD2Z).
@@ -528,7 +530,7 @@
     var end = out ? field(out, "due") : field(card, "to"), od = card.querySelector("[data-pc-overdue]");
     var waiting = od ? od.dataset.waiting : "";
     // Create dossiers, undated setup, is done once published (AD2Z).
-    var status = items(card, "candidates").length ? "Completed" : !end || NOW <= end ? "Published" : waiting ? "Overdue" : "Completed";
+    var status = items(card, "candidates").length ? "Completed" : !end || (items(card, "form").length ? FORM_NOW : NOW) <= end ? "Published" : waiting ? "Overdue" : "Completed";
     card.dataset.status = status;
     var chip = card.querySelector("[data-pc-status]");
     chip.textContent = status;

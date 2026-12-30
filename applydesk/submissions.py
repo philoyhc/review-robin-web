@@ -32,7 +32,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, cast
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -49,7 +48,6 @@ from applydesk import (
     workflow,
 )
 from applydesk.models import Application, Exercise, FormVersion, Person
-from applydesk.models import Stage as StageRow
 from applydesk.sample_data import FormCard
 from cordware.graph import Directory, Finder, GraphError
 
@@ -89,28 +87,6 @@ def _now() -> datetime:
 # --- The form's window -----------------------------------------------------
 
 
-def _close_time(session: Session, exercise: Exercise) -> datetime | None:
-    """When the form closes on the stored timeline, the exercise's wall
-    clock without a zone, as stored stage dates are: its stage's end, the
-    form's window being its stage's (segment AD2Z). None before Process
-    has saved one."""
-    if exercise.process_revision < 1:
-        return None
-    row = session.scalar(
-        select(StageRow).where(
-            StageRow.exercise_id == exercise.id,
-            StageRow.kind == "form",
-            StageRow.retired_at.is_(None),
-        )
-    )
-    if row is None:
-        return None
-    at = row.ends_at  # the form's window is its stage's (segment AD2Z)
-    if at is None:
-        return None
-    return at.astimezone(UTC).replace(tzinfo=None) if at.tzinfo else at
-
-
 def taking(exercise_id: str) -> bool:
     """Whether the exercise's form takes submissions now (`is_open`), read
     in a session of its own for a page: Dossiers' *Return to draft* warns
@@ -124,18 +100,11 @@ def taking(exercise_id: str) -> bool:
 
 
 def is_open(session: Session, exercise: Exercise, now: datetime | None = None) -> bool:
-    """Whether the form takes saves and submissions: *Open* on Home, and
-    its set close time, if any, not passed in the exercise's zone."""
+    """Whether the form takes saves and submissions: *Open*, which it is
+    not once its stage's end has passed (`workflow.form_state`). ``now`` is
+    a zoned moment, else now."""
     pages = sample_data.exercise(exercise.public_id)
-    if pages is None or workflow.form_state(pages) != "Open":
-        return False
-    close = _close_time(session, exercise)
-    if close is None:
-        return True
-    zone = ZoneInfo(sample_data.timezone(pages))
-    # To the minute, as the page says it ("…, 23:59" holds all of 23:59).
-    here = (now or _now()).astimezone(zone).replace(tzinfo=None, second=0, microsecond=0)
-    return here <= close
+    return pages is not None and workflow.form_state(pages, now) == "Open"
 
 
 def _lock(session: Session, person: Person) -> None:
