@@ -83,6 +83,19 @@ On *Community Project Grant 2027*, as its operator:
 - [ ] Move the end later again and save: Home says *Open* with no button
   pressed, and the applicant can submit.
 
+### Submitted again after a gate was sent (AD3 rung 3)
+
+On an exercise whose gate you have sent to Review Robin since AD3 rung 2, with
+a submitted application of your own entered at it:
+
+- [ ] On Dossiers, *Return to draft* on that row: the prompt warns that the gate
+  has already been sent, naming it. Accept.
+- [ ] As the applicant, change an answer and submit again. Dossiers says
+  *Submitted again on …* under the gate's cell, naming versions 1 and 2;
+  Evaluations counts it; the gate's page lists it.
+- [ ] The dossier's page has *Earlier versions*: version 1 opens with the old
+  answer. *View as evaluators see it* shows only the new one.
+
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
 
 - [ ] **New exercise.** On the Lobby, *New exercise*, name it, *Create*: its

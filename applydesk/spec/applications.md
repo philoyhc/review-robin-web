@@ -863,7 +863,8 @@ stated here.
     fingerprint, not the picture (`versions.keep`, `application_version`). A
     copy is never changed, though the application is returned to draft and
     submitted again. Every reader, evaluators included, still reads the
-    application itself, its latest answers; no page shows the copies yet.
+    application itself, its latest answers; only the operator's dossier page
+    shows the copies ("The Dossiers page").
     Versions overwritten before this was built are lost, and a sample's
     application has none.
   - **The form drawn** (`me/_answer_form.html`) on the server from the
@@ -2259,7 +2260,29 @@ picture ("Photo answers"), shown or not. *View as evaluators see it
 together), in a new tab,
 as Review Robin's *Open reviewer surface*. A draft has no dossier (ruling
 32), but for one returned to draft, which keeps its own; either way the page
-is a 404. A withdrawn application's still answers.
+is a 404. A withdrawn application's still answers. An **Earlier versions** card
+follows once the application was submitted more than once (AD3, R4): each
+version but the one the page shows, newest first, folded (so every one on a
+Create dossiers dossier whose application is a draft again or withdrawn, and
+those of an application since replaced, by its ID), with when it was
+submitted and its answers under the questions of the form it answered
+(`versions.earlier`, `extract.version_answers`). A picture is drawn while the
+application still holds the same one (by file name alone for an application whose
+answers the page does not show), else *Picture since replaced* or *Picture since removed*. It is on no page an evaluator or applicant opens.
+
+**Submitted again after a gate was sent** (AD3, R4; `versions.newer`). A gate's
+latest received send notes the version each dossier entered with. Where the
+dossier's submitted application now has a later one, the operator is told
+*Submitted again on 4 Mar, after this gate was sent (version 1 sent, version 2
+now)*: under the gate's cell on Dossiers, on the dossier's page, and in a card
+on the gate's page, by Dossier ID; Evaluations' *Gates* table counts them. Where
+a Create dossiers dossier's noted application was withdrawn and another
+submitted, it reads *A new application was submitted on 4 Mar, after this gate
+was sent*. A review already given stands, and no record says which version an
+evaluator read: the operator decides whether to ask again. Nothing is said
+while the application is a draft again, once a re-send notes the later version
+(a re-send with nothing else changed is refused, so the note then stays), once a
+detached gate has a new session, or for a gate sent before versions were kept.
 
 **A Create dossiers dossier's own page** (same route, by its Dossier ID,
 linked from the ID on Dossiers): its *Created by hand* card (person, email,
@@ -2283,7 +2306,10 @@ until a gate after the Form holding its dossier completes, as withdrawal is, and
 ticked to draft* (Outline-amber) the ticked rows', gates or none (rulings 45, 49).
 Neither waits for *Unlock*; each is kept at once. Its prompt is the confirm,
 takes an optional reason of up to 500 characters and says when applications are
-closed. A submitted application goes back to a draft, keeping its dossier and
+closed. Where a gate after the Form holding the dossier has already been sent
+(`workflow.sent_with`), the prompt warns so, names the gate (or counts such
+rows among the ticked), and says that evaluators may have read it, cannot again
+until it is submitted again, and that a review already given stands (AD3, R4). A submitted application goes back to a draft, keeping its dossier and
 ID, which its applicant may edit and submit again while the form is open; as a
 draft it does not count toward *Max dossiers per person*. It is refused once a
 gate after the Form holding its dossier has its results in, and, unless it is
@@ -2457,7 +2483,8 @@ custom.
 ## The Evaluations page
 
 At `/operator/exercises/<id>/evaluations`: the **Gates** table (gate, type,
-state, progress, and a link to the gate's Review Robin card, *Review Robin card
+state, progress, with how many of its dossiers were submitted again since it was
+sent, and a link to the gate's Review Robin card, *Review Robin card
 →*, ruling 64, flush right, ruling 65), then **Assignments**, one card with a row per gate:
 its mode, its counts (*42 dossiers · 40 filled · 2 short*, over every pair),
 its load line per panel source (*Ana 6 · Ben 5 …*) and a link, *Pairs (n)

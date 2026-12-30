@@ -18,6 +18,15 @@
 {% if simulated %}<p class="placeholder"><strong>Placeholder.</strong> Sample data: the pairs are saved; Review Robin is simulated.</p>{% endif %}
 {# Back to its card on Process (ruling 65), which opens on the hash. #}
 <p class="muted pc-intro" data-ev-process>Its name, dates, evaluators and rules are set on its card on Process. <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}#gate-{{ gate.key }}">Set on Process →</a></p>
+{# Segment AD3 (R4): each dossier submitted again since the gate was sent,
+   by its ID alone (a blind exercise, a confidential gate). #}
+{% if newer %}
+<section class="card" data-newer aria-labelledby="ev-newer-h">
+  <h2 id="ev-newer-h">Submitted again since this gate was sent</h2>
+  <p class="muted em-help">Evaluators read the latest version. A review given before it stands, and may be of the earlier one: Apply Desk does not record which version an evaluator read. Ask them for another look if the change matters.</p>
+  <ul class="ap-newer-list">{% for n in newer.values() %}<li><a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ n.dossier) }}"><code>{{ n.dossier }}</code></a> · {{ n.said }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
 {# The gate's link to Review Robin (segment AD1M): its session's name and
    code (ruling 56), the link, the last send, what is sent, each
    evaluator's progress, and its actions, simulated in the tab (ruling

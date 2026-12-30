@@ -620,15 +620,15 @@ class Counts:
     withdrawn: int
 
 
+def _after_form(plan: stages.Plan) -> list[stages.Gate]:
+    """The gates after the Form, in order."""
+    form = next((n for n, st in enumerate(plan.stages) if st.form), -1)
+    return [c for st in plan.stages[form + 1 :] for c in st.columns if isinstance(c, stages.Gate)]
+
+
 def _completed_after_form(exercise_id: str, plan: stages.Plan) -> list[stages.Gate]:
     """The gates after the Form whose results are in, in order."""
-    form = next((n for n, st in enumerate(plan.stages) if st.form), -1)
-    return [
-        c
-        for st in plan.stages[form + 1 :]
-        for c in st.columns
-        if isinstance(c, stages.Gate) and gate_sent(exercise_id, c.key)[0] == "Results in"
-    ]
+    return [c for c in _after_form(plan) if gate_sent(exercise_id, c.key)[0] == "Results in"]
 
 
 def concluded_after_form(exercise_id: str) -> str:
@@ -647,13 +647,27 @@ def closed_by(exercise_id: str) -> dict[str, str]:
     counts: one before a later Form (segment AD4F) held the dossier before
     there was an application."""
     plan = stages.plan_of(exercise_id)
-    completed = _completed_after_form(exercise_id, plan)
+    return _held_at(plan, _completed_after_form(exercise_id, plan))
+
+
+def sent_with(exercise_id: str) -> dict[str, str]:
+    """Each submitted application whose dossier is at a gate already sent,
+    by its ID: the first such gate's label. *Return to draft* then warns
+    that evaluators may have read it (segment AD3, R4)."""
+    plan = stages.plan_of(exercise_id)
+    sent = [c for c in _after_form(plan) if gate_sent(exercise_id, c.key)[0] != "Not sent"]
+    return _held_at(plan, sent)
+
+
+def _held_at(plan: stages.Plan, gates: list[stages.Gate]) -> dict[str, str]:
+    """Each submitted application entered at one of ``gates``, by its ID:
+    the first such gate's label."""
     out: dict[str, str] = {}
     for r in plan.rows:
         app = r.dossier.answered
         if app is None or app.state != "Submitted":
             continue
-        for c in completed:
+        for c in gates:
             cell = r.cells.get(c.key)
             if cell and cell.value == "Entered":
                 out[app.public_id] = c.label or f"Gate {c.number}"

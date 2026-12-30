@@ -47,7 +47,7 @@
        when it takes the dossier on, else grey. #}
     {% set v = cell.value if cell and cell.value not in ("", "—") else "" %}
     {% set t = tone(v, 'mute') if c.via is defined else ('ok' if v in going_on(c) else 'mute') %}
-    <dd>{% if v %}<span class="chip chip-{{ t }}">{{ v }}</span>{% else %}<span class="muted">—</span>{% endif %}{% if cell and cell.note %} <span class="muted">· {{ cell.note }}</span>{% endif %}{% if cell and cell.by_hand and not cell.note.startswith("Set by hand") %} <span class="muted">· set by hand</span>{% endif %}</dd>
+    <dd>{% if v %}<span class="chip chip-{{ t }}">{{ v }}</span>{% else %}<span class="muted">—</span>{% endif %}{% if cell and cell.note %} <span class="muted">· {{ cell.note }}</span>{% endif %}{% if cell and cell.by_hand and not cell.note.startswith("Set by hand") %} <span class="muted">· set by hand</span>{% endif %}{% if c.key in newer %}<span class="ap-newer" data-newer>{{ newer[c.key].said }}</span>{% endif %}</dd>
     {% endfor %}
   </dl>
   {% else %}<p class="muted">No gates or outcomes yet: they are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>.</p>{% endif %}
@@ -73,5 +73,18 @@
   <dl class="facts">{% for f in dfields if (f.key in seen_keys) == flag %}{% set v = dfield_text(entry.fields.get(f.key)) %}<dt>{{ f.label }}</dt><dd{% if not v %} class="muted"{% endif %}>{{ v or "—" }}</dd>{% else %}{% if not (shown if flag else not_shown) %}<dt class="muted">None</dt>{% endif %}{% endfor %}{% for label, value, key in (shown if flag else not_shown) %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{% include "applydesk/_answer_value.html" %}</dd>{% endfor %}</dl>
 </section>
 {% endfor %}
+{% endif %}
+{# Segment AD3 (R4): what was submitted before, for operators alone. #}
+{% if earlier %}
+<section class="card" data-od-card="earlier">
+  <h2>Earlier versions</h2>
+  <p class="muted em-help">The application as it was submitted before. Evaluators read the latest submitted version, not these.</p>
+  {% for v, answers in earlier %}
+  <details class="gsec" data-od-version="{{ v.number }}">
+    <summary><span class="gsec-t">Version {{ v.number }} · submitted {{ v.submitted }}</span>{% if application and v.application != application.public_id %}<span class="gsec-s">of another application, <code>{{ v.application }}</code></span>{% endif %}</summary>
+    <div class="gsec-b"><dl class="facts">{% for label, value, key in answers %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{% include "applydesk/_answer_value.html" %}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl></div>
+  </details>
+  {% endfor %}
+</section>
 {% endif %}
 {% endblock %}

@@ -24,8 +24,9 @@ import zipfile
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
+from typing import cast
 
-from applydesk import dossier_fields, locks, sample_data, stages, workflow
+from applydesk import dossier_fields, locks, photos, sample_data, stages, versions, workflow
 from applydesk.applications import answered_form
 from applydesk.sample_data import Exercise
 
@@ -367,6 +368,33 @@ def viewed_answers(
             if c.prefill_mode == "show" and c.label and c.prefill in keys:
                 said[c.key] = (c.label, fields.get(c.prefill, "") or "—", "")
     return tuple(said[c.key] for c in every if c.key in said)
+
+
+def version_answers(
+    e: Exercise, kept: versions.Earlier, held: Mapping[str, photos.Held]
+) -> tuple[tuple[str, str, str], ...]:
+    """An earlier version's answers (segment AD3, R4), as `viewed_answers`
+    gives them, each question of the form that version answers. A picture is
+    shown while the application still holds the same one: a version keeps its
+    fingerprint alone, so one replaced or removed since says so."""
+    cards = sample_data.form_cards(e.public_id) if kept.form is None else kept.form.cards
+    out: list[tuple[str, str, str]] = []
+    for c in cards:
+        if not _asks(c):
+            continue
+        said = kept.answers.get(c.key, "")
+        text = "; ".join(cast(list[str], said)) if isinstance(said, list) else str(said)
+        key = ""
+        if c.type == "photo" and c.key in kept.pictures:
+            now = held.get(c.key)
+            if now is None:
+                text = "Picture since removed"
+            elif now.sha256 != kept.pictures[c.key]:
+                text = "Picture since replaced"
+            else:
+                key = c.key
+        out.append((c.label, text or "—", key))
+    return tuple(out)
 
 
 def question_keys(e: Exercise, a: sample_data.Application) -> frozenset[str]:
