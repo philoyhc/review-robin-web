@@ -44,6 +44,12 @@
 - **Rung 2 touched the exercise page after all** (2026-12-30): its card read *Applications have closed* for the two new refusals, so it gained their words.
 - **A draft moved to a newer version takes the field's value for a question linked since** (2026-12-30): left blank, the same submit would have cleared a field its applicant was never shown.
 - **A blank answer does not clear a field its question no longer fits** (2026-12-30), for the same reason: the draft never had its value.
+- **A gate before the Form closes neither withdrawal nor *Return to draft*** (2026-12-30): it held the dossier before there was an application.
+- **A *Show only* question is no column, view row or rule question of its own** (2026-12-30): its field already is one, with its own ceiling, and two could disagree.
+- **Evaluators' `/me` page opens for every Create dossiers dossier** (2026-12-30), with an application or none: AD5's operators-only (author, 2026-12-09) held only until this rung, and an evaluator paired with one had nothing to open.
+- **A gate before the Form cannot name its answers** (2026-12-30), as no view names what is written after its gate.
+- **A removed dossier's application is on no operator list** (2026-12-30), as its dossier is on none; the applicant's own page keeps it, and the status row still counts it as submitted.
+- **An answer to a question relinked from one field to another stands** (2026-12-30): it answers the question, whichever field it is written to.
 
 ## Blast radius (measured)
 
@@ -96,5 +102,6 @@ Taken 2026-12-08 at `4d5fbdd`.
 - `applydesk/spec/applications.md` — "The lobbies and the applicant's application": picking a dossier at *Start*, the form drawn from the dossier, write-back at submit; "The Form page": the *From the dossier* "not built" line goes; "The Dossiers page": one row per Create dossiers dossier with its application; the `/me` dossier page for a Create dossiers dossier.
 - `applydesk/spec/architecture.md` — `application.dossier_id`; `submissions` holding the pick and write-back; the new audit event; `dossiers.for_application` unchanged for a first Form.
 - `applydesk/spec/data_and_visibility.md` — section 2: a Form after *Create dossiers* writes to the dossiers made.
+- `applydesk/spec/permissions.md` — section on evaluators: a Create dossiers dossier's `/me` page is served.
 - `applydesk/guide/ad4_series.md` — the AD4F row's plan pointer, then its archive pointer (at close).
 - `applydesk/README.md` — a row for this plan while open.

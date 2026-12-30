@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import Select, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from applydesk import audit, db, form_store, people, sample_data
 from applydesk.form_store import Form
@@ -31,9 +31,15 @@ def day(when: datetime, zone: str) -> str:
 
 
 def from_row(
-    row: Application, person: Person, exercise_id: str, zone: str | None, dossier_id: str | None
+    row: Application,
+    person: Person,
+    exercise_id: str,
+    zone: str | None,
+    dossier_id: str | None,
+    for_dossier: str | None,
 ) -> sample_data.Application:
-    """A stored application in the shape the pages read."""
+    """A stored application in the shape the pages read: ``dossier_id`` the
+    dossier it made, ``for_dossier`` the live one it is for (segment AD4F)."""
     started = row.started_at.replace(tzinfo=row.started_at.tzinfo or UTC)
     submitted = (
         row.submitted_at.replace(tzinfo=row.submitted_at.tzinfo or UTC)
@@ -56,6 +62,7 @@ def from_row(
         # A draft has none to show (ruling 32); one returned to draft keeps
         # its row for its next submit (segment AD4D rung 5).
         dossier_id=(dossier_id or "") if row.state != "draft" else "",
+        for_dossier=(for_dossier or "") if row.dossier_id is not None else None,
         started_at=started,
         submitted_at=submitted,
         withdrawn_at=withdrawn,
@@ -64,23 +71,32 @@ def from_row(
 
 
 def _read(
-    query: Select[Application, Person, str, str | None, str],
+    query: Select[Application, Person, str, str | None, str, str],
 ) -> tuple[sample_data.Application, ...]:
     session = db.new_session()
     try:
         return tuple(
-            from_row(row, person, exercise_id, zone, dossier_id)
-            for row, person, exercise_id, zone, dossier_id in session.execute(query)
+            from_row(row, person, exercise_id, zone, dossier_id, for_dossier)
+            for row, person, exercise_id, zone, dossier_id, for_dossier in session.execute(query)
         )
     finally:
         session.close()
 
 
-def _query() -> Select[Application, Person, str, str | None, str]:
+def _query() -> Select[Application, Person, str, str | None, str, str]:
+    linked = aliased(Dossier)
     return (
-        select(Application, Person, Exercise.public_id, Exercise.timezone, Dossier.public_id)
+        select(
+            Application,
+            Person,
+            Exercise.public_id,
+            Exercise.timezone,
+            Dossier.public_id,
+            linked.public_id,
+        )
         .join(Person, Person.id == Application.person_id)
         .outerjoin(Dossier, Dossier.application_id == Application.id)
+        .outerjoin(linked, (linked.id == Application.dossier_id) & linked.retired_at.is_(None))
         .join(Exercise, Exercise.id == Application.exercise_id)
         .order_by(Application.id)
     )
@@ -98,11 +114,28 @@ def in_session(session: Session, exercise_id: int) -> tuple[sample_data.Applicat
     ``session``: for a write that reads what it has not yet committed
     (segment AD2P's reconcile)."""
     return tuple(
-        from_row(row, person, public_id, zone, dossier_id)
-        for row, person, public_id, zone, dossier_id in session.execute(
+        from_row(row, person, public_id, zone, dossier_id, for_dossier)
+        for row, person, public_id, zone, dossier_id, for_dossier in session.execute(
             _query().where(Application.exercise_id == exercise_id)
         )
     )
+
+
+def by_dossier(
+    apps: Iterable[sample_data.Application],
+) -> dict[str, sample_data.Application]:
+    """Each Create dossiers dossier's application (segment AD4F), by Dossier
+    ID: its draft or submitted one, of which it has at most one, else its
+    last withdrawn. ``apps`` are in the order they came in."""
+    out: dict[str, sample_data.Application] = {}
+    for app in apps:
+        if app.for_dossier and (
+            app.state != "Withdrawn"
+            or app.for_dossier not in out
+            or out[app.for_dossier].state == "Withdrawn"
+        ):
+            out[app.for_dossier] = app
+    return out
 
 
 def with_ids(public_ids: Iterable[str]) -> tuple[sample_data.Application, ...]:

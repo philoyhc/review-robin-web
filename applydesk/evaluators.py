@@ -73,9 +73,7 @@ def _paired(
         seen: dict[str, stages.Dossier] = {}
         for pair in stages.pairs_of(rows):
             dossier = pair.of.dossier
-            # A hand-made dossier has no `/me` page: operators only
-            # (author, 2026-12-09).
-            if dossier.application is None or not dossier.public_id:
+            if not dossier.public_id:
                 continue
             if pair.email and pair.email.strip().casefold() in mine:
                 seen.setdefault(dossier.public_id, dossier)

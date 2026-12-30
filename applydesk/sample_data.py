@@ -129,6 +129,10 @@ class Application:
     state: str  # Draft, Submitted, Withdrawn
     submitted: str  # the day it was submitted, else started: "3 Sep 2026"
     dossier_id: str
+    #: The Dossier ID of the Create dossiers dossier it is for (segment
+    #: AD4F), "" once that dossier is retired; None for an application of a
+    #: first Form, whose own dossier is ``dossier_id``.
+    for_dossier: str | None = None
     #: Stored (segment AD2J): when it was started, submitted (None for a draft)
     #: and withdrawn (None unless it was).
     started_at: datetime | None = None
@@ -1005,6 +1009,8 @@ def list_questions(
     a form version's cards (segment AD4B), else the live form's."""
     out: dict[str, ListQuestion] = {}
     for c in form_cards(exercise_id) if asked is None else asked:
+        if c.prefill_mode == "show":
+            continue  # it takes no answer; its field is read (segment AD4F)
         if c.kind == "field" and c.type == "list" and c.exclusive and c.key:
             options = tuple(o.strip() for o in c.options.split(",") if o.strip())
             out[c.key] = ListQuestion(c.key, c.label or "Untitled question", options)
@@ -1238,9 +1244,16 @@ def application(exercise_id: str, public_id: str) -> Application | None:
 
 
 def by_dossier(exercise_id: str, dossier_id: str) -> Application | None:
+    """The application whose dossier this is; for a Create dossiers
+    dossier, the submitted application for it (segment AD4F)."""
     if not dossier_id:
         return None
     return next(
-        (a for a in applications_of(exercise_id) if a.dossier_id == dossier_id),
+        (
+            a
+            for a in applications_of(exercise_id)
+            if a.dossier_id == dossier_id
+            or (a.for_dossier == dossier_id and a.state == "Submitted")
+        ),
         None,
     )

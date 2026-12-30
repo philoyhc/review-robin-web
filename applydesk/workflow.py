@@ -508,7 +508,15 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
     the mount.
     Only the email's kind's fields."""
     plan = stages.plan_of(exercise.public_id)
-    row = next((r for r in plan.rows if r.dossier.state == "Submitted"), None)
+    held = next(
+        (
+            (r, a)
+            for r in plan.rows
+            if (a := r.dossier.answered) is not None and a.state == "Submitted"
+        ),
+        None,
+    )
+    row = held[0] if held else None
     stage = next((st for st in plan.stages if any(c.key == email.item for c in st.columns)), None)
     outcome = next((c for c in plan.columns if c.key == email.item), None)
     panels = {p.key: p for p in sample_data.panels_of(exercise.public_id)}
@@ -530,7 +538,7 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
     every = {
         "applicant_name": row.dossier.name if row else "",
         "exercise_name": exercise.name,
-        "application_id": row.dossier.key if row else "",
+        "application_id": held[1].public_id if held else "",
         "closes": stages.closes_text(exercise.public_id),
         "stage_name": stage.label if stage else "",
         "outcome": (
@@ -565,21 +573,26 @@ def closed_by(exercise_id: str) -> dict[str, str]:
     returned to draft by the operator, until a gate holding its dossier
     completes (*Results in*), as the gate itself may go back to draft until
     then (ruling 48). By application: the first such gate's label, for
-    every submitted application it has closed."""
+    every submitted application it has closed. Only a gate after the Form
+    counts: one before a later Form (segment AD4F) held the dossier before
+    there was an application."""
     plan = stages.plan_of(exercise_id)
+    form = next((n for n, st in enumerate(plan.stages) if st.form), -1)
     completed = [
         c
-        for c in plan.columns
+        for st in plan.stages[form + 1 :]
+        for c in st.columns
         if isinstance(c, stages.Gate) and gate_sent(exercise_id, c.key)[0] == "Results in"
     ]
     out: dict[str, str] = {}
     for r in plan.rows:
-        if r.dossier.state != "Submitted":
+        app = r.dossier.answered
+        if app is None or app.state != "Submitted":
             continue
         for c in completed:
             cell = r.cells.get(c.key)
             if cell and cell.value == "Entered":
-                out[r.dossier.key] = c.label or f"Gate {c.number}"
+                out[app.public_id] = c.label or f"Gate {c.number}"
                 break
     return out
 

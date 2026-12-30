@@ -103,7 +103,7 @@
       <label class="dt-check g-req"><input type="checkbox" data-f="required"{% if c.required %} checked{% endif %}> Required</label>
       {# Who reads the answer is the Visibility page's (segment AD2V): the
          card names its ceiling, set there. #}
-      <span class="muted fc-vis" data-fc-vis>Who reads it is set on <a href="{{ vis_url }}">Visibility</a>{% if ceiling %}: {{ ceiling }}{% endif %}.</span>
+      <span class="muted fc-vis" data-fc-vis>{% if c.prefill and c.prefill_mode == "show" %}Its dossier field's readers are set on <a href="{{ vis_url }}">Visibility</a>.{% else %}Who reads it is set on <a href="{{ vis_url }}">Visibility</a>{% if ceiling %}: {{ ceiling }}{% endif %}.{% endif %}</span>
     </div>
     {{ foot(True) }}
   </div>

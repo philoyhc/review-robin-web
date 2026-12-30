@@ -2777,12 +2777,14 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
     # Segment AD4G (author, 2026-12-01): a Create dossiers dossier has a page
     # too, its entry and its fields where an application's would be.
     if is_public_id(dossier_id):
-        entry = next(
-            (h for h in dossiers.hand_rows(exercise.public_id) if h.dossier_id == dossier_id),
-            None,
-        )
+        entry = dossiers.hand_row(exercise.public_id, dossier_id)
         if entry is not None:
             held = next((r for r in plan.rows if r.dossier.public_id == dossier_id), None)
+            # Segment AD4F: the application a later Form took for it, its
+            # answers once submitted.
+            later = held.dossier.later if held else None
+            answered = held.dossier.answered if held else None
+            split = visibility_grid.evaluators_split(exercise, answered) if answered else ((), ())
             return render(
                 request,
                 "applydesk/operator/dossier.html",
@@ -2791,7 +2793,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
                 nav=exercise_nav(exercise.public_id, "dossiers"),
                 status=workflow.status_row(exercise),
                 exercise=exercise,
-                application=None,
+                application=later,
                 dossier_id=dossier_id,
                 entry=entry,
                 dfields=dossier_fields.of(exercise.public_id),
@@ -2799,7 +2801,9 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
                 columns=plan.columns,
                 cells=held.cells if held else {},
                 going_on=stages.going_on,
-                shown=(),
+                shown=split[0],
+                not_shown=split[1],
+                pictures=_dossier_pictures(request, exercise.public_id, dossier_id, answered),
                 # What some gate's view names (segment AD2V): its fields
                 # split by it, as an application's answers are.
                 seen_keys=visibility_grid.reader_keys(exercise, (), ()),
@@ -2824,14 +2828,19 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
         going_on=stages.going_on,
         shown=answered[0],
         not_shown=answered[1],
-        pictures={
-            key: url_path(
-                request,
-                f"/operator/exercises/{exercise.public_id}/dossiers/{dossier_id}/photos/{key}.jpg",
-            )
-            for key in photos.held_by(app.public_id)
-        },
+        pictures=_dossier_pictures(request, exercise.public_id, dossier_id, app),
     )
+
+
+def _dossier_pictures(
+    request: Request, exercise_id: str, dossier_id: str, app: sample_data.Application | None
+) -> dict[str, str]:
+    """Each picture the dossier's application holds, by question key, at
+    its route here; none without an application."""
+    if app is None:
+        return {}
+    base = f"/operator/exercises/{exercise_id}/dossiers/{dossier_id}/photos/"
+    return {key: url_path(request, f"{base}{key}.jpg") for key in photos.held_by(app.public_id)}
 
 
 @router.get(

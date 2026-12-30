@@ -148,15 +148,15 @@
       {# A draft has no dossier yet (ruling 32: minted at submit): it is
          named by its Application ID. A candidate's dossier (AD2F) has no
          application, so no state, date or answers. #}
-      {% set rid = d.key if d.state == "Draft" or not d.public_id else d.public_id %}{% set h = hand_minted.get(d.public_id) if not a else none %}
-      <tr{% if h %} data-entry="{{ h.entry_id }}"{% endif %} data-row data-ap-i="{{ loop.index0 }}" data-ap-app="{{ d.key }}" data-ap-name="{{ rid }}" data-status="{{ d.state }}" data-search="{{ (('' if d.state == 'Draft' else d.public_id ~ ' ') ~ (d.key ~ ' ' if a else '') ~ d.name ~ ' ' ~ d.email) | lower }}"{% if d.key in last %} data-last{% endif %}{% if d.key in rank %} data-rank="{{ rank[d.key] }}"{% endif %} data-answers="{{ (answers(a) if a else rule_view(h.fields if h else {})) | tojson | forceescape }}">
+      {% set rid = d.key if d.state == "Draft" or not d.public_id else d.public_id %}{% set h = hand_minted.get(d.public_id) if not a else none %}{# Segment AD4F: the application a later Form took for it. #}{% set la = d.later %}{% set fa = a or la %}
+      <tr{% if h %} data-entry="{{ h.entry_id }}"{% endif %} data-row data-ap-i="{{ loop.index0 }}" data-ap-app="{{ d.key }}" data-ap-name="{{ rid }}" data-status="{{ d.state }}"{% if fa %} data-form-app="{{ fa.public_id }}" data-app-state="{{ fa.state }}"{% endif %} data-search="{{ (('' if d.state == 'Draft' else d.public_id ~ ' ') ~ (fa.public_id ~ ' ' if fa else '') ~ d.name ~ ' ' ~ d.email) | lower }}"{% if d.key in last %} data-last{% endif %}{% if d.key in rank %} data-rank="{{ rank[d.key] }}"{% endif %} data-answers="{{ (answers(a) if a else dict(rule_view(h.fields if h else {}), **(answers(d.answered) if d.answered else {}))) | tojson | forceescape }}">
         {# A row per dossier, named by its Dossier ID, its application's ID
            under it (ruling 25; AD-89): the CSV still keys rows by
            Application ID. #}
         <td class="ap-first ap-id"><input type="checkbox" data-ap-tick aria-label="Tick {{ rid }}">
-          {% if not d.public_id %}<span class="muted">No dossier yet</span>{% elif d.state == "Submitted" or h %}<a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}"><code>{{ d.public_id }}</code></a>{% else %}<code>{{ d.public_id }}</code>{% endif %}{% if a %}<span class="ap-app">Application <code>{{ d.key }}</code></span>{% else %}<span class="ap-app">Created by hand{% if h and h.title %} · {{ h.title }}{% endif %}</span>{% endif %}</td>
+          {% if not d.public_id %}<span class="muted">No dossier yet</span>{% elif d.state == "Submitted" or h %}<a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}"><code>{{ d.public_id }}</code></a>{% else %}<code>{{ d.public_id }}</code>{% endif %}{% if a %}<span class="ap-app">Application <code>{{ d.key }}</code></span>{% else %}<span class="ap-app">Created by hand{% if h and h.title %} · {{ h.title }}{% endif %}</span>{% if la %}<span class="ap-app">Application <code>{{ la.public_id }}</code></span>{% endif %}{% endif %}</td>
         <td class="ap-who"><strong>{{ d.name }}</strong><span class="ap-mail">{% if verified_email(d.email) %}<span class="pl-addr" data-verified title="Matched to a directory account">{{ d.email }}</span>{% else %}{{ d.email }}{% endif %}</span></td>
-        <td class="ap-stat">{% if a %}{% with value = d.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% else %}<span class="chip chip-info">By hand</span>{% endif %}<span class="ap-note">{{ a.submitted if a else "" }}</span>{% if d.state == "Submitted" and d.key not in redraft_closed %}<button class="btn btn-alert btn-short ap-redraft" type="button" data-ap-redraft-one aria-label="Return {{ rid }} to draft">Return to draft</button>{% endif %}</td>
+        <td class="ap-stat">{% if a %}{% with value = d.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% else %}<span class="chip chip-info">By hand</span>{% if la %} {% with value = la.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% endif %}{% endif %}<span class="ap-note">{{ fa.submitted if fa else "" }}</span>{% if fa and fa.state == "Submitted" and fa.public_id not in redraft_closed %}<button class="btn btn-alert btn-short ap-redraft" type="button" data-ap-redraft-one aria-label="Return {{ rid }} to draft">Return to draft</button>{% endif %}</td>
         {{ dfield_cells(h) }}
         {% for r in plan.stages %}{% for c in r.columns %}{% set cell = row.cells[c.key] %}
           <td class="{{ 'ap-out' if c.via is not defined }} {{ 'ap-r' if loop.first }}" data-cell="{{ c.key }}"{% if cell.by_hand %} data-hand{% endif %}>
@@ -244,7 +244,7 @@
       }
     });
     var s = {}, hand = 0;
-    rows.forEach(function (r) { s[r.dataset.status] = (s[r.dataset.status] || 0) + 1; if (r.hasAttribute("data-entry")) hand += 1; });
+    rows.forEach(function (r) { var st = r.dataset.appState || r.dataset.status; s[st] = (s[st] || 0) + 1; if (r.hasAttribute("data-entry")) hand += 1; });
     root.querySelector('[data-ap-count="status"]').textContent = ["Submitted", "Draft", "Withdrawn"]
       .filter(function (k) { return s[k]; }).map(function (k) { return s[k] + " " + k.toLowerCase() + (k === "Draft" && s[k] !== 1 ? "s" : ""); })
       .concat(hand ? [hand + " by hand"] : []).join(" · ");  // "3 drafts" (AD-41)
@@ -503,7 +503,7 @@
     var q = search.value.trim().toLowerCase(), st = status.value, lastOnly = which.value === "last", n = 0;
     rows.forEach(function (r) {
       // By hand: Create dossiers' rows, minted or not (author, 2026-11-27).
-      var stOk = !st || (st === "hand" ? r.hasAttribute("data-entry") : r.dataset.status === st);
+      var stOk = !st || (st === "hand" ? r.hasAttribute("data-entry") : (r.dataset.appState || r.dataset.status) === st);
       var on = (!q || r.dataset.search.indexOf(q) >= 0) && stOk && (!lastOnly || r.hasAttribute("data-last"));
       r.hidden = !on;
       if (on) n += 1;
@@ -527,7 +527,7 @@
   function keyOf(r, col) {
     if (col === "dossier") return [r.dataset.status === "Draft" || r.dataset.status === "Entry" ? 1 : 0, r.dataset.apName];
     if (col === "applicant") return [r.querySelector(".ap-who strong").textContent.toLowerCase()];
-    if (col === "status") return [STATES[r.dataset.status], when(r.querySelector(".ap-stat .ap-note").textContent)];
+    if (col === "status") return [STATES[r.dataset.appState || r.dataset.status], when(r.querySelector(".ap-stat .ap-note").textContent)];
     if (col.indexOf("df:") === 0) {  // a dossier field (AD4G): blanks last, numbers as numbers
       var f = r.querySelector('[data-df-cell="' + col.slice(3) + '"]'), t = f ? f.dataset.v : "";
       return t === "" ? [1, 0, ""] : isFinite(t) ? [0, +t, ""] : [0, 0, t.toLowerCase()];
@@ -635,11 +635,11 @@
   }
   if (redraftBtn) {
     redraftBtn.addEventListener("click", function () {
-      redraft(ticked().filter(function (r) { return r.dataset.status === "Submitted"; }).map(function (r) { return r.dataset.apApp; }), redraftBtn);
+      redraft(ticked().filter(function (r) { return r.dataset.appState === "Submitted"; }).map(function (r) { return r.dataset.formApp; }), redraftBtn);
     });
     root.addEventListener("click", function (e) {
       var one = e.target.closest("[data-ap-redraft-one]");
-      if (one) redraft([one.closest("tr").dataset.apApp], one);
+      if (one) redraft([one.closest("tr").dataset.formApp], one);
     });
   }
   var setCol = root.querySelector("[data-ap-set-col]"), setVal = root.querySelector("[data-ap-set-val]");
@@ -951,7 +951,7 @@
       var lines = [["Application ID", "Applicant", "Email", "Status"].concat(heads.map(function (h) { return h.dataset.label; })).map(q).join(",")];
       rows.forEach(function (r) {
         if (r.hidden || r.dataset.status === "Entry") return;  // no dossier yet: nothing to key
-        var cells = [idOf(r), whoOf(r), r.querySelector(".ap-mail").textContent, r.dataset.status].concat(heads.map(function (h) {
+        var cells = [idOf(r), whoOf(r), r.querySelector(".ap-mail").textContent, r.dataset.appState || r.dataset.status].concat(heads.map(function (h) {
           // "-" for no status: plain ASCII survives a spreadsheet's round trip.
           var el = cellOf(r, h.dataset.col); return el ? (el.dataset.v === "—" ? "-" : el.dataset.v) : "";
         }));

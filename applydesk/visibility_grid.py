@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from applydesk import dossier_fields, sample_data, stages, visibility
+from applydesk import dossier_fields, dossiers, sample_data, stages, visibility
 
 #: An outcome's views, one per audience (ruling 38).
 AUDIENCES: tuple[tuple[str, str], ...] = (
@@ -64,7 +64,7 @@ class Item:
     key: str
     label: str
     note: str  # its kind, as the row says it
-    since: int  # the place of the gate or outcome that writes it; -1 for the form's and fields'
+    since: int  # the last gate or outcome before it is written; -1 if none is
     ceilinged: bool  # a form question or dossier field, which carries a ceiling
 
 
@@ -87,7 +87,11 @@ def _label(column: stages.Gate | stages.Outcome) -> str:
 
 def grid(exercise_id: str) -> Grid:
     """The exercise's items and views, in Process order."""
-    columns = stages.plan_of(exercise_id).columns
+    plan = stages.plan_of(exercise_id)
+    columns = plan.columns
+    # What is before a later Form (segment AD4F) is before its answers.
+    form = next((n for n, st in enumerate(plan.stages) if st.form), 0)
+    asked = sum(len(st.columns) for st in plan.stages[:form]) - 1
     views: list[View] = []
     later: list[Group] = []
     for at, column in enumerate(columns):
@@ -112,9 +116,15 @@ def grid(exercise_id: str) -> Grid:
             )
     questions = tuple(
         # A question's row is its title alone (author, 2026-12-11).
-        Item(c.key, c.label, "", -1, True)
+        Item(c.key, c.label, "", asked, True)
         for c in sample_data.form_cards(exercise_id)
-        if c.kind == "field" and c.type != "text" and c.label and c.key
+        if c.kind == "field"
+        and c.type != "text"
+        and c.label
+        and c.key
+        # *Show only* takes no answer: its field's own row says who reads it
+        # (segment AD4F).
+        and c.prefill_mode != "show"
     )
     fields = tuple(
         Item(f.key, f.label, "", -1, True) for f in dossier_fields.of(exercise_id) if f.key
@@ -225,7 +235,7 @@ def viewed_results(
     from applydesk import extract
 
     plan = stages.plan_of(exercise_id)
-    row = next((r for r in plan.rows if r.dossier.key == row_key), None)
+    row = stages.row_of(plan, row_key)
     cells = row.cells if row else {}
     entries, reasons = _stored_reasons(exercise_id, row.dossier.public_id if row else "")
     out: list[tuple[str, str]] = []
@@ -338,7 +348,7 @@ def candidate_view(views: visibility.Views, exercise_id: str, row_key: str) -> f
     released outcomes decided for them, in Process order, as their released
     results are (`stages.released_results`; the cumulative read)."""
     plan = stages.plan_of(exercise_id)
-    row = next((r for r in plan.rows if r.dossier.key == row_key), None)
+    row = stages.row_of(plan, row_key)
     decided = {
         c.key
         for c in plan.columns
@@ -375,17 +385,44 @@ def reader_keys(
     )
 
 
+def dossier_answers(
+    found: sample_data.Exercise,
+    entry: dossiers.HandRow,
+    app: sample_data.Application | None,
+    keys: frozenset[str],
+) -> tuple[tuple[str, str, str], ...]:
+    """What a reader seeing ``keys`` reads of a Create dossiers dossier
+    (segment AD4F), as `extract.viewed_answers` gives an application's: its
+    fields, then the answers of its submitted application, if any."""
+    from applydesk import extract
+
+    fields = tuple(
+        (f.label, dossier_fields.text(entry.fields.get(f.key)) or "—", "")
+        for f in dossier_fields.of(found.public_id)
+        if f.key in keys
+    )
+    return fields + (extract.viewed_answers(found, app, keys) if app is not None else ())
+
+
 def evaluators_split(
-    found: sample_data.Exercise, app: sample_data.Application
+    found: sample_data.Exercise,
+    app: sample_data.Application,
+    fields: Mapping[str, str] | None = None,
 ) -> tuple[tuple[tuple[str, str, str], ...], tuple[tuple[str, str, str], ...]]:
     """The answers some evaluator reads and those none does (segment
     AD2V), as the operator's dossier page and the applicant's own page
-    split them: by what any gate's view names (the seed, before a save)."""
+    split them: by what any gate's view names (the seed, before a save).
+    ``fields``: `extract.viewed_answers`'s, for the applicant's page, where
+    an answer written back to a field some view names is read there, so it
+    is one some evaluator reads (segment AD4F)."""
     from applydesk import extract
 
     shown = reader_keys(found, (), ())
-    every = extract.question_keys(found, app)
+    form = extract.answered_form(app.public_id) if fields is not None else None
+    if form is not None:
+        shown |= {c.key for c in form.cards if c.prefill_mode == "edit" and c.prefill in shown}
+    every = extract.question_keys(found, app) | frozenset(fields or ())
     return (
-        extract.viewed_answers(found, app, shown),
-        extract.viewed_answers(found, app, every - shown),
+        extract.viewed_answers(found, app, shown, fields),
+        extract.viewed_answers(found, app, every - shown, fields),
     )

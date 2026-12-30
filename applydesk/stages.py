@@ -419,13 +419,24 @@ class Dossier:
     ``key`` is the row's handle, its application's ID, else the dossier's
     own; ``public_id`` the Dossier ID, "" for a draft (ruling 32);
     ``name`` and ``email`` its candidate's. ``application`` is None for a
-    candidate's dossier (rung 5), which has no state, date or answers."""
+    candidate's dossier (rung 5), which has no state or date of its own.
+    ``later`` is the application a later Form took for a candidate's
+    dossier (segment AD4F): the dossier stands without it, before and after."""
 
     key: str
     public_id: str
     name: str
     email: str
     application: Application | None = None
+    later: Application | None = None
+
+    @property
+    def answered(self) -> Application | None:
+        """The application whose answers the dossier carries: the one that
+        made it, or a later Form's once submitted (segment AD4F)."""
+        if self.application is not None:
+            return self.application
+        return self.later if self.later is not None and self.later.state == "Submitted" else None
 
     @property
     def state(self) -> str:
@@ -850,16 +861,20 @@ def plan_of(exercise_id: str) -> Plan:
     saved it, its stored stages and its stored cells (segment AD2H,
     `cells.rows_of`), a sample's as any other's: the seed stores both. A
     rule's form condition names its question by key (``form_keyed``)."""
-    apps = sample_data.applications_of(exercise_id)
+    every = sample_data.applications_of(exercise_id)
+    # One for a Create dossiers dossier is on that dossier's row, never a row
+    # of its own (segment AD4F).
+    apps = tuple(a for a in every if a.for_dossier is None)
     saved = _stored_stages(exercise_id)
     if saved is not None:
-        from applydesk import cells, dossiers  # they read the store this module builds on
+        from applydesk import applications, cells, dossiers  # they read this module
 
         saved = form_keyed(saved, exercise_id)
         # Create dossiers' dossiers (AD2F), after the applications, on a sample's
         # saved timeline as on any other (Codex on #4246).
+        later = applications.by_dossier(every)
         theirs = tuple(
-            Dossier(public_id, public_id, name, email)
+            Dossier(public_id, public_id, name, email, later=later.get(public_id))
             for public_id, name, email in dossiers.candidate_rows(exercise_id)
         )
         columns = tuple(c for st in saved for c in st.columns)
@@ -1301,9 +1316,10 @@ def submitted_rank(rows: tuple[Row, ...]) -> dict[str, int]:
     each applicant" in a gate's rule (author, 2026-11-13)."""
     by_applicant: dict[str, list[tuple[datetime, str]]] = {}
     for r in rows:
-        a = r.application
+        a = r.dossier.answered
         if a is not None and a.state == "Submitted":
-            by_applicant.setdefault(a.email.lower(), []).append(_newest(a, a.submitted_at))
+            when = _newest(a, a.submitted_at)[0]
+            by_applicant.setdefault(a.email.lower(), []).append((when, r.dossier.key))
     return {
         app_id: rank
         for subs in by_applicant.values()
@@ -1856,7 +1872,7 @@ def assignments(
             for e, _ in held:
                 load[e.casefold()] = load.get(e.casefold(), 0) + 1
             offers = tuple(
-                named(d.application, s.ref)
+                named(d.answered, s.ref)
                 if s.kind == "nominated"
                 else tuple(e for _, e in panels.get(s.ref, {"name": "", "members": []})["members"])
                 for s in sources
@@ -1875,7 +1891,7 @@ def assignments(
             rows.append(Assignment(d, (), total.min, ()))
             continue
         offers = tuple(
-            named(d.application, s.ref)
+            named(d.answered, s.ref)
             if s.kind == "nominated"
             else tuple(e for _, e in panels.get(s.ref, {"name": "", "members": []})["members"])
             for s in sources
@@ -1903,12 +1919,26 @@ def _spread(
     )
 
 
+def row_of(plan: Plan, key: str) -> Row | None:
+    """The row of a dossier by its handle (`Dossier.key`), or by the ID of
+    the later Form's application it carries (segment AD4F)."""
+    return next(
+        (
+            r
+            for r in plan.rows
+            if r.dossier.key == key
+            or (r.dossier.later is not None and r.dossier.later.public_id == key)
+        ),
+        None,
+    )
+
+
 def released_results(exercise_id: str, public_id: str) -> tuple[tuple[str, str, str], ...]:
     """An application's results released to applicants (ruling 41, AD-28):
     (outcome, its value, when), in timeline order; none until released,
     and none undecided. Read from Dossiers' cells; AD7 stores them."""
     plan = plan_of(exercise_id)
-    row = next((r for r in plan.rows if r.dossier.key == public_id), None)
+    row = row_of(plan, public_id)
     out: list[tuple[str, str, str]] = []
     for c in plan.columns:
         if not isinstance(c, Outcome) or not c.released:

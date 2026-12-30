@@ -62,6 +62,15 @@ Operator holds two dossiers).
 - [ ] **A dossier removed.** Start *Semester 1*, then on Dossiers tick that
   entry and *Remove ticked*: the draft's page says *Dossier removed.* above
   the form, and *Submit* is refused with the answers kept.
+- [ ] **One row on Dossiers.** After *Semester 2* is submitted, its row holds
+  *By hand* and *Submitted* side by side without crowding, the Application ID
+  under *Created by hand*, and *Return to draft*. The Status filter finds it
+  under *Submitted* and *By hand* alike. *Return to draft* on that row, and
+  *Return ticked to draft* with it ticked, turn the chip to *Draft*.
+- [ ] **The dossier's pages.** Its ID on Dossiers opens *Created by hand* and
+  *Application* cards, then fields and answers together; *View as evaluators
+  see it* opens a page titled by the entry, showing *None* until the
+  Visibility page opens a field or question to the gate's evaluators.
 
 ### Nominated evaluators (#4495)
 
