@@ -737,7 +737,7 @@ stated here.
 - **Applying** (`applydesk/submissions.py`; the routes are `routes_me.py`'s).
   - **Start.** The exercise page's *Apply* card offers *Start an application*
     (Primary; *Continue your draft* while one is open) to someone for whom
-    `submissions.startable` holds: they may apply (`eligibility.may_apply`),
+    `submissions.start_refusal` is empty: they may apply (`eligibility.may_apply`),
     the form is open, a version is published and, with no draft to continue,
     they are under *Max dossiers per person* ("How many"). Otherwise the card
     says why (not admitted, no published form, closed, at the maximum). The post
@@ -747,6 +747,13 @@ stated here.
     `no_form`, `at_most`), never text from the query. A person has one open draft per
     exercise: *Start* returns it, and two clicks at once make one (the person's
     row is locked `FOR NO KEY UPDATE`).
+  - **For a dossier.** Where the Form follows *Create dossiers*, each
+    application is for one of the person's dossiers there (`picking.offered`:
+    minted, its entry not removed), fixed at start. With one free, *Start* takes
+    it. A dossier is free while no application for it is a draft or submitted;
+    withdrawing one frees it. A person so holds one draft or submitted
+    application per dossier, and *Max dossiers per person* is not applied. The
+    draft starts with each *Pre-fill, editable* question's field value.
   - **The window.** The form takes a save or a submit only while Home's *Open
     form* has opened it (`workflow.form_state`) and the stored close time, the
     stage's end, has not passed, to the
@@ -826,7 +833,7 @@ stated here.
   - **The typeahead** (`GET /me/exercises/<id>/people?pool=<pool>&q=<text>`,
     `routes_me.people_search`) answers JSON, `{"people": [[name, email], …]}`,
     at most 20. It is a 404 unless the exercise shows on `/me` to the person
-    and Start is offered to them (`submissions.start_refusal` empty), and
+    and Start is offered to them (`submissions.workable`), and
     unless `pool` is one a *Select people* question of the published form names
     (`submissions.people_pools`). A panel pool offers the members whose name
     or address holds the text; the institution offers the directory's people

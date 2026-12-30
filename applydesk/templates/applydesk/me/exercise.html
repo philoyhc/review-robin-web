@@ -26,6 +26,10 @@
       <p>Applications are open, but you are not among those who may apply.</p>
     {% elif start_refusal == "at_most" %}
       <p>You already hold the most applications this exercise allows. Withdrawing one frees a place.</p>
+    {% elif start_refusal == "none_free" %}
+      <p>Each of your dossiers here already has an application. Withdrawing one frees its dossier.</p>
+    {% elif start_refusal == "no_dossier" %}
+      <p>Applications are open, but your dossiers here are not ready yet.</p>
     {% elif form_state(exercise) == "Open" and start_refusal == "no_form" %}
       <p>Applications are open, but the form is not published yet.</p>
     {% elif form_state(exercise) == "Draft" %}
