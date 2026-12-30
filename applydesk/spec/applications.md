@@ -1174,6 +1174,36 @@ archived exercise has no such card.
   or Completed, *Reopen* from Closed, *Archive* from Draft or Closed, *Restore*
   from Archived. Any other is refused with a key.
 
+### Changes for applicants
+
+`applydesk/changes.py` (segment AD3, R5 and R6) records four changes to an
+exercise once its form has opened, though the form be taken off the timeline since:
+
+| Change | Concerns |
+|---|---|
+| The closing date moves: the form's stage's end, or the timezone it is read in | A submitted application, a draft, and anyone invited or named on *Create dossiers*, whether they begin before or after it |
+| The form is republished with its questions changed (order does not count, nor do headings, text and *Show only* questions, which take no answer) | A submitted application, a draft |
+| *Results expected* changes | A submitted application |
+| The exercise is closed before every outcome is released, or with none set up, or reopened after people were told that | A submitted application, a draft |
+
+- **Whom it concerns** is worked out on read, from those who began,
+  or were named, before the change (for *Results expected*, first submitted
+  before it), and stays with them if they submit later or again. A withdrawn
+  application is not concerned.
+- **One entry per kind** until it is told. A further change updates it, keeping
+  what people last knew; a change back to that takes it off. The audit trail keeps
+  each (`exercise.change_noted`).
+- **Home** lists them on a **Changes for applicants** card, above *Close
+  exercise*: what changed, when, by whom, and how many people it concerns. No
+  card shows with none. The applicant's exercise page lists those that concern
+  the reader under *What has changed*, without who made them or a close's reason.
+- **A closing date** is listed only while it governs: not once the form is
+  closed by hand or the exercise is closed, nor while its stage is in draft or
+  the form is off the timeline. It
+  stays listed after the date passes.
+- **Nothing is emailed.** AD7 sends what is not yet told and marks it told
+  (`told_at`), or an operator dismisses it (`dismissed_at`); nothing sets either yet.
+
 ### The timeline
 
 Drawn from Process's stages by `applydesk/timeline.py` (the participant-safe
@@ -1294,7 +1324,7 @@ or its stage's end has passed.
 ### Details
 
 Name, Exercise code, Description (`Exercise.summary`), Help contact,
-Timezone and Blind review, locked until *Unlock*. A Help
+Timezone, *Results expected* and Blind review, locked until *Unlock*. A Help
 contact or Timezone left unset reads the operator settings' default
 (`DEFAULT_HELP_CONTACT`, `DEFAULT_TIMEZONE`) followed by *· the default*
 (`help_contact(e)` / `timezone(e)`, template globals in `applydesk/web.py`).
@@ -1315,6 +1345,10 @@ Unlocked, each is a field with a line saying where it is used.
   server's to refuse, saying *<code> is already another live exercise's
   code* and naming no exercise, and *Restore* on the Archive likewise says
   the code *is now another live exercise's code*.
+- **Results expected** is applicants' estimate, as typed (*Early March 2027*): at
+  most 80 characters, runs of spaces made one, and it stays editable after
+  publishing ("Changes for applicants"). The timeline and the applicant's
+  exercise page show it. *Duplicate settings only* does not copy it.
 - A published exercise's Exercise code is fixed, saying so; changing it
   waits for re-publishing (G2). Who may apply is not Details': the Form's
   item holds it ("The Process page").
@@ -1333,7 +1367,8 @@ Unlocked, each is a field with a line saying where it is used.
   An accepted save returns the new revision, which the page then names; a save
   that changes nothing leaves the revision alone. A change is audited
   `exercise.details_changed`.
-- **Unset is NULL**, never the text *Not set*, which the page prints: a Help
+- **Unset is NULL**, never the text *Not set*. The page prints *Not set* for
+  *Results expected*; a Help
   contact or Timezone left unset, or chosen as the default, is stored unset
   and reads the operator settings' default followed by *· the default*.
 - Process shows Help contact and Timezone read-only.

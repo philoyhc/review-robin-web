@@ -126,6 +126,7 @@ def _good(**changes: Any) -> dict[str, Any]:
         "code": "RA-2027",
         "description": "Look after a house of residents.",
         "contact": "",
+        "expected": "December 2026",
         "timezone": sample_data.DEFAULT_TIMEZONE,
         "eligibility": "Open to all signed in",
         "blind": False,  # RA-2027's, fixed now a gate's stage is published

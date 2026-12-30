@@ -395,6 +395,7 @@ def test_a_draft_published_by_its_stages_fixes_its_code() -> None:
         "code": "NEW-CODE",
         "description": shown.summary,
         "contact": shown.help_contact,
+        "expected": "",
         "timezone": shown.timezone or sample_data.DEFAULT_TIMEZONE,
         "eligibility": shown.eligibility,
         "blind": shown.blind,

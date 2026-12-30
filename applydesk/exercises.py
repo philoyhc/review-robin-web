@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, locks, operators, photos, sample_data, standing
+from applydesk import audit, changes, db, locks, operators, photos, sample_data, standing
 from applydesk.ids import generate_public_id
 from applydesk.models import Exercise, ExerciseTag, Person
 
@@ -48,6 +48,7 @@ class Settings:
     blind: bool
     help_contact: str | None
     timezone: str | None
+    expected_outcome: str | None
     tags: tuple[str, ...]
     created_at: datetime
     revision: int
@@ -150,6 +151,7 @@ def settings_of(session: Session, exercise: Exercise) -> Settings | None:
         blind=exercise.blind,
         help_contact=exercise.help_contact,
         timezone=exercise.timezone,
+        expected_outcome=exercise.expected_outcome,
         tags=tags_of(session, exercise),
         created_at=exercise.created_at,
         revision=exercise.revision,
@@ -174,6 +176,7 @@ def overlay(sample: sample_data.Exercise, settings: Settings | None) -> sample_d
         blind=settings.blind,
         help_contact=settings.help_contact or "",
         timezone=settings.timezone or "",
+        expected_outcome=settings.expected_outcome or NOT_SET,
         tags=settings.tags,
         # In the exercise's own timezone, as the sample writes it.
         created=created.astimezone(
@@ -268,6 +271,7 @@ def _from_sample(sample: sample_data.Exercise) -> dict[str, object]:
         "blind": sample.blind,
         "help_contact": sample.help_contact or None,
         "timezone": sample.timezone or None,
+        "expected_outcome": None if sample.expected_outcome == NOT_SET else sample.expected_outcome,
     }
 
 
@@ -317,7 +321,16 @@ class Refused(Exception):
 
 
 #: The fields Details' *Lock* saves, in the order the audit lists them.
-DETAILS = ("name", "code", "description", "eligibility", "blind", "help_contact", "timezone")
+DETAILS = (
+    "name",
+    "code",
+    "description",
+    "eligibility",
+    "blind",
+    "help_contact",
+    "timezone",
+    "expected_outcome",
+)
 
 
 def details_from_page(fields: dict[str, Any]) -> dict[str, Any]:
@@ -334,6 +347,7 @@ def details_from_page(fields: dict[str, Any]) -> dict[str, Any]:
         "blind": bool(fields["blind"]),
         "help_contact": fields["help_contact"] or None,
         "timezone": None if zone == sample_data.DEFAULT_TIMEZONE else zone,
+        "expected_outcome": fields["expected_outcome"] or None,
     }
 
 
@@ -399,6 +413,7 @@ def save_details(
         from applydesk import process_store  # it reads the pages' exercises
 
         process_store.keep_form_closed(session, exercise, values["timezone"], actor)
+    closing_was = changes.closing_at(session, exercise)
     for name, value in values.items():
         setattr(exercise, name, value)
     exercise.code_key = _key(values["code"])
@@ -412,6 +427,12 @@ def save_details(
         payload=audit.changes(changed),
         context={"revision": exercise.revision},
     )
+    # What applicants hear of (segment AD3, R5): the estimate, and the
+    # closing date where a new timezone moves it.
+    was, now = (v["expected_outcome"] or "" for v in (before, values))
+    changes.note(session, exercise, changes.RESULTS_EXPECTED, was, now, actor)
+    closing_now = changes.closing_at(session, exercise)
+    changes.note(session, exercise, changes.CLOSING_DATE, closing_was, closing_now, actor)
     return exercise.revision
 
 
@@ -747,19 +768,20 @@ def close(
     session: Session,
     public_id: str,
     actor: operators.Actor,
-    now: Callable[[], tuple[str, tuple[str, ...]]],
+    now: Callable[[], tuple[str, tuple[str, ...], bool]],
     *,
     anyway: bool,
     reason: str,
 ) -> None:
     """*Close exercise* (Owner-only; segment AD3, R8): read-only for its
     operators until *Reopen exercise*. ``now``, asked under the exercise's
-    lock, gives its state and what is outstanding, in words; anything
+    lock, gives its state, what is outstanding, in words, and whether that
+    includes a result not yet released, which applicants are told of; anything
     outstanding asks for the tick (``anyway``) and a reason, kept in the
     audit trail. Its gates' Review Robin sessions are left as they are."""
     exercise = _locked(session, public_id)
     _owned(session, exercise, actor)
-    state, outstanding = now()
+    state, outstanding, unreleased = now()
     state = _stored_state(exercise) or state
     if (no := standing.refusal("close", state)) is not None:
         raise Refused(no.message, key=no.key)
@@ -777,6 +799,8 @@ def close(
         payload=audit.counts(outstanding=len(outstanding)),
         reason=(why or None) if outstanding else None,
     )
+    if unreleased:
+        changes.note(session, exercise, changes.CLOSED, "open", "closed", actor.person)
 
 
 def reopen(session: Session, public_id: str, actor: operators.Actor) -> None:
@@ -793,6 +817,7 @@ def reopen(session: Session, public_id: str, actor: operators.Actor) -> None:
     audit.write_event(
         session, event_type="exercise.reopened", actor=actor.person, exercise=exercise
     )
+    changes.note_reopened(session, exercise, actor.person)
 
 
 def closed_by(public_id: str) -> str:

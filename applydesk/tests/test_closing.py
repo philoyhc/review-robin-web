@@ -142,7 +142,12 @@ def test_only_an_owner_closes_or_reopens() -> None:
         nobody = operators.Actor(None)
         for move in (
             lambda: exercises.close(
-                session, PUBLISHED, nobody, lambda: ("Completed", ()), anyway=False, reason=""
+                session,
+                PUBLISHED,
+                nobody,
+                lambda: ("Completed", (), False),
+                anyway=False,
+                reason="",
             ),
             lambda: exercises.reopen(session, PUBLISHED, nobody),
         ):
@@ -173,7 +178,7 @@ def test_every_move_from_every_state(move: str, state: str) -> None:
 
         def go() -> None:
             if move == "close":
-                now = lambda: (state, ())  # noqa: E731
+                now = lambda: (state, (), False)  # noqa: E731
                 exercises.close(session, PUBLISHED, actor, now, anyway=False, reason="")
             elif move == "archive":
                 exercises.archive(session, [PUBLISHED], actor, lambda _: state == "Draft")

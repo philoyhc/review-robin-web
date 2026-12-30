@@ -16,6 +16,7 @@ from starlette.datastructures import FormData, UploadFile
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from applydesk import (
+    changes,
     clock,
     db,
     directory,
@@ -119,6 +120,7 @@ def exercise(request: Request, exercise_id: str) -> Response:
         names=me_lobby.names(mine),
         since=me_lobby.since,
         results=stages.released_results,
+        changed=changes.concerning(found.public_id, _person(request)),  # segment AD3, R6
         form_state=workflow.form_state,
         form_closed=workflow.form_closed,
         # Segment AD4C: offered to someone who may apply while it is open.

@@ -129,6 +129,20 @@ picture. **The pictures go for good, so use one made for this.**
   read-only* and links the Archive, and none says to reopen it.
 - [ ] An exercise with no pictures archives without asking.
 
+### Results expected, and changes for applicants (AD3 rung 7)
+
+On a published exercise whose form is open, with an application of your own
+submitted:
+
+- [ ] On Details, *Unlock*, type *Results expected* (*Early March 2027*), *Lock*.
+  The exercise page says *Results expected Early March 2027 (an estimate)*.
+- [ ] Home gains a *Changes for applicants* card, saying what changed, when, by
+  you, and how many people it concerns. The exercise page lists the same
+  change under *What has changed*, without your name.
+- [ ] Move the form's stage's end on Process: a second line appears on both.
+  Move it back: that line goes.
+- [ ] Clear *Results expected* and *Lock*: its line goes too, as nobody was told.
+
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
 
 - [ ] **New exercise.** On the Lobby, *New exercise*, name it, *Create*: its

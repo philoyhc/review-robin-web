@@ -148,6 +148,8 @@ class Exercise(Base):
     )
     help_contact: Mapped[str | None] = mapped_column(String(320))
     timezone: Mapped[str | None] = mapped_column(String(64))
+    # *Results expected* (ruling 40): applicants' estimate, as typed.
+    expected_outcome: Mapped[str | None] = mapped_column(String(80))
     created_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("person.id", name="fk_exercise_created_by")
     )
@@ -191,6 +193,39 @@ class Exercise(Base):
     dossiers_per_person: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default="1"
     )
+
+
+class ExerciseChange(Base):
+    """A change to a published exercise that people are told about (segment
+    AD3, R5 and R6; `changes`): its ``kind``, what it was when people last
+    knew and what it is now, when and by whom it last moved. One entry per
+    kind until it is told, or dismissed with *Nothing to send* (AD7)."""
+
+    __tablename__ = "exercise_change"
+    __table_args__ = (
+        Index(
+            "uq_exercise_change_untold",
+            "exercise_id",
+            "kind",
+            unique=True,
+            sqlite_where=text("told_at IS NULL AND dismissed_at IS NULL"),
+            postgresql_where=text("told_at IS NULL AND dismissed_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("exercise.id", name="fk_exercise_change_exercise"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    before: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    after: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    changed_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id", name="fk_exercise_change_changed_by")
+    )
+    told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ExerciseTag(Base):

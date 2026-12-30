@@ -70,13 +70,16 @@ def is_draft(public_id: str) -> bool:
     return found is not None and locks.is_draft(exercises.stored(found))
 
 
-def now(public_id: str) -> tuple[str, tuple[str, ...]]:
-    """The exercise's state by its stages and what is outstanding, read
+def now(public_id: str) -> tuple[str, tuple[str, ...], bool]:
+    """The exercise's state by its stages, what is outstanding, and whether
+    an outcome is still to release (or none is set up yet), read
     afresh for `exercises.close`, which asks under the exercise's lock."""
     found = sample_data.exercise(public_id)
     if found is None:
-        return "Draft", ()
+        return "Draft", (), False
     e = exercises.stored(found)
     state = "Draft" if locks.is_draft(e) else locks.exercise_status(e)
     card = of(e, locks.stage_rows(e))
-    return state, card.outstanding if card is not None else ()
+    outcomes = [c for c in stages.plan_of(public_id).columns if isinstance(c, stages.Outcome)]
+    unreleased = not outcomes or any(not c.released for c in outcomes)
+    return state, card.outstanding if card is not None else (), unreleased
