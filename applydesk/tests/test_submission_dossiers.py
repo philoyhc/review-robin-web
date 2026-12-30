@@ -76,8 +76,12 @@ def test_a_submit_mints_its_dossier_and_a_draft_has_none(session: Session, open_
     page = client.get(f"/applydesk/operator/exercises/{open_form}/dossiers").text
     assert dossier.public_id in page
     # Extract's applications file carries it too (the cold read).
+    # Its download is audited, and SQLite refuses that write while this
+    # session's reads are open.
+    minted = dossier.public_id
+    session.rollback()
     extract = client.get(f"/applydesk/operator/exercises/{open_form}/extract/applications.csv")
-    assert extract.status_code == 200 and dossier.public_id in extract.text
+    assert extract.status_code == 200 and minted in extract.text
 
 
 def test_a_dossier_held_is_kept(session: Session, open_form: str) -> None:
