@@ -427,7 +427,7 @@ def _save(
             # keeps the draft from being submitted (segment AD4E). The
             # application is locked and its revision checked before any is
             # written, so two first saves take turns (Codex on #4440).
-            row = submissions.guard(session, row, opened)
+            row = submissions.guard(session, exercise, row, opened)
             photo_refused = _pictures(session, exercise, row, person, form, pictures or {})
             if photo_refused:
                 action = "save"
