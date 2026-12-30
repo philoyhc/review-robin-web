@@ -63,6 +63,25 @@ Taken 2026-12-08 at `4d5fbdd`.
 | Non-test modules joining a dossier to its source | 5 | `grep -rln "Dossier.application_id\|Dossier.candidate_id" applydesk --include=*.py \| grep -v tests` |
 | Test files calling `submissions` or `eligibility` | 14 | `grep -rln "submissions\.\|eligibility\." applydesk/tests` |
 
+## Status
+
+**Closed 2026-12-30** (#4437 plan, #4540–#4543 rungs 2–5, #4544 the Visibility warning, then the close). The ladder ran as planned. The author's browser checks, all passed, were on 2026-12-30.
+
+Where it moved from the plan:
+
+- **The seed's scenario landed in rung 3**, not at the close, as an exercise of its own.
+- **Rung 2 touched the exercise page**, for the words of its two refusals.
+- **A warning was added after the browser check** (author, 2026-12-30). A question's ceiling does not bind the field its answer is written to: each keeps its own setting. The Visibility page flags a field shown to someone the question's ceiling bars.
+
+**Reads:** three by `diff-reviewer`, no blockers.
+- Rungs 2–4: six findings, five fixed; declined, that an answer to a relinked question should not stand ("Judgment calls").
+- Rung 5: seven findings, five fixed, one recorded as a judgment call, one put to the author, who ruled the warning above.
+- The warning: three findings, all fixed (a long title could not wrap; an untitled question was flagged by the server and not the script; the module map).
+
+**Codex** found one defect, in rung 4: a draft from before the link lost its form when no dossier was free. Fixed there.
+
+**`spec-writer` at close:** no contradiction. It corrected lines the later Form had made untrue: the per-person maximum and one draft at a time hold only where the Form is first, and a field's values come from submit as well as the CSV.
+
 ## PR ladder
 
 1. **Plan** (this file), its README row and the series' AD4F row. Prose only.

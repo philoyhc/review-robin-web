@@ -59,7 +59,7 @@ Hiding a name is separate from the views, which govern items.
 | The gate's own page, to operators | Dossier ID | Dossier ID |
 | What Review Robin receives | Dossier ID | Dossier ID |
 
-- **Otherwise** Review Robin receives the application ID, or the Dossier ID where the dossier has no application.
+- **Otherwise** Review Robin receives the application ID, or the Dossier ID for a *Create dossiers* dossier, whatever application a later Form takes for it.
 - **Extracted files** can name applicants or carry Dossier IDs, as the operator chooses. A gate's file starts on Dossier IDs; outcomes start on names unless the exercise is blind; *Extract all data* starts on names unless the exercise is blind or any gate is confidential. `applications.csv` always names them.
 - **The *Alias key*** maps Dossier IDs back to applicants. It is a file made when asked for, for operators, never part of *Extract all data*, and Review Robin never receives it.
 

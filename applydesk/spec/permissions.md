@@ -153,7 +153,9 @@ records:
 - **Who may start, save or submit.** Only the application's own applicant,
   and on every move, not only the first: they must still be admitted
   (`eligibility.may_apply`) and the form must be open (*Open form* given, any
-  stored close time not passed). A removed invitee's draft stays readable and
+  stored close time not passed). After *Create dossiers*, *Start* takes only
+  the person's own free dossier, and a removed one's draft cannot be submitted
+  ("Applying"). A removed invitee's draft stays readable and
   can no longer be saved or submitted. Starting needs the exercise page's own
   reach (`participant.may_see`). Each is a same-site post, refused on the
   server whatever the page showed; a refusal is said in words, and a post for
