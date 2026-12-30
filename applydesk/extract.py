@@ -376,7 +376,7 @@ def version_answers(
     """An earlier version's answers (segment AD3, R4), as `viewed_answers`
     gives them, each question of the form that version answers. A picture is
     shown while the application still holds the same one: a version keeps its
-    fingerprint alone, so one replaced or removed since says so."""
+    fingerprint alone, so one replaced, removed or deleted since says so."""
     cards = sample_data.form_cards(e.public_id) if kept.form is None else kept.form.cards
     out: list[tuple[str, str, str]] = []
     for c in cards:
@@ -391,6 +391,8 @@ def version_answers(
                 text = "Picture since removed"
             elif now.sha256 != kept.pictures[c.key]:
                 text = "Picture since replaced"
+            elif now.deleted_at is not None:  # with its exercise's archiving
+                text = "Picture deleted"
             else:
                 key = c.key
         out.append((c.label, text or "—", key))

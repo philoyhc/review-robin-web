@@ -182,7 +182,7 @@ existing transfers have no note) and `ad3b1_exercise_closed.py` (revision
 | `exercise` (`Exercise`) | `public_id`, unique, and `created_at`; `name`, `code` and `code_key` (the code casefolded), `description`, `eligibility` (`open`, `invitation` or NULL), `blind`, `help_contact` and `timezone` (NULL takes the operator settings' default), `created_by_id` (the person who made it), `closed_at` and `closed_by_id` (an Owner's *Close exercise*, cleared by *Reopen*; segment AD3), `archived_at`, `deleted_at`, `revision` ("Exercises") and `process_revision` ("Process") and `panels_revision` (0 until Panels is first saved) and `dossiers_revision` ("Cells"; 0 until Dossiers is first saved) and `sends_saved` ("Emails"; false until Process first records its ticks), and `dossiers_per_person` (the Form's *Max dossiers per person*, 1 to 20, 1 by default), and the form's `form_title`, `form_description` and `form_revision` ("Form") |
 | `application` (`Application`) | One application: `public_id` (unique), `exercise_id`, `person_id` (the applicant; a pending person until they sign in), `name` (as the applicant gave it; a pending person has none), `title`, `state` (`draft`, `submitted` or `withdrawn`), `started_at`, `submitted_at` (kept when withdrawn), `withdrawn_at`, `withdraw_reason`, `form_revision` (the exercise's when it was submitted; NULL for a draft), `form_version_id` (the `form_version` it answers; NULL for one from before versions), `answers` (JSON: question key to text, or a list for a *Choose any* or *Select people* answer; NULL for a seeded one, whose answers are derived) and `revision` (0 at start, raised by every save: the guard against a save from an older page) and `dossier_id` (the Create dossiers `dossier` it is for, set at start and never changed; NULL where the Form is the first item, and on one older than the column). Rows are in the order applications came in (`id`); none is deleted. Migration `applydesk/alembic/versions/ad2j1_applications.py`, revision `ad2j1applications` after `ad2s1gatescale` |
 | `application_version` (`ApplicationVersion`) | An application as it was submitted: `application_id`, `number` (1, 2, … per application; (application, `number`) unique, `uq_application_version_number`), `answers`, `pictures` (each photo question's `sha256`, not the picture), `form_version_id` and `submitted_at`. Written by `versions.keep` in the submit's own transaction, never changed or deleted; a sample's application, whose answers are derived, has none |
-| `application_photo` (`ApplicationPhoto`) | A photo question's answer ("Photo answers"): `application_id`, `question_key` (`q<n>`; (application, key) unique, `uq_application_photo_question`), `file_name` (the upload's own name, never a path), `kept_as` (`photo` or `document`: the size it was kept at), `content_type` (`image/jpeg`), `width`, `height`, `sha256` (the JPEG's, its `ETag`), `content` (the JPEG, `LargeBinary`) and `saved_at`. Migration `applydesk/alembic/versions/ad4e1_application_photo.py` |
+| `application_photo` (`ApplicationPhoto`) | A photo question's answer ("Photo answers"): `application_id`, `question_key` (`q<n>`; (application, key) unique, `uq_application_photo_question`), `file_name` (the upload's own name, never a path), `kept_as` (`photo` or `document`: the size it was kept at), `content_type` (`image/jpeg`), `width`, `height`, `sha256` (the JPEG's, its `ETag`), `content` (the JPEG, `LargeBinary`; NULL once deleted), `saved_at` and `deleted_at` (set exactly when `content` is NULL, `ck_application_photo_deleted`: when the exercise was archived). Migrations `applydesk/alembic/versions/ad4e1_application_photo.py` and `ad3c1_picture_deleted.py` |
 | `form_version` (`FormVersion`) | A form as published: `exercise_id`, `number` (1, 2, … per exercise; (exercise, `number`) unique, `uq_form_version_number`), `form_revision` (the exercise's it froze), `frozen` (JSON: `title`, `description` and `cards`, each card's `FormCard` fields in order, keys included), `frozen_at`, `frozen_by_id`. Written once by `form_store.freeze`, never changed or deleted; an application answers one (`application.form_version_id`). Migration `applydesk/alembic/versions/ad4b1_form_versions.py` |
 | `exercise_tag` (`ExerciseTag`) | One tag on an exercise: `exercise_id`, `label` (the case first typed) and `label_key` (casefolded); (exercise, `label_key`) unique |
 | `exercise_operator` (`ExerciseOperator`) | A grant: (exercise, person) unique, `is_owner`, `added_by_id`, `added_at`, `removed_at` |
@@ -548,8 +548,12 @@ contract.
   `context`: `question`, `kept_as`, `replaced`) and `application.photo_removed`
   (`refs.application_id`; `context.question`). No event carries bytes.
 - **How long.** A submitted application's pictures are kept while its exercise
-  lives, withdrawn or not; only a draft's may be replaced or removed. Deleting
-  them when the exercise is archived is not built (ruling 85).
+  lives, withdrawn or not; only a draft's may be replaced or removed.
+  `exercises.archive` deletes every one its applications hold
+  (`photos.delete_in`, under the exercise's lock), leaving the rows
+  (`applydesk/spec/applications.md`, the Lobby's panel); a backup of the database
+  taken earlier keeps its copy until the backup expires. An exercise archived
+  before 2026-12-30 kept its pictures and loses them if archived again.
 
 ### Form
 
@@ -887,7 +891,8 @@ Events: `person.created`, `person.bound`, `person.signed_in`, `person.admitted`,
 `exercise.operator_left`, `exercise.adopted`, `person.promoted`, `person.demoted`,
 `exercise.settings_recorded` (a snapshot), `exercise.details_changed` (a
 changes envelope and the new `revision`, from Details' *Lock* and the Lobby's
-*Save* and tag actions), `exercise.archived`, `exercise.restored`,
+*Save* and tag actions), `exercise.archived`
+(`counts.pictures_deleted` when any were), `exercise.restored`,
 `exercise.closed` (`counts.outstanding`, and the `reason` when anything was),
 `exercise.reopened`,
 `exercise.deleted` and `exercise.duplicated` (`refs.source_exercise_id`),

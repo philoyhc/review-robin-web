@@ -52,6 +52,13 @@ def of(e: Exercise, rows: list[locks.StageRow]) -> Card | None:
     return Card(held, out)
 
 
+def is_draft(public_id: str) -> bool:
+    """Whether the exercise is still a draft, read afresh for
+    `exercises.archive`, which asks under the exercise's lock."""
+    found = sample_data.exercise(public_id)
+    return found is not None and locks.is_draft(exercises.stored(found))
+
+
 def now(public_id: str) -> tuple[str, tuple[str, ...]]:
     """The exercise's state by its stages and what is outstanding, read
     afresh for `exercises.close`, which asks under the exercise's lock."""

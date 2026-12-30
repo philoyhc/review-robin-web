@@ -1,6 +1,5 @@
-"""Home's *Close exercise* card and the Lobby's archive preview (segment
-AD3): closing, what it stops and what it keeps, and reopening. The archive
-preview is inert until rung 6."""
+"""Home's *Close exercise* card (segment AD3): closing, what it stops and
+what it keeps, and reopening; and every move from every state."""
 
 from __future__ import annotations
 
@@ -175,18 +174,23 @@ def test_every_move_from_every_state(move: str, state: str) -> None:
             if move == "close":
                 now = lambda: (state, ())  # noqa: E731
                 exercises.close(session, PUBLISHED, actor, now, anyway=False, reason="")
+            elif move == "archive":
+                exercises.archive(session, [PUBLISHED], actor, lambda _: state == "Draft")
             else:
-                exercises.reopen(session, PUBLISHED, actor)
+                getattr(exercises, move)(session, PUBLISHED, actor)
 
         if state in standing.MOVES[move]:
             go()
-            assert (row.closed_at is not None) == (move == "close")
+            closed = move == "close" or (move == "archive" and state == "Closed")
+            assert (row.closed_at is not None) == closed
+            assert (row.archived_at is not None) == (move == "archive")
         else:
             with pytest.raises(exercises.Refused) as refused:
                 go()
             no = standing.refusal(move, state)
             assert no is not None and refused.value.key == no.key
             assert row.closed_at == (at if state == "Closed" else None)
+            assert row.archived_at == (at if state == "Archived" else None)
     finally:
         session.rollback()
         session.close()
@@ -259,9 +263,3 @@ def test_an_operator_who_is_not_an_owner_reads_the_card(monkeypatch: pytest.Monk
     monkeypatch.setattr(gate, "operates", lambda request, public_id: True)
     html = _section(_get(f"/{PUBLISHED}"))
     assert not _live(html) and "Closing is an Owner's." in html
-
-
-def test_the_archive_preview_is_inert() -> None:
-    body = _get()
-    found = re.search(r"<details[^>]*data-lb-archive-preview.*?</details>", body, re.S)
-    assert found and not _live(found.group(0))

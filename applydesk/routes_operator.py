@@ -70,8 +70,10 @@ from applydesk.web import (
     OPERATIONS_PAGES,
     OPERATOR_LOBBY,
     SETUP_PAGES,
+    Pictures,
     exercise_nav,
     picture_response,
+    pictures_at,
     render,
     root_path,
     url_path,
@@ -116,6 +118,12 @@ def exercises(request: Request) -> Response:
         revisions={s.exercise.public_id: s.revision for s in found},
         most_made=exercise_store.MOST_MADE,
         lobby_said=SAID.get(request.query_params.get("said", ""), ""),
+        # Names of the viewer's own exercises alone: the URL carries IDs.
+        lobby_said_on=[
+            e.name or e.public_id for e in mine if e.public_id in request.query_params.getlist("on")
+        ][:MOST_NAMED],
+        # What an Owner is told goes when one is archived (segment AD3, R9).
+        pictures=photos.tally([e.public_id for e in shown]),
         exercise_status=locks.exercise_status,
         is_draft=locks.is_draft,
         status_counts=locks.status_counts(mine),
@@ -190,8 +198,8 @@ async def exercises_panel(request: Request) -> Response:
     back = _lobby_query(form.get("back", [""])[0])
     if action == "duplicate":
         return await _duplicate(request, ids[0], back)
-    said = await run_in_threadpool(_panel_change, request, action, ids, form)
-    return _back_to_lobby(request, back, said)
+    said, on = await run_in_threadpool(_panel_change, request, action, ids, form)
+    return _back_to_lobby(request, back, said, on)
 
 
 def _lobby_query(raw: str) -> str:
@@ -202,19 +210,31 @@ def _lobby_query(raw: str) -> str:
     return lobby.Query.parse(flat, pairs.get("tag", [])).href("")
 
 
-def _back_to_lobby(request: Request, back: str, said: str) -> RedirectResponse:
-    joiner = "&" if back else "?"
-    path = "/operator/exercises" + back + (f"{joiner}{urlencode({'said': said})}" if said else "")
+#: How many of the exercises a refusal is about the Lobby names.
+MOST_NAMED = 5
+
+
+def _back_to_lobby(
+    request: Request, back: str, said: str, on: tuple[str, ...] = ()
+) -> RedirectResponse:
+    """The Lobby with its query, ``said`` a key of :data:`SAID` and ``on``
+    the exercises it names, which the page reads from the viewer's own."""
+    asked = [("said", said)] + [("on", i) for i in on[:MOST_NAMED]] if said else []
+    path = "/operator/exercises" + back
+    path += (("&" if back else "?") + urlencode(asked)) if asked else ""
     return RedirectResponse(url_path(request, path), status_code=303)
 
 
-def _panel_change(request: Request, action: str, ids: list[str], form: dict[str, list[str]]) -> str:
-    """One panel action's transaction; the status key it ends with."""
+def _panel_change(
+    request: Request, action: str, ids: list[str], form: dict[str, list[str]]
+) -> tuple[str, tuple[str, ...]]:
+    """One panel action's transaction; the status key it ends with, and the
+    exercises a refusal names."""
     if not all(gate.operates(request, i) for i in ids):
-        return "gone"
+        return "gone", ()
     identity = current_identity(request)
     if identity is None:
-        return "gone"
+        return "gone", ()
     session = db.new_session()
     try:
         actor = team.actor_for(session, identity)
@@ -238,23 +258,25 @@ def _panel_change(request: Request, action: str, ids: list[str], form: dict[str,
         elif action in ("add_tags", "remove_tags"):
             tags = exercise_store.parse_tags(first("tags"))
             if not tags:
-                return "no_tags"
+                return "no_tags", ()
             exercise_store.retag(session, ids, tags, actor.person, add=action == "add_tags")
         elif action == "archive":
-            exercise_store.archive(session, ids, actor)
+            # The number of pictures the page said would be deleted, ticked.
+            told = revision_of(first("pictures")) or 0
+            exercise_store.archive(session, ids, actor, closing.is_draft, told)
         else:
             if first("confirm") != "yes":
-                return "delete_unconfirmed"
+                return "delete_unconfirmed", ()
             exercise_store.delete(session, ids, actor)
         session.commit()
     except exercise_store.Refused as why:
         session.rollback()
-        return why.key if why.key in SAID else "refused"
+        return (why.key if why.key in SAID else "refused"), why.on
     except (IntegrityError, OperationalError) as error:
         session.rollback()
         if not db.lost_a_race(error):
             raise
-        return "code_taken" if "uq_exercise_live_code" in str(error.orig) else "stale"
+        return ("code_taken" if "uq_exercise_live_code" in str(error.orig) else "stale"), ()
     finally:
         session.close()
     gate.forget_viewer(request)
@@ -262,7 +284,7 @@ def _panel_change(request: Request, action: str, ids: list[str], form: dict[str,
         "save": "saved",
         "add_tags": "tagged",
         "remove_tags": "untagged",
-    }.get(action, action + "d")
+    }.get(action, action + "d"), ()
 
 
 async def _duplicate(request: Request, source_id: str, back: str) -> Response:
@@ -367,6 +389,14 @@ SAID: dict[str, str] = {
     "name": "Not saved: a name of 1 to 200 characters is needed.",
     "tag_long": "Not saved: a tag is at most 40 characters.",
     "tags_many": "Not saved: an exercise carries at most 20 tags.",
+    "archive_unclosed": (
+        "Not archived: a published exercise is closed on its Home first. Still to close:"
+    ),
+    "archived_already": "Not archived: it is archived already.",
+    "not_archived": "Not restored: it is not archived.",
+    "pictures_unconfirmed": (
+        "Not archived: its pictures are deleted with it. Look at how many, tick the box and retry."
+    ),
     "archived_readonly": "Not saved: an archived exercise is read-only. Restore it first.",
     "exercise_closed": "Not saved: that exercise is closed. An Owner reopens it on its Home first.",
     "left": "You left the exercise.",
@@ -2911,7 +2941,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
                 going_on=stages.going_on,
                 shown=split[0],
                 not_shown=split[1],
-                pictures=_dossier_pictures(request, exercise.public_id, dossier_id, answered),
+                **_dossier_pictures(request, exercise, dossier_id, answered),
                 # What some gate's view names (segment AD2V): its fields
                 # split by it, as an application's answers are.
                 seen_keys=visibility_grid.reader_keys(exercise, (), ()),
@@ -2938,7 +2968,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
         going_on=stages.going_on,
         shown=answered[0],
         not_shown=answered[1],
-        pictures=_dossier_pictures(request, exercise.public_id, dossier_id, app),
+        **_dossier_pictures(request, exercise, dossier_id, app),
     )
 
 
@@ -2970,14 +3000,16 @@ def _earlier_versions(
 
 
 def _dossier_pictures(
-    request: Request, exercise_id: str, dossier_id: str, app: sample_data.Application | None
-) -> dict[str, str]:
-    """Each picture the dossier's application holds, by question key, at
-    its route here; none without an application."""
-    if app is None:
-        return {}
-    base = f"/operator/exercises/{exercise_id}/dossiers/{dossier_id}/photos/"
-    return {key: url_path(request, f"{base}{key}.jpg") for key in photos.held_by(app.public_id)}
+    request: Request,
+    exercise: sample_data.Exercise,
+    dossier_id: str,
+    app: sample_data.Application | None,
+) -> Pictures:
+    """The page's `web.pictures_at` for the dossier's application; empty
+    without one."""
+    base = f"/operator/exercises/{exercise.public_id}/dossiers/{dossier_id}/photos/"
+    held = photos.held_by(app.public_id) if app is not None else {}
+    return pictures_at(request, held, base, sample_data.timezone(exercise))
 
 
 @router.get(

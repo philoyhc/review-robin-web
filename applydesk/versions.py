@@ -39,7 +39,8 @@ def keep(session: Session, application: Application) -> ApplicationVersion:
     )
     pictures = session.execute(
         select(ApplicationPhoto.question_key, ApplicationPhoto.sha256).where(
-            ApplicationPhoto.application_id == application.id
+            ApplicationPhoto.application_id == application.id,
+            ApplicationPhoto.deleted_at.is_(None),
         )
     )
     row = ApplicationVersion(

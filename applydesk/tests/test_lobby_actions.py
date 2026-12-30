@@ -158,6 +158,11 @@ def test_tags_go_to_all_and_come_off_all() -> None:
 
 def test_archive_moves_it_to_the_archive_and_restore_brings_it_back() -> None:
     client = _client()
+    # A published exercise is closed first (segment AD3, R9).
+    assert _post(client, action="archive", id=RA).startswith("Not archived: a published exercise")
+    assert _row(RA).archived_at is None
+    closed = {"anyway": "1", "reason": "Called off"}
+    assert client.post(f"{LOBBY}/{RA}/close", data=closed).status_code in (200, 303)
     assert _post(client, action="archive", id=RA) == "Archived: see Go to Archive."
     assert RA not in _rows_in(client.get(LOBBY).text)
     assert "Recruitment and Selection" in client.get(f"{LOBBY}/archived").text
@@ -178,6 +183,7 @@ def test_archive_moves_it_to_the_archive_and_restore_brings_it_back() -> None:
     _post(client, action="save", id=BLANK, revision=str(blank.revision), name="G", code="", tags="")
     reply = client.post(f"{LOBBY}/archived/restore", data={"id": RA})
     assert "restored" in reply.headers["location"] and _row(RA).archived_at is None
+    assert _row(RA).closed_at is not None  # back to where it was: closed
     assert RA in _rows_in(client.get(LOBBY).text)
 
 

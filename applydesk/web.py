@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, TypedDict
 
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
@@ -23,7 +23,7 @@ from jinja2.runtime import Context
 from starlette.requests import HTTPConnection
 from starlette.responses import Response
 
-from applydesk import clock, sample_data, tones, workflow
+from applydesk import clock, photos, sample_data, tones, workflow
 from applydesk.gate import is_operator
 from applydesk.gate import viewer as gate_viewer
 from cordware import version
@@ -259,6 +259,32 @@ def render(
         },
         status_code=status_code,
     )
+
+
+class Pictures(TypedDict):
+    """What `_answer_value.html` reads of an application's pictures."""
+
+    pictures: dict[str, str]
+    pictures_gone: dict[str, str]
+
+
+def pictures_at(
+    request: Request, held: Mapping[str, photos.Held], base: str, zone: str, *, named: bool = False
+) -> Pictures:
+    """What `_answer_value.html` reads: ``pictures``, each picture held by
+    question key, at its route under ``base`` (segment AD4E), and
+    ``pictures_gone``, the words in place of each deleted when the exercise
+    was archived (segment AD3, R9); ``named`` for its applicant's own page."""
+    return {
+        "pictures": {
+            key: url_path(request, f"{base}{key}.jpg")
+            for key, h in held.items()
+            if h.deleted_at is None
+        },
+        "pictures_gone": {
+            key: h.gone(zone, named=named) for key, h in held.items() if h.deleted_at is not None
+        },
+    }
 
 
 def picture_response(request: Request, kept: Any) -> Response:

@@ -45,7 +45,14 @@ def read_only_now(session: Session, exercise: Exercise) -> Refusal | None:
 MOVES: dict[str, frozenset[str]] = {
     "close": frozenset({"Published", "Completed"}),
     "reopen": frozenset({"Closed"}),
+    "archive": frozenset({"Draft", "Closed"}),
+    "restore": frozenset({"Archived"}),
 }
+
+_UNCLOSED = Refusal(
+    "archive_unclosed", "A published exercise is closed on its Home before it is archived."
+)
+_NOT_ARCHIVED = Refusal("not_archived", "This exercise is not archived.")
 
 _REFUSED: dict[tuple[str, str], Refusal] = {
     ("close", "Draft"): Refusal("close_draft", "A draft is archived without being closed."),
@@ -55,6 +62,13 @@ _REFUSED: dict[tuple[str, str], Refusal] = {
     ("reopen", "Published"): Refusal("not_closed", "This exercise is not closed."),
     ("reopen", "Completed"): Refusal("not_closed", "This exercise is not closed."),
     ("reopen", "Archived"): ARCHIVED,
+    ("archive", "Published"): _UNCLOSED,
+    ("archive", "Completed"): _UNCLOSED,
+    ("archive", "Archived"): Refusal("archived_already", "This exercise is archived already."),
+    ("restore", "Draft"): _NOT_ARCHIVED,
+    ("restore", "Published"): _NOT_ARCHIVED,
+    ("restore", "Completed"): _NOT_ARCHIVED,
+    ("restore", "Closed"): _NOT_ARCHIVED,
 }
 
 
