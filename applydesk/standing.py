@@ -1,6 +1,9 @@
 """Whether an exercise takes changes (segment AD3, R8): an archived one and
-a closed one are read-only, and every store that writes asks here, under
-its own lock on the exercise, so none can miss one of the two.
+a closed one are read-only, and every store an operator writes through asks
+here under its lock on the exercise, so none can miss one of the two. An
+applicant's withdrawal does too; their other posts check as they begin. The
+one exception is Review Robin's answer to a transfer (`rr_store.receive`),
+which its route refuses instead (`gate.require_exercise_operator`).
 
 `MOVES` is the exercise's one transition table for its stored states:
 Draft, Published and Completed are worked out from its stages
@@ -45,7 +48,14 @@ def read_only_now(session: Session, exercise: Exercise) -> Refusal | None:
 MOVES: dict[str, frozenset[str]] = {
     "close": frozenset({"Published", "Completed"}),
     "reopen": frozenset({"Closed"}),
+    "archive": frozenset({"Draft", "Closed"}),
+    "restore": frozenset({"Archived"}),
 }
+
+_UNCLOSED = Refusal(
+    "archive_unclosed", "A published exercise is closed on its Home before it is archived."
+)
+_NOT_ARCHIVED = Refusal("not_archived", "This exercise is not archived.")
 
 _REFUSED: dict[tuple[str, str], Refusal] = {
     ("close", "Draft"): Refusal("close_draft", "A draft is archived without being closed."),
@@ -55,6 +65,13 @@ _REFUSED: dict[tuple[str, str], Refusal] = {
     ("reopen", "Published"): Refusal("not_closed", "This exercise is not closed."),
     ("reopen", "Completed"): Refusal("not_closed", "This exercise is not closed."),
     ("reopen", "Archived"): ARCHIVED,
+    ("archive", "Published"): _UNCLOSED,
+    ("archive", "Completed"): _UNCLOSED,
+    ("archive", "Archived"): Refusal("archived_already", "This exercise is archived already."),
+    ("restore", "Draft"): _NOT_ARCHIVED,
+    ("restore", "Published"): _NOT_ARCHIVED,
+    ("restore", "Completed"): _NOT_ARCHIVED,
+    ("restore", "Closed"): _NOT_ARCHIVED,
 }
 
 

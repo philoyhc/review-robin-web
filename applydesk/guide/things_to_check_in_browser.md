@@ -111,8 +111,23 @@ On a published exercise you own, with an application of your own submitted:
 - [ ] On an exercise whose form closed on its date and whose later gate has its
   results in, move the form's stage's end later on Process: the date changes,
   and Home says the form stays closed and names the gate.
-- [ ] On the Lobby, tick an exercise and open *Preview: what archiving will
-  ask*: the words and shape only, as it does nothing yet.
+
+### Archiving (AD3 rung 6)
+
+On an exercise with a photo question and a submitted application holding a
+picture. **The pictures go for good, so use one made for this.**
+
+- [ ] While it is published, tick it on the Lobby: *Purge and archive* is off and
+  a note says to close it first. Close it on its Home.
+- [ ] Tick it again and press *Purge and archive*: the panel asks, giving the
+  number of pictures and their size. *Archive and delete pictures* is off until
+  you tick the box. *Keep it* puts the question away.
+- [ ] Archive it, then *Restore* it from the Archive: it comes back closed. The
+  dossier says *Picture deleted* and when; the applicant's page also gives the
+  file's name.
+- [ ] Before restoring it, open it from the Archive: every page says *Archived:
+  read-only* and links the Archive, and none says to reopen it.
+- [ ] An exercise with no pictures archives without asking.
 
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
 

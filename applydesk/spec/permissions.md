@@ -94,7 +94,7 @@ ownership moves above, and Close, Reopen, Archive, Restore and Delete, each an O
 whatever the page offers (`applydesk/exercises.py`, checking
 `operators.is_owner`). A ticked set is archived or deleted
 whole or not at all. *To build:* the purge (after AD7: until then
-*Purge and archive* archives only) and duplicating the whole setup (a small
+*Purge and archive* deletes only the pictures) and duplicating the whole setup (a small
 segment of its own); both in `applydesk/guide/todo_master.md`.
 
 ### The ownership moves
@@ -113,7 +113,7 @@ segment of its own); both in `applydesk/guide/todo_master.md`.
   it, as today.
 - **Leave**: an operator takes themself off, and lands on the Lobby. An Owner
   steps down first.
-- **Archived exercises** refuse every move, read under the row lock.
+- **Archived and closed exercises** refuse every move, read under the row lock.
 - **Who sees an exercise.** A made exercise (not a sample) is seen as any
   exercise is: by those holding a current grant on it, so every operator an
   Owner adds sees it, and nobody else does. Nothing is held by a browser.
@@ -193,7 +193,7 @@ Ruling 79; the Visibility page sets the views (`applydesk/spec/applications.md`,
 | Make an exercise, becoming its Owner | — | ✓ | ✓ | ✓ | ✓ | ✓, once bound |
 | Set up and run an exercise; read every dossier item | — | — | ○ | ○ | via adopt | via adopt |
 | Add or remove operators; Make Owner; demote; transfer | — | — | — | ○ | via adopt | via adopt |
-| Archive, restore, purge or delete an exercise | — | — | — | ○ | via adopt | via adopt |
+| Close, reopen, archive, restore, purge or delete an exercise | — | — | — | ○ | via adopt | via adopt |
 | Admin → Exercises Diagnostics: every exercise, its Owners, Outbox, Audit log | — | — | — | — | ✓ | ✓ |
 | Admin → Accounts Management: Admit and Revoke Operators | — | — | — | — | ✓ | ✓ |
 | Promote and demote Admins | — | — | — | — | only when no super-admin is configured | ✓ |
@@ -221,7 +221,7 @@ role, so every change has an Owner on record.
 |---|---|---|
 | `/operator/…` (the Lobby, making an exercise) | an Operator, Admin or the super-admin | Yes |
 | An exercise's pages, `/operator/exercises/<id>/…` | its operators and Owners, an Admin or the super-admin among them once adopted | Yes |
-| Owner-only posts (operators, ownership, archive, restore, purge, delete) | its Owners | Operators and ownership, archive, restore and delete: yes. Purge: to build (after AD7) |
+| Owner-only posts (operators, ownership, close, reopen, archive, restore, purge, delete) | its Owners | Operators and ownership, close, reopen, archive, restore and delete: yes. Purge: to build (after AD7) |
 | `/admin/…` | Admins and the super-admin | Yes |
 | `/me`, `/me/exercises/<id>/…` (not dossiers) | anyone signed in; then by their records (§4): the exercise page to those admitted or applied, an application to its applicant only, its posts and the typeahead to someone who may apply now | Yes |
 | `/me/exercises/<id>/dossiers/<dossier>` and its photos | the exercise's operators, or an evaluator paired with the dossier at a gate in its window (§4, "Who reads which dossier item"); anyone else 404, on a local run too | Yes |
@@ -315,7 +315,7 @@ events about people and what they reach; the full list is in
 | `exercise.operator_left` | an operator leaves | Yes |
 | `exercise.adopted` | an Admin or the super-admin adopts an exercise as Owner (not when already an Owner) | Yes |
 | `exercise.closed`, `exercise.reopened` | an Owner closes an exercise (with the reason when something was outstanding) or reopens it | Yes |
-| `exercise.archived`, `exercise.restored`, `exercise.deleted` | an Owner archives (*Purge and archive* too, which only archives), restores, or deletes (*Delete* on the Lobby's panel); deleting is Owner-only, with no exception | Yes |
+| `exercise.archived`, `exercise.restored`, `exercise.deleted` | an Owner archives (*Purge and archive* too, which deletes its pictures), restores, or deletes (*Delete* on the Lobby's panel); deleting is Owner-only, with no exception | Yes |
 | `candidate.added`, `candidate.removed` | an entry added to an exercise's Create dossiers (`context.via`: `search` or `csv`) or taken off | Yes |
 | `dossier.viewed` | an evaluator's dossier page rendered, with the gates admitting it and the identity's addresses | Yes |
 | `invitee.added`, `invitee.removed` | someone put on a Form's invite list (`context.via`: `search` or `csv`) or taken off | Yes |

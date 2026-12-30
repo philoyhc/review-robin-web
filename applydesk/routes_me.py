@@ -40,7 +40,7 @@ from applydesk.gate import operates, same_site, signed_in
 from applydesk.lookups import application_or_404, dossier_or_404, exercise_or_404
 from applydesk.models import Application, Person
 from applydesk.models import Exercise as ExerciseRow
-from applydesk.web import USER_LOBBY, picture_response, render, url_path
+from applydesk.web import USER_LOBBY, picture_response, pictures_at, render, url_path
 from cordware.graph import Directory, GraphError
 from cordware.identity import current_identity
 
@@ -164,6 +164,7 @@ def _application_page(
     draft = submissions.draft_of(app.public_id)
     editable = draft is not None and submissions.workable(found.public_id, _person(request))
     entry = picking.held(app.public_id)
+    held = photos.held_by(app.public_id)
     return render(
         request,
         "applydesk/me/application.html",
@@ -179,13 +180,15 @@ def _application_page(
         problems=problems or {},
         said=said,
         pool_members=functools.partial(submissions.pool_members, found.public_id),
-        held=photos.held_by(app.public_id),
+        held={key: h for key, h in held.items() if h.deleted_at is None},
         photo_limits={k: v // (1024 * 1024) for k, v in photos.MAX_UPLOAD_BYTES.items()},
         answered=visibility_grid.evaluators_split(found, app, entry.fields if entry else None),
-        pictures=_pictures_at(
+        **pictures_at(
             request,
-            app.public_id,
+            held,
             f"/me/exercises/{found.public_id}/applications/{app.public_id}/photos/",
+            sample_data.timezone(found),
+            named=True,
         ),
         form_state=workflow.form_state(found),
         form_closed=workflow.form_closed(found),
@@ -616,14 +619,11 @@ def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
         earlier=visibility_grid.viewed_results(
             found.public_id, app.public_id if app is not None else dossier_id, keys
         ),
-        pictures=(
-            _pictures_at(
-                request,
-                app.public_id,
-                f"/me/exercises/{found.public_id}/dossiers/{dossier_id}/photos/",
-            )
-            if app is not None
-            else {}
+        **pictures_at(
+            request,
+            photos.held_by(app.public_id) if app is not None else {},
+            f"/me/exercises/{found.public_id}/dossiers/{dossier_id}/photos/",
+            sample_data.timezone(found),
         ),
     )
 
@@ -666,9 +666,3 @@ def dossier_photo(request: Request, exercise_id: str, dossier_id: str, key: str)
     if key not in shown:
         raise HTTPException(status_code=404)
     return picture_response(request, photos.read(app.public_id, key))
-
-
-def _pictures_at(request: Request, application_id: str, base: str) -> dict[str, str]:
-    """Each picture the application holds, by question key, at its route
-    under ``base`` (segment AD4E)."""
-    return {key: url_path(request, f"{base}{key}.jpg") for key in photos.held_by(application_id)}

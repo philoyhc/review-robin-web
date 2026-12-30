@@ -844,10 +844,15 @@ class ApplicationPhoto(Base):
     from the applicant's upload and frame, one per application and question
     key. The original upload is never kept. A draft's photo is replaced in
     place and removed outright, as it was never submitted (AD4E, Judgment
-    calls); a submitted application's is kept with its answers."""
+    calls); a submitted application's is kept with its answers until its
+    exercise is archived, when ``content`` goes for good and ``deleted_at`` is
+    set, the rest of the row staying (segment AD3, R9)."""
 
     __tablename__ = "application_photo"
     __table_args__ = (
+        CheckConstraint(
+            "(content IS NULL) = (deleted_at IS NOT NULL)", name="ck_application_photo_deleted"
+        ),
         UniqueConstraint("application_id", "question_key", name="uq_application_photo_question"),
     )
 
@@ -867,7 +872,8 @@ class ApplicationPhoto(Base):
     width: Mapped[int] = mapped_column(Integer, nullable=False)
     height: Mapped[int] = mapped_column(Integer, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
-    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    content: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     saved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_now
     )

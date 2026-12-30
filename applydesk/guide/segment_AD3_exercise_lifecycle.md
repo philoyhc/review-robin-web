@@ -80,6 +80,7 @@ Everything else (name, description, help contact, wording of emails, panels, a g
 - An export's audit event records who, which file and how many rows; never contents.
 - Once a gate after the form has *Results in*, moving the form stage's end later no longer opens the form (author, 2026-12-30, amending R1): the date changes, the form stays closed, and Home says why.
 - The exercise also stores who closed it (`closed_by_id`), as the accepted mock-up names them (2026-12-30).
+- A deleted picture's "size" is its width and height, which the row already kept; dossiers leave its file name out, as it could name a blind exercise's applicant (2026-12-30).
 
 ## Blast radius (measured)
 

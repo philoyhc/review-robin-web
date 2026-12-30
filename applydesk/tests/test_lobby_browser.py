@@ -6,8 +6,13 @@ Without a Chromium build the tests skip, saying why;
 
 from __future__ import annotations
 
-from playwright.sync_api import Locator, Page, expect
+from datetime import UTC, datetime
 
+from playwright.sync_api import Locator, Page, expect
+from sqlalchemy import select
+
+from applydesk import db
+from applydesk.models import Application, ApplicationPhoto, Exercise
 from applydesk.tests.test_form_browser import page as page
 
 LOBBY = "http://applydesk.test/applydesk/operator/exercises"
@@ -103,3 +108,58 @@ def test_the_cards_stand_side_by_side_over_the_table(page: Page) -> None:
     # New exercise opens its form from the Filter card.
     filt.get_by_role("button", name="New exercise").click()
     expect(page.locator("[data-nx-form]")).to_be_visible()
+
+
+def test_an_archive_asks_before_it_deletes_pictures(page: Page) -> None:
+    """Segment AD3, R9: a published exercise is closed first; a closed one
+    holding pictures says how many go, and only the tick lets it."""
+    page.goto(LOBBY)
+    panel = page.locator("[data-lb-panel]")
+    archive = panel.get_by_role("button", name="Purge and archive", exact=True)
+    _tick(page, "RA-2027")
+    expect(archive).to_be_disabled()
+    expect(panel.locator("[data-lb-unclosed]")).to_have_text(
+        "To archive, first close on its Home: Recruitment and Selection of Residential Assistants."
+    )
+    session = db.new_session()
+    row = session.scalars(select(Exercise).where(Exercise.public_id == "wa9juxbc2t")).one()
+    row.closed_at = datetime(2026, 12, 1, tzinfo=UTC)
+    for n, app in enumerate(
+        session.scalars(select(Application).where(Application.exercise_id == row.id).limit(2)).all()
+    ):
+        session.add(
+            ApplicationPhoto(
+                application_id=app.id,
+                question_key="q901",
+                file_name=f"{n}.jpg",
+                kept_as="photo",
+                content_type="image/jpeg",
+                width=480,
+                height=600,
+                sha256=str(n),
+                content=b"x" * 1024 * 1024,
+            )
+        )
+    session.commit()
+    session.close()
+    page.reload()
+    _tick(page, "RA-2027")
+    ask = panel.locator("[data-lb-ask]")
+    expect(ask).to_be_hidden()
+    archive.click()
+    expect(ask).to_be_visible()
+    expect(ask).to_contain_text(
+        "The 2 pictures and scans in its applications (2.0 MB) are deleted at once, for good."
+    )
+    go = ask.get_by_role("button", name="Archive and delete pictures")
+    expect(go).to_be_disabled()
+    # Put away, it asks afresh.
+    ask.get_by_role("button", name="Keep it").click()
+    expect(ask).to_be_hidden()
+    archive.click()
+    ask.get_by_role("checkbox", name="Delete the 2 pictures").check()
+    go.click()
+    expect(page.locator("[data-nx-said]")).to_have_text("Archived: see Go to Archive.")
+    session = db.new_session()
+    assert set(session.scalars(select(ApplicationPhoto.content))) == {None}
+    session.close()

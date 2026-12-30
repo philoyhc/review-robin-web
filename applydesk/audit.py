@@ -212,7 +212,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     "candidate.removed": EventSchema(_EXERCISE | {"refs"}),
     # Segment AD4F: a submit's answers written back to its dossier's fields.
     "candidate.fields_written": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
-    "exercise.archived": EventSchema(_EXERCISE),
+    # With how many pictures went with it (segment AD3, R9).
+    "exercise.archived": EventSchema(_EXERCISE | {"counts"}),
     "exercise.restored": EventSchema(_EXERCISE),
     # Segment AD3 (R8): an Owner closes it, with the reason when something
     # was outstanding, and reopens it.

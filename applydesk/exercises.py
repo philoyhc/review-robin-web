@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, locks, operators, sample_data, standing
+from applydesk import audit, db, locks, operators, photos, sample_data, standing
 from applydesk.ids import generate_public_id
 from applydesk.models import Exercise, ExerciseTag, Person
 
@@ -66,8 +66,11 @@ def row(session: Session, public_id: str) -> Exercise | None:
 
 def _closed(shown: sample_data.Exercise, found: Exercise | None) -> sample_data.Exercise:
     """`shown` as *Closed* while its row is (segment AD3, R8), whatever its
-    stages say."""
-    if found is None or found.closed_at is None:
+    stages say, and whether it is archived."""
+    if found is None:
+        return shown
+    shown = replace(shown, archived=found.archived_at is not None)
+    if found.closed_at is None:
         return shown
     return replace(shown, state="Closed", closed_at=found.closed_at)
 
@@ -301,12 +304,16 @@ def record_sample(
 
 class Refused(Exception):
     """A Details save the rules refuse: `field` names the field it is
-    about, as the card points there; `key` names the rule."""
+    about, as the card points there; `key` names the rule; `on` names the
+    exercises it is about, by public ID, where a set was refused."""
 
-    def __init__(self, message: str, *, key: str, field: str = "name") -> None:
+    def __init__(
+        self, message: str, *, key: str, field: str = "name", on: tuple[str, ...] = ()
+    ) -> None:
         super().__init__(message)
         self.key = key
         self.field = field
+        self.on = on
 
 
 #: The fields Details' *Lock* saves, in the order the audit lists them.
@@ -388,6 +395,10 @@ def save_details(
     changed = {k: [before[k], values[k]] for k in DETAILS if before[k] != values[k]}
     if not changed:
         return exercise.revision
+    if "timezone" in changed:
+        from applydesk import process_store  # it reads the pages' exercises
+
+        process_store.keep_form_closed(session, exercise, values["timezone"], actor)
     for name, value in values.items():
         setattr(exercise, name, value)
     exercise.code_key = _key(values["code"])
@@ -650,29 +661,75 @@ def _owned(session: Session, exercise: Exercise, actor: operators.Actor) -> None
         )
 
 
-def archive(session: Session, public_ids: list[str], actor: operators.Actor) -> None:
+def archive(
+    session: Session,
+    public_ids: list[str],
+    actor: operators.Actor,
+    is_draft: Callable[[str], bool],
+    pictures: int = 0,
+) -> None:
     """Archive each exercise (Owner-only, every one or none): it leaves
-    the Lobby for the Archive and frees its code."""
-    for public_id in sorted(set(public_ids)):
-        exercise = _locked(session, public_id)
+    the Lobby for the Archive and frees its code, and its applications'
+    pictures are deleted for good (segment AD3, R9). A published one is
+    closed first; ``is_draft``, asked under the locks, tells a draft, which
+    needs no closing. ``pictures`` is how many the Owner was told would go:
+    any other number is refused, so none goes unannounced."""
+    found = [_locked(session, public_id) for public_id in sorted(set(public_ids))]
+    unclosed: list[Exercise] = []
+    for exercise in found:
         _owned(session, exercise, actor)
+        state = _stored_state(exercise)
+        if not state:
+            state = "Draft" if is_draft(exercise.public_id) else "Published"
+        no = standing.refusal("archive", state)
+        if no is not None and no.key == "archive_unclosed":
+            unclosed.append(exercise)
+        elif no is not None:
+            raise Refused(no.message, key=no.key)
+    if unclosed:
+        names = ", ".join(e.name or e.public_id for e in unclosed)
+        raise Refused(
+            f"Not archived: close {names} first.",
+            key="archive_unclosed",
+            on=tuple(e.public_id for e in unclosed),
+        )
+    if photos.count_in(session, [e.id for e in found]) != pictures:
+        raise Refused(
+            "Not archived: its pictures would be deleted, and that was not confirmed.",
+            key="pictures_unconfirmed",
+        )
+    at = datetime.now(UTC)
+    for exercise in found:
         _ready(session, exercise, actor.person)
-        if exercise.archived_at is None:
-            exercise.archived_at = datetime.now(UTC)
-            exercise.revision += 1
-            session.flush()
-            audit.write_event(
-                session, event_type="exercise.archived", actor=actor.person, exercise=exercise
-            )
+        exercise.archived_at = at
+        exercise.revision += 1
+        gone = photos.delete_in(session, exercise, at)
+        session.flush()
+        audit.write_event(
+            session,
+            event_type="exercise.archived",
+            actor=actor.person,
+            exercise=exercise,
+            payload=audit.counts(pictures_deleted=gone) if gone else None,
+        )
+
+
+def _stored_state(exercise: Exercise) -> str:
+    """Archived or Closed, the two states a row keeps, else empty."""
+    if exercise.archived_at is not None:
+        return "Archived"
+    return "Closed" if exercise.closed_at is not None else ""
 
 
 def restore(session: Session, public_id: str, actor: operators.Actor) -> None:
-    """Bring an archived exercise back (Owner-only), unless another live
-    exercise has taken its code since."""
+    """Bring an archived exercise back (Owner-only), closed if it was
+    closed, unless another live exercise has taken its code since. Its
+    pictures, deleted when it was archived, do not come back."""
     exercise = _locked(session, public_id)
     _owned(session, exercise, actor)
-    if exercise.archived_at is None:
-        return
+    no = standing.refusal("restore", _stored_state(exercise) or "Published")
+    if no is not None:
+        raise Refused(no.message, key=no.key)
     if _clash(session, exercise, exercise.code) is not None:
         raise Refused(
             f"Not restored: {exercise.code} is now another live exercise's code. Change one first.",
@@ -703,8 +760,7 @@ def close(
     exercise = _locked(session, public_id)
     _owned(session, exercise, actor)
     state, outstanding = now()
-    if exercise.archived_at is not None or exercise.closed_at is not None:
-        state = "Archived" if exercise.archived_at is not None else "Closed"
+    state = _stored_state(exercise) or state
     if (no := standing.refusal("close", state)) is not None:
         raise Refused(no.message, key=no.key)
     why = " ".join(reason.split())[:MAX_REASON]
@@ -728,9 +784,8 @@ def reopen(session: Session, public_id: str, actor: operators.Actor) -> None:
     Completed again, as its stages say."""
     exercise = _locked(session, public_id)
     _owned(session, exercise, actor)
-    state = "Published"  # any state it was not closed in is refused alike
-    if exercise.archived_at is not None or exercise.closed_at is not None:
-        state = "Archived" if exercise.archived_at is not None else "Closed"
+    # Any state it was not closed in is refused alike.
+    state = _stored_state(exercise) or "Published"
     if (no := standing.refusal("reopen", state)) is not None:
         raise Refused(no.message, key=no.key)
     exercise.closed_at = exercise.closed_by_id = None

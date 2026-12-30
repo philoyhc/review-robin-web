@@ -25,14 +25,16 @@ import hashlib
 import io
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit
+from applydesk import audit, clock
 from applydesk.models import Application, ApplicationPhoto, Exercise, Person
 
 KeptAs = Literal["photo", "document"]
@@ -282,7 +284,8 @@ def _clean_name(name: str) -> str:
 
 
 def held(session: Session, application: Application, key: str) -> ApplicationPhoto | None:
-    """The application's photo for question ``key``, if it holds one."""
+    """The application's photo for question ``key``, if it holds one: the
+    row, whose picture is gone when ``deleted_at`` is set."""
     return session.scalar(
         select(ApplicationPhoto).where(
             ApplicationPhoto.application_id == application.id,
@@ -312,7 +315,7 @@ def keep(
         raise PhotoRefused("Only a draft's picture can be changed.")
     jpeg, width, height = process(data, frame, kept_as, ratio)
     photo = held(session, application, key)
-    replaced = photo is not None
+    replaced = photo is not None and photo.deleted_at is None
     if photo is None:
         photo = ApplicationPhoto(application_id=application.id, question_key=key)
         session.add(photo)
@@ -323,7 +326,7 @@ def keep(
     photo.content_type = CONTENT_TYPE
     photo.width, photo.height = width, height
     photo.sha256 = hashlib.sha256(jpeg).hexdigest()
-    photo.content = jpeg
+    photo.content, photo.deleted_at = jpeg, None
     session.flush()
     audit.write_event(
         session,
@@ -350,7 +353,7 @@ def remove(
     if application.state != "draft":
         raise PhotoRefused("Only a draft's picture can be changed.")
     photo = held(session, application, key)
-    if photo is None:
+    if photo is None or photo.deleted_at is not None:  # a deleted one's record stays
         return False
     session.delete(photo)
     session.flush()
@@ -367,12 +370,22 @@ def remove(
 
 @dataclass(frozen=True)
 class Held:
-    """A picture an application holds, as its page names it."""
+    """A picture an application holds, as its page names it, or one it held
+    until its exercise was archived (``deleted_at``; segment AD3, R9)."""
 
     file_name: str
     width: int
     height: int
     sha256: str = ""
+    deleted_at: datetime | None = None
+
+    def gone(self, zone: str, *, named: bool) -> str:
+        """The words in a deleted picture's place. ``named`` gives the file's
+        name, for its applicant alone: it could name a blind exercise's."""
+        assert self.deleted_at is not None
+        said = f"Picture deleted {clock.day_and_time(self.deleted_at, zone)}"
+        size = f"{self.width} × {self.height}"
+        return f"{said} ({self.file_name}, {size})" if named and self.file_name else said
 
 
 def held_by(application_public_id: str) -> dict[str, Held]:
@@ -389,13 +402,68 @@ def held_by(application_public_id: str) -> dict[str, Held]:
                 ApplicationPhoto.width,
                 ApplicationPhoto.height,
                 ApplicationPhoto.sha256,
+                ApplicationPhoto.deleted_at,
             )
             .join(Application, Application.id == ApplicationPhoto.application_id)
             .where(Application.public_id == application_public_id)
         ).all()
     finally:
         session.close()
-    return {key: Held(name, w, h, sha) for key, name, w, h, sha in rows}
+    return {key: Held(name, w, h, sha, gone) for key, name, w, h, sha, gone in rows}
+
+
+def tally(exercise_public_ids: Sequence[str]) -> dict[str, tuple[int, int]]:
+    """How many pictures each exercise's applications hold and their bytes
+    together, by its public ID, for the Lobby's archive question; one with
+    none is left out."""
+    from applydesk import db  # the pages' sessions; the services take one
+
+    if not exercise_public_ids:
+        return {}
+    session = db.new_session()
+    try:
+        rows = session.execute(
+            select(
+                Exercise.public_id,
+                func.count(ApplicationPhoto.id),
+                func.sum(func.length(ApplicationPhoto.content)),
+            )
+            .join(Application, Application.exercise_id == Exercise.id)
+            .join(ApplicationPhoto, ApplicationPhoto.application_id == Application.id)
+            .where(
+                Exercise.public_id.in_(exercise_public_ids), ApplicationPhoto.deleted_at.is_(None)
+            )
+            .group_by(Exercise.public_id)
+        ).all()
+    finally:
+        session.close()
+    return {public_id: (count, int(size or 0)) for public_id, count, size in rows}
+
+
+def _of_exercises(exercise_ids: Sequence[int]) -> ColumnElement[bool]:
+    owners = select(Application.id).where(Application.exercise_id.in_(exercise_ids))
+    return ApplicationPhoto.application_id.in_(owners) & ApplicationPhoto.deleted_at.is_(None)
+
+
+def count_in(session: Session, exercise_ids: Sequence[int]) -> int:
+    """How many pictures the exercises' applications still hold."""
+    counted = select(func.count(ApplicationPhoto.id)).where(_of_exercises(exercise_ids))
+    return session.scalar(counted) or 0
+
+
+def delete_in(session: Session, exercise: Exercise, at: datetime) -> int:
+    """Delete every picture the exercise's applications hold, for good
+    (ruling 85; segment AD3, R9), and say how many. Each one's row stays
+    with its file name, size and ``deleted_at``. Only `exercises.archive`
+    calls this, under the exercise's lock; it audits. Flushes."""
+    held = list(session.scalars(select(ApplicationPhoto.id).where(_of_exercises([exercise.id]))))
+    if held:
+        session.execute(
+            update(ApplicationPhoto)
+            .where(ApplicationPhoto.id.in_(held))
+            .values(content=None, deleted_at=at)
+        )
+    return len(held)
 
 
 #: A question key as the image routes take it (``q<n>``); anything else is
@@ -430,6 +498,8 @@ def read(application_public_id: str, key: str) -> Kept | None:
                 ApplicationPhoto.question_key == key,
             )
         )
-        return None if row is None else Kept(row.content, row.content_type, row.sha256)
+        if row is None or row.content is None:  # none, or deleted
+            return None
+        return Kept(row.content, row.content_type, row.sha256)
     finally:
         session.close()

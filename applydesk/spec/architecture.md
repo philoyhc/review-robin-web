@@ -55,7 +55,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/locks.py` | A stage's status and what a published stage fixes (ruling 35); `status_tally`, the exercises counted by status |
 | `applydesk/timeline.py` | The timeline Home and the applicant's page share: nothing operator-only |
 | `applydesk/closing.py` | What Home's *Close exercise* card shows (segment AD3, R8): what is outstanding and which gates are out, or when it was closed and by whom |
-| `applydesk/standing.py` | Whether an exercise takes changes (segment AD3, R8): `read_only`, asked by every store that writes, and `MOVES`, the states *Close* and *Reopen* start from |
+| `applydesk/standing.py` | Whether an exercise takes changes (segment AD3, R8): `read_only`, asked under the lock by every store an operator writes through, and `MOVES`, the states *Close*, *Reopen*, *Archive* and *Restore* start from |
 | `applydesk/home_ops.py` | The operator's part of Home's timeline |
 | `applydesk/extract.py` | Extract data's files: names, columns and rows |
 | `applydesk/handoff.py` | The bundle a gate is sent to Review Robin with: the reviewers, reviewees, relationships and settings CSVs |
@@ -172,9 +172,11 @@ existing applications name none), `ad3a1_application_version.py` (revision
 `ad3a1applicationversion` after `ad4f1applicationdossier`:
 `application_version` and `gate_transfer.versions`; each submitted or
 withdrawn application holding answers takes version 1 from them, and
-existing transfers have no note) and `ad3b1_exercise_closed.py` (revision
+existing transfers have no note), `ad3b1_exercise_closed.py` (revision
 `ad3b1exerciseclosed` after `ad3a1applicationversion`: `exercise.closed_at` and
-`closed_by_id`; no existing exercise is closed).
+`closed_by_id`; no existing exercise is closed) and `ad3c1_picture_deleted.py`
+(revision `ad3c1picturedeleted` after `ad3b1exerciseclosed`:
+`application_photo.content` may be NULL, beside a new `deleted_at`).
 
 | Table (model) | Holds |
 |---|---|
@@ -182,7 +184,7 @@ existing transfers have no note) and `ad3b1_exercise_closed.py` (revision
 | `exercise` (`Exercise`) | `public_id`, unique, and `created_at`; `name`, `code` and `code_key` (the code casefolded), `description`, `eligibility` (`open`, `invitation` or NULL), `blind`, `help_contact` and `timezone` (NULL takes the operator settings' default), `created_by_id` (the person who made it), `closed_at` and `closed_by_id` (an Owner's *Close exercise*, cleared by *Reopen*; segment AD3), `archived_at`, `deleted_at`, `revision` ("Exercises") and `process_revision` ("Process") and `panels_revision` (0 until Panels is first saved) and `dossiers_revision` ("Cells"; 0 until Dossiers is first saved) and `sends_saved` ("Emails"; false until Process first records its ticks), and `dossiers_per_person` (the Form's *Max dossiers per person*, 1 to 20, 1 by default), and the form's `form_title`, `form_description` and `form_revision` ("Form") |
 | `application` (`Application`) | One application: `public_id` (unique), `exercise_id`, `person_id` (the applicant; a pending person until they sign in), `name` (as the applicant gave it; a pending person has none), `title`, `state` (`draft`, `submitted` or `withdrawn`), `started_at`, `submitted_at` (kept when withdrawn), `withdrawn_at`, `withdraw_reason`, `form_revision` (the exercise's when it was submitted; NULL for a draft), `form_version_id` (the `form_version` it answers; NULL for one from before versions), `answers` (JSON: question key to text, or a list for a *Choose any* or *Select people* answer; NULL for a seeded one, whose answers are derived) and `revision` (0 at start, raised by every save: the guard against a save from an older page) and `dossier_id` (the Create dossiers `dossier` it is for, set at start and never changed; NULL where the Form is the first item, and on one older than the column). Rows are in the order applications came in (`id`); none is deleted. Migration `applydesk/alembic/versions/ad2j1_applications.py`, revision `ad2j1applications` after `ad2s1gatescale` |
 | `application_version` (`ApplicationVersion`) | An application as it was submitted: `application_id`, `number` (1, 2, … per application; (application, `number`) unique, `uq_application_version_number`), `answers`, `pictures` (each photo question's `sha256`, not the picture), `form_version_id` and `submitted_at`. Written by `versions.keep` in the submit's own transaction, never changed or deleted; a sample's application, whose answers are derived, has none |
-| `application_photo` (`ApplicationPhoto`) | A photo question's answer ("Photo answers"): `application_id`, `question_key` (`q<n>`; (application, key) unique, `uq_application_photo_question`), `file_name` (the upload's own name, never a path), `kept_as` (`photo` or `document`: the size it was kept at), `content_type` (`image/jpeg`), `width`, `height`, `sha256` (the JPEG's, its `ETag`), `content` (the JPEG, `LargeBinary`) and `saved_at`. Migration `applydesk/alembic/versions/ad4e1_application_photo.py` |
+| `application_photo` (`ApplicationPhoto`) | A photo question's answer ("Photo answers"): `application_id`, `question_key` (`q<n>`; (application, key) unique, `uq_application_photo_question`), `file_name` (the upload's own name, never a path), `kept_as` (`photo` or `document`: the size it was kept at), `content_type` (`image/jpeg`), `width`, `height`, `sha256` (the JPEG's, its `ETag`), `content` (the JPEG, `LargeBinary`; NULL once deleted), `saved_at` and `deleted_at` (set exactly when `content` is NULL, `ck_application_photo_deleted`: when the exercise was archived). Migrations `applydesk/alembic/versions/ad4e1_application_photo.py` and `ad3c1_picture_deleted.py` |
 | `form_version` (`FormVersion`) | A form as published: `exercise_id`, `number` (1, 2, … per exercise; (exercise, `number`) unique, `uq_form_version_number`), `form_revision` (the exercise's it froze), `frozen` (JSON: `title`, `description` and `cards`, each card's `FormCard` fields in order, keys included), `frozen_at`, `frozen_by_id`. Written once by `form_store.freeze`, never changed or deleted; an application answers one (`application.form_version_id`). Migration `applydesk/alembic/versions/ad4b1_form_versions.py` |
 | `exercise_tag` (`ExerciseTag`) | One tag on an exercise: `exercise_id`, `label` (the case first typed) and `label_key` (casefolded); (exercise, `label_key`) unique |
 | `exercise_operator` (`ExerciseOperator`) | A grant: (exercise, person) unique, `is_owner`, `added_by_id`, `added_at`, `removed_at` |
@@ -373,7 +375,7 @@ dossier's standing there in `gate_dossier` (rulings 27, 34, 82). The fill
 - **`edit(session, exercise_id, gate_key, revision, op, actor, …)`** is the gate
   page's save ("The Evaluations page"; `op`: `add`, `remove`, `approve`,
   `unapprove`, `release`). Under the exercise's row lock it refuses, raising
-  `Refused` with a `key` (the route answers 409 with it): an archived or gone
+  `Refused` with a `key` (the route answers 409 with it): an archived, closed or gone
   exercise, a gate gone or opened, a stale `revision`, an approval where the gate
   is not *Suggested, then approved*, and what its rules forbid (an evaluator no
   source offers, the dossier's own candidate, one already on it, a max). A gate
@@ -443,7 +445,7 @@ sample exercises' gates alone (`rr_store.simulated`). The card's contract is
   page to send.
 - **`step`**, **`pull(…)`** and **`conclude(…)`** each lock the exercise's
   row, then the gate's, and refuse with `Refused` and a `key` (the route
-  answers 409 with it) a stale `revision`, an archived or gone exercise or
+  answers 409 with it) a stale `revision`, an archived, closed or gone exercise or
   gate, and what the card's contract refuses. A pull, a conclude
   and a transfer's recorded answer, received or refused, raise
   `gate.rr_revision`; a made exercise's `step`, which only stores the pending
@@ -548,8 +550,12 @@ contract.
   `context`: `question`, `kept_as`, `replaced`) and `application.photo_removed`
   (`refs.application_id`; `context.question`). No event carries bytes.
 - **How long.** A submitted application's pictures are kept while its exercise
-  lives, withdrawn or not; only a draft's may be replaced or removed. Deleting
-  them when the exercise is archived is not built (ruling 85).
+  lives, withdrawn or not; only a draft's may be replaced or removed.
+  `exercises.archive` deletes every one its applications hold
+  (`photos.delete_in`, under the exercise's lock), leaving the rows
+  (`applydesk/spec/applications.md`, the Lobby's panel); a backup of the database
+  taken earlier keeps its copy until the backup expires. An exercise archived
+  before 2026-12-30 kept its pictures and loses them if archived again.
 
 ### Form
 
@@ -566,7 +572,7 @@ drops is retired.
 - **`load`, `stored`, `revision`.** `load` reads in the caller's session and
   is None until Form is first saved (`form_revision` 0); `stored` and
   `revision` open a session of their own, for readers no route hands one.
-- **`save`** takes `panels_store.lock`, refuses an archived exercise, a
+- **`save`** takes `panels_store.lock`, refuses an archived or closed exercise, a
   published form (`published`, read under the lock) and a snapshot built on an
   older `form_revision` (`Refused`, key `stale`), refuses a save dropping or
   retyping a question the process reads (`in_use`, also read under the lock:
@@ -612,7 +618,7 @@ drops is retired.
   one person's starts and submits take turns and two cannot pass the maximum;
   `save` and `withdraw` take the application's row `FOR UPDATE`, read afresh, so
   the second sees the first. `return_many` holds the exercise's row, refuses an
-  archived or deleted exercise whole (`archived`, `gone`), and returns each
+  archived, closed or deleted exercise whole (`archived`, `exercise_closed`, `gone`), and returns each
   application in its own savepoint. `application.revision` refuses a save from
   an older page. A start, save, withdrawal or return that loses a race
   (`db.lost_a_race`) changes nothing and says to try again.
@@ -657,8 +663,8 @@ records and each card's template. Nothing is deleted.
   ticked is retired, one ticked again revived.
 - **A template.** `templates` and `stored_templates` read each saved template
   by (item, audience); one never saved is absent. `save_template` takes
-  `panels_store.lock`, refuses an archived exercise (`Refused`, key
-  `archived`), an email the caller's `owed` check, read under the lock, says
+  `panels_store.lock`, refuses an archived or closed exercise (`Refused`, key
+  `archived` or `exercise_closed`), an email the caller's `owed` check, read under the lock, says
   Process no longer owes, with the Process revision the page opened at
   (`not_owed`), and a template whose `version` is not the one the card opened
   at (`stale`; the route answers 409). A subject over 300 characters or a body
@@ -680,7 +686,7 @@ records and each card's template. Nothing is deleted.
 (`uq_invitee_pair`), and removing then adding revives the same row. `import_csv`
 reads with `candidates.read_csv`, with the route's directory `lookup`. The list is kept as each change is made, not by
 Process's save, through `GET …/invitees/search` and `POST …/invitees`. An
-archived or deleted exercise refuses every change. `timeline_checks` warns when
+archived, closed or deleted exercise refuses every change. `timeline_checks` warns when
 the Form is for invitees and none is listed.
 
 The list has a page, the Invitees tab (`…/invitees`, segment AD2N), in the
@@ -702,7 +708,7 @@ holds unless a title is given; `add_many` adds a count of them (Add's
 *Dossiers per person*, 1 to 20). `add` and `remove` flush and audit; removing
 sets `removed_at` and retires the entry's dossier, and adding the person again
 is a new entry. `add` takes the entry's `fields` when a CSV gives them. An
-archived or deleted exercise refuses every change. Its CSV is
+archived, closed or deleted exercise refuses every change. Its CSV is
 `dossier_upload`'s, below.
 
 ### Dossier fields
@@ -787,8 +793,8 @@ exercise starts with an empty seed.
 
 - **Save.** `POST …/visibility` (`routes_operator.exercise_visibility_save`)
   sends the whole grid with the revision the page opened at; `save` locks the
-  exercise (`panels_store.lock`), refuses a stale revision, an archived
-  exercise, an unknown mode or ceiling, a cell the page does not offer and a
+  exercise (`panels_store.lock`), refuses a stale revision, an archived or
+  closed exercise, an unknown mode or ceiling, a cell the page does not offer and a
   cell its item's ceiling bars, and a ceiling on a question the Form never
   saved. A view on *Continue* keeps no items of its own. It replaces every
   `view_item` and `view_mode` row and raises `visibility.revision`.
@@ -887,7 +893,8 @@ Events: `person.created`, `person.bound`, `person.signed_in`, `person.admitted`,
 `exercise.operator_left`, `exercise.adopted`, `person.promoted`, `person.demoted`,
 `exercise.settings_recorded` (a snapshot), `exercise.details_changed` (a
 changes envelope and the new `revision`, from Details' *Lock* and the Lobby's
-*Save* and tag actions), `exercise.archived`, `exercise.restored`,
+*Save* and tag actions), `exercise.archived`
+(`counts.pictures_deleted` when any were), `exercise.restored`,
 `exercise.closed` (`counts.outstanding`, and the `reason` when anything was),
 `exercise.reopened`,
 `exercise.deleted` and `exercise.duplicated` (`refs.source_exercise_id`),

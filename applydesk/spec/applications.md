@@ -359,7 +359,7 @@ exercise and application pages only to the people named there.
     `demote`, `step-down`, `leave`, `remove`;
     `routes_operator.operators_*`), `owner` being *Transfer ownership*. The
     result is a status line chosen by key (`routes_operator.OPS_SAID`), never
-    text from the URL. An archived exercise refuses every move.
+    text from the URL. An archived or closed exercise refuses every move.
   - An exercise with no row in the database (a sample not yet seeded) shows no
     operators and says so; a localhost run loads it with
     `python -m applydesk.seed --samples`.
@@ -533,9 +533,19 @@ stated here.
       Home. *Duplicate*, which would copy
       the whole setup, stays disabled until its own segment builds it
       (`applydesk/guide/todo_master.md`).
-    - *Purge and archive* **archives only**: purging is to build after
-      AD7, so the Archive after purging boxes stay disabled and the button's
-      title says so.
+    - *Purge and archive* **archives, and deletes the pictures** (below);
+      purging anything else is to build after AD7, so the Archive after
+      purging boxes stay disabled and the button's title says so.
+    - **A published exercise is closed before it is archived** ("Exercise
+      Home"); a draft is archived directly. While a ticked row is published and
+      not closed the button is off and a note names it, and the server refuses
+      the lot, naming up to five.
+    - **Archiving deletes the applications' pictures and scans at once, for
+      good** (ruling 85; segment AD3, R9). With any held, the button first asks
+      in the panel: how many, how large together, that *Restore* does not bring
+      them back, and a tick, *Delete the n pictures*. The post carries that
+      number, and one that is not what the exercises now hold is refused,
+      deleting nothing. With none held it does not ask.
     - *Delete* asks first (*Yes, delete* must be ticked, else *Not
       deleted*). The exercise leaves every page, and its row, grants and
       audit trail stay (nothing is hard-deleted).
@@ -553,7 +563,8 @@ stated here.
     moment, `clock.stamp`, the fixed sort) and a *Restore* button on each row, filtered by
     tag and text as the Lobby. *Restore* posts to
     `/operator/exercises/archived/restore`, an Owner's: it returns the
-    exercise to the Lobby, unless another live exercise has taken its code
+    exercise to the Lobby as it was, closed if it was closed and without its
+    deleted pictures, unless another live exercise has taken its code
     since, when it is refused saying so and the exercise stays archived. An
     archived exercise frees its code. With none archived the page says an
     Owner archives one from the Lobby's panel.
@@ -924,8 +935,12 @@ stated here.
       reopen the application, and the audit records the replacement.
     - **Submit.** A *Required* photo question needs a picture held. A submitted
       application's pictures are never replaced or removed; a withdrawn one's
-      are kept with its answers, to be deleted when its exercise is archived,
-      which is not built yet.
+      are kept with its answers.
+    - **Deleted when the exercise is archived** ("The Operator Lobby"): the file's name,
+      its size in pixels and when it was deleted stay. Where the picture was,
+      pages say *Picture deleted* and when, and the applicant's own page the
+      file's name and size too. If the exercise is restored and reopened, a
+      draft's deleted picture does not answer its question: it is chosen again.
     - **A version's kept size is its own:** changing *Kept as* on a later
       version leaves pictures already kept at their size.
     - **Who reads a picture** follows the question's visibility as any answer
@@ -1139,16 +1154,16 @@ beside a much taller one keeps its own.
 Under *Owners and operators*, a published exercise has a **Close exercise** card
 (`applydesk/closing.py`; segment AD3, R8): what closing does, what is still
 outstanding by stage, and any gate still out in Review Robin. A draft or
-archived exercise has no such card. The Lobby panel's *Preview: what archiving
-will ask* is a scaffold: its controls are off and it says so.
+archived exercise has no such card.
 
 - **Closing** is an Owner's; any other operator reads the card with its controls
   off. With every stage Completed it closes at once. With anything outstanding it
-  asks for a tick and a reason, at most 500 characters and kept in the audit
+  asks for a tick and a reason (a gate waiting for Review Robin's answer
+  counts, as its answer would be refused), at most 500 characters and kept in the audit
   trail. A gate's Review Robin session is left as it is.
 - **A closed exercise is read-only for its operators**: every page still opens
   and every download still works, under a line saying *Exercise closed*, and any
-  change is refused (`applydesk/standing.py`, asked by each store under its lock,
+  change is refused (`applydesk/standing.py`, asked by each operator's store under its lock,
   and by the pages' own check). *Duplicate settings only* still copies it.
 - Its application form is *Closed* with it and cannot be opened; nobody can start,
   save, submit or withdraw an application; evaluators of a gate whose results are
@@ -1156,7 +1171,8 @@ will ask* is a scaffold: its controls are off and it says so.
 - **Reopen exercise**, an Owner's, undoes all of that until the exercise is
   archived. The card then names when it was closed and by whom.
 - `standing.MOVES` names the states each move starts from: *Close* from Published
-  or Completed, *Reopen* from Closed. Any other is refused with a key.
+  or Completed, *Reopen* from Closed, *Archive* from Draft or Closed, *Restore*
+  from Archived. Any other is refused with a key.
 
 ### The timeline
 
@@ -1259,7 +1275,8 @@ or its stage's end has passed.
 - **Once a gate after the form has *Results in*, a form that closed stays
   closed** (author, 2026-12-30). Its stage's end can still move later on Process,
   but the save records the form as closed at its old end
-  (`process_store._kept_closed`, audited `exercise.form_closed` with the reason),
+  (`process_store._kept_closed`, audited `exercise.form_closed` with the reason;
+  a new timezone in Details likewise, `keep_form_closed`),
   and Home's line names the gate.
 - ***Reopen form*** undoes *Close form*. It is refused once the end has passed
   (move the end later first) and once a gate after the form has *Results in*
@@ -2294,7 +2311,7 @@ those of an application since replaced, by its ID), with when it was
 submitted and its answers under the questions of the form it answered
 (`versions.earlier`, `extract.version_answers`). A picture is drawn while the
 application still holds the same one (by file name alone for an application whose
-answers the page does not show), else *Picture since replaced* or *Picture since removed*. It is on no page an evaluator or applicant opens.
+answers the page does not show), else *Picture since replaced*, *Picture since removed* or *Picture deleted*. It is on no page an evaluator or applicant opens.
 
 **Submitted again after a gate was sent** (AD3, R4; `versions.newer`). A gate's
 latest received send notes the version each dossier entered with. Where the

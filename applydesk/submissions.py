@@ -298,7 +298,7 @@ def _with_photos(
     AD4E)."""
     for key in photo_cards(asked):
         held = photos.held(session, application, key)
-        if held is not None:
+        if held is not None and held.deleted_at is None:  # deleted: to be given again
             answers[key] = held.file_name or "picture"
     return answers
 
