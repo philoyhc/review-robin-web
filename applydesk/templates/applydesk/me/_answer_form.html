@@ -12,6 +12,10 @@
     {% if c.kind == "section" %}<h2>{{ c.label }}</h2>{% if c.help %}<p class="muted">{{ c.help }}</p>{% endif %}
     {% elif c.kind == "pagebreak" %}<hr>
     {% elif c.type == "text" %}{% if c.label %}<h3>{{ c.label }}</h3>{% endif %}{% if c.help %}<p>{{ c.help }}</p>{% endif %}
+    {# Segment AD4F: a Show only question is its dossier field's value as it
+       is now; it takes no answer and posts nothing. #}
+    {% elif c.prefill_mode == "show" %}{% set shown = dossier.fields.get(c.prefill, "") if dossier else "" %}
+    <div class="field" data-ap-shown="{{ c.key }}"><strong>{{ c.label or "Untitled question" }}</strong>{% if c.help %}<span class="field-help">{{ c.help }}</span>{% endif %}<div{% if not shown %} class="muted"{% endif %}>{{ shown or "—" }}</div></div>
     {% else %}
     <div class="field" data-ap-q="{{ c.key }}">
       {% set id = "ap-" ~ c.key %}

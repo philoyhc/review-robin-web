@@ -170,6 +170,8 @@ def _application_page(
         application=app,
         name=me_lobby.names(_own(request, found))[app.public_id],
         draft=draft if editable else None,
+        # Segment AD4F: the Create dossiers dossier it is for, if one.
+        dossier=picking.held(app.public_id),
         answers=sent if sent is not None else (draft.answers if draft else {}),
         problems=problems or {},
         said=said,
@@ -430,9 +432,10 @@ def _save(
                 submissions.save(session, exercise, row, person, sent, opened)
                 problems = {}
         except submissions.Refused as refused:
-            # Past the maximum the save stands, its answers kept as a draft
-            # (AD4D rung 3); any other refusal changes nothing.
-            if refused.key == "at_most":
+            # Past the maximum, or its dossier removed (AD4F), the save
+            # stands, its answers kept as a draft (AD4D rung 3); any other
+            # refusal changes nothing.
+            if refused.key in ("at_most", "dossier_removed"):
                 session.commit()
             else:
                 session.rollback()

@@ -6,6 +6,7 @@
 <div class="ptitle"><h1>{{ name }}</h1>{% with value = application.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}</div>
 <p class="lede">{{ exercise.name }}</p>
 {% if said %}<p class="nx-said" role="status" data-ap-said>{{ said }}</p>{% endif %}
+{% if dossier and dossier.removed %}<p class="nx-said" data-ap-removed><strong>Dossier removed.</strong> The organizers removed the dossier this application is for{% if application.state == "Draft" %}, so it cannot be submitted{% endif %}.</p>{% endif %}
 {% if draft %}{% include "applydesk/me/_answer_form.html" %}{% else %}
 <section class="card">
   <h2>Shown to evaluators</h2>

@@ -787,7 +787,9 @@ stated here.
       saved.*
     - **Version move.** A draft started on version *n* answers *n* until its
       next save after *n+1* is published; that save moves it to *n+1*, its
-      answers carried by key, and a dropped question's answer is lost.
+      answers carried by key, and a dropped question's answer is lost. For an
+      application for a dossier, a question newly linked *Pre-fill, editable*
+      and unanswered starts with its field's value.
     - **Submit** saves, then checks every answer against its version's cards;
       with none broken the application is *Submitted* (`submitted_at`,
       `form_revision`) and the page says *Submitted.* A broken one leaves the
@@ -813,6 +815,19 @@ stated here.
       application's dossier in the same transaction, with an ID of its own
       (`dossiers.for_application`); an application never submitted has none,
       and one already held, as after a return to draft, is kept.
+    - **Written back.** For an application for a Create dossiers dossier,
+      submitting writes each *Pre-fill, editable* answer over its field on the
+      dossier (`picking.write_back`), in the same transaction; a blank answer
+      clears it, and the application keeps its own answer. A save writes
+      nothing back. An answer the field's own rules refuse leaves the draft
+      saved and is marked under its question, like any broken one. A blank does
+      not clear a field the question no longer fits.
+    - ***Show only*** draws the field's value as it is when the page is drawn,
+      not an input, "—" when it has none; the question takes no answer.
+    - **Its dossier removed.** Once the operator removes the Create dossiers
+      entry, the application's page says *Dossier removed.* A draft for it keeps
+      its answers and its *Submit* is refused (`dossier_removed`); a submitted
+      application stands.
   - **How many.** A person may hold as many submitted applications as *Max
     dossiers per person* allows (one when unset); drafts and withdrawn ones do
     not count. *Start* of a new draft and *Submit* both refuse one more
@@ -977,8 +992,8 @@ blank exercise shows the form's own card and one empty String card, open.
   type drops it. *Save* refuses a link to a field of another type, one no
   longer kept and a *Required* *Show only* question, naming it; publishing
   the Form's stage names one still wrong. A link whose field has been removed
-  draws as *(removed)* for *Save* to name. Drawing the form from the link and
-  writing back at submit are not built (AD4F).
+  draws as *(removed)* for *Save* to name. What the applicant
+  sees and what is written back are under "Applying".
 - **Visibility** is not a setting of the card: a question has no *Shown to
   evaluators* switch. Its field card says *Who reads it is set on Visibility*,
   linking there, and names the question's ceiling when it has one; the

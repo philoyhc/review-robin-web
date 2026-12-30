@@ -64,7 +64,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/photos.py` | A photo question's answer ("Photo answers"): `process` (decode, orient, check the frame, crop and turn, sRGB, JPEG with no metadata), `keep`, `remove`, and the readers `held`, `held_by` and `read`. Flushes, never commits |
 | `applydesk/process_save.py` | Process's *Save*, before the store: the page's snapshot shape-checked and built back into stages (`build`), minting the keys of what the page added; `build(checking=True)` serves the rules check |
 | `applydesk/form_store.py` | An exercise's form in the database: `parse`, `load`, `stored`, `revision`, `save` (under `panels_store.lock`, guarded by `exercise.form_revision`; "Form"); `freeze` (the form kept as a `form_version` when its stage is published), `current_version` (the latest) and `as_form` (a version in the pages' shape) |
-| `applydesk/picking.py` | Which of a person's Create dossiers dossiers an application is for (segment AD4F): `offered` (theirs, each free or not) and `first_answers` (a draft's *Pre-fill, editable* answers, from the dossier's fields), and for a page `free_of`. Reads only |
+| `applydesk/picking.py` | Which of a person's Create dossiers dossiers an application is for (segment AD4F): `offered` (theirs, each free or not) and `first_answers` (a draft's *Pre-fill, editable* answers, from the dossier's fields), and for a page `free_of`; at submit `entry_of` and `write_back` (the answers over the entry's fields); `held`, what an application's page reads of its dossier. Never commits |
 | `applydesk/submissions.py` | An applicant's application ("Applications"): `start`, `save` and `submit` (each checks `eligibility.may_apply` and `is_open`, refusing with `Refused` and its `key`), `withdraw`, `return_to_draft` and `return_many` (the operator's), `held` (the count against *Max dossiers per person*), `problems` (submit's checks over a version's cards), `from_post`, and the readers the routes and pages use: `draft_of`, `start_refusal`, `workable`, `people_pools`, `pool_members`, `pool_search` and `known_in` (whom a *Select people* answer may name, the directory asked only by the caller). Flushes, never commits |
 | `applydesk/email_store.py` | An exercise's emails in the database (segment AD2L): `sends`, `stored_sends` and `save_sends` (Process's ticks, in its transaction); `templates`, `stored_templates` and `save_template` (one card, under `panels_store.lock`, the owed check made under the lock, guarded by the template's `version`; "Emails") |
 | `applydesk/panels_store.py` | An exercise's panels and the Panels roster in the database (segment AD2E): `load`, `stored`, `revision`, `lock`, `save` (guarded by `exercise.panels_revision`) and `adopt` for the panels Form and Process make; `unbound_addresses`, the members no bound person holds (what a save asks the directory); `bound_among`, which addresses a bound person holds (the table's pills); `person_ids`, the people *Recheck* looks at (`applydesk/spec/applications.md`, "The Panels page") |
@@ -591,7 +591,8 @@ drops is retired.
   the minute in the exercise's zone). `Refused` carries a `key`:
   `not_admitted`, `closed`, `no_form`, `stale`, `not_yours`, `not_draft`,
   `at_most`, and where the Form follows Create dossiers `pick`,
-  `not_your_dossier`, `dossier_taken`, `none_free` and `no_dossier`. Withdrawing and returning to draft are not held to these two checks;
+  `not_your_dossier`, `dossier_taken`, `none_free` and `no_dossier`, and at submit
+  `dossier_removed`. Withdrawing and returning to draft are not held to these two checks;
   their own refusals are `not_submitted`, `gone_to_gate` and `has_draft`.
 - **Locks.** `start` and `submit` take the person's row `FOR NO KEY UPDATE`, so
   one person's starts and submits take turns and two cannot pass the maximum;
@@ -610,7 +611,10 @@ drops is retired.
   then `problems` checks the answers against the version's cards, and with none
   broken, and under *Max dossiers per person* (else `at_most`, the save kept by
   the route), sets `state` `submitted`, `submitted_at` and `form_revision`,
-  makes the dossier (`dossiers.for_application`) and reconciles pairs.
+  makes the dossier (`dossiers.for_application`) and reconciles pairs. For a
+  Create dossiers dossier it takes the entry's row `FOR UPDATE` (`picking.entry_of`),
+  refuses a removed one (`dossier_removed`, the save kept by the route), and
+  writes the answers back (`picking.write_back`) in place of the maximum's check.
 - **`withdraw`** (the applicant's) and **`return_to_draft`** (the operator's, over
   many by `return_many`) change the state and keep the dossier; `withdraw` and
   `return_many` then reconcile the exercise's pairs (`pairs.reconcile`). A return takes the applicant's row before
@@ -876,7 +880,7 @@ and `retired`; `context.revision`), `exercise.stage_reverted` (`reason`,
 `application.photo_removed` ("Photo answers"), `dossier.viewed` ("Evaluators'
 dossiers"), `exercise.email_saved`
 (`context`: `item`, `audience`, `version`, `written`), `candidate.added` (`refs.person_id`, `refs.candidate_id`, `context.via`), `candidate.removed`
-(`refs.person_id`, `refs.candidate_id`), `exercise.dossiers_per_person_set` (a changes envelope), `invitee.added` (`refs.person_id`, `context.via`) and `invitee.removed`
+(`refs.person_id`, `refs.candidate_id`), `candidate.fields_written` (a counts envelope, `changed`; `refs.application_id`, `refs.candidate_id`; `context.fields`, the keys, never a value), `exercise.dossiers_per_person_set` (a changes envelope), `invitee.added` (`refs.person_id`, `context.via`) and `invitee.removed`
 (`refs.person_id`), `candidate.imported` (a counts envelope: `added`, `changed`, `already` (matched entries left as they were), `removed`, `bad` (always 0: a bad row refuses the
 file) and the directory's `directory_*` counts; `context.mode`, `upsert` or `replace`, and `context.directory_unchecked` when any address went unchecked), `invitee.imported` (a counts
 envelope: `added`, `already`, `bad` and the directory's `directory_*` counts;
