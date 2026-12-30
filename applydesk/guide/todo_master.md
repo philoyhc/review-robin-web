@@ -77,10 +77,6 @@ stage's plan when that starts.
     earlier one (with G3; ruling 25's version frozen at send);
   - an audit event for every export and download;
   - a stronger warning when returning an application already under review.
-- **AD4F:** a later Form writes to dossiers already made, never makes one,
-  and may be answered by everyone with a dossier (rulings 83, 84); a person
-  with several picks which; the form draws the dossier's values and writes
-  back over them (the AD4 series' rulings).
 - **AD7:**
   - invitations, reminders, receipts and outcome notices sent, each attempt
     recorded and retried safely, in the email's own layout (rulings 53, 55);

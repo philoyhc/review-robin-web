@@ -44,34 +44,6 @@ local Apply Desk database first.
   (a draft: *started* and when) on the line below, at phone width too. Each page's
   heading and breadcrumb carry the same name.
 
-### A form for one's dossiers (AD4F)
-
-On *Peer Mentor Reports 2027* (seeded: *Create dossiers*, then a Form; Local
-Operator holds two dossiers).
-
-- [ ] **Picking.** From `/applydesk/me`, *Start* opens the exercise page,
-  whose *Apply* card lists *Semester 1* and *Semester 2*, each with its own
-  *Start* at the right of its row, at phone width too. Start *Semester 2*:
-  its form opens with *Residence* *North* and *Hours served* 60 filled in.
-  Back on the exercise page, the card names *Semester 1* and offers *Start
-  an application*.
-- [ ] **The form and the dossier.** In *Semester 2*'s form *Supervisor* reads
-  as plain text among the boxes. Change *Residence* to *South*, fill in *How
-  it went*, *Submit*: on the operator's Dossiers page that dossier's
-  *Residence* is now *South*.
-- [ ] **A dossier removed.** Start *Semester 1*, then on Dossiers tick that
-  entry and *Remove ticked*: the draft's page says *Dossier removed.* above
-  the form, and *Submit* is refused with the answers kept.
-- [ ] **One row on Dossiers.** After *Semester 2* is submitted, its row holds
-  *By hand* and *Submitted* side by side without crowding, the Application ID
-  under *Created by hand*, and *Return to draft*. The Status filter finds it
-  under *Submitted* and *By hand* alike. *Return to draft* on that row, and
-  *Return ticked to draft* with it ticked, turn the chip to *Draft*.
-- [ ] **The dossier's pages.** Its ID on Dossiers opens *Created by hand* and
-  *Application* cards, then fields and answers together; *View as evaluators
-  see it* opens a page titled by the entry, showing *None* until the
-  Visibility page opens a field or question to the gate's evaluators.
-
 ### A field that shows a kept-back answer
 
 - [ ] On *Peer Mentor Reports 2027*'s Visibility page, set the Form question
