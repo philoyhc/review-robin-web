@@ -1041,9 +1041,6 @@ def test_a_gate_s_page_is_only_a_gate_s(client: TestClient) -> None:
     base = f"/applydesk/operator/exercises/{EX}/evaluations"
     for tail in ("g9", "g01", "G1", "gate_x", "gate_9", "gate_0", "gate_01"):
         assert client.get(f"{base}/{tail}").status_code == 404, tail
-    # A draft sends nothing, so it has no assignments to show.
-    draft = client.get(f"/applydesk/operator/exercises/{DRAFT}/evaluations/g1")
-    assert draft.status_code == 404
     blind = client.get(f"/applydesk/operator/exercises/{BLIND}/evaluations/g1").text
     assert '>Dossier<a class="ev-sort-btn"' in blind and ">Applicant<a" not in blind
 
@@ -1060,7 +1057,8 @@ def test_an_old_numbered_gate_link_redirects_once_to_its_key(client: TestClient)
     assert file.status_code == 302 and file.headers["location"] == f"{base}/g3/reviewers.csv"
     assert client.get(f"{base}/gate_3/nosuch.csv", follow_redirects=False).status_code == 404
     draft = f"/applydesk/operator/exercises/{DRAFT}/evaluations/gate_1"
-    assert client.get(draft, follow_redirects=False).status_code == 404
+    assert client.get(draft, follow_redirects=False).status_code == 302  # to its page, to read
+    assert client.get(f"{draft}/reviewers.csv", follow_redirects=False).status_code == 404
 
 
 def test_a_dossier_with_no_evaluator_is_one_row() -> None:
@@ -1201,8 +1199,8 @@ def test_a_blank_exercise_s_details_and_evaluations_say_not_yet(client: TestClie
     model = client.get("/applydesk/operator/exercises/wa9juxbc2t").text
     assert '<dd data-dt-show="contact">ra-recruitment@example.edu</dd>' in model
     review = client.get(f"{base}/evaluations").text
-    assert "<h2 data-empty-title>Nothing to send yet</h2>" in review
-    assert "The exercise is a draft: once it is published" in review
+    # A draft's gates show once saved (segment AD3); this one has none.
+    assert "<h2 data-empty-title>No gates yet</h2>" in review
     assert "#ev-rr" not in review
 
 
@@ -1492,7 +1490,9 @@ def test_a_blank_draft_s_empty_states_are_one_block(
     Panels say they are empty in one block, a muted card with a title, one
     line and a link to the page that fixes it, where they had five shapes."""
     base = f"/applydesk/operator/exercises/{BLANK}"
-    assert _empties(client.get(f"{base}/evaluations").text) == [("Nothing to send yet", [base])]
+    assert _empties(client.get(f"{base}/evaluations").text) == [
+        ("No gates yet", [f"{base}/process"])
+    ]
     assert _empties(client.get(f"{base}/extract").text) == [
         ("No submitted applications yet", [base])
     ]

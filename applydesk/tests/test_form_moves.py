@@ -324,7 +324,8 @@ def test_a_draft_published_by_its_stages_opens_its_gate_pages() -> None:
     plan = stages.plan_of(DRAFT)
     (gate,) = (c for c in plan.columns if isinstance(c, stages.Gate))
     client = _client()
-    assert client.get(f"{LOBBY}/{DRAFT}/evaluations/{gate.key}").status_code == 404
+    page = client.get(f"{LOBBY}/{DRAFT}/evaluations/{gate.key}").text
+    assert "data-ev-draft" in page  # to read alone (ruling 60)
     session = db.new_session()
     try:
         published = tuple(replace(st, status="Published") for st in plan.stages)
@@ -333,12 +334,12 @@ def test_a_draft_published_by_its_stages_opens_its_gate_pages() -> None:
     finally:
         session.close()
     assert exercise_or_404(DRAFT).state == "Draft"  # its own, as before
-    assert client.get(f"{LOBBY}/{DRAFT}/evaluations/{gate.key}").status_code == 200
+    assert "data-ev-draft" not in client.get(f"{LOBBY}/{DRAFT}/evaluations/{gate.key}").text
     process = client.get(f"{LOBBY}/{DRAFT}/process").text
     assert f"/evaluations/{gate.key}" in process
     assert "Once the exercise is published" not in process
     evaluations = client.get(f"{LOBBY}/{DRAFT}/evaluations").text
-    assert "Nothing to send yet" not in evaluations
+    assert "data-ev-draft" not in evaluations
     # The rest of the gate path reads it so too (the cold read on #4234):
     # its bundle, an old gate_<n> link, Home's gate link and next step,
     # and Extract.

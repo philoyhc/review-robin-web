@@ -20,7 +20,7 @@ Whichever plan opens that stage takes its rows: it absorbs, rules or drops each,
 
 | ID | Sev | Finding | Where | Fix | Was |
 |---|---|---|---|---|---|
-| AD-37 *Ruled (R41); `/me` built, transitions Deferred (AD3)* | M | Exercise Draft/Published/Closed/Archived are strings with no transitions. Closed and Archived have no sample, no guard and no control (R14 ends there; AD3). "Closed" means different things for the exercise and the form. `/me` hides non-Published exercises, so after Close applicants lose their released outcomes (FS §6 keeps them visible). The spec does not say Close/Archive are absent. | `sample_data.py:20`; `workflow.py:283-293`; `routes_me.py:20,36-37` | AD3: an enum with a transition table, audited, and distinct labels. Spec: "not built: AD3". Ruling needed: For the author 10. | DM-23, SP-27 |
+| ~~AD-37~~ *Done (AD3): `standing.MOVES` is the transition table, close and reopen are audited, and "Closed" is qualified* | M | Exercise Draft/Published/Closed/Archived are strings with no transitions. Closed and Archived have no sample, no guard and no control (R14 ends there; AD3). "Closed" means different things for the exercise and the form. `/me` hides non-Published exercises, so after Close applicants lose their released outcomes (FS §6 keeps them visible). The spec does not say Close/Archive are absent. | `sample_data.py:20`; `workflow.py:283-293`; `routes_me.py:20,36-37` | AD3: an enum with a transition table, audited, and distinct labels. Spec: "not built: AD3". Ruling needed: For the author 10. | DM-23, SP-27 |
 
 ### 9. Visibility and confidentiality
 

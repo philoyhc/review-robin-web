@@ -377,11 +377,10 @@
   {{ head("Gate " ~ g.number, g.label or "Untitled gate", chips, open) }}
   <div class="pi-body">
   {# Its page under Evaluations (rulings 61, 65), first in the body so it is
-     seen shut or open: there once the gate is saved and the exercise
-     published (ruling 60 opens it on saving, with AD2); until then the
-     line says why. #}
-  {% set rr_new = "Its page, with its pairs and Review Robin session, is on Evaluations once the exercise is published." if not exercise_published else "Its page, with its pairs and Review Robin session, is on Evaluations once this gate is saved." %}
-  {% if g.number and g.key and exercise_published %}<p class="pc-line pc-rr" data-pc-rr="{{ rr_new }}">Its pairs, its Review Robin session and its progress are on its page under Evaluations. <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/evaluations/' ~ g.key) }}">Open Gate {{ g.number }} →</a></p>
+     seen shut or open: there once the gate is saved, a draft's to
+     read (ruling 60); until then the line says why. #}
+  {% set rr_new = "Its page, with its pairs and Review Robin session, is on Evaluations once this gate is saved." %}
+  {% if g.number and g.key %}<p class="pc-line pc-rr" data-pc-rr="{{ rr_new }}">Its pairs, its Review Robin session and its progress are on its page under Evaluations. <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/evaluations/' ~ g.key) }}">Open Gate {{ g.number }} →</a></p>
   {% else %}<p class="pc-line muted pc-rr" data-pc-rr="{{ rr_new }}">{{ rr_new }}</p>{% endif %}
   {# A sent gate says so once, for all of it (ruling 29). Its progress is
      Evaluations' to show, not Process's. #}
@@ -487,7 +486,7 @@
   {% elif not (g.key and g.number) %}{% set rr_off = "Once the gate is saved" %}
   {% else %}{% set rr_off = (field_problems(g) | first | default("")) %}{% endif %}
   {% set kept = rr_card(g) if g.key and g.number else none %}
-  <div class="pc-item-foot pc-rr-foot"><span class="pc-rr-create" data-pc-rr-box{% if kept %} data-name="{{ session_name(g) }}" data-code="{{ session_code(g) }}" data-rr-revision="{{ kept.revision }}"{% if exercise_published %} data-post="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/evaluations/' ~ g.key ~ '/rr') }}"{% endif %}{% if kept.set_up and not kept.sent %} data-set-up{% endif %}{% endif %}{% if state == "Sent" or sent or (kept and (kept.set_up or kept.sent)) %} data-made{% endif %} data-off="{{ rr_off }}"><button type="button" class="btn btn-secondary" data-pc-rr-create disabled title="{{ rr_off or "Creates the gate's Review Robin session and opens it in a new tab" }}">Set up in Review Robin</button><span class="muted" data-pc-rr-said role="status"></span></span>{% if g.key and exercise_published %}{# The gate's Review Robin card, where its later steps are (the author's browser check, 2026-12-14). #}<a class="pc-rr-card" href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/evaluations/' ~ g.key ~ '#ev-rr') }}" data-pc-rr-card>Its Review Robin card on Evaluations →</a>{% endif %}</div>
+  <div class="pc-item-foot pc-rr-foot"><span class="pc-rr-create" data-pc-rr-box{% if kept %} data-name="{{ session_name(g) }}" data-code="{{ session_code(g) }}" data-rr-revision="{{ kept.revision }}"{% if exercise_published %} data-post="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/evaluations/' ~ g.key ~ '/rr') }}"{% endif %}{% if kept.set_up and not kept.sent %} data-set-up{% endif %}{% endif %}{% if state == "Sent" or sent or (kept and (kept.set_up or kept.sent)) %} data-made{% endif %} data-off="{{ rr_off }}"><button type="button" class="btn btn-secondary" data-pc-rr-create disabled title="{{ rr_off or "Creates the gate's Review Robin session and opens it in a new tab" }}">Set up in Review Robin</button><span class="muted" data-pc-rr-said role="status"></span></span>{% if g.key %}{# The gate's Review Robin card, where its later steps are (the author's browser check, 2026-12-14). #}<a class="pc-rr-card" href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/evaluations/' ~ g.key ~ '#ev-rr') }}" data-pc-rr-card>Its Review Robin card on Evaluations →</a>{% endif %}</div>
     </div>
   </details>
   {{ lock_open(item_lock(g)) }}

@@ -39,7 +39,7 @@ def test_a_saved_gate_links_to_its_review_robin_card() -> None:
     assert "once this gate is saved" in template[: template.index("</template>")]
 
 
-def test_a_draft_s_gate_says_why_it_has_no_link() -> None:
+def test_a_draft_s_gate_links_to_its_page_once_saved() -> None:
     client = _client()
     made = client.post(f"{LOBBY}/new", data={"name": "Linkless"}).headers["location"]
     made = made.rsplit("/", 1)[-1]
@@ -74,10 +74,11 @@ def test_a_draft_s_gate_says_why_it_has_no_link() -> None:
     page = client.get(f"{LOBBY}/{made}/process").text
     saved = page[page.index('data-key="g1"') :]
     saved = saved[: saved.index("data-pr-list")]
-    assert "once the exercise is published" in saved and "/evaluations/g1" not in saved
-    # A new gate in a draft is held back by the draft, not by saving.
+    # Once saved, a draft's gate links to its page, to read (ruling 60, segment AD3).
+    assert f"{LOBBY}/{made}/evaluations/g1" in saved
     template = page[page.index('id="pc-new-gate"') :]
-    assert "once the exercise is published" in template[: template.index("</template>")]
+    template = template[: template.index("</template>")]
+    assert "once this gate is saved" in template and "/evaluations/" not in template
 
 
 def test_all_takes_the_panel_s_size_as_it_stands() -> None:

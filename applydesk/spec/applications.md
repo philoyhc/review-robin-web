@@ -78,8 +78,8 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/evaluations/<gate>/pairs` | Post (JSON): one of the gate page's operations, saved at once ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>/rr` | Post (JSON): one step of the gate's Review Robin card, saved at once ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>/rr/answer` | Post (JSON): Review Robin's answer to a step the browser sent, recorded ("The Evaluations page") |
-| `…/<id>/evaluations/<gate>` | A gate's pairs, a row each; 404 for a Draft exercise, no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
-| `…/<id>/evaluations/<gate>/<kind>.csv` | One of the files a gate is sent with: `reviewers`, `reviewees`, `relationships` or `settings`; 404 for any other kind, or where the gate's page is |
+| `…/<id>/evaluations/<gate>` | A gate's pairs, a row each, read-only for a Draft exercise; 404 for no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
+| `…/<id>/evaluations/<gate>/<kind>.csv` | One of the files a gate is sent with: `reviewers`, `reviewees`, `relationships` or `settings`; 404 for any other kind, a Draft exercise, or where the gate's page is |
 | `…/<id>/extract` | Extract data: the download cards |
 | `…/<id>/extract/<file>` | One download (see Extract data, "The route") |
 | `/admin/exercises` | Admin → Exercises Diagnostics: the exercises, a scaffold (Admins and the super-admin) |
@@ -1617,9 +1617,8 @@ but the lobby's *Stage* column reads:
   - **Its page** (rulings 61, 65): the gate's body opens, shut card or
     open, with a line saying its pairs, Review Robin session and progress
     are on its page under Evaluations, and *Open Gate n →*
-    (`…/evaluations/<key>`). In a draft exercise the line says instead
-    that the page is there once the exercise is published, and a new gate
-    otherwise that it is there once the gate is saved.
+    (`…/evaluations/<key>`). For a new gate the line says instead that the
+    page is there once the gate is saved.
   - **Method**: *Type* (`stages.GATE_TYPES`): *Review Robin Session*
     (`RRW`, the instrument fixed whole) or *Review Robin Session (custom)*
     (`RRW-custom`), whose instrument Review Robin may extend around the
@@ -2566,15 +2565,19 @@ sent, and a link to the gate's Review Robin card, *Review Robin card
 →*, ruling 64, flush right, ruling 65), then **Assignments**, one card with a row per gate:
 its mode, its counts (*42 dossiers · 40 filled · 2 short*, over every pair),
 its load line per panel source (*Ana 6 · Ben 5 …*) and a link, *Pairs (n)
-→*, to the gate's own page. A draft exercise shows neither. Its counts and
-load lines read the gate's stored pairs.
+→*, to the gate's own page. A draft exercise's gates show here once saved, to
+read (ruling 60; segment AD3), under a line saying so. The counts and load
+lines read the gate's stored pairs.
 
 Every gate is assessed in Review Robin. Apply Desk has no assessment
 instrument or scoring page of its own, and no import of assessors' scores.
 
 **The gate page**, `…/evaluations/<key>` (`routes_operator.gate_evaluations`),
 the gate's own key, 404 for a gate the exercise lacks (a removed gate's key
-included: it is never given to another gate) or a draft exercise. An old
+included: it is never given to another gate). A draft exercise's gate opens to
+read: its Review Robin card is open with every control off, each saying *Once
+the exercise is published*, no file is offered, and its pairs cannot be changed
+(`…/pairs` answers 409 `draft`; `…/rr` and its files, 404). An old
 `gate_<n>` link, which sent emails and bookmarks hold, redirects once (302,
 not cached, its query kept) to the gate numbered so now; the same holds for
 its `<kind>.csv` files. A number naming no gate is a 404. Its breadcrumb runs
@@ -2950,7 +2953,13 @@ workbench that cuts the exercise's data into files and **shows none of it**
 `applydesk/extract.py` from the stored exercise: its applications, setup and
 applicants' answers. A gate's per-pair answers are not stored (the handoff
 returns each gate's results, not each pair's answers), so those columns are
-seeded sample answers. Downloads are not logged yet (AD3).
+seeded sample answers.
+
+**Every file the server makes is audited** before it is sent, here and a gate
+page's four (`applydesk/downloads.py`, `exercise.file_downloaded`; segment AD3):
+who, which file, how many rows, and whether it names applicants, never what it
+holds. Two files are made in the browser from the page already open, so they are
+not: Dossiers' CSV and a panels CSV.
 
 - **Cards.** Six, two to a row and one column under 900px: *Extract all
   data*, *Applications*, *By gate*, *Outcomes*, *Alias key*, *Extract

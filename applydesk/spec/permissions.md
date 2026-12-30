@@ -315,6 +315,7 @@ events about people and what they reach; the full list is in
 | `exercise.operator_left` | an operator leaves | Yes |
 | `exercise.adopted` | an Admin or the super-admin adopts an exercise as Owner (not when already an Owner) | Yes |
 | `exercise.closed`, `exercise.reopened` | an Owner closes an exercise (with the reason when something was outstanding) or reopens it | Yes |
+| `exercise.file_downloaded` | an operator downloads one of Extract data's files or a gate's four (who, which, how many rows; never contents) | Yes |
 | `exercise.change_noted` | a change applicants are told about is made (the closing date, the form's questions, *Results expected*, an early close), beside the event of the save that made it | Yes |
 | `exercise.archived`, `exercise.restored`, `exercise.deleted` | an Owner archives (*Purge and archive* too, which deletes its pictures), restores, or deletes (*Delete* on the Lobby's panel); deleting is Owner-only, with no exception | Yes |
 | `candidate.added`, `candidate.removed` | an entry added to an exercise's Create dossiers (`context.via`: `search` or `csv`) or taken off | Yes |
