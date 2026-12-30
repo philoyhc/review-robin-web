@@ -2,7 +2,7 @@
 
 **Opened:** 2026-12-30 · **Theme:** what happens by itself, what an operator does, and what people are told, from publishing to the archive · **Related:** `applydesk/guide/todo_master.md` (the AD3 row, gates G2 and G3, "Kept, by stage"), `applydesk/guide/archive/rulings_ad1_ad4.md` (rulings 14, 15, 25, 40, 41, 60, 85), `applydesk/spec/applications.md`
 
-**Draft: not yet ruled.** Every answer marked **R*n*** below is a recommendation awaiting the author. No rung is built until "Open questions" is answered.
+**Ruled.** The author accepted **R1** to **R9** below as recommended (2026-12-30). The build starts when the author says so.
 
 ## Opportunity
 
@@ -15,7 +15,7 @@
 
 ## Decision
 
-Two questions need the author's ruling: G3 (R1 to R4) and G2 (R5 to R7). R8 and R9 cover closing and archiving, whose outline is ruled already.
+This settles two gates: G3 (R1 to R4) and G2 (R5 to R7). R8 and R9 cover closing and archiving, whose outline was ruled before.
 
 ### G3: the form's close, and versions
 
@@ -125,12 +125,7 @@ Schema: two new tables (submitted versions; changes), three new columns (`exerci
 
 ## Open questions
 
-All for the author, before rung 1:
-
-- **G3:** R1 (the form closes on its date), R2 (nothing else by itself), R3 (evaluators read the latest version), R4 (an earlier response stands, with a warning).
-- **G2:** R5 (the four changes and who is told), R6 (shown now, one email when the operator chooses, in AD7), R7 (a failed send is listed, never undone).
-- **Closing:** R8 (an Owner closes, and may close early with a reason).
-- **Archiving:** R9 (pictures deleted at once, for good).
+- None. R1 to R9 accepted as recommended (author, 2026-12-30).
 
 ## Out of scope
 
