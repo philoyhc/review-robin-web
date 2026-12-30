@@ -293,6 +293,13 @@ def hand_rows(exercise_id: str) -> tuple[HandRow, ...]:
     )
 
 
+def hand_row(exercise_id: str, dossier_id: str) -> HandRow | None:
+    """The live Create dossiers entry whose dossier this is, None for none."""
+    if not dossier_id:
+        return None
+    return next((h for h in hand_rows(exercise_id) if h.dossier_id == dossier_id), None)
+
+
 def verified_emails(exercise_id: str) -> frozenset[str]:
     """The match keys (`people.email_key`) of the exercise's applicants and
     Create dossiers entries who are bound to a directory account, read in a

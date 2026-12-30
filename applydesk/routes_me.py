@@ -19,6 +19,7 @@ from applydesk import (
     clock,
     db,
     directory,
+    dossiers,
     evaluators,
     extract,
     ids,
@@ -161,6 +162,7 @@ def _application_page(
     said = said or APPLICATION_SAID.get(request.query_params.get("said", ""), "")
     draft = submissions.draft_of(app.public_id)
     editable = draft is not None and submissions.workable(found.public_id, _person(request))
+    entry = picking.held(app.public_id)
     return render(
         request,
         "applydesk/me/application.html",
@@ -171,14 +173,14 @@ def _application_page(
         name=me_lobby.names(_own(request, found))[app.public_id],
         draft=draft if editable else None,
         # Segment AD4F: the Create dossiers dossier it is for, if one.
-        dossier=picking.held(app.public_id),
+        dossier=entry,
         answers=sent if sent is not None else (draft.answers if draft else {}),
         problems=problems or {},
         said=said,
         pool_members=functools.partial(submissions.pool_members, found.public_id),
         held=photos.held_by(app.public_id),
         photo_limits={k: v // (1024 * 1024) for k, v in photos.MAX_UPLOAD_BYTES.items()},
-        answered=visibility_grid.evaluators_split(found, app),
+        answered=visibility_grid.evaluators_split(found, app, entry.fields if entry else None),
         pictures=_pictures_at(
             request,
             app.public_id,
@@ -571,13 +573,20 @@ def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
     reviewers* section only; in a blind exercise the applicant's name and
     identifiers redacted. Named by its own ID, never the application's.
     Its exercise's operators open it; an evaluator paired with it at a gate
-    from the gate's send until its results are in (segment AD5)."""
+    from the gate's send until its results are in (segment AD5). A Create
+    dossiers dossier too (segment AD4F): its title, its fields, and its
+    submitted application's answers."""
     found = exercise_or_404(exercise_id)
     if not _on_me(found):  # closed with its exercise (author, 2026-11-18)
         raise HTTPException(status_code=404)
     access = _admitted(request, found, dossier_id)
-    app = dossier_or_404(found, dossier_id)
-    if app.state == "Draft":  # as its photos (segment AD5)
+    entry = dossiers.hand_row(found.public_id, dossier_id)
+    app = (
+        sample_data.by_dossier(found.public_id, dossier_id)
+        if entry is not None
+        else dossier_or_404(found, dossier_id)
+    )
+    if app is not None and app.state == "Draft":  # as its photos (segment AD5)
         raise HTTPException(status_code=404)
     if access.gates or access.past:
         evaluators.record_view(
@@ -589,16 +598,31 @@ def dossier(request: Request, exercise_id: str, dossier_id: str) -> Response:
             access.gates + tuple(f"{g} (opened again)" for g in access.past),
         )
     keys = visibility_grid.reader_keys(found, access.gates, access.past)
+    shown: tuple[tuple[str, str, str], ...] = ()
+    if entry is not None:
+        shown = visibility_grid.dossier_answers(found, entry, app, keys)
+    elif app is not None:
+        shown = extract.viewed_answers(found, app, keys)
     return render(
         request,
         "applydesk/me/dossier.html",
         area=USER_LOBBY,
         exercise=found,
+        dossier_id=dossier_id,
+        entry=entry,
         application=app,
-        shown=extract.viewed_answers(found, app, keys),
-        earlier=visibility_grid.viewed_results(found.public_id, app.public_id, keys),
-        pictures=_pictures_at(
-            request, app.public_id, f"/me/exercises/{found.public_id}/dossiers/{dossier_id}/photos/"
+        shown=shown,
+        earlier=visibility_grid.viewed_results(
+            found.public_id, app.public_id if app is not None else dossier_id, keys
+        ),
+        pictures=(
+            _pictures_at(
+                request,
+                app.public_id,
+                f"/me/exercises/{found.public_id}/dossiers/{dossier_id}/photos/",
+            )
+            if app is not None
+            else {}
         ),
     )
 

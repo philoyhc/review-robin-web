@@ -57,7 +57,8 @@ from applydesk.models import (
 class _Entered:
     """A dossier entered at a gate: its row, its key on the pages, the
     candidate's address (never their own evaluator) and its application
-    (a nominated source reads it), None for a Create dossiers one."""
+    (a nominated source reads it); for a Create dossiers one, the submitted
+    application a later Form took for it (segment AD4F), else None."""
 
     id: int
     key: str
@@ -107,7 +108,9 @@ def _entered(session: Session, exercise: Exercise, gate_id: int) -> list[_Entere
             )
         )
     }
-    for app in applications.in_session(session, exercise.id):
+    apps = applications.in_session(session, exercise.id)
+    later = {a.for_dossier: a for a in apps if a.for_dossier and a.state == "Submitted"}
+    for app in apps:
         dossier_id = ids.get(app.dossier_id) if app.dossier_id else None
         # Withdrawn or back in draft, it is no longer at the gate (ruling 82).
         if dossier_id in entered and app.state == "Submitted":
@@ -120,7 +123,7 @@ def _entered(session: Session, exercise: Exercise, gate_id: int) -> list[_Entere
         .order_by(Candidate.added_at, Candidate.id)
     ):
         if dossier_id in entered:
-            out.append(_Entered(dossier_id, public_id, email or "", None))
+            out.append(_Entered(dossier_id, public_id, email or "", later.get(public_id)))
     return out
 
 

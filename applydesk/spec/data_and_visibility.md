@@ -47,7 +47,7 @@ What a gate was sent is the exception: each transfer keeps its files as sent, an
 - **A candidate always reads their own submitted form.** Views only add to it.
 - **Release is per audience:** an outcome's release to candidates and its release to evaluators are recorded separately, each with its time. One *Released* switch on Dossiers makes both, for the audiences Process names.
 
-The views' rules are in `applydesk/spec/applications.md` ("The Visibility page"); who is admitted to a dossier, and when, is in `applydesk/spec/permissions.md` ("Who reads which dossier item"). A dossier from *Create dossiers* opens to operators only for now.
+The views' rules are in `applydesk/spec/applications.md` ("The Visibility page"); who is admitted to a dossier, and when, is in `applydesk/spec/permissions.md` ("Who reads which dossier item"). A dossier from *Create dossiers* opens to its evaluators as any other does: its fields, and its submitted application's answers.
 
 ## 5. Names and IDs
 

@@ -43,7 +43,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/candidates.py` | An exercise's entries, shown as *Create dossiers* (`Candidate` in code; "Candidates"): `listing`, `add`, `add_many` and `remove`; `set_per_person`, the Form's *Max dossiers per person*; `read_csv`, the CSV reader the invitees' import shares, and `csv_addresses`, a CSV's *Email* values for the route to look up before an upload; `person_ids`, the people *Recheck* looks at. Create dossiers' own CSV is `dossier_upload`'s. Flushes, never commits |
 | `applydesk/dossier_fields.py` | A Create dossiers dossier's own fields (segment AD4G): `listing` and `of` (the live fields, in a caller's session or a session of their own), `save` and `save_for` (Process's *Save* calls it), `fixed` (the stage is published), `check` (a value under its field's rules, by `submissions.problem`), `fits` and `prefill_problems` (a Form question's link to a field), and the readers `by_dossier`, `rule_view` and `rule_values`. Refuses with `Refused` and its `key`. Flushes, never commits |
 | `applydesk/visibility.py` | Who sees what of a dossier (segment AD2V, ruling 79): `Views` (what `of` reads: `saved`, each view's item keys, each outcome view's mode, each item's ceiling), `of`, `gate_view`, `current` (an audience's view after the released outcomes, each *Continue*, *Add* or *Reset* resolved in Process order), `seed` and `seed_sample` (store the seed, once), `revision` and `save` (the Visibility page's whole grid; refuses with `Refused` and its `key`). Flushes, never commits |
-| `applydesk/visibility_grid.py` | The Visibility page's grid (`grid`, `applies`, `shows`, `unseen`, `offers`, `ceilinged`) and what the readers draw from it: `reader_keys` (an evaluator's `/me` dossier page), `candidate_view` (an applicant's page), `opened_again` (a past evaluator's), `released_to`, `viewed_results` (earlier gates' and outcomes' values a view names), `evaluators_split` (the answers any gate's view names and those none does), `ceiling_labels` (the Form and Create dossiers cards' ceilings) |
+| `applydesk/visibility_grid.py` | The Visibility page's grid (`grid`, `applies`, `shows`, `unseen`, `offers`, `ceilinged`) and what the readers draw from it: `reader_keys` (an evaluator's `/me` dossier page), `candidate_view` (an applicant's page), `opened_again` (a past evaluator's), `released_to`, `viewed_results` (earlier gates' and outcomes' values a view names), `evaluators_split` (the answers any gate's view names and those none does), `dossier_answers` (a Create dossiers dossier's fields and answers), `ceiling_labels` (the Form and Create dossiers cards' ceilings) |
 | `applydesk/dossier_upload.py` | A Create dossiers CSV (segment AD4G): `preview` (what *Upsert* and *Replace* would each do, or the file's bad rows; writes nothing) and `apply` (the upload as one mode, refused whole with `BadRows` when any row is bad). Flushes; the route commits |
 | `applydesk/dossiers.py` | An exercise's dossiers ("Dossiers"): `record_samples` (the seed's), `feeds_gates`, `sync_candidates` (mints), `retire_for`, and the readers Process and Dossiers draw rows from (`candidate_rows`, `hand_rows`, `verified_emails`). Flushes, never commits |
 | `applydesk/invitees.py` | A Form's invite list ("Invitees"): `listing`, `full`, `add`, `remove` and `import_csv`, sharing `candidates.read_csv`; `person_ids`, the people *Recheck* looks at; `tab_shown`, whether the Setup row shows the Invitees tab. Flushes, never commits |
@@ -345,7 +345,8 @@ dossier's standing there in `gate_dossier` (rulings 27, 34, 82). The fill
   when it is flagged and kept. An *Assigned by the operator* gate fills nothing.
   A gate whose Review Robin session has opened is skipped, except by the
   seed, which records a gate's pairs once. A withdrawn or drafted application
-  is no longer entered. `only` limits it to one gate.
+  is no longer entered; a Create dossiers dossier stays entered whatever its
+  application's state. `only` limits it to one gate.
 - **It runs in the writer's own transaction** from Dossiers' *Lock*
   (`cells.save`, when a gate cell moved), Panels' save (`panels_store.save`),
   Process's save (`process_store.save`), withdraw and *Return to draft*
@@ -483,8 +484,8 @@ first. Contract: `applydesk/spec/applications.md` ("The dossier");
 - **Paired**: a pair of a gate's `stages.assignments` rows whose evaluator
   address, casefolded, is one of the identity's UPN, mail or email
   (`addresses`), never a `Person` match, since a pair's evaluator may be pending
-  while the signed-in one is bound to another row. A hand-made dossier, having
-  no `/me` page, is never offered.
+  while the signed-in one is bound to another row. A Create dossiers dossier
+  is offered as any other (segment AD4F).
 - **In its window**: the gate's stored state is in `OPEN_STATES` (*sent*,
   *opened*, *closed*, *detached*). `access` returns the gates admitting the
   viewer, plus the gates whose results are in where a released outcome's
@@ -749,6 +750,14 @@ and by no other route.
   `fields` are those a caller's own session holds, so a save checks the fields
   it is saving. Extract's `application_header` and `applications` add a
   column per field (`extract`).
+- **A later Form's application** (segment AD4F). `sample_data.Application`
+  carries `for_dossier`, the Dossier ID it is for ("" once retired, None for a
+  first Form's), and `stages.plan_of` puts it on that dossier's row as
+  `Dossier.later` (`applications.by_dossier`: its live one, else the latest
+  withdrawn), never as a row of its own. The row's key stays the Dossier ID,
+  which its cells, pairs and handoff go by. Readers of answers take
+  `Dossier.answered`: the application that made the dossier, or a submitted
+  later one. `stages.row_of` finds a row by either's ID.
 
 ### Visibility
 

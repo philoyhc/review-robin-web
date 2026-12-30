@@ -125,13 +125,17 @@ exercise and application pages only to the people named there.
   may reopen it read-only, "The Visibility page"). *Paired* is the gate's pairs
   as `stages.assignments` reads them, matched by address against the
   signed-in identity's UPN, mail and email, casefolded; an identity with none
-  matches nothing. A draft application's dossier, a hand-made dossier (operators
-  only) and an exercise off `/me` answer 404. Each evaluator's view, not an
+  matches nothing. A draft application's dossier, a removed one and an exercise
+  off `/me` answer 404. A *Create dossiers* dossier's page is titled by its
+  entry (*A dossier* in a blind exercise), names its *Person*, and shows the
+  fields its viewer's views name, then the same of its submitted application's
+  answers, if it has one; with none, or a draft, the fields alone. Each evaluator's view, not an
   operator's, is audited as `dossier.viewed` (the dossier, the gates admitting
   it, the identity's addresses), once per render. The page's photos follow the same
   check ("Photo answers"). It and the applicant's own
   application page read the Form's questions (text blocks aside), the
-  dossier only those its viewer's views name, the applicant's page all, split
+  dossier only those its viewer's views name (a *Show only* question by its
+  field alone), the applicant's page all, split
   by what any gate's view names, in the Form's order, with the answers Extract writes, *—*
   where there is none (`extract.form_answers`); the title is the page's
   heading alone. Each reads the version the application answers, not the live
@@ -823,7 +827,9 @@ stated here.
       saved and is marked under its question, like any broken one. A blank does
       not clear a field the question no longer fits.
     - ***Show only*** draws the field's value as it is when the page is drawn,
-      not an input, "—" when it has none; the question takes no answer.
+      not an input, "—" when it has none; the question takes no answer. The
+      submitted application's page shows the same, under *Shown to evaluators*
+      or not as the field is.
     - **Its dossier removed.** Once the operator removes the Create dossiers
       entry, the application's page says *Dossier removed.* A draft for it keeps
       its answers and its *Submit* is refused (`dossier_removed`); a submitted
@@ -838,9 +844,10 @@ stated here.
   - **Withdraw** opens a confirm with an optional reason of up to 500
     characters (`submissions.withdraw`). Only the applicant's own submitted
     application is withdrawn, whether or not the form is open. It is refused
-    once a gate holding the dossier has its results in; a refusal from a stale
+    once a gate after the Form holding the dossier has its results in; a refusal from a stale
     page is a 409 saying why. Withdrawing keeps the dossier, read as
-    withdrawn. At gates not yet opened its pairs go, as after any entry change;
+    withdrawn. A Create dossiers dossier stays entered without it (segment
+    AD4F). At gates not yet opened its pairs go, as after any entry change;
     one whose pairs an operator settled by hand keeps them, flagged *No longer
     entered at this gate*. A withdrawn application is never reopened, but it frees
     its place: the applicant may start a new one while the form is open. An
@@ -1681,7 +1688,9 @@ but the lobby's *Stage* column reads:
   | An outcome | A named gate result (`≥` / `<` a number, or *is* a list's option); entry at a gate; the combined result; an earlier outcome; a form answer; the best N |
 
   - **A form answer** is the application's answer, as submitted, to a
-    choose-one *List* question of Form, *is* one of its options. It also
+    choose-one *List* question of Form, *is* one of its options (a Create
+    dossiers dossier's, of its submitted application); a *Show only* question
+    is not offered, its field being. It also
     reads a Create dossiers dossier's choose-one *List* field, named by the
     field's label, *is* one of its options (`sample_data.rule_lists`); the
     value is read off the dossier itself (`dossier_fields.rule_values`), a
@@ -1973,7 +1982,7 @@ but the lobby's *Stage* column reads:
     and on each later add, a CSV minting once for the file; a timeline never
     saved mints nothing. A dossier made this way has an operator page of its
     own ("The Dossiers page"), its ID a link on Dossiers; its `/me`
-    counterpart answers 404 for it: operators only.
+    counterpart opens for the evaluators paired with it (segment AD4F).
   - **Remove** retires the entry and its dossier; adding the person again
     makes a new entry and dossier (ruling 83).
   - A Form after it invites from these dossiers: a live entry admits
@@ -2192,7 +2201,8 @@ A panel made on Form or Process appears here once that page is saved.
 
 At `/operator/exercises/<id>/dossiers` (the Applications page until ruling
 25): a row per dossier: an application's where it has one, else one created by
-hand (*Create dossiers*, ruling 83); before any is made, the rows are the
+hand (*Create dossiers*, ruling 83), which stays one row with the application
+a later Form takes for it; before any is made, the rows are the
 sample's applications. A row is named by its *Dossier* ID, linking a submitted one
 to its operator page (below), with its *Application* ID under it; a draft has no
 dossier yet (ruling 32) and says so. Search reads both IDs, the cells,
@@ -2218,13 +2228,15 @@ is a 404. A withdrawn application's still answers.
 
 **A Create dossiers dossier's own page** (same route, by its Dossier ID,
 linked from the ID on Dossiers): its *Created by hand* card (person, email,
-title; the person marked *Redacted to evaluators* in a blind exercise), its
+title; the person marked *Redacted to evaluators* in a blind exercise),
+its *Application* card where a later Form has taken one, its
 *Gates and outcomes* as a dossier's, and its dossier fields under *Shown to
 evaluators* and *Not shown* by whether any gate's view names the field (before the
 views are saved, all *Not shown*), a value read from the entry
-(*—* when blank). Read only: the fields change by uploading a CSV on Process's
-or Dossiers' *Add people* row. It has no *View as evaluators see it* link, and
-its `/me` counterpart answers 404.
+(*—* when blank), then the application's answers split the same way, once
+submitted. Read only: the fields change by uploading a CSV on Process's
+or Dossiers' *Add people* row, or by the application's submit. *View as
+evaluators see it ↗* opens its `/me` page, as any dossier's does.
 
 A control surface (ruling 23), worked down its columns. The whole table is
 locked until *Unlock*; then every cell, *Set ticked rows*, *Apply rules…*,
@@ -2232,15 +2244,16 @@ locked until *Unlock*; then every cell, *Set ticked rows*, *Apply rules…*,
 below. *Discard changes* puts the table back as it was when unlocked, then
 *Lock* saves what changed (below); meanwhile a count of the changes shows, and
 leaving the page with changes pending asks first. *Return to draft* is a submitted row's own (Outline-amber)
-until a gate holding its dossier completes, as withdrawal is, and *Return
+until a gate after the Form holding its dossier completes, as withdrawal is, and *Return
 ticked to draft* (Outline-amber) the ticked rows', gates or none (rulings 45, 49).
 Neither waits for *Unlock*; each is kept at once. Its prompt is the confirm,
 takes an optional reason of up to 500 characters and says when applications are
 closed. A submitted application goes back to a draft, keeping its dossier and
 ID, which its applicant may edit and submit again while the form is open; as a
 draft it does not count toward *Max dossiers per person*. It is refused once a
-gate holding its dossier has its results in, and while the applicant holds
-another draft in the exercise. Of the ticked rows the submitted ones are sent,
+gate after the Form holding its dossier has its results in, and, unless it is
+for a Create dossiers dossier, while the applicant holds another draft in the
+exercise. Of the ticked rows the submitted ones are sent,
 each returned or refused on its own, and each refused one says why. Ticks
 only choose rows; the *Dossier* header's tick ticks every
 row in view, or clears them, and *Set ticked rows* with none ticked says *No
@@ -2293,7 +2306,12 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
 
 **One table** (author, 2026-11-27): Create dossiers' entries are its rows too.
 A minted one is its dossier's row, *Created by hand · <title>* under its ID
-and a *By hand* chip; one with no dossier yet (before publishing) is drawn
+and a *By hand* chip. Where a later Form has taken an application for it, the
+row also gives its *Application* ID, its state's chip and its *Submitted* date:
+the draft or submitted one, else the latest withdrawn. *Return to draft* and
+*Return ticked to draft* act on that application, Search finds it by its ID and
+the Status filter by its state as well as by *By hand*; the row's cells stay the
+dossier's, whatever becomes of the application. One with no dossier yet (before publishing) is drawn
 as a draft application is, *No dossier yet*, every cell *—*, left out of
 the CSV download. Any row without a dossier reads *No dossier yet*, never
 an empty link: a draft, or a submission that has none. While Create dossiers is in the process (as saved), Add
@@ -2344,7 +2362,9 @@ verified one (author, 2026-11-28).
   *Download CSV* stand in a row above the table.
 - **The CSV.** *Download CSV* writes `Application ID`, `Applicant`, `Email`,
   `Status`, then a column per gate and outcome headed by its label, UTF-8
-  with a byte-order mark; no status yet (*—*) is written `-`. *Upload CSV*
+  with a byte-order mark; no status yet (*—*) is written `-`. A Create
+  dossiers row is keyed by its Dossier ID, which *Upload CSV* matches, with
+  its application's status once it has one. *Upload CSV*
   needs an `Application ID` column, matched in any case; any other column
   is matched to a gate or outcome by its label, `Gate N: label` or
   `Gate N`, and `Applicant`, `Email` and `Status` are read past. A cell `-`
@@ -2850,7 +2870,10 @@ seeded sample answers. Downloads are not logged yet (AD3).
     joined by `; `). A Create dossiers dossier is a row too, always, whatever
     the rows chosen: its `state` *By hand*, no `application_id`, its
     `dossier_id`, applicant and email from its entry, no answers, and its field
-    values; an application's field columns are blank. *Last applications* is each applicant's
+    values; once a later Form's application for it is submitted, that one's
+    ID, state, date and answers (a draft's with *Drafts*). A *Show only*
+    question is no column: its field is. An application's field columns are
+    blank. *Last applications* is each applicant's
     last submitted one (Dossiers', ruling 13); *All applications* every
     submitted one; *Drafts* adds every draft, one whose applicant has also
     submitted included, never a withdrawn application. It always names its applicants. A list answer is one cell, items joined by
