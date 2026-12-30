@@ -71,7 +71,7 @@ def add(session: Session, public_id: str, person: Person, via: str, actor: Perso
     """Invite ``person``; False if they were invited already. Flushes."""
     if via not in candidates.VIA:
         raise ValueError(via)
-    exercise = candidates.exercise_row(session, public_id)
+    exercise = candidates.exercise_row(session, public_id, lock=True)
     row = session.scalar(
         select(Invitee).where(Invitee.exercise_id == exercise.id, Invitee.person_id == person.id)
     )
@@ -112,7 +112,7 @@ def add(session: Session, public_id: str, person: Person, via: str, actor: Perso
 
 def remove(session: Session, public_id: str, entry_id: int, actor: Person | None) -> bool:
     """Take one invitee off the list by their row; False if not on it."""
-    exercise = candidates.exercise_row(session, public_id)
+    exercise = candidates.exercise_row(session, public_id, lock=True)
     row = session.scalar(
         select(Invitee).where(
             Invitee.exercise_id == exercise.id,
