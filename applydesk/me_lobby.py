@@ -91,17 +91,11 @@ def _form(public_id: str) -> _Form:
         session.close()
 
 
-def names(exercise_id: str, apps: Iterable[sample_data.Application]) -> dict[str, str]:
-    """What the person's own applications in an exercise go by on their
-    pages, by public ID (author, 2026-12-30): the published form's title,
-    numbered in the order started when they hold several. A pill also counts
-    the *Start* it offers. An application with a title of its own keeps it."""
-    apps = tuple(apps)
-    title = _form(exercise_id).title
-    return {
-        a.public_id: a.title or (f"{title} {n}" if len(apps) > 1 else title)
-        for n, a in enumerate(apps, start=1)
-    }
+def names(apps: Iterable[sample_data.Application]) -> dict[str, str]:
+    """What the person's own applications in one exercise go by on their
+    pages, by public ID (author, 2026-12-30): *Application 1*, *Application
+    2*, in the order started. The page already says which exercise."""
+    return {a.public_id: f"Application {n}" for n, a in enumerate(apps, start=1)}
 
 
 def since(a: sample_data.Application, zone: str | None) -> str:

@@ -2011,7 +2011,7 @@ def test_crumbs_and_headings_after_the_register(client: TestClient) -> None:
     me = "/applydesk/me/exercises/wa9juxbc2t"
     for path, current in (
         (me, ""),
-        (f"{me}/applications/f2ps7nyh4k", "RA application · Saga House"),
+        (f"{me}/applications/f2ps7nyh4k", "Application 1</span>"),
     ):
         page = _get_as_owner(client, path).text
         assert 'class="crumbs" aria-label="Breadcrumb"' in page and 'class=" crumbed"' in page

@@ -705,10 +705,9 @@ stated here.
   (`applydesk/templates/applydesk/me/application.html`): the crumb *User
   Lobby / exercise / <name>*; the page's title and heading, its name, with
   its state. An application's name on its applicant's pages
-  (`me_lobby.names`; author, 2026-12-30) is its own title, else the published
-  form's title (*Application form* when it has none), numbered in the order
-  started when the person has several there. A User Lobby pill takes the
-  form's title always, and counts the *Start* it offers as one of the several.
+  (`me_lobby.names`; author, 2026-12-30) is *Application 1*, *Application 2*
+  and so on, in the order the person started them there, a single one
+  included. A User Lobby pill goes by the form's title ("The User Lobby").
   - **Read**: *Shown to evaluators* and *Not shown to evaluators*, each a
     card of the questions with the answers as one fact list, *—* where there
     is none and *None* for a card with no question; the split is what any
@@ -1146,9 +1145,9 @@ include.
   *Pending*, linking to Dossiers. It never appears on the applicant's page.
 - **The applicant's page** draws the same partial beside *Apply*, without the
   operator's part or the Next step line, for an exercise that shows on `/me`.
-  *Apply* links each of the applicant's own applications there by
-  its name ("The applicant's application"), with its state and when it came to
-  it (`me_lobby.since`): when it was submitted or withdrawn, or for a draft
+  *Apply* links each of the applicant's own applications there by its name
+  ("The applicant's application"). The line below gives its state and when it
+  came to it (`me_lobby.since`): when it was submitted or withdrawn, or for a draft
   *started* and when, as *30 Dec 2026, 14:05* in the exercise's timezone. The
   User Lobby's pills list them all
   (`participant.my_applications`, the stored applications the viewer owns).
