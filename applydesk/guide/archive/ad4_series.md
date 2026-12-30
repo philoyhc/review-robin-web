@@ -1,12 +1,12 @@
 # Apply Desk — the AD4 series: the applicant's side
 
-**Opened:** 2026-11-28 · **Roadmap:** AD4, *Applicant forms and portal* (`applydesk/guide/todo_master.md`, "MVP roadmap") · **Gates:** G1 and G4 (`applydesk/docs/archive/applydesk_functional_spec_v0.6b_agent_handoff.md` §15.2)
+**Opened:** 2026-11-28 · **Closed:** 2026-12-30 · **Roadmap:** AD4, *Applicant forms and portal* (`applydesk/guide/todo_master.md`, "MVP roadmap") · **Gates:** G1 and G4 (`applydesk/docs/archive/applydesk_functional_spec_v0.6b_agent_handoff.md` §15.2)
 
 AD4 is a series of segments, as AD2 is (author, 2026-11-28), taken before AD2H. When it opened, an operator could build, save and lock a form, but no one could fill one in, and the `/me` pages were read-only views of sample data. Each segment below makes one part real, and each closes on its own.
 
 ## Rulings for the series (author, 2026-11-28)
 
-Folded into `applydesk/spec/applications.md` and `applydesk/spec/architecture.md` on 2026-12-23 (AD2R), and what AD4F built on 2026-12-30. They stay here until the series closes.
+Folded into `applydesk/spec/applications.md` and `applydesk/spec/architecture.md` on 2026-12-23 (AD2R), and what AD4F built on 2026-12-30. The specs are the live text; these are the record.
 
 - **A submission writes its dossier at submit.** If a *Create dossiers* step has already made the applicant's dossier, the submission writes to it. Otherwise the submission creates the dossier and writes to it. This replaces ruling 81's "at submit or at the form's close, the operator's choice": there is no such setting.
 - **A withdrawn submission frees a place** (G4): it does not count toward the Form's *Max dossiers per person*. While the form is open, the applicant may submit again.

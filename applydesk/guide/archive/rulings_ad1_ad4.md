@@ -4,7 +4,7 @@
 
 **Taken:** 2026-12-23 at `5a5a9b1a8`, by reading the specs and the code; no page was run. **Plan:** `applydesk/guide/archive/segment_AD2R_fold_rulings.md`, which defines the dispositions.
 
-It covers rulings 1–85 (below) and the AD4 series' eight (`applydesk/guide/ad4_series.md`, in file order), split into 292 parts: 191 in the spec, 74 retired, 27 not built. Every *not built* part has a line in `applydesk/guide/todo_master.md`: "Kept, by stage", "Open decisions" or "Follow-ups from closed plans".
+It covers rulings 1–85 (below) and the AD4 series' eight (`applydesk/guide/archive/ad4_series.md`, in file order), split into 292 parts: 191 in the spec, 74 retired, 27 not built. Every *not built* part has a line in `applydesk/guide/todo_master.md`: "Kept, by stage", "Open decisions" or "Follow-ups from closed plans".
 
 ## Conflicts, as ruled
 
@@ -93,7 +93,7 @@ Not this segment's; each needs a code change of its own.
 
 | Gate | What it asks | Settled or open | By what / which stage must settle it | Evidence |
 |---|---|---|---|---|
-| G1 | How far form fields follow Review Robin's; shared package or fork | **Settled** | Applicant forms: AD4 series ruling (2026-11-28), Apply Desk's own engine, deviations recorded as they occur. Assessor instruments: ruling 1 puts them in Review Robin. Branching is deferred (author, 2026-11-12), not open | baseline l.450; `applydesk/guide/ad4_series.md` l.12; `form_store.py`, `handoff.py:settings_csv` |
+| G1 | How far form fields follow Review Robin's; shared package or fork | **Settled** | Applicant forms: AD4 series ruling (2026-11-28), Apply Desk's own engine, deviations recorded as they occur. Assessor instruments: ruling 1 puts them in Review Robin. Branching is deferred (author, 2026-11-12), not open | baseline l.450; `applydesk/guide/archive/ad4_series.md` l.12; `form_store.py`, `handoff.py:settings_csv` |
 | G2 | What a published exercise may change; who is told, and how | **Open**, part settled | AD3 decides material against trivial edits, the audience, batching and failures; AD7 sends. Settled: frozen form versions, what publishing locks, audited revert (ruling 35) | baseline l.451; `models.py:FormVersion`, `locks.py:stage_lock`, audit `exercise.stage_reverted`. No announcement code |
 | G3 | When review starts; what ends withdrawal; which version a review is of | **Open**, part settled | AD3: the form closing and next stage opening by themselves; closing the exercise. Also open: which version a review binds to (ruling 25's frozen version deferred, 2026-12-09), and whether an old response stands after resubmission. Settled: ruling 35 (stage status), 76 (open/close form), 45 and 49 (withdrawal and return end at *Results in*) | baseline l.452; `submissions.py:is_open`, `workflow.py:withdrawal_closed_by`, `submissions.py:return_to_draft` |
 | G4 | Whether a withdrawn application uses the allowance; reuse of the record; races | **Settled** | AD4 series ruling (2026-11-28): it frees its place, and each application is a new record. AD4D is built and awaits only its browser check | baseline l.453; `submissions.py:held`, `_at_most`, `_lock` |
@@ -201,7 +201,7 @@ Not this segment's; each needs a code change of its own.
 | 24c | Publishing refused while a problem is named: no panel, an empty panel | in spec | *applications* "The Process page" (*Stage status*) | `locks.py:publish_problems` |
 | 24r | A gate with no result is such a problem | not built | todo_master "Kept, by stage", small (C5) | `locks.py:publish_problems` does not name it; `workflow.py:gate_readiness` does |
 | 24d | Open, then close the form; no-form exercise loads candidates | in spec | *applications* "The form's state", "The Process page" | `workflow.py:form_action` |
-| 24e | Dossiers made at submit or close, the operator's choice | retired | `applydesk/guide/ad4_series.md` (author, 2026-11-28): at submit. Spec line due at AD4D's close | `dossiers.py:for_application`, `submissions.py:submit` |
+| 24e | Dossiers made at submit or close, the operator's choice | retired | `applydesk/guide/archive/ad4_series.md` (author, 2026-11-28): at submit. Spec line due at AD4D's close | `dossiers.py:for_application`, `submissions.py:submit` |
 | 24f | Who enters is decided on Dossiers, every row decided | in spec | *applications* "The Dossiers page" | `workflow.py:gate_readiness` |
 | 24g | What makes a gate Ready | in spec | *applications* "The Process page" ("exercise published" is now its stage, ruling 35) | `workflow.py:gate_readiness` |
 | 24h | A gate may be sent before its stage's dates | in spec | *applications* "The Evaluations page" | `workflow.py:gate_readiness`, `rr_store.py:step` (no date check) |
@@ -225,7 +225,7 @@ Not this segment's; each needs a code change of its own.
 | 26a | One dossier per entry; two applications, two dossiers | in spec | *applications* "The URL map" (*The dossier*: one per submitted application) | `applydesk/dossiers.py:for_application` |
 | 26b | Parts, each with audiences and when it becomes visible | retired | Ruling 79 (AD2V) | `applydesk/visibility_grid.py:reader_keys` |
 | 26c | Each form section names its part | retired | Ruling 33, then 79 (AD2V retired the per-card switch) | `applydesk/visibility_grid.py:grid` |
-| 26d | The form writes its parts at submit or at close, by choice | retired | AD4 series ruling, 2026-11-28 (`applydesk/guide/ad4_series.md`): always at submit | `applydesk/dossiers.py:for_application` |
+| 26d | The form writes its parts at submit or at close, by choice | retired | AD4 series ruling, 2026-11-28 (`applydesk/guide/archive/ad4_series.md`): always at submit | `applydesk/dossiers.py:for_application` |
 | 26e | A gate writes each evaluator's raw responses | not built | `applydesk/guide/todo_master.md` "Follow-ups from closed plans" (*Extract's per-pair answers*). No roadmap stage owns it; *applications* "Extract data" says they are not stored | `applydesk/results_in.py:fill` stores derived results only (`applydesk/models.py:GateResultValue`) |
 | 26f | RR releases nothing after the window; Apply Desk decides who sees results | in spec | *applications* "The Evaluations page" (*What is sent*), "The Visibility page" | `applydesk/handoff.py:settings_csv`; `applydesk/visibility_grid.py:viewed_results` |
 | 26g | An outcome writes its value and combined result as parts | retired | Ruling 79 as AD2V built it: a release shows the value; views name only the decision's reason (`applydesk/guide/archive/segment_AD2V_dossier_visibility.md`) | `applydesk/stages.py:released_results`, combined; `applydesk/visibility_grid.py:grid` |
@@ -395,7 +395,7 @@ Not this segment's; each needs a code change of its own.
 | AD4-2 | A withdrawn submission frees a place under *Max dossiers per person* | in spec | Same heading (*Applying*). The User Lobby states only when it offers a start | `applydesk/submissions.py:held`, `_at_most` |
 | AD4-3 | Each application is a new record; a withdrawn one is never reopened | in spec | Same heading (*Applying*) | `applydesk/submissions.py:start`, `withdraw`, `return_to_draft` |
 | AD4-4 | Apply Desk keeps its own form engine, not a shared package (G1); deviations from Review Robin's field rules are recorded where they occur | in spec | *architecture* "Form" | `applydesk/form_store.py` imports only `applydesk` modules |
-| AD4-5 | Build order: the Form's submit first, then Create dossiers | retired | Process, followed: AD4B to AD4D's build, then AD4G; AD4F remains. Nothing for a spec | `applydesk/guide/ad4_series.md` |
+| AD4-5 | Build order: the Form's submit first, then Create dossiers | retired | Process, followed: AD4B to AD4D's build, then AD4G; AD4F remains. Nothing for a spec | `applydesk/guide/archive/ad4_series.md` |
 | AD4-6 | Create dossiers carries its own typed fields, filled by its CSV | in spec | *applications* "The Process page" (*Dossier fields*). AD4G narrowed the types: no Photo or Select people | `applydesk/dossier_fields.py:save`; `applydesk/candidates.py:read_csv` |
 | AD4-7a | A Form question links to a dossier field: pre-fill, or show only | in spec | *applications* "The Form page" (*From the dossier*) | `applydesk/dossier_fields.py:prefill_problems` |
 | AD4-7b | The form draws the value; a pre-filled answer overwrites the field | not built | AD4F; "The Form page" already says so | `applydesk/templates/applydesk/me/_answer_form.html` reads no `prefill` |
