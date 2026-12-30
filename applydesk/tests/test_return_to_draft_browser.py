@@ -16,6 +16,9 @@ from applydesk.tests.test_form_browser import page as page  # the fixture, re-ex
 from applydesk.tests.test_return_to_draft import _submitted
 from applydesk.tests.test_submissions import _applicant
 from applydesk.tests.test_submissions import open_form as open_form  # the fixture
+from applydesk.tests.test_version_warnings import Sent
+from applydesk.tests.test_version_warnings import sent as sent  # the fixture
+from applydesk.tests.test_version_warnings import session as session  # its session
 
 
 def test_a_row_returns_its_application_to_draft(page: Page, open_form: str) -> None:
@@ -44,3 +47,22 @@ def test_a_row_returns_its_application_to_draft(page: Page, open_form: str) -> N
         assert back.state == "draft"
     finally:
         session.close()
+
+
+def test_the_prompt_warns_of_a_gate_already_sent(page: Page, open_form: str, sent: Sent) -> None:
+    """Segment AD3 rung 3 (R4)."""
+    page.goto(f"{ORIGIN}/applydesk/operator/exercises/{open_form}/dossiers")
+    asked: list[str] = []
+
+    def refuse(dialog: Dialog) -> None:
+        asked.append(dialog.message)
+        dialog.dismiss()
+
+    page.on("dialog", refuse)
+    page.locator(f'tr[data-ap-app="{sent.app.public_id}"] [data-ap-redraft-one]').click()
+    assert "Warning: it is at Readers' rating, which has already been sent" in asked[0]
+    page.locator("tr[data-row]:visible [data-ap-tick]").evaluate_all(
+        "ticks => ticks.forEach(t => { if (!t.checked) t.click(); })"
+    )
+    page.locator("[data-ap-redraft]").click()
+    assert "1 of them is at a gate that has already been sent" in asked[1]

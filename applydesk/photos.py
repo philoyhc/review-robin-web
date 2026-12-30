@@ -372,6 +372,7 @@ class Held:
     file_name: str
     width: int
     height: int
+    sha256: str = ""
 
 
 def held_by(application_public_id: str) -> dict[str, Held]:
@@ -387,13 +388,14 @@ def held_by(application_public_id: str) -> dict[str, Held]:
                 ApplicationPhoto.file_name,
                 ApplicationPhoto.width,
                 ApplicationPhoto.height,
+                ApplicationPhoto.sha256,
             )
             .join(Application, Application.id == ApplicationPhoto.application_id)
             .where(Application.public_id == application_public_id)
         ).all()
     finally:
         session.close()
-    return {key: Held(name, w, h) for key, name, w, h in rows}
+    return {key: Held(name, w, h, sha) for key, name, w, h, sha in rows}
 
 
 #: A question key as the image routes take it (``q<n>``); anything else is

@@ -52,6 +52,7 @@ from applydesk import (
     team,
     timeline,
     timeline_checks,
+    versions,
     visibility,
     visibility_grid,
     workflow,
@@ -2316,6 +2317,8 @@ def gate_evaluations(
             ids_only,
             revision,
         ),
+        # Segment AD3 (R4): dossiers submitted again since the gate was sent.
+        newer=versions.newer(exercise.public_id).get(found.key, {}),
         # Ruling 82: those no longer entered that a hand decision kept.
         departed=pairs_store.departed(exercise.public_id, found.key),
         all_rows=rows,
@@ -2811,6 +2814,8 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
                 dfield_text=dossier_fields.text,
                 columns=plan.columns,
                 cells=held.cells if held else {},
+                newer=_newer_of(exercise.public_id, dossier_id),
+                earlier=_earlier_versions(exercise, later),
                 going_on=stages.going_on,
                 shown=split[0],
                 not_shown=split[1],
@@ -2836,11 +2841,34 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
         dossier_id=dossier_id,
         columns=plan.columns,
         cells=row.cells if row else {},
+        newer=_newer_of(exercise.public_id, dossier_id),
+        earlier=_earlier_versions(exercise, app),
         going_on=stages.going_on,
         shown=answered[0],
         not_shown=answered[1],
         pictures=_dossier_pictures(request, exercise.public_id, dossier_id, app),
     )
+
+
+def _newer_of(exercise_id: str, dossier_id: str) -> dict[str, versions.Newer]:
+    """The dossier's warnings by gate key (segment AD3, R4)."""
+    return {
+        key: found[dossier_id]
+        for key, found in versions.newer(exercise_id).items()
+        if dossier_id in found
+    }
+
+
+def _earlier_versions(
+    exercise: sample_data.Exercise, app: sample_data.Application | None
+) -> list[tuple[versions.Earlier, tuple[tuple[str, str, str], ...]]]:
+    """The application's earlier versions, each with its answers (segment
+    AD3, R4), for its operators alone."""
+    kept = versions.earlier(app.public_id) if app is not None else ()
+    if app is None or not kept:
+        return []
+    held = photos.held_by(app.public_id)
+    return [(v, extract.version_answers(exercise, v, held)) for v in kept]
 
 
 def _dossier_pictures(
@@ -2975,6 +3003,12 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         dossiers_csv=extract.zip_name(exercise, "dossiers", ext="csv"),
         dossiers_revision=dossiers_revision,
         redraft_closed=workflow.closed_by(exercise.public_id) if section == "dossiers" else {},
+        # Segment AD3 (R4): the applications at a gate already sent, and the
+        # dossiers submitted again since theirs was.
+        redraft_sent=workflow.sent_with(exercise.public_id) if section == "dossiers" else {},
+        newer=(
+            versions.newer(exercise.public_id) if section in ("dossiers", "evaluations") else {}
+        ),
         form_taking=submissions.taking(exercise.public_id) if section == "dossiers" else False,
         today=clock.short(sample_data.today(exercise)),
         all_names=extract.names_by_default(exercise, "all.zip"),

@@ -24,7 +24,9 @@
       <tr data-gate="{{ g.key }}"><td>Gate {{ g.number }} · <strong>{{ g.label }}</strong></td>
         <td>{{ gate_type(g) }}</td>
         <td>{{ gs.chip(st) }}</td>
-        <td>{{ st[1] or "—" }}</td>
+        <td>{{ st[1] or "—" }}{% set again = newer.get(g.key, {}).values() | list %}{% if again %}
+          {# Segment AD3 (R4): its evaluators may have read an earlier version. #}
+          <span class="ap-newer" data-newer>Submitted again since it was sent: {{ "{:,}".format(again | length) }} {{ "dossier" if again | length == 1 else "dossiers" }}</span>{% endif %}</td>
         <td class="ev-go">{{ gs.action(st, url('/operator/exercises/' ~ exercise.public_id ~ '/evaluations/' ~ g.key)) }}</td></tr>
     {% endfor %}
     </tbody>
