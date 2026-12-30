@@ -9,8 +9,8 @@
 {% block title %}Dossier {{ dossier_id }} · {{ exercise.name }}{% endblock %}
 {% block content %}
 <div class="ptitle"><h1>Dossier {{ dossier_id }}</h1>
-  {% if application %}<span class="ev-head"><a class="btn btn-secondary" href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ application.dossier_id) }}" target="_blank" rel="noopener" data-od-as-evaluators>View as evaluators see it ↗<span class="visually-hidden"> (opens in a new tab)</span></a></span>{% endif %}</div>
-{% if application %}
+  <span class="ev-head"><a class="btn btn-secondary" href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ dossier_id) }}" target="_blank" rel="noopener" data-od-as-evaluators>View as evaluators see it ↗<span class="visually-hidden"> (opens in a new tab)</span></a></span></div>
+{% if not entry %}
 <p class="muted pc-intro">One dossier, as Dossiers holds it: its application, where it stands at each gate and outcome, and what evaluators read. Its cells change on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers') }}">Dossiers</a>.</p>
 {% else %}
 {# Segment AD4G: a dossier Create dossiers made, by hand or a CSV: its
@@ -52,7 +52,7 @@
   </dl>
   {% else %}<p class="muted">No gates or outcomes yet: they are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>.</p>{% endif %}
 </section>
-{% if application %}
+{% if not entry %}
 <section class="card" data-od-card="shown">
   <h2>Shown to evaluators</h2>
   <p class="muted em-help">The answers evaluators read{% if exercise.blind %}, the applicant's name redacted{% endif %}.</p>
@@ -66,11 +66,11 @@
   <dl class="facts">{% for label, value, key in not_shown %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{% include "applydesk/_answer_value.html" %}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl>
 </section>
 {% else %}
-{% for heading, flag, help in (("Shown to evaluators", true, "The dossier fields evaluators read."), ("Not shown", false, "The dossier fields kept from evaluators.")) %}
+{% for heading, flag, help in (("Shown to evaluators", true, "The dossier fields" ~ (" and answers" if shown or not_shown else "") ~ " evaluators read."), ("Not shown", false, "The dossier fields" ~ (" and answers" if shown or not_shown else "") ~ " kept from evaluators.")) %}
 <section class="card" data-od-card="{{ 'shown' if flag else 'not-shown' }}">
   <h2>{{ heading }}</h2>
   <p class="muted em-help">{{ help }}</p>
-  <dl class="facts">{% for f in dfields if (f.key in seen_keys) == flag %}{% set v = dfield_text(entry.fields.get(f.key)) %}<dt>{{ f.label }}</dt><dd{% if not v %} class="muted"{% endif %}>{{ v or "—" }}</dd>{% else %}<dt class="muted">None</dt>{% endfor %}</dl>
+  <dl class="facts">{% for f in dfields if (f.key in seen_keys) == flag %}{% set v = dfield_text(entry.fields.get(f.key)) %}<dt>{{ f.label }}</dt><dd{% if not v %} class="muted"{% endif %}>{{ v or "—" }}</dd>{% else %}{% if not (shown if flag else not_shown) %}<dt class="muted">None</dt>{% endif %}{% endfor %}{% for label, value, key in (shown if flag else not_shown) %}<dt>{{ label }}</dt><dd{% if value == "—" %} class="muted"{% endif %}>{% include "applydesk/_answer_value.html" %}</dd>{% endfor %}</dl>
 </section>
 {% endfor %}
 {% endif %}

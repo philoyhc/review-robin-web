@@ -159,7 +159,9 @@ def test_a_create_dossiers_dossier_has_its_page() -> None:
     hidden = text[text.index('data-od-card="not-shown"') :]
     assert "<dt>Department</dt><dd>Physics</dd>" in shown and "Areas" not in shown
     assert "<dt>Areas</dt><dd>Optics; Ions</dd>" in hidden
-    assert "View as evaluators see it" not in text
+    # Evaluators have a page for it since a later Form may be answered for it
+    # (segment AD4F).
+    assert f'href="/applydesk/me/exercises/{ex}/dossiers/{ann.dossier_id}"' in text
     assert client.get(f"/applydesk/operator/exercises/{ex}/dossiers/zzzzzzzzzz").status_code == 404
 
 

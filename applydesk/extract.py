@@ -86,15 +86,18 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "untitled"
 
 
+def _asks(c: sample_data.FormCard) -> bool:
+    """Whether the card is a question with an answer: not a section, a page
+    break, a text block or an unlabeled one, nor a *Show only* one, whose
+    value is its dossier field's (segment AD4F)."""
+    return c.kind == "field" and c.type != "text" and bool(c.label) and c.prefill_mode != "show"
+
+
 def _questions(exercise_id: str) -> tuple[sample_data.FormCard, ...]:
     """A column per form question, in the form's order, its header the
     question's label and its answers read by key (segment AD2D); a
     section's title, a page break and a text block's title are no column."""
-    return tuple(
-        c
-        for c in sample_data.form_cards(exercise_id)
-        if c.kind == "field" and c.type != "text" and c.label
-    )
+    return tuple(c for c in sample_data.form_cards(exercise_id) if _asks(c))
 
 
 def _gate(e: Exercise, g: stages.Gate) -> GateFile:
@@ -237,7 +240,9 @@ def applications(e: Exercise, rows: str = "last", drafts: bool = False) -> Table
     answer, in the form's order; then each of Create dossiers' fields
     (segment AD4G), a column each. A Create dossiers dossier is a row too
     (author, 2026-12-01: always), its state *By hand*, no application ID
-    and no answers."""
+    and no answers, until a later Form's application for it is submitted
+    (segment AD4F): then that one's, beside its fields. With ``drafts``, a
+    draft's."""
     plan = stages.plan_of(e.public_id)
     # Once, not per row.
     live, pools = sample_data.form_cards(e.public_id), sample_data.people_pools(e.public_id)
@@ -248,11 +253,21 @@ def applications(e: Exercise, rows: str = "last", drafts: bool = False) -> Table
     for r in _shown(plan, rows, drafts):
         a = r.application
         if a is None:
-            # A candidate's dossier has no application (AD2F): a row of its own.
+            # A candidate's dossier (AD2F): a row of its own.
             own = values.get(r.dossier.public_id, {})
+            later = r.dossier.answered
+            if drafts and r.dossier.later is not None and r.dossier.later.state == "Draft":
+                later = r.dossier.later
             out.append(
-                ["", r.dossier.public_id, r.dossier.name, r.dossier.email, "By hand", ""]
-                + [""] * len(questions)
+                [
+                    later.public_id if later else "",
+                    r.dossier.public_id,
+                    r.dossier.name,
+                    r.dossier.email,
+                    later.state if later else "By hand",
+                    later.submitted if later else "",
+                ]
+                + (_answers(e, later, questions, live, pools) if later else [""] * len(questions))
                 + [dossier_fields.text(own.get(f.key)) for f in fields]
             )
             continue
@@ -327,32 +342,38 @@ def _answers(
 
 
 def viewed_answers(
-    e: Exercise, a: sample_data.Application, keys: frozenset[str]
+    e: Exercise,
+    a: sample_data.Application,
+    keys: frozenset[str],
+    fields: Mapping[str, str] | None = None,
 ) -> tuple[tuple[str, str, str], ...]:
     """The answers a view shows (segment AD2V): each question of the
     version the application answers whose key is in ``keys``, in order, as
-    `keyed_answers` gives them (a photo question with its key)."""
+    `keyed_answers` gives them (a photo question with its key). ``fields``,
+    the values of the Create dossiers dossier it is for by field key, adds
+    its *Show only* questions for the applicant's own page (segment AD4F),
+    each while its field is in ``keys``: the others show the field itself."""
     asked_form = answered_form(a.public_id)
     cards = asked_form.cards if asked_form else None
-    asked = tuple(
-        c
-        for c in (sample_data.form_cards(e.public_id) if cards is None else cards)
-        if c.kind == "field" and c.type != "text" and c.label
-    )
-    return tuple(
-        (c.label, value or "—", c.key if c.type == "photo" else "")
+    every = sample_data.form_cards(e.public_id) if cards is None else cards
+    asked = tuple(c for c in every if _asks(c))
+    said = {
+        c.key: (c.label, value or "—", c.key if c.type == "photo" else "")
         for c, value in zip(asked, _answers(e, a, asked, cards), strict=True)
         if c.key in keys
-    )
+    }
+    if fields is not None:
+        for c in every:
+            if c.prefill_mode == "show" and c.label and c.prefill in keys:
+                said[c.key] = (c.label, fields.get(c.prefill, "") or "—", "")
+    return tuple(said[c.key] for c in every if c.key in said)
 
 
 def question_keys(e: Exercise, a: sample_data.Application) -> frozenset[str]:
     """Every question's key in the version the application answers."""
     asked_form = answered_form(a.public_id)
     cards = sample_data.form_cards(e.public_id) if asked_form is None else asked_form.cards
-    return frozenset(
-        c.key for c in cards if c.kind == "field" and c.type != "text" and c.label and c.key
-    )
+    return frozenset(c.key for c in cards if _asks(c) and c.key)
 
 
 def result_values(c: stages.Cell | None, g: stages.Gate) -> list[str]:
@@ -386,9 +407,7 @@ def keyed_answers(
     answers (segment AD4B), else the live form's. Who reads which is the
     views' (segment AD2V, `visibility_grid.evaluators_split`)."""
     asked = tuple(
-        c
-        for c in (sample_data.form_cards(e.public_id) if cards is None else cards)
-        if c.kind == "field" and c.type != "text" and c.label
+        c for c in (sample_data.form_cards(e.public_id) if cards is None else cards) if _asks(c)
     )
     # A photo question with its key, so a page draws its picture where
     # its file name would be (segment AD4E); any other question with
@@ -563,12 +582,12 @@ def all_zip(
 
 def alias_key(e: Exercise) -> Table:
     """Dossier ID to applicant, every application's, drafts included, and
-    every candidate's dossier (AD2F, no application ID): the one file
-    joining what Review Robin sees to who it is."""
+    every candidate's dossier (AD2F; its application ID a later Form's,
+    segment AD4F, blank with none): the one file joining what Review Robin sees to who it is."""
     return ALIAS_KEYS, [
         [
             r.dossier.public_id,
-            r.dossier.key if r.application else "",
+            a.public_id if (a := r.application or r.dossier.later) else "",
             r.dossier.name,
             r.dossier.email,
         ]

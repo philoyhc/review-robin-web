@@ -392,12 +392,12 @@ def rows_of(
             value, hand = own.get(c.key, (cell.value, cell.by_hand))
             cells[c.key] = Cell(value, _results(cell) if gate else {}, hand)
         name = d.key if d.state == "Draft" else d.public_id
-        # A dossier made by Create dossiers has no answers; a rule reads its
-        # own fields instead (segment AD4G), by dossier ID.
-        said: Mapping[str, str] = (
-            answers(d.application)
-            if d.application is not None
-            else (fields or {}).get(d.public_id, {})
-        )
+        # A dossier made by Create dossiers is read by its own fields
+        # (segment AD4G), and by its submitted application's answers once a
+        # later Form took one (segment AD4F); their keys never meet.
+        said: Mapping[str, str] = {
+            **((fields or {}).get(d.public_id, {}) if d.application is None else {}),
+            **(answers(d.answered) if d.answered is not None else {}),
+        }
         out.append(Dossier(d.key, name, d.state, rank.get(d.key), said, cells))
     return tuple(out)
