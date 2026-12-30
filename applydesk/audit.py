@@ -136,6 +136,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # An exercise's settings recorded from the sample (the seed, AD2B).
     "exercise.settings_recorded": EventSchema(_EXERCISE | {"snapshot"}),
     "exercise.details_changed": EventSchema(_EXERCISE | {"changes", "context"}),
+    # Segment AD3: a change people are told about, by its kind (`changes`).
+    "exercise.change_noted": EventSchema(_EXERCISE | {"changes"}),
     # Segment AD2C: Process saved whole, replacing the draft.
     "exercise.process_saved": EventSchema(_EXERCISE | {"counts", "context"}),
     # Segment AD2E: Panels saved whole, or a page's new panels adopted.

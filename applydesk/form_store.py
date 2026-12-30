@@ -31,7 +31,7 @@ from typing import Any, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, panels_store, photos, sample_data, standing
+from applydesk import audit, changes, db, panels_store, photos, sample_data, standing
 from applydesk.models import Exercise, FormVersion, Person
 from applydesk.models import FormCard as CardRow
 from applydesk.sample_data import FormCard
@@ -455,6 +455,32 @@ def _latest(session: Session, exercise: Exercise) -> FormVersion | None:
     ).first()
 
 
+def _questions(version: FormVersion) -> dict[str, FormCard]:
+    """A version's questions by key, whatever their order; its headings,
+    text and page breaks left out."""
+    return {c.key: c for c in as_form(version).cards if c.kind == "field"}
+
+
+def _note_questions(
+    session: Session, exercise: Exercise, was: FormVersion, now: FormVersion, actor: Person | None
+) -> None:
+    """A republish whose questions changed, for applicants to hear of
+    (segment AD3, R5): back to the version they last knew, it is no change."""
+    if _questions(was) == _questions(now):
+        return
+    after = str(now.number)
+    untold = changes.pending(session, exercise, changes.FORM)
+    if untold is not None:
+        known = session.scalar(
+            select(FormVersion).where(
+                FormVersion.exercise_id == exercise.id, FormVersion.number == int(untold.before)
+            )
+        )
+        if known is not None and _questions(known) == _questions(now):
+            after = untold.before
+    changes.note(session, exercise, changes.FORM, str(was.number), after, actor)
+
+
 def freeze(session: Session, exercise: Exercise, actor: Person | None) -> FormVersion | None:
     """The form kept as its stage is published: the latest version when it
     froze this ``form_revision`` already (published again unedited), else
@@ -494,6 +520,8 @@ def freeze(session: Session, exercise: Exercise, actor: Person | None) -> FormVe
         context={"version": version.number, "revision": exercise.form_revision},
     )
     session.flush()
+    if latest is not None:
+        _note_questions(session, exercise, latest, version, actor)
     return version
 
 

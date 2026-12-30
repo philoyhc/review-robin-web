@@ -1,0 +1,246 @@
+"""Changes to a published exercise that people are told about (segment
+AD3, R5 and R6): recorded here, shown on the applicant's exercise page
+and on Home. Nothing is sent: AD7 emails what is not yet told.
+
+A kind has at most one entry not yet told. A further change to it before
+then updates that entry, whose ``before`` stays what people last knew, and
+a change back to it takes the entry off. The audit trail keeps each
+(`exercise.change_noted`).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from applydesk import audit, clock, db, eligibility
+from applydesk.models import (
+    Application,
+    Candidate,
+    Exercise,
+    ExerciseChange,
+    Invitee,
+    Person,
+    Stage,
+)
+
+#: The four kinds (R5).
+CLOSING_DATE = "closing_date"
+FORM = "form"
+RESULTS_EXPECTED = "results_expected"
+CLOSED = "closed"
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One change as the pages list it. ``by`` and ``people``, how many it
+    concerns, are Home's."""
+
+    text: str
+    when: str
+    by: str = ""
+    people: int = 0
+
+
+def _form_stage(session: Session, exercise: Exercise) -> Stage | None:
+    return session.scalar(
+        select(Stage).where(
+            Stage.exercise_id == exercise.id, Stage.kind == "form", Stage.retired_at.is_(None)
+        )
+    )
+
+
+def moment(wall: datetime | None, zone: str | None) -> str:
+    """An end on the exercise's wall clock as the moment it stands for, so
+    a change of timezone alone counts as moving it; "" for none."""
+    if wall is None:
+        return ""
+    there = wall.replace(tzinfo=ZoneInfo(zone or clock.DEFAULT_ZONE))
+    return there.astimezone(UTC).isoformat(timespec="minutes")
+
+
+def closing_at(session: Session, exercise: Exercise) -> str:
+    """When applications close, as stored now (`moment`)."""
+    form = _form_stage(session, exercise)
+    end = form.ends_at if form is not None else None
+    if end is not None and end.tzinfo is not None:  # a wall clock, kept as UTC
+        end = end.astimezone(UTC).replace(tzinfo=None)
+    return moment(end, exercise.timezone)
+
+
+def pending(session: Session, exercise: Exercise, kind: str) -> ExerciseChange | None:
+    """The kind's entry nobody has been told of yet."""
+    return session.scalar(
+        select(ExerciseChange).where(
+            ExerciseChange.exercise_id == exercise.id,
+            ExerciseChange.kind == kind,
+            ExerciseChange.told_at.is_(None),
+            ExerciseChange.dismissed_at.is_(None),
+        )
+    )
+
+
+def note(
+    session: Session,
+    exercise: Exercise,
+    kind: str,
+    before: str,
+    after: str,
+    actor: Person | None,
+) -> None:
+    """Record that ``kind`` went from ``before`` to ``after``, once the form
+    has opened: before that nobody has applied. The caller holds the
+    exercise's lock, and flushed what it changed."""
+    form = _form_stage(session, exercise)
+    if before == after or form is None or (form.form_state or "draft") == "draft":
+        return
+    entry = pending(session, exercise, kind)
+    if entry is None:
+        entry = ExerciseChange(exercise_id=exercise.id, kind=kind, before=before)
+        session.add(entry)
+    if entry.before == after:
+        session.delete(entry)
+    else:
+        entry.after = after
+        entry.changed_at = datetime.now(UTC)
+        entry.changed_by_id = actor.id if actor is not None else None
+    session.flush()
+    audit.write_event(
+        session,
+        event_type="exercise.change_noted",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.changes({kind: [before, after]}),
+    )
+
+
+def note_reopened(session: Session, exercise: Exercise, actor: Person | None) -> None:
+    """*Reopen exercise*, where its close was recorded."""
+    last = session.scalar(
+        select(ExerciseChange)
+        .where(ExerciseChange.exercise_id == exercise.id, ExerciseChange.kind == CLOSED)
+        .order_by(ExerciseChange.id.desc())
+        .limit(1)
+    )
+    if last is not None and last.after == "closed":
+        note(session, exercise, CLOSED, "closed", "open", actor)
+
+
+def _concerned(session: Session, exercise: Exercise, change: ExerciseChange) -> set[int]:
+    """Who the change concerns (R5): those with a submitted application, or
+    a draft for all but *Results expected*, begun before it; for the closing
+    date, also those named to apply who have not begun."""
+    at = change.changed_at
+    held = select(Application.person_id).where(Application.exercise_id == exercise.id)
+    submitted = held.where(Application.state == "submitted", Application.submitted_at <= at)
+    found = set(session.scalars(submitted))
+    if change.kind != RESULTS_EXPECTED:
+        drafts = held.where(Application.state == "draft", Application.started_at <= at)
+        found |= set(session.scalars(drafts))
+    if change.kind == CLOSING_DATE:
+        named: type[Candidate] | type[Invitee] | None = None
+        if eligibility.from_dossiers(session, exercise):
+            named = Candidate
+        elif exercise.eligibility == "invitation":
+            named = Invitee
+        if named is not None:
+            found |= set(
+                session.scalars(
+                    select(named.person_id).where(
+                        named.exercise_id == exercise.id,
+                        named.removed_at.is_(None),
+                        named.added_at <= at,
+                        named.person_id.not_in(held),
+                    )
+                )
+            )
+    return found
+
+
+def _text(change: ExerciseChange, zone: str | None) -> str:
+    was, now = change.before, change.after
+    if change.kind == CLOSING_DATE:
+        was, now = (
+            clock.day_and_time(datetime.fromisoformat(v), zone) if v else "" for v in (was, now)
+        )
+        if not now:
+            return f"Closing date removed (it was {was})"
+        return f"Closing date moved from {was} to {now}" if was else f"Closing date set to {now}"
+    if change.kind == FORM:
+        return "The application form's questions changed"
+    if change.kind == RESULTS_EXPECTED:
+        if not now:
+            return f"Results expected removed (it was “{was}”)"
+        return (
+            f"Results expected changed from “{was}” to “{now}”"
+            if was
+            else f"Results expected set to “{now}”"
+        )
+    if now == "closed":
+        return "The exercise was closed before all its results were released"
+    return "The exercise was reopened"
+
+
+def _shown(session: Session, public_id: str) -> tuple[Exercise | None, list[ExerciseChange]]:
+    """The exercise's changes, newest first. The closing date's only while
+    the form is open to it: one closed by hand, or kept closed, does not
+    close on that date, and one whose stage is back in draft may move
+    again before anyone sees it."""
+    exercise = session.scalar(select(Exercise).where(Exercise.public_id == public_id))
+    if exercise is None:
+        return None, []
+    found = session.scalars(
+        select(ExerciseChange)
+        .where(ExerciseChange.exercise_id == exercise.id, ExerciseChange.dismissed_at.is_(None))
+        .order_by(ExerciseChange.changed_at.desc(), ExerciseChange.id.desc())
+    ).all()
+    form = _form_stage(session, exercise)
+    dated = form is not None and form.form_state == "open" and form.status == "published"
+    return exercise, [c for c in found if dated or c.kind != CLOSING_DATE]
+
+
+def untold(public_id: str) -> tuple[Entry, ...]:
+    """Home's list: every change not yet told, whoever it concerns."""
+    session = db.new_session()
+    try:
+        exercise, found = _shown(session, public_id)
+        if exercise is None:
+            return ()
+        out: list[Entry] = []
+        for c in found:
+            if c.told_at is not None:
+                continue
+            who = session.get(Person, c.changed_by_id) if c.changed_by_id is not None else None
+            out.append(
+                Entry(
+                    _text(c, exercise.timezone),
+                    clock.day_and_time(c.changed_at, exercise.timezone),
+                    who.label if who is not None else "",
+                    len(_concerned(session, exercise, c)),
+                )
+            )
+        return tuple(out)
+    finally:
+        session.close()
+
+
+def concerning(public_id: str, person_id: int | None) -> tuple[Entry, ...]:
+    """The applicant's list: the changes that concern the person."""
+    if person_id is None:
+        return ()
+    session = db.new_session()
+    try:
+        exercise, found = _shown(session, public_id)
+        if exercise is None:
+            return ()
+        return tuple(
+            Entry(_text(c, exercise.timezone), clock.day_and_time(c.changed_at, exercise.timezone))
+            for c in found
+            if person_id in _concerned(session, exercise, c)
+        )
+    finally:
+        session.close()

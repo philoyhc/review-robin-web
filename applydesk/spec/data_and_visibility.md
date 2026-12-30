@@ -32,7 +32,8 @@ What Apply Desk keeps, what a dossier is, and who sees what of it. This file say
 
 - **Evaluators' own answers.** They stay in Review Robin. Pulling a gate's final results reads them, works out the gate's results (up to three) and keeps only those, which may include comments joined as text.
 - **Earlier values, but for a submitted application's.** Each submit keeps its answers as a numbered version, which only the exercise's operators can read, on the dossier's page; a replaced picture is not kept, only its fingerprint, and every picture is deleted when its exercise is archived, leaving its file name, size and when. Saving over a draft's answers, an entry or an outcome's value replaces it; the audit trail records that a save happened, not the value before. For entries and outcomes it gives only how many cells changed.
-- **What is worked out on read:** whether an outcome is *Decided*, a combined result, a notes column, and whether an unsent gate is *Ready*.
+- **A change applicants are told about** (the closing date, *Results expected*) keeps what it was and what it is now; a change of the form's questions keeps the two versions' numbers.
+- **What is worked out on read:** whom such a change concerns, whether an outcome is *Decided*, a combined result, a notes column, and whether an unsent gate is *Ready*.
 
 What a gate was sent is the exception: each transfer keeps its files as sent, and nothing changes or deletes them.
 

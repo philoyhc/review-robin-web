@@ -35,7 +35,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, clock, db, dossiers, form_store, sample_data, stages, standing
+from applydesk import audit, changes, clock, db, dossiers, form_store, sample_data, stages, standing
 
 if TYPE_CHECKING:
     from applydesk.dossier_fields import Field as DossierField
@@ -911,6 +911,7 @@ def save(
     )
     built = stages.form_keyed(built, public_id)
     _check(built, questions)
+    closing_was = _closing_was(session, exercise)
     at = _now()
     stage_rows = {
         r.key: r
@@ -1192,6 +1193,14 @@ def save(
     # an edit and a republish make a new one).
     if any(st.form and st.status == "Published" for st in built):
         form_store.freeze(session, exercise, actor)
+    changes.note(
+        session,
+        exercise,
+        changes.CLOSING_DATE,
+        closing_was,
+        changes.closing_at(session, exercise),
+        actor,
+    )
     # Rulings 81, 83: Create dossiers as the first item, published, mints.
     dossiers.sync_candidates(session, exercise, actor)
     # Segment AD2P (ruling 82): a gate's sources, Total or mode changed
@@ -1200,6 +1209,15 @@ def save(
 
     pairs.reconcile(session, exercise, actor)
     return exercise.process_revision
+
+
+def _closing_was(session: Session, exercise: Exercise) -> str:
+    """When applications closed before this save: a timeline never saved is
+    the sample's."""
+    if exercise.process_revision >= 1:
+        return changes.closing_at(session, exercise)
+    window = stages.form_window(exercise.public_id)
+    return changes.moment(window.end if window is not None else None, exercise.timezone)
 
 
 _FormWas = tuple[str | None, datetime | None, datetime | None]

@@ -20,6 +20,7 @@ from applydesk import (
     allowlist,
     candidates,
     cells,
+    changes,
     clock,
     closing,
     db,
@@ -444,7 +445,8 @@ def _details(v: dict[str, Any]) -> dict[str, Any]:
     """Details as Lock sends them, checked as the card checks them; the
     reason for the first fault, else the fields in the sample's words (a
     clashing code is the database's to refuse, `exercises.save_details`)."""
-    text = {k: v.get(k) for k in ("name", "code", "description", "contact", "timezone")}
+    said = ("name", "code", "description", "contact", "timezone", "expected")
+    text = {k: v.get(k) for k in said}
     if not all(isinstance(x, str) for x in text.values()) or not isinstance(v.get("blind"), bool):
         raise _Refusal("name", "The details are malformed.")
     name, code = str(text["name"]).strip(), str(text["code"]).strip()
@@ -457,6 +459,9 @@ def _details(v: dict[str, Any]) -> dict[str, Any]:
         raise _Refusal("description", "A description is at most 2,000 characters.")
     if contact and not _EMAIL.fullmatch(contact):
         raise _Refusal("contact", "A help contact is an email address.")
+    expected = " ".join(str(text["expected"]).split())
+    if len(expected) > 80:
+        raise _Refusal("expected", "Results expected is at most 80 characters.")
     zone = str(text["timezone"])
     if zone not in sample_data.TIMEZONES:
         raise _Refusal("timezone", "That timezone is not offered.")
@@ -466,6 +471,7 @@ def _details(v: dict[str, Any]) -> dict[str, Any]:
         "summary": str(text["description"]).strip(),
         "help_contact": contact,
         "timezone": "" if zone == sample_data.DEFAULT_TIMEZONE else zone,
+        "expected_outcome": expected,
         "blind": v["blind"],
     }
 
@@ -2115,6 +2121,7 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
         form_said=FORM_SAID.get(request.query_params.get("form_said", ""), ""),
         ops=home_ops.of(exercise),
         closing=closing.of(exercise, rows),
+        untold=changes.untold(exercise.public_id),
         closing_reason=exercise_store.MAX_REASON,
         close_said=CLOSE_SAID.get(request.query_params.get("close_said", ""), ""),
         missing=sample_data.setup_missing(exercise),
