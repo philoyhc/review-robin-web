@@ -1223,7 +1223,8 @@ or its stage's end has passed.
   of 23:59; a sample's clock is midday of its fixed day, `sample_data.now`).
   Nothing is written or audited, as nobody acted: a later end opens it again.
   Home's *Form* row says *Closed on its date*, and a line below says when, and
-  that moving the end later opens it again (`workflow.form_note`). A form
+  that moving the end later opens it again (`workflow.form_note`), which it
+  still does once a later gate has *Results in*. A form
   with no end closes only by *Close form*.
 - ***Reopen form*** undoes *Close form*. It is refused once the end has passed
   (move the end later first) and once a gate after the form has *Results in*
@@ -1773,7 +1774,8 @@ but the lobby's *Stage* column reads:
     *Published* freezes the form ("The Form page", "Published form").
   - **Completed** and **Overdue** are derived, never set: once the stage's end
     has passed it is Completed when every item is complete (each
-    gate's results in, the outcome released; the form closes with its stage)
+    gate's results in, the outcome released; an open form closes with its
+    stage, and one never opened is outstanding)
     and Overdue otherwise, saying *Waiting on* what is outstanding
     (`locks.outstanding`). Items done
     before the end leave it Published until then. Moving the end, or an item's,

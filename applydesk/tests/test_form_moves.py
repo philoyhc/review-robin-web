@@ -288,6 +288,34 @@ def test_the_form_keeps_its_state_when_removed_and_added_back_later() -> None:
         session.close()
 
 
+def test_a_reopened_form_stays_open_when_removed_and_added_back() -> None:
+    """Codex on #4548: closed on one stage, moved, reopened on the next,
+    then removed and added back: the first stage's record is out of date."""
+    _client().post(f"{LOBBY}/{OPEN}/form/move", data={"to": "closed"})
+    session = db.new_session()
+
+    def save(*built: stages.Stage) -> tuple[stages.Stage, ...]:
+        process_store.save(session, OPEN, built, process_store.revision(OPEN), None)
+        session.commit()
+        stored = process_store.load(session, OPEN)
+        assert stored is not None
+        return stored.stages
+
+    try:
+        stored = process_store.load(session, OPEN)
+        assert stored is not None
+        (first,) = stored.stages
+        later = replace(first, key="", name="Next", status="Draft", columns=())
+        bare, held = save(replace(first, form=False, status="Draft"), later)
+        process_store.move_form(session, OPEN, "reopened", True, None)
+        session.commit()
+        bare, empty = save(bare, replace(held, form=False))
+        save(bare, replace(empty, form=True))
+        assert process_store.form_state(session, OPEN) == "open"
+    finally:
+        session.close()
+
+
 def test_a_draft_published_by_its_stages_opens_its_gate_pages() -> None:
     """Codex on cordware#230: an exercise made a draft and published by
     publishing a stage kept 404ing its gate's Evaluations page and
@@ -454,6 +482,23 @@ def test_an_open_form_closes_when_its_stage_ends_and_opens_with_a_later_end() ->
     assert _events("exercise.form_closed") == 0  # nobody acted
     _end(grant, now + timedelta(days=3))
     assert workflow.form_state(exercise_or_404(grant)) == "Open"
+
+
+def test_a_form_never_opened_holds_its_stage() -> None:
+    """It does not close on its date, so the stage waits on it."""
+    grant = _grant()
+    _end(grant, _now(grant) - timedelta(days=1))
+    session = db.new_session()
+    try:
+        for row in session.scalars(select(StageRow).where(StageRow.kind == "form")):
+            row.form_state = "draft"
+        session.commit()
+    finally:
+        session.close()
+    exercise = exercise_or_404(grant)
+    st = stages.plan_of(grant).form_stage
+    assert st is not None and locks.outstanding(exercise, st) == ("the form was never opened",)
+    assert locks.stage_status(exercise, st) == "Overdue"
 
 
 def test_a_form_with_no_end_stays_open_until_closed() -> None:

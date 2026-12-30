@@ -50,9 +50,11 @@ def _item_open(e: Exercise, item: stages.Gate | stages.Outcome) -> str:
 
 
 def outstanding(e: Exercise, st: stages.Stage) -> tuple[str, ...]:
-    """What holds the stage back once its end has passed, in words. Never
-    its form, which closes with it (segment AD3, R1)."""
-    return tuple(why for why in (_item_open(e, i) for i in st.columns) if why)
+    """What holds the stage back once its end has passed, in words. An
+    open form closes with it (segment AD3, R1); one never opened holds it."""
+    unopened = st.form and workflow.form_state(e) == "Draft"
+    form = ("the form was never opened",) if unopened else ()
+    return form + tuple(why for why in (_item_open(e, i) for i in st.columns) if why)
 
 
 def stage_status(e: Exercise, st: stages.Stage, now: datetime | None = None) -> str:

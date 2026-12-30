@@ -1830,8 +1830,14 @@ def _move_form(request: Request, exercise_id: str, to: str) -> Response:
         actor = people.resolve(session, identity)
         session.commit()
         published = locks.exercise_status(exercise) != "Draft"  # by its stages
-        concluded = workflow.concluded_after_form(exercise.public_id)
-        process_store.move_form(session, exercise.public_id, to, published, actor, concluded)
+        process_store.move_form(
+            session,
+            exercise.public_id,
+            to,
+            published,
+            actor,
+            lambda: workflow.concluded_after_form(exercise.public_id),
+        )
         session.commit()
     except process_store.Refused as why:
         session.rollback()

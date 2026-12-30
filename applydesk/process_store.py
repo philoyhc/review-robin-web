@@ -26,7 +26,7 @@ rows of their own.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
@@ -1038,14 +1038,18 @@ def save(
     # The form's state, and when it opened and closed, go with it to
     # another stage (the cold read; Codex on #4161): a move is not a
     # reopening. A form removed in one save and added back in a later one
-    # takes the state its last holder recorded, retired or not, the
-    # furthest along if more than one did.
+    # takes the state its last holder recorded, retired or not. Only that
+    # one keeps its record: a form can reopen (segment AD3), so an earlier
+    # stage's may be further along and out of date (Codex on #4548).
     recorded = [r for r in stage_rows.values() if r.form_state]
     holder = [r for r in recorded if r.kind == "form" and r.retired_at is None]
     last = holder or sorted(recorded, key=lambda r: _FORM_ORDER.get(r.form_state or "", 0))[-1:]
     form_was = (
         (last[0].form_state, last[0].form_opened_at, last[0].form_closed_at) if last else None
     )
+    for r in recorded:
+        if r is not last[0]:
+            r.form_state = r.form_opened_at = r.form_closed_at = None
     for position, st in enumerate(built, 1):
         key = stage_key(st)
         kept_stages.add(key)
@@ -1338,9 +1342,8 @@ def _form_seed(public_id: str) -> str:
 
 
 #: The form's state on its stage, and the moves Home's next step makes:
-#: only forward, draft to open to closed (ruling 24; reopening is not in
-#: the MVP).
-#: Reopening (segment AD3) undoes a close an operator made.
+#: draft to open to closed (ruling 24), and closed to open again, which
+#: undoes a close an operator made (segment AD3).
 FORM_MOVES = {"open": "draft", "closed": "open", "reopened": "closed"}
 #: How far along each state is.
 _FORM_ORDER = {"draft": 0, "open": 1, "closed": 2}
@@ -1398,14 +1401,15 @@ def move_form(
     to: str,
     published: bool,
     actor: Person | None,
-    concluded: str = "",
+    concluded: Callable[[], str] = str,
 ) -> None:
     """Open, close or reopen the application form (ruling 76; segment AD3):
     ``to`` is "open", "closed" or "reopened", from the state before it
     only; opening needs the exercise published (ruling 24). Each is refused
     once the stage's end has passed, when the form is closed whatever is
-    stored, and reopening once ``concluded`` names a gate after the form
-    whose results are in (`workflow.concluded_after_form`). A timeline
+    stored, and reopening once ``concluded``, asked under the exercise's lock,
+    names a gate after the form whose results are in
+    (`workflow.concluded_after_form`). A timeline
     never saved is recorded first, as Process would save it. Audited;
     flushed, not committed."""
     if to not in FORM_MOVES:
@@ -1439,8 +1443,8 @@ def move_form(
     zone = exercise.timezone or sample_data.DEFAULT_TIMEZONE
     if _form_of(row).past(clock.wall(zone, sample=sample_data.is_sample(public_id))):
         raise Refused("Its stage's end has passed: move it later on Process.", key="past_end")
-    if to == "reopened" and concluded:
-        raise Refused(f"{concluded}'s results are in: the form stays closed.", key="concluded")
+    if to == "reopened" and (gate := concluded()):
+        raise Refused(f"{gate}'s results are in: the form stays closed.", key="concluded")
     now = _now()
     if to == "open":
         row.form_state, row.form_opened_at = "open", now
