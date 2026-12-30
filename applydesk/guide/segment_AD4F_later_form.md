@@ -40,6 +40,8 @@
 - **One audit event per submit for write-back** (2026-12-08), not one per field: the submit is the act.
 - **An application started before AD4F keeps no dossier** (2026-12-30): several may fit, so the migration guesses none. It is held to the Form's own maximum as before, and leaves the person's dossiers free.
 - **A return to draft is refused for another open draft only where the returned one names no dossier** (2026-12-30): one draft at a time is each dossier's.
+- **The seed's Form after Create dossiers is a scenario of its own**, *Peer Mentor Reports 2027* (2026-12-30), landed in rung 3 so the browser checks have something to run on; *Peer Mentor Nominations 2027* stays without a Form.
+- **Rung 2 touched the exercise page after all** (2026-12-30): its card read *Applications have closed* for the two new refusals, so it gained their words.
 
 ## Blast radius (measured)
 

@@ -44,6 +44,18 @@ local Apply Desk database first.
   (a draft: *started* and when) on the line below, at phone width too. Each page's
   heading and breadcrumb carry the same name.
 
+### A form for one's dossiers (AD4F)
+
+On *Peer Mentor Reports 2027* (seeded: *Create dossiers*, then a Form; Local
+Operator holds two dossiers).
+
+- [ ] **Picking.** From `/applydesk/me`, *Start* opens the exercise page,
+  whose *Apply* card lists *Semester 1* and *Semester 2*, each with its own
+  *Start* at the right of its row, at phone width too. Start *Semester 2*:
+  its form opens with *Residence* *North* and *Hours served* 60 filled in.
+  Back on the exercise page, the card names *Semester 1* and offers *Start
+  an application*.
+
 ### Nominated evaluators (#4495)
 
 On *Community Project Grant 2027*. Change `/operator/exercises/` in its

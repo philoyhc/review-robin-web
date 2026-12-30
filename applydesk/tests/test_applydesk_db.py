@@ -314,7 +314,7 @@ def test_the_seed_builds_the_scenarios_not_the_samples(
     names = set(session.scalars(select(Exercise.name)))
     ids = set(session.scalars(select(Exercise.public_id)))
     session.close()
-    assert names == {local_seed.OPEN_FORM, local_seed.CREATE_DOSSIERS}
+    assert names == {local_seed.OPEN_FORM, local_seed.CREATE_DOSSIERS, local_seed.LATER_FORM}
     assert not ids & {e.public_id for e in sample_data.EXERCISES}
     with pytest.raises(SystemExit):
         main(["--owner", "someone@example.edu"])

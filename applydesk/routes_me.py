@@ -25,6 +25,7 @@ from applydesk import (
     me_lobby,
     participant,
     photos,
+    picking,
     sample_data,
     stages,
     submissions,
@@ -120,6 +121,8 @@ def exercise(request: Request, exercise_id: str) -> Response:
         form_state=workflow.form_state,
         # Segment AD4C: offered to someone who may apply while it is open.
         start_refusal=submissions.start_refusal(found.public_id, _person(request)),
+        # Segment AD4F: after Create dossiers, the dossiers to pick from.
+        free=picking.free_of(found.public_id, _person(request)),
         said=START_SAID.get(request.query_params.get("said", ""), ""),
         # Segment AD5: the Dossiers to review card, the evaluator's alone.
         reviewing=reviewing,
@@ -239,12 +242,14 @@ def _viewer(session: Session, request: Request) -> Person:
 @router.post("/exercises/{exercise_id}/applications", name="applydesk_me_start")
 async def start(request: Request, exercise_id: str) -> Response:
     """*Start an application* (segment AD4C): a draft on the form as
-    published, or the applicant's open one; its page next."""
+    published, or the applicant's open one; its page next. After Create
+    dossiers it is for the ``dossier`` posted (segment AD4F)."""
     same_site(request)
-    return await run_in_threadpool(_start, request, exercise_id)
+    wanted = str((await request.form()).get("dossier", ""))
+    return await run_in_threadpool(_start, request, exercise_id, wanted)
 
 
-def _start(request: Request, exercise_id: str) -> Response:
+def _start(request: Request, exercise_id: str, wanted: str) -> Response:
     found = exercise_or_404(exercise_id)
     if not participant.may_see(_person(request), found):
         raise HTTPException(status_code=404)
@@ -252,7 +257,7 @@ def _start(request: Request, exercise_id: str) -> Response:
     try:
         try:
             draft = submissions.start(
-                session, _row(session, exercise_id), _viewer(session, request)
+                session, _row(session, exercise_id), _viewer(session, request), wanted
             )
         except submissions.Refused as refused:
             session.rollback()
