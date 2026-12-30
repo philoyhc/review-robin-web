@@ -69,7 +69,8 @@ Operator holds two dossiers).
   *Return ticked to draft* with it ticked, turn the chip to *Draft*.
 - [ ] **The dossier's pages.** Its ID on Dossiers opens *Created by hand* and
   *Application* cards, then fields and answers together; *View as evaluators
-  see it* opens a page titled by the entry.
+  see it* opens a page titled by the entry, showing *None* until the
+  Visibility page opens a field or question to the gate's evaluators.
 
 ### Nominated evaluators (#4495)
 
