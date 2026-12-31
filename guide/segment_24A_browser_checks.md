@@ -52,6 +52,11 @@ Taken 2026-12-31 at `378ea10d5`.
 | Documents that describe the harness's databases | 3 | `tools/README.md`, `new_project_practices_setup.md`, `.claude/skills/browser-check/SKILL.md` |
 | Changes under `app/`, a package or `alembic/` | 0 | — |
 
+### Status
+
+- **Real run (2026-12-31).** The six resubmission steps from #4561 pass on PostgreSQL 16.16 and on SQLite 3.45.1; no server and no `browser-check-pg-` folder remained.
+- **`diff-reviewer`:** one read, five findings, all fixed. The main one: a second Ctrl-C during the cleanup could leave the server or its folder, so signals are now ignored until the cleanup ends.
+
 ### PR ladder
 
 1. **PR 1 — The Postgres option.** Lands: the server's start and stop, the database line in the results, `--sqlite`, unit tests, and the three documents. Must not touch: application code, migrations or CI.

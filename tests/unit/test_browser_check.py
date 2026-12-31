@@ -136,13 +136,20 @@ def test_sqlite_can_be_asked_for(tmp_path: Path) -> None:
         assert urls == browser_check.sqlite_urls(tmp_path) and "asked for" in named
 
 
+@pytest.mark.parametrize(
+    ("pg_ctl", "why"),
+    [
+        ({"pg_ctl": "echo no shared memory >&2; exit 1"}, "no shared memory"),
+        ({}, "pg_ctl could not run"),
+    ],
+)
 def test_a_postgres_that_will_not_start_ends_the_run(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pg_ctl: dict[str, str], why: str
 ) -> None:
     broken = _programs(
         tmp_path / "pg16",
         initdb='echo "initdb (PostgreSQL) 16.2"',
-        pg_ctl="echo no shared memory >&2; exit 1",
+        **pg_ctl,
     )
     temporary = tmp_path / "temporary"
     temporary.mkdir()
@@ -150,7 +157,7 @@ def test_a_postgres_that_will_not_start_ends_the_run(
     monkeypatch.setattr(browser_check, "_account", lambda: None)
     monkeypatch.setattr("tempfile.tempdir", str(temporary))
     with (
-        pytest.raises(CannotRun, match="no shared memory"),
+        pytest.raises(CannotRun, match=why),
         browser_check.databases(tmp_path, sqlite=False),
     ):
         pytest.fail("the run went on")

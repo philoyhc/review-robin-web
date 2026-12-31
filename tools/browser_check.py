@@ -225,19 +225,24 @@ def databases(out: Path, *, sqlite: bool) -> Generator[tuple[dict[str, str], str
     # Not in DIR: the `postgres` user may not be able to reach it.
     home = Path(tempfile.mkdtemp(prefix="browser-check-pg-"))
     data, log = home / "data", home / "log"
+    launched = False
+    before = {stop: signal.getsignal(stop) for stop in (signal.SIGINT, signal.SIGTERM)}
 
     def pg(program: str, *args: str | Path) -> None:
-        done = subprocess.run(
-            [folder / program, *args],
-            env={"PATH": os.environ.get("PATH", ""), "LC_ALL": "C"},
-            cwd="/",
-            user=account[0] if account else None,
-            group=account[1] if account else None,
-            extra_groups=[] if account else None,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            done = subprocess.run(
+                [folder / program, *args],
+                env={"PATH": os.environ.get("PATH", ""), "LC_ALL": "C"},
+                cwd="/",
+                user=account[0] if account else None,
+                group=account[1] if account else None,
+                extra_groups=[] if account else None,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError as exc:
+            raise CannotRun(f"{program} could not run: {exc}") from exc
         if done.returncode:
             told = log.read_text() if log.exists() else ""
             raise CannotRun(f"{program} failed:\n{(done.stderr + told)[-2000:]}")
@@ -251,19 +256,31 @@ def databases(out: Path, *, sqlite: bool) -> Generator[tuple[dict[str, str], str
         port = free_port()
         settings = ("listen_addresses=127.0.0.1", "unix_socket_directories=", "timezone=UTC")
         options = " ".join(f"-c {setting}" for setting in (*settings, "fsync=off"))
+        launched = True
         pg("pg_ctl", "start", "-w", "-D", data, "-l", log, "-o", f"-p {port} {options}")
         server = ("-h", "127.0.0.1", "-p", str(port), "-U", "check")
         for file in DATABASES.values():
             pg("createdb", *server, Path(file).stem)
         yield postgres_urls(port), f"PostgreSQL {version}"
     finally:
+        # A second Ctrl-C or SIGTERM must not cut this short.
+        for stop in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(stop, signal.SIG_IGN)
         try:
+            for _ in range(20):  # a start cut short may not have written it yet
+                if not launched or (data / "postmaster.pid").exists():
+                    break
+                time.sleep(0.1)
             if (data / "postmaster.pid").exists():
                 pg("pg_ctl", "stop", "-w", "-m", "fast", "-D", data)
         finally:
-            if log.exists():
+            with suppress(OSError):
                 shutil.copyfile(log, out / "postgres.log")
-            shutil.rmtree(home)
+            shutil.rmtree(home, ignore_errors=True)
+            if home.exists():
+                print(f"could not delete {home}", file=sys.stderr)
+            for stop, handler in before.items():
+                signal.signal(stop, handler)
 
 
 def free_port() -> int:
