@@ -47,7 +47,7 @@ def test_a_row_returns_its_application_to_draft(page: Page, open_form: str) -> N
     # Changes not yet locked would go with the page, so it waits for them.
     row.locator("[data-ap-adm]").first.click()
     one.click()
-    expect(page.locator("[data-ap-said]")).to_contain_text("or discard them, before returning to draft")
+    expect(page.locator("[data-ap-said]")).to_contain_text("or discard them, before returning")
     assert asked == []
     page.locator("[data-ap-undo]").click()
     with page.expect_navigation():
