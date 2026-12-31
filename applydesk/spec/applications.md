@@ -546,8 +546,9 @@ stated here.
       them back, and a tick, *Delete the n pictures*. The post carries that
       number, and one that is not what the exercises now hold is refused,
       deleting nothing. With none held it does not ask.
-    - *Delete* asks first (*Yes, delete* must be ticked, else *Not
-      deleted*). The exercise leaves every page, and its row, grants and
+    - *Delete* asks first: it is off until *Yes, delete* is ticked, which
+      changing the ticked rows clears, and the server refuses one without it
+      (*Not deleted*). The exercise leaves every page, and its row, grants and
       audit trail stay. **Its applications' pictures and scans are deleted for
       good**, asked and checked as an archive's are (the author, 2026-12-31);
       nothing else is hard-deleted. It need not be closed first.
@@ -1159,10 +1160,11 @@ outstanding by stage, and any gate still out in Review Robin. A draft or
 archived exercise has no such card.
 
 - **Closing** is an Owner's; any other operator reads the card with its controls
-  off. With every stage Completed it closes at once. With anything outstanding it
-  asks for a tick and a reason (a gate waiting for Review Robin's answer
-  counts, as its answer would be refused), at most 500 characters and kept in the audit
-  trail. A gate's Review Robin session is left as it is.
+  off. With every stage Completed it closes at once. With anything outstanding (a
+  gate waiting for Review Robin's answer counts, as its answer would be refused)
+  it asks for a reason, at most 500 characters and kept in the audit trail, and a
+  tick; *Close exercise* is off until it is ticked. A gate's Review Robin session
+  is left as it is.
 - **A closed exercise is read-only for its operators**: every page still opens
   and every download still works, under a line saying *Exercise closed*, and any
   change is refused (`applydesk/standing.py`, asked by each operator's store under its lock,
@@ -2389,7 +2391,8 @@ below. *Discard changes* puts the table back as it was when unlocked, then
 leaving the page with changes pending asks first. *Return to draft* is a submitted row's own (Outline-amber)
 until a gate after the Form holding its dossier completes, as withdrawal is, and *Return
 ticked to draft* (Outline-amber) the ticked rows', gates or none (rulings 45, 49).
-Neither waits for *Unlock*; each is kept at once. Its prompt is the confirm,
+Both wait for *Unlock* (the author, 2026-12-31) and, with changes pending, say to
+lock them and unlock again, or discard them; each is then kept at once. Its prompt is the confirm,
 takes an optional reason of up to 500 characters and says when applications are
 closed. Where a gate after the Form holding the dossier has already been sent
 (`workflow.sent_with`), the prompt warns so, names the gate (or counts such

@@ -101,7 +101,7 @@
           <button class="btn btn-secondary" type="button" disabled title="Duplicating the whole setup is not built yet; Duplicate settings only copies the settings and tags">Duplicate</button>
           <button class="btn btn-secondary" type="submit" name="action" value="duplicate" formnovalidate>Duplicate settings only</button>
           <button class="btn btn-alert" type="submit" name="action" value="archive" title="Archives, and deletes any pictures for good. Nothing else is purged yet" data-lb-archive>Purge and archive</button>
-          <button class="btn btn-destructive" type="submit" name="action" value="delete" title="It leaves every page, and any pictures are deleted for good" data-lb-delete>Delete</button>
+          <button class="btn btn-destructive" type="submit" name="action" value="delete" title="It leaves every page, and any pictures are deleted for good" disabled data-lb-delete>Delete</button>
         </div>
         <div class="lb-btns" data-lb-many hidden>
           <button class="btn btn-secondary" type="button" data-lb-cancel>Cancel</button>
@@ -110,7 +110,7 @@
           <button class="btn btn-secondary" type="submit" name="action" value="add_tags">All tags to all</button>
           <button class="btn btn-secondary" type="submit" name="action" value="remove_tags">Remove from all</button>
           <button class="btn btn-alert" type="submit" name="action" value="archive" title="Archives, and deletes any pictures for good. Nothing else is purged yet" data-lb-archive>Purge and archive all</button>
-          <button class="btn btn-destructive" type="submit" name="action" value="delete" title="It leaves every page, and any pictures are deleted for good" data-lb-delete>Delete all</button>
+          <button class="btn btn-destructive" type="submit" name="action" value="delete" title="It leaves every page, and any pictures are deleted for good" disabled data-lb-delete>Delete all</button>
         </div>
       </div>
       {# Segment AD3, R9: asked before an archive or a delete that deletes
@@ -159,6 +159,18 @@
     order = order.filter(function (b) { return b !== box; });
     if (box.checked) order.push(box);
   }
+  // Delete is off until Yes, delete is ticked, as Review Robin's.
+  var confirmBox = panel.querySelector("[data-lb-confirm]");
+  function syncDelete() {
+    var one = ticks.filter(function (b) { return b.checked; }).length === 1;
+    panel.querySelectorAll("[data-lb-delete]").forEach(function (b) {
+      b.disabled = !confirmBox.checked || b.dataset.ownerOnly === "1" || !b.closest(one ? "[data-lb-one]" : "[data-lb-many]");
+    });
+  }
+  confirmBox.addEventListener("change", function () {
+    syncDelete();
+    if (!confirmBox.checked && panel.querySelector("[data-lb-ask-go]").value === "delete") ask(null);
+  });
   function sync() {
     var on = ticks.filter(function (b) { return b.checked; });
     ticks.forEach(function (b) { row(b).classList.toggle("lb-on", b.checked); });
@@ -189,6 +201,9 @@
     panel.querySelectorAll('[data-lb-one] button[type="submit"]').forEach(function (b) { b.disabled = !one; });
     panel.querySelectorAll('[data-lb-many] button[type="submit"]').forEach(function (b) { b.disabled = one; });
     panel.querySelectorAll("[data-lb-archive], [data-lb-delete]").forEach(function (b) { if (b.dataset.ownerOnly) b.disabled = true; });
+    // Yes, delete is said of the rows ticked then: another choice asks again.
+    confirmBox.checked = false;
+    syncDelete();
     // A published exercise is closed on its Home before it is archived
     // (segment AD3, R9); the server refuses the lot otherwise.
     var unclosed = on.filter(function (b) { return row(b).dataset.archivable !== "true"; });
@@ -262,7 +277,7 @@
     var on = ticks.filter(function (b) { return b.checked; });
     var by = e.submitter;
     if (by && by.hasAttribute("data-lb-archive") && ask(on, "archive")) { e.preventDefault(); return; }
-    if (by && by.hasAttribute("data-lb-delete") && lbForm.querySelector("[data-lb-confirm]").checked) {
+    if (by && by.hasAttribute("data-lb-delete") && confirmBox.checked) {
       if (ask(on, "delete")) { e.preventDefault(); return; }
       var what = on.length === 1 ? row(on[0]).dataset.name : on.length + " exercises";
       if (!window.confirm("Delete " + what + "? It leaves every page; its audit trail stays.")) { e.preventDefault(); return; }

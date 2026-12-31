@@ -203,3 +203,26 @@ def test_a_delete_with_pictures_ticked_goes_through(page: Page) -> None:
     ask.get_by_role("checkbox", name="Delete the picture").check()
     ask.get_by_role("button", name="Delete with its pictures").click()
     expect(page.locator("[data-nx-said]")).to_have_text("Deleted.")
+
+
+def test_delete_waits_for_its_tick(page: Page) -> None:
+    """Off until *Yes, delete* is ticked, as Review Robin's; another choice
+    of rows clears the tick."""
+    page.goto(LOBBY)
+    panel = page.locator("[data-lb-panel]")
+    yes = panel.get_by_role("checkbox", name="Yes, delete")
+    one = panel.get_by_role("button", name="Delete", exact=True)
+    several = panel.get_by_role("button", name="Delete all", exact=True)
+    _tick(page, "RA-2027")
+    expect(one).to_be_disabled()
+    yes.check()
+    expect(one).to_be_enabled()
+    yes.uncheck()
+    expect(one).to_be_disabled()
+    yes.check()
+    _tick(page, "TEA-2026")
+    expect(yes).not_to_be_checked()
+    expect(several).to_be_disabled()
+    yes.check()
+    expect(several).to_be_enabled()
+    assert page.locator("[data-lb-one] [data-lb-delete]").is_disabled()

@@ -20,11 +20,24 @@
   </ul>
   {% if closing.gates_out %}<p class="muted" data-closing-gates>{{ closing.gates_out | join(", ") }}: closing leaves the Review Robin session as it is. Its evaluators can no longer open the dossiers, and its results cannot be pulled unless the exercise is reopened.</p>{% endif %}
   <label class="fc-l">Reason for closing early <span class="dt-why">· kept in the audit trail, not shown to applicants</span><textarea class="fc-in" name="reason" rows="2" maxlength="{{ closing_reason }}" required{{ off }}></textarea></label>
-  <p><label><input type="checkbox" name="anyway" value="1" required{{ off }}> Close it with these outstanding</label></p>
+  <p><label><input type="checkbox" name="anyway" value="1" required{{ off }} data-closing-tick> Close it with these outstanding</label></p>
   {% else %}
   <p data-closing-ready>Every stage is completed.</p>
   {% endif %}
-  <div class="btnrow"><button class="btn btn-alert" type="submit"{{ off }} data-closing-close>Close exercise</button>{% if off %} <span class="muted">Closing is an Owner's.</span>{% endif %}</div>
+  <div class="btnrow"><button class="btn btn-alert" type="submit"{{ off or (" disabled" if closing.outstanding else "") }} data-closing-close>Close exercise</button>{% if off %} <span class="muted">Closing is an Owner's.</span>{% endif %}</div>
   </form>
+  {% if closing.outstanding and not off %}
+  <script>
+    // Off until the box is ticked, as Review Robin's delete-confirm; the
+    // server asks for the tick whatever the page shows.
+    (function () {
+      var tick = document.querySelector("[data-closing-tick]"), go = document.querySelector("[data-closing-close]");
+      function sync() { go.disabled = !tick.checked; }
+      tick.addEventListener("change", sync);
+      window.addEventListener("pageshow", sync);  // a restored page may come back ticked
+      sync();
+    })();
+  </script>
+  {% endif %}
   {% endif %}
 </section>

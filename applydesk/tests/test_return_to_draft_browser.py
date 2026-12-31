@@ -6,7 +6,7 @@ into a failure."""
 
 from __future__ import annotations
 
-from playwright.sync_api import Dialog, Page
+from playwright.sync_api import Dialog, Page, expect
 from sqlalchemy import select
 
 from applydesk import db
@@ -37,8 +37,21 @@ def test_a_row_returns_its_application_to_draft(page: Page, open_form: str) -> N
         dialog.accept("Title to fix")
 
     page.on("dialog", answer)
+    one = row.locator("[data-ap-redraft-one]")
+    several = page.locator("[data-ap-redraft]")
+    # Off until Unlock, as the table's other controls (author, 2026-12-31).
+    expect(one).to_be_disabled()
+    expect(several).to_be_disabled()
+    page.locator("[data-ap-lock]").click()
+    expect(several).to_be_enabled()
+    # Changes not yet locked would go with the page, so it waits for them.
+    row.locator("[data-ap-adm]").first.click()
+    one.click()
+    expect(page.locator("[data-ap-said]")).to_contain_text("or discard them, before returning")
+    assert asked == []
+    page.locator("[data-ap-undo]").click()
     with page.expect_navigation():
-        row.locator("[data-ap-redraft-one]").click()
+        one.click()
     assert "Return this application to draft?" in asked[0]
     assert page.locator(f'tr[data-ap-app="{name}"]').get_attribute("data-status") == "Draft"
     session = db.new_session()
@@ -59,6 +72,7 @@ def test_the_prompt_warns_of_a_gate_already_sent(page: Page, open_form: str, sen
         dialog.dismiss()
 
     page.on("dialog", refuse)
+    page.locator("[data-ap-lock]").click()
     page.locator(f'tr[data-ap-app="{sent.app.public_id}"] [data-ap-redraft-one]').click()
     assert "Warning: it is at Readers' rating, which has already been sent" in asked[0]
     page.locator("tr[data-row]:visible [data-ap-tick]").evaluate_all(
