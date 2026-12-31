@@ -47,7 +47,7 @@
        when it takes the dossier on, else grey. #}
     {% set v = cell.value if cell and cell.value not in ("", "—") else "" %}
     {% set t = tone(v, 'mute') if c.via is defined else ('ok' if v in going_on(c) else 'mute') %}
-    <dd>{% if v %}<span class="chip chip-{{ t }}">{{ v }}</span>{% else %}<span class="muted">—</span>{% endif %}{% if cell and cell.note %} <span class="muted">· {{ cell.note }}</span>{% endif %}{% if cell and cell.by_hand and not cell.note.startswith("Set by hand") %} <span class="muted">· set by hand</span>{% endif %}{% if c.key in newer %}<span class="ap-newer" data-newer>{{ newer[c.key].said }}</span>{% endif %}</dd>
+    <dd>{% if v %}<span class="chip chip-{{ t }}">{{ v }}</span>{% else %}<span class="muted">—</span>{% endif %}{% if cell and cell.note %} <span class="muted">· {{ cell.note }}</span>{% endif %}{% if cell and cell.by_hand and not cell.note.startswith("Set by hand") %} <span class="muted">· set by hand</span>{% endif %}{% if c.key in newer %}<span class="ap-newer" data-newer>{{ newer[c.key].said }}</span>{% endif %}{% with text = texts.get(c.key) %}{% include "applydesk/_result_texts.html" %}{% endwith %}</dd>
     {% endfor %}
   </dl>
   {% else %}<p class="muted">No gates or outcomes yet: they are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>.</p>{% endif %}
@@ -58,7 +58,7 @@
 <section class="card" data-od-card="before">
   <h2>Earlier results</h2>
   <p class="muted em-help">Released results that were corrected or withdrawn, newest first. Only operators see these.</p>
-  <dl class="facts">{% for b in before %}<dt>{{ b.outcome }}</dt><dd><strong>{{ b.value }}</strong> <span class="muted">· shown {{ b.shown_from }} to {{ b.shown_until }}</span><br>{{ b.kind }}{% if b.by %} by {{ b.by }}{% endif %}: {{ b.reason }}</dd>{% endfor %}</dl>
+  <dl class="facts">{% for b in before %}<dt>{{ b.outcome }}</dt><dd><strong>{{ b.value }}</strong> <span class="muted">· shown {{ b.shown_from }} to {{ b.shown_until }}</span>{% with text = b %}{% include "applydesk/_result_texts.html" %}{% endwith %}<span class="ap-text">{{ b.kind }}{% if b.by %} by {{ b.by }}{% endif %}: {{ b.reason }}</span></dd>{% endfor %}</dl>
 </section>
 {% endif %}
 {% if not entry %}

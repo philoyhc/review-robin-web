@@ -83,6 +83,13 @@ Taken 2026-12-31 at `3172e8c40`.
 | Test files on releases and cells | 8 | `grep -rlE "released_results\|OutcomeRelease\|OutcomeDecision\|dossiers/cells\|release_lock" applydesk/tests` |
 | Calls dating something at midday | 3 | `grep -rnE "sample_data.midday\(" applydesk/*.py` |
 
+## Status
+
+Open.
+
+- **R7 storage (rung 4).** The note and next steps are in a table of their own, `outcome_text`, not in columns on `outcome_decision`: a *Pending* result has no decision row, and its note is kept.
+- **Read at a rung boundary.** Rungs 1 to 3 passed 1,500 changed lines, so `diff-reviewer` read them at rung 3. It found a browser test left failing, the default help contact missing from a withdrawn result, and a downgrade that lost when a timed release opened; all fixed there.
+
 ## PR ladder
 
 1. **PR 1 — Scaffold.** Lands: the release, correction and withdrawal prompts on Dossiers, with inert controls. Records `main`'s SHA. Must not touch: what is saved.

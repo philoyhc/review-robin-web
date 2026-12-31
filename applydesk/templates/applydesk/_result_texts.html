@@ -1,0 +1,4 @@
+{# What an applicant reads under a result (segment AD7A, R7): plain text,
+   its line breaks kept. -#}
+{% if text and text.note %}<span class="ap-text"><b>Note</b> {{ text.note }}</span>{% endif %}
+{%- if text and text.next_steps %}<span class="ap-text"><b>Next steps</b> {{ text.next_steps }}</span>{% endif -%}

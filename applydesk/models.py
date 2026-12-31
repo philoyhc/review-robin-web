@@ -743,6 +743,31 @@ class OutcomeDecision(Base):
     result_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class OutcomeText(Base):
+    """What a dossier's applicant reads under its result at an outcome
+    (segment AD7A, R7): a note and next steps, plain text, "" for none. Apart
+    from `OutcomeDecision`, as one written while the outcome is *Pending* is
+    kept, shown to nobody. No row is neither. Operators and the applicant
+    read it; evaluators never do."""
+
+    __tablename__ = "outcome_text"
+    __table_args__ = (UniqueConstraint("dossier_id", "outcome_id", name="uq_outcome_text_pair"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    dossier_id: Mapped[int] = mapped_column(
+        ForeignKey("dossier.id", name="fk_outcome_text_dossier"), nullable=False, index=True
+    )
+    outcome_id: Mapped[int] = mapped_column(
+        ForeignKey("outcome.id", name="fk_outcome_text_outcome"), nullable=False, index=True
+    )
+    note: Mapped[str] = mapped_column(Text, nullable=False)
+    next_steps: Mapped[str] = mapped_column(Text, nullable=False)
+    set_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id", name="fk_outcome_text_by")
+    )
+    set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class ResultChange(Base):
     """A released result that stopped showing (segment AD7A, R4, R5): what
     it said, from when to when, whether its applicant could read it, and
@@ -764,6 +789,8 @@ class ResultChange(Base):
     )
     # The value as it read then: its row may be renamed since.
     label: Mapped[str] = mapped_column(String(200), nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    next_steps: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     to_applicant: Mapped[bool] = mapped_column(Boolean, nullable=False)
     shown_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     shown_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

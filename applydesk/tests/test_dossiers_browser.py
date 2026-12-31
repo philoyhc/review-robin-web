@@ -362,6 +362,11 @@ def test_a_csv_proposes_then_applies(page: Page) -> None:
     assert _row(page, "kenji.russo").locator('[data-cell="o2"] select').input_value() == "Selected"
 
 
+def _with_texts(label: str) -> str:
+    """An outcome's columns in the CSV: its value, note and next steps."""
+    return f"{label},{label}: Note,{label}: Next steps"
+
+
 def test_the_table_downloads_as_the_csv_an_upload_reads(page: Page) -> None:
     page.goto(PAGE)
     _unlock(page)
@@ -376,6 +381,8 @@ def test_the_table_downloads_as_the_csv_an_upload_reads(page: Page) -> None:
     assert lines[0] == (
         "Application ID,Applicant,Email,Status,Peer review,Office checks,Shortlisting,"
         "Interviews,Selection"
+    ).replace("Shortlisting", _with_texts("Shortlisting")).replace(
+        "Selection", _with_texts("Selection")
     )
     assert len(lines) == 105
     # Uploaded back, it changes nothing and leaves nothing out.
@@ -1254,6 +1261,119 @@ def test_lock_lists_the_released_results_it_would_change(page: Page) -> None:
     ask.locator("[data-ap-ask-reason]").fill("Typed in the wrong row")
     ask.locator("[data-ap-ask-yes]").click()
     page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
+
+
+def test_ticked_rows_take_a_note(page: Page) -> None:
+    """Segment AD7A (R7): a text is set on the ticked rows, marked on each
+    cell, saved by *Lock*, and put back by *Discard changes*."""
+    page.goto(PAGE)
+    _unlock(page)
+    box, pick = page.locator("[data-ap-set-text]"), page.locator("[data-ap-set-col]")
+    cells = [_row(page, who).locator('[data-cell="o2"]') for who in ("kenji.russo", "aisha")]
+    assert box.is_hidden()
+    for cell in cells:
+        cell.locator("xpath=..").locator("[data-ap-tick]").check()
+    pick.select_option(label="Outcome 2 · Selection: Note")
+    assert page.locator("[data-ap-set-val]").is_hidden()
+    box.fill("Congratulations.\nSee you soon.")
+    page.locator("[data-ap-set]").click()
+    said = page.locator("[data-ap-said]")
+    assert said.inner_text() == "Selection: Note set on 2 dossiers."
+    marks = [cell.locator("[data-ap-texts]") for cell in cells]
+    assert [m.inner_text() for m in marks] == ["Note", "Note"]
+    page.locator("[data-ap-undo]").click()
+    assert marks[0].is_hidden() and page.locator("[data-ap-undo]").is_disabled()
+    page.locator("[data-ap-set]").click()
+    page.locator("[data-ap-lock]").click()
+    said.filter(has_text="2 cells saved").wait_for()
+    page.reload()
+    assert marks[0].inner_text() == "Note"
+    assert marks[0].get_attribute("title") == "Note: Congratulations.\nSee you soon."
+    # Chosen again, the box holds what the ticked rows share, to edit.
+    _unlock(page)
+    cells[0].locator("xpath=..").locator("[data-ap-tick]").check()
+    pick.select_option(label="Outcome 2 · Selection: Note")
+    assert box.input_value() == "Congratulations.\nSee you soon."
+    # It follows the ticks, until something is typed.
+    other = _row(page, "ben.sato").locator("[data-ap-tick]")
+    other.check()
+    assert box.input_value() == ""
+    assert "different texts" in (box.get_attribute("placeholder") or "")
+    other.uncheck()
+    assert "Leave blank" in (box.get_attribute("placeholder") or "")
+    assert box.input_value() == "Congratulations.\nSee you soon."
+    box.fill("Typed")
+    other.check()
+    assert box.input_value() == "Typed"
+    other.uncheck()
+    box.fill("")
+    page.locator("[data-ap-set]").click()
+    assert said.inner_text() == "Selection: Note cleared on 1 dossier." and marks[0].is_hidden()
+
+
+def test_a_csv_sets_the_texts_and_reads_them_back(page: Page) -> None:
+    page.goto(PAGE)
+    _unlock(page)
+
+    def upload(text: str) -> str:
+        page.locator("[data-ap-csv]").set_input_files(
+            files=[{"name": "x.csv", "mimeType": "text/csv", "buffer": text.encode()}]
+        )
+        page.locator("[data-ap-proposal]").wait_for(state="visible")
+        return page.locator("[data-ap-proposal]").inner_text()
+
+    long = "x" * 2001
+    text = upload(
+        "Application ID,selection: note,Outcome 2: Selection: Next steps,Peer review: Note\n"
+        'h6zr2tdw9p,"- Bring this,\r\nand ""that""",=1+1,\n'
+        f"m3qx8vkt2n,{long},,\n"
+    )
+    assert "Column not on this page, ignored: Peer review: Note." in text
+    assert "m3qx8vkt2n: Selection: Note is longer than 2,000 characters." in text
+    rows = page.locator("[data-ap-prop-rows] tr")
+    assert [r.split("\t")[2] for r in rows.all_inner_texts()] == [
+        "Selection: Note",
+        "Selection: Next steps",
+    ]
+    page.locator("[data-ap-prop-apply]").click()
+    cell = _row(page, "kenji.russo").locator('[data-cell="o2"]')
+    assert cell.get_attribute("data-note") == '- Bring this,\nand "that"'
+    with page.expect_download() as got:
+        page.locator("[data-ap-csv-down]").click()
+    raw = got.value.path().read_text(encoding="utf-8")
+    assert "'=1+1" in raw  # guarded, as a spreadsheet would run it
+    assert "Nothing would change." in upload(raw)
+    # A blank leaves a text; "-" clears it.
+    upload("Application ID,Selection: Note,Selection: Next steps\nh6zr2tdw9p,,-\n")
+    assert rows.count() == 1
+    page.locator("[data-ap-prop-apply]").click()
+    assert cell.locator("[data-ap-texts]").inner_text() == "Note"
+    # A text that is itself a dash, or a guard, reads back as it was set.
+    cell.locator("xpath=..").locator("[data-ap-tick]").check()
+    for text in ("-", "–", "'=1", "''- one", "'quoted'"):
+        page.locator("[data-ap-set-col]").select_option(label="Outcome 2 · Selection: Note")
+        page.locator("[data-ap-set-text]").fill(text)
+        page.locator("[data-ap-set]").click()
+        assert cell.get_attribute("data-note") == text
+        with page.expect_download() as got:
+            page.locator("[data-ap-csv-down]").click()
+        assert "Nothing would change." in upload(got.value.path().read_text(encoding="utf-8"))
+
+
+def test_lock_lists_a_changed_text_of_a_released_result(page: Page) -> None:
+    page.goto(PAGE)
+    _unlock(page)
+    _row(page, "kenji.russo").locator("[data-ap-tick]").check()
+    page.locator("[data-ap-set-col]").select_option(label="Outcome 1 · Shortlisting: Next steps")
+    page.locator("[data-ap-set-text]").fill("Pick a slot. " + "y" * 200)
+    page.locator("[data-ap-set]").click()
+    page.locator("[data-ap-lock]").click()
+    ask = page.locator('[data-ap-ask="correct"]')
+    assert ask.locator("h2").inner_text() == "1 released result will change"
+    cells = ask.locator("[data-ap-cor-rows] td").all_inner_texts()[2:]
+    assert cells[:2] == ["Shortlisting: Next steps", "—"]
+    assert cells[2].startswith("Pick a slot.") and cells[2].endswith("…")
+    assert ask.locator("[data-ap-cor-later]").is_hidden()  # no gate reads a text
 
 
 def test_a_release_is_set_for_a_time(page: Page) -> None:

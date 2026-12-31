@@ -160,6 +160,12 @@ application there naming `vera.sato@example.edu` as *Mentor*.
 - [ ] **Withdrawing a result (AD7A).** As the operator, put the same result
   back to *Pending*, with a reason. Her page says it was withdrawn, when, and
   whom to ask.
+- [ ] **A note and next steps (AD7A).** As the operator, *Unlock*, tick two
+  dossiers, choose *Selection: Note* in *Set ticked rows*, type two lines and
+  set it: each cell says *Note*. *Lock*. *Download CSV* has the text beside
+  Selection; uploaded back, nothing would change. Set *Shortlisting: Next
+  steps* on Aisha's: *Lock* asks for a reason, and her page shows the text
+  under the result. The evaluators' page of the dossier has neither.
 - [ ] **A released outcome on Process (AD7A).** *Revert to draft*
   Selection, then Interviews, then Shortlisting's stage, and open *Values*: the values and their *Remove* are
   off, with a line saying why; *+Value* works. Leave

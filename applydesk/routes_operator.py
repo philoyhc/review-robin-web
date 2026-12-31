@@ -1158,6 +1158,8 @@ def _candidates_of(public_id: str) -> tuple[candidates.Listed, ...]:
 #: The largest table *Apply rules* sends, in bytes: every row's settable
 #: cells, a few dozen bytes each.
 _PROPOSAL_BODY = 4 * 1024 * 1024
+#: A Lock's too, which may carry a note and next steps for every row.
+_CELLS_BODY = 16 * 1024 * 1024
 
 
 @router.post("/exercises/{exercise_id}/dossiers/redraft", name="applydesk_dossiers_redraft")
@@ -1283,7 +1285,7 @@ async def dossiers_cells(request: Request, exercise_id: str) -> Response:
     if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
         raise HTTPException(status_code=415)
     body = await request.body()
-    if len(body) > _PROPOSAL_BODY:
+    if len(body) > _CELLS_BODY:
         raise HTTPException(status_code=413)
     sent = _json_of(body)
     return await run_in_threadpool(_save_cells, request, exercise_id, sent)
@@ -1339,6 +1341,28 @@ def _releases_sent(v: Any) -> tuple[cells.Release, ...] | None:
     return tuple(out)
 
 
+def _texts_sent(v: Any) -> tuple[cells.TextChange, ...] | None:
+    """The page's changed texts, ``[{row, key, note, next}]``, else None.
+    Their length is `cells.save`'s to refuse, in words."""
+    if v is None:
+        return ()
+    if not isinstance(v, list) or len(cast(list[Any], v)) > 100_000:
+        return None
+    out: list[cells.TextChange] = []
+    for item in cast(list[Any], v):
+        if not isinstance(item, dict):
+            return None
+        got = cast(dict[str, Any], item)
+        fields = [got.get(k) for k in ("row", "key", "note", "next")]
+        if not all(isinstance(f, str) for f in fields):
+            return None
+        row, key, note, next_steps = cast(list[str], fields)
+        if len(row) > 500 or len(key) > 500:
+            return None
+        out.append(cells.TextChange(row, key, cells.Texts(note, next_steps)))
+    return tuple(out)
+
+
 def _release_owed(exercise: sample_data.Exercise, outcome: stages.Outcome) -> str:
     """Why an outcome cannot be released now: its emails owed (AD-21)."""
     lock = locks.release_lock(exercise, outcome)
@@ -1352,11 +1376,12 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
         raise HTTPException(status_code=404)
     got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
     changes, revision = _changes_sent(got.get("cells")), got.get("revision")
-    releases = _releases_sent(got.get("releases"))
+    releases, texts = _releases_sent(got.get("releases")), _texts_sent(got.get("texts"))
     waiting, reason = got.get("waiting", []), got.get("reason", "")
     if (
         changes is None
         or releases is None
+        or texts is None
         or not isinstance(revision, int)
         or isinstance(revision, bool)
         or not isinstance(waiting, list)
@@ -1384,6 +1409,7 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
             functools.partial(_release_owed, exercise),
             frozenset(k for k in cast(list[Any], waiting) if isinstance(k, str)),
             reason,
+            texts,
         )
         session.commit()
     except cells.Refused as why:
@@ -2991,6 +3017,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
                 newer=_newer_of(exercise.public_id, dossier_id),
                 earlier=_earlier_versions(exercise, dossier_id, answered),
                 before=results.before(exercise.public_id, dossier_id),
+                texts=_texts_on(exercise.public_id, dossier_id),
                 going_on=stages.going_on,
                 shown=split[0],
                 not_shown=split[1],
@@ -3019,11 +3046,19 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
         newer=_newer_of(exercise.public_id, dossier_id),
         earlier=_earlier_versions(exercise, dossier_id, app),
         before=results.before(exercise.public_id, dossier_id),
+        texts=_texts_on(exercise.public_id, dossier_id),
         going_on=stages.going_on,
         shown=answered[0],
         not_shown=answered[1],
         **_dossier_pictures(request, exercise, dossier_id, app),
     )
+
+
+def _texts_on(exercise_id: str, dossier_id: str) -> dict[str, cells.Texts]:
+    """What the dossier's applicant reads under each result, by outcome key
+    (segment AD7A, R7)."""
+    held = cells.texts_of(exercise_id)
+    return {key: text for (dossier, key), text in held.items() if dossier == dossier_id}
 
 
 def _newer_of(exercise_id: str, dossier_id: str) -> dict[str, versions.Newer]:
@@ -3204,6 +3239,8 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         extract=extract.of(exercise) if section == "extract" else None,
         dossiers_csv=extract.zip_name(exercise, "dossiers", ext="csv"),
         dossiers_revision=dossiers_revision,
+        texts=cells.texts_of(exercise.public_id) if section == "dossiers" else {},
+        text_max=cells.TEXT_MAX,
         redraft_closed=workflow.closed_by(exercise.public_id) if section == "dossiers" else {},
         # Segment AD3 (R4): the applications at a gate already sent, and the
         # dossiers submitted again since theirs was.

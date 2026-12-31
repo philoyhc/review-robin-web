@@ -53,6 +53,7 @@ def _lock(
     changed: list[dict[str, str]] | None = None,
     releases: list[dict[str, Any]] | None = None,
     reason: str = "",
+    texts: list[dict[str, str]] | None = None,
 ) -> Any:
     return TestClient(host_with(("applydesk",))[0]).post(
         URL,
@@ -61,6 +62,7 @@ def _lock(
             "cells": changed or [],
             "releases": releases or [],
             "reason": reason,
+            "texts": texts or [],
         },
     )
 
@@ -293,6 +295,11 @@ def test_a_result_only_evaluators_read_tells_the_applicant_nothing(
         session.close()
     assert _lock(_set("Interview")).status_code == 409
     assert _lock(_set("Interview"), reason="Wrong row").status_code == 200
+    # A note is applicants' to read, so one set here corrects nothing.
+    before = _kept()
+    assert _lock(texts=_said("For later")).status_code == 200
+    assert _kept() == before
+    assert cells.texts_of(MODEL) == {(DOSSIER, "o1"): cells.Texts("For later")}
     assert _lock(_set("Pending"), reason="Again").status_code == 200
     assert [k[1] for k in _kept()] == ["Withdrawn", "Corrected"]
     assert "Shortlisting" not in {r.label for r in results.mine(MODEL, APP)}
@@ -313,3 +320,79 @@ def test_the_default_help_contact_is_named_too(
         session.close()
     for text in _as_the_applicant(client):
         assert f"mailto:{sample_data.DEFAULT_HELP_CONTACT}" in text
+
+
+def _said(note: str = "", next_steps: str = "", key: str = "o1") -> list[dict[str, str]]:
+    return [{"row": APP, "key": key, "note": note, "next": next_steps}]
+
+
+def test_a_note_and_next_steps_are_read_under_the_result(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R7: on a released result they are a correction; the applicant and
+    operators read them, evaluators never do."""
+    _at(monkeypatch, 1)
+    texts = _said("Well done.\r\n<b>Two</b> rooms left.  ", "Reply by Friday.")
+    reply = _lock(texts=texts)
+    assert reply.status_code == 409 and "changes 1 released result," in reply.json()["error"]
+    assert cells.texts_of(MODEL) == {}
+    assert _lock(texts=texts, reason="To help them").status_code == 200
+    note = "Well done.\n<b>Two</b> rooms left."
+    _o1(
+        value="Re-appointment",
+        corrected="1 Dec 2026, 09:00",
+        note=note,
+        next_steps="Reply by Friday.",
+    )
+    for text in _as_the_applicant(client):
+        assert "Well done.\n&lt;b&gt;Two&lt;/b&gt; rooms left." in text
+        assert "Reply by Friday." in text and "To help them" not in text
+    operators = f"/applydesk/operator/exercises/{MODEL}/dossiers"
+    for path in (operators, f"{operators}/{DOSSIER}"):
+        assert "Reply by Friday." in client.get(path).text
+    seen = client.get(f"/applydesk/me/exercises/{MODEL}/dossiers/{DOSSIER}")
+    assert seen.status_code == 200 and "Aisha Bello" in seen.text
+    assert "Reply by Friday." not in seen.text and "Well done." not in seen.text
+    # Changed again: what it said is kept, for operators.
+    _at(monkeypatch, 2)
+    assert _lock(texts=_said("", "Reply by Monday."), reason="Later").status_code == 200
+    _o1(value="Re-appointment", corrected="2 Dec 2026, 09:00", next_steps="Reply by Monday.")
+    kept = results.before(MODEL, DOSSIER)
+    assert [(b.value, b.note, b.next_steps, b.kind) for b in kept] == [
+        ("Re-appointment", note, "Reply by Friday.", "Corrected"),
+        ("Re-appointment", "", "", "Corrected"),
+    ]
+    assert "Reply by Friday." in client.get(f"{operators}/{DOSSIER}").text
+    # A text sent as it stands changes nothing, so it needs no reason.
+    assert _lock(texts=_said("", " Reply by Monday. ")).status_code == 200
+    assert len(results.before(MODEL, DOSSIER)) == 2
+
+
+def test_a_text_on_a_result_not_shown_is_kept_and_shown_to_nobody(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One on *Pending*, which has no decision to hang on; a value cleared
+    keeps its texts, and both blank clears them."""
+    _at(monkeypatch, 1)
+    assert _lock(texts=_said("Soon", key="o2")).status_code == 200
+    assert cells.texts_of(MODEL) == {(DOSSIER, "o2"): cells.Texts("Soon")}
+    assert "Selection" not in {r.label for r in results.mine(MODEL, APP)}
+    assert _lock(_set("Pending"), reason="Too early").status_code == 200
+    assert _lock(texts=_said("Ready now")).status_code == 200  # nothing shows: no reason
+    _o1(withdrawn="1 Dec 2026")
+    _at(monkeypatch, 2)
+    # The same value with another text differs from what they last read.
+    assert _lock(_set("Re-appointment")).status_code == 200
+    _o1(value="Re-appointment", corrected="2 Dec 2026, 09:00", note="Ready now")
+    assert _lock(texts=_said(key="o2")).status_code == 200
+    assert (DOSSIER, "o2") not in cells.texts_of(MODEL)
+
+
+def test_a_text_too_long_or_out_of_place_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    _at(monkeypatch, 1)
+    assert _lock(texts=_said("x" * 2000, key="o2")).status_code == 200
+    reply = _lock(texts=_said("x" * 2001, key="o2"))
+    assert reply.status_code == 409 and "longer than 2,000 characters" in reply.json()["error"]
+    assert _lock(texts=_said("x", key="g1")).status_code == 409  # a gate has none
+    assert _lock(texts=[{"row": "nobody", "key": "o1", "note": "", "next": ""}]).status_code == 409
+    assert _lock(texts=[{"row": APP, "key": "o1", "note": "x"}]).status_code == 400

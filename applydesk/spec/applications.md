@@ -1297,7 +1297,8 @@ include.
   application page lists them as *Your results*, worded alike):
   *released 6 Nov*, *Corrected 4 Mar 2026, 10:12*, or *This result was
   withdrawn on 4 Mar 2026.* with the exercise's help contact
-  ("The Dossiers page", Changing released results). `/me`
+  ("The Dossiers page", Changing released results), then its note and next
+  steps, if it has them. `/me`
   shows only the exercises "The User Lobby" names (ruling 41): a Closed one
   stays, read-only, its *Apply* saying it is closed; Draft and Archived do
   not, and their application and dossier pages answer 404 (author,
@@ -2430,8 +2431,8 @@ CSV* reads, a cell a spreadsheet would run as a formula guarded with `'` (a
 lone `-`, no status, is not), named `<code>_dossiers_<date>.csv`; *Upload
 CSV* undoes the guard.
 
-**Lock saves.** *Lock* posts the cells changed since *Unlock* and the
-outcomes' *Released* switches changed with them, one JSON post to
+**Lock saves.** *Lock* posts the cells, the notes and next steps and the
+outcomes' *Released* switches changed since *Unlock*, one JSON post to
 `…/dossiers/cells` (`routes_operator.dossiers_cells`, `cells.save`), saved in
 one transaction or not at all. The grid is still while it saves; a refused
 save says why (409 for a refusal, 400 for a malformed post) and leaves the
@@ -2447,7 +2448,8 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   its Review Robin session (the server checks, not only the page); a value the
   column does not offer; a cell its dossier does not reach once the changes
   are made (a draft, a withdrawn application, *No dossier yet*, or a column
-  past an outcome that does not take the dossier on); a release while its
+  past an outcome that does not take the dossier on); a note or next steps for
+  a row with no dossier to set, or over 2,000 characters; a release while its
   emails are owed. *—* (gate) and *Pending* (outcome) clear a cell and need no
   reaching; an outcome's *—* is a clear too.
 - **What is kept.** A gate's cell is *Entered* or *Not entered*, an outcome's
@@ -2510,6 +2512,19 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
     withdrawn; they show again once it is submitted again.
   - The dossier's page lists them for operators under *Earlier results*, newest
     first (`results.before`). Applicants never read a reason.
+- **A note and next steps** (segment AD7A, R7). Each dossier's result at an
+  outcome may carry both: plain text of up to 2,000 characters each, line
+  breaks kept, no formatting or merge tags (`outcome_text`, `cells.save`).
+  - They are set by *Set ticked rows* or *Upload CSV* and saved by *Lock*. The
+    table marks a cell that has any (*Note · Next steps*, its title the text).
+  - The applicant reads them under the result, while it shows, and operators on
+    the dossier's page, earlier results' included. No evaluator's page has them,
+    and no email.
+  - One on a *Pending* result, or on a dossier not yet at the outcome, is kept
+    and shown to nobody; a value put back to *Pending* keeps its texts.
+  - On a result released to applicants, a changed text is a correction: it needs
+    a reason, moves *Corrected*, and keeps the result as it read. On one released
+    to evaluators alone, who never read it, it is not.
 - **Decided** (ruling 38) is derived, never stored: an outcome's header shows
   it when at least one dossier is at the outcome and none reached is *Pending*
   (`stages.decided`); the page follows it live as cells change.
@@ -2573,8 +2588,15 @@ verified one (author, 2026-11-28).
   end the filters' row, *Lock* where *Unlock* was. The ticked rows' actions
   (*Set ticked rows*, *Return ticked to draft*, *Remove ticked*), *Apply rules…*,
   *Upload CSV* and *Download CSV* stand in a row above the table.
+- ***Set ticked rows*** offers each gate and outcome, and under each outcome its
+  *Note* and *Next steps*. Choosing one of those swaps the value list for a text
+  box, holding what the ticked rows share, if anything, and following the ticks
+  until something is typed; set blank, it clears the text. Where they
+  hold different texts the box is blank and says so.
 - **The CSV.** *Download CSV* writes `Application ID`, `Applicant`, `Email`,
-  `Status`, then a column per gate and outcome headed by its label, UTF-8
+  `Status`, then a column per gate and outcome headed by its label, each outcome's
+  followed by `<label>: Note` and `<label>: Next steps` (`Outcome N: <label>: Note`
+  where the plain one would name another column), UTF-8
   with a byte-order mark; no status yet (*—*) is written `-`. A Create
   dossiers row is keyed by its Dossier ID, which *Upload CSV* matches, with
   its application's status once it has one. *Upload CSV*
@@ -2582,7 +2604,10 @@ verified one (author, 2026-11-28).
   is matched to a gate or outcome by its label, `Gate N: label` or
   `Gate N`, and `Applicant`, `Email` and `Status` are read past. A cell `-`
   reads as *—*, a blank cell leaves it as it is, and a value must be one of
-  the column's, in any case. The upload is a proposal, as *Apply rules…*'s:
+  the column's, in any case. In a text's column a blank cell leaves it, `-`
+  clears it (a text that is itself a dash downloads as `'-`, and reads back as
+  it was), and one over 2,000 characters is left alone and listed; a column
+  whose own label reads so wins over the text. The upload is a proposal, as *Apply rules…*'s:
   it lists what would change and, left alone, unknown IDs, columns not on
   the page, values not the column's, cells that cannot be set (a draft's,
   one never admitted, a fixed one) and a cell given two values; nothing
@@ -2600,6 +2625,7 @@ verified one (author, 2026-11-28).
   time it had.
 - **Changing released results asks too.** When *Lock* would change a value an
   outcome released before *Unlock*, and still ticked *Released*, already held,
+  or its note or next steps,
   it first lists each, from and to, under *N released results will change*, with how many of the
   dossiers are already entered at a later gate, whose entries stay. *Save and
   lock* needs a reason, and saves; *Back to the table* does not. Any change to the table closes a
