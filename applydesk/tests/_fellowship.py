@@ -111,6 +111,7 @@ _O2 = Outcome(
     "",
     (("g3.r1", 1.0),),
     Rule((("res", "g3.r1", "ge", "4.0"),), "Finalist", "Not a finalist"),
+    reaches=("Applicants", "Evaluators"),
 )
 _O3 = Outcome(
     "o3",

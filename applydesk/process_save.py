@@ -341,6 +341,35 @@ def _outcome(v: Any, number: int) -> Outcome:
     )
 
 
+def _reaches(
+    o: dict[str, Any], key: str, number: int, sends: set[tuple[str, str]]
+) -> tuple[str, ...]:
+    """Whom an outcome's release reaches, its *Update timeline* ticks, adding
+    each audience it emails to ``sends`` (segment AD7A, R8). An email to one
+    it does not reach is refused: it would point to a page that shows
+    nothing. A page opened before the ticks were kept sends none, and reaches
+    whom it emails, or applicants where it emails nobody, as the migration
+    left it (`ad7a4releasereaches`)."""
+    out: list[str] = []
+    quiet = not o.get("evaluators_email")
+    for to, name in ((workflow.APPLICANTS, "applicants"), (workflow.EVALUATORS, "evaluators")):
+        emailed = _flag(o.get(f"{name}_email"), f"Outcome {number}")
+        ticked = _flag(
+            o.get(f"{name}_timeline", emailed or (to == workflow.APPLICANTS and quiet)),
+            f"Outcome {number}",
+        )
+        if emailed and not ticked:
+            raise Refused(
+                f"Outcome {number} emails {name} its release does not reach: tick Update"
+                " timeline for them too."
+            )
+        if emailed:
+            sends.add((key, to))
+        if ticked:
+            out.append(to)
+    return tuple(out)
+
+
 def _minted(page_keys: list[str], taken: frozenset[str]) -> dict[str, str]:
     """Each page-made key (``gnew1``) to the server's next of its kind,
     past every key held now or ever (``taken``) and every one the page
@@ -523,11 +552,7 @@ def _build(
             outcomes_n += 1
             outcome = _outcome(st.get("outcome"), outcomes_n)
             o = _dict(st.get("outcome"), f"Stage {n}'s outcome")
-            if _flag(o.get("applicants_email"), f"Outcome {outcomes_n}"):
-                sends.add((outcome.key, workflow.APPLICANTS))
-            if _flag(o.get("evaluators_email"), f"Outcome {outcomes_n}"):
-                sends.add((outcome.key, workflow.EVALUATORS))
-            columns.append(outcome)
+            columns.append(replace(outcome, reaches=_reaches(o, outcome.key, outcomes_n, sends)))
         name = _text(st.get("name", ""), f"Stage {n}'s name", 200)
         shown = _flag(st.get("shown"), f"Stage {n}")
         gates = [c for c in columns if isinstance(c, Gate)]

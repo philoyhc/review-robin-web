@@ -385,6 +385,7 @@ def load(session: Session, public_id: str) -> Stored | None:
             value_keys=tuple(own.keys()),
             opens=clock.day_and_time(waiting[o.id], exercise.timezone) if o.id in waiting else "",
             opens_at=(clock.wall(zone, at=waiting[o.id]) if o.id in waiting else None),
+            reaches=("Applicants",) * o.reaches_applicants + ("Evaluators",) * o.reaches_evaluators,
         )
 
     zone = exercise.timezone or sample_data.DEFAULT_TIMEZONE
@@ -639,6 +640,7 @@ class _Settings:
                 tuple((keys.get(v, ""), v) for v in c.values),
                 weighed,  # one result alone is not weighed
                 rule,
+                c.reaches,
             )
         gate = _normalized(self.public_id, c)
         return (
@@ -894,6 +896,10 @@ def _retire_missing[R: (StageRow, GateRow, Outcome, GateField, GateResult, Outco
 #: The audiences a release names, in the order a line says them.
 _AUDIENCES = ("applicants", "reviewers")
 
+#: Process's audiences (``workflow.APPLICANTS`` / ``EVALUATORS``) as a
+#: release row names them.
+RELEASE_AUDIENCE = {"Applicants": "applicants", "Evaluators": "reviewers"}
+
 
 def is_waiting(release: OutcomeRelease, now: datetime) -> bool:
     """Whether a release has yet to open at ``now`` (segment AD7A)."""
@@ -931,6 +937,45 @@ def _releases(
         for o, when in first.items()
     }
     return lines, {o: when for o, when in waiting.items() if o not in lines}
+
+
+def _follow_ticks(
+    session: Session, exercise: Exercise, outcome: Outcome, reaches: tuple[str, ...]
+) -> None:
+    """A release still to open, made to reach whom Process now ticks (segment
+    AD7A, R3, R8): an audience unticked never sees it open, and one ticked
+    has it at the same time. With none left it is taken off. One already open
+    is left as it is, until it is next released."""
+    now = clock.moment(
+        exercise.timezone or sample_data.DEFAULT_TIMEZONE,
+        sample=sample_data.is_sample(exercise.public_id),
+    )
+    live = {
+        r.audience: r
+        for r in session.scalars(
+            select(OutcomeRelease).where(
+                OutcomeRelease.outcome_id == outcome.id, OutcomeRelease.withdrawn_at.is_(None)
+            )
+        )
+    }
+    waiting = [r for r in live.values() if is_waiting(r, now)]
+    if not waiting:
+        return
+    ticked = {RELEASE_AUDIENCE[a] for a in reaches}
+    for r in waiting:
+        if r.audience not in ticked:
+            r.withdrawn_at = now
+    for audience in sorted(ticked - set(live)):
+        session.add(
+            OutcomeRelease(
+                outcome_id=outcome.id,
+                audience=audience,
+                released_at=waiting[0].released_at,
+                released_by_id=waiting[0].released_by_id,
+                opens_at=waiting[0].opens_at,
+            )
+        )
+    session.flush()
 
 
 def move_releases(session: Session, exercise: Exercise, timezone: str | None) -> str:
@@ -1233,9 +1278,12 @@ def save(
                     stage_id=srow.id,
                     label=c.label,
                     rule=rule_json(c.rule, outcome_keys.get(c.key, {}), outcome_keys),
+                    reaches_applicants="Applicants" in c.reaches,
+                    reaches_evaluators="Evaluators" in c.reaches,
                 )
                 session.flush()
                 _save_values(session, orow, c, outcome_keys.get(c.key, {}), at)
+                _follow_ticks(session, exercise, orow, c.reaches)
     session.flush()
     # Weights last: they name gates saved above.
     gate_ids = {

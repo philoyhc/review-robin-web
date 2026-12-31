@@ -822,8 +822,13 @@ def steps(exercise: Exercise) -> tuple[Step, ...]:
                     for e in outcome_emails(exercise.public_id, c.key)
                     if not e.ok and not released
                 ]
+                # So does reaching nobody (segment AD7A, R8), as
+                # `locks.release_lock` refuses it.
+                nobody = not released and not c.reaches
                 blocked = (
-                    f"Not ready: its {'email' if len(owed) == 1 else 'emails'} to"
+                    "Not ready: it reaches nobody"
+                    if nobody
+                    else f"Not ready: its {'email' if len(owed) == 1 else 'emails'} to"
                     f" {' and '.join(owed)} {'is' if len(owed) == 1 else 'are'} not written"
                     if owed
                     else ""

@@ -195,7 +195,10 @@ one row a pair and drops a release still to open) and
 existing rows, which read as shown since their release) and
 `ad7a3_outcome_texts.py` (revision `ad7a3outcometexts` after
 `ad7a2resultchange`: `outcome_text`, and `result_change.note` and
-`next_steps`, blank on existing rows).
+`next_steps`, blank on existing rows) and
+`ad7a4_release_reaches.py` (revision `ad7a4releasereaches` after
+`ad7a3outcometexts`: `outcome.reaches_applicants` and `reaches_evaluators`,
+existing rows taking the audiences Process emails, or applicants).
 
 | Table (model) | Holds |
 |---|---|
@@ -222,7 +225,7 @@ existing rows, which read as shown since their release) and
 | `panel` (`Panel`) | A panel: `exercise_id`, `key` (`panel-<n>`, server-minted, never reused), `name` and `name_key` (casefolded), `position`, `retired_at`. (exercise, `key`) unique; (exercise, `name_key`) unique among live panels (`uq_panel_live_name`) |
 | `roster_entry` (`RosterEntry`) | One person on an exercise's Panels table, on a panel or none: `exercise_id`, `person_id`, `name` (as typed; blank when it equals the address), `note` (one per person), `position`, `retired_at`. (exercise, person) unique, so removing and re-adding revives the row |
 | `panel_member` (`PanelMember`) | A roster entry on a panel: `panel_id`, `roster_entry_id`, `retired_at`; (panel, entry) unique, so unticking and ticking again revives the row |
-| `outcome` (`Outcome`) | `stage_id`, `key` (`o<n>`), `label`, `rule` (JSON), `retired_at`. (exercise, `key`) unique. Its date is its stage's `ends_at` (`stages.Outcome.due_at` reads it) |
+| `outcome` (`Outcome`) | `stage_id`, `key` (`o<n>`), `label`, `rule` (JSON), `reaches_applicants` and `reaches_evaluators` (whom its release reaches, Process's *Update timeline* ticks), `retired_at`. (exercise, `key`) unique. Its date is its stage's `ends_at` (`stages.Outcome.due_at` reads it) |
 | `outcome_value` (`OutcomeValue`) | A value of an outcome: `outcome_id`, `key` (`v<n>`), `position`, `label`, `advances`, `retired_at`. (outcome, `key`) unique |
 | `outcome_weight` (`OutcomeWeight`) | A weight in an outcome's combined result: `outcome_id`, `gate_id`, `result_key`, `weight`. (outcome, gate, result) unique |
 | `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `opens_at` (when it opens; NULL for one open from `released_at`), `withdrawn_at` (set when the release is withdrawn; the row stays, and one made again is a new row) and `reason` (why it was withdrawn; empty for one taken off before it opened). (outcome, `audience`) unique among live rows (`uq_outcome_release_live`). Migration `applydesk/alembic/versions/ad7a1_timed_release.py`, revision `ad7a1timedrelease` after `ad3e1changesince`. Written by Dossiers' Lock (`cells.save`) and the seed |
@@ -976,6 +979,11 @@ through the pages' own requests as Local Operator:
 - **Scenario 3, a Form after Create dossiers** (`later_form`): dossier fields,
   two dossiers each for three people, Local Operator among them, and a
   published Form drawing on the fields, open for 30 days; no applications.
+- **Scenario 4, results** (`results_out`, segment AD7A): a closed Form with
+  scenario 1's six people, then two published outcomes decided by hand that
+  email nobody. The first is released, its text to the second fake account;
+  the second waits to open at 09:00 a week from the run and reaches
+  evaluators too.
 
 **The tests'**, `seed()` (and the CLI's `--samples`), loads the sample
 exercises, as below. `--owner EMAIL` goes with `--samples` only.

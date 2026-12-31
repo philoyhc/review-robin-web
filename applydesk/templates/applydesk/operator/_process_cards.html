@@ -553,28 +553,28 @@
     <summary><span class="gsec-t">Rule</span><span class="gsec-s" data-gsec-sum>{{ rt if rt else "Decided by hand" }}</span></summary>
     <div class="gsec-b">{{ rule_box(plan, o, rule_text, sec=False) }}</div>
   </details>
-  {# What its release does, per audience (author, 2026-11-13): the timeline
-     each sees on signing in to their participant page, and an email. Each
+  {# What its release does, per audience (author, 2026-11-13): whether it
+     reaches them (`Outcome.reaches`, segment AD7A), and an email. Each
      email ticked is a template owed on Emails (ruling 16): no template is
      picked here. #}
-  {% set rel = ["Applicants: timeline" ~ (", email" if o.key and sends(o.key, 'Applicants') else "")] %}{% if o.key and sends(o.key, 'Evaluators') %}{% set _ = rel.append("Evaluators: email") %}{% endif %}
+  {% set rel = [] %}{% for aud in ("Applicants", "Evaluators") if aud in o.reaches %}{% set _ = rel.append(aud ~ ": timeline" ~ (", email" if o.key and sends(o.key, aud) else "")) %}{% endfor %}
   <details class="gsec" data-gsec="release">
-    <summary><span class="gsec-t">When released</span><span class="gsec-s" data-gsec-sum>{{ rel | join(" · ") }}</span></summary>
+    <summary><span class="gsec-t">When released</span><span class="gsec-s" data-gsec-sum>{{ rel | join(" · ") or "Reaches nobody" }}</span></summary>
   <div class="gsec-b pc-release" data-pc-release>
-    <p class="pc-line muted pc-hint">Update timeline: the timeline they see when they sign in. Send email: a template owed on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}">Emails</a>.</p>
+    <p class="pc-line muted pc-hint"><em>Update timeline</em>: the release reaches them, and they see it when they sign in. <em>Send email</em> goes with it, and is a template owed on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}">Emails</a>.</p>
     <div class="pc-row pc-aud" role="group" aria-label="Applicants, when released">
       <span class="pc-aud-h">Applicants</span>
-      <label class="pc-check"><input type="checkbox" data-rel="applicants-timeline" checked> Update timeline</label>
+      <label class="pc-check"><input type="checkbox" data-rel="applicants-timeline"{% if "Applicants" in o.reaches %} checked{% endif %}> Update timeline</label>
       <label class="pc-check"><input type="checkbox" data-rel="applicants-email"{% if o.key and sends(o.key, 'Applicants') %} checked{% endif %}> Send email</label>{% if o.key and sends(o.key, 'Applicants') %} <a class="pc-tpl" href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}#{{ email_anchor(o.key, 'Applicants') }}">Template →</a>{% endif %}
     </div>
     <div class="pc-row pc-aud" role="group" aria-label="Evaluators, when released">
       <span class="pc-aud-h">Evaluators</span>
-      <label class="pc-check"><input type="checkbox" data-rel="evaluators-timeline"> Update timeline</label>
+      <label class="pc-check"><input type="checkbox" data-rel="evaluators-timeline"{% if "Evaluators" in o.reaches %} checked{% endif %}> Update timeline</label>
       <label class="pc-check"><input type="checkbox" data-rel="evaluators-email"{% if o.key and sends(o.key, 'Evaluators') %} checked{% endif %}> Send email</label>{% if o.key and sends(o.key, 'Evaluators') %} <a class="pc-tpl" href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}#{{ email_anchor(o.key, 'Evaluators') }}">Template →</a>{% endif %}
     </div>
   </div>
   </details>
-  <p class="pc-line muted">{{ ("Released " ~ o.released) if o.released else ("Opens " ~ o.opens ~ ", set on Dossiers.") if o.opens else "Not released yet: its Released checkbox is on Dossiers." }}</p>
+  <p class="pc-line muted">{{ ("Released " ~ o.released) if o.released else ("Opens " ~ o.opens ~ ", set on Dossiers.") if o.opens else "Not released yet: its Released checkbox is on Dossiers." }}{% if o.released %} A change to whom it reaches waits until it is next released.{% elif o.opens %} It follows the ticks above; with neither, it is taken off.{% endif %}</p>
   </fieldset>
   </div>
 </div>

@@ -25,6 +25,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
@@ -521,6 +522,14 @@ class Outcome(Base):
     key: Mapped[str] = mapped_column(String(16), nullable=False)
     label: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     rule: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    # Who its release reaches (segment AD7A, R8): Process's *Update timeline*
+    # ticks, read when it is released; one already made keeps its own rows.
+    reaches_applicants: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    reaches_evaluators: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

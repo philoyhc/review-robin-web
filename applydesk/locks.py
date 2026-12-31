@@ -230,14 +230,18 @@ def cells_locks(e: Exercise) -> Callable[[stages.Gate], Lock]:
 
 def release_lock(e: Exercise, outcome: stages.Outcome) -> Lock:
     """An outcome's Released switch (AD-21): off while an email its release
-    sends is owed on Emails. A release already made, or waiting for its
-    time, can be withdrawn."""
+    sends is owed on Emails, or Process has it reach nobody (R8). A release
+    already made, or waiting for its time, can be withdrawn."""
     owed = [m.name for m in workflow.outcome_emails(e.public_id, outcome.key) if not m.ok]
     why = "Write its emails on Emails first: " + "; ".join(owed) if owed else ""
+    if not outcome.reaches:
+        why = (
+            "It reaches nobody: tick Update timeline for Applicants or Evaluators on Process first"
+        )
     if outcome.released or outcome.opens:
         # Withdrawn and released again, it waits on them too (Codex).
         return Lock(False, owed=why)
-    return Lock(True, why) if owed else OPEN
+    return Lock(True, why) if why else OPEN
 
 
 def blind_lock(e: Exercise) -> Lock:

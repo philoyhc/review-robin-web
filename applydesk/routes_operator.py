@@ -1364,7 +1364,8 @@ def _texts_sent(v: Any) -> tuple[cells.TextChange, ...] | None:
 
 
 def _release_owed(exercise: sample_data.Exercise, outcome: stages.Outcome) -> str:
-    """Why an outcome cannot be released now: its emails owed (AD-21)."""
+    """Why an outcome cannot be released now: its emails owed (AD-21), or
+    nobody for its release to reach (segment AD7A, R8)."""
     lock = locks.release_lock(exercise, outcome)
     return lock.reason or lock.owed
 
@@ -1401,11 +1402,6 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
             lambda g: locks.cells_lock(exercise, g).fixed,
             sample_data.moment(exercise),
             releases,
-            lambda o: tuple(
-                cells.RELEASE_AUDIENCE[m.audience]
-                for m in workflow.outcome_emails(exercise.public_id, o.key)
-                if m.audience in cells.RELEASE_AUDIENCE
-            ),
             functools.partial(_release_owed, exercise),
             frozenset(k for k in cast(list[Any], waiting) if isinstance(k, str)),
             reason,

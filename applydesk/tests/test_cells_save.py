@@ -200,7 +200,7 @@ def _released(key: str) -> str:
 
 def test_a_release_is_withdrawn_and_released_again(monkeypatch: pytest.MonkeyPatch) -> None:
     """Rung 5: *Released* off marks the release withdrawn, deleting nothing;
-    on again, it is live, to the audiences Process emails."""
+    on again, it is live, to the audiences Process has it reach."""
     monkeypatch.setattr(locks, "release_lock", lambda e, o: locks.OPEN)
     client = _client()
     assert _released("o1") == "6 Nov · to applicants"

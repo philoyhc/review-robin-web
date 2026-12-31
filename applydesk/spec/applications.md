@@ -1423,7 +1423,8 @@ but the lobby's *Stage* column reads:
   *Close…*; none once done, and a sent gate links to Evaluations instead)
   and whether it is done. An outcome not yet released whose emails are
   owed is blocked: *Not ready: its email to applicants is not written*, or
-  *its emails to applicants and evaluators are not written*.
+  *its emails to applicants and evaluators are not written*. One that reaches
+  nobody is blocked too: *Not ready: it reaches nobody*.
 - `workflow.next_step` is the earliest step not done;
   `workflow.current_stage` is the stage holding it, else the last stage.
 - Setting up and closing are the exercise's state, not stages: neither has a
@@ -1800,9 +1801,16 @@ but the lobby's *Stage* column reads:
   undecided, leaves the combined result blank. Scope is the gates since the previous outcome (ruling 13); the
   weights follow as gates are added, removed or moved, a new gate takes what is
   left of 100, and the item says when the gates changed. *When released*, per
-  audience, *Applicants* and *Evaluators* each with *Update timeline*
-  (the timeline they see on signing in to their participant page; the tick is
-  not saved yet, AD7) and *Send email*. Whether it is released is set on Dossiers.
+  audience, *Applicants* and *Evaluators* each with *Update timeline* and
+  *Send email*. *Update timeline* decides whom its release reaches
+  (`Outcome.reaches`; segment AD7A, R8): Applicants alone on a new outcome.
+  An email needs it, as it must not point to a page that shows nothing:
+  ticking *Send email* ticks it, unticking it unticks *Send email*, and the
+  save refuses an email without it. With neither ticked the head reads
+  *Reaches nobody*, and it cannot be released. The ticks are fixed with the
+  stage's other settings once it is published, and a change is read when the
+  outcome is next released. A release still to open follows the ticks as saved, and
+  is taken off when neither is left (`process_store._follow_ticks`). Whether it is released is set on Dossiers.
 - **The rule editor** (*Add a rule* / *Edit the rule*, on a gate or an outcome).
   A rule is **branches** (ruling 30): *if … then A; else if … then B; …
   else Z*. Each branch is a row per condition, joined by AND, with its own
@@ -1909,13 +1917,13 @@ but the lobby's *Stage* column reads:
     name, *Kind*, *Starts*, *Shown to candidates* (each gate's too) and its
     place in the order; adding to it and deleting it; and every setting of
     every item (the form's emails, a gate's name, rule, sources, fields and
-    results, an outcome's values, rule and release emails), also a gate's
-    own start. Only ends stay editable (the stage's *Ends*, or an Outcome's
+    results, an outcome's values, rule, whom its release reaches and release
+    emails), also a gate's own start. Only ends stay editable (the stage's *Ends*, or an Outcome's
     *On*, a group gate's own *To*), a stage's own fix being a revert. A gate whose session has opened is
     fixed whatever its stage's status. Draft stages stay fully editable.
   - **Elsewhere**, the same locks: Form is read-only ("The Form page"),
     Dossiers fixes an opened gate's cells and gates *Released* on owed emails
-    ("The Dossiers page"), and Home fixes blind review ("Details").
+    and on its reaching someone ("The Dossiers page"), and Home fixes blind review ("Details").
 - **The Outline** lists a line per stage (number, kind tag, name, dates; a
   lone gate adds its evaluators), a group's gates beneath it, the counts
   (stages, gates, outcomes) and every problem, among them a gate
@@ -2130,8 +2138,8 @@ but the lobby's *Stage* column reads:
   in timeline order with a *Written* or *Owed* chip (`workflow.emails`). Each
   saved tick is followed by *Template →*, to its card on Emails (ruling
   65); a tick not yet saved has none until Emails lists it. An
-  outcome with an owed email is not ready to release. `workflow.steps`
-  records which audiences' emails are not written, but no page shows it
+  outcome with an owed email, or one that reaches nobody, is not ready to
+  release. `workflow.steps` records which audiences' emails are not written, but no page shows it
   until a Workflow card returns; meanwhile the *Owed* chips and the status
   row's Emails pill do. Template text is written on Emails; sending comes
   later (AD7).
@@ -2450,7 +2458,7 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   are made (a draft, a withdrawn application, *No dossier yet*, or a column
   past an outcome that does not take the dossier on); a note or next steps for
   a row with no dossier to set, or over 2,000 characters; a release while its
-  emails are owed. *—* (gate) and *Pending* (outcome) clear a cell and need no
+  emails are owed, or while it reaches nobody. *—* (gate) and *Pending* (outcome) clear a cell and need no
   reaching; an outcome's *—* is a clear too.
 - **What is kept.** A gate's cell is *Entered* or *Not entered*, an outcome's
   one of its values, each recorded with how it was set (`rule`, `hand` or
@@ -2468,9 +2476,10 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
 - **Retired** dossiers leave the grid and keep their rows; so do the cells of
   a gate or outcome removed on Process.
 - **Release per audience.** *Released* is saved by the same Lock: on records a
-  release to each audience Process emails for that outcome (applicants alone
-  when it emails no one); off keeps the rows and sets `withdrawn_at`, and on
-  again is a new row. What a release opens, and to whom, is each outcome's views on Visibility.
+  release to each audience Process ticks *Update timeline* for
+  (`Outcome.reaches`), and is refused when it ticks none; off keeps the rows
+  and sets `withdrawn_at`, and on again is a new row. A release still waiting
+  follows Process's ticks as they are saved. What a release opens, and to whom, is each outcome's views on Visibility.
 - **A release at a set time** (segment AD7A) is held on the row (`opens_at`) and
   asked of the clock whenever a page is read (`process_store.is_waiting`), so
   nothing runs at that time. Until it has passed, the outcome is not released
@@ -2661,7 +2670,8 @@ custom.
   they skipped. A gate whose stage is published but not yet opened keeps live
   cells: entering applications is that stage's work while it runs.
 - **Released waits on its emails** (`locks.release_lock`): the checkbox is off,
-  with the reason, while an email the release sends is owed on Emails, and a
+  with the reason, while Process has the release reach nobody, or an email it
+  sends is owed on Emails, and a
   release withdrawn waits on them to be made again. Before a release, the
   dossiers it reaches that are still undecided or *Pending* are counted; a
   row none of whose gates entered it is not reached, unless a branch of the

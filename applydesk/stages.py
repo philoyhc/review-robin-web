@@ -301,6 +301,9 @@ class Outcome:
     # it waits, ``released`` is empty, so every reader has it unreleased.
     opens: str = ""
     opens_at: datetime | None = None
+    # Whom its release reaches (segment AD7A, R8), Process's *Update
+    # timeline* ticks: "Applicants", "Evaluators", both or neither.
+    reaches: tuple[str, ...] = ("Applicants",)
 
     @property
     def due(self) -> str:
@@ -604,6 +607,7 @@ _O2 = Outcome(
         "Not selected",
         (((("out", "o1", "is", "Interview"), ("top", "g3.r1", "le", "20")), "Selected"),),
     ),
+    reaches=("Applicants", "Evaluators"),
 )
 
 # The small exercise's outcome, due at its stage's end: its gate has no

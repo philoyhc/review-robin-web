@@ -465,6 +465,7 @@ def _grant() -> str:
 def test_an_open_form_closes_when_its_stage_ends_and_opens_with_a_later_end() -> None:
     grant = _grant()
     client = _client()
+    closed = _events("exercise.form_closed")  # the seed closes another's
     now = _now(grant)
     _end(grant, now + timedelta(days=3))
     assert workflow.form_state(exercise_or_404(grant)) == "Open"
@@ -481,7 +482,7 @@ def test_an_open_form_closes_when_its_stage_ends_and_opens_with_a_later_end() ->
     assert "move its stage&#39;s end later on Process." in home
     assert "data-tl-form>" not in home and "Close form</button>" not in home
     assert f"Applications closed on {when}." in client.get(f"/applydesk/me/exercises/{grant}").text
-    assert _events("exercise.form_closed") == 0  # nobody acted
+    assert _events("exercise.form_closed") == closed  # nobody acted
     _end(grant, now + timedelta(days=3))
     assert workflow.form_state(exercise_or_404(grant)) == "Open"
 

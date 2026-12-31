@@ -337,3 +337,22 @@ def test_a_submitted_row_without_a_dossier_reads_no_dossier_yet() -> None:
     row = row[: row.index("</tr>")]
     assert "No dossier yet" in row and f'data-ap-name="{first.public_id}"' in row
     assert "<code></code>" not in row
+
+
+def test_the_results_scenario_has_one_released_and_one_waiting() -> None:
+    """Segment AD7A: the Shortlisting out with its texts, the Award at a set
+    time, both as the second account reads them."""
+    made = next(m for m in local_seed.seed_local() if m.name == local_seed.RESULTS)
+    first, second = (
+        c for c in stages.plan_of(made.public_id).columns if isinstance(c, stages.Outcome)
+    )
+    assert first.released and not first.opens and first.reaches == ("Applicants",)
+    assert second.opens and not second.released and second.reaches == ("Applicants", "Evaluators")
+    assert workflow.form_state(exercise_or_404(made.public_id)) == "Closed"
+    client = TestClient(host_with(("applydesk",))[0])
+    client.cookies.set("cordware_fake_as", "alt")
+    page = client.get(f"/applydesk/me/exercises/{made.public_id}").text
+    assert "<strong>Shortlisted</strong>" in page and "one-page budget" in page
+    assert "Awarded" not in page and "grant letter" not in page
+    again = next(m for m in local_seed.seed_local() if m.name == local_seed.RESULTS)
+    assert again.public_id == made.public_id and not again.made

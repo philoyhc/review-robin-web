@@ -65,6 +65,7 @@ APPLICANTS = 6
 OPEN_FORM = "Community Project Grant 2027"
 CREATE_DOSSIERS = "Peer Mentor Nominations 2027"
 LATER_FORM = "Peer Mentor Reports 2027"
+RESULTS = "Residence Arts Fund 2027"
 
 
 class LocalSeedRefused(RuntimeError):
@@ -347,13 +348,7 @@ def open_form(client: TestClient, owner: Person, settings: IdentitySettings) -> 
         ],
     }
     _ok(client.post(f"{base}/process", json=process), "Process's Save")
-    moved = _ok(
-        client.post(f"{base}/form/move", data={"to": "open"}, follow_redirects=False),
-        "Opening the form",
-    )
-    # The route names the move it made, or the refusal's key (cold read).
-    if not moved.headers.get("location", "").endswith("form_said=open"):
-        raise LocalSeedRefused(f"Opening the form was refused: {moved.headers['location']}")
+    _move_form(client, base, "open")
     _applications(public_id, owner, settings)
     return Made(OPEN_FORM, public_id, made=True)
 
@@ -653,12 +648,7 @@ def later_form(client: TestClient, owner: Person, settings: IdentitySettings) ->
         ],
     }
     _ok(client.post(f"{base}/process", json=process), "Process's Save")
-    moved = _ok(
-        client.post(f"{base}/form/move", data={"to": "open"}, follow_redirects=False),
-        "Opening the form",
-    )
-    if not moved.headers.get("location", "").endswith("form_said=open"):
-        raise LocalSeedRefused(f"Opening the form was refused: {moved.headers['location']}")
+    _move_form(client, base, "open")
     # Last, so that six entries say the scenario is whole (`_existing`).
     entries = [
         [name, email, f"Semester {term}", place, str(30 * term), "Vera Sato"]
@@ -674,11 +664,143 @@ def later_form(client: TestClient, owner: Person, settings: IdentitySettings) ->
     return Made(LATER_FORM, public_id, made=True)
 
 
+def _decision(
+    number: int, label: str, due: datetime, values: tuple[str, str], evaluators: bool
+) -> dict[str, object]:
+    """A published outcome stage, decided by hand, that emails nobody."""
+    return {
+        "name": label,
+        "from": "",
+        "to": "",
+        "shown": True,
+        "published": True,
+        "form": None,
+        "gates": [],
+        "outcome": {
+            "key": f"onew{number}",
+            "label": label,
+            "due": _when(due),
+            "values": list(values),
+            "weights": {},
+            "rule": None,
+            "applicants_timeline": True,
+            "evaluators_timeline": evaluators,
+            "applicants_email": False,
+            "evaluators_email": False,
+        },
+    }
+
+
+def results_out(client: TestClient, owner: Person, settings: IdentitySettings) -> Made:
+    """Scenario 4 (segment AD7A): a closed Form with scenario 1's six people,
+    then two outcomes decided for its four submitted applications. The
+    *Shortlisting* is released, with a note and next steps to the second fake
+    account's; the *Award*, for those shortlisted, waits to open at 09:00 a
+    week from the run, and reaches evaluators too. Neither emails anyone."""
+    from applydesk import cells, form_store, stages
+
+    def released(public_id: str) -> bool:
+        return cells.revision(public_id) > 0
+
+    found = _existing(owner.id, RESULTS, released)
+    if found is not None:
+        return Made(RESULTS, found, made=False)
+    public_id = _make(client, RESULTS)
+    base = f"/operator/exercises/{public_id}"
+    _panels(client, public_id, (settings.fake_auth_name, settings.fake_auth_email), start=0)
+    form: dict[str, object] = {
+        "revision": form_store.revision(public_id),
+        "title": "Apply to the residence arts fund",
+        "description": "Tell us what you would make, and for whom.",
+        "cards": [
+            _field("Project title", min="1", max="120", required=True),
+            _field("Summary", max="2000"),
+        ],
+    }
+    _ok(client.post(f"{base}/form", json=form), "Form's Save")
+    now = datetime.now(ZoneInfo(sample_data.DEFAULT_TIMEZONE)).replace(second=0, microsecond=0)
+    opens = (now + timedelta(days=7)).replace(hour=9, minute=0)
+    process: dict[str, object] = {
+        "revision": _revision(client.get(f"{base}/process").text),
+        "who_may_apply": "open",
+        "stages": [
+            {
+                "name": "Applications",
+                "from": _when(now - OPENED),
+                "to": _when(now + timedelta(hours=1)),
+                "shown": True,
+                "published": True,
+                "form": {"receipt": False, "reminder": False},
+                "gates": [],
+                "outcome": None,
+            },
+            _decision(
+                1,
+                "Shortlisting",
+                now + timedelta(hours=2),
+                ("Shortlisted", "Not shortlisted"),
+                evaluators=False,
+            ),
+            _decision(2, "Award", opens, ("Awarded", "Not awarded"), evaluators=True),
+        ],
+    }
+    _ok(client.post(f"{base}/process", json=process), "Process's Save")
+    _move_form(client, base, "open")
+    _applications(public_id, owner, settings)
+    _move_form(client, base, "closed")
+
+    plan = stages.plan_of(public_id)
+    first, second = (c.key for c in plan.columns if isinstance(c, stages.Outcome))
+    rows = [r.dossier.key for r in plan.rows if r.dossier.submitted]
+    decided = [
+        *((row, first, "Shortlisted") for row in rows[:3]),
+        *((row, first, "Not shortlisted") for row in rows[3:]),
+        *((row, second, "Awarded") for row in rows[:2]),
+        (rows[2], second, "Not awarded"),
+    ]
+    sent: dict[str, object] = {
+        "revision": cells.revision(public_id),
+        "cells": [{"row": r, "key": k, "value": v, "how": "hand"} for r, k, v in decided],
+        "releases": [
+            {"key": first, "on": True},
+            {"key": second, "on": True, "opens": _when(opens)},
+        ],
+        "texts": [
+            {
+                "row": rows[0],
+                "key": first,
+                "note": "The panel liked how many residents your project would reach.",
+                "next": "Bring a one-page budget to the Residence Office by Friday.",
+            },
+            {
+                "row": rows[0],
+                "key": second,
+                "note": "Congratulations.",
+                "next": "Sign the grant letter at the Residence Office.",
+            },
+        ],
+    }
+    _ok(client.post(f"{base}/dossiers/cells", json=sent), "Dossiers' Lock")
+    return Made(RESULTS, public_id, made=True)
+
+
+def _move_form(client: TestClient, base: str, to: str) -> None:
+    """Home's *Open form* or *Close form*. The route names the move it made,
+    or the refusal's key (cold read)."""
+    moved = _ok(
+        client.post(f"{base}/form/move", data={"to": to}, follow_redirects=False),
+        f"Moving the form to {to}",
+    )
+    if not moved.headers.get("location", "").endswith(f"form_said={to}"):
+        raise LocalSeedRefused(f"The form was not {to}: {moved.headers['location']}")
+
+
 #: Each scenario, in the order the seed builds them.
 SCENARIOS: Sequence[Callable[[TestClient, Person, IdentitySettings], Made]] = (
     open_form,
     create_dossiers,
     later_form,
+    results_out,
 )
 
 
