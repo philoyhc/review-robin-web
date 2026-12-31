@@ -20,7 +20,7 @@
 </section>{% endif %}
 {% if results %}<section class="card">
   <h2>Your results</h2>
-  <dl class="facts">{% for label, value, when in results %}<dt>{{ label }}</dt><dd><strong>{{ value }}</strong> <span class="muted">· released {{ when }}</span></dd>{% endfor %}</dl>
+  <dl class="facts">{% for r in results %}<dt>{{ r.label }}</dt><dd>{% include "applydesk/me/_result.html" %}</dd>{% endfor %}</dl>
 </section>{% endif %}
 {# Segment AD2V (ruling 79): what released outcomes open to the candidate
    of what gates and outcomes wrote, as the Visibility page sets it. #}

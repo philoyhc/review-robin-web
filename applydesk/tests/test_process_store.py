@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from applydesk import db, models, process_save, process_store, stages
-from applydesk.models import AuditEvent, Exercise
+from applydesk.models import AuditEvent, Exercise, Outcome, OutcomeRelease
 from applydesk.models import Gate as GateRow
 from applydesk.process_store import Refused
 from applydesk.tests import _rr
@@ -36,11 +36,27 @@ def _built(public_id: str) -> tuple[stages.Stage, ...]:
     return stages.plan_of(public_id).stages
 
 
+def _withdraw(public_id: str) -> None:
+    """Every release withdrawn: a released outcome's values are fixed
+    (segment AD7A)."""
+    with db.new_session() as s:
+        for row in s.scalars(
+            select(OutcomeRelease)
+            .join(Outcome, Outcome.id == OutcomeRelease.outcome_id)
+            .join(Exercise, Exercise.id == Outcome.exercise_id)
+            .where(Exercise.public_id == public_id, OutcomeRelease.withdrawn_at.is_(None))
+        ):
+            row.withdrawn_at = datetime.now(UTC)
+        s.commit()
+
+
 def _drafts(public_id: str) -> tuple[stages.Stage, ...]:
-    """The sample's timeline with every stage a draft, and no gate's session
-    opened, for a test of what an edit does: a published stage's settings,
-    and an opened gate's, are fixed (FA2)."""
+    """The sample's timeline with every stage a draft, no gate's session
+    opened and nothing released, for a test of what an edit does: a published
+    stage's settings, an opened gate's (FA2) and a released outcome's values
+    are fixed."""
     built = _built(public_id)
+    _withdraw(public_id)
     for st in built:
         for c in st.columns:
             if isinstance(c, stages.Gate):
@@ -844,6 +860,8 @@ OUTCOME_EDITS: dict[str, Any] = {
 @pytest.mark.parametrize("edit", OUTCOME_EDITS)
 def test_a_published_outcome_s_settings_are_refused(session: Session, edit: str) -> None:
     built = _published(session)
+    session.commit()
+    _withdraw(MODEL)  # its stage alone holds them
     outcome = next(
         c for st in built for c in st.columns if isinstance(c, stages.Outcome) and c.rule
     )

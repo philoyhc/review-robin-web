@@ -89,7 +89,7 @@ _O1 = Outcome(
     "Shortlist for interview",
     ("Shortlisted", "Not shortlisted"),
     day(2026, 11, 10, 23, 59),
-    "10 Nov · to applicants",
+    "",  # not released: a released outcome's values are fixed (AD7A, R6)
     (("g1.r1", 0.3), ("g2.r1", 0.7)),
     Rule((("comb", "", "ge", "4.2"),), "Shortlisted", "Not shortlisted"),
 )

@@ -46,6 +46,10 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute(sa.text("DELETE FROM outcome_release WHERE opens_at > CURRENT_TIMESTAMP"))
+    # One that opened at its time was released then, not when it was set.
+    op.execute(
+        sa.text("UPDATE outcome_release SET released_at = opens_at WHERE opens_at IS NOT NULL")
+    )
     # Newer rows of a pair, or the live one, win over the rest.
     op.execute(
         sa.text(

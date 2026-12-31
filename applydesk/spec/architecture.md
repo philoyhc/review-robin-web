@@ -64,6 +64,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/handoff.py` | The bundle a gate is sent to Review Robin with: the reviewers, reviewees, relationships and settings CSVs |
 | `applydesk/review_robin.py` | The simulated Review Robin, for the sample exercises' gates alone: `transfer` (a set-up, send or re-send) and `pull`, answered on the server from seeded reports ("Review Robin") |
 | `applydesk/rr_store.py` | A gate's Review Robin life in the database ("Review Robin"): `step` (prepare), `receive` (record), `pull` and `conclude` (the card's saved steps), `envelope` (what the browser sends), `discards`, `seed_samples`, and the readers `kept`, `card` and `creating`. Flushes, never commits |
+| `applydesk/results.py` | What applicants read of their released results, corrected and withdrawn ones included (`mine`), and what each said before, for operators (`before`) |
 | `applydesk/results_in.py` | A made exercise's gate results brought in at *Pull final results*: `derive` (one result for one dossier) and `fill` (replaces the gate's `gate_result_value` rows from `results.csv`'s answers). Flushes, never commits |
 | `applydesk/evaluators.py` | Which dossiers an evaluator may open and at which gates ("Evaluators' dossiers"): `access`, `reviewing`, `reopened` and `listed` (the gates in their window and those a released outcome reopens, in one pass), `gates_for`, `past_gates_for`, `counts` (the User Lobby's, with whether any is reviewed now), `addresses`, and `record_view` (the `dossier.viewed` audit, in a session of its own) |
 | `applydesk/photos.py` | A photo question's answer ("Photo answers"): `process` (decode, orient, check the frame, crop and turn, sRGB, JPEG with no metadata), `keep`, `remove`, and the readers `held`, `held_by` and `read`. Flushes, never commits |
@@ -188,7 +189,10 @@ recorded), `ad3e1_change_since.py` (revision `ad3e1changesince` after
 change's time, and `uq_exercise_change_untold` leaving out one moved back) and
 `ad7a1_timed_release.py` (revision `ad7a1timedrelease` after `ad3e1changesince`:
 `outcome_release.opens_at` and `reason`, one live row a pair; going down keeps
-one row a pair and drops a release still to open).
+one row a pair and drops a release still to open) and
+`ad7a2_result_changes.py` (revision `ad7a2resultchange` after
+`ad7a1timedrelease`: `result_change` and `outcome_decision.result_at`, empty on
+existing rows, which read as shown since their release).
 
 | Table (model) | Holds |
 |---|---|
@@ -218,10 +222,11 @@ one row a pair and drops a release still to open).
 | `outcome` (`Outcome`) | `stage_id`, `key` (`o<n>`), `label`, `rule` (JSON), `retired_at`. (exercise, `key`) unique. Its date is its stage's `ends_at` (`stages.Outcome.due_at` reads it) |
 | `outcome_value` (`OutcomeValue`) | A value of an outcome: `outcome_id`, `key` (`v<n>`), `position`, `label`, `advances`, `retired_at`. (outcome, `key`) unique |
 | `outcome_weight` (`OutcomeWeight`) | A weight in an outcome's combined result: `outcome_id`, `gate_id`, `result_key`, `weight`. (outcome, gate, result) unique |
-| `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `opens_at` (when it opens; NULL for one open from `released_at`), `withdrawn_at` (set when the release is withdrawn; the row stays, and one made again is a new row) and `reason` (why it was withdrawn; not written yet). (outcome, `audience`) unique among live rows (`uq_outcome_release_live`). Migration `applydesk/alembic/versions/ad7a1_timed_release.py`, revision `ad7a1timedrelease` after `ad3e1changesince`. Written by Dossiers' Lock (`cells.save`) and the seed |
+| `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `opens_at` (when it opens; NULL for one open from `released_at`), `withdrawn_at` (set when the release is withdrawn; the row stays, and one made again is a new row) and `reason` (why it was withdrawn; empty for one taken off before it opened). (outcome, `audience`) unique among live rows (`uq_outcome_release_live`). Migration `applydesk/alembic/versions/ad7a1_timed_release.py`, revision `ad7a1timedrelease` after `ad3e1changesince`. Written by Dossiers' Lock (`cells.save`) and the seed |
 | `gate_entry` (`GateEntry`) | A dossier at a gate: `dossier_id`, `gate_id`, `entered` (*Entered* or *Not entered*; no row is *—*), `how` (`rule`, `hand`, `csv` or `seed`; `models.CELL_HOW`), `reason` (text, "" when none), `set_by_id` (nullable), `set_at`. (dossier, gate) unique (`uq_gate_entry_pair`) |
 | `gate_result_value` (`GateResultValue`) | A gate's finished result for a dossier, one row per result: `dossier_id`, `gate_result_id`, `number` (nullable), `text` ("" when none), `set_at`. (dossier, result) unique (`uq_gate_result_value_pair`). The headline result's `text` is its note on Dossiers. Written by the seed (a sample's) and by *Pull final results* (`results_in.fill`, which replaces a gate's rows); no Lock does |
-| `outcome_decision` (`OutcomeDecision`) | A dossier's value at an outcome: `dossier_id`, `outcome_id`, `value_id` (an `outcome_value`), `how`, `reason`, `set_by_id`, `set_at` as `gate_entry`; no row is *Pending*. (dossier, outcome) unique (`uq_outcome_decision_pair`) |
+| `outcome_decision` (`OutcomeDecision`) | A dossier's value at an outcome: `dossier_id`, `outcome_id`, `value_id` (an `outcome_value`), `how`, `reason`, `set_by_id`, `set_at` as `gate_entry`; `result_at` (when the result became what it is; `set_at` moves with how it was set too; NULL for one set before segment AD7A, or seeded); no row is *Pending*. (dossier, outcome) unique (`uq_outcome_decision_pair`) |
+| `result_change` (`ResultChange`) | A released result that stopped showing (segment AD7A): `dossier_id`, `outcome_id`, `value_id` and its `label` as it read, `to_applicant` (whether it was released to applicants), `shown_from`, `shown_until`, `kind` (`corrected` or `withdrawn`), `reason`, `changed_by_id`. Written by Dossiers' Lock (`cells.save`), never changed after |
 | `email_send` (`EmailSend`) | An email Process ticks: `exercise_id`, `item` (`receipt`, `reminder` or an outcome's key), `audience` (`Applicants` or `Evaluators`), `retired_at` (an unticked pair is retired, never deleted, and revived if ticked again). (exercise, `item`, `audience`) unique (`uq_email_send_pair`). Recorded whole with each Process save; `exercise.sends_saved` is false until the first, and a sample keeps its own ticks until then |
 | `email_template` (`EmailTemplate`) | An email's template: `exercise_id`, `item`, `audience`, `subject` (at most 300 characters), `body`, `version` (how many times it was saved) and `saved_at`. (exercise, `item`, `audience`) unique (`uq_email_template_pair`). A card never saved has no row. The row of an email Process retires stays |
 | `invitee` (`Invitee`) | One person a Form invites: `exercise_id`, `person_id`, `via` (`search` or `csv`), `added_by_id`, `added_at`, `removed_at`. (exercise, `person_id`) unique (`uq_invitee_pair`), so removing sets `removed_at` and adding again clears it on the same row. Migration `applydesk/alembic/versions/ad2i1_invitees.py` |
@@ -346,7 +351,7 @@ number or text and an outcome's value never share a column. Absence is the one
 - **The writer** is `cells.save` (`submissions._undecide` also clears entries, raising
   the revision, when an application is returned or submitted again), in the route's transaction
   (`routes_operator.dossiers_cells`), audited `cell.saved` with counts (gates,
-  outcomes, released, withdrawn). It takes the exercise's lock, then reads the table
+  outcomes, released, withdrawn, corrected). It takes the exercise's lock, then reads the table
   and checks everything before it writes:
   `exercise.dossiers_revision` is raised by a conditional update that must
   match the page's revision, so a concurrent Lock fails whole (`Refused`, 409;

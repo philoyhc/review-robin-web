@@ -77,8 +77,7 @@
   {% if cols %}
   {# What a release, its withdrawal and a change to released results ask
      first (segment AD7A), in place of a browser prompt, which holds
-     neither a time nor a list. One at a time; Esc is its Cancel. The
-     reasons are placeholders until their rung. #}
+     neither a time nor a list. One at a time; Esc is its Cancel. #}
   <section class="card ap-panel ap-ask" data-ap-ask="release" hidden aria-labelledby="ap-rel-h" tabindex="-1">
     <h2 id="ap-rel-h" data-ap-ask-title></h2>
     <p class="ap-ask-warn" data-ap-ask-open hidden></p>
@@ -93,16 +92,16 @@
   </section>
   <section class="card ap-panel ap-ask" data-ap-ask="withdraw" hidden aria-labelledby="ap-wd-h" tabindex="-1">
     <h2 id="ap-wd-h" data-ap-ask-title></h2>
-    <p class="muted">Its results are hidden again once you <em>Lock</em>.</p>
-    <label class="fc-l">Reason <span class="dt-why">· for operators only; not kept yet</span><textarea class="fc-in" rows="2" maxlength="500" data-ap-ask-reason disabled></textarea></label>
+    <p class="muted">Its results are hidden again once you <em>Lock</em>. Each applicant who could read one sees that it was withdrawn, and whom to ask.</p>
+    <label class="fc-l">Reason <span class="dt-why">· for operators only</span><textarea class="fc-in" rows="2" maxlength="500" data-ap-ask-reason required></textarea></label>
     <div class="btnrow"><button class="btn btn-alert" type="button" data-ap-ask-yes>Withdraw</button><button class="btn btn-secondary" type="button" data-ap-ask-no>Cancel</button></div>
   </section>
   <section class="card ap-panel ap-ask" data-ap-ask="correct" hidden aria-labelledby="ap-cor-h" tabindex="-1">
     <h2 id="ap-cor-h" data-ap-ask-title></h2>
-    <p class="muted">These results are released, so people may have read them. They change as soon as this is saved.</p>
+    <p class="muted">These results are released, so people may have read them. They change as soon as this is saved, and applicants see that theirs was corrected or withdrawn, not why.</p>
     <div class="ap-prop-wrap"><table class="ap-prop"><thead><tr><th>Dossier</th><th>Applicant</th><th>Outcome</th><th>From</th><th>To</th></tr></thead><tbody data-ap-cor-rows></tbody></table></div>
     <p class="ap-ask-warn" data-ap-cor-later hidden></p>
-    <label class="fc-l">Reason <span class="dt-why">· for operators only; not kept yet</span><textarea class="fc-in" rows="2" maxlength="500" data-ap-ask-reason disabled></textarea></label>
+    <label class="fc-l">Reason <span class="dt-why">· for operators only</span><textarea class="fc-in" rows="2" maxlength="500" data-ap-ask-reason required></textarea></label>
     <div class="btnrow"><button class="btn btn-primary" type="button" data-ap-ask-yes>Save and lock</button><button class="btn btn-secondary" type="button" data-ap-ask-no>Back to the table</button></div>
   </section>
   {# A rule: one column set from an earlier gate's result. It proposes;
@@ -398,7 +397,10 @@
   function relChanges() {
     var out = [];
     state().rels.forEach(function (c, i) {
-      if (c.on !== base.rels[i].on || c.opens !== base.rels[i].opens) out.push({ key: c.box.closest("th").dataset.col, on: c.on, opens: c.opens });
+      if (c.on !== base.rels[i].on || c.opens !== base.rels[i].opens) {
+        var col = c.box.closest("th").dataset.col;
+        out.push({ key: col, on: c.on, opens: c.opens, reason: whyOff[col] || "" });
+      }
     });
     return out;
   }
@@ -411,12 +413,14 @@
   // The page's own prompts (segment AD7A): one at a time, above the table.
   // ``yes`` runs once its button is pressed; Cancel, Esc and a change to
   // the table each drop it.
-  var asking = null, lastOpens = {};  // lastOpens: the time each release taken off here had
+  var asking = null, lastOpens = {}, whyOff = {};  // of each release taken off here: the time it had, and why
   function ask(which, title, from, yes) {
     dropAsk();
     var panel = root.querySelector('[data-ap-ask="' + which + '"]');
     asking = { panel: panel, from: from, yes: yes };
     panel.querySelector("[data-ap-ask-title]").textContent = title;
+    var why = panel.querySelector("[data-ap-ask-reason]");
+    if (why) { why.value = ""; why.setCustomValidity(""); }
     panel.hidden = false;
     panel.focus();
     return panel;
@@ -434,10 +438,16 @@
       if (!asking || saving || !unlocked) return;
       var at = panel.querySelector("[data-ap-opens-at]");
       if (at && !at.disabled && !at.reportValidity()) return;
+      var why = panel.querySelector("[data-ap-ask-reason]"), said = why ? why.value.trim() : "";
+      if (why) {
+        why.setCustomValidity(said ? "" : "Give a reason.");
+        if (!why.reportValidity()) return;
+      }
       var yes = asking.yes;
       dropAsk(true);
-      yes();
+      yes(said);
     });
+    panel.addEventListener("input", function (e) { if (e.target.matches("[data-ap-ask-reason]")) e.target.setCustomValidity(""); });
     panel.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); dropAsk(true); } });
   });
   // A release's set time (segment AD7A), "" for at once: kept on its box as
@@ -494,11 +504,11 @@
   lockBtn.addEventListener("click", function () {
     if (saving) return;
     dropAsk();
-    if (!unlocked) { base = state(); setLocked(false); said.textContent = "Unlocked: the table can be changed."; return; }
+    if (!unlocked) { base = state(); whyOff = {}; setLocked(false); said.textContent = "Unlocked: the table can be changed."; return; }
     var found = corrections();
     if (found.length) askCorrections(found); else save();
   });
-  function save() {
+  function save(why) {
     var sent = cellChanges(), rels = relChanges();
     // Nothing to save: a date Apply moved alone is not a change the store
     // holds, so the page as it stands is the page as saved (cold read).
@@ -515,7 +525,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent, releases: rels, waiting: stillWaiting() })
+      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent, releases: rels, waiting: stillWaiting(), reason: why || "" })
     }).then(function (r) { return r.json().then(function (got) { return [r.ok, got]; }, function () { return [false, {}]; }); })
       .then(function (got) {
         saving = false;
@@ -554,6 +564,7 @@
   undoBtn.addEventListener("click", function () {
     if (saving) return;
     dropAsk();
+    whyOff = {};
     base.cells.forEach(function (c) {
       var el = c.td.querySelector("[data-v]");
       if (el && c.v !== null) { if (el.matches("[data-ap-adm]")) setAdm(el, c.v); else setOutcome(el, c.v); }
@@ -636,7 +647,8 @@
       if (!on && (rel.dataset.opens || !base.rels.some(function (c) { return c.box === rel && c.on; }))) { lastOpens[col] = rel.dataset.opens || ""; mark(""); return; }
       // The box moves once the prompt says so, not before.
       rel.checked = !on;
-      var panel = ask(on ? "release" : "withdraw", (on ? "Release " : "Withdraw the release of ") + name + "?", rel, function () {
+      var panel = ask(on ? "release" : "withdraw", (on ? "Release " : "Withdraw the release of ") + name + "?", rel, function (why) {
+        if (!on) whyOff[col] = why;
         var at = root.querySelector("[data-ap-opens-at]");
         mark(on && !at.disabled ? at.value : "");
       });

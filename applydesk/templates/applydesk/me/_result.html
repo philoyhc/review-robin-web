@@ -1,0 +1,4 @@
+{# One released result as its applicant reads it (segment AD7A): what it
+   says and since when, or that it was withdrawn and whom to ask. -#}
+{% if r.withdrawn %}This result was withdrawn on {{ r.withdrawn }}.{% if help_contact %} Questions? Contact <a href="mailto:{{ help_contact }}">{{ help_contact }}</a>.{% endif %}
+{%- else %}<strong>{{ r.value }}</strong> <span class="muted">· {% if r.corrected %}Corrected {{ r.corrected }}{% else %}released {{ r.released }}{% endif %}</span>{% endif %}

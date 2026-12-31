@@ -66,7 +66,13 @@ def test_a_lock_saves_its_cells_and_moves_the_revision() -> None:
         event = session.scalars(
             select(AuditEvent).where(AuditEvent.event_type == "cell.saved")
         ).one()
-        assert event.detail["counts"] == {"gates": 0, "outcomes": 1, "released": 0, "withdrawn": 0}
+        assert event.detail["counts"] == {
+            "gates": 0,
+            "outcomes": 1,
+            "released": 0,
+            "withdrawn": 0,
+            "corrected": 0,
+        }
     finally:
         session.close()
     # Pending clears it again, by a rule this time.
@@ -137,6 +143,7 @@ def test_a_change_that_reaches_a_cell_lets_it_be_set(monkeypatch: pytest.MonkeyP
                 {"row": key, "key": "o2", "value": "Selected", "how": "rule"},
                 {"row": key, "key": "g1", "value": "—", "how": "hand"},
             ],
+            "reason": "Shortlisted after all",
         },
     )
     assert reply.status_code == 200, reply.text
@@ -201,7 +208,7 @@ def test_a_release_is_withdrawn_and_released_again(monkeypatch: pytest.MonkeyPat
         json={
             "revision": cells.revision(MODEL),
             "cells": [],
-            "releases": [{"key": "o1", "on": False}],
+            "releases": [{"key": "o1", "on": False, "reason": "Wrong list"}],
         },
     )
     assert off.status_code == 200, off.text
@@ -257,6 +264,7 @@ def test_an_outcome_s_blank_clears_it_as_pending_does() -> None:
         json={
             "revision": cells.revision(MODEL),
             "cells": [{"row": row.dossier.key, "key": "o1", "value": "", "how": "hand"}],
+            "reason": "Undecided again",
         },
     )
     assert reply.status_code == 200, reply.text

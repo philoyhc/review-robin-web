@@ -373,7 +373,7 @@ def candidate_view(views: visibility.Views, exercise_id: str, row_key: str) -> f
     """What the outcomes released to candidates open to this candidate
     beyond their own form (ruling 79): the current candidate view, over the
     released outcomes decided for them, in Process order, as their released
-    results are (`stages.released_results`; the cumulative read)."""
+    results are (`results.mine`; the cumulative read)."""
     plan = stages.plan_of(exercise_id)
     row = stages.row_of(plan, row_key)
     decided = {

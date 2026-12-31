@@ -689,6 +689,50 @@ def _typed(f: stages.Field) -> tuple[str, ...]:
     return (f.type, f.max if f.type == "string" else f.options)
 
 
+def _refuse_live_values(
+    session: Session,
+    exercise: Exercise,
+    built: tuple[stages.Stage, ...],
+    outcome_keys: dict[str, dict[str, str]],
+) -> None:
+    """Refuse ``built`` where an outcome released, or waiting to open, loses,
+    renames or reorders a value, or is itself removed (segment AD7A, R6):
+    what people read is not changed from a setup page. One may be added
+    after those it has."""
+    held: dict[str, list[tuple[str, str]]] = {}
+    names: dict[str, str] = {}
+    for key, name, value_key, label in session.execute(
+        select(Outcome.key, Outcome.label, OutcomeValue.key, OutcomeValue.label)
+        .join(OutcomeValue, OutcomeValue.outcome_id == Outcome.id)
+        .where(
+            Outcome.exercise_id == exercise.id,
+            Outcome.retired_at.is_(None),
+            OutcomeValue.retired_at.is_(None),
+            select(OutcomeRelease.id)
+            .where(OutcomeRelease.outcome_id == Outcome.id, OutcomeRelease.withdrawn_at.is_(None))
+            .exists(),
+        )
+        .order_by(OutcomeValue.position)
+    ):
+        held.setdefault(key, []).append((value_key, label))
+        names[key] = name or "An outcome"
+    sent = {c.key: c for st in built for c in st.columns if isinstance(c, stages.Outcome)}
+    for key, values in held.items():
+        after = sent.get(key)
+        if after is None:
+            raise Refused(
+                f"{names[key]} is released: withdraw its release on Dossiers before removing it.",
+                key="released",
+            )
+        kept = [(outcome_keys[key][v], v) for v in after.values]
+        if kept[: len(values)] != values:
+            raise Refused(
+                f"{names[key]} is released: withdraw its release on Dossiers before renaming,"
+                " removing or reordering its values.",
+                key="released",
+            )
+
+
 def _refuse_fixed(
     public_id: str,
     held: tuple[stages.Stage, ...],
@@ -1069,6 +1113,8 @@ def save(
                     used.add(f"v{n}")
                     keys[label] = f"v{n}"
                 outcome_keys[c.key] = keys
+
+    _refuse_live_values(session, exercise, built, outcome_keys)
 
     # Ruling 35: what the page locks on a published stage, the save refuses
     # too; reverting it to draft is its own audited move.

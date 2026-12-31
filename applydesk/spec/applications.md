@@ -734,7 +734,7 @@ stated here.
     gate's view names (`visibility_grid.evaluators_split`; before the views are
     first saved, the seed). A *Pre-fill, editable* answer whose field a view
     names counts as shown here, as evaluators read it in the field. *Your
-    results* (`stages.released_results`), a card likewise, once an outcome is
+    results* (`results.mine`), a card likewise, once an outcome is
     released to applicants. *From the evaluation* lists what the current
     *Candidates* view names of gates' results and entries and outcomes'
     reasons, over the released outcomes decided for them
@@ -1293,8 +1293,11 @@ include.
   User Lobby's pills list them all
   (`participant.my_applications`, the stored applications the viewer owns).
   Under each, every outcome released to applicants gives *Your result*
-  with the applicant's own value and when (`stages.released_results`; the
-  application page lists them as *Your results*); AD7 sends them. `/me`
+  with the applicant's own value and when (`results.mine`; the
+  application page lists them as *Your results*, worded alike):
+  *released 6 Nov*, *Corrected 4 Mar 2026, 10:12*, or *This result was
+  withdrawn on 4 Mar 2026.* with the exercise's help contact
+  ("The Dossiers page", Changing released results). `/me`
   shows only the exercises "The User Lobby" names (ruling 41): a Closed one
   stays, read-only, its *Apply* saying it is closed; Draft and Archived do
   not, and their application and dossier pages answer 404 (author,
@@ -1783,7 +1786,10 @@ but the lobby's *Stage* column reads:
 - **The outcome** is named by its stage; its one date is the stage row's *On*
   (a milestone, "Dates are typed"). Its sub-cards: *Values* (a row each,
   *+Value*, *Remove*; the list's order is the order of its values; rows, not
-  one comma-separated box, because a value is keyed), *Combined results*,
+  one comma-separated box, because a value is keyed; those of an outcome
+  released or set to be are fixed, and one may only be added after them,
+  until its release is withdrawn on Dossiers, segment AD7A; the save refuses
+  the same, and the outcome's removal, `process_store.save`), *Combined results*,
   *Rule*, and *When released*. *Combined results* is a weight per gate's
   numeric result, as percentages, and is hidden under two weighed results;
   weights that all sit at 0 are no combined result, flagged only when a rule
@@ -2366,7 +2372,8 @@ those of an application since replaced, by its ID), with when it was
 submitted and its answers under the questions of the form it answered
 (`versions.earlier`, `extract.version_answers`). A picture is drawn while the
 application still holds the same one (by file name alone for an application whose
-answers the page does not show), else *Picture since replaced*, *Picture since removed* or *Picture deleted*. It is on no page an evaluator or applicant opens.
+answers the page does not show), else *Picture since replaced*, *Picture since removed* or *Picture deleted*. It is on no page an evaluator or applicant opens. An **Earlier results** card lists
+its released results since corrected or withdrawn ("Changing released results").
 
 **Submitted again after a gate was sent** (AD3, R4; `versions.newer`). A gate's
 latest received send notes the version each dossier entered with. Where the
@@ -2474,12 +2481,35 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
     release was still to open when the page was read: if one has opened since, a change to
     its results or its release is refused, saying it has just been released.
   - A release already open that is taken off and set to a time in one *Lock* is
-    withdrawn and made again.
+    withdrawn and made again, so it needs the withdrawal's reason.
   - A new timezone in Details keeps the time on the wall, as for a closing date
     (`process_store.move_releases`), and is refused where that would bring the
     release into the past or to such a skipped time. One already open never moves.
   - It counts as outstanding, with its time, on its stage and on *Close
     exercise*; closing does not stop it opening.
+- **Changing released results** (segment AD7A). A result people can read is not
+  changed or hidden without a reason, one for the *Lock*'s changed values and
+  one for each release withdrawn; the save refuses a post without it. Each
+  result that stops showing is kept as it read (`result_change`): its value,
+  from when to when, whether the applicant could read it, who changed it and
+  why.
+  - **Corrected**: the applicant reads the new result at once, with
+    *Corrected* and when, but not what the earlier one said.
+  - **Withdrawn**: one put back to *Pending*, or its outcome's release
+    withdrawn. The applicant reads that it was withdrawn and when, until a
+    result shows there again; an outcome then removed on Process still says so,
+    after the others. Setting one meanwhile needs no reason.
+  - Shown again, a result that differs from the one the applicant last read is
+    *Corrected*, from when it shows; the same one is *released* on the new day.
+    One first set after the release is *released* on the day it was set
+    (`outcome_decision.result_at`).
+  - A release taken off before it opened was never shown: nothing is kept, and
+    nobody is told.
+  - A dossier whose application is a draft again (*Return to draft*) or
+    withdrawn shows its applicant no results, and none is recorded as
+    withdrawn; they show again once it is submitted again.
+  - The dossier's page lists them for operators under *Earlier results*, newest
+    first (`results.before`). Applicants never read a reason.
 - **Decided** (ruling 38) is derived, never stored: an outcome's header shows
   it when at least one dossier is at the outcome and none reached is *Pending*
   (`stages.decided`); the page follows it live as cells change.
@@ -2563,7 +2593,7 @@ verified one (author, 2026-11-28).
   dossiers it reaches are still undecided or *Pending*, and says Process sets
   who it reaches and that no email is sent. It opens *Now, when you Lock* or
   *At a set time*, a later date and time in the exercise's timezone. Turning it off asks *Withdraw the
-  release of <outcome>?*. The checkbox moves only once confirmed; the note
+  release of <outcome>?* and needs a reason. The checkbox moves only once confirmed; the note
   under it then reads today's date *· as Process sets*, *Opens 5 Mar 2026,
   09:00*, or *Not yet*, and *Lock* saves it (above). A release still to open,
   or not saved yet, is taken off without asking; ticked again, it offers the
@@ -2572,8 +2602,8 @@ verified one (author, 2026-11-28).
   outcome released before *Unlock*, and still ticked *Released*, already held,
   it first lists each, from and to, under *N released results will change*, with how many of the
   dossiers are already entered at a later gate, whose entries stay. *Save and
-  lock* saves; *Back to the table* does not. Any change to the table closes a
-  panel. (The reasons are placeholders: segment AD7A.)
+  lock* needs a reason, and saves; *Back to the table* does not. Any change to the table closes a
+  panel.
 
 *Apply rules…* proposes each outcome and gate cell from the rule Process
 holds (branches in order, a form answer from the application's answers, the

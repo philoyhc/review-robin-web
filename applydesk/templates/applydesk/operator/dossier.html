@@ -52,6 +52,15 @@
   </dl>
   {% else %}<p class="muted">No gates or outcomes yet: they are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>.</p>{% endif %}
 </section>
+{# Segment AD7A (R4, R5): what its released results said before, for
+   operators alone. #}
+{% if before %}
+<section class="card" data-od-card="before">
+  <h2>Earlier results</h2>
+  <p class="muted em-help">Released results that were corrected or withdrawn, newest first. Only operators see these.</p>
+  <dl class="facts">{% for b in before %}<dt>{{ b.outcome }}</dt><dd><strong>{{ b.value }}</strong> <span class="muted">· shown {{ b.shown_from }} to {{ b.shown_until }}</span><br>{{ b.kind }}{% if b.by %} by {{ b.by }}{% endif %}: {{ b.reason }}</dd>{% endfor %}</dl>
+</section>
+{% endif %}
 {% if not entry %}
 <section class="card" data-od-card="shown">
   <h2>Shown to evaluators</h2>

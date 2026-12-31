@@ -1210,7 +1210,13 @@ def test_lock_saves_a_release_and_decided_follows(page: Page) -> None:
     pick.select_option("Interview")
     assert decided.is_visible()
     page.locator('[data-ap-release="Shortlisting"]').click()  # withdrawn
-    page.locator('[data-ap-ask="withdraw"] [data-ap-ask-yes]').click()
+    ask = page.locator('[data-ap-ask="withdraw"]')
+    for blank in ("", "   "):  # not without a reason (segment AD7A, R5)
+        ask.locator("[data-ap-ask-reason]").fill(blank)
+        ask.locator("[data-ap-ask-yes]").click()
+        assert ask.is_visible()
+    ask.locator("[data-ap-ask-reason]").fill("Wrong list")
+    ask.locator("[data-ap-ask-yes]").click()
     page.locator("[data-ap-lock]").click()
     page.locator("[data-ap-said]").filter(has_text="1 release saved").wait_for()
     page.reload()
@@ -1243,6 +1249,9 @@ def test_lock_lists_the_released_results_it_would_change(page: Page) -> None:
     ask.locator("[data-ap-ask-no]").click()
     assert page.locator("[data-ap-lock]").inner_text() == "Lock"  # still unlocked
     page.locator("[data-ap-lock]").click()
+    ask.locator("[data-ap-ask-yes]").click()
+    assert ask.is_visible()  # not without a reason
+    ask.locator("[data-ap-ask-reason]").fill("Typed in the wrong row")
     ask.locator("[data-ap-ask-yes]").click()
     page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
 
