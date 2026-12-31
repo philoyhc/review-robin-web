@@ -78,11 +78,6 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   ticked; ticking or unticking a row clears it.
 - [ ] On Dossiers, *Return to draft* and *Return ticked to draft* are off until
   *Unlock*; with a cell changed, pressing one says to lock or discard it first.
-- [ ] On Dossiers, *Set ticked rows*, *Return ticked to draft* and *Remove
-  ticked* stay off until a row in view is ticked. *Lock* is where *Unlock* was,
-  and *Apply rules…* and *Upload CSV* stand beside *Download CSV*.
-- [ ] On Evaluations at a phone's width, each gate's *Review Robin card →* is on
-  a line of its own, in view.
 - [ ] A clear gap follows the bulleted list under *What has changed* (an
   applicant's exercise page) and *Still outstanding* (Home).
 
