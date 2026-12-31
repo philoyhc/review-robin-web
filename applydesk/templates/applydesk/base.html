@@ -540,8 +540,12 @@
     .ap-f { display: inline-flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 600; color: var(--text-body); }
     .ap-tool { flex-wrap: nowrap; align-items: flex-start; }
     .ap-tool-in { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
-    .ap-tool-in .fb-unsaved { align-self: center; }
-    .ap-lock { flex: none; }
+    .ap-undo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ap-lock { flex: none; margin-top: 2px; }
+    @media (max-width: 639px) {
+      .ap-tool-in .ap-f:has(select) { flex: 1 1 120px; min-width: 0; }
+      .ap-tool-in .ap-f select { width: 100%; }
+    }
     .ap-lock::before { content: "\00a0"; }  /* the filters' label line, so the button is level with their fields */
     .ap-shown { align-self: center; font-size: 13px; }
     .ap-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
