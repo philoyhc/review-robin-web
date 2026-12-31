@@ -192,6 +192,55 @@ def test_two_submits_at_once_make_no_more_than_the_maximum(
     assert (first.state, second.state) == ("submitted", "draft")
 
 
+def test_two_resubmissions_at_once_take_turns(session: Session, open_form: str) -> None:
+    """Codex on #4561: a resubmission takes the exercise's lock in full, and
+    from `guard` on, as the route calls it. Shared there and in full later,
+    each of two would wait for the other. The second waits at its own guard,
+    then goes in."""
+    exercise = _exercise(session, open_form)
+    asked: list[tuple[int, int, int]] = []
+    sent: dict[str, Any] = {}
+    for address in ("one@example.edu", "two@example.edu"):
+        person = _applicant(session, address)
+        mine = submissions.start(session, exercise, person)
+        sent = _valid(_keys(session, mine))
+        assert submissions.submit(session, exercise, mine, person, sent, 0, _anyone) == {}
+        submissions.return_to_draft(session, exercise, mine, None, "")
+        asked.append((mine.id, person.id, mine.revision))
+    session.commit()
+    exercise_id = exercise.id
+
+    def guarded(on: Session, which: int) -> tuple[Exercise, Application, Person, int]:
+        mine, me, opened = asked[which]
+        there = on.get_one(Exercise, exercise_id)
+        row = submissions.guard(on, there, on.get_one(Application, mine), opened, submitting=True)
+        return there, row, on.get_one(Person, me), opened
+
+    def resubmit(on: Session, which: int) -> str:
+        there, row, me, opened = guarded(on, which)
+        assert submissions.submit(on, there, row, me, sent, opened, _anyone) == {}
+        on.commit()
+        return "submitted"
+
+    other = db.new_session()
+    try:
+        pid = other.scalar(text("SELECT pg_backend_pid()"))
+        assert pid is not None
+        with ThreadPoolExecutor(1) as pool:
+            try:
+                there, row, me, opened = guarded(session, 0)
+                sending = pool.submit(resubmit, other, 1)
+                _wait_until_blocked(session, pid, sending)
+                assert submissions.submit(session, there, row, me, sent, opened, _anyone) == {}
+                session.commit()
+                assert sending.result(timeout=10) == "submitted"
+            finally:
+                session.rollback()  # lets a waiting second go
+    finally:
+        other.rollback()
+        other.close()
+
+
 @pytest.mark.parametrize("move", ["start", "save", "submit"])
 def test_an_application_written_during_a_close_is_refused(
     session: Session, open_form: str, move: str

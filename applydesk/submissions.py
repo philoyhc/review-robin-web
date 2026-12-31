@@ -137,6 +137,17 @@ def _hold_open(session: Session, exercise: Exercise) -> None:
     exercise_lock.hold(session, exercise, shared=True)
 
 
+def _hold_for(
+    session: Session, exercise: Exercise, application: Application, submitting: bool
+) -> bool:
+    """`_hold_open`, but in full for a submit that may clear gate entries
+    (`_undecide`): two applicants sharing the lock could not both raise the
+    grid's revision. Whether it was taken in full."""
+    again = submitting and _submitted_before(session, application)
+    exercise_lock.hold(session, exercise, shared=not again)
+    return again
+
+
 def held(session: Session, exercise: Exercise, person: Person) -> int:
     """How many of the person's applications count toward *Max dossiers
     per person*: submitted and not withdrawn (segment AD4D). A draft does
@@ -346,13 +357,20 @@ def _kept(asked: tuple[FormCard, ...], sent: Mapping[str, Any]) -> dict[str, Val
 
 
 def guard(
-    session: Session, exercise: Exercise, application: Application, opened: int
+    session: Session,
+    exercise: Exercise,
+    application: Application,
+    opened: int,
+    *,
+    submitting: bool = False,
 ) -> Application:
     """The application locked and read afresh, refused (``stale``) when the
     page was opened at an older revision: taken before a save writes its
     pictures (segment AD4E), so the save that follows sees the same row.
-    Flushes nothing."""
-    _hold_open(session, exercise)
+    ``submitting`` takes the exercise's lock as `submit` will want it: two
+    submits sharing it could not both take it in full later (Codex on
+    #4561). Flushes nothing."""
+    _hold_for(session, exercise, application, submitting)
     application = _locked(session, application)
     if opened != application.revision:
         raise Refused(
@@ -793,11 +811,8 @@ def submit(
     AD4F). Flushes."""
     from applydesk import picking  # as in `_pick`
 
-    # Before the person's, as `start` takes them. In full where it may clear
-    # entries (`_undecide`): two applicants sharing the lock could not both
-    # raise the grid's revision.
-    again = _submitted_before(session, application)
-    exercise_lock.hold(session, exercise, shared=not again)
+    # Before the person's, as `start` takes them.
+    again = _hold_for(session, exercise, application, submitting=True)
     _lock(session, person)  # two submits cannot both pass the maximum
     application = save(session, exercise, application, person, sent, opened)
     asked = cards(session, application)
