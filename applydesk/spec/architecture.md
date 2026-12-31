@@ -179,11 +179,13 @@ existing transfers have no note), `ad3b1_exercise_closed.py` (revision
 `ad3b1exerciseclosed` after `ad3a1applicationversion`: `exercise.closed_at` and
 `closed_by_id`; no existing exercise is closed), `ad3c1_picture_deleted.py`
 (revision `ad3c1picturedeleted` after `ad3b1exerciseclosed`:
-`application_photo.content` may be NULL, beside a new `deleted_at`) and
+`application_photo.content` may be NULL, beside a new `deleted_at`),
 `ad3d1_exercise_change.py` (revision `ad3d1exercisechange` after
 `ad3c1picturedeleted`: `exercise_change` and `exercise.expected_outcome`; the
 three samples that showed an estimate keep it, where their settings are
-recorded).
+recorded) and `ad3e1_change_since.py` (revision `ad3e1changesince` after
+`ad3d1exercisechange`: `exercise_change.since`, an earlier entry taking its last
+change's time, and `uq_exercise_change_untold` leaving out one moved back).
 
 | Table (model) | Holds |
 |---|---|
@@ -193,7 +195,7 @@ recorded).
 | `application_version` (`ApplicationVersion`) | An application as it was submitted: `application_id`, `number` (1, 2, … per application; (application, `number`) unique, `uq_application_version_number`), `answers`, `pictures` (each photo question's `sha256`, not the picture), `form_version_id` and `submitted_at`. Written by `versions.keep` in the submit's own transaction, never changed or deleted; a sample's application, whose answers are derived, has none |
 | `application_photo` (`ApplicationPhoto`) | A photo question's answer ("Photo answers"): `application_id`, `question_key` (`q<n>`; (application, key) unique, `uq_application_photo_question`), `file_name` (the upload's own name, never a path), `kept_as` (`photo` or `document`: the size it was kept at), `content_type` (`image/jpeg`), `width`, `height`, `sha256` (the JPEG's, its `ETag`), `content` (the JPEG, `LargeBinary`; NULL once deleted), `saved_at` and `deleted_at` (set exactly when `content` is NULL, `ck_application_photo_deleted`: when the exercise was archived). Migrations `applydesk/alembic/versions/ad4e1_application_photo.py` and `ad3c1_picture_deleted.py` |
 | `form_version` (`FormVersion`) | A form as published: `exercise_id`, `number` (1, 2, … per exercise; (exercise, `number`) unique, `uq_form_version_number`), `form_revision` (the exercise's it froze), `frozen` (JSON: `title`, `description` and `cards`, each card's `FormCard` fields in order, keys included), `frozen_at`, `frozen_by_id`. Written once by `form_store.freeze`, never changed or deleted; an application answers one (`application.form_version_id`). Migration `applydesk/alembic/versions/ad4b1_form_versions.py` |
-| `exercise_change` (`ExerciseChange`) | A change applicants are told about: `exercise_id`, `kind` (`closing_date`, `form`, `results_expected` or `closed`), `before` and `after` (the closing moment in UTC, the form version's number, the estimate as typed, or `open` / `closed`; "" for none), `changed_at`, `changed_by_id`, `told_at` and `dismissed_at` (both NULL until AD7). (exercise, `kind`) unique while neither is set (`uq_exercise_change_untold`) |
+| `exercise_change` (`ExerciseChange`) | A change applicants are told about: `exercise_id`, `kind` (`closing_date`, `form`, `results_expected` or `closed`), `before` and `after` (the closing moment in UTC, the form version's number, the estimate as typed, or `open` / `closed`; "" for none), `since` (when it first moved from `before`), `changed_at`, `changed_by_id`, `told_at` and `dismissed_at` (both NULL until AD7). (exercise, `kind`) unique while neither is set and `before` and `after` differ (`uq_exercise_change_untold`): a closing date moved back leaves an entry with them alike |
 | `exercise_tag` (`ExerciseTag`) | One tag on an exercise: `exercise_id`, `label` (the case first typed) and `label_key` (casefolded); (exercise, `label_key`) unique |
 | `exercise_operator` (`ExerciseOperator`) | A grant: (exercise, person) unique, `is_owner`, `added_by_id`, `added_at`, `removed_at` |
 | `audit_event` (`AuditEvent`) | `at`, `event_type`, `actor_id`, `exercise_id`, `detail` (JSON) |

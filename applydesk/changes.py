@@ -4,7 +4,9 @@ and on Home. Nothing is sent: AD7 emails what is not yet told.
 
 A kind has at most one entry not yet told. A further change to it before
 then updates that entry, whose ``before`` stays what people last knew, and
-a change back to it takes the entry off. The audit trail keeps each
+a change back to it takes the entry off, except a closing date's that
+someone began applying under meanwhile: they are told it is back (the
+author, 2026-12-31), and the next move starts an entry of its own. The audit trail keeps each
 (`exercise.change_noted`).
 """
 
@@ -87,13 +89,14 @@ def closing_at(session: Session, exercise: Exercise) -> str:
 
 
 def pending(session: Session, exercise: Exercise, kind: str) -> ExerciseChange | None:
-    """The kind's entry nobody has been told of yet."""
+    """The kind's entry nobody has been told of yet, one moved back apart."""
     return session.scalar(
         select(ExerciseChange).where(
             ExerciseChange.exercise_id == exercise.id,
             ExerciseChange.kind == kind,
             ExerciseChange.told_at.is_(None),
             ExerciseChange.dismissed_at.is_(None),
+            ExerciseChange.before != ExerciseChange.after,
         )
     )
 
@@ -113,17 +116,18 @@ def note(
     what it changed."""
     if before == after or not _has_opened(session, exercise):
         return
+    now = datetime.now(UTC)
     entry = pending(session, exercise, kind)
     if entry is None:
-        entry = ExerciseChange(exercise_id=exercise.id, kind=kind, before=before)
+        entry = ExerciseChange(exercise_id=exercise.id, kind=kind, before=before, since=now)
         session.add(entry)
-    if entry.before == after:
-        session.delete(entry)
-    else:
-        entry.after = after
-        entry.changed_at = datetime.now(UTC)
-        entry.changed_by_id = actor.id if actor is not None else None
+    entry.after = after
+    entry.changed_at = now
+    entry.changed_by_id = actor.id if actor is not None else None
     session.flush()
+    if _is_back(entry) and not (kind == CLOSING_DATE and _concerned(session, exercise, entry)):
+        session.delete(entry)
+        session.flush()
     audit.write_event(
         session,
         event_type="exercise.change_noted",
@@ -131,6 +135,11 @@ def note(
         exercise=exercise,
         payload=audit.changes({kind: [before, after]}),
     )
+
+
+def _is_back(change: ExerciseChange) -> bool:
+    """Whether it moved and is again what people last knew."""
+    return change.before == change.after
 
 
 def note_reopened(session: Session, exercise: Exercise, actor: Person | None) -> None:
@@ -149,7 +158,8 @@ def _concerned(session: Session, exercise: Exercise, change: ExerciseChange) -> 
     """Who the change concerns (R5): those with an application now submitted
     or in draft, begun before it, whatever they have done since; for *Results
     expected*, those with one now submitted, first submitted before it; for
-    the closing date, also those named to apply before it, begun or not. A
+    the closing date, also those named to apply before it, begun or not; for
+    one moved and now back, only those who began while it was moved. A
     withdrawn application alone concerns nobody."""
     at = change.changed_at
     held = select(Application.person_id).where(Application.exercise_id == exercise.id)
@@ -167,8 +177,10 @@ def _concerned(session: Session, exercise: Exercise, change: ExerciseChange) -> 
         who = held.where(
             Application.state.in_(("submitted", "draft")), Application.started_at <= at
         )
+        if _is_back(change):
+            who = who.where(Application.started_at > change.since)
     found = set(session.scalars(who))
-    if change.kind == CLOSING_DATE:
+    if change.kind == CLOSING_DATE and not _is_back(change):
         named: type[Candidate] | type[Invitee] | None = None
         if eligibility.from_dossiers(session, exercise):
             named = Candidate
@@ -196,6 +208,8 @@ def _text(change: ExerciseChange, zone: str | None) -> str:
         was, now = (
             clock.day_and_time(datetime.fromisoformat(v), zone) if v else "" for v in (was, now)
         )
+        if _is_back(change):
+            return f"Closing date is {now} again" if now else "Closing date removed again"
         if not now:
             return f"Closing date removed (it was {was})"
         return f"Closing date moved from {was} to {now}" if was else f"Closing date set to {now}"
@@ -234,7 +248,15 @@ def _shown(session: Session, public_id: str) -> tuple[Exercise | None, list[Exer
         and form.form_state == "open"
         and form.status == "published"
     )
-    return exercise, [c for c in found if dated or c.kind != CLOSING_DATE]
+    # One moved back says what the date is, so not once it has moved again,
+    # nor when those who began meanwhile have all withdrawn.
+    moved = max((c.id for c in found if c.kind == CLOSING_DATE and not _is_back(c)), default=0)
+    return exercise, [
+        c
+        for c in found
+        if (dated or c.kind != CLOSING_DATE)
+        and not (_is_back(c) and (c.id < moved or not _concerned(session, exercise, c)))
+    ]
 
 
 def untold(public_id: str) -> tuple[Entry, ...]:
