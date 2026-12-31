@@ -574,7 +574,7 @@
     </div>
   </div>
   </details>
-  <p class="pc-line muted">{{ ("Released " ~ o.released) if o.released else ("Opens " ~ o.opens ~ ", set on Dossiers.") if o.opens else "Not released yet: its Released checkbox is on Dossiers." }}{% if o.released %} A change to whom it reaches waits until it is next released.{% elif o.opens %} It follows the ticks above; with neither, it is taken off.{% endif %}</p>
+  <p class="pc-line muted">{{ ("Released " ~ o.released) if o.released else ("Opens " ~ o.opens ~ ", set on Dossiers.") if o.opens else "Not released yet: its Released checkbox is on Dossiers." }}{% if o.released %}. A change to whom it reaches waits until it is next released.{% elif o.opens %} It follows the ticks above; with neither, it is taken off.{% endif %}</p>
   </fieldset>
   </div>
 </div>

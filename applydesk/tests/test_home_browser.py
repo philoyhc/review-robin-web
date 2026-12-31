@@ -316,3 +316,38 @@ def test_close_exercise_waits_for_its_tick(page: Page) -> None:
     # The list stands clear of a line that follows it.
     listed = card.locator("[data-closing-outstanding]")
     assert listed.evaluate("u => getComputedStyle(u).marginBottom") == "8px"
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("place", [0, 10, 25, 50, 100])
+@pytest.mark.parametrize(
+    "dates", ["1–30 Sep 2026", "12 Jan – 14 Feb 2026", "15 Dec 2026 – 14 Feb 2027"]
+)
+def test_the_vertical_marker_is_clear_of_the_dates(
+    page: Page, width: int, place: int, dates: str
+) -> None:
+    """Author, 2026-12-31: on a stage's last day *Now · until …* printed over
+    the next stage's date, and on its first, over its own."""
+    page.set_viewport_size({"width": width, "height": 900})
+    page.add_init_script("localStorage.setItem('applydesk-timeline', 'v')")
+    page.goto(HOME)
+    page.locator(".tl-now .tl-today").wait_for()
+    page.locator(".tl-now .tl-when").first.evaluate("(el, d) => { el.textContent = d; }", dates)
+    page.locator("[data-tl-p]").first.evaluate(
+        """(el, p) => {
+          el.style.setProperty('--p', p + '%');
+          el.style.setProperty('--pn', p / 100);
+        }""",
+        place,
+    )
+    overlaps = page.evaluate(
+        """() => {
+          const a = document.querySelector('.tl-now .tl-today span').getBoundingClientRect();
+          return [...document.querySelectorAll('.tl-when')].filter((w) => {
+            const r = document.createRange(); r.selectNodeContents(w);
+            return [...r.getClientRects()].some((b) =>
+              a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1);
+          }).map((w) => w.textContent);
+        }"""
+    )
+    assert overlaps == []

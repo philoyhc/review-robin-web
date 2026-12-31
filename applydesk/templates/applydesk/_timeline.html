@@ -85,7 +85,7 @@ document.querySelectorAll("[data-timeline]:not([data-tl-on])").forEach(function 
     t.querySelectorAll("[data-tl-layout]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.tlLayout === layout)); });
   }
   show(stored === "h" || stored === "v" ? stored : (phone || Number(t.dataset.tlCount) > 4 ? "v" : "h"));
-  t.querySelectorAll("[data-tl-p]").forEach(function (e) { e.style.setProperty("--p", e.dataset.tlP + "%"); });
+  t.querySelectorAll("[data-tl-p]").forEach(function (e) { e.style.setProperty("--p", e.dataset.tlP + "%"); e.style.setProperty("--pn", e.dataset.tlP / 100); });
   t.querySelector(".tl-switch").hidden = false;
   t.addEventListener("click", function (e) {
     var b = e.target.closest("[data-tl-layout]");

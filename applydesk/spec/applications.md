@@ -1257,7 +1257,8 @@ include.
   rules, pairs, modes) is in this shape.
 - **Layouts**: *Horizontal*, a bar of equal-width segments each heading its
   stage's column, the current one filled to today; *Vertical*, a date gutter
-  and a spine through each stage's node, items beside it. The switch is per
+  and a spine through each stage's node, items beside it, the marker's label
+  clear of the dates. The switch is per
   viewer, operator or applicant, in `localStorage` `applydesk-timeline`
   (`h` / `v`), one choice for every exercise. With no stored choice it starts
   Vertical on a phone (max-width 639px) or past four stages, Horizontal
@@ -2619,7 +2620,7 @@ verified one (author, 2026-11-28).
   whose own label reads so wins over the text. The upload is a proposal, as *Apply rules…*'s:
   it lists what would change and, left alone, unknown IDs, columns not on
   the page, values not the column's, cells that cannot be set (a draft's,
-  one never admitted, a fixed one) and a cell given two values; nothing
+  one never admitted, a fixed one it would change) and a cell given two values; nothing
   changes until *Apply*. A file downloaded and uploaded back changes
   nothing.
 - **Released** asks first, in a panel above the table (Esc is its
@@ -2636,7 +2637,9 @@ verified one (author, 2026-11-28).
   outcome released before *Unlock*, and still ticked *Released*, already held,
   or its note or next steps,
   it first lists each, from and to, under *N released results will change*, with how many of the
-  dossiers are already entered at a later gate, whose entries stay. *Save and
+  dossiers are already entered at a later gate, whose entries stay. It also lists
+  each note and next steps that applicants will go on reading, unchanged, under a
+  result changed to another. *Save and
   lock* needs a reason, and saves; *Back to the table* does not. Any change to the table closes a
   panel.
 
