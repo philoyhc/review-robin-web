@@ -2,7 +2,9 @@
 
 **Opened:** 2026-12-30 · **Theme:** what happens by itself, what an operator does, and what people are told, from publishing to the archive · **Related:** `applydesk/guide/todo_master.md` (the AD3 row, gates G2 and G3, "Kept, by stage"), `applydesk/guide/archive/rulings_ad1_ad4.md` (rulings 14, 15, 25, 40, 41, 60, 85), `applydesk/spec/applications.md`
 
-**Ruled.** The author accepted **R1** to **R9** below as recommended (2026-12-30). The build starts when the author says so.
+**Ruled.** The author accepted **R1** to **R9** below as recommended (2026-12-30).
+
+**Closed 2026-12-31.** See `Status`.
 
 ## Opportunity
 
@@ -102,6 +104,22 @@ Taken 2026-12-30 at `4b9922535`, from `applydesk/`.
 | Test files naming archive | 13 | `grep -rl "archive" --include=*.py tests` |
 
 Schema: two new tables (submitted versions; changes), three new columns (`exercise.closed_at`, `exercise.expected_outcome`, the gate transfer's versions), and `application_photo.content` made nullable beside a new deleted-at column. Three migrations, on Apply Desk's own chain.
+
+## Status
+
+**Closed 2026-12-31.** The eight rungs landed in the ladder's order, one PR each (#4548 to #4555), the plan before them (#4547). Four follow-ups and the fixes from the author's checks came after.
+
+Intended vs done:
+
+- **As planned:** R1 to R9, three migrations, no page of its own; nothing is emailed (AD7).
+- **R1 amended:** a later end does not reopen the form once a gate after it has *Results in* ("Judgment calls").
+- **Added after rung 8:** one way to lock an exercise (`applydesk/exercise_lock.py`) with a check that every store uses it (#4556), and each post that changes an exercise raced against its close (#4557); a closing date moved back is told to whoever began in between (#4558); the Lobby's *Delete* removes pictures as an archive does (the author, 2026-12-31; #4559).
+- **From the author's browser checks (2026-12-31, all passed):** *Close exercise*, *Delete* and *Delete all* are off until their box is ticked, as Review Robin's; Dossiers' two return buttons wait for *Unlock*; space under the two bulleted lists.
+- **R4 narrowed at the checks** (the author, 2026-12-31): an application submitted again goes back to undecided at each gate not yet sent, so the operator looks at the new version. A gate already sent keeps its entry with R4's warning, since clearing it would hold up a review (#4561).
+
+The 35 steps were also run by the agent in a headless Chromium: 34 passed, and the other was a fault in the list's wording.
+
+Reads: six `diff-reviewer` reads. Rungs 1 to 3, seven findings, all handled; rungs 4 to 6, five and some nits, all fixed; rungs 7 and 8, nine and some nits, eight fixed and one ruled by the author; #4557 to #4559, points fixed. The fixes after the checks took one more: in two parts, six findings, five fixed and one in a checklist section deleted here. The resubmission rule took the sixth: five findings, among them a send still waiting for its answer counted as not sent, all handled. `spec-writer` at close: two one-line gaps fixed (`architecture.md`'s audit events, `permissions.md` §3).
 
 ## PR ladder
 

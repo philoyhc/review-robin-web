@@ -918,6 +918,7 @@ file's `gate`),
 `exercise.process_saved` (a counts envelope: stages, gates and outcomes kept
 and `retired`; `context.revision`), `exercise.stage_reverted` (`reason`,
 `refs.stage_id`), `exercise.form_opened`, `exercise.form_closed`,
+`exercise.form_reopened`,
 `exercise.panels_saved` (a counts envelope: panels and people kept and
 `retired`; `context.revision`), `exercise.form_saved` (a counts envelope:
 `cards`, `fields`, `retired`; `context.revision`), `exercise.form_frozen`
