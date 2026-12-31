@@ -47,9 +47,11 @@
     {% if cols %}
     <span class="ap-set" role="group" aria-label="Set the ticked rows">
       <select class="ap-sel" data-ap-set-col aria-label="Column to set">
-        {% for c in cols %}<option value="{{ c.key }}">{{ "Gate " ~ c.number if c.via is defined else "Outcome " ~ c.number }} · {{ c.label }}</option>{% endfor %}
+        {% for c in cols %}<option value="{{ c.key }}">{{ "Gate " ~ c.number if c.via is defined else "Outcome " ~ c.number }} · {{ c.label }}</option>{% if c.via is not defined %}<option value="{{ c.key }}" data-text="note">Outcome {{ c.number }} · {{ c.label }}: Note</option><option value="{{ c.key }}" data-text="next">Outcome {{ c.number }} · {{ c.label }}: Next steps</option>{% endif %}{% endfor %}
       </select>
       <select class="ap-sel" data-ap-set-val aria-label="Value to set"></select>
+      {# What an applicant reads under their result (segment AD7A, R7). #}
+      <textarea class="ap-sel ap-set-text" rows="3" maxlength="{{ text_max }}" data-ap-set-text aria-label="Text to set" placeholder="Applicants read it under their result once it is released. Leave blank to clear it." data-ap-differ="The ticked rows hold different texts. Setting this blank clears them all." hidden></textarea>
       <button class="btn btn-secondary" type="button" data-ap-set data-ap-locks data-ap-needs-tick disabled>Set ticked rows</button>
     </span>
     {% endif %}
@@ -162,7 +164,7 @@
             {% if c.weights %}<span class="ap-weights">{% for k, w in c.weights if w %}{{ result_label(k) }} {{ (w * 100) | round | int }}%{{ " · " if not loop.last }}{% endfor %}</span>{% endif %}
             {% set rt = rule_text(plan, c) %}<span class="ap-rule-line" tabindex="0" title="{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}">{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}</span>
             {% set rl = release_lock(c) %}
-            <label class="ap-rel"{% if rl.fixed %} title="{{ rl.reason }}"{% endif %}><input type="checkbox" data-ap-release="{{ c.label }}" data-ap-locks disabled{% if rl.fixed %} data-ap-fixed="{{ rl.reason }}"{% endif %}{% if rl.owed %} data-ap-owed="{{ rl.owed }}"{% endif %} aria-label="Released: {{ c.label }}"{% if c.opens_at %} data-opens="{{ local_value(c.opens_at) }}"{% endif %}{% if c.released or c.opens %} checked{% endif %}> Released</label>
+            <label class="ap-rel"{% if rl.fixed %} title="{{ rl.reason }}"{% endif %}><input type="checkbox" data-ap-release="{{ c.label }}" data-ap-locks disabled{% if rl.fixed %} data-ap-fixed="{{ rl.reason }}"{% endif %}{% if rl.owed %} data-ap-owed="{{ rl.owed }}"{% endif %} aria-label="Released: {{ c.label }}"{% if "applicants" in c.released %} data-to-applicants{% endif %}{% if c.opens_at %} data-opens="{{ local_value(c.opens_at) }}"{% endif %}{% if c.released or c.opens %} checked{% endif %}> Released</label>
             <span class="ap-relnote{{ ' ap-relnote-on' if c.released or c.opens }}" data-ap-relnote>{{ c.released or ("Opens " ~ c.opens if c.opens else "Not yet") }}</span>
           </th>
           {% endif %}
@@ -197,7 +199,7 @@
         <td class="ap-stat">{% if a %}{% with value = d.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% else %}<span class="chip chip-info">By hand</span>{% if la %} {% with value = la.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% endif %}{% endif %}<span class="ap-note">{{ fa.submitted if fa else "" }}</span>{% if fa and fa.state == "Submitted" and fa.public_id not in redraft_closed %}<button class="btn btn-alert btn-short ap-redraft" type="button" data-ap-redraft-one data-ap-locks disabled aria-label="Return {{ rid }} to draft">Return to draft</button>{% endif %}</td>
         {{ dfield_cells(h) }}
         {% for r in plan.stages %}{% for c in r.columns %}{% set cell = row.cells[c.key] %}
-          <td class="{{ 'ap-out' if c.via is not defined }} {{ 'ap-r' if loop.first }}" data-cell="{{ c.key }}"{% if cell.by_hand %} data-hand{% endif %}>
+          <td class="{{ 'ap-out' if c.via is not defined }} {{ 'ap-r' if loop.first }}" data-cell="{{ c.key }}"{% if cell.by_hand %} data-hand{% endif %}{% set text = texts.get((d.public_id, c.key)) if c.via is not defined %}{% if text %} data-note="{{ text.note }}" data-next="{{ text.next_steps }}"{% endif %}>
           {# A submitted application's outcomes are always settable, "—"
              until decided, so a hand change can advance it (Codex). #}
           {% if not cell.value and (c.via is defined or not d.enterable) %}<span class="muted">—</span>
@@ -206,7 +208,7 @@
               <option value=""{% if not cell.value %} selected{% endif %}>—</option>
               <option{% if cell.value == "Pending" %} selected{% endif %}>Pending</option>
               {% for v in c.values %}<option{% if v == cell.value %} selected{% endif %}>{{ v }}</option>{% endfor %}
-            </select></span>{% if c.weights %}<span class="ap-note ap-comb" data-ap-comb></span>{% endif %}<span class="ap-note" data-ap-date data-due="Due {{ c.due }}">{{ cell.note }}</span>
+            </select></span>{% if c.weights %}<span class="ap-note ap-comb" data-ap-comb></span>{% endif %}<span class="ap-note" data-ap-date data-due="Due {{ c.due }}">{{ cell.note }}</span><span class="ap-note ap-texts" data-ap-texts hidden></span>
           {% endif %}<span class="ap-hand">Set by hand</span></td>
         {% endfor %}{% endfor %}
       </tr>
@@ -321,6 +323,19 @@
     tone(sel);
   }
   root.querySelectorAll("[data-ap-adm], [data-ap-oc]").forEach(tone);
+  // What an applicant reads under their result (segment AD7A, R7): kept on
+  // the cell, which says which it has; in full on the dossier's page.
+  var TEXTS = ["note", "next"], TEXT_NAMES = { note: "Note", next: "Next steps" };
+  function setText(td, which, text) {
+    if (text) td.dataset[which] = text; else delete td.dataset[which];
+    var mark = td.querySelector("[data-ap-texts]");
+    if (!mark) return;
+    var has = TEXTS.filter(function (t) { return td.dataset[t]; });
+    mark.hidden = !has.length;
+    mark.textContent = has.map(function (t) { return TEXT_NAMES[t]; }).join(" · ");
+    mark.title = has.map(function (t) { return TEXT_NAMES[t] + ": " + td.dataset[t]; }).join("\n\n");
+  }
+  root.querySelectorAll("[data-note], [data-next]").forEach(function (td) { setText(td, "note", td.dataset.note); setText(td, "next", td.dataset.next); });
 
   // --- The lock (ruling 23): a control surface, worked down its columns,
   // so the whole table is unlocked at once. What it held when unlocked is
@@ -336,7 +351,7 @@
     ownOrder().forEach(function (r) {
       r.querySelectorAll("[data-cell]").forEach(function (td) {
         var el = td.querySelector("[data-v]"), date = td.querySelector("[data-ap-date]");
-        cells.push({ td: td, v: el ? el.dataset.v : null, hand: td.hasAttribute("data-hand"), how: td.dataset.how || "", date: date ? date.textContent : null });
+        cells.push({ td: td, v: el ? el.dataset.v : null, hand: td.hasAttribute("data-hand"), how: td.dataset.how || "", date: date ? date.textContent : null, note: td.dataset.note || "", next: td.dataset.next || "" });
       });
     });
     var rels = Array.prototype.map.call(root.querySelectorAll("[data-ap-release]"), function (c) {
@@ -351,7 +366,7 @@
     var now = state(), n = 0;
     // A cell's date too: Apply can put a value back with today's date
     // (Codex on #3892).
-    now.cells.forEach(function (c, i) { var b = b0.cells[i]; if (c.v !== b.v || c.hand !== b.hand || c.date !== b.date) n += 1; });
+    now.cells.forEach(function (c, i) { var b = b0.cells[i]; if (c.v !== b.v || c.hand !== b.hand || c.date !== b.date || textMoved(c, b)) n += 1; });
     now.rels.forEach(function (c, i) { if (c.on !== b0.rels[i].on || c.note !== b0.rels[i].note) n += 1; });
     return n;
   }
@@ -389,6 +404,16 @@
       // then holds the day the page shows (Codex on #4345).
       if (c.v === null || (c.v === b.v && c.hand === b.hand && c.how === b.how && c.date === b.date)) return;
       out.push({ row: c.td.closest("tr").dataset.apApp, key: c.td.dataset.cell, value: c.v, how: c.how || (c.hand ? "hand" : "rule") });
+    });
+    return out;
+  }
+  // The notes and next steps Lock saves (segment AD7A, R7): both of each
+  // cell where one moved, whatever its value.
+  function textMoved(c, b) { return c.note !== b.note || c.next !== b.next; }
+  function textChanges() {
+    var out = [];
+    state().cells.forEach(function (c, i) {
+      if (textMoved(c, base.cells[i])) out.push({ row: c.td.closest("tr").dataset.apApp, key: c.td.dataset.cell, note: c.note, next: c.next });
     });
     return out;
   }
@@ -463,13 +488,17 @@
   }
   // The results people can already read that this Lock would change: an
   // outcome released when unlocked and still so, a cell that held a value.
+  // Texts count where the release reaches applicants, who alone read them.
   function corrections() {
     var live = {}, out = [];
-    base.rels.forEach(function (r) { if (r.on && !r.opens && r.box.checked && !r.box.dataset.opens) live[r.box.closest("th").dataset.col] = true; });
+    base.rels.forEach(function (r) { if (r.on && !r.opens && r.box.checked && !r.box.dataset.opens) live[r.box.closest("th").dataset.col] = r.box; });
     state().cells.forEach(function (c, i) {
       var key = c.td.dataset.cell, b = base.cells[i];
-      if (!live[key] || undecided(b.v || "") || c.v === b.v) return;
-      out.push({ row: c.td.closest("tr"), key: key, from: b.v, to: c.v || "—" });
+      if (!live[key] || undecided(b.v || "") || (c.v === b.v && !(live[key].hasAttribute("data-to-applicants") && textMoved(c, b)))) return;
+      var row = c.td.closest("tr"), moved = [];
+      if (c.v !== b.v) moved.push({ row: row, key: key, from: b.v, to: c.v || "—" });
+      TEXTS.forEach(function (t) { if (c[t] !== b[t]) moved.push({ row: row, key: key, text: t, from: b[t], to: c[t] }); });
+      out.push(moved);
     });
     return out;
   }
@@ -477,8 +506,9 @@
   // outcome that changes: the entry stays, so the operator is told.
   function enteredLater(found) {
     var order = heads.map(function (h) { return h.dataset.col; }), seen = [];
-    found.forEach(function (c) {
-      if (seen.indexOf(c.row) >= 0) return;
+    found.forEach(function (moved) {
+      var c = moved[0];
+      if (c.text || seen.indexOf(c.row) >= 0) return;  // its texts alone: no gate reads them
       var later = order.slice(order.indexOf(c.key) + 1).some(function (k) {
         var el = head[k].dataset.kind === "gate" && cellOf(c.row, k);
         return el && el.dataset.v === "Entered";
@@ -492,11 +522,7 @@
     var panel = ask("correct", n + (n === 1 ? " released result will change" : " released results will change"), lockBtn, save);
     var body = panel.querySelector("[data-ap-cor-rows]");
     body.textContent = "";
-    found.forEach(function (c) {
-      var tr = document.createElement("tr");
-      [nameOf(c.row), whoOf(c.row), head[c.key].dataset.label, c.from, c.to].forEach(function (t) { tr.appendChild(td(t)); });
-      body.appendChild(tr);
-    });
+    found.forEach(function (moved) { moved.forEach(function (c) { body.appendChild(changeRow(c)); }); });
     var later = enteredLater(found), warn = panel.querySelector("[data-ap-cor-later]");
     warn.hidden = !later;
     warn.textContent = later + (later === 1 ? " dossier is" : " dossiers are") + " already entered at a later gate, and " + (later === 1 ? "stays" : "stay") + " entered.";
@@ -509,10 +535,10 @@
     if (found.length) askCorrections(found); else save();
   });
   function save(why) {
-    var sent = cellChanges(), rels = relChanges();
+    var sent = cellChanges(), rels = relChanges(), texts = textChanges();
     // Nothing to save: a date Apply moved alone is not a change the store
     // holds, so the page as it stands is the page as saved (cold read).
-    if (!sent.length && !rels.length) { loaded = state(); lockUp(); return; }
+    if (!sent.length && !rels.length && !texts.length) { loaded = state(); lockUp(); return; }
     saving = true;
     lockBtn.disabled = true;
     drawNeedsTick();
@@ -525,7 +551,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent, releases: rels, waiting: stillWaiting(), reason: why || "" })
+      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent, texts: texts, releases: rels, waiting: stillWaiting(), reason: why || "" })
     }).then(function (r) { return r.json().then(function (got) { return [r.ok, got]; }, function () { return [false, {}]; }); })
       .then(function (got) {
         saving = false;
@@ -534,7 +560,9 @@
         root.dataset.apRev = got[1].revision;
         // What Lock saved is the page as loaded now.
         loaded = state();
-        lockUp(sent.length, rels.length);
+        var touched = {};
+        sent.concat(texts).forEach(function (c) { touched[c.row + "|" + c.key] = true; });
+        lockUp(Object.keys(touched).length, rels.length);
       }, function () {
         saving = false;
         lockBtn.disabled = false;
@@ -572,6 +600,7 @@
       if (date && c.date !== null) date.textContent = c.date;
       if (c.hand) c.td.setAttribute("data-hand", ""); else c.td.removeAttribute("data-hand");
       if (c.how) c.td.dataset.how = c.how; else delete c.td.dataset.how;
+      TEXTS.forEach(function (t) { setText(c.td, t, c[t]); });
     });
     base.rels.forEach(function (c) {
       c.box.checked = c.on;
@@ -747,6 +776,7 @@
     tickAll.checked = inView > 0 && n === inView;
     tickAll.indeterminate = n > 0 && n < inView;
     drawNeedsTick();
+    fillText();
   }
   // What acts on the ticked rows is off until one is ticked, and while
   // the page is locked where it waits for Unlock (author, 2026-12-31).
@@ -836,9 +866,32 @@
       if (one) redraft([one.closest("tr")], one);
     });
   }
-  var setCol = root.querySelector("[data-ap-set-col]"), setVal = root.querySelector("[data-ap-set-val]");
+  var setCol = root.querySelector("[data-ap-set-col]"), setVal = root.querySelector("[data-ap-set-val]"), setText1 = root.querySelector("[data-ap-set-text]");
+  // The text a column choice sets, "note" or "next"; "" for its value.
+  function setWhich() { return setCol.selectedOptions[0].dataset.text || ""; }
+  // The text box holds what the ticked rows already share, to edit, else
+  // blank; it follows the ticks until something is typed in it.
+  var filled = "";
+  if (setText1) setText1.dataset.apBlank = setText1.placeholder;
+  function fillText(anew) {
+    var which = setCol && setWhich();
+    if (!which || (!anew && setText1.value !== filled)) return;
+    var had = ticked().map(function (r) { var el = cellOf(r, setCol.value); return el ? el.closest("td").dataset[which] || "" : null; })
+      .filter(function (t) { return t !== null; });
+    var same = had.every(function (t) { return t === had[0]; });
+    setText1.value = had.length && same ? had[0] : "";
+    setText1.placeholder = same ? setText1.dataset.apBlank : setText1.dataset.apDiffer;
+    filled = setText1.value;
+  }
   function values() {
     if (!setCol) return;
+    var which = setWhich();
+    setVal.hidden = !!which;
+    setText1.hidden = !which;
+    if (which) {
+      fillText(true);
+      return;
+    }
     var h = head[setCol.value];
     var opts = h.dataset.kind === "gate" ? CYCLE : ["Pending"].concat(h.dataset.values.split("|"));
     setVal.textContent = "";
@@ -849,18 +902,20 @@
     setCol.addEventListener("change", values);
     root.querySelector("[data-ap-set]").addEventListener("click", function () {
       if (!unlocked) return;
-      var label = head[setCol.value].dataset.label, skipped = {};
+      var which = setWhich(), text = setText1.value.trim(), set = 0;
+      var label = head[setCol.value].dataset.label + (which ? ": " + TEXT_NAMES[which] : ""), skipped = {};
       function skip(r, why) { (skipped[why] = skipped[why] || []).push(idOf(r) || whoOf(r)); }
       ticked().forEach(function (r) {
         var el = cellOf(r, setCol.value);
         // What is skipped is named, once per reason.
         if (!el) { skip(r, idOf(r) ? "a draft, or never admitted" : "no dossier yet"); return; }
         if (el.hasAttribute("data-ap-fixed")) { skip(r, "fixed, its Review Robin session has opened"); return; }
+        if (which) { setText(el.closest("td"), which, text); set += 1; return; }
         if (el.matches("[data-ap-adm]")) setAdm(el, setVal.value); else setOutcome(el, setVal.value);
         byHand(el, true);
       });
       recount();
-      said.textContent = Object.keys(skipped).map(function (why) {
+      said.textContent = (which && set ? label + (text ? " set" : " cleared") + " on " + set + (set === 1 ? " dossier. " : " dossiers. ") : "") + Object.keys(skipped).map(function (why) {
         return label + " not set (" + why + "): " + skipped[why].join(", ") + ".";
       }).join(" ");
     });
@@ -885,6 +940,17 @@
     return h.dataset.kind === "gate" ? CYCLE : ["Pending"].concat(h.dataset.values.split("|"));
   }
   function td(text) { var c = document.createElement("td"); c.textContent = text; return c; }
+  // One change as a proposal and Lock's prompt list it. A long text is cut
+  // on screen, whole in its title.
+  function changeRow(c) {
+    var tr = document.createElement("tr");
+    [nameOf(c.row), whoOf(c.row), head[c.key].dataset.label + (c.text ? ": " + TEXT_NAMES[c.text] : ""), c.from, c.to].forEach(function (t, i) {
+      var cell = td(c.text && i > 2 ? t || "—" : t);
+      if (c.text && i > 2 && t.length > 120) { cell.textContent = t.slice(0, 120) + "…"; cell.title = t; }
+      tr.appendChild(cell);
+    });
+    return tr;
+  }
   // Every cell's value and hand mark, to tell whether the table moved
   // after a rule proposal, whose later columns read earlier ones.
   function tableState() {
@@ -906,11 +972,7 @@
       : "Nothing would change.";
     var body = proposal.querySelector("[data-ap-prop-rows]");
     body.textContent = "";
-    changes.forEach(function (c) {
-      var tr = document.createElement("tr");
-      [nameOf(c.row), whoOf(c.row), head[c.key].dataset.label, c.from, c.to].forEach(function (t) { tr.appendChild(td(t)); });
-      body.appendChild(tr);
-    });
+    changes.forEach(function (c) { body.appendChild(changeRow(c)); });
     var skip = proposal.querySelector("[data-ap-prop-skip]");
     skip.textContent = "";
     skipped.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; skip.appendChild(li); });
@@ -930,6 +992,12 @@
       var kept = 0;
       pending.forEach(function (c) {
         var el = cellOf(c.row, c.key);
+        if (c.text) {
+          var cell = el && el.closest("td");
+          if (!cell || (cell.dataset[c.text] || "") !== c.from) { kept += 1; return; }
+          setText(cell, c.text, c.to);
+          return;
+        }
         if (!el || el.dataset.v !== c.from || el.hasAttribute("data-ap-fixed")) { kept += 1; return; }
         if (el.matches("[data-ap-adm]")) setAdm(el, c.to); else setOutcome(el, c.to);
         byHand(el, !c.byRule, c.how);
@@ -1068,7 +1136,18 @@
     var hit = heads.filter(function (h) {
       return h.dataset.label.toLowerCase() === n || (h.dataset.number + ": " + h.dataset.label).toLowerCase() === n || (h.dataset.number + " · " + h.dataset.label).toLowerCase() === n || h.dataset.number.toLowerCase() === n;
     });
-    return hit.length ? hit[0].dataset.col : null;
+    if (hit.length) return { key: hit[0].dataset.col, text: "" };
+    // An outcome's texts, "Selection: Note" (segment AD7A, R7); a column so
+    // named itself was found above.
+    var t = TEXTS.filter(function (t) { return n.endsWith(": " + TEXT_NAMES[t].toLowerCase()); })[0];
+    var of = t && columnFor(n.slice(0, -TEXT_NAMES[t].length - 2));
+    return of && !of.text && head[of.key].dataset.kind === "outcome" ? { key: of.key, text: t } : null;
+  }
+  // The header Download CSV writes for one: numbered where the plain form
+  // would be read as another column.
+  function textHeader(h, t) {
+    var name = h.dataset.label + ": " + TEXT_NAMES[t], got = columnFor(name);
+    return got && got.key === h.dataset.col && got.text === t ? name : h.dataset.number + ": " + name;
   }
   function fromCsv(name, text) {
     var table = parseCsv(text.replace(/^﻿/, ""));
@@ -1092,33 +1171,51 @@
     // One value per application and column: a repeat with the same value
     // is read once; two different values leave the cell as is (Codex).
     var wanted = Object.create(null), order = [], unknown = [];
+    function want(r, key, text, val) {
+      var k = idOf(r) + "|" + key + "|" + text;
+      if (!(k in wanted)) { wanted[k] = { row: r, key: key, text: text, vals: [] }; order.push(k); }
+      if (wanted[k].vals.indexOf(val) < 0) wanted[k].vals.push(val);
+    }
     table.slice(1).forEach(function (line, n) {
       var id = (line[idAt] || "").trim();
       var r = byId[id.toLowerCase()];
       if (!r) { unknown.push(id || "(blank, line " + (n + 2) + ")"); return; }
-      keys.forEach(function (key, i) {
-        if (!key) return;
-        var raw = unguard((line[i] || "").trim());
+      keys.forEach(function (col, i) {
+        if (!col) return;
+        var key = col.key, label = head[key].dataset.label + (col.text ? ": " + TEXT_NAMES[col.text] : "");
+        var held = (line[i] || "").trim(), raw = unguard(held);
         if (!raw) return;  // blank: leave the cell as it is
         var typed = raw;
+        if (col.text) {
+          // A lone dash clears it; one that is the text itself is guarded.
+          var text = held === "-" || held === "–" ? "" : (/^'+([=+\-@\t\r]|–$)/.test(held) ? held.slice(1) : held).replace(/\r\n?/g, "\n").trim();
+          if (text.length > setText1.maxLength) { skipped.push(id + ": " + label + " is longer than " + setText1.maxLength.toLocaleString("en-US") + " characters."); return; }
+          if (!cellOf(r, key)) { skipped.push(id + ": " + label + " cannot be set (a draft, or never admitted)."); return; }
+          want(r, key, col.text, text);
+          return;
+        }
         if (raw === "-" || raw === "–") raw = "—";  // no status yet, as a keyboard or a spreadsheet types it
         var val = choices(key).filter(function (v) { return v.toLowerCase() === raw.toLowerCase(); })[0];
         if (!val) { skipped.push(id + ": \"" + typed + "\" is not a value of " + head[key].dataset.label + "."); return; }
         var el = cellOf(r, key);
         if (!el) { skipped.push(id + ": " + head[key].dataset.label + " cannot be set (a draft, or never admitted)."); return; }
         if (el.hasAttribute("data-ap-fixed")) { skipped.push(id + ": " + head[key].dataset.label + " is fixed: its Review Robin session has opened."); return; }
-        var k = idOf(r) + "|" + key;
-        if (!(k in wanted)) { wanted[k] = { row: r, key: key, vals: [] }; order.push(k); }
-        if (wanted[k].vals.indexOf(val) < 0) wanted[k].vals.push(val);
+        want(r, key, "", val);
       });
     });
     var changes = [];
     order.forEach(function (k) {
       var w = wanted[k], el = cellOf(w.row, w.key);
+      if (w.vals.length > 1 && w.text) {
+        skipped.push(idOf(w.row) + ": " + head[w.key].dataset.label + ": " + TEXT_NAMES[w.text] + " given more than one text, left as is.");
+        return;
+      }
       if (w.vals.length > 1) {
         skipped.push(idOf(w.row) + ": " + head[w.key].dataset.label + " given more than one value (" + w.vals.join(", ") + "), left as is.");
         return;
       }
+      var had = el.closest("td").dataset[w.text] || "";
+      if (w.text) { if (had !== w.vals[0]) changes.push({ row: w.row, key: w.key, text: w.text, from: had, to: w.vals[0] }); return; }
       if (el.dataset.v !== w.vals[0]) changes.push({ row: w.row, key: w.key, from: el.dataset.v, to: w.vals[0], how: "csv" });
     });
     if (unknown.length) skipped.unshift("Not in this exercise, ignored: " + unknown.join(", ") + ".");
@@ -1134,20 +1231,31 @@
     });
     // The rows in view, in the shape an upload reads (AD-66): a cell a
     // spreadsheet would run as a formula is guarded, as Panels' csvCell;
-    // a lone "-" (no status) is not one.
+    // a lone "-" (no status) is not one. A text is guarded wherever the
+    // upload would read it as something else: a guard, or a cleared cell.
     root.querySelector("[data-ap-csv-down]").addEventListener("click", function () {
       function q(v) {
         if (v !== "-" && /^[=+\-@\t\r]/.test(v)) v = "'" + v;
+        return quoted(v);
+      }
+      function qText(v) { return quoted(/^'*([=+\-@\t\r]|–$)/.test(v) ? "'" + v : v); }
+      function quoted(v) {
         return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
       }
-      var lines = [["Application ID", "Applicant", "Email", "Status"].concat(heads.map(function (h) { return h.dataset.label; })).map(q).join(",")];
+      // A column per gate and outcome, each outcome's texts after it.
+      function perHead(value, text) {
+        return heads.reduce(function (all, h) {
+          return all.concat([value(h)], h.dataset.kind === "outcome" ? TEXTS.map(function (t) { return text(h, t); }) : []);
+        }, []);
+      }
+      var lines = [["Application ID", "Applicant", "Email", "Status"].concat(perHead(function (h) { return h.dataset.label; }, textHeader)).map(q).join(",")];
       rows.forEach(function (r) {
         if (r.hidden || r.dataset.status === "Entry") return;  // no dossier yet: nothing to key
-        var cells = [idOf(r), whoOf(r), r.querySelector(".ap-mail").textContent, r.dataset.appState || r.dataset.status].concat(heads.map(function (h) {
+        var cells = [idOf(r), whoOf(r), r.querySelector(".ap-mail").textContent, r.dataset.appState || r.dataset.status].concat(perHead(function (h) {
           // "-" for no status: plain ASCII survives a spreadsheet's round trip.
           var el = cellOf(r, h.dataset.col); return el ? (el.dataset.v === "—" ? "-" : el.dataset.v) : "";
-        }));
-        lines.push(cells.map(q).join(","));
+        }, function (h, t) { return { text: r.querySelector('[data-cell="' + h.dataset.col + '"]').dataset[t] || "" }; }));
+        lines.push(cells.map(function (v) { return v.text === undefined ? q(v) : qText(v.text); }).join(","));
       });
       var a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n") + "\n"], { type: "text/csv" }));

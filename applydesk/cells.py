@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import CursorResult, select, update
+from sqlalchemy import ColumnElement, CursorResult, select, update
 from sqlalchemy.orm import Session
 
 from applydesk import audit, clock, db, exercise_lock, process_store, sample_data, stages, standing
@@ -35,6 +35,7 @@ from applydesk.models import (
     Outcome,
     OutcomeDecision,
     OutcomeRelease,
+    OutcomeText,
     OutcomeValue,
     Person,
     ResultChange,
@@ -390,6 +391,58 @@ class Release:
     reason: str = ""
 
 
+#: The longest a note or a next steps text may be, in characters.
+TEXT_MAX = 2000
+
+
+@dataclass(frozen=True)
+class Texts:
+    """What an applicant reads under a result (segment AD7A, R7)."""
+
+    note: str = ""
+    next_steps: str = ""
+
+
+@dataclass(frozen=True)
+class TextChange:
+    """An outcome's texts for one row as a Lock sends them, both whole."""
+
+    row: str
+    key: str
+    texts: Texts
+
+
+def _tidy(text: str) -> str:
+    """A text as it is kept: its line breaks alike, no space around it."""
+    return text.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def texts_of(exercise_id: str, dossier: str = "") -> dict[tuple[str, str], Texts]:
+    """Every text of an exercise's live outcomes, by Dossier ID and the
+    outcome's key: for operators, and the applicant's own (`results.mine`,
+    which names its ``dossier``). Kept off `stages.Cell`, which evaluators'
+    pages read too."""
+    session = db.new_session()
+    try:
+        where = Exercise.public_id == exercise_id
+        return _texts(session, where & (Dossier.public_id == dossier) if dossier else where)
+    finally:
+        session.close()
+
+
+def _texts(session: Session, where: ColumnElement[bool]) -> dict[tuple[str, str], Texts]:
+    return {
+        (dossier, key): Texts(note, next_steps)
+        for dossier, key, note, next_steps in session.execute(
+            select(Dossier.public_id, Outcome.key, OutcomeText.note, OutcomeText.next_steps)
+            .join(Dossier, Dossier.id == OutcomeText.dossier_id)
+            .join(Outcome, Outcome.id == OutcomeText.outcome_id)
+            .join(Exercise, Exercise.id == Outcome.exercise_id)
+            .where(where, Outcome.retired_at.is_(None))
+        )
+    }
+
+
 #: Process's audiences (``workflow.APPLICANTS`` / ``EVALUATORS``) as a
 #: release row names them (`process_store._AUDIENCES`).
 RELEASE_AUDIENCE = {"Applicants": "applicants", "Evaluators": "reviewers"}
@@ -426,12 +479,18 @@ def _reached(
 @dataclass(frozen=True)
 class _Replaced:
     """A result people can read before a Lock: its dossier's ID, its
-    outcome's key, its value, and the value the Lock leaves there."""
+    outcome's key, its value and texts, and those the Lock leaves there."""
 
     dossier: str
     key: str
     was: str
     now: str
+    texts: Texts
+    new_texts: Texts
+
+    @property
+    def differs(self) -> bool:
+        return (self.was, self.texts) != (self.now, self.new_texts)
 
 
 def _open_releases(
@@ -458,10 +517,13 @@ def _replaced(
     columns: dict[str, stages.Gate | stages.Outcome],
     rows: dict[str, stages.Row],
     after: dict[str, dict[str, stages.Cell]],
-    open_now: frozenset[str],
+    open_now: dict[str, dict[str, datetime]],
+    texts: dict[tuple[str, str], Texts],
+    new_texts: dict[tuple[str, str], Texts],
 ) -> list[_Replaced]:
     """Every result showing in an outcome of ``open_now``, with what the
-    Lock leaves in its place."""
+    Lock leaves in its place. Texts are applicants' to read, so changing one
+    on a release that does not reach them corrects nothing."""
     out: list[_Replaced] = []
     for key in sorted(open_now):
         column = columns.get(key)
@@ -470,7 +532,12 @@ def _replaced(
         for row_key, row in rows.items():
             was = row.cells.get(key, stages.Cell("")).value
             if was in column.values and row.dossier.public_id:
-                out.append(_Replaced(row.dossier.public_id, key, was, after[row_key][key].value))
+                pair = (row.dossier.public_id, key)
+                before = texts.get(pair, Texts())
+                now = after[row_key][key].value
+                read = "applicants" in open_now[key]
+                then = new_texts.get(pair, before) if read else before
+                out.append(_Replaced(*pair, was, now, before, then))
     return out
 
 
@@ -510,6 +577,8 @@ def _keep_replaced(
                 outcome_id=decision.outcome_id,
                 value_id=decision.value_id,
                 label=r.was,
+                note=r.texts.note,
+                next_steps=r.texts.next_steps,
                 to_applicant="applicants" in opened,
                 shown_from=max(since, clock.aware(decision.result_at or since)),
                 shown_until=now,
@@ -518,6 +587,45 @@ def _keep_replaced(
                 changed_by_id=by,
             )
         )
+
+
+def _keep_texts(
+    session: Session, dossier_id: int, outcome_id: int, text: Texts, now: datetime, by: int | None
+) -> None:
+    """One outcome's texts for one dossier. The result they stand under
+    became what it is ``now`` (`results.mine`), when they change."""
+    held = session.scalar(
+        select(OutcomeText).where(
+            OutcomeText.dossier_id == dossier_id, OutcomeText.outcome_id == outcome_id
+        )
+    )
+    if text == (Texts(held.note, held.next_steps) if held else Texts()):
+        return
+    if held is None:
+        session.add(
+            OutcomeText(
+                dossier_id=dossier_id,
+                outcome_id=outcome_id,
+                note=text.note,
+                next_steps=text.next_steps,
+                set_by_id=by,
+                set_at=now,
+            )
+        )
+    elif text == Texts():
+        session.delete(held)
+    else:
+        held.note, held.next_steps, held.set_by_id, held.set_at = (
+            text.note,
+            text.next_steps,
+            by,
+            now,
+        )
+    session.execute(
+        update(OutcomeDecision)
+        .where(OutcomeDecision.dossier_id == dossier_id, OutcomeDecision.outcome_id == outcome_id)
+        .values(result_at=now)
+    )
 
 
 def save(
@@ -533,6 +641,7 @@ def save(
     release_fixed: Callable[[stages.Outcome], str] = lambda o: "",
     waiting: frozenset[str] = frozenset(),
     reason: str = "",
+    texts: tuple[TextChange, ...] = (),
 ) -> int:
     """A Lock's changed cells, kept in one go (segment AD2H rung 4): each
     refused, and nothing written, for a page opened before the grid's last
@@ -549,8 +658,11 @@ def save(
     ``waiting`` names the outcomes whose release was still to open on the
     page: one open by now is refused any change (segment AD7A).
 
-    A result people can already read is not changed or hidden without a
-    reason (R4, R5): ``reason`` for the values changed, a release's own for
+    Its ``texts``, the note and next steps under a result (R7), are kept
+    whatever the cell holds, reached or not; both blank clears them.
+
+    A result people can already read, its texts included, is not changed or
+    hidden without a reason (R4, R5): ``reason`` for the values changed, a release's own for
     its withdrawal. Each is kept as it read (`ResultChange`). Audited as one
     ``cell.saved``; the new revision. Flushes."""
     now = clock.aware(at)
@@ -592,6 +704,20 @@ def save(
             raise Refused(f"Not saved: “{change.value}” is not a value of {column.label}.")
         was = after[change.row].get(change.key, stages.Cell(""))
         after[change.row][change.key] = stages.Cell(change.value, was.note, was.result)
+    new_texts: dict[tuple[str, str], Texts] = {}
+    for text in texts:
+        row, column = rows.get(text.row), columns.get(text.key)
+        if row is None or not isinstance(column, stages.Outcome):
+            raise Refused("Not saved: the table has moved on. Reload to see it.")
+        if not row.dossier.enterable or not row.dossier.public_id:
+            raise Refused(f"Not saved: {text.row} cannot be set.")
+        tidy = Texts(_tidy(text.texts.note), _tidy(text.texts.next_steps))
+        if max(len(tidy.note), len(tidy.next_steps)) > TEXT_MAX:
+            raise Refused(
+                f"Not saved: a text of {column.label} for {text.row} is longer than"
+                f" {TEXT_MAX:,} characters."
+            )
+        new_texts[(row.dossier.public_id, text.key)] = tidy
     for release in releases:
         outcome = columns.get(release.key)
         if not isinstance(outcome, stages.Outcome):
@@ -609,7 +735,7 @@ def save(
                 f"Not saved: the time set for {outcome.label} has passed. Set a later one,"
                 " or release it now."
             )
-    for key in sorted({c.key for c in changes} | {r.key for r in releases}):
+    for key in sorted({c.key for c in (*changes, *releases, *texts)}):
         outcome = columns[key]
         if key in waiting and isinstance(outcome, stages.Outcome) and outcome.released:
             raise Refused(
@@ -626,8 +752,9 @@ def save(
                 f"Not saved: give a reason for withdrawing {columns[key].label}. Its results"
                 " are released."
             )
-    replaced = _replaced(columns, rows, after, frozenset(open_now))
-    corrected = [r for r in replaced if r.key not in gone and r.now != r.was]
+    held_texts = _texts(session, Exercise.id == exercise.id) if open_now else {}
+    replaced = _replaced(columns, rows, after, open_now, held_texts, new_texts)
+    corrected = [r for r in replaced if r.key not in gone and r.differs]
     if corrected and not reason.strip():
         n = len(corrected)
         raise Refused(
@@ -754,6 +881,11 @@ def save(
                 now,
             )
         outcome_n += 1
+    session.flush()  # a decision made above is dated below too
+    for (dossier, key), text in new_texts.items():
+        if key not in outcomes:
+            raise Refused("Not saved: the table has moved on. Reload to see it.")
+        _keep_texts(session, dossier_ids[dossier], outcomes[key].id, text, now, by)
     released = withdrawn = 0
     for release in releases:
         outcome_row = outcomes.get(release.key)
@@ -817,6 +949,7 @@ def save(
             released=released,
             withdrawn=withdrawn,
             corrected=len(corrected),
+            texts=len(new_texts),
         ),
     )
     if gate_n:

@@ -9,7 +9,7 @@ from datetime import datetime
 
 from sqlalchemy import select
 
-from applydesk import clock, db, process_store, sample_data, stages
+from applydesk import cells, clock, db, process_store, sample_data, stages
 from applydesk.models import (
     Dossier,
     Exercise,
@@ -26,13 +26,16 @@ class Result:
     """One outcome's result as its applicant reads it. One withdrawn has no
     ``value`` and ``withdrawn``, the day; one that differs from what they
     could read before has ``corrected``, the day and time; any other
-    ``released``, the day."""
+    ``released``, the day. ``note`` and ``next_steps`` are what the operator
+    wrote to them, "" for none (R7)."""
 
     label: str
     value: str = ""
     released: str = ""
     corrected: str = ""
     withdrawn: str = ""
+    note: str = ""
+    next_steps: str = ""
 
 
 def _day(at: datetime, zone: str | None) -> str:
@@ -48,6 +51,8 @@ def mine(exercise_id: str, public_id: str) -> tuple[Result, ...]:
     row = stages.row_of(plan, public_id)
     if row is None or not row.dossier.public_id or not row.dossier.enterable:
         return ()
+    # Before the releases: one withdrawn meanwhile shows no text written since.
+    texts = cells.texts_of(exercise_id, row.dossier.public_id)
     session = db.new_session()
     try:
         exercise = session.scalar(select(Exercise).where(Exercise.public_id == exercise_id))
@@ -100,12 +105,19 @@ def mine(exercise_id: str, public_id: str) -> tuple[Result, ...]:
             cell, was = row.cells.get(c.key), last.get(c.key)
             if c.key in opened and cell and cell.value in c.values:
                 since = max(opened[c.key], clock.aware(result_at.get(c.key) or opened[c.key]))
-                if was is not None and was.label != cell.value:
-                    out.append(
-                        Result(c.label, cell.value, corrected=clock.day_and_time(since, zone))
+                text = texts.get((row.dossier.public_id, c.key), cells.Texts())
+                said = (cell.value, text.note, text.next_steps)
+                corrected = was is not None and (was.label, was.note, was.next_steps) != said
+                out.append(
+                    Result(
+                        c.label,
+                        cell.value,
+                        released="" if corrected else clock.short_at(since, zone),
+                        corrected=clock.day_and_time(since, zone) if corrected else "",
+                        note=text.note,
+                        next_steps=text.next_steps,
                     )
-                else:
-                    out.append(Result(c.label, cell.value, released=clock.short_at(since, zone)))
+                )
             elif was is not None and was.kind == "withdrawn":
                 out.append(Result(c.label, withdrawn=_day(was.shown_until, zone)))
         # One since removed on Process still says so, after the rest: it has no
@@ -136,6 +148,8 @@ class Before:
     kind: str
     by: str
     reason: str
+    note: str = ""
+    next_steps: str = ""
 
 
 def before(exercise_id: str, dossier_id: str) -> tuple[Before, ...]:
@@ -151,6 +165,8 @@ def before(exercise_id: str, dossier_id: str) -> tuple[Before, ...]:
                 "Corrected" if change.kind == "corrected" else "Withdrawn",
                 (person.display_name or person.email or "") if person else "",
                 change.reason,
+                change.note,
+                change.next_steps,
             )
             for change, outcome, person, zone in session.execute(
                 select(ResultChange, Outcome.label, Person, Exercise.timezone)
