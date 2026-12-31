@@ -223,7 +223,7 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # was outstanding, and reopens it.
     "exercise.closed": EventSchema(_EXERCISE | {"counts", "reason"}),
     "exercise.reopened": EventSchema(_EXERCISE),
-    "exercise.deleted": EventSchema(_EXERCISE),
+    "exercise.deleted": EventSchema(_EXERCISE | {"counts"}),
     "exercise.duplicated": EventSchema(_EXERCISE | {"refs"}),
     # An Admin or the super-admin taking up an exercise as an Owner (AD2M).
     "exercise.adopted": EventSchema(_EXERCISE | {"refs", "context"}),

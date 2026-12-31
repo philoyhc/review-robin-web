@@ -156,6 +156,15 @@ def test_an_archive_asks_before_it_deletes_pictures(page: Page) -> None:
     # Put away, it asks afresh.
     ask.get_by_role("button", name="Keep it").click()
     expect(ask).to_be_hidden()
+    # A delete asks the same (the author, 2026-12-31).
+    panel.get_by_role("checkbox", name="Yes, delete").check()
+    delete = panel.get_by_role("button", name="Delete", exact=True)
+    delete.click()
+    expect(ask).to_contain_text("The exercise leaves every page; its audit trail stays.")
+    expect(ask).not_to_contain_text("Restore", use_inner_text=True)
+    expect(ask.get_by_role("button", name="Delete with its pictures")).to_be_disabled()
+    ask.get_by_role("button", name="Keep it").click()
+    expect(delete).to_be_focused()
     archive.click()
     ask.get_by_role("checkbox", name="Delete the 2 pictures").check()
     go.click()
@@ -163,3 +172,34 @@ def test_an_archive_asks_before_it_deletes_pictures(page: Page) -> None:
     session = db.new_session()
     assert set(session.scalars(select(ApplicationPhoto.content))) == {None}
     session.close()
+
+
+def test_a_delete_with_pictures_ticked_goes_through(page: Page) -> None:
+    session = db.new_session()
+    row = session.scalars(select(Exercise).where(Exercise.public_id == "wa9juxbc2t")).one()
+    app = session.scalars(select(Application).where(Application.exercise_id == row.id)).first()
+    assert app is not None
+    session.add(
+        ApplicationPhoto(
+            application_id=app.id,
+            question_key="q901",
+            file_name="a.jpg",
+            kept_as="photo",
+            content_type="image/jpeg",
+            width=480,
+            height=600,
+            sha256="a",
+            content=b"x",
+        )
+    )
+    session.commit()
+    session.close()
+    page.goto(LOBBY)
+    panel = page.locator("[data-lb-panel]")
+    _tick(page, "RA-2027")
+    panel.get_by_role("checkbox", name="Yes, delete").check()
+    panel.get_by_role("button", name="Delete", exact=True).click()
+    ask = panel.locator("[data-lb-ask]")
+    ask.get_by_role("checkbox", name="Delete the picture").check()
+    ask.get_by_role("button", name="Delete with its pictures").click()
+    expect(page.locator("[data-nx-said]")).to_have_text("Deleted.")

@@ -885,7 +885,7 @@ class ApplicationPhoto(Base):
     key. The original upload is never kept. A draft's photo is replaced in
     place and removed outright, as it was never submitted (AD4E, Judgment
     calls); a submitted application's is kept with its answers until its
-    exercise is archived, when ``content`` goes for good and ``deleted_at`` is
+    exercise is archived or deleted, when ``content`` goes for good and ``deleted_at`` is
     set, the rest of the row staying (segment AD3, R9)."""
 
     __tablename__ = "application_photo"
