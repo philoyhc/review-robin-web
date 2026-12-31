@@ -70,6 +70,25 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   *Awarded*, tick its *Released*, *Lock*: both are dated today. *Download
   all (ZIP)* on Extract data has today's date in its name.
 
+### Results out and waiting (AD7A)
+
+On *Residence Arts Fund 2027*.
+
+- [ ] **One released, one waiting.** Home's timeline has *Shortlisting*
+  released and *Award* with *opens* and when. *Switch to Divya Petrova* and
+  open it at `/applydesk/me`: *Shortlisted*, a note and next steps; nothing
+  of an award.
+- [ ] **It opens by itself.** Back as Local Operator, on Dossiers, *Unlock*
+  and set *Award*'s time two minutes ahead, *Lock*. As Divya Petrova, reload
+  their page before and after it: *Awarded* appears after, with nothing
+  pressed.
+- [ ] **Whom a release reaches.** On *Community Project Grant 2027*'s
+  Process, open Award's *When released*: ticking *Send email* for Evaluators
+  ticks their *Update timeline*, and unticking that unticks both. Untick all
+  four: the head reads *Reaches nobody*. *Save*. On Dossiers, *Unlock*:
+  Award's *Released* stays off, and its title says why. Put back Applicants'
+  two ticks and *Save*.
+
 ### Buttons that wait for their tick (AD3, after its checks)
 
 - [ ] *Close exercise* on Home, with something outstanding, is off until *Close

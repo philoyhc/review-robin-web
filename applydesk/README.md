@@ -32,6 +32,9 @@ by posting what the pages post:
 - **Peer Mentor Reports 2027**: *Create dossiers*, then a published Form open
   for 30 days that draws on the dossiers' fields; three people, Local Operator
   among them, two dossiers each, none applied for yet.
+- **Residence Arts Fund 2027**: a closed Form, six applications, and two
+  outcomes: *Shortlisting* released, with a note to the second fake account,
+  and *Award* waiting to open at 09:00 a week after the seeding.
 - Each has two panels, *Readers* (Local Operator among them) and *Mentors*.
 
 New capabilities add a scenario as they land. The tests keep the sample

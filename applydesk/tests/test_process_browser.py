@@ -786,7 +786,14 @@ def test_an_outcome_and_the_form_hold_sub_cards_that_say_what_they_hold(page: Pa
     o1.locator('[data-pc="value"]').first.fill("Long-listed")
     assert said(o1, "values") == "Long-listed · Not shortlisted"
     o1.locator('[data-rel="evaluators-email"]').check()
-    assert said(o1, "release").endswith("Evaluators: email")
+    # An email needs its release to reach them (AD7A, R8): one ticks both.
+    assert said(o1, "release").endswith("Evaluators: timeline, email")
+    o1.locator('[data-rel="evaluators-timeline"]').uncheck()
+    assert not o1.locator('[data-rel="evaluators-email"]').is_checked()
+    o1.locator('[data-rel="applicants-email"]').uncheck()
+    assert said(o1, "release") == "Applicants: timeline"
+    o1.locator('[data-rel="applicants-timeline"]').uncheck()
+    assert said(o1, "release") == "Reaches nobody"
     form = page.locator('.pc-item[data-item="form"]')
     _open(form.locator("xpath=ancestor::article[1]"))
     form.locator('[data-gsec="emails"] > summary').click()
@@ -1048,7 +1055,7 @@ def test_an_outcome_s_release_is_set_per_audience(page: Page) -> None:
     groups = o1.locator(".pc-aud")
     assert groups.locator(".pc-aud-h").all_inner_texts() == ["Applicants", "Evaluators"]
     assert _checks(o1) == [True, True, False, False]
-    assert _checks(_item(page, "o2")) == [True, True, False, True]
+    assert _checks(_item(page, "o2")) == [True, True, True, True]
     assert o1.locator("select[data-rel-template]").count() == 0
     assert o1.locator(".pc-hint a").get_attribute("href") == (
         f"/applydesk/operator/exercises/{_fellowship.EX}/emails"

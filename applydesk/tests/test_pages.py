@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from types import SimpleNamespace
@@ -1411,6 +1412,28 @@ def test_an_owed_email_holds_back_only_a_release_to_come() -> None:
     assert by_title["Selection"].blocked == (
         "Not ready: its emails to applicants and evaluators are not written"
     )
+
+
+def test_an_outcome_that_reaches_nobody_is_not_ready_to_release(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Segment AD7A (R8): Next step says what Dossiers would refuse."""
+    ex = sample_data.exercise(EX)
+    plan = stages.plan_of(EX)
+    assert ex is not None and plan is not None
+    rounds = tuple(
+        replace(
+            r,
+            columns=tuple(
+                replace(c, reaches=()) if isinstance(c, stages.Outcome) else c for c in r.columns
+            ),
+        )
+        for r in plan.stages
+    )
+    monkeypatch.setattr(stages, "plan_of", lambda _: replace(plan, stages=rounds))
+    by_title = {s.title: s for s in workflow.steps(ex)}
+    assert by_title["Shortlisting"].blocked == ""  # released
+    assert by_title["Selection"].blocked == "Not ready: it reaches nobody"
 
 
 def test_is_operator_follows_the_allowlist(monkeypatch: pytest.MonkeyPatch) -> None:

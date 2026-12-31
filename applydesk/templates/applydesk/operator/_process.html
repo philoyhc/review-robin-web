@@ -1059,7 +1059,7 @@
       var got = (ticked(aud + "-timeline") ? ["timeline"] : []).concat(ticked(aud + "-email") ? ["email"] : []);
       return got.length ? aud[0].toUpperCase() + aud.slice(1) + ": " + got.join(", ") : "";
     }).filter(Boolean);
-    sum("release", rel.length ? rel.join(" · ") : "Nothing sent");
+    sum("release", rel.length ? rel.join(" · ") : "Reaches nobody");
   }
   // What each rule reads amiss, by its column's key: the server's to say
   // (ruling 78, applydesk/rules.py's checks), asked after each edit and
@@ -1718,6 +1718,12 @@
 
   list.addEventListener("change", function (e) {
     if (e.target.matches('[data-pc="kind"]')) { setKind(e.target.closest(".pc"), e.target); return; }
+    // An email needs its release to reach them (segment AD7A, R8): ticking
+    // one ticks both, unticking the other unticks both.
+    var rel = /^(applicants|evaluators)-(timeline|email)$/.exec(e.target.getAttribute("data-rel") || "");
+    if (rel && e.target.checked === (rel[2] === "email")) {
+      e.target.closest("[data-pc-release]").querySelector('[data-rel="' + rel[1] + (rel[2] === "email" ? "-timeline" : "-email") + '"]').checked = e.target.checked;
+    }
     if (e.target.matches("input[data-rel]")) { heads(e.target.closest(".pc")); return; }
     ruleEvent(e);
   });
@@ -2117,6 +2123,7 @@
     return {
       key: item.dataset.key, label: field(item, "item-name"), due: field(item, "due"),
       values: valuesOf(item), value_keys: valueKeysOf(item), weights: w, rule: ruleOf(item),
+      applicants_timeline: checked(item, "applicants-timeline"), evaluators_timeline: checked(item, "evaluators-timeline"),
       applicants_email: checked(item, "applicants-email"), evaluators_email: checked(item, "evaluators-email")
     };
   }

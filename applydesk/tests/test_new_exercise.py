@@ -1332,6 +1332,8 @@ def test_a_published_stage_s_emails_and_most_per_person_are_refused() -> None:
         "value_keys": ["", ""],
         "weights": {},
         "rule": None,
+        "applicants_timeline": True,
+        "evaluators_timeline": True,
         "applicants_email": True,
         "evaluators_email": False,
     }
@@ -1353,6 +1355,10 @@ def test_a_published_stage_s_emails_and_most_per_person_are_refused() -> None:
     for sent in ticked:
         refused = _post_process(client, made, {"stages": sent})
         assert refused.status_code == 400 and "emails it sends" in refused.json()["error"]
+    # Whom its release reaches is fixed with its stage too (AD7A, R8).
+    unreached = {**kept[1], "outcome": {**outcome, "evaluators_timeline": False}}
+    refused = _post_process(client, made, {"stages": [kept[0], unreached]})
+    assert refused.status_code == 400 and "'s settings" in refused.json()["error"]
     more = _post_process(client, made, {"stages": kept, "per_person": 3})
     assert more.status_code == 400 and "Max dossiers per person" in more.json()["error"]
     # Reverted to draft, the emails may change; the maximum once that is saved.

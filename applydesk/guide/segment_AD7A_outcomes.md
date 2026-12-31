@@ -89,6 +89,7 @@ Open.
 
 - **R7 storage (rung 4).** The note and next steps are in a table of their own, `outcome_text`, not in columns on `outcome_decision`: a *Pending* result has no decision row, and its note is kept.
 - **Read at a rung boundary.** Rungs 1 to 3 passed 1,500 changed lines, so `diff-reviewer` read them at rung 3. It found a browser test left failing, the default help contact missing from a withdrawn result, and a downgrade that lost when a timed release opened; all fixed there.
+- **R8 at the build (rung 5).** The ticks are two columns on `outcome`; existing outcomes keep the audiences their emails named, so one that emailed evaluators alone keeps reaching evaluators alone. They are fixed with a published stage's settings, and a change is read at the next release. One still to open follows the ticks as Process saves them (R3), after the cold read of rungs 4 and 5.
 
 ## PR ladder
 

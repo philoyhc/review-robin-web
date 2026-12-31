@@ -32,7 +32,7 @@ What Apply Desk keeps, what a dossier is, and who sees what of it. This file say
 ## 3. What the store does not keep
 
 - **Evaluators' own answers.** They stay in Review Robin. Pulling a gate's final results reads them, works out the gate's results (up to three) and keeps only those, which may include comments joined as text.
-- **Earlier values, but for a submitted application's.** Each submit keeps its answers as a numbered version, which only the exercise's operators can read, on the dossier's page; a replaced picture is not kept, only its fingerprint, and every picture is deleted when its exercise is archived or deleted, leaving its file name, size and when. A released result that is corrected or withdrawn is kept too, with who changed it, when and why, for the exercise's operators on the dossier's page. A result's note and next steps are read by its applicant, once released, and by the exercise's operators; no evaluator's page has them. Saving over a draft's answers, an entry or an outcome's value that is not released replaces it; the audit trail records that a save happened, not the value before. For entries and outcomes it gives only how many cells changed.
+- **Earlier values, but for a submitted application's.** Each submit keeps its answers as a numbered version, which only the exercise's operators can read, on the dossier's page; a replaced picture is not kept, only its fingerprint, and every picture is deleted when its exercise is archived or deleted, leaving its file name, size and when. A released result that is corrected or withdrawn is kept too, with who changed it, when and why, for the exercise's operators on the dossier's page. A result's note and next steps are read by its applicant, once released to applicants, and by the exercise's operators; no evaluator's page has them. Saving over a draft's answers, an entry or an outcome's value that is not released replaces it; the audit trail records that a save happened, not the value before. For entries and outcomes it gives only how many cells changed.
 - **A change applicants are told about** (the closing date, *Results expected*) keeps what it was and what it is now; a change of the form's questions keeps the two versions' numbers.
 - **What is worked out on read:** whom such a change concerns, whether an outcome is *Decided*, a combined result, a notes column, and whether an unsent gate is *Ready*.
 
@@ -42,12 +42,12 @@ What a gate was sent is the exception: each transfer keeps its files as sent, an
 
 - **Who sees what is decided in Apply Desk alone.** Review Robin is sent no visibility setting, observer or release, and being a reviewer there opens no dossier here.
 - **It is set where people read,** on the Visibility page: a view for each gate's evaluators, and two for each outcome, its candidates and its past evaluators. An item carries no audience or start date of its own.
-- **An item is one of:** a form question, a dossier field, a gate's result, a gate's entry with its reason, an outcome's reason. An outcome's value is not an item: its release shows it to the candidate, and a past evaluator is not shown it.
+- **An item is one of:** a form question, a dossier field, a gate's result, a gate's entry with its reason, an outcome's reason. An outcome's value is not an item: a release that reaches applicants shows it to the candidate, and a past evaluator is not shown it.
 - **A new item starts in no view,** and the page flags any item no view shows. There is no separate setting for whether a field is in the dossier.
 - **A ceiling,** on a form question or a dossier field, bars an audience whatever the views say.
 - **A photo is an item like any other,** in a blind exercise too: a photo or screenshot asked for need not identify anyone. An operator who wants a face kept from evaluators leaves it out of their views or sets its ceiling.
 - **A candidate always reads their own submitted form.** Views only add to it.
-- **Release is per audience:** an outcome's release to candidates and its release to evaluators are recorded separately, each with its time. One *Released* switch on Dossiers makes both, for the audiences Process names.
+- **Release is per audience:** an outcome's release to candidates and its release to evaluators are recorded separately, each with its time. One *Released* switch on Dossiers makes both, for the audiences Process ticks *Update timeline* for.
 
 The views' rules are in `applydesk/spec/applications.md` ("The Visibility page"); who is admitted to a dossier, and when, is in `applydesk/spec/permissions.md` ("Who reads which dossier item"). A dossier from *Create dossiers* opens to its evaluators as any other does: its fields, and its submitted application's answers.
 

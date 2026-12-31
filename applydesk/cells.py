@@ -443,11 +443,6 @@ def _texts(session: Session, where: ColumnElement[bool]) -> dict[tuple[str, str]
     }
 
 
-#: Process's audiences (``workflow.APPLICANTS`` / ``EVALUATORS``) as a
-#: release row names them (`process_store._AUDIENCES`).
-RELEASE_AUDIENCE = {"Applicants": "applicants", "Evaluators": "reviewers"}
-
-
 def revision(public_id: str) -> int:
     """How many times the Dossiers grid has been saved: a page sends the
     one it opened at, and a Lock from an older one is refused (`save`)."""
@@ -637,7 +632,6 @@ def save(
     fixed: Callable[[stages.Gate], bool],
     at: datetime,
     releases: tuple[Release, ...] = (),
-    audiences: Callable[[stages.Outcome], tuple[str, ...]] = lambda o: ("applicants",),
     release_fixed: Callable[[stages.Outcome], str] = lambda o: "",
     waiting: frozenset[str] = frozenset(),
     reason: str = "",
@@ -652,9 +646,9 @@ def save(
     dates it.
 
     Its ``releases`` too (rung 5): one on records a release to each of
-    the outcome's ``audiences`` (applicants alone when Process emails no
-    one), refused while ``release_fixed`` gives a reason or for a set time
-    not after ``at``; one off marks them withdrawn, deleting nothing.
+    the audiences the outcome ``reaches``, refused while ``release_fixed``
+    gives a reason or for a set time not after ``at``; one off marks them
+    withdrawn, deleting nothing.
     ``waiting`` names the outcomes whose release was still to open on the
     page: one open by now is refused any change (segment AD7A).
 
@@ -917,7 +911,12 @@ def save(
             held = {}
             withdrawn += 1
             session.flush()
-        for audience in audiences(column) or ("applicants",):
+        reached = [process_store.RELEASE_AUDIENCE[a] for a in column.reaches]
+        # One still waiting for an audience Process has since unticked.
+        for audience in held.keys() - set(reached):
+            if process_store.is_waiting(held[audience], now):
+                held.pop(audience).withdrawn_at = now
+        for audience in reached:
             r = held.get(audience)
             if r is None:
                 opened = True

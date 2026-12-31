@@ -8,7 +8,7 @@ Whichever plan opens that stage takes its rows: it absorbs, rules or drops each,
 
 | ID | Sev | Finding | Where | Fix | Was |
 |---|---|---|---|---|---|
-| AD-09 *Stage tick modelled (R46); the outcome's per-audience ticks Deferred (AD7, R38)* | M | The stage's *Shown to applicants* (always checked) and the outcome's per-audience *Update timeline* ticks set Unsaved but change nothing. The spec contradicts itself (timeline: "not modelled: every stage shows"), and nothing in todo_master tracks it. | Process; `operator/_process_cards.html:301-307,337`; `spec/applications.md` l.223-224 vs l.260-261 | Code: disable them with "Not modelled yet", or remove them. Spec: align. Track in todo_master. | ACT-31, SP-08 |
+| ~~AD-09~~ *Done: the stage tick is modelled (R46), and the outcome's* Update timeline *ticks decide whom its release reaches (AD7A, R8)* | M | The stage's *Shown to applicants* (always checked) and the outcome's per-audience *Update timeline* ticks set Unsaved but change nothing. The spec contradicts itself (timeline: "not modelled: every stage shows"), and nothing in todo_master tracks it. | Process; `operator/_process_cards.html:301-307,337`; `spec/applications.md` l.223-224 vs l.260-261 | Code: disable them with "Not modelled yet", or remove them. Spec: align. Track in todo_master. | ACT-31, SP-08 |
 
 ### 4. Applicant surface
 

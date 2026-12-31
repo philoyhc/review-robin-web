@@ -324,6 +324,60 @@ def test_releases_made_again_run_up_and_down(tmp_path: Path) -> None:
     command.upgrade(config, "head")
 
 
+def test_an_outcome_keeps_whom_its_release_reached(tmp_path: Path) -> None:
+    """AD7A's R8: each outcome reaches whom Process emails for it, or
+    applicants where it emails nobody, as its release did until now."""
+    url = f"sqlite:///{tmp_path / 'r.db'}"
+    config = _config(url)
+    command.upgrade(config, "ad7a3outcometexts")
+    engine = create_engine(url)
+    with engine.begin() as c:
+        c.exec_driver_sql(
+            "INSERT INTO exercise (id, public_id, name, sends_saved, created_at) VALUES"
+            " (1, 'saved', 'A', 1, '2026-11-01'), (2, 'wa9juxbc2t', 'B', 0, '2026-11-01')"
+        )
+        for exercise, first in ((1, 1), (2, 11)):
+            c.exec_driver_sql(
+                "INSERT INTO stage (id, exercise_id, key, position, status, shown) VALUES"
+                f" ({exercise}, {exercise}, 's1', 1, 'draft', 1)"
+            )
+            for n in range(1, 6):
+                c.exec_driver_sql(
+                    "INSERT INTO outcome (id, exercise_id, stage_id, key, label) VALUES"
+                    f" ({first + n - 1}, {exercise}, {exercise}, 'o{n}', 'O{n}')"
+                )
+        for item, to, gone in (
+            ("o1", "Applicants", None),
+            ("o2", "Applicants", None),
+            ("o2", "Evaluators", None),
+            ("o3", "Evaluators", None),
+            ("o4", "Evaluators", "2026-12-01 09:00:00"),
+        ):
+            c.exec_driver_sql(
+                "INSERT INTO email_send (exercise_id, item, audience, retired_at)"
+                " VALUES (1, ?, ?, ?)",
+                (item, to, gone),
+            )
+    command.upgrade(config, "head")
+    with engine.connect() as c:
+        got = {
+            row[0]: (bool(row[1]), bool(row[2]))
+            for row in c.exec_driver_sql(
+                "SELECT id, reaches_applicants, reaches_evaluators FROM outcome"
+            )
+        }
+    assert [got[n] for n in range(1, 6)] == [
+        (True, False),
+        (True, True),
+        (False, True),
+        (True, False),
+        (True, False),
+    ]
+    assert got[11] == (True, False) and got[12] == (True, True)
+    command.downgrade(config, "ad7a3outcometexts")
+    command.upgrade(config, "head")
+
+
 def _fresh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     """A database built by its migration history, as a localhost one is,
     in place of the fixture's (made from the models, with no history)."""
@@ -401,7 +455,12 @@ def test_the_seed_builds_the_scenarios_not_the_samples(
     names = set(session.scalars(select(Exercise.name)))
     ids = set(session.scalars(select(Exercise.public_id)))
     session.close()
-    assert names == {local_seed.OPEN_FORM, local_seed.CREATE_DOSSIERS, local_seed.LATER_FORM}
+    assert names == {
+        local_seed.OPEN_FORM,
+        local_seed.CREATE_DOSSIERS,
+        local_seed.LATER_FORM,
+        local_seed.RESULTS,
+    }
     assert not ids & {e.public_id for e in sample_data.EXERCISES}
     with pytest.raises(SystemExit):
         main(["--owner", "someone@example.edu"])
