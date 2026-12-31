@@ -994,7 +994,7 @@ depth and including literal dynamic imports.
   in pytest's `testpaths`, and `applydesk` in pyright's strict include,
   with a relaxed execution environment for `applydesk/tests`, as each
   application's tests have.
-- Both CI workflows' unit shards run `applydesk/tests`. In `ci-postgres.yml` they run against Postgres: each worker's database is derived from `TEST_DATABASE_URL` as `rrw_ad` and `rrw_ad_gw0` on (`applydesk/tests/conftest.py`), and `applydesk/tests/test_postgres_locks.py` exercises the row locks, which SQLite cannot show. `ci-postgres.yml` also round-trips Apply Desk's history (`upgrade head`, `downgrade base`, `upgrade head`, `check`) on Postgres, beside RRW's and Utilities', sharing the database through its own version table.
+- Both CI workflows' unit shards run `applydesk/tests`. In `ci-postgres.yml` they run against Postgres: each worker's database is derived from `TEST_DATABASE_URL` as `rrw_ad` and `rrw_ad_gw0` on (`applydesk/tests/conftest.py`), and `applydesk/tests/test_postgres_locks.py` exercises the row locks, which SQLite cannot show; `applydesk/tests/test_close_race.py` sends each post route that changes an exercise a post during a close, and fails on a route it neither races nor gives a reason for. `ci-postgres.yml` also round-trips Apply Desk's history (`upgrade head`, `downgrade base`, `upgrade head`, `check`) on Postgres, beside RRW's and Utilities', sharing the database through its own version table.
 - `tools/ci_lanes.py` lists `applydesk/` in `APP_DIRS`: its `docs/`,
   `guide/`, `spec/` and `README.md` are prose, and a change to its code alone
   runs the `applydesk` lane: its own tests, the host's, the prose lane's and
