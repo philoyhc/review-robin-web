@@ -140,6 +140,13 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   *Pending* and untick the column's *Released*: a panel above the table
   asks; *Withdraw*, *Lock*: it says what was saved; *Decided* is gone and
   *Released* reads *Not yet*. Put both back.
+- [ ] **A release at a set time (AD7A).** *Unlock*, tick Selection's
+  *Released* and choose *At a set time*: a past time is refused, a later one
+  reads *Opens …* under the column, and *Lock* keeps it. Home says *opens* and
+  when beside *Pending*; the applicant's page (`/me`) says nothing of it.
+  *Unlock* and untick it: it goes without asking. (A sample's clock is fixed,
+  so it never opens here; on an ordinary exercise, set one a few minutes on
+  and reload after it.) If Selection's *Released* is off, write its emails first.
 - [ ] **Changing a released result (AD7A).** With Shortlisting released,
   *Unlock*, change one of its results and *Lock*: a panel lists it, from and
   to. *Back to the table*, then *Discard changes*.

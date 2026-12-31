@@ -46,7 +46,10 @@ def _item_open(e: Exercise, item: stages.Gate | stages.Outcome) -> str:
     if isinstance(item, stages.Gate):
         state, _ = workflow.gate_sent(e.public_id, item.key)
         return "" if state == "Results in" else f"{item.label or 'a gate'}'s results are not in"
-    return "" if item.released else f"{item.label or 'the outcome'} is not released"
+    name = item.label or "the outcome"
+    if item.opens:  # it opens then whatever is closed meanwhile (segment AD7A)
+        return f"{name} is not released until {item.opens}"
+    return "" if item.released else f"{name} is not released"
 
 
 def outstanding(e: Exercise, st: stages.Stage) -> tuple[str, ...]:
@@ -227,10 +230,11 @@ def cells_locks(e: Exercise) -> Callable[[stages.Gate], Lock]:
 
 def release_lock(e: Exercise, outcome: stages.Outcome) -> Lock:
     """An outcome's Released switch (AD-21): off while an email its release
-    sends is owed on Emails. A release already made can be withdrawn."""
+    sends is owed on Emails. A release already made, or waiting for its
+    time, can be withdrawn."""
     owed = [m.name for m in workflow.outcome_emails(e.public_id, outcome.key) if not m.ok]
     why = "Write its emails on Emails first: " + "; ".join(owed) if owed else ""
-    if outcome.released:
+    if outcome.released or outcome.opens:
         # Withdrawn and released again, it waits on them too (Codex).
         return Lock(False, owed=why)
     return Lock(True, why) if owed else OPEN

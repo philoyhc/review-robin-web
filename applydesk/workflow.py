@@ -834,7 +834,7 @@ def steps(exercise: Exercise) -> tuple[Step, ...]:
                         f"Outcome {c.number}",
                         c.label,
                         "Released" if released else "Pending",
-                        c.released or f"Due {c.due}",
+                        c.released or (f"Opens {c.opens}" if c.opens else f"Due {c.due}"),
                         "" if released else "Decided on Dossiers",
                         "" if released else "Release…",
                         released,

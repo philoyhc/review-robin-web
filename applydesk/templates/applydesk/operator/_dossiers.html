@@ -77,17 +77,17 @@
   {% if cols %}
   {# What a release, its withdrawal and a change to released results ask
      first (segment AD7A), in place of a browser prompt, which holds
-     neither a time nor a list. One at a time; Esc is its Cancel. The set
-     time and the reasons are placeholders until their rungs. #}
+     neither a time nor a list. One at a time; Esc is its Cancel. The
+     reasons are placeholders until their rung. #}
   <section class="card ap-panel ap-ask" data-ap-ask="release" hidden aria-labelledby="ap-rel-h" tabindex="-1">
     <h2 id="ap-rel-h" data-ap-ask-title></h2>
     <p class="ap-ask-warn" data-ap-ask-open hidden></p>
     <p class="muted">Who it reaches, and any email, are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>. <em>Lock</em> saves it; no email is sent yet.</p>
     <fieldset class="ap-ask-when"><legend>Opens</legend>
       <label class="ap-check"><input type="radio" name="ap-opens" value="now" data-ap-opens checked> Now, when you <em>Lock</em></label>
-      <label class="ap-check"><input type="radio" name="ap-opens" value="at" data-ap-opens disabled> At a set time</label>
-      <input class="fc-in" type="datetime-local" data-ap-opens-at aria-label="Opens at" disabled>
-      <span class="muted">Setting a time does not work yet.</span>
+      <label class="ap-check"><input type="radio" name="ap-opens" value="at" data-ap-opens> At a set time</label>
+      <input class="fc-in" type="datetime-local" data-ap-opens-at aria-label="Opens at" min="{{ form_now }}" max="2999-12-31T23:59" required disabled>
+      <span class="muted">In the exercise’s time zone, {{ zone_text }}. Until then only operators see it.</span>
     </fieldset>
     <div class="btnrow"><button class="btn btn-primary" type="button" data-ap-ask-yes>Release</button><button class="btn btn-secondary" type="button" data-ap-ask-no>Cancel</button></div>
   </section>
@@ -163,8 +163,8 @@
             {% if c.weights %}<span class="ap-weights">{% for k, w in c.weights if w %}{{ result_label(k) }} {{ (w * 100) | round | int }}%{{ " · " if not loop.last }}{% endfor %}</span>{% endif %}
             {% set rt = rule_text(plan, c) %}<span class="ap-rule-line" tabindex="0" title="{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}">{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}</span>
             {% set rl = release_lock(c) %}
-            <label class="ap-rel"{% if rl.fixed %} title="{{ rl.reason }}"{% endif %}><input type="checkbox" data-ap-release="{{ c.label }}" data-ap-locks disabled{% if rl.fixed %} data-ap-fixed="{{ rl.reason }}"{% endif %}{% if rl.owed %} data-ap-owed="{{ rl.owed }}"{% endif %} aria-label="Released: {{ c.label }}"{% if c.released %} checked{% endif %}> Released</label>
-            <span class="ap-relnote{{ ' ap-relnote-on' if c.released }}" data-ap-relnote>{{ c.released or "Not yet" }}</span>
+            <label class="ap-rel"{% if rl.fixed %} title="{{ rl.reason }}"{% endif %}><input type="checkbox" data-ap-release="{{ c.label }}" data-ap-locks disabled{% if rl.fixed %} data-ap-fixed="{{ rl.reason }}"{% endif %}{% if rl.owed %} data-ap-owed="{{ rl.owed }}"{% endif %} aria-label="Released: {{ c.label }}"{% if c.opens_at %} data-opens="{{ local_value(c.opens_at) }}"{% endif %}{% if c.released or c.opens %} checked{% endif %}> Released</label>
+            <span class="ap-relnote{{ ' ap-relnote-on' if c.released or c.opens }}" data-ap-relnote>{{ c.released or ("Opens " ~ c.opens if c.opens else "Not yet") }}</span>
           </th>
           {% endif %}
         {% endfor %}{% endfor %}
@@ -342,7 +342,7 @@
     });
     var rels = Array.prototype.map.call(root.querySelectorAll("[data-ap-release]"), function (c) {
       var note = c.closest("th").querySelector("[data-ap-relnote]");
-      return { box: c, on: c.checked, note: note.textContent };
+      return { box: c, on: c.checked, opens: c.dataset.opens || "", note: note.textContent };
     });
     return { cells: cells, rels: rels };
   }
@@ -393,19 +393,25 @@
     });
     return out;
   }
-  // The releases Lock saves (rung 5): each switched since Unlock.
+  // The releases Lock saves (rung 5): each switched, or given another time
+  // (segment AD7A), since Unlock.
   function relChanges() {
     var out = [];
     state().rels.forEach(function (c, i) {
-      if (c.on !== base.rels[i].on) out.push({ key: c.box.closest("th").dataset.col, on: c.on });
+      if (c.on !== base.rels[i].on || c.opens !== base.rels[i].opens) out.push({ key: c.box.closest("th").dataset.col, on: c.on, opens: c.opens });
     });
     return out;
+  }
+  // The outcomes whose release was still to open at Unlock: one that has
+  // opened since is not this Lock's to change (the server's check).
+  function stillWaiting() {
+    return base.rels.filter(function (c) { return c.on && c.opens; }).map(function (c) { return c.box.closest("th").dataset.col; });
   }
   var saving = false, sending = 0;  // sending: returns and removals under way
   // The page's own prompts (segment AD7A): one at a time, above the table.
   // ``yes`` runs once its button is pressed; Cancel, Esc and a change to
   // the table each drop it.
-  var asking = null;
+  var asking = null, lastOpens = {};  // lastOpens: the time each release taken off here had
   function ask(which, title, from, yes) {
     dropAsk();
     var panel = root.querySelector('[data-ap-ask="' + which + '"]');
@@ -426,17 +432,30 @@
     panel.querySelector("[data-ap-ask-no]").addEventListener("click", function () { dropAsk(true); });
     panel.querySelector("[data-ap-ask-yes]").addEventListener("click", function () {
       if (!asking || saving || !unlocked) return;
+      var at = panel.querySelector("[data-ap-opens-at]");
+      if (at && !at.disabled && !at.reportValidity()) return;
       var yes = asking.yes;
       dropAsk(true);
       yes();
     });
     panel.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); dropAsk(true); } });
   });
+  // A release's set time (segment AD7A), "" for at once: kept on its box as
+  // the field holds it, and worded as the server words it.
+  function setOpens(box, at) { if (at) box.dataset.opens = at; else delete box.dataset.opens; }
+  function opensText(at) {
+    return "Opens " + (+at.slice(8, 10)) + " " + MONTHS[+at.slice(5, 7) - 1] + " " + at.slice(0, 4) + ", " + at.slice(11, 16);
+  }
+  root.querySelectorAll("[data-ap-opens]").forEach(function (r) { r.addEventListener("change", drawOpens); });
+  function drawOpens() {
+    var at = root.querySelector("[data-ap-opens-at]");
+    at.disabled = !root.querySelector('[data-ap-opens][value="at"]').checked;
+  }
   // The results people can already read that this Lock would change: an
   // outcome released when unlocked and still so, a cell that held a value.
   function corrections() {
     var live = {}, out = [];
-    base.rels.forEach(function (r) { if (r.on && r.box.checked) live[r.box.closest("th").dataset.col] = true; });
+    base.rels.forEach(function (r) { if (r.on && !r.opens && r.box.checked && !r.box.dataset.opens) live[r.box.closest("th").dataset.col] = true; });
     state().cells.forEach(function (c, i) {
       var key = c.td.dataset.cell, b = base.cells[i];
       if (!live[key] || undecided(b.v || "") || c.v === b.v) return;
@@ -496,7 +515,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent, releases: rels })
+      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent, releases: rels, waiting: stillWaiting() })
     }).then(function (r) { return r.json().then(function (got) { return [r.ok, got]; }, function () { return [false, {}]; }); })
       .then(function (got) {
         saving = false;
@@ -548,6 +567,7 @@
       var note = c.box.closest("th").querySelector("[data-ap-relnote]");
       note.textContent = c.note;
       note.classList.toggle("ap-relnote-on", c.on);
+      setOpens(c.box, c.opens);
     });
     recount();
     said.textContent = "Changes undone: the table is as it was unlocked.";
@@ -603,17 +623,28 @@
         return;
       }
       var warn = open ? open + (open === 1 ? " dossier is" : " dossiers are") + " still undecided or Pending here." : "";
-      // The box moves once the prompt says so, not before.
-      var on = rel.checked;
-      rel.checked = !on;
-      var panel = ask(on ? "release" : "withdraw", (on ? "Release " : "Withdraw the release of ") + name + "?", rel, function () {
+      var on = rel.checked, mark = function (opens) {
         rel.checked = on;
+        setOpens(rel, opens);
         var note = rel.closest("th").querySelector("[data-ap-relnote]");
-        note.textContent = on ? TODAY + " · as Process sets" : "Not yet";
+        note.textContent = !on ? "Not yet" : opens ? opensText(opens) : TODAY + " · as Process sets";
         note.classList.toggle("ap-relnote-on", on);
         showChanges();
+      };
+      // One nobody has seen is taken off without asking (segment AD7A, R3);
+      // ticked again, it offers the time it had.
+      if (!on && (rel.dataset.opens || !base.rels.some(function (c) { return c.box === rel && c.on; }))) { lastOpens[col] = rel.dataset.opens || ""; mark(""); return; }
+      // The box moves once the prompt says so, not before.
+      rel.checked = !on;
+      var panel = ask(on ? "release" : "withdraw", (on ? "Release " : "Withdraw the release of ") + name + "?", rel, function () {
+        var at = root.querySelector("[data-ap-opens-at]");
+        mark(on && !at.disabled ? at.value : "");
       });
       if (on) {
+        var had = lastOpens[col] || "", field = panel.querySelector("[data-ap-opens-at]");
+        field.value = had;
+        panel.querySelector('[data-ap-opens][value="' + (had ? "at" : "now") + '"]').checked = true;
+        field.disabled = !had;
         var warnEl = panel.querySelector("[data-ap-ask-open]");
         warnEl.hidden = !warn;
         warnEl.textContent = warn;

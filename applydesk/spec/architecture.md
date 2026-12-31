@@ -20,7 +20,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/db.py` | Apply Desk's own database, `applydesk` ("The database"); `is_busy` and `lost_a_race` tell a concurrent change (SQLite busy, or a unique clash) from a bug |
 | `applydesk/models.py` | Its tables, on Apply Desk's own `Base`: `person`, `exercise`, `exercise_tag`, `exercise_operator`, `audit_event`, and the Process, Candidates (Create dossiers' entries), Dossier, Panels, Form and `form_version` tables ("The database") |
 | `applydesk/exercises.py` | An exercise's stored settings and the rules over them ("Exercises"): `overlay` and `stored` read them over the sample, `save_details` is Details' *Lock*, `save_panel`, `retag`, `archive`, `restore`, `delete` and `copy_settings` are the Lobby's, `make` is *New exercise* and *Duplicate settings only* (the row and its Owner in one transaction, `MAKE_REFUSALS`, the `MOST_MADE` cap), `from_row`, `ordinary` and `ordinaries` read an ordinary exercise (every live row that is not a sample) as a blank Draft, `record_sample` is the seed's. Flushes, never commits; refuses with `Refused` and its `key` |
-| `applydesk/clock.py` | The one clock (`today`, `midday`) and the date wording (`short`, `span`, `day_and_time`, `stamp`): no page reads the wall clock or words a date itself |
+| `applydesk/clock.py` | The one clock (`today`, `midday`; `moment`, now as a stored moment, which a release is dated and opens by) and the date wording (`short`, `span`, `day_and_time`, `stamp`): no page reads the wall clock or words a date itself |
 | `applydesk/lobby.py` | The Operator Lobby's and the Archive's query string: `Query` (`sort`, `dir`, `tag`, `any`, `q`) and `apply` / `matches`, which sort and filter the rows |
 | `applydesk/alembic.ini`, `applydesk/alembic/` | Its migration history ("The database") |
 | `applydesk/people.py` | People and their binding: `resolve` at sign-in, `from_directory` for a directory find, `pending` for an address the directory did not find ("Binding") |
@@ -183,9 +183,12 @@ existing transfers have no note), `ad3b1_exercise_closed.py` (revision
 `ad3d1_exercise_change.py` (revision `ad3d1exercisechange` after
 `ad3c1picturedeleted`: `exercise_change` and `exercise.expected_outcome`; the
 three samples that showed an estimate keep it, where their settings are
-recorded) and `ad3e1_change_since.py` (revision `ad3e1changesince` after
+recorded), `ad3e1_change_since.py` (revision `ad3e1changesince` after
 `ad3d1exercisechange`: `exercise_change.since`, an earlier entry taking its last
-change's time, and `uq_exercise_change_untold` leaving out one moved back).
+change's time, and `uq_exercise_change_untold` leaving out one moved back) and
+`ad7a1_timed_release.py` (revision `ad7a1timedrelease` after `ad3e1changesince`:
+`outcome_release.opens_at` and `reason`, one live row a pair; going down keeps
+one row a pair and drops a release still to open).
 
 | Table (model) | Holds |
 |---|---|
@@ -215,7 +218,7 @@ change's time, and `uq_exercise_change_untold` leaving out one moved back).
 | `outcome` (`Outcome`) | `stage_id`, `key` (`o<n>`), `label`, `rule` (JSON), `retired_at`. (exercise, `key`) unique. Its date is its stage's `ends_at` (`stages.Outcome.due_at` reads it) |
 | `outcome_value` (`OutcomeValue`) | A value of an outcome: `outcome_id`, `key` (`v<n>`), `position`, `label`, `advances`, `retired_at`. (outcome, `key`) unique |
 | `outcome_weight` (`OutcomeWeight`) | A weight in an outcome's combined result: `outcome_id`, `gate_id`, `result_key`, `weight`. (outcome, gate, result) unique |
-| `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `withdrawn_at` (set when the release is withdrawn, cleared when it is made again; the row stays); (outcome, `audience`) unique. Written by Dossiers' Lock (`cells.save`) and the seed |
+| `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `opens_at` (when it opens; NULL for one open from `released_at`), `withdrawn_at` (set when the release is withdrawn; the row stays, and one made again is a new row) and `reason` (why it was withdrawn; not written yet). (outcome, `audience`) unique among live rows (`uq_outcome_release_live`). Migration `applydesk/alembic/versions/ad7a1_timed_release.py`, revision `ad7a1timedrelease` after `ad3e1changesince`. Written by Dossiers' Lock (`cells.save`) and the seed |
 | `gate_entry` (`GateEntry`) | A dossier at a gate: `dossier_id`, `gate_id`, `entered` (*Entered* or *Not entered*; no row is *—*), `how` (`rule`, `hand`, `csv` or `seed`; `models.CELL_HOW`), `reason` (text, "" when none), `set_by_id` (nullable), `set_at`. (dossier, gate) unique (`uq_gate_entry_pair`) |
 | `gate_result_value` (`GateResultValue`) | A gate's finished result for a dossier, one row per result: `dossier_id`, `gate_result_id`, `number` (nullable), `text` ("" when none), `set_at`. (dossier, result) unique (`uq_gate_result_value_pair`). The headline result's `text` is its note on Dossiers. Written by the seed (a sample's) and by *Pull final results* (`results_in.fill`, which replaces a gate's rows); no Lock does |
 | `outcome_decision` (`OutcomeDecision`) | A dossier's value at an outcome: `dossier_id`, `outcome_id`, `value_id` (an `outcome_value`), `how`, `reason`, `set_by_id`, `set_at` as `gate_entry`; no row is *Pending*. (dossier, outcome) unique (`uq_outcome_decision_pair`) |
@@ -348,7 +351,8 @@ number or text and an outcome's value never share a column. Absence is the one
   `exercise.dossiers_revision` is raised by a conditional update that must
   match the page's revision, so a concurrent Lock fails whole (`Refused`, 409;
   a database race is reported the same way). A cell cleared deletes its row;
-  a release off sets `withdrawn_at`, never deleting. Results are never written
+  a release off sets `withdrawn_at`, never deleting; one at a set time counts
+  as released in the audit event. Results are never written
   by it. Both audit events are registered in `audit.EVENT_SCHEMAS`.
 
 ### Pairs

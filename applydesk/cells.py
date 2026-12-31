@@ -379,10 +379,12 @@ class Change:
 
 @dataclass(frozen=True)
 class Release:
-    """An outcome's *Released* as a Lock sends it: on, or withdrawn."""
+    """An outcome's *Released* as a Lock sends it: on, or withdrawn; on at
+    once, or at a set time on the exercise's wall clock (segment AD7A)."""
 
     key: str
     on: bool
+    opens: datetime | None = None
 
 
 #: Process's audiences (``workflow.APPLICANTS`` / ``EVALUATORS``) as a
@@ -429,6 +431,7 @@ def save(
     releases: tuple[Release, ...] = (),
     audiences: Callable[[stages.Outcome], tuple[str, ...]] = lambda o: ("applicants",),
     release_fixed: Callable[[stages.Outcome], str] = lambda o: "",
+    waiting: frozenset[str] = frozenset(),
 ) -> int:
     """A Lock's changed cells, kept in one go (segment AD2H rung 4): each
     refused, and nothing written, for a page opened before the grid's last
@@ -440,9 +443,12 @@ def save(
 
     Its ``releases`` too (rung 5): one on records a release to each of
     the outcome's ``audiences`` (applicants alone when Process emails no
-    one), refused while ``release_fixed`` gives a reason; one off marks
-    them withdrawn, deleting nothing. Audited as one ``cell.saved``; the
-    new revision. Flushes."""
+    one), refused while ``release_fixed`` gives a reason or for a set time
+    not after ``at``; one off marks them withdrawn, deleting nothing.
+    ``waiting`` names the outcomes whose release was still to open on the
+    page: one open by now is refused any change (segment AD7A). Audited as
+    one ``cell.saved``; the new revision. Flushes."""
+    now = clock.aware(at)
     # Before the table is read: a gate opened, or the exercise closed,
     # between a check below and the save would be missed.
     exercise = exercise_lock.take(session, public_id)
@@ -450,6 +456,7 @@ def save(
         raise Refused("Not saved: that exercise is no longer on record.")
     if (no := standing.read_only(exercise)) is not None:
         raise Refused(f"Not saved. {no.message}")
+    zone = exercise.timezone or clock.DEFAULT_ZONE
     plan = stages.plan_of(public_id)
     rows = {r.dossier.key: r for r in plan.rows}
     columns = {c.key: c for c in plan.columns}
@@ -487,6 +494,18 @@ def save(
         why = release_fixed(outcome) if release.on else ""
         if why:
             raise Refused(f"Not saved: {outcome.label} cannot be released yet. {why}.")
+        if release.on and release.opens is not None and clock.at_wall(release.opens, zone) <= now:
+            raise Refused(
+                f"Not saved: the time set for {outcome.label} has passed. Set a later one,"
+                " or release it now."
+            )
+    for key in sorted({c.key for c in changes} | {r.key for r in releases}):
+        outcome = columns[key]
+        if key in waiting and isinstance(outcome, stages.Outcome) and outcome.released:
+            raise Refused(
+                f"Not saved: {outcome.label} has just been released, at the time set for it."
+                " Reload to see the table as it is now."
+            )
     for change in changes:
         if change.value in (stages.NO_STATUS, "Pending"):
             continue  # clearing never needs reaching
@@ -517,7 +536,6 @@ def save(
             select(Dossier.public_id, Dossier.id).where(Dossier.exercise_id == exercise.id)
         )
     }
-    now = at if at.tzinfo else at.replace(tzinfo=UTC)
     by = actor.id if actor else None
     gate_n = outcome_n = 0
     for change in changes:
@@ -602,32 +620,48 @@ def save(
         held = {
             r.audience: r
             for r in session.scalars(
-                select(OutcomeRelease).where(OutcomeRelease.outcome_id == outcome_row.id)
+                select(OutcomeRelease).where(
+                    OutcomeRelease.outcome_id == outcome_row.id,
+                    OutcomeRelease.withdrawn_at.is_(None),
+                )
             )
         }
         if not release.on:
-            live = [r for r in held.values() if r.withdrawn_at is None]
-            for r in live:
+            for r in held.values():
                 r.withdrawn_at = now
-            withdrawn += bool(live)
+            withdrawn += bool(held)
             continue
+        opens = clock.at_wall(release.opens, zone) if release.opens else None
         column = columns[release.key]
         assert isinstance(column, stages.Outcome)
         opened = False
+        if opens is not None and any(not process_store.is_waiting(r, now) for r in held.values()):
+            # One open, taken off and set to a time in the same Lock: hidden
+            # again until then. Flushed first, as one row a pair may be live.
+            for r in held.values():
+                r.withdrawn_at = now
+            held = {}
+            withdrawn += 1
+            session.flush()
         for audience in audiences(column) or ("applicants",):
             r = held.get(audience)
-            opened = opened or r is None or r.withdrawn_at is not None
             if r is None:
+                opened = True
                 session.add(
                     OutcomeRelease(
                         outcome_id=outcome_row.id,
                         audience=audience,
                         released_at=now,
                         released_by_id=by,
+                        opens_at=opens,
                     )
                 )
-            elif r.withdrawn_at is not None:
-                r.withdrawn_at, r.released_at, r.released_by_id = None, now, by
+        # One still waiting takes its new time, every audience the same; one
+        # open is left as it is.
+        for r in held.values():
+            if process_store.is_waiting(r, now):
+                r.opens_at, r.released_at, r.released_by_id = opens, now, by
+                opened = True
         released += opened
     session.flush()
     audit.write_event(

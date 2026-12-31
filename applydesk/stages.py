@@ -296,6 +296,11 @@ class Outcome:
     # Each value's key, beside ``values`` (AD-57): stored values carry
     # theirs, so a label renamed keeps its key; "" for one not yet saved.
     value_keys: tuple[str, ...] = ()
+    # A release still to open (segment AD7A), for operators alone: when, as
+    # "5 Mar 2026, 09:00", and the same on the exercise's wall clock. While
+    # it waits, ``released`` is empty, so every reader has it unreleased.
+    opens: str = ""
+    opens_at: datetime | None = None
 
     @property
     def due(self) -> str:

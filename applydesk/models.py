@@ -568,10 +568,21 @@ class OutcomeWeight(Base):
 class OutcomeRelease(Base):
     """An outcome released to one audience (``applicants`` or ``reviewers``),
     by whom and when (ruling 38): written only by a release (AD2F's
-    *Release*). Whom it opens to, and what, is ruling 79's views (AD2V)."""
+    *Release*). Whom it opens to, and what, is ruling 79's views (AD2V).
+    One live row per outcome and audience; one withdrawn is kept, and a
+    release made again is a new row (segment AD7A)."""
 
     __tablename__ = "outcome_release"
-    __table_args__ = (UniqueConstraint("outcome_id", "audience", name="uq_outcome_release_pair"),)
+    __table_args__ = (
+        Index(
+            "uq_outcome_release_live",
+            "outcome_id",
+            "audience",
+            unique=True,
+            sqlite_where=text("withdrawn_at IS NULL"),
+            postgresql_where=text("withdrawn_at IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     outcome_id: Mapped[int] = mapped_column(
@@ -582,8 +593,13 @@ class OutcomeRelease(Base):
     released_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("person.id", name="fk_outcome_release_by")
     )
+    # When it opens (segment AD7A): empty, from ``released_at``. Until then
+    # it reads as unreleased to all but operators.
+    opens_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # A release withdrawn (unticked) deletes nothing (segment AD2H).
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why it was withdrawn, for operators only (segment AD7A).
+    reason: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
 
 
 #: How a cell was set (segment AD2H): by its column's rule, by hand, by a

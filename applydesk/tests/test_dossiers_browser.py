@@ -1247,6 +1247,50 @@ def test_lock_lists_the_released_results_it_would_change(page: Page) -> None:
     page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
 
 
+def test_a_release_is_set_for_a_time(page: Page) -> None:
+    """Segment AD7A (R1, R3): the prompt takes a time, *Lock* keeps it, and
+    until it comes the release is changed or taken off without asking."""
+    page.goto(PAGE)
+    _unlock(page)
+    switch = page.locator('[data-ap-release="Selection"]')
+    note = page.locator('th[data-col="o2"] [data-ap-relnote]')
+    ask = page.locator('[data-ap-ask="release"]')
+    field = ask.locator("[data-ap-opens-at]")
+    switch.click()
+    assert field.is_disabled()
+    ask.locator('[data-ap-opens][value="at"]').check()
+    ask.locator("[data-ap-ask-yes]").click()  # no time given: it stays
+    assert ask.is_visible() and not switch.is_checked()
+    field.fill("2026-11-01T09:00")
+    ask.locator("[data-ap-ask-yes]").click()  # a time past: it stays
+    assert ask.is_visible()
+    field.fill("2026-12-05T09:00")
+    ask.locator("[data-ap-ask-yes]").click()
+    assert switch.is_checked() and note.inner_text() == "Opens 5 Dec 2026, 09:00"
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="1 release saved").wait_for()
+    page.reload()
+    assert switch.is_checked() and note.inner_text() == "Opens 5 Dec 2026, 09:00"
+    _unlock(page)
+    # Its values change freely, and it comes off without asking.
+    _row(page, "kenji.russo").locator('[data-cell="o2"] select').select_option("Selected")
+    switch.click()
+    assert page.locator('[data-ap-ask="withdraw"]').is_hidden() and not switch.is_checked()
+    assert note.inner_text() == "Not yet"
+    switch.click()  # ticked again, it offers the time it had
+    assert field.input_value() == "2026-12-05T09:00"
+    field.fill("2026-12-06T10:30")
+    ask.locator("[data-ap-ask-yes]").click()
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="1 cell and 1 release saved").wait_for()
+    page.reload()
+    assert note.inner_text() == "Opens 6 Dec 2026, 10:30"
+    _unlock(page)
+    switch.click()
+    page.locator("[data-ap-undo]").click()
+    assert switch.is_checked() and note.inner_text() == "Opens 6 Dec 2026, 10:30"
+
+
 def test_an_unreleased_outcome_changes_without_asking(page: Page) -> None:
     page.goto(PAGE)
     _unlock(page)

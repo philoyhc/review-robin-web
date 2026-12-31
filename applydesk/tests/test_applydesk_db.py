@@ -12,6 +12,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, func, inspect, select
+from sqlalchemy.exc import IntegrityError
 
 from applydesk import db, sample_data
 from applydesk.models import Exercise, ExerciseOperator, Person
@@ -282,6 +283,37 @@ def test_the_first_sign_in_backfill_takes_only_a_person_s_own_binding(tmp_path: 
     with engine.connect() as c:
         got = dict(c.exec_driver_sql("SELECT id, first_signed_in_at FROM person").all())
     assert str(got[1]).startswith("2026-11-03") and str(got[2]).startswith("2026-11-04")
+
+
+def test_releases_made_again_run_up_and_down(tmp_path: Path) -> None:
+    """Segment AD7A: one live row a pair with the withdrawn ones kept. Going
+    down keeps one, the live row first, and drops one still to open, which
+    the older code would read as released."""
+    url = f"sqlite:///{tmp_path / 'a.db'}"
+    config = _config(url)
+    command.upgrade(config, "ad3e1changesince")
+    engine = create_engine(url)
+    made = "INSERT INTO outcome_release (id, outcome_id, audience, released_at, withdrawn_at"
+    with engine.begin() as c:
+        c.exec_driver_sql(
+            made + ") VALUES (1, 1, 'applicants', '2026-11-01 09:00:00', '2026-11-02 09:00:00'),"
+            " (2, 2, 'applicants', '2026-11-01 09:00:00', NULL)"
+        )
+    command.upgrade(config, "ad7a1timedrelease")
+    with engine.begin() as c:
+        c.exec_driver_sql(
+            made + ", opens_at) VALUES"
+            " (3, 1, 'applicants', '2026-11-03 09:00:00', NULL, NULL),"
+            " (4, 1, 'applicants', '2026-11-02 12:00:00', '2026-11-02 13:00:00', NULL),"
+            " (5, 3, 'applicants', '2026-11-03 09:00:00', NULL, '2999-01-01 09:00:00')"
+        )
+    with pytest.raises(IntegrityError), engine.begin() as c:
+        c.exec_driver_sql(made + ") VALUES (6, 1, 'applicants', '2026-11-04 09:00:00', NULL)")
+    command.downgrade(config, "ad3e1changesince")
+    with engine.connect() as c:
+        kept = c.exec_driver_sql("SELECT id FROM outcome_release ORDER BY id").scalars().all()
+    assert list(kept) == [2, 3]
+    command.upgrade(config, "head")
 
 
 def _fresh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:

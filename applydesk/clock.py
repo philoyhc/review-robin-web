@@ -52,9 +52,22 @@ def wall(zone: str, *, sample: bool = False, at: datetime | None = None) -> date
     return there.replace(tzinfo=None, second=0, microsecond=0)
 
 
+def moment(zone: str, *, sample: bool = False) -> datetime:
+    """Now, as a stored moment (UTC): what a release opens against (segment
+    AD7A); midday of a ``sample`` exercise's fixed day."""
+    if sample and FROZEN is not None:
+        return at_wall(midday(zone, sample=True), zone)
+    return datetime.now(UTC)
+
+
 def aware(at: datetime) -> datetime:
     """A stored moment, zoned: a naive one is UTC, as `stamp`'s."""
     return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+def at_wall(there: datetime, zone: str) -> datetime:
+    """A time on the wall in ``zone`` as the stored moment it stands for."""
+    return there.replace(tzinfo=ZoneInfo(zone)).astimezone(UTC)
 
 
 def short(d: date | datetime) -> str:

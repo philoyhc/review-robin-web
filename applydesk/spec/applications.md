@@ -1283,7 +1283,7 @@ include.
   Then the form's state with submitted and draft counts; each gate's state, mode,
   evaluators, pairs and progress, linking to its Evaluations gate page (no
   link for a Draft); each outcome's Dossiers tally and *Released* /
-  *Pending*, linking to Dossiers. It never appears on the applicant's page.
+  *Pending* (with *opens* and when, for a release at a set time), linking to Dossiers. It never appears on the applicant's page.
 - **The applicant's page** draws the same partial beside *Apply*, without the
   operator's part or the Next step line, for an exercise that shows on `/me`.
   *Apply* links each of the applicant's own applications there by its name
@@ -2460,7 +2460,24 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
 - **Release per audience.** *Released* is saved by the same Lock: on records a
   release to each audience Process emails for that outcome (applicants alone
   when it emails no one); off keeps the rows and sets `withdrawn_at`, and on
-  again clears it. What a release opens, and to whom, is each outcome's views on Visibility.
+  again is a new row. What a release opens, and to whom, is each outcome's views on Visibility.
+- **A release at a set time** (segment AD7A) is held on the row (`opens_at`) and
+  asked of the clock whenever a page is read (`process_store.is_waiting`), so
+  nothing runs at that time. Until it has passed, the outcome is not released
+  to any reader: `stages.Outcome.released` is empty, and only `opens` and
+  `opens_at`, for operators, carry it. The applicants' timeline goes on saying
+  *expected*. One time serves every audience.
+  - It may be changed, made at once or taken off freely until it opens.
+  - A time not after now is refused. A post also names the outcomes whose
+    release was still to open at *Unlock*: if one has opened since, a change to
+    its results or its release is refused, saying it has just been released.
+  - A release already open that is taken off and set to a time in one *Lock* is
+    withdrawn and made again.
+  - A new timezone in Details keeps the time on the wall, as for a closing date
+    (`process_store.move_releases`), and is refused where that would bring the
+    release into the past. One already open never moves.
+  - It counts as outstanding, with its time, on its stage and on *Close
+    exercise*; closing does not stop it opening.
 - **Decided** (ruling 38) is derived, never stored: an outcome's header shows
   it when at least one dossier is at the outcome and none reached is *Pending*
   (`stages.decided`); the page follows it live as cells change.
@@ -2542,16 +2559,19 @@ verified one (author, 2026-11-28).
 - **Released** asks first, in a panel above the table (Esc is its
   *Cancel*). Turning it on asks *Release <outcome>?*, naming how many
   dossiers it reaches are still undecided or *Pending*, and says Process sets
-  who it reaches and that no email is sent; turning it off asks *Withdraw the
+  who it reaches and that no email is sent. It opens *Now, when you Lock* or
+  *At a set time*, a later date and time in the exercise's timezone. Turning it off asks *Withdraw the
   release of <outcome>?*. The checkbox moves only once confirmed; the note
-  under it then reads today's date *· as Process sets*, or *Not yet*, and
-  *Lock* saves it (above).
+  under it then reads today's date *· as Process sets*, *Opens 5 Mar 2026,
+  09:00*, or *Not yet*, and *Lock* saves it (above). A release still to open,
+  or not saved yet, is taken off without asking; ticked again, it offers the
+  time it had.
 - **Changing released results asks too.** When *Lock* would change a value an
   outcome released before *Unlock*, and still ticked *Released*, already held,
   it first lists each, from and to, under *N released results will change*, with how many of the
   dossiers are already entered at a later gate, whose entries stay. *Save and
   lock* saves; *Back to the table* does not. Any change to the table closes a
-  panel. (A set opening time and the reasons are placeholders: segment AD7A.)
+  panel. (The reasons are placeholders: segment AD7A.)
 
 *Apply rules…* proposes each outcome and gate cell from the rule Process
 holds (branches in order, a form answer from the application's answers, the
