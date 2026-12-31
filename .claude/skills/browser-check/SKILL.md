@@ -17,6 +17,10 @@ The agent runs the unit's browser checklist before the author does, so that the 
 
 The unit's rows in its package's `things_to_check_in_browser.md`, in walking order and numbered. Number the list once, and use the same numbers in the script, the results and what the author is given. A step names the page, the action, and what should be seen.
 
+## Who runs it
+
+A **fresh agent**, not the one that built the unit: whoever built it knows what each step is meant to show, and sees that. Start a general-purpose subagent and give it this skill, the numbered list with its Setup block, the commit to run and a scratch folder. Leave out the diff, the plan and your own expectations. It writes the steps, runs them and hands back the results; you check that each step's assertion matches its wording, then hand over.
+
 ## Running it
 
 1. Write a steps file in a scratch folder: one `@step(n, title)` function per numbered step. `tools/browser_check.py`'s docstring shows the shape. The file is not committed.
@@ -31,6 +35,11 @@ The unit's rows in its package's `things_to_check_in_browser.md`, in walking ord
    Give `ok` a real True or False, with what was seen. A script error, or a request to another host, makes a step differ by itself.
 3. Read the browser prompts in the results: one that no step expects is a finding.
 4. Look at every screenshot. The script finds what the list asked about; the picture shows what it did not.
+
+## Writing a step
+
+- **Wait for the state the step expects**, never a fixed interval: Playwright's `expect(...)` and `wait_for`. A step about the clock waits for what the clock changes.
+- **Find things by role and accessible name first**, `data-` attributes second, class names last.
 
 ## The rules
 
@@ -60,3 +69,5 @@ Give the author:
 - wording that was unclear, and anything guessed.
 
 **Do not tick a register row on the strength of this run.** The author ticks, or says to. Screenshots and results are not committed; at the close, `Status` says in a line what the run found.
+
+_The fresh agent and the rules for writing a step draw on [pstack](https://github.com/PickleBoxer/pstack) (MIT)._
