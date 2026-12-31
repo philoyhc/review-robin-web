@@ -494,6 +494,11 @@ def save(
         why = release_fixed(outcome) if release.on else ""
         if why:
             raise Refused(f"Not saved: {outcome.label} cannot be released yet. {why}.")
+        if release.on and release.opens is not None and clock.skipped(release.opens, zone):
+            raise Refused(
+                f"Not saved: clocks go forward over the time set for {outcome.label}, so there"
+                " is no such time that day. Set another."
+            )
         if release.on and release.opens is not None and clock.at_wall(release.opens, zone) <= now:
             raise Refused(
                 f"Not saved: the time set for {outcome.label} has passed. Set a later one,"

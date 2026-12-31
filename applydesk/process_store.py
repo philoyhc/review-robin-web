@@ -892,9 +892,9 @@ def _releases(
 def move_releases(session: Session, exercise: Exercise, timezone: str | None) -> str:
     """The exercise's releases still to open, kept at the same time on the
     wall in its new ``timezone`` (segment AD7A, R2), as a closing date is;
-    one already open never moves. The first outcome whose release that would
-    bring into the past, with nothing moved, else "". The caller holds the
-    exercise's lock."""
+    one already open never moves. Why not, with nothing moved, where that
+    would bring one into the past or to a time clocks go forward over, else
+    "". The caller holds the exercise's lock."""
     old, new = (z or sample_data.DEFAULT_TIMEZONE for z in (exercise.timezone, timezone))
     now = clock.moment(old, sample=sample_data.is_sample(exercise.public_id))
     moved: list[tuple[OutcomeRelease, datetime]] = []
@@ -911,9 +911,13 @@ def move_releases(session: Session, exercise: Exercise, timezone: str | None) ->
     ):
         if r.opens_at is None or not is_waiting(r, now):
             continue
-        opens = clock.at_wall(clock.wall(old, at=clock.aware(r.opens_at)), new)
+        there = clock.wall(old, at=clock.aware(r.opens_at))
+        opens = clock.at_wall(there, new)
+        time = f"In that timezone, the time {label or 'an outcome'} is set to be released"
+        if clock.skipped(there, new):
+            return f"{time} does not exist, as clocks go forward over it."
         if opens <= now:
-            return label or "an outcome"
+            return f"{time} has already passed."
         moved.append((r, opens))
     for r, opens in moved:
         r.opens_at = opens

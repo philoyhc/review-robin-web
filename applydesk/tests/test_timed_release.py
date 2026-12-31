@@ -190,6 +190,28 @@ def test_a_new_timezone_keeps_the_time_on_the_wall() -> None:
     assert _o().opens == "5 Dec 2026, 09:00" and _rows("o1") == before
 
 
+def test_a_time_clocks_go_forward_over_is_refused() -> None:
+    """01:30 on 28 March 2027 is on no clock in London (Codex on #4571)."""
+    assert _lock([{"key": "o2", "on": True, "opens": "2027-03-28T01:30"}]).status_code == 200
+    held = _rows()
+    session = db.new_session()
+    try:
+        exercise = session.scalars(select(Exercise).where(Exercise.public_id == MODEL)).one()
+        assert "clocks go forward" in process_store.move_releases(
+            session, exercise, "Europe/London"
+        )
+        session.rollback()
+        exercise = session.scalars(select(Exercise).where(Exercise.public_id == MODEL)).one()
+        exercise.timezone = "Europe/London"
+        session.commit()
+    finally:
+        session.close()
+    assert _rows() == held
+    reply = _lock([{"key": "o2", "on": True, "opens": "2027-03-28T01:30"}])
+    assert reply.status_code == 409 and "clocks go forward" in reply.json()["error"]
+    assert _lock([{"key": "o2", "on": True, "opens": "2027-03-28T02:30"}]).status_code == 200
+
+
 def test_a_new_timezone_that_would_open_it_early_is_refused() -> None:
     # Midday in Singapore is the clock: 13:00 there is still to come, 13:00
     # in Sydney has gone.
@@ -198,7 +220,8 @@ def test_a_new_timezone_that_would_open_it_early_is_refused() -> None:
     session = db.new_session()
     try:
         exercise = session.scalars(select(Exercise).where(Exercise.public_id == MODEL)).one()
-        assert process_store.move_releases(session, exercise, "Australia/Sydney") == _o().label
+        why = process_store.move_releases(session, exercise, "Australia/Sydney")
+        assert _o().label in why and "already passed" in why
         session.commit()
     finally:
         session.close()

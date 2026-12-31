@@ -2468,14 +2468,15 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   `opens_at`, for operators, carry it. The applicants' timeline goes on saying
   *expected*. One time serves every audience.
   - It may be changed, made at once or taken off freely until it opens.
-  - A time not after now is refused. A post also names the outcomes whose
+  - A time not after now is refused, and one that clocks going forward skip in
+    the exercise's timezone. A post also names the outcomes whose
     release was still to open when the page was read: if one has opened since, a change to
     its results or its release is refused, saying it has just been released.
   - A release already open that is taken off and set to a time in one *Lock* is
     withdrawn and made again.
   - A new timezone in Details keeps the time on the wall, as for a closing date
     (`process_store.move_releases`), and is refused where that would bring the
-    release into the past. One already open never moves.
+    release into the past or to such a skipped time. One already open never moves.
   - It counts as outstanding, with its time, on its stage and on *Close
     exercise*; closing does not stop it opening.
 - **Decided** (ruling 38) is derived, never stored: an outcome's header shows

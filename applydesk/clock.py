@@ -70,6 +70,12 @@ def at_wall(there: datetime, zone: str) -> datetime:
     return there.replace(tzinfo=ZoneInfo(zone)).astimezone(UTC)
 
 
+def skipped(there: datetime, zone: str) -> bool:
+    """Whether no clock in ``zone`` shows this time on the wall: clocks go
+    forward over it, so `at_wall` would give another hour."""
+    return wall(zone, at=at_wall(there, zone)) != there
+
+
 def short(d: date | datetime) -> str:
     """A day as the pages print it inside a dated context, e.g. "4 Dec"."""
     return f"{d.day} {d.strftime('%b')}"
