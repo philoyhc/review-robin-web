@@ -500,6 +500,23 @@ def awaiting(public_id: str) -> frozenset[str]:
         session.close()
 
 
+def sending(session: Session, exercise_id: int) -> frozenset[int]:
+    """The gates (row IDs) of an exercise whose send in the current session
+    still waits for Review Robin's answer, one past ``PENDING_FOR`` left
+    out: their rosters are out, though the gate does not read *Sent* yet."""
+    rows = session.scalars(
+        select(GateTransfer)
+        .join(Gate, Gate.id == GateTransfer.gate_id)
+        .where(
+            Gate.exercise_id == exercise_id,
+            GateTransfer.kind == "send",
+            GateTransfer.status == PENDING,
+            GateTransfer.session_round == Gate.rr_round,
+        )
+    )
+    return frozenset(row.gate_id for row in rows if not _stale(row))
+
+
 def _expire(
     session: Session, exercise: Exercise, gate: Gate, row: GateTransfer, actor: Person | None
 ) -> None:

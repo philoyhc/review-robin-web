@@ -46,11 +46,21 @@ from applydesk import (
     ids,
     photos,
     sample_data,
+    stages,
     standing,
     versions,
     workflow,
 )
-from applydesk.models import Application, Exercise, FormVersion, Person
+from applydesk.models import (
+    Application,
+    ApplicationVersion,
+    Dossier,
+    Exercise,
+    FormVersion,
+    Gate,
+    GateEntry,
+    Person,
+)
 from applydesk.sample_data import FormCard
 from cordware.graph import Directory, Finder, GraphError
 
@@ -471,6 +481,10 @@ def return_to_draft(
     application.submitted_at = None
     application.revision += 1  # an open page of it is stale
     session.flush()
+    # Now as well as at the next submit, so a gate sent meanwhile without it
+    # does not hold an entry no one looked at again. A Create dossiers dossier
+    # is still at the gate without its application, so it waits.
+    undecided = _undecide(session, exercise, application) if application.dossier_id is None else 0
     audit.write_event(
         session,
         event_type="application.returned_to_draft",
@@ -478,6 +492,7 @@ def return_to_draft(
         exercise=exercise,
         refs={"application_id": application.id},
         reason=kept or None,
+        context={"undecided": undecided},
     )
     return application
 
@@ -698,6 +713,67 @@ def problems(
     return found
 
 
+def _dossier_of(session: Session, application: Application) -> Dossier | None:
+    """The dossier an application answers for or was given at its first
+    submit; None before one."""
+    if application.dossier_id is not None:
+        return session.get(Dossier, application.dossier_id)
+    return session.scalar(select(Dossier).where(Dossier.application_id == application.id))
+
+
+def _submitted_before(session: Session, application: Application) -> bool:
+    """Whether its dossier was submitted before: this application was (a
+    dossier of its own, minted at the first submit, says so for a sample,
+    which kept no version), or another was for the same Create dossiers
+    dossier."""
+    if application.dossier_id is None:
+        return _dossier_of(session, application) is not None
+    return (
+        session.scalar(
+            select(ApplicationVersion.id)
+            .join(Application, Application.id == ApplicationVersion.application_id)
+            .where(Application.dossier_id == application.dossier_id)
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def _undecide(session: Session, exercise: Exercise, application: Application) -> int:
+    """Its dossier back to undecided at each gate after the Form not yet
+    sent, so the operator decides on the next version (the author,
+    2026-12-31); how many entries went. A sent gate keeps its entry, with
+    `versions.newer`'s warning: clearing it would hold up a gate under review
+    (AD3, R4). One whose send still waits for Review Robin's answer counts as
+    sent: its rosters are out. The caller holds the exercise's full lock, so
+    no send or Lock passes this, and the grid's revision is raised, so a
+    Dossiers page opened before is refused."""
+    from applydesk import rr_store  # it reads this module's applications
+
+    dossier = _dossier_of(session, application)
+    if dossier is None:
+        return 0
+    after = {c.key for c in workflow.after_form(stages.plan_of(exercise.public_id))}
+    entries = session.scalars(
+        select(GateEntry)
+        .join(Gate, Gate.id == GateEntry.gate_id)
+        .where(
+            GateEntry.dossier_id == dossier.id,
+            Gate.key.in_(after),
+            Gate.retired_at.is_(None),
+            Gate.rr_state.not_in(workflow.SENT),
+            Gate.id.not_in(rr_store.sending(session, exercise.id)),
+        )
+    ).all()
+    if not entries:
+        return 0
+    for entry in entries:
+        session.delete(entry)
+    exercise.dossiers_revision += 1
+    session.flush()
+    return len(entries)
+
+
 def submit(
     session: Session,
     exercise: Exercise,
@@ -717,7 +793,11 @@ def submit(
     AD4F). Flushes."""
     from applydesk import picking  # as in `_pick`
 
-    _hold_open(session, exercise)  # before the person's, as `start` takes them
+    # Before the person's, as `start` takes them. In full where it may clear
+    # entries (`_undecide`): two applicants sharing the lock could not both
+    # raise the grid's revision.
+    again = _submitted_before(session, application)
+    exercise_lock.hold(session, exercise, shared=not again)
     _lock(session, person)  # two submits cannot both pass the maximum
     application = save(session, exercise, application, person, sent, opened)
     asked = cards(session, application)
@@ -737,6 +817,7 @@ def submit(
     application.submitted_at = _now()
     application.form_revision = exercise.form_revision
     versions.keep(session, application)  # segment AD3, R3
+    undecided = _undecide(session, exercise, application) if again else 0
     audit.write_event(
         session,
         event_type="application.submitted",
@@ -744,13 +825,13 @@ def submit(
         exercise=exercise,
         payload=audit.counts(answered=len(application.answers or {})),
         refs={"application_id": application.id},
-        context={"revision": application.revision},
+        context={"revision": application.revision, "undecided": undecided},
     )
     # Its dossier, written at submit (series ruling, 2026-11-28).
     dossiers.for_application(session, exercise, application, person)
     session.flush()
-    # Segment AD2P (ruling 82): a dossier submitted again, after a return
-    # to draft, takes its gates' pairs back (Codex on #4355).
+    # Segment AD2P (ruling 82): a dossier entered at a gate is given its
+    # pairs, and one now undecided loses them until it is entered again.
     from applydesk import pairs  # it reads this module's applications
 
     pairs.reconcile(session, exercise, person)

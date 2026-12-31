@@ -880,6 +880,17 @@ stated here.
     submitted again. Every reader, evaluators included, still reads the
     application itself, its latest answers; only the operator's dossier page
     shows the copies ("The Dossiers page").
+    An application submitted again goes back to undecided at each gate after the
+    Form not yet sent, and so does a new one for the same Create dossiers dossier
+    (the author, 2026-12-31; `submissions._undecide`), so the operator decides on
+    what it says now: *Entered* and *Not entered* both go, and with them the
+    gate's pairs not approved or edited by hand. An application with a dossier of
+    its own goes back at its *Return to draft* too, so a gate sent meanwhile
+    without it is left undecided. A gate already sent keeps its entry ("The
+    Dossiers page"), as does one whose send waits for Review Robin's answer, even
+    if that send is then refused. A Dossiers page opened before is refused at
+    *Lock*. `application.submitted` and `application.returned_to_draft` count the
+    entries that went (`context.undecided`).
     Versions overwritten before this was built are lost, and a sample's
     application has none.
   - **The form drawn** (`me/_answer_form.html`) on the server from the
@@ -2366,7 +2377,8 @@ on the gate's page, by Dossier ID; Evaluations' *Gates* table counts them. Where
 a Create dossiers dossier's noted application was withdrawn and another
 submitted, it reads *A new application was submitted on 4 Mar, after this gate
 was sent*. A review already given stands, and no record says which version an
-evaluator read: the operator decides whether to ask again. Nothing is said
+evaluator read: the operator decides whether to ask again, and the dossier keeps
+its entry there, as clearing it would hold up a gate under review. Nothing is said
 while the application is a draft again, once a re-send notes the later version
 (a re-send with nothing else changed is refused, so the note then stays), once a
 detached gate has a new session, or for a gate sent before versions were kept.
@@ -2393,8 +2405,8 @@ until a gate after the Form holding its dossier completes, as withdrawal is, and
 ticked to draft* (Outline-amber) the ticked rows', gates or none (rulings 45, 49).
 Both wait for *Unlock* (the author, 2026-12-31) and, with changes pending, say to
 lock them and unlock again, or discard them; each is then kept at once. Its prompt is the confirm,
-takes an optional reason of up to 500 characters and says when applications are
-closed. Where a gate after the Form holding the dossier has already been sent
+takes an optional reason of up to 500 characters, says that it goes
+back to undecided at every gate not yet sent ("Versions kept") and says when applications are closed. Where a gate after the Form holding the dossier has already been sent
 (`workflow.sent_with`), the prompt warns so, names the gate (or counts such
 rows among the ticked), and says that evaluators may have read it, cannot again
 until it is submitted again, and that a review already given stands (AD3, R4). A submitted application goes back to a draft, keeping its dossier and
