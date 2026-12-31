@@ -299,3 +299,24 @@ def test_horizontal_says_operator_only_once_and_its_rows_align(page: Page) -> No
     label = labels.nth(0).bounding_box()
     assert label and label["y"] + label["height"] <= tops[0]
     assert page.locator(".tl-now .tl-today").text_content() == "Now · until 2 Dec"
+
+
+def test_close_exercise_waits_for_its_tick(page: Page) -> None:
+    """With anything outstanding, *Close exercise* is off until the box is
+    ticked, as Review Robin's delete-confirm."""
+    page.goto(HOME)
+    card = page.locator("[data-closing]")
+    go = card.get_by_role("button", name="Close exercise")
+    tick = card.get_by_role("checkbox", name="Close it with these outstanding")
+    expect(go).to_be_disabled()
+    tick.check()
+    expect(go).to_be_enabled()
+    tick.uncheck()
+    expect(go).to_be_disabled()
+    # The list stands clear of what follows it.
+    gap = card.evaluate(
+        "c => { const u = c.querySelector('[data-closing-outstanding]');"
+        " const box = (e) => e.getBoundingClientRect();"
+        " return box(u.nextElementSibling).top - box(u).bottom; }"
+    )
+    assert gap >= 8

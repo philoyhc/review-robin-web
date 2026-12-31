@@ -546,8 +546,9 @@ stated here.
       them back, and a tick, *Delete the n pictures*. The post carries that
       number, and one that is not what the exercises now hold is refused,
       deleting nothing. With none held it does not ask.
-    - *Delete* asks first (*Yes, delete* must be ticked, else *Not
-      deleted*). The exercise leaves every page, and its row, grants and
+    - *Delete* asks first: it is off until *Yes, delete* is ticked, which
+      changing the ticked rows clears, and the server refuses one without it
+      (*Not deleted*). The exercise leaves every page, and its row, grants and
       audit trail stay. **Its applications' pictures and scans are deleted for
       good**, asked and checked as an archive's are (the author, 2026-12-31);
       nothing else is hard-deleted. It need not be closed first.
@@ -1160,7 +1161,7 @@ archived exercise has no such card.
 
 - **Closing** is an Owner's; any other operator reads the card with its controls
   off. With every stage Completed it closes at once. With anything outstanding it
-  asks for a tick and a reason (a gate waiting for Review Robin's answer
+  asks for a reason and a tick, and *Close exercise* is off until it is ticked (a gate waiting for Review Robin's answer
   counts, as its answer would be refused), at most 500 characters and kept in the audit
   trail. A gate's Review Robin session is left as it is.
 - **A closed exercise is read-only for its operators**: every page still opens

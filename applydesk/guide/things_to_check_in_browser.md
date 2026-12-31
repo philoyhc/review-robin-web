@@ -159,6 +159,15 @@ submitted:
 - [ ] After publishing, the same page's controls work as before. Files from
   Extract data and a gate's page still download.
 
+### Buttons that wait for their tick (AD3, after its checks)
+
+- [ ] *Close exercise* on Home, with something outstanding, is off until *Close
+  it with these outstanding* is ticked.
+- [ ] The Lobby panel's *Delete* and *Delete all* are off until *Yes, delete* is
+  ticked; ticking or unticking a row clears it.
+- [ ] A clear gap follows the bulleted list under *What has changed* (an
+  applicant's exercise page) and *Still outstanding* (Home).
+
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
 
 - [ ] **New exercise.** On the Lobby, *New exercise*, name it, *Create*: its
