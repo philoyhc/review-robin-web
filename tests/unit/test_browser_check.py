@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -96,6 +97,135 @@ def test_a_step_with_no_function_is_reported_and_fails_the_run(tmp_path: Path) -
     assert [row["result"] for row in kept] == ["pass", "not run"]
     results = (tmp_path / "results.md").read_text()
     assert "browser prompt: Delete it?" in results and "On SQLite 3." in results
+
+
+def test_the_sheet_has_every_step_and_puts_what_needs_the_author_first(tmp_path: Path) -> None:
+    (tmp_path / "x.jpg").write_bytes(b"picture")
+    fine, wrong = _step(1), _step(2)
+    fine.ok("shown", True)
+    fine.expected = "It is <listed>"
+    fine.pictures.append(browser_check.Picture("Before", tmp_path / "x.jpg", before=True))
+    fine.pages.append(
+        browser_check.View("The Lobby", sideways=["Phone, dark: scrolls sideways by 9px"])
+    )
+    wrong.ok("closed", False, "still open")
+    wrong.dialogs.append("Close it?")
+    browser_check.report([fine, wrong], 3, tmp_path, "SQLite 3")
+    sheet = (tmp_path / "sheet.html").read_text()
+    first, *steps = sheet.split("<section>")
+    assert "Step 2 differs: closed (saw: still open)" in first and "Step 3 not run" in first
+    assert "Page A, The Lobby. Phone, dark: scrolls sideways by 9px" in first
+    assert "No before picture: step 2<" in first and "Step 1" not in first
+    assert "No after picture: step 2<" in first  # step 1 has a page of its own
+    assert [re.sub(r"^<h2>(\w+)\..*", r"\1", part, flags=re.S) for part in steps] == [
+        *("1", "2", "3"),
+        "A",
+    ]
+    assert "It is &lt;listed&gt;" in steps[0] and "data:image/jpeg;base64," in steps[0]
+    assert "<blockquote>Close it?</blockquote>" in steps[1]
+
+
+class _Page:
+    """Enough of a Playwright page for `views`, answering ``status``."""
+
+    url = "http://app/x"
+
+    def __init__(self, status: int) -> None:
+        self.status, self.ok = status, status < 400
+        self.width = 1280
+        self.widths_pictured: list[int] = []
+
+    def set_viewport_size(self, size: dict[str, int]) -> None:
+        self.width = size["width"]
+
+    def evaluate(self, script: str, _given: object = None) -> object:
+        return 0 if "scrollWidth" in script else [0, 0]
+
+    def goto(self, _address: str) -> None: ...
+
+    def reload(self, wait_until: str) -> _Page:
+        return self
+
+    def wait_for_timeout(self, _ms: int) -> None: ...
+
+    def screenshot(self, path: Path, **_how: object) -> None:
+        self.widths_pictured.append(self.width)
+        path.write_bytes(b"picture")
+
+
+def test_a_page_that_does_not_load_again_is_not_pictured_as_fine(tmp_path: Path) -> None:
+    page = _Page(404)
+    one = Step(1, "A step", cast("browser_check.Page", page), "", tmp_path)
+    with pytest.raises(RuntimeError, match="answered 404"):
+        one.views("The Lobby")
+    assert not one.pages[0].pictures
+
+
+def test_a_view_that_fails_is_pictured_as_it_failed_and_the_page_put_back(tmp_path: Path) -> None:
+    page = _Page(200)
+    one = Step(1, "A step", cast("browser_check.Page", page), "", tmp_path)
+
+    def ready() -> None:
+        if page.width != 1280:
+            raise ValueError("no Unlock here")
+
+    with pytest.raises(ValueError, match="no Unlock here"):
+        one.views("The Lobby", ready)
+    one.stopped()  # as `drive` does: already pictured
+    assert [picture.caption for picture in one.pictures] == ["When it stopped"]
+    assert page.widths_pictured == [1280, 390] and page.width == 1280
+    with pytest.raises(ValueError, match="two views called The Lobby"):
+        one.views("The Lobby")
+
+
+def test_the_same_note_is_given_once_with_its_count(tmp_path: Path) -> None:
+    one = _step()
+    one.ok("browser prompt: shown", False)
+    one.script_errors += ["boom", "boom", "bang"]
+    browser_check.report([one], 1, tmp_path, "SQLite 3")
+    notes = json.loads((tmp_path / "results.json").read_text())[0]["notes"]
+    assert notes[1:] == ["script error: boom (2 times)", "script error: bang"]
+    assert "browser prompt: shown" in (tmp_path / "sheet.html").read_text().split("<section>")[1]
+
+
+def test_a_page_is_shown_beside_how_it_was(tmp_path: Path) -> None:
+    def view(step: int, name: str, picture: bytes) -> browser_check.View:
+        file = tmp_path / f"{step}-{name}-{picture.decode()}.jpg"
+        file.write_bytes(picture)
+        return browser_check.View(name, step, [browser_check.Picture("Phone, dark", file)])
+
+    one = _step(1)
+    one.pages += [view(1, "Lobby", b"new"), view(1, "Fresh", b"new")]
+    was = _step(1)
+    was.pages.append(view(1, "Lobby", b"old"))
+    was.error = "no such button"
+    browser_check.report([one], 1, tmp_path, "SQLite 3", browser_check.Earlier("abc123", [was]))
+    lobby, fresh = (tmp_path / "sheet.html").read_text().split("<section>")[2:]
+    assert lobby.index("dark: before") < lobby.index("dark: now") and "Not every" not in lobby
+    assert "dark: before" not in fresh and "Not every picture" in fresh
+    # A page there after a step that stopped may be in another state.
+    said = "Before is the code at abc123, where step 1 did not finish"
+    assert said in (tmp_path / "sheet.html").read_text()
+    assert "- B. Fresh: 1-Fresh-new.jpg" in (tmp_path / "results.md").read_text()
+
+
+def test_the_earlier_code_is_the_commits_and_is_deleted(tmp_path: Path) -> None:
+    with browser_check.code_at("HEAD", tmp_path / "code") as tree:
+        assert (tree / "tools" / "browser_check.py").is_file() and not (tree / ".git").exists()
+        env = browser_check.environment({}, tree)
+        assert env["PYTHONPATH"] == str(tree)
+    assert not (tmp_path / "code").exists()
+    with (
+        pytest.raises(CannotRun, match="--base no-such-commit"),
+        browser_check.code_at("no-such-commit", tmp_path / "code"),
+    ):
+        pytest.fail("the run went on")
+
+
+def test_the_sheet_reaches_nothing_outside_itself(tmp_path: Path) -> None:
+    browser_check.report([_step()], 1, tmp_path, "SQLite 3")
+    sheet = (tmp_path / "sheet.html").read_text()
+    assert "http" not in sheet and "url(" not in sheet and "Nothing." not in sheet
 
 
 def test_a_number_is_written_once() -> None:

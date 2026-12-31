@@ -50,7 +50,8 @@ mailbox.
    operators may have reminded by hand: 14G marks those skipped, not
    sent, when it turns the setting on.
 2. **24A — The agent's browser checks.** Item 1, the harness on
-   Postgres, is built and owed its close. **Plan:**
+   Postgres, is built and owed its close. Item 2, a review sheet that
+   makes the author's walk optional, is being built; its two-unit trial follows. **Plan:**
    `guide/segment_24A_browser_checks.md`.
 
 ### Stubs
