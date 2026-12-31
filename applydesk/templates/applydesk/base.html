@@ -536,9 +536,13 @@
     .ap-ocw:has(.ap-oc:disabled)::after { display: none; }
     .ap-rel:has(input:disabled) { cursor: default; }
     [data-applications][data-unlocked] .ap-wrap { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-    .ap-locking { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-left: auto; }
+    .ap-gap { flex: 1; }
     .ap-f { display: inline-flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 600; color: var(--text-body); }
-    .ap-tool { align-items: flex-end; }
+    .ap-tool { flex-wrap: nowrap; align-items: flex-start; }
+    .ap-tool-in { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+    .ap-tool-in .fb-unsaved { align-self: center; }
+    .ap-lock { flex: none; }
+    .ap-lock::before { content: "\00a0"; }  /* the filters' label line, so the button is level with their fields */
     .ap-shown { align-self: center; font-size: 13px; }
     .ap-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
     .ap-search, .ap-sel { font: inherit; font-size: 16px; padding: 8px 12px; border: 1px solid var(--border-default); border-radius: 6px; background: var(--surface-card); color: var(--text-body); }
@@ -562,7 +566,7 @@
     @media (max-width: 639px) {
       .ev-gates, .ev-gates thead, .ev-gates tbody { display: block; }
       .ev-gates tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 100px minmax(0, 1fr); border-bottom: 1px solid var(--border-subtle); }
-      .ev-gates th, .ev-gates td { border-bottom: 0; padding-left: 6px; padding-right: 6px; }
+      .ev-gates th, .ev-gates td { border-bottom: 0; padding-left: 6px; padding-right: 6px; overflow-wrap: anywhere; }
       .ev-gates th:last-child, .ev-gates td.ev-go { grid-column: 1 / -1; }
       .ev-gates th:last-child { padding: 0; }
     }

@@ -142,6 +142,10 @@ def test_a_gates_button_is_in_view_on_a_phone(page: Page) -> None:
     page.goto(f"{EX}/evaluations")
     rows = page.locator("[data-gate]")
     assert rows.count()
+    # A long word in a gate's name breaks rather than run over its type.
+    rows.first.locator("strong").evaluate("el => el.textContent = 'Recommendations'")
+    name = rows.first.locator("td").first
+    assert name.evaluate("el => el.scrollWidth <= el.clientWidth")
     for row in rows.all():
         button = row.get_by_role("link", name="Review Robin card →").bounding_box()
         card = page.locator(".ev-gates").bounding_box()

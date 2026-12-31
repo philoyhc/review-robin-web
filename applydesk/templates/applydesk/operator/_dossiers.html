@@ -18,6 +18,7 @@
 <p class="muted pc-intro">A row per dossier: its application{% if by_hand or hand_minted or hand_pending %}, or who it was created for by hand{% endif %}, then each stage's gates and outcomes in timeline order. <em>Unlock</em> to set cells, apply rules, upload a CSV, release an outcome or return an application to draft; stages, gates, outcomes, dates and rules come from <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>.</p>
 <div class="ap" data-applications data-ap-ex="{{ exercise.public_id }}" data-ap-csv-name="{{ dossiers_csv }}" data-ap-cells-url="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/cells') }}" data-ap-rev="{{ dossiers_revision }}">
   <div class="ap-tool">
+    <div class="ap-tool-in">
     {# Filters together, each labelled, as Review Robin's (ruling 64, U17). #}
     <label class="ap-f">Search<input type="search" class="ap-search" data-ap-search placeholder="ID, name or email"></label>
     <label class="ap-f">Status<select class="ap-sel" data-ap-status>
@@ -27,11 +28,13 @@
       <option value="all">All dossiers</option><option value="last">Last applications</option>
     </select></label>
     <span class="muted ap-shown" data-ap-shown></span>
-    {# Kept together at the row's end, so that Lock is where Unlock was
-       (author, 2026-12-31). #}
-    <span class="ap-locking">
+    <span class="ap-gap"></span>
     <span class="fb-unsaved" data-ap-changes hidden></span>
     <button class="btn btn-secondary" type="button" data-ap-undo hidden>Discard changes</button>
+    </div>
+    {# Beside the rest, not wrapped with it, so that Lock is where Unlock
+       was at any width (author, 2026-12-31). #}
+    <span class="ap-f ap-lock">
     {# Nothing to change with no applications: Unlock is off, saying why,
        in its place (AD-79, U16). #}
     <button class="btn btn-secondary" type="button" data-ap-lock{% if any_rows %} title="Unlock the table to change it"{% else %} disabled title="No applications to change yet"{% endif %}>Unlock</button>
@@ -367,7 +370,7 @@
     });
     return out;
   }
-  var saving = false, sending = false;  // sending: a return or a removal, under way
+  var saving = false, sending = 0;  // sending: returns and removals under way
   lockBtn.addEventListener("click", function () {
     if (saving) return;
     if (!unlocked) { base = state(); setLocked(false); said.textContent = "Unlocked: the table can be changed."; return; }
@@ -377,6 +380,7 @@
     if (!sent.length && !rels.length) { loaded = state(); lockUp(); return; }
     saving = true;
     lockBtn.disabled = true;
+    drawNeedsTick();
     // The grid is still while it saves: what Lock sent is what it marks
     // saved, so nothing may change under it (Codex on #4345).
     root.querySelectorAll("[data-ap-locks]").forEach(function (el) { el.disabled = true; });
@@ -609,7 +613,7 @@
     if (!picked.length) { said.textContent = "No dossiers created by hand ticked: tick them to remove first."; return; }
     var n = picked.length;
     if (!window.confirm("Remove " + n + (n === 1 ? " dossier" : " dossiers") + " created by hand? A dossier already made is retired.")) return;
-    sending = true;
+    sending += 1;
     drawNeedsTick();
     said.textContent = "Removing…";
     var chain = Promise.resolve(0);
@@ -620,7 +624,11 @@
       });
     });
     chain.then(function (failed) {
-      if (failed) { said.textContent = (n - failed) + " removed; " + failed + " not: reload and try again."; sending = false; drawNeedsTick(); return; }
+      // Before the reload too, which leaving with changes may stop.
+      sending -= 1;
+      drawNeedsTick();
+      if (failed) { said.textContent = (n - failed) + " removed; " + failed + " not: reload and try again."; return; }
+      said.textContent = "Removed: reload to see the table without " + (n === 1 ? "it." : "them.");
       window.location.reload();
     });
   });
@@ -646,8 +654,8 @@
     ask += "\n\nReason (optional):";
     var reason = window.prompt(ask, "");
     if (reason === null) return;
-    function done() { sending = false; by.disabled = !unlocked; drawNeedsTick(); }
-    sending = true;
+    function done() { sending -= 1; by.disabled = !unlocked; drawNeedsTick(); }
+    sending += 1;
     by.disabled = true;
     drawNeedsTick();
     said.textContent = "Returning…";
@@ -657,7 +665,7 @@
         var ok = got[0], body = got[1];
         if (!ok) { said.textContent = body.error || "Not returned: reload and try again."; done(); return; }
         var no = Object.keys(body.refused || {});
-        if (!no.length) { window.location.reload(); return; }
+        if (!no.length) { done(); said.textContent = "Returned: reload to see it."; window.location.reload(); return; }
         said.textContent = body.returned.length + " returned; not returned: " + no.map(function (k) { return k + " (" + body.refused[k] + ")"; }).join("; ") + " Reload to see the rest.";
         done();
       }, function () { said.textContent = "Not returned: reload and try again."; done(); });

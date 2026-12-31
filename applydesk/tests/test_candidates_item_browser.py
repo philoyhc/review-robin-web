@@ -4,7 +4,7 @@ kicker, and is counted as no outcome."""
 
 from __future__ import annotations
 
-from playwright.sync_api import Page
+from playwright.sync_api import Dialog, Page, expect
 
 from applydesk import db, process_store, stages
 from applydesk.tests.test_process_browser import ORIGIN, _cards, _open_all
@@ -104,6 +104,38 @@ def test_the_dossiers_page_holds_create_dossiers_entries(page: Page) -> None:
     with page.expect_navigation():
         page.locator("[data-ap-remove]").click()
     assert page.locator("tr[data-entry]", has_text="admin@example.edu").count() == 0
+
+
+def test_ticked_row_buttons_come_back_when_the_reload_is_stopped(page: Page) -> None:
+    """After *Remove ticked* the page loads again; with a cell changed the
+    browser asks first, and staying must leave the buttons working."""
+    from applydesk.tests.test_candidates_browser import _pick
+
+    _held()
+    page.goto(f"{ORIGIN}/applydesk/operator/exercises/{MODEL}/dossiers")
+    add = page.locator(".ap-hand-add")
+    _pick(add, "admin@", "admin@example.edu")
+    with page.expect_navigation():
+        add.locator("[data-cand-add-all]").click()
+    remove = page.locator("[data-ap-remove]")
+    expect(remove).to_be_disabled()
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-adm]:not([disabled])").first.click()
+    page.locator("tr[data-entry]", has_text="admin@example.edu").first.locator(
+        "[data-ap-tick]"
+    ).check()
+    asked: list[str] = []
+
+    def answer(dialog: Dialog) -> None:
+        asked.append(dialog.type)
+        dialog.dismiss() if dialog.type == "beforeunload" else dialog.accept()
+
+    page.on("dialog", answer)
+    remove.click()
+    expect(page.locator("[data-ap-said]")).to_contain_text("Removed: reload to see")
+    assert asked == ["confirm", "beforeunload"]
+    expect(remove).to_be_enabled()
+    expect(page.locator("[data-ap-set]")).to_be_enabled()
 
 
 def test_the_dossiers_page_has_no_add_row_without_create_dossiers(page: Page) -> None:

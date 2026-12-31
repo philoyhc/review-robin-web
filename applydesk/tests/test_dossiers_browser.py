@@ -271,19 +271,22 @@ def test_ticked_row_actions_are_off_until_a_row_is_ticked(page: Page) -> None:
 
 
 def test_lock_is_where_unlock_was(page: Page) -> None:
-    page.set_viewport_size({"width": 1280, "height": 900})
-    page.goto(PAGE)
     button = page.locator("[data-ap-lock]")
-    was = button.bounding_box()
-    _unlock(page)
-    now = button.bounding_box()
-    assert was and now and button.inner_text() == "Lock"
-    assert was["y"] == now["y"] and was["x"] + was["width"] == now["x"] + now["width"]
-    # And with the longest count of changes beside it.
-    page.locator("[data-ap-changes]").evaluate(
-        "el => el.textContent = '104 changes since unlocked'"
-    )
-    assert button.bounding_box() == now
+    for width in (1280, 1160, 1024, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto(PAGE)
+        was = button.bounding_box()
+        _unlock(page)
+        now = button.bounding_box()
+        assert was and now and button.inner_text() == "Lock"
+        assert abs(was["y"] - now["y"]) < 1, width
+        assert abs(was["x"] + was["width"] - now["x"] - now["width"]) < 1, width
+        # And with the longest count of changes beside it.
+        page.locator("[data-ap-changes]").evaluate(
+            "el => el.textContent = '104 changes since unlocked'"
+        )
+        assert button.bounding_box() == now, width
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
 
 
 def test_the_header_tick_ticks_the_rows_in_view(page: Page) -> None:
