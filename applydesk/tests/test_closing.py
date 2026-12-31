@@ -174,6 +174,8 @@ def test_every_move_from_every_state(move: str, state: str) -> None:
         row.closed_at = at if state == "Closed" else None
         row.archived_at = at if state == "Archived" else None
         session.flush()
+        session.refresh(row)  # as stored: SQLite keeps no time zone
+        was = (row.closed_at, row.archived_at)
         actor = operators.Actor(None, platform=True)
 
         def go() -> None:
@@ -195,8 +197,7 @@ def test_every_move_from_every_state(move: str, state: str) -> None:
                 go()
             no = standing.refusal(move, state)
             assert no is not None and refused.value.key == no.key
-            assert row.closed_at == (at if state == "Closed" else None)
-            assert row.archived_at == (at if state == "Archived" else None)
+            assert (row.closed_at, row.archived_at) == was
     finally:
         session.rollback()
         session.close()

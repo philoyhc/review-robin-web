@@ -19,7 +19,17 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, changes, db, locks, operators, photos, sample_data, standing
+from applydesk import (
+    audit,
+    changes,
+    db,
+    exercise_lock,
+    locks,
+    operators,
+    photos,
+    sample_data,
+    standing,
+)
 from applydesk.ids import generate_public_id
 from applydesk.models import Exercise, ExerciseTag, Person
 
@@ -382,11 +392,7 @@ def save_details(
     revision `opened` (ruling 74). Audited with the fields that changed.
     The new revision; refused if stale, gone, or the code is taken. The
     caller commits (and rolls back on a refusal)."""
-    exercise = session.scalar(
-        select(Exercise)
-        .where(Exercise.public_id == sample.public_id, Exercise.deleted_at.is_(None))
-        .with_for_update()
-    )
+    exercise = exercise_lock.take(session, sample.public_id)
     if exercise is None:
         raise Refused("This exercise is no longer on record.", key="gone")
     _live(exercise)
@@ -448,11 +454,7 @@ def set_eligibility(
     details change. Flushes; the caller commits."""
     if eligibility not in ELIGIBILITY:
         raise Refused("Who may apply is not one of the choices.", key="eligibility")
-    exercise = session.scalar(
-        select(Exercise)
-        .where(Exercise.public_id == sample.public_id, Exercise.deleted_at.is_(None))
-        .with_for_update()
-    )
+    exercise = exercise_lock.take(session, sample.public_id)
     if exercise is None:
         raise Refused("This exercise is no longer on record.", key="gone")
     _live(exercise)
@@ -530,11 +532,7 @@ def parse_tags(text: str) -> list[str]:
 
 
 def _locked(session: Session, public_id: str) -> Exercise:
-    found = session.scalar(
-        select(Exercise)
-        .where(Exercise.public_id == public_id, Exercise.deleted_at.is_(None))
-        .with_for_update()
-    )
+    found = exercise_lock.take(session, public_id)
     if found is None:
         raise Refused("That exercise is no longer on record.", key="gone")
     return found

@@ -41,6 +41,7 @@ from applydesk import (
     db,
     dossiers,
     eligibility,
+    exercise_lock,
     form_store,
     ids,
     photos,
@@ -123,7 +124,7 @@ def _hold_open(session: Session, exercise: Exercise) -> None:
     transaction, taken before any other: a close, an archive or a change to
     its form waits for this write, or is seen by it (Codex on #4552).
     Applicants share the lock, so none waits for another."""
-    session.refresh(exercise, with_for_update={"read": True})
+    exercise_lock.hold(session, exercise, shared=True)
 
 
 def held(session: Session, exercise: Exercise, person: Person) -> int:
@@ -384,7 +385,7 @@ def withdraw(
     place is freed (G4). Flushes."""
     # Before the application's, as `return_many` takes them: a close waits
     # for this withdrawal, or is seen by it.
-    session.refresh(exercise, with_for_update=True)
+    exercise_lock.hold(session, exercise)
     application = _locked(session, application)
     if application.person_id != person.id:
         raise Refused("This application is not yours.", "not_yours")
@@ -489,11 +490,7 @@ def return_many(
     refused with why. Each refused one changes nothing. Under the
     exercise's lock, refused whole when it is archived or gone (cold read).
     Flushes."""
-    exercise = session.scalar(
-        select(Exercise)
-        .where(Exercise.public_id == exercise_id, Exercise.deleted_at.is_(None))
-        .with_for_update()
-    )
+    exercise = exercise_lock.take(session, exercise_id)
     if exercise is None:
         raise Refused("That exercise is no longer on record.", "gone")
     if (no := standing.read_only(exercise)) is not None:

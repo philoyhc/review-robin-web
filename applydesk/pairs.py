@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from applydesk import (
     applications,
     audit,
+    exercise_lock,
     panels_store,
     people,
     process_store,
@@ -547,11 +548,7 @@ def edit(
     refused whole when it is archived or gone, as Dossiers' writes. Flushes."""
     if op not in OPS:
         raise Refused("That is not something the gate page does.", "bad_op")
-    exercise = session.scalar(
-        select(Exercise)
-        .where(Exercise.public_id == exercise_id, Exercise.deleted_at.is_(None))
-        .with_for_update()
-    )
+    exercise = exercise_lock.take(session, exercise_id)
     if exercise is None:
         raise Refused("That exercise is no longer on record.", "gone")
     if (no := exercise_standing.read_only(exercise)) is not None:
@@ -560,6 +557,7 @@ def edit(
         select(Gate)
         .where(Gate.exercise_id == exercise.id, Gate.key == gate_key, Gate.retired_at.is_(None))
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     timeline = process_store.load(session, exercise.public_id)
     gate = next(
