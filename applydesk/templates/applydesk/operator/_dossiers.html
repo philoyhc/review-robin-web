@@ -15,7 +15,7 @@
    their own with no dossier yet; added above the table, removed by tick. #}
 {% set by_hand = plan.stages | selectattr("candidates") | list %}
 {% set any_rows = plan.rows or hand_pending %}
-<p class="muted pc-intro">A row per dossier: its application{% if by_hand or hand_minted or hand_pending %}, or who it was created for by hand{% endif %}, then each stage's gates and outcomes in timeline order. <em>Unlock</em> to set cells, apply rules, upload a CSV or release an outcome; stages, gates, outcomes, dates and rules come from <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>.</p>
+<p class="muted pc-intro">A row per dossier: its application{% if by_hand or hand_minted or hand_pending %}, or who it was created for by hand{% endif %}, then each stage's gates and outcomes in timeline order. <em>Unlock</em> to set cells, apply rules, upload a CSV, release an outcome or return an application to draft; stages, gates, outcomes, dates and rules come from <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>.</p>
 <div class="ap" data-applications data-ap-ex="{{ exercise.public_id }}" data-ap-csv-name="{{ dossiers_csv }}" data-ap-cells-url="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/cells') }}" data-ap-rev="{{ dossiers_revision }}">
   <div class="ap-tool">
     {# Filters together, each labelled, as Review Robin's (ruling 64, U17). #}
@@ -52,8 +52,9 @@
     {% endif %}
     {# Ruling 49: Return to draft per row, and for the ticked rows, until a
        gate holding the dossier completes; with or without gates yet
-       (segment AD4D rung 5). Its prompt is the confirm and the reason. #}
-    <button class="btn btn-alert" type="button" data-ap-redraft="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/redraft') }}"{% if not form_taking %} data-ap-form-closed{% endif %}>Return ticked to draft</button>
+       (segment AD4D rung 5). Its prompt is the confirm and the reason. It
+       waits for Unlock (author, 2026-12-31). #}
+    <button class="btn btn-alert" type="button" data-ap-redraft="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/redraft') }}" data-ap-locks disabled{% if not form_taking %} data-ap-form-closed{% endif %}>Return ticked to draft</button>
     {# Dossiers created by hand are removed here, kept at once; a minted
        one is retired (ruling 83). Not under the table's lock. #}
     {% if by_hand or hand_minted or hand_pending %}<button class="btn btn-destructive" type="button" data-ap-remove="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/candidates') }}">Remove ticked</button>{% endif %}
@@ -156,7 +157,7 @@
         <td class="ap-first ap-id"><input type="checkbox" data-ap-tick aria-label="Tick {{ rid }}">
           {% if not d.public_id %}<span class="muted">No dossier yet</span>{% elif d.state == "Submitted" or h %}<a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}"><code>{{ d.public_id }}</code></a>{% else %}<code>{{ d.public_id }}</code>{% endif %}{% if a %}<span class="ap-app">Application <code>{{ d.key }}</code></span>{% else %}<span class="ap-app">Created by hand{% if h and h.title %} · {{ h.title }}{% endif %}</span>{% if la %}<span class="ap-app">Application <code>{{ la.public_id }}</code></span>{% endif %}{% endif %}</td>
         <td class="ap-who"><strong>{{ d.name }}</strong><span class="ap-mail">{% if verified_email(d.email) %}<span class="pl-addr" data-verified title="Matched to a directory account">{{ d.email }}</span>{% else %}{{ d.email }}{% endif %}</span></td>
-        <td class="ap-stat">{% if a %}{% with value = d.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% else %}<span class="chip chip-info">By hand</span>{% if la %} {% with value = la.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% endif %}{% endif %}<span class="ap-note">{{ fa.submitted if fa else "" }}</span>{% if fa and fa.state == "Submitted" and fa.public_id not in redraft_closed %}<button class="btn btn-alert btn-short ap-redraft" type="button" data-ap-redraft-one aria-label="Return {{ rid }} to draft">Return to draft</button>{% endif %}</td>
+        <td class="ap-stat">{% if a %}{% with value = d.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% else %}<span class="chip chip-info">By hand</span>{% if la %} {% with value = la.state %}{% include "applydesk/_state_chip.html" %}{% endwith %}{% endif %}{% endif %}<span class="ap-note">{{ fa.submitted if fa else "" }}</span>{% if fa and fa.state == "Submitted" and fa.public_id not in redraft_closed %}<button class="btn btn-alert btn-short ap-redraft" type="button" data-ap-redraft-one data-ap-locks disabled aria-label="Return {{ rid }} to draft">Return to draft</button>{% endif %}</td>
         {{ dfield_cells(h) }}
         {% for r in plan.stages %}{% for c in r.columns %}{% set cell = row.cells[c.key] %}
           <td class="{{ 'ap-out' if c.via is not defined }} {{ 'ap-r' if loop.first }}" data-cell="{{ c.key }}"{% if cell.by_hand %} data-hand{% endif %}>
@@ -615,6 +616,8 @@
   function redraft(rows, by) {
     var names = rows.map(function (r) { return r.dataset.formApp; });
     if (!names.length) { said.textContent = "No submitted applications ticked: tick them to return first."; return; }
+    // Kept at once, and the page is drawn again: changes not yet locked would go.
+    if (changes()) { said.textContent = "Lock your changes, then unlock again, or discard them, before returning to draft."; return; }
     var n = names.length, what = n === 1 ? "this application" : n + " applications";
     var ask = "Return " + what + " to draft? Its applicant may edit it and submit again"
       + (redraftBtn.hasAttribute("data-ap-form-closed") ? ", but applications are closed, so they cannot submit it until the form opens again." : " while applications are open.")
@@ -634,12 +637,12 @@
       .then(function (resp) { return resp.json().then(function (got) { return [resp.ok, got]; }); })
       .then(function (got) {
         var ok = got[0], body = got[1];
-        if (!ok) { said.textContent = body.error || "Not returned: reload and try again."; by.disabled = false; return; }
+        if (!ok) { said.textContent = body.error || "Not returned: reload and try again."; by.disabled = !unlocked; return; }
         var no = Object.keys(body.refused || {});
         if (!no.length) { window.location.reload(); return; }
         said.textContent = body.returned.length + " returned; not returned: " + no.map(function (k) { return k + " (" + body.refused[k] + ")"; }).join("; ") + " Reload to see the rest.";
-        by.disabled = false;
-      }, function () { said.textContent = "Not returned: reload and try again."; by.disabled = false; });
+        by.disabled = !unlocked;
+      }, function () { said.textContent = "Not returned: reload and try again."; by.disabled = !unlocked; });
   }
   if (redraftBtn) {
     redraftBtn.addEventListener("click", function () {

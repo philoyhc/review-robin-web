@@ -673,7 +673,7 @@ def test_dossiers_returns_to_draft_by_row_and_ticked(
     assert 'aria-label="Return p3bd7kq2wx to draft"' not in text
     monkeypatch.setattr(workflow, "gate_sent", lambda _e, _k: ("Ready", ""))
     open_ = client.get(f"/applydesk/operator/exercises/{EX}/dossiers").text
-    assert 'aria-label="Return p3bd7kq2wx to draft">Return to draft</button>' in open_
+    assert 'disabled aria-label="Return p3bd7kq2wx to draft">Return to draft</button>' in open_
     assert 'aria-label="Return f2ps7nyh4k to draft"' not in open_  # a draft
     # Ruling 49: a sent gate, opened or not, keeps it open until it completes.
     for sent in (("Sent", ""), ("Sent", "3 of 5 reviewed")):

@@ -313,10 +313,6 @@ def test_close_exercise_waits_for_its_tick(page: Page) -> None:
     expect(go).to_be_enabled()
     tick.uncheck()
     expect(go).to_be_disabled()
-    # The list stands clear of what follows it.
-    gap = card.evaluate(
-        "c => { const u = c.querySelector('[data-closing-outstanding]');"
-        " const box = (e) => e.getBoundingClientRect();"
-        " return box(u.nextElementSibling).top - box(u).bottom; }"
-    )
-    assert gap >= 8
+    # The list stands clear of a line that follows it.
+    listed = card.locator("[data-closing-outstanding]")
+    assert listed.evaluate("u => getComputedStyle(u).marginBottom") == "8px"

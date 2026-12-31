@@ -1160,10 +1160,11 @@ outstanding by stage, and any gate still out in Review Robin. A draft or
 archived exercise has no such card.
 
 - **Closing** is an Owner's; any other operator reads the card with its controls
-  off. With every stage Completed it closes at once. With anything outstanding it
-  asks for a reason and a tick, and *Close exercise* is off until it is ticked (a gate waiting for Review Robin's answer
-  counts, as its answer would be refused), at most 500 characters and kept in the audit
-  trail. A gate's Review Robin session is left as it is.
+  off. With every stage Completed it closes at once. With anything outstanding (a
+  gate waiting for Review Robin's answer counts, as its answer would be refused)
+  it asks for a reason, at most 500 characters and kept in the audit trail, and a
+  tick; *Close exercise* is off until it is ticked. A gate's Review Robin session
+  is left as it is.
 - **A closed exercise is read-only for its operators**: every page still opens
   and every download still works, under a line saying *Exercise closed*, and any
   change is refused (`applydesk/standing.py`, asked by each operator's store under its lock,
@@ -2390,7 +2391,8 @@ below. *Discard changes* puts the table back as it was when unlocked, then
 leaving the page with changes pending asks first. *Return to draft* is a submitted row's own (Outline-amber)
 until a gate after the Form holding its dossier completes, as withdrawal is, and *Return
 ticked to draft* (Outline-amber) the ticked rows', gates or none (rulings 45, 49).
-Neither waits for *Unlock*; each is kept at once. Its prompt is the confirm,
+Both wait for *Unlock* (the author, 2026-12-31) and, with changes pending, say to
+lock them and unlock again, or discard them; each is then kept at once. Its prompt is the confirm,
 takes an optional reason of up to 500 characters and says when applications are
 closed. Where a gate after the Form holding the dossier has already been sent
 (`workflow.sent_with`), the prompt warns so, names the gate (or counts such

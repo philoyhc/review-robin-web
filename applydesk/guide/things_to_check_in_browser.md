@@ -165,6 +165,8 @@ submitted:
   it with these outstanding* is ticked.
 - [ ] The Lobby panel's *Delete* and *Delete all* are off until *Yes, delete* is
   ticked; ticking or unticking a row clears it.
+- [ ] On Dossiers, *Return to draft* and *Return ticked to draft* are off until
+  *Unlock*; with a cell changed, pressing one says to lock or discard it first.
 - [ ] A clear gap follows the bulleted list under *What has changed* (an
   applicant's exercise page) and *Still outstanding* (Home).
 
