@@ -152,11 +152,12 @@ def test_a_lock_taking_a_dossier_off_a_gate_lets_its_pairs_go(
         session.close()
 
 
-def test_a_returned_dossier_submitted_again_takes_its_pairs_back(
+def test_a_returned_dossier_takes_its_pairs_back_once_entered_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Codex on #4355: returned to draft its pairs go; submitted again,
-    in the submit's own transaction, they come back."""
+    """Returned to draft its pairs go. Submitted again it is undecided at a
+    gate not yet sent (the author, 2026-12-31), so they come back when the
+    operator enters it."""
     from applydesk import submissions
     from applydesk.models import Application, Person
 
@@ -186,6 +187,19 @@ def test_a_returned_dossier_submitted_again_takes_its_pairs_back(
         monkeypatch.setattr(submissions, "problems", lambda *_a: {})
         monkeypatch.setattr(submissions, "_at_most", lambda *_a: None)
         assert submissions.submit(session, _model(session), app, person, {}, 0, _known) == {}
+        # Undecided, so it holds no pairs until it is entered again.
+        assert dossier.id not in _held(session, "g3")
+        session.commit()
+        monkeypatch.setattr(locks, "cells_lock", lambda e, g: locks.OPEN)
+        cells.save(
+            session,
+            MODEL,
+            cells.revision(MODEL),
+            (cells.Change(row.dossier.key, "g3", "Entered", "hand"),),
+            None,
+            lambda g: False,
+            stages.day(2026, 11, 17, 12),
+        )
         assert sorted(_held(session, "g3")[dossier.id]) == sorted(before)
     finally:
         session.rollback()

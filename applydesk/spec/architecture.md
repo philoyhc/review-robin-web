@@ -340,7 +340,8 @@ number or text and an outcome's value never share a column. Absence is the one
   Rows of a retired gate or outcome are not read. `how` `hand` and `csv` show as
   by hand. A note is derived: a hand change's reason (*Set by hand: …*), else a
   gate's headline result's text or an outcome's decision day.
-- **The writer** is `cells.save`, in the route's transaction
+- **The writer** is `cells.save` (`submissions._undecide` also clears entries, raising
+  the revision, when an application is returned or submitted again), in the route's transaction
   (`routes_operator.dossiers_cells`), audited `cell.saved` with counts (gates,
   outcomes, released, withdrawn). It takes the exercise's lock, then reads the table
   and checks everything before it writes:
@@ -657,10 +658,10 @@ drops is retired.
   directory itself, and the institution pool is the directory's people alone.
 - **Audit.** `application.started` (`refs.application_id`, `refs.dossier_id` where it names one, `context.version`),
   `application.saved` (a counts envelope, `answered`; `context.revision`,
-  `moved_version`) and `application.submitted` (`answered`; `context.revision`);
+  `moved_version`) and `application.submitted` (`answered`; `context.revision`, `undecided`);
   no answer is in any event. `application.withdrawn` and
   `application.returned_to_draft` carry `refs.application_id` and the `reason`,
-  if one was given. A photo question is answered by `application_photo`
+  if one was given; the latter `context.undecided` too. A photo question is answered by `application_photo`
   ("Photo answers"), the file's name standing in `answers`.
 
 ### Emails

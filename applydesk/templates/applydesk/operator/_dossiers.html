@@ -621,7 +621,7 @@
     var n = names.length, what = n === 1 ? "this application" : n + " applications";
     var ask = "Return " + what + " to draft? Its applicant may edit it and submit again"
       + (redraftBtn.hasAttribute("data-ap-form-closed") ? ", but applications are closed, so they cannot submit it until the form opens again." : " while applications are open.")
-      + " Its dossier keeps its ID.";
+      + " Its dossier keeps its ID. It goes back to undecided at every gate not yet sent.";
     // Segment AD3 (R4): at a gate already sent, evaluators may have read it.
     var sent = rows.filter(function (r) { return r.dataset.sentGate; });
     if (sent.length) {

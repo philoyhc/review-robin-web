@@ -328,6 +328,9 @@ _SENT_LABEL = {
     "results_in": "Results in",
 }
 
+#: What `Gate.rr_state` holds from a gate's first send on.
+SENT = tuple(_SENT_LABEL)
+
 
 def gate_sent(exercise_id: str, key: str) -> tuple[str, str]:
     """A gate's state as Review Robin last reported it (segment AD2T), one
@@ -631,7 +634,7 @@ class Counts:
     withdrawn: int
 
 
-def _after_form(plan: stages.Plan) -> list[stages.Gate]:
+def after_form(plan: stages.Plan) -> list[stages.Gate]:
     """The gates after the Form, in order."""
     form = next((n for n, st in enumerate(plan.stages) if st.form), -1)
     return [c for st in plan.stages[form + 1 :] for c in st.columns if isinstance(c, stages.Gate)]
@@ -639,7 +642,7 @@ def _after_form(plan: stages.Plan) -> list[stages.Gate]:
 
 def _completed_after_form(exercise_id: str, plan: stages.Plan) -> list[stages.Gate]:
     """The gates after the Form whose results are in, in order."""
-    return [c for c in _after_form(plan) if gate_sent(exercise_id, c.key)[0] == "Results in"]
+    return [c for c in after_form(plan) if gate_sent(exercise_id, c.key)[0] == "Results in"]
 
 
 def concluded_after_form(exercise_id: str) -> str:
@@ -666,7 +669,7 @@ def sent_with(exercise_id: str) -> dict[str, str]:
     by its ID: the first such gate's label. *Return to draft* then warns
     that evaluators may have read it (segment AD3, R4)."""
     plan = stages.plan_of(exercise_id)
-    sent = [c for c in _after_form(plan) if gate_sent(exercise_id, c.key)[0] != "Not sent"]
+    sent = [c for c in after_form(plan) if gate_sent(exercise_id, c.key)[0] != "Not sent"]
     return _held_at(plan, sent)
 
 

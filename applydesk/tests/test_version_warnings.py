@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -20,8 +20,10 @@ from applydesk.models import (
     Application,
     ApplicationPhoto,
     ApplicationVersion,
+    AuditEvent,
     Dossier,
     Gate,
+    GateEntry,
     GateTransfer,
     Person,
 )
@@ -157,6 +159,130 @@ def test_no_note_and_an_earlier_session_give_no_warning(
     assert versions.newer(open_form) == {}
     _transfer(session, gate, None)  # sent before versions were kept
     assert versions.newer(open_form) == {}
+
+
+def _entry(session: Session, sent: Sent) -> str:
+    """The dossier's entry at the gate: Entered, Not entered, or "" undecided."""
+    session.expire_all()
+    entered = session.scalar(
+        select(GateEntry.entered)
+        .join(Gate, Gate.id == GateEntry.gate_id)
+        .join(Dossier, Dossier.id == GateEntry.dossier_id)
+        .where(Dossier.public_id == sent.dossier, Gate.key == sent.gate)
+    )
+    return "" if entered is None else "Entered" if entered else "Not entered"
+
+
+def _undecided(session: Session) -> list[int]:
+    """What each `application.submitted` says went back to undecided."""
+    events = session.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.event_type == "application.submitted")
+        .order_by(AuditEvent.id)
+    )
+    return [(e.detail or {})["context"]["undecided"] for e in events]
+
+
+@pytest.mark.parametrize("state", ["", "set_up"])
+@pytest.mark.parametrize("entered", ["Entered", "Not entered"])
+def test_submitted_again_is_undecided_at_a_gate_not_sent(
+    session: Session, open_form: str, sent: Sent, state: str, entered: str
+) -> None:
+    """The author, 2026-12-31: the operator decides on the new version."""
+    gate = _gate(session, open_form, sent.gate)
+    gate.rr_state = state
+    row = session.scalars(select(GateEntry).where(GateEntry.gate_id == gate.id)).one()
+    row.entered = entered == "Entered"
+    session.commit()
+    assert _entry(session, sent) == entered
+    _again(session, open_form, sent)
+    assert _entry(session, sent) == ""
+    assert _undecided(session) == [0, 0]  # it went at the return
+    returned = session.scalars(
+        select(AuditEvent).where(AuditEvent.event_type == "application.returned_to_draft")
+    ).one()
+    assert (returned.detail or {})["context"] == {"undecided": 1}
+
+
+@pytest.mark.parametrize(("minutes", "left"), [(1, "Entered"), (20, "")])
+def test_a_send_waiting_for_its_answer_counts_as_sent(
+    session: Session, open_form: str, sent: Sent, minutes: int, left: str
+) -> None:
+    """Its rosters are out (cold read), until it has waited too long."""
+    gate = _gate(session, open_form, sent.gate)
+    gate.rr_state = "set_up"
+    transfer = session.scalars(select(GateTransfer)).one()
+    transfer.status = "pending"
+    transfer.made_at = datetime.now(UTC) - timedelta(minutes=minutes)
+    session.commit()
+    _again(session, open_form, sent)
+    assert _entry(session, sent) == left
+
+
+def test_a_send_that_fails_leaves_the_entry_to_the_next_submit(
+    session: Session, open_form: str, sent: Sent
+) -> None:
+    """Kept at the return, its send waiting; gone at the submit, once the
+    send was refused and the gate is not sent after all."""
+    exercise = _exercise(session, open_form)
+    _gate(session, open_form, sent.gate).rr_state = "set_up"
+    transfer = session.scalars(select(GateTransfer)).one()
+    transfer.status = "pending"
+    session.commit()
+    submissions.return_to_draft(session, exercise, sent.app, None, "")
+    transfer.status = "refused"
+    session.commit()
+    assert _entry(session, sent) == "Entered"
+    app = sent.app
+    answers = _valid(_keys(session, app))
+    assert (
+        submissions.submit(session, exercise, app, sent.person, answers, app.revision, _anyone)
+        == {}
+    )
+    session.commit()
+    assert _entry(session, sent) == ""
+    assert _undecided(session) == [0, 1]
+
+
+@pytest.mark.parametrize("decided", [True, False])
+def test_a_dossiers_page_opened_before_is_refused(
+    session: Session, open_form: str, sent: Sent, decided: bool
+) -> None:
+    """Else its *Lock* could enter a version no one had looked at (cold
+    read), its dossier undecided before or not (Codex on #4561)."""
+    gate = _gate(session, open_form, sent.gate)
+    gate.rr_state = ""
+    if not decided:
+        session.delete(session.scalars(select(GateEntry).where(GateEntry.gate_id == gate.id)).one())
+    session.commit()
+    opened = cells.revision(open_form)
+    _again(session, open_form, sent)
+    with pytest.raises(cells.Refused, match="saved since this page opened"):
+        cells.save(
+            session,
+            open_form,
+            opened,
+            (cells.Change(sent.app.public_id, sent.gate, "Entered", "hand"),),
+            None,
+            lambda g: False,
+            datetime.now(UTC),
+        )
+
+
+@pytest.mark.parametrize("state", workflow.SENT)
+def test_submitted_again_keeps_its_entry_at_a_sent_gate(
+    session: Session, open_form: str, sent: Sent, state: str
+) -> None:
+    """Clearing it would hold up a gate under review (AD3, R4)."""
+    _gate(session, open_form, sent.gate).rr_state = state
+    session.commit()
+    exercise = _exercise(session, open_form)
+    if state == "results_in":  # no form stays open past results
+        assert workflow.concluded_after_form(open_form)
+        assert submissions._undecide(session, exercise, sent.app) == 0
+    else:
+        _again(session, open_form, sent)
+    assert _entry(session, sent) == "Entered"
 
 
 def test_another_application_for_the_dossier_is_said_so(session: Session) -> None:
