@@ -108,6 +108,17 @@ def mine(exercise_id: str, public_id: str) -> tuple[Result, ...]:
                     out.append(Result(c.label, cell.value, released=clock.short_at(since, zone)))
             elif was is not None and was.kind == "withdrawn":
                 out.append(Result(c.label, withdrawn=_day(was.shown_until, zone)))
+        # One since removed on Process still says so, after the rest: it has no
+        # result to show in its place (Codex on #4572).
+        removed = session.execute(
+            select(Outcome.key, Outcome.label)
+            .where(Outcome.exercise_id == exercise.id, Outcome.retired_at.is_not(None))
+            .order_by(Outcome.id)
+        )
+        for key, label in removed:
+            was = last.get(key)
+            if was is not None and was.kind == "withdrawn":
+                out.append(Result(label, withdrawn=_day(was.shown_until, zone)))
         return tuple(out)
     finally:
         session.close()

@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
 from applydesk import cells, clock, db, locks, process_store, results, sample_data, stages
-from applydesk.models import Exercise, OutcomeRelease
+from applydesk.models import Exercise, Outcome, OutcomeRelease
 from applydesk.tests._host import host_with
 from applydesk.tests.test_pages import (
     _sign_in_as_the_applicant,  # pyright: ignore[reportPrivateUsage]  -- the sample's applicant
@@ -164,6 +164,30 @@ def test_a_release_withdrawn_says_so_until_it_is_made_again(
     _o1(withdrawn="1 Dec 2026")
     _at(monkeypatch, 5)
     _o1(value="Re-appointment", released="5 Dec")
+
+
+def test_an_outcome_removed_once_withdrawn_still_says_so(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its applicant read a result there (Codex on #4572)."""
+    _at(monkeypatch, 1)
+    off = {"key": "o1", "on": False, "reason": "Too early"}
+    assert _lock(releases=[off]).status_code == 200
+    session = db.new_session()
+    try:
+        exercise = select(Exercise.id).where(Exercise.public_id == MODEL).scalar_subquery()
+        session.execute(
+            update(Outcome)
+            .where(Outcome.exercise_id == exercise, Outcome.key == "o1")
+            .values(retired_at=datetime(2026, 12, 1, 2, tzinfo=UTC))
+        )
+        session.commit()
+    finally:
+        session.close()
+    assert "o1" not in {c.key for c in stages.plan_of(MODEL).columns}
+    _o1(withdrawn="1 Dec 2026")
+    for text in _as_the_applicant(client):
+        assert "This result was withdrawn on 1 Dec 2026." in text
 
 
 def test_one_changed_while_withdrawn_reads_corrected_when_released_again(

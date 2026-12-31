@@ -2497,7 +2497,8 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
     *Corrected* and when, but not what the earlier one said.
   - **Withdrawn**: one put back to *Pending*, or its outcome's release
     withdrawn. The applicant reads that it was withdrawn and when, until a
-    result shows there again. Setting one meanwhile needs no reason.
+    result shows there again; an outcome then removed on Process still says so,
+    after the others. Setting one meanwhile needs no reason.
   - Shown again, a result that differs from the one the applicant last read is
     *Corrected*, from when it shows; the same one is *released* on the new day.
     One first set after the release is *released* on the day it was set
