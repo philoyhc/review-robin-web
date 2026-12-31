@@ -332,6 +332,40 @@ def _wait_until_waiting(session: Session, sending: Future[Any]) -> None:
         time.sleep(0.02)
 
 
+def _sent_during(session: Session, client: TestClient, post: Post, public_id: str, at: str) -> Any:
+    """What ``post`` answers, sent while a close or a delete (the column
+    ``at``) is not yet committed; nothing it did may be kept."""
+
+    def events() -> list[int]:
+        return list(session.scalars(select(AuditEvent.id)))
+
+    before = events()
+    moving = exercise_lock.take(session, public_id)
+    assert moving is not None
+    setattr(moving, at, datetime.now(UTC))
+    session.flush()
+    with ThreadPoolExecutor(1) as pool:
+        sending = pool.submit(client.post, post.url, json=post.json, data=post.data)
+        try:
+            _wait_until_waiting(session, sending)
+        finally:
+            session.commit()  # which the post then sees
+        reply = sending.result(timeout=20)
+    assert events() == before, (
+        f"something was audited, so kept: {reply.status_code} {_said(reply)[:300]}"
+    )
+    return reply
+
+
+def test_a_save_sent_during_a_delete_keeps_nothing(session: Session) -> None:
+    """It could keep a picture the delete did not see."""
+    client = TestClient(host_with(("applydesk",))[0], follow_redirects=False)
+    post = _application("save")(client, session)
+    session.commit()
+    reply = _sent_during(session, client, post, _open(), "deleted_at")
+    assert "location" not in reply.headers, _said(reply)
+
+
 @pytest.mark.parametrize("name", list(RACED))
 def test_a_post_sent_during_a_close_waits_and_is_refused(
     session: Session, name: str, monkeypatch: pytest.MonkeyPatch
@@ -344,23 +378,8 @@ def test_a_post_sent_during_a_close_waits_and_is_refused(
     session.commit()
     public_id = EX if f"/{EX}" in post.url or "panel" in post.url else _open()
 
-    def events() -> list[int]:
-        return list(session.scalars(select(AuditEvent.id)))
-
-    before = events()
-    closing = exercise_lock.take(session, public_id)
-    assert closing is not None
-    closing.closed_at = datetime.now(UTC)
-    session.flush()
-    with ThreadPoolExecutor(1) as pool:
-        sending = pool.submit(client.post, post.url, json=post.json, data=post.data)
-        try:
-            _wait_until_waiting(session, sending)
-        finally:
-            session.commit()  # the close, which the post then sees
-        reply = sending.result(timeout=20)
+    reply = _sent_during(session, client, post, public_id, "closed_at")
     said = _said(reply)
     if post.url.startswith(ME) and "location" in reply.headers:
         said = routes_me.START_SAID.get(said, said)
     assert _refused(post, said), f"{reply.status_code} {said[:300]}"
-    assert events() == before, "something was audited, so kept"

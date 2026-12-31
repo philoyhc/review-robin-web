@@ -245,6 +245,8 @@ def _panel_change(
         def first(key: str) -> str:
             return form.get(key, [""])[0].replace("\0", "")
 
+        # The number of pictures the page said would be deleted, ticked.
+        told = revision_of(first("pictures")) or 0
         if action == "save":
             revision = revision_of(first("revision"))
             opened = -1 if revision is None else revision
@@ -263,13 +265,11 @@ def _panel_change(
                 return "no_tags", ()
             exercise_store.retag(session, ids, tags, actor.person, add=action == "add_tags")
         elif action == "archive":
-            # The number of pictures the page said would be deleted, ticked.
-            told = revision_of(first("pictures")) or 0
             exercise_store.archive(session, ids, actor, closing.is_draft, told)
         else:
             if first("confirm") != "yes":
                 return "delete_unconfirmed", ()
-            exercise_store.delete(session, ids, actor)
+            exercise_store.delete(session, ids, actor, told)
         session.commit()
     except exercise_store.Refused as why:
         session.rollback()
@@ -398,6 +398,9 @@ SAID: dict[str, str] = {
     "not_archived": "Not restored: it is not archived.",
     "pictures_unconfirmed": (
         "Not archived: its pictures are deleted with it. Look at how many, tick the box and retry."
+    ),
+    "delete_pictures_unconfirmed": (
+        "Not deleted: its pictures are deleted with it. Look at how many, tick the box and retry."
     ),
     "archived_readonly": "Not saved: an archived exercise is read-only. Restore it first.",
     "exercise_closed": "Not saved: that exercise is closed. An Owner reopens it on its Home first.",

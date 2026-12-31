@@ -42,6 +42,13 @@ def _archive(client: TestClient, *ids: str, pictures: str = "") -> str:
     return client.get(reply.headers["location"]).text
 
 
+def _delete(client: TestClient, *ids: str, pictures: str = "") -> str:
+    data = {"action": "delete", "id": list(ids), "pictures": pictures, "confirm": "yes"}
+    reply = client.post(f"{LOBBY}/panel", data=data)
+    assert reply.status_code == 303
+    return client.get(reply.headers["location"]).text
+
+
 def _rows() -> list[ApplicationPhoto]:
     session = db.new_session()
     try:
@@ -120,6 +127,32 @@ def test_archiving_deletes_the_pictures_and_keeps_their_records(open_form: str) 
     assert "me.jpg" not in page and "page.jpg" not in page
     # Archived again, there is nothing left to be told of.
     assert "Archived: see Go to Archive." in _archive(client, open_form)
+
+
+@pytest.mark.parametrize("told", ["", "1", "3"])
+def test_a_delete_not_told_how_many_deletes_nothing(open_form: str, told: str) -> None:
+    client, *_ = _submitted(open_form)
+    page = _delete(client, open_form, RA, pictures=told)
+    assert "Not deleted: its pictures are deleted with it." in page
+    assert open_form in page and RA in page
+    assert all(p.content and p.deleted_at is None for p in _rows())
+
+
+def test_deleting_an_exercise_deletes_its_pictures(open_form: str) -> None:
+    """The author, 2026-12-31: a published one, which needs no closing."""
+    client, *_ = _submitted(open_form)
+    page = _delete(client, open_form, RA, pictures="2")
+    assert "Deleted." in page and open_form not in page
+    after = _rows()
+    assert [p.content for p in after] == [None, None]
+    assert all(p.deleted_at is not None and p.file_name for p in after)
+    session = db.new_session()
+    try:
+        deleted = select(AuditEvent).where(AuditEvent.event_type == "exercise.deleted")
+        counts = [e.detail.get("counts") for e in session.scalars(deleted)]
+        assert sorted(counts, key=str) == [None, {"pictures_deleted": 2}]
+    finally:
+        session.close()
 
 
 def test_one_published_unclosed_exercise_refuses_the_lot_and_is_named(open_form: str) -> None:
