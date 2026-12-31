@@ -15,8 +15,11 @@ function per numbered step, through the browser only:
         s.ok("it is listed", s.page.get_by_text("Grant 2027").count() == 1)
         s.shot()
 
-The app runs on new SQLite databases in DIR, which must be empty or absent
-and outside the repository. It gets none of this shell's settings and does not
+DIR must be empty or absent, and outside the repository. The app runs on a
+Postgres 16 server of the run's own, on this machine only and deleted at the
+end, or on new SQLite files in DIR where there is no Postgres 16 or with
+`--sqlite`. The results name which. It takes no database address, so it cannot
+meet a database that was there before. The app gets none of this shell's settings and does not
 serve from the repository, so it has no `.env`: no mail account, no directory.
 Its proxies, and the browser's, point at a closed port as well. A page's own
 request to another host is refused, and listed with its step.
@@ -38,9 +41,12 @@ import json
 import os
 import shlex
 import shutil
+import signal
 import socket
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -62,6 +68,7 @@ DATABASES = {
     "UTILITYAPPS_DATABASE_URL": "utilityapps.db",
 }
 CHAINS = ("alembic.ini", "applydesk/alembic.ini", "utilityapps/alembic.ini")
+POSTGRES_BIN = Path("/usr/lib/postgresql/16/bin")
 PASS, DIFFERS, PERSON, BLOCKED, NOT_RUN = (
     "pass",
     "differs",
@@ -151,16 +158,118 @@ def prepare(out: Path) -> Path:
     return out
 
 
-def environment(out: Path) -> dict[str, str]:
-    """The app's whole environment: none of this shell's own settings, new
-    databases, and proxies nothing answers."""
+def environment(urls: dict[str, str]) -> dict[str, str]:
+    """The app's whole environment: none of this shell's own settings, the
+    run's new databases, and proxies nothing answers."""
     env = {name: os.environ[name] for name in KEPT if name in os.environ}
-    env |= {name: f"sqlite:///{out / file}" for name, file in DATABASES.items()}
+    env |= urls
     env |= {"APP_ENV": "local", "ALLOW_FAKE_AUTH": "true", "PYTHONPATH": str(REPO)}
     for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
         env[name] = env[name.lower()] = CLOSED
     env["NO_PROXY"] = env["no_proxy"] = "127.0.0.1,localhost"
     return env
+
+
+def sqlite_urls(out: Path) -> dict[str, str]:
+    return {name: f"sqlite:///{out / file}" for name, file in DATABASES.items()}
+
+
+def postgres_urls(port: int) -> dict[str, str]:
+    return {
+        name: f"postgresql+psycopg://check@127.0.0.1:{port}/{Path(file).stem}"
+        for name, file in DATABASES.items()
+    }
+
+
+def find_postgres() -> tuple[Path, str] | None:
+    """Postgres 16's programs and its version. Another major counts as none:
+    CI tests 16."""
+    if os.name != "posix":
+        return None
+    on_path = shutil.which("initdb")
+    for folder in (POSTGRES_BIN, *((Path(on_path).resolve().parent,) if on_path else ())):
+        with suppress(OSError):
+            asked: list[str | Path] = [folder / "initdb", "--version"]
+            said = subprocess.run(asked, capture_output=True, text=True, check=False).stdout
+            version = said.partition("(PostgreSQL) ")[2].split()[:1]
+            if version and version[0].split(".")[0] == "16":
+                return folder, version[0]
+    return None
+
+
+def _account() -> tuple[int, int] | None:
+    """Who the server runs as when this is root, which Postgres refuses."""
+    if os.geteuid() != 0:
+        return None
+    import pwd
+
+    try:
+        entry = pwd.getpwnam("postgres")
+    except KeyError as exc:
+        raise CannotRun("Postgres refuses root, and there is no `postgres` user") from exc
+    return entry.pw_uid, entry.pw_gid
+
+
+@contextmanager
+def databases(out: Path, *, sqlite: bool) -> Generator[tuple[dict[str, str], str]]:
+    """The run's own databases: each app's URL, and what they are. A Postgres
+    that is there but will not start ends the run; falling back to SQLite would
+    hide it behind a pass."""
+    found = None if sqlite else find_postgres()
+    if found is None:
+        why = "asked for" if sqlite else "no Postgres 16 on this machine"
+        yield sqlite_urls(out), f"SQLite {sqlite3.sqlite_version} ({why})"
+        return
+    folder, version = found
+    account = _account()
+    # Not in DIR: the `postgres` user may not be able to reach it.
+    home = Path(tempfile.mkdtemp(prefix="browser-check-pg-"))
+    data, log = home / "data", home / "log"
+
+    def pg(program: str, *args: str | Path) -> None:
+        done = subprocess.run(
+            [folder / program, *args],
+            env={"PATH": os.environ.get("PATH", ""), "LC_ALL": "C"},
+            cwd="/",
+            user=account[0] if account else None,
+            group=account[1] if account else None,
+            extra_groups=[] if account else None,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if done.returncode:
+            told = log.read_text() if log.exists() else ""
+            raise CannotRun(f"{program} failed:\n{(done.stderr + told)[-2000:]}")
+
+    try:
+        if account:
+            os.chown(home, *account)
+        # ICU, since the C locale sorts as SQLite does and would hide a difference.
+        locale = ("--locale=C", "--locale-provider=icu", "--icu-locale=en-US")
+        pg("initdb", "-D", data, "-U", "check", "--auth=trust", "--encoding=UTF8", *locale)
+        port = free_port()
+        settings = ("listen_addresses=127.0.0.1", "unix_socket_directories=", "timezone=UTC")
+        options = " ".join(f"-c {setting}" for setting in (*settings, "fsync=off"))
+        pg("pg_ctl", "start", "-w", "-D", data, "-l", log, "-o", f"-p {port} {options}")
+        server = ("-h", "127.0.0.1", "-p", str(port), "-U", "check")
+        for file in DATABASES.values():
+            pg("createdb", *server, Path(file).stem)
+        yield postgres_urls(port), f"PostgreSQL {version}"
+    finally:
+        try:
+            if (data / "postmaster.pid").exists():
+                pg("pg_ctl", "stop", "-w", "-m", "fast", "-D", data)
+        finally:
+            if log.exists():
+                shutil.copyfile(log, out / "postgres.log")
+            shutil.rmtree(home)
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
 
 
 def _run(args: list[str], env: dict[str, str], cwd: Path) -> None:
@@ -172,18 +281,16 @@ def _run(args: list[str], env: dict[str, str], cwd: Path) -> None:
 
 
 @contextmanager
-def serving(out: Path, seeds: list[str]) -> Generator[str]:
+def serving(out: Path, seeds: list[str], urls: dict[str, str]) -> Generator[str]:
     """The app, migrated and seeded, on a free port. It runs from ``out``, so
     the settings' relative `.env` is not the repository's. The migrations run
     from the repository, where these databases still win over a `.env`."""
-    env = environment(out)
+    env = environment(urls)
     for chain in CHAINS:
         _run(["-m", "alembic", "-c", chain, "upgrade", "head"], env, REPO)
     for seed in seeds:
         _run(shlex.split(seed), env, out)
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = int(probe.getsockname()[1])
+    port = free_port()
     base = f"http://127.0.0.1:{port}"
     command = [sys.executable, "-m", "uvicorn", "cordware.main:app", "--port", str(port)]
     with (out / "server.log").open("w") as log:
@@ -266,7 +373,7 @@ def drive(base: str, out: Path) -> list[Step]:
     return done
 
 
-def report(done: list[Step], of: int, out: Path) -> bool:
+def report(done: list[Step], of: int, out: Path, database: str) -> bool:
     """Writes the results; true when nothing differs, blocks or is missing."""
     found = {item.number: item for item in done}
     rows: list[dict[str, Any]] = []
@@ -288,7 +395,7 @@ def report(done: list[Step], of: int, out: Path) -> bool:
         for name in (PASS, DIFFERS, PERSON, BLOCKED, NOT_RUN)
         if (count := sum(row["result"] == name for row in rows))
     )
-    lines = ["# Browser check", "", f"{tally}.", ""]
+    lines = ["# Browser check", "", f"{tally}. On {database}.", ""]
     lines += ["| Step | What | Result | Notes |", "|---|---|---|---|"]
     for row in rows:
         cells = (row["step"], row["title"], row["result"], "; ".join(row["notes"]))
@@ -297,7 +404,7 @@ def report(done: list[Step], of: int, out: Path) -> bool:
         )
     (out / "results.md").write_text("\n".join(lines) + "\n")
     (out / "results.json").write_text(json.dumps(rows, indent=1))
-    print(f"{tally}. {out / 'results.md'}")
+    print(f"{tally}. On {database}. {out / 'results.md'}")
     return all(row["result"] in (PASS, PERSON) for row in rows)
 
 
@@ -310,23 +417,33 @@ def _load(path: Path) -> None:
         raise CannotRun(f"{path} has no @step function")
 
 
+def _stopped(_signal: int, _frame: object) -> None:
+    sys.exit(2)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("steps", type=Path, help="the file of @step functions")
     parser.add_argument("--of", type=int, required=True, help="how many steps the list has")
     parser.add_argument("--out", type=Path, required=True, help="an empty folder for the run")
     parser.add_argument("--seed", action="append", default=[], help="arguments to python")
+    parser.add_argument("--sqlite", action="store_true", help="even where Postgres 16 is there")
     given = parser.parse_args(argv)
+    # A stopped run still stops its servers and deletes its Postgres.
+    signal.signal(signal.SIGTERM, _stopped)
     try:
         _load(given.steps)
         out = prepare(given.out)
         shutil.copy(given.steps, out / "steps.py")
-        with serving(out, given.seed) as base:
+        with (
+            databases(out, sqlite=given.sqlite) as (urls, database),
+            serving(out, given.seed, urls) as base,
+        ):
             done = drive(base, out)
     except CannotRun as exc:
         print(f"could not run: {exc}", file=sys.stderr)
         return 2
-    return 0 if report(done, given.of, out) else 1
+    return 0 if report(done, given.of, out, database) else 1
 
 
 if __name__ == "__main__":

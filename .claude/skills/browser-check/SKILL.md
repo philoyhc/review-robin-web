@@ -31,7 +31,7 @@ A **fresh agent**, not the one that built the unit: whoever built it knows what 
        --seed "-m applydesk.seed --reset"
    ```
 
-   The tool gives the app new databases, no settings from the shell or a `.env`, and no way out to mail or the directory. `RRW_CHROMIUM` names a Chromium when Playwright's own is missing.
+   The tool gives the app new databases: its own Postgres 16, as production uses, deleted after the run, or SQLite where the machine has none (`--sqlite` asks for it). It gives the app no settings from the shell or a `.env`, and no way out to mail or the directory. `RRW_CHROMIUM` names a Chromium when Playwright's own is missing.
    Give `ok` a real True or False, with what was seen. A script error, or a request to another host, makes a step differ by itself.
 3. Read the browser prompts in the results: one that no step expects is a finding.
 4. Look at every screenshot. The script finds what the list asked about; the picture shows what it did not.
@@ -62,7 +62,7 @@ On each page the unit changed, also check the conventions a list forgets to ask 
 
 Give the author:
 
-- the tally, and a row for each step that is not a plain pass, with what was seen;
+- the tally, the database and version the results name, and a row for each step that is not a plain pass, with what was seen;
 - the steps that need them, first;
 - what the conventions pass found;
 - the corrected list, with its Setup block, for their own sitting;
