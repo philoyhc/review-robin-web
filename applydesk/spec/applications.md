@@ -1296,7 +1296,7 @@ include.
   with the applicant's own value and when (`results.mine`; the
   application page lists them as *Your results*, worded alike):
   *released 6 Nov*, *Corrected 4 Mar 2026, 10:12*, or *This result was
-  withdrawn on 4 Mar 2026.* with the exercise's help contact, if one is set
+  withdrawn on 4 Mar 2026.* with the exercise's help contact
   ("The Dossiers page", Changing released results). `/me`
   shows only the exercises "The User Lobby" names (ruling 41): a Closed one
   stays, read-only, its *Apply* saying it is closed; Draft and Archived do
@@ -2372,7 +2372,8 @@ those of an application since replaced, by its ID), with when it was
 submitted and its answers under the questions of the form it answered
 (`versions.earlier`, `extract.version_answers`). A picture is drawn while the
 application still holds the same one (by file name alone for an application whose
-answers the page does not show), else *Picture since replaced*, *Picture since removed* or *Picture deleted*. It is on no page an evaluator or applicant opens.
+answers the page does not show), else *Picture since replaced*, *Picture since removed* or *Picture deleted*. It is on no page an evaluator or applicant opens. An **Earlier results** card lists
+its released results since corrected or withdrawn ("Changing released results").
 
 **Submitted again after a gate was sent** (AD3, R4; `versions.newer`). A gate's
 latest received send notes the version each dossier entered with. Where the
@@ -2493,7 +2494,7 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   from when to when, whether the applicant could read it, who changed it and
   why.
   - **Corrected**: the applicant reads the new result at once, with
-    *Corrected* and when, and not that an earlier one said otherwise.
+    *Corrected* and when, but not what the earlier one said.
   - **Withdrawn**: one put back to *Pending*, or its outcome's release
     withdrawn. The applicant reads that it was withdrawn and when, until a
     result shows there again. Setting one meanwhile needs no reason.
@@ -2503,6 +2504,9 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
     (`outcome_decision.result_at`).
   - A release taken off before it opened was never shown: nothing is kept, and
     nobody is told.
+  - A dossier whose application is a draft again (*Return to draft*) or
+    withdrawn shows its applicant no results, and none is recorded as
+    withdrawn; they show again once it is submitted again.
   - The dossier's page lists them for operators under *Earlier results*, newest
     first (`results.before`). Applicants never read a reason.
 - **Decided** (ruling 38) is derived, never stored: an outcome's header shows

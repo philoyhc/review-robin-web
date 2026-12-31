@@ -74,7 +74,7 @@ pending Owners keep their rows but do not count.
 |---|---|---|
 | Open every page of the exercise | ✓ | ✓ |
 | Set it up: Details, Form, Process, Visibility, Panels, Emails | ✓ | ✓ |
-| Run it: open, close and reopen the form, send gates, decide outcomes, release, extract | ✓ | ✓ |
+| Run it: open, close and reopen the form, send gates, decide outcomes, release, correct or withdraw released results, extract | ✓ | ✓ |
 | See every dossier item, whatever the views show (ruling 79) | ✓ | ✓ |
 | In the Lobby: rename, tag | ✓ | ✓ |
 | Duplicate its settings (the copy's Owner is whoever duplicates it) | ✓ | ✓ |

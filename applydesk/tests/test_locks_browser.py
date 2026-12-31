@@ -87,6 +87,7 @@ def test_a_withdrawn_release_waits_on_owed_emails(
     page.locator("[data-ap-lock]").click()
     shortlisting = page.locator('[data-ap-release="Shortlisting"]')
     shortlisting.click()  # withdrawn
+    page.locator('[data-ap-ask="withdraw"] [data-ap-ask-reason]').fill("Too early")
     page.locator('[data-ap-ask="withdraw"] [data-ap-ask-yes]').click()
     assert not shortlisting.is_checked()
     said: list[str] = []

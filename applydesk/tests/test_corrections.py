@@ -10,8 +10,10 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select, update
 
-from applydesk import cells, clock, db, locks, process_store, results, stages
+from applydesk import cells, clock, db, locks, process_store, results, sample_data, stages
+from applydesk.models import Exercise, OutcomeRelease
 from applydesk.tests._host import host_with
 from applydesk.tests.test_pages import (
     _sign_in_as_the_applicant,  # pyright: ignore[reportPrivateUsage]  -- the sample's applicant
@@ -249,3 +251,41 @@ def test_a_released_outcome_keeps_its_values_on_process(monkeypatch: pytest.Monk
     off = {"key": "o1", "on": False, "reason": "Renaming"}
     assert _lock(releases=[off]).status_code == 200
     _process(lambda c: _values(c, *rest, ("Unsuccessful", last[1])))
+
+
+def test_a_result_only_evaluators_read_tells_the_applicant_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Withdrawn or corrected, it was never theirs to read."""
+    _at(monkeypatch, 1)
+    session = db.new_session()
+    try:
+        for release in session.scalars(
+            select(OutcomeRelease).where(OutcomeRelease.audience == "applicants")
+        ):
+            release.audience = "reviewers"
+        session.commit()
+    finally:
+        session.close()
+    assert _lock(_set("Interview")).status_code == 409
+    assert _lock(_set("Interview"), reason="Wrong row").status_code == 200
+    assert _lock(_set("Pending"), reason="Again").status_code == 200
+    assert [k[1] for k in _kept()] == ["Withdrawn", "Corrected"]
+    assert "Shortlisting" not in {r.label for r in results.mine(MODEL, APP)}
+
+
+def test_the_default_help_contact_is_named_too(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _at(monkeypatch, 1)
+    assert _lock(_set("Pending"), reason="Too early").status_code == 200
+    session = db.new_session()
+    try:
+        session.execute(
+            update(Exercise).where(Exercise.public_id == MODEL).values(help_contact=None)
+        )
+        session.commit()
+    finally:
+        session.close()
+    for text in _as_the_applicant(client):
+        assert f"mailto:{sample_data.DEFAULT_HELP_CONTACT}" in text

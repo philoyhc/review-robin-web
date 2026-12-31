@@ -306,14 +306,20 @@ def test_releases_made_again_run_up_and_down(tmp_path: Path) -> None:
             made + ", opens_at) VALUES"
             " (3, 1, 'applicants', '2026-11-03 09:00:00', NULL, NULL),"
             " (4, 1, 'applicants', '2026-11-02 12:00:00', '2026-11-02 13:00:00', NULL),"
-            " (5, 3, 'applicants', '2026-11-03 09:00:00', NULL, '2999-01-01 09:00:00')"
+            " (5, 3, 'applicants', '2026-11-03 09:00:00', NULL, '2999-01-01 09:00:00'),"
+            " (7, 4, 'applicants', '2026-11-03 09:00:00', NULL, '2026-11-05 09:00:00')"
         )
     with pytest.raises(IntegrityError), engine.begin() as c:
         c.exec_driver_sql(made + ") VALUES (6, 1, 'applicants', '2026-11-04 09:00:00', NULL)")
     command.downgrade(config, "ad3e1changesince")
     with engine.connect() as c:
-        kept = c.exec_driver_sql("SELECT id FROM outcome_release ORDER BY id").scalars().all()
-    assert list(kept) == [2, 3]
+        kept = c.exec_driver_sql("SELECT id, released_at FROM outcome_release ORDER BY id").all()
+    # One that opened at its time reads as released then.
+    assert [(n, str(at)[:10]) for n, at in kept] == [
+        (2, "2026-11-01"),
+        (3, "2026-11-03"),
+        (7, "2026-11-05"),
+    ]
     command.upgrade(config, "head")
 
 

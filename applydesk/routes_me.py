@@ -120,7 +120,7 @@ def exercise(request: Request, exercise_id: str) -> Response:
         names=me_lobby.names(mine),
         since=me_lobby.since,
         results=results.mine,
-        help_contact=found.help_contact,
+        help_contact=sample_data.help_contact(found),
         changed=changes.concerning(found.public_id, _person(request)),  # segment AD3, R6
         form_state=workflow.form_state,
         form_closed=workflow.form_closed,
@@ -197,7 +197,7 @@ def _application_page(
         form_closed=workflow.form_closed(found),
         withdrawal_closed_by=workflow.withdrawal_closed_by(found.public_id, app.public_id),
         results=results.mine(found.public_id, app.public_id),
-        help_contact=found.help_contact,
+        help_contact=sample_data.help_contact(found),
         # Segment AD2V: what the outcomes released to candidates open to
         # them beyond their form (ruling 79), once a dossier holds it.
         opened=(
