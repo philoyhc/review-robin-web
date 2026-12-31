@@ -242,7 +242,9 @@ these are the details that matter.
   without Codex installed, drop Stage 3 and its merge conditions.
 - **`.claude/skills/browser-check/SKILL.md` and `tools/browser_check.py`.**
   The rules stay. Re-point the seed command and the conventions the skill
-  names, and in the tool `DATABASES`, `CHAINS` and the `uvicorn` app. The
+  names, and in the tool `DATABASES`, `CHAINS` and the `uvicorn` app. Set
+  `POSTGRES_BIN` and the version to production's, or drop `databases` to its
+  SQLite half if production is not on Postgres. The
   tool needs `playwright` in the `dev` extra; until the project has pages,
   delete both, and the lines naming them in `CLAUDE.md`,
   `babysit-merge` and `segment-plan`.

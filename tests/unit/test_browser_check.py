@@ -4,6 +4,7 @@ how it counts. Starting the app and Chromium is the run itself, not tested."""
 from __future__ import annotations
 
 import json
+import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -36,7 +37,7 @@ def test_the_app_gets_none_of_this_shells_settings(
     monkeypatch.setenv("APPLYDESK_DATABASE_URL", "postgresql://somewhere/real")
     for name in ("CORDWARE_ANY_SECRET", "SMTP_ENCRYPTION_KEY"):  # no key, no mail account
         monkeypatch.setenv(name, "x")
-    env = browser_check.environment(tmp_path)
+    env = browser_check.environment(browser_check.sqlite_urls(tmp_path))
     assert "real" not in "".join(env.values()) and not {
         "CORDWARE_ANY_SECRET",
         "SMTP_ENCRYPTION_KEY",
@@ -88,15 +89,76 @@ def test_a_script_error_or_another_host_is_a_difference() -> None:
 def test_a_step_with_no_function_is_reported_and_fails_the_run(tmp_path: Path) -> None:
     one = _step(1)
     one.ok("shown", True)
-    assert browser_check.report([one], 1, tmp_path)
+    assert browser_check.report([one], 1, tmp_path, "SQLite 3")
     one.dialogs.append("Delete it?")
-    assert not browser_check.report([one], 2, tmp_path)
+    assert not browser_check.report([one], 2, tmp_path, "SQLite 3")
     kept = json.loads((tmp_path / "results.json").read_text())
     assert [row["result"] for row in kept] == ["pass", "not run"]
-    assert "browser prompt: Delete it?" in (tmp_path / "results.md").read_text()
+    results = (tmp_path / "results.md").read_text()
+    assert "browser prompt: Delete it?" in results and "On SQLite 3." in results
 
 
 def test_a_number_is_written_once() -> None:
     browser_check.step(3, "First")(lambda _s: None)
     with pytest.raises(CannotRun, match="step 3 is written twice"):
         browser_check.step(3, "Again")(lambda _s: None)
+
+
+def _programs(folder: Path, **scripts: str) -> Path:
+    folder.mkdir()
+    for name, script in scripts.items():
+        (folder / name).write_text(f"#!/bin/sh\n{script}\n")
+        (folder / name).chmod(0o755)
+    return folder
+
+
+def test_postgres_is_only_ever_on_this_machine() -> None:
+    urls = browser_check.postgres_urls(5999)
+    assert urls.keys() == browser_check.DATABASES.keys() and len(set(urls.values())) == len(urls)
+    assert all(
+        url.startswith("postgresql+psycopg://check@127.0.0.1:5999/") for url in urls.values()
+    )
+
+
+def test_without_postgres_16_the_run_is_on_sqlite_and_says_so(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    older = _programs(tmp_path / "pg15", initdb='echo "initdb (PostgreSQL) 15.4"')
+    monkeypatch.setattr(browser_check, "POSTGRES_BIN", tmp_path / "absent")
+    monkeypatch.setenv("PATH", str(older), prepend=os.pathsep)
+    with browser_check.databases(tmp_path, sqlite=False) as (urls, named):
+        assert urls == browser_check.sqlite_urls(tmp_path)
+        assert named.startswith("SQLite") and "no Postgres 16" in named
+
+
+def test_sqlite_can_be_asked_for(tmp_path: Path) -> None:
+    with browser_check.databases(tmp_path, sqlite=True) as (urls, named):
+        assert urls == browser_check.sqlite_urls(tmp_path) and "asked for" in named
+
+
+@pytest.mark.parametrize(
+    ("pg_ctl", "why"),
+    [
+        ({"pg_ctl": "echo no shared memory >&2; exit 1"}, "no shared memory"),
+        ({}, "pg_ctl could not run"),
+    ],
+)
+def test_a_postgres_that_will_not_start_ends_the_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pg_ctl: dict[str, str], why: str
+) -> None:
+    broken = _programs(
+        tmp_path / "pg16",
+        initdb='echo "initdb (PostgreSQL) 16.2"',
+        **pg_ctl,
+    )
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    monkeypatch.setattr(browser_check, "POSTGRES_BIN", broken)
+    monkeypatch.setattr(browser_check, "_account", lambda: None)
+    monkeypatch.setattr("tempfile.tempdir", str(temporary))
+    with (
+        pytest.raises(CannotRun, match=why),
+        browser_check.databases(tmp_path, sqlite=False),
+    ):
+        pytest.fail("the run went on")
+    assert not list(temporary.iterdir())
