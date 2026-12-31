@@ -1,0 +1,60 @@
+---
+name: browser-check
+description: Run a segment's or item's browser checklist yourself, headless, on a throwaway local copy of the app, before the author is handed the list. Use at the last build rung of any closing unit that changes what a person sees, when the user says "run the browser checks" or "do the browser check list yourself", and before walking the author through one.
+---
+
+# Browser check
+
+The agent runs the unit's browser checklist before the author does, so that the author's sitting is not spent on steps that plainly fail or cannot be followed. It does not replace that sitting: `rrw_sdd_in_practice.md` §6.6 says why. `CLAUDE.md` "Where work runs" is the authority if this skill disagrees with it.
+
+## When
+
+- **Once per closing unit** (the same unit `diff-reviewer` reads), after its last build rung merges and before the list is handed over.
+- **Skip it** when the unit changed nothing a person sees, or when every row needs Azure. Say so in `Status`.
+- **After a fix that came out of it**, run the steps the fix touched, not the whole list.
+
+## The list
+
+The unit's rows in its package's `things_to_check_in_browser.md`, in walking order and numbered. Number the list once, and use the same numbers in the script, the results and what the author is given. A step names the page, the action, and what should be seen.
+
+## Running it
+
+1. Write a steps file in a scratch folder: one `@step(n, title)` function per numbered step. `tools/browser_check.py`'s docstring shows the shape. The file is not committed.
+2. Run it:
+
+   ```bash
+   python3 tools/browser_check.py <steps.py> --of <count> --out <empty scratch folder> \
+       --seed "-m applydesk.seed --reset"
+   ```
+
+   The tool gives the app new databases, no settings from the shell or a `.env`, and no way out to mail or the directory. `RRW_CHROMIUM` names a Chromium when Playwright's own is missing.
+3. Look at every screenshot. The script finds what the list asked about; the picture shows what it did not.
+
+## The rules
+
+- **Local only.** Never Azure, and never a database that was there before the run. Seeded data only.
+- **Through the browser only.** Do what the step says with clicks and typing, and judge it by what the page shows. Reading the source, posting to a route or querying the database is not a check. Something the UI cannot set up is *blocked*, with the reason.
+- **Do not relax what the list expects.** If the page is right and the step is badly worded, it still *differs*: report it, and correct the list afterwards.
+- **Change no application code during the run.** Report every difference first, then fix in a PR of its own through the usual gates.
+- **Say *needs a person*** for look, the browser's own prompts, real sign-in, mail and Azure. Do not turn these into a pass.
+
+## Beside the list
+
+On each page the unit changed, also check the conventions a list forgets to ask about. The author found all of these on AD3 after a clean run:
+
+- a button that needs a tick is off until the tick (`spec/ui_elements.md`, the delete-confirm standard);
+- a control that belongs to a lock is off until *Unlock*;
+- there is a gap between a list or card and what follows it;
+- the page at a narrow width does not scroll sideways.
+
+## Handing over
+
+Give the author:
+
+- the tally, and a row for each step that is not a plain pass, with what was seen;
+- the steps that need them, first;
+- what the conventions pass found;
+- the corrected list, with its Setup block, for their own sitting;
+- wording that was unclear, and anything guessed.
+
+**Do not tick a register row on the strength of this run.** The author ticks, or says to. Screenshots and results are not committed; at the close, `Status` says in a line what the run found.

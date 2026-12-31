@@ -8,6 +8,9 @@ section (git history keeps it), so this file lists only what is owed. A
 section may point to upload files under `guide/browser_check_files/`;
 delete them once no remaining section points to them.
 
+**The agent runs a unit's rows first** (the `browser-check` skill), but only
+the author's look ticks one.
+
 **Some rows need more than a local run:** an Azure deployment (P5, the
 landing page's gated cards) or the Rehydrate round trip (D28).
 

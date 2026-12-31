@@ -86,6 +86,18 @@ MANIFEST: tuple[tuple[str, str, str, str], ...] = (
         "the merge-as-you-go procedure; re-point its gates, app folders and local URL",
     ),
     (
+        ".claude/skills/browser-check/SKILL.md",
+        "adapt",
+        "",
+        "the agent's run of a browser checklist; re-point its seed command and conventions",
+    ),
+    (
+        "tools/browser_check.py",
+        "adapt",
+        "",
+        "that run's harness; re-point its databases, migration chains and app",
+    ),
+    (
         ".claude/hooks/session-start.sh",
         "adapt",
         "",
