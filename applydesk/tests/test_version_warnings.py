@@ -244,11 +244,16 @@ def test_a_send_that_fails_leaves_the_entry_to_the_next_submit(
     assert _undecided(session) == [0, 1]
 
 
+@pytest.mark.parametrize("decided", [True, False])
 def test_a_dossiers_page_opened_before_is_refused(
-    session: Session, open_form: str, sent: Sent
+    session: Session, open_form: str, sent: Sent, decided: bool
 ) -> None:
-    """Else its *Lock* could enter a version no one had looked at (cold read)."""
-    _gate(session, open_form, sent.gate).rr_state = ""
+    """Else its *Lock* could enter a version no one had looked at (cold
+    read), its dossier undecided before or not (Codex on #4561)."""
+    gate = _gate(session, open_form, sent.gate)
+    gate.rr_state = ""
+    if not decided:
+        session.delete(session.scalars(select(GateEntry).where(GateEntry.gate_id == gate.id)).one())
     session.commit()
     opened = cells.revision(open_form)
     _again(session, open_form, sent)

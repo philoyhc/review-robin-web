@@ -764,8 +764,9 @@ def _undecide(session: Session, exercise: Exercise, application: Application) ->
     `versions.newer`'s warning: clearing it would hold up a gate under review
     (AD3, R4). One whose send still waits for Review Robin's answer counts as
     sent: its rosters are out. The caller holds the exercise's full lock, so
-    no send or Lock passes this, and the grid's revision is raised, so a
-    Dossiers page opened before is refused."""
+    no send or Lock passes this. The grid's revision is raised even when no
+    entry went, so a Dossiers page opened before cannot enter a version it
+    never showed (Codex on #4561)."""
     from applydesk import rr_store  # it reads this module's applications
 
     dossier = _dossier_of(session, application)
@@ -783,8 +784,6 @@ def _undecide(session: Session, exercise: Exercise, application: Application) ->
             Gate.id.not_in(rr_store.sending(session, exercise.id)),
         )
     ).all()
-    if not entries:
-        return 0
     for entry in entries:
         session.delete(entry)
     exercise.dossiers_revision += 1
