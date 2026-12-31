@@ -75,6 +75,36 @@
   {% endif %}
   <p class="ap-said" data-ap-said aria-live="polite"></p>
   {% if cols %}
+  {# What a release, its withdrawal and a change to released results ask
+     first (segment AD7A), in place of a browser prompt, which holds
+     neither a time nor a list. One at a time; Esc is its Cancel. The set
+     time and the reasons are placeholders until their rungs. #}
+  <section class="card ap-panel ap-ask" data-ap-ask="release" hidden aria-labelledby="ap-rel-h" tabindex="-1">
+    <h2 id="ap-rel-h" data-ap-ask-title></h2>
+    <p class="ap-ask-warn" data-ap-ask-open hidden></p>
+    <p class="muted">Who it reaches, and any email, are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>. <em>Lock</em> saves it; no email is sent yet.</p>
+    <fieldset class="ap-ask-when"><legend>Opens</legend>
+      <label class="ap-check"><input type="radio" name="ap-opens" value="now" data-ap-opens checked> Now, when you <em>Lock</em></label>
+      <label class="ap-check"><input type="radio" name="ap-opens" value="at" data-ap-opens disabled> At a set time</label>
+      <input class="fc-in" type="datetime-local" data-ap-opens-at aria-label="Opens at" disabled>
+      <span class="muted">Setting a time does not work yet.</span>
+    </fieldset>
+    <div class="btnrow"><button class="btn btn-primary" type="button" data-ap-ask-yes>Release</button><button class="btn btn-secondary" type="button" data-ap-ask-no>Cancel</button></div>
+  </section>
+  <section class="card ap-panel ap-ask" data-ap-ask="withdraw" hidden aria-labelledby="ap-wd-h" tabindex="-1">
+    <h2 id="ap-wd-h" data-ap-ask-title></h2>
+    <p class="muted">Its results are hidden again once you <em>Lock</em>.</p>
+    <label class="fc-l">Reason <span class="dt-why">· for operators only; not kept yet</span><textarea class="fc-in" rows="2" maxlength="500" data-ap-ask-reason disabled></textarea></label>
+    <div class="btnrow"><button class="btn btn-alert" type="button" data-ap-ask-yes>Withdraw</button><button class="btn btn-secondary" type="button" data-ap-ask-no>Cancel</button></div>
+  </section>
+  <section class="card ap-panel ap-ask" data-ap-ask="correct" hidden aria-labelledby="ap-cor-h" tabindex="-1">
+    <h2 id="ap-cor-h" data-ap-ask-title></h2>
+    <p class="muted">These results are released, so people may have read them. They change as soon as this is saved.</p>
+    <div class="ap-prop-wrap"><table class="ap-prop"><thead><tr><th>Dossier</th><th>Applicant</th><th>Outcome</th><th>From</th><th>To</th></tr></thead><tbody data-ap-cor-rows></tbody></table></div>
+    <p class="ap-ask-warn" data-ap-cor-later hidden></p>
+    <label class="fc-l">Reason <span class="dt-why">· for operators only; not kept yet</span><textarea class="fc-in" rows="2" maxlength="500" data-ap-ask-reason disabled></textarea></label>
+    <div class="btnrow"><button class="btn btn-primary" type="button" data-ap-ask-yes>Save and lock</button><button class="btn btn-secondary" type="button" data-ap-ask-no>Back to the table</button></div>
+  </section>
   {# A rule: one column set from an earlier gate's result. It proposes;
      nothing changes until Apply. #}
   {# Rules are set with each gate and outcome on Process (author,
@@ -327,6 +357,7 @@
     return n;
   }
   function showChanges() {
+    dropAsk();  // what it asked about has moved
     var n = changes();
     // Locked, what Lock kept stays marked: on this page only (AD-07).
     changesEl.textContent = unlocked
@@ -371,9 +402,84 @@
     return out;
   }
   var saving = false, sending = 0;  // sending: returns and removals under way
+  // The page's own prompts (segment AD7A): one at a time, above the table.
+  // ``yes`` runs once its button is pressed; Cancel, Esc and a change to
+  // the table each drop it.
+  var asking = null;
+  function ask(which, title, from, yes) {
+    dropAsk();
+    var panel = root.querySelector('[data-ap-ask="' + which + '"]');
+    asking = { panel: panel, from: from, yes: yes };
+    panel.querySelector("[data-ap-ask-title]").textContent = title;
+    panel.hidden = false;
+    panel.focus();
+    return panel;
+  }
+  function dropAsk(back) {
+    if (!asking) return;
+    var was = asking;
+    asking = null;
+    was.panel.hidden = true;
+    if (back) was.from.focus();
+  }
+  root.querySelectorAll("[data-ap-ask]").forEach(function (panel) {
+    panel.querySelector("[data-ap-ask-no]").addEventListener("click", function () { dropAsk(true); });
+    panel.querySelector("[data-ap-ask-yes]").addEventListener("click", function () {
+      if (!asking || saving || !unlocked) return;
+      var yes = asking.yes;
+      dropAsk(true);
+      yes();
+    });
+    panel.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); dropAsk(true); } });
+  });
+  // The results people can already read that this Lock would change: an
+  // outcome released when unlocked and still so, a cell that held a value.
+  function corrections() {
+    var live = {}, out = [];
+    base.rels.forEach(function (r) { if (r.on && r.box.checked) live[r.box.closest("th").dataset.col] = true; });
+    state().cells.forEach(function (c, i) {
+      var key = c.td.dataset.cell, b = base.cells[i];
+      if (!live[key] || undecided(b.v || "") || c.v === b.v) return;
+      out.push({ row: c.td.closest("tr"), key: key, from: b.v, to: c.v || "—" });
+    });
+    return out;
+  }
+  // How many of those dossiers are already entered at a gate after the
+  // outcome that changes: the entry stays, so the operator is told.
+  function enteredLater(found) {
+    var order = heads.map(function (h) { return h.dataset.col; }), seen = [];
+    found.forEach(function (c) {
+      if (seen.indexOf(c.row) >= 0) return;
+      var later = order.slice(order.indexOf(c.key) + 1).some(function (k) {
+        var el = head[k].dataset.kind === "gate" && cellOf(c.row, k);
+        return el && el.dataset.v === "Entered";
+      });
+      if (later) seen.push(c.row);
+    });
+    return seen.length;
+  }
+  function askCorrections(found) {
+    var n = found.length;
+    var panel = ask("correct", n + (n === 1 ? " released result will change" : " released results will change"), lockBtn, save);
+    var body = panel.querySelector("[data-ap-cor-rows]");
+    body.textContent = "";
+    found.forEach(function (c) {
+      var tr = document.createElement("tr");
+      [nameOf(c.row), whoOf(c.row), head[c.key].dataset.label, c.from, c.to].forEach(function (t) { tr.appendChild(td(t)); });
+      body.appendChild(tr);
+    });
+    var later = enteredLater(found), warn = panel.querySelector("[data-ap-cor-later]");
+    warn.hidden = !later;
+    warn.textContent = later + (later === 1 ? " dossier is" : " dossiers are") + " already entered at a later gate, and " + (later === 1 ? "stays" : "stay") + " entered.";
+  }
   lockBtn.addEventListener("click", function () {
     if (saving) return;
+    dropAsk();
     if (!unlocked) { base = state(); setLocked(false); said.textContent = "Unlocked: the table can be changed."; return; }
+    var found = corrections();
+    if (found.length) askCorrections(found); else save();
+  });
+  function save() {
     var sent = cellChanges(), rels = relChanges();
     // Nothing to save: a date Apply moved alone is not a change the store
     // holds, so the page as it stands is the page as saved (cold read).
@@ -406,7 +512,7 @@
         setLocked(false);
         said.textContent = "Not saved: the server could not be reached. Try again.";
       });
-  });
+  }
   function lockUp(saved, released) {
     var dropped = !!(proposal && !proposal.hidden);
     if (dropped) close();
@@ -428,6 +534,7 @@
   }
   undoBtn.addEventListener("click", function () {
     if (saving) return;
+    dropAsk();
     base.cells.forEach(function (c) {
       var el = c.td.querySelector("[data-v]");
       if (el && c.v !== null) { if (el.matches("[data-ap-adm]")) setAdm(el, c.v); else setOutcome(el, c.v); }
@@ -495,15 +602,22 @@
         rel.checked = false;
         return;
       }
-      var warn = open ? open + (open === 1 ? " dossier is" : " dossiers are") + " still undecided or Pending here. " : "";
-      var ok = window.confirm(rel.checked
-        ? warn + "Release " + name + "? What a release does (to applicants, to evaluators, by email) is set on Process. Lock saves it; no email is sent yet."
-        : "Withdraw the release of " + name + "?");
-      if (!ok) { rel.checked = !rel.checked; return; }
-      var note = rel.closest("th").querySelector("[data-ap-relnote]");
-      note.textContent = rel.checked ? TODAY + " · as Process sets" : "Not yet";
-      note.classList.toggle("ap-relnote-on", rel.checked);
-      showChanges();
+      var warn = open ? open + (open === 1 ? " dossier is" : " dossiers are") + " still undecided or Pending here." : "";
+      // The box moves once the prompt says so, not before.
+      var on = rel.checked;
+      rel.checked = !on;
+      var panel = ask(on ? "release" : "withdraw", (on ? "Release " : "Withdraw the release of ") + name + "?", rel, function () {
+        rel.checked = on;
+        var note = rel.closest("th").querySelector("[data-ap-relnote]");
+        note.textContent = on ? TODAY + " · as Process sets" : "Not yet";
+        note.classList.toggle("ap-relnote-on", on);
+        showChanges();
+      });
+      if (on) {
+        var warnEl = panel.querySelector("[data-ap-ask-open]");
+        warnEl.hidden = !warn;
+        warnEl.textContent = warn;
+      }
     }
   });
 

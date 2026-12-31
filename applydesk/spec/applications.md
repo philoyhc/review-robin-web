@@ -2539,12 +2539,19 @@ verified one (author, 2026-11-28).
   one never admitted, a fixed one) and a cell given two values; nothing
   changes until *Apply*. A file downloaded and uploaded back changes
   nothing.
-- **Released** asks first. Turning it on names how many dossiers it reaches
-  are still undecided or *Pending*, then asks *Release <outcome>?*, saying
-  Process sets what a release does and nothing is sent; turning it off asks
-  *Withdraw the release of <outcome>?*. Cancelled, the checkbox goes back;
-  confirmed, the note under it reads today's date *· as Process sets*, or
-  *Not yet*; *Lock* saves it (above), and no email is sent.
+- **Released** asks first, in a panel above the table (Esc is its
+  *Cancel*). Turning it on asks *Release <outcome>?*, naming how many
+  dossiers it reaches are still undecided or *Pending*, and says Process sets
+  who it reaches and that no email is sent; turning it off asks *Withdraw the
+  release of <outcome>?*. The checkbox moves only once confirmed; the note
+  under it then reads today's date *· as Process sets*, or *Not yet*, and
+  *Lock* saves it (above).
+- **Changing released results asks too.** When *Lock* would change a value an
+  outcome released before *Unlock*, and still ticked *Released*, already held,
+  it first lists each, from and to, under *N released results will change*, with how many of the
+  dossiers are already entered at a later gate, whose entries stay. *Save and
+  lock* saves; *Back to the table* does not. Any change to the table closes a
+  panel. (A set opening time and the reasons are placeholders: segment AD7A.)
 
 *Apply rules…* proposes each outcome and gate cell from the rule Process
 holds (branches in order, a form answer from the application's answers, the

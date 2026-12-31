@@ -137,8 +137,12 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   cells dated, one *Set by hand: panel request*; each gate's column shows
   its result line. No row offers *Return to draft*.
 - [ ] **Release and Decided.** *Unlock*, set one Shortlisting cell to
-  *Pending* and untick the column's *Released*, *Lock*: it says what was saved;
-  *Decided* is gone and *Released* reads *Not yet*. Put both back.
+  *Pending* and untick the column's *Released*: a panel above the table
+  asks; *Withdraw*, *Lock*: it says what was saved; *Decided* is gone and
+  *Released* reads *Not yet*. Put both back.
+- [ ] **Changing a released result (AD7A).** With Shortlisting released,
+  *Unlock*, change one of its results and *Lock*: a panel lists it, from and
+  to. *Back to the table*, then *Discard changes*.
 - [ ] **Dossiers you reviewed.** *Switch to Divya Petrova*: the User Lobby
   shows *Dossiers reviewed* on RA-2027, and its page a *Dossiers you
   reviewed* card that opens one read-only.

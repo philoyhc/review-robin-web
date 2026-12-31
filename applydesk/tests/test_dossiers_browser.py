@@ -190,22 +190,24 @@ def test_a_release_asks_first(page: Page) -> None:
     page.goto(PAGE)
     _unlock(page)
     switch = page.locator('[data-ap-release="Selection"]')
-    answers: list[str] = []
-
-    def dismiss(d: Dialog) -> None:
-        answers.append(d.message)
-        d.dismiss()
-
-    page.once("dialog", dismiss)
+    ask = page.locator('[data-ap-ask="release"]')
     switch.click()
-    assert "set on Process" in answers[0] and not switch.is_checked()
+    assert ask.locator("h2").inner_text() == "Release Selection?"
+    assert "set on Process" in ask.inner_text()
+    # The box moves once the prompt says so, not before (segment AD7A).
+    assert not switch.is_checked()
     # Its reached cells still undecided are named first (AD-21): the 55
     # Pending, not the 45 Shortlisting stopped (Codex).
-    assert answers[0].startswith(
-        "55 dossiers are still undecided or Pending here. Release Selection?"
-    )
-    page.once("dialog", lambda d: d.accept())
+    warn = ask.locator("[data-ap-ask-open]")
+    assert warn.inner_text() == "55 dossiers are still undecided or Pending here."
+    page.keyboard.press("Escape")
+    assert ask.is_hidden() and not switch.is_checked()
     switch.click()
+    ask.locator("[data-ap-ask-no]").click()
+    assert ask.is_hidden() and not switch.is_checked()
+    switch.click()
+    ask.locator("[data-ap-ask-yes]").click()
+    assert ask.is_hidden()
     assert switch.is_checked()
     note = page.locator('th[data-col="o2"] [data-ap-relnote]').inner_text()
     assert note.startswith("17 Nov")
@@ -1207,13 +1209,50 @@ def test_lock_saves_a_release_and_decided_follows(page: Page) -> None:
     assert decided.is_hidden()
     pick.select_option("Interview")
     assert decided.is_visible()
-    page.once("dialog", lambda d: d.accept())
     page.locator('[data-ap-release="Shortlisting"]').click()  # withdrawn
+    page.locator('[data-ap-ask="withdraw"] [data-ap-ask-yes]').click()
     page.locator("[data-ap-lock]").click()
     page.locator("[data-ap-said]").filter(has_text="1 release saved").wait_for()
     page.reload()
     assert not page.locator('[data-ap-release="Shortlisting"]').is_checked()
     assert page.locator('th[data-col="o1"] [data-ap-relnote]').inner_text() == "Not yet"
+
+
+def test_lock_lists_the_released_results_it_would_change(page: Page) -> None:
+    """Segment AD7A (R4): Shortlisting is released, so *Lock* shows what
+    people would read differently and saves only once told to."""
+    page.goto(PAGE)
+    _unlock(page)
+    ask = page.locator('[data-ap-ask="correct"]')
+    pick = _row(page, "kenji.russo").locator('[data-cell="o1"] select')
+    pick.select_option("Not shortlisted")
+    page.locator("[data-ap-lock]").click()
+    assert ask.locator("h2").inner_text() == "1 released result will change"
+    row = ask.locator("[data-ap-cor-rows] tr")
+    assert row.count() == 1
+    assert row.locator("td").all_inner_texts()[2:] == [
+        "Shortlisting",
+        "Interview",
+        "Not shortlisted",
+    ]
+    # Changed while it asks: what it lists is stale, so it goes.
+    pick.select_option("Interview")
+    assert ask.is_hidden()
+    pick.select_option("Not shortlisted")
+    page.locator("[data-ap-lock]").click()
+    ask.locator("[data-ap-ask-no]").click()
+    assert page.locator("[data-ap-lock]").inner_text() == "Lock"  # still unlocked
+    page.locator("[data-ap-lock]").click()
+    ask.locator("[data-ap-ask-yes]").click()
+    page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
+
+
+def test_an_unreleased_outcome_changes_without_asking(page: Page) -> None:
+    page.goto(PAGE)
+    _unlock(page)
+    _row(page, "kenji.russo").locator('[data-cell="o2"] select').select_option("Selected")
+    page.locator("[data-ap-lock]").click()
+    page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
 
 
 def test_the_grid_is_still_while_lock_saves(page: Page) -> None:
