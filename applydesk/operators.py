@@ -28,7 +28,7 @@ from typing import Any, cast
 from sqlalchemy import CursorResult, Update, or_, select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit, standing
+from applydesk import audit, exercise_lock, standing
 from applydesk.models import Exercise, ExerciseOperator, Person
 from cordware.identity import is_super_admin_email, super_admin_configured
 
@@ -135,14 +135,14 @@ def makes_admins(session: Session, actor: Actor) -> bool:
 
 
 def _lock(session: Session, exercise: Exercise) -> None:
-    """Take the exercise's row lock (`SELECT … FOR UPDATE`) before any
+    """The exercise's lock (`exercise_lock`), taken before any
     change to its operators, so each change's check of who may act and
     what holds, and the change itself, run one at a time per exercise
     (Codex on #4110). The reads after it load fresh rows, not the
     session's earlier copies. SQLite has no row locks: two requests that
     both read and then write meet as "database is locked", which the
     routes report as a concurrent change (bug sweep at the AD2A close)."""
-    session.execute(select(Exercise.id).where(Exercise.id == exercise.id).with_for_update())
+    exercise_lock.hold(session, exercise)
 
 
 def _grant(session: Session, exercise: Exercise, person: Person) -> ExerciseOperator | None:
@@ -559,7 +559,7 @@ def create_exercise(
 def add_operator(session: Session, exercise: Exercise, actor: Actor, person: Person) -> None:
     """Add `person` as an operator; only the Owner (or the super-admin)."""
     _lock(session, exercise)
-    _changeable(session, exercise)
+    _changeable(exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only the exercise's Owner adds operators.", key="not_owner")
     if not _allowed(session, person, hold=True):
@@ -590,7 +590,7 @@ def remove_operator(session: Session, exercise: Exercise, actor: Actor, person: 
     """Remove `person`, an operator; only an Owner. An Owner is made an
     operator first (`applydesk/spec/permissions.md` §3)."""
     _lock(session, exercise)
-    _changeable(session, exercise)
+    _changeable(exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only the exercise's Owner removes operators.", key="not_owner")
     grant = _grant(session, exercise, person)
@@ -629,7 +629,7 @@ def transfer(session: Session, exercise: Exercise, actor: Actor, person: Person)
     Owner. It never leaves the exercise without an Owner, so the last
     Owner may transfer (`applydesk/spec/permissions.md` §3)."""
     _lock(session, exercise)
-    _changeable(session, exercise)
+    _changeable(exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only the exercise's Owner hands ownership over.", key="not_owner")
     if not _allowed(session, person, hold=True):
@@ -729,13 +729,12 @@ def _owner_count(session: Session, exercise: Exercise) -> int:
     )
 
 
-def _changeable(session: Session, exercise: Exercise) -> None:
+def _changeable(exercise: Exercise) -> None:
     """An archived exercise is read-only until restored (#4142), a closed
-    one until reopened (segment AD3, R8). Read
-    fresh under the row lock `_lock` took, which `exercises.archive` takes
-    too: the copy loaded before it may predate an archive (Codex on
-    #4145)."""
-    no = standing.read_only_now(session, exercise)
+    one until reopened (segment AD3, R8). Asked
+    after `_lock`, which reads the row afresh and which `exercises.archive`
+    waits for too (Codex on #4145)."""
+    no = standing.read_only(exercise)
     if no is not None:
         raise Refused(no.message, key=no.key)
 
@@ -744,7 +743,7 @@ def make_owner(session: Session, exercise: Exercise, actor: Actor, person: Perso
     """*Make Owner* (segment AD2O): `person`, a current operator on the
     operator list, becomes an Owner beside the others. Only an Owner."""
     _lock(session, exercise)
-    _changeable(session, exercise)
+    _changeable(exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only an Owner makes Owners.", key="not_owner")
     if not _allowed(session, person, hold=True):
@@ -782,7 +781,7 @@ def demote_owner(session: Session, exercise: Exercise, actor: Actor, person: Per
     one (`applydesk/spec/permissions.md` §8): the count is read under the
     row lock, so two Owners demoting each other cannot both succeed."""
     _lock(session, exercise)
-    _changeable(session, exercise)
+    _changeable(exercise)
     if not _is_owner(session, exercise, actor):
         raise Refused("Only an Owner changes who owns the exercise.", key="not_owner")
     grant = _grant(session, exercise, person)
@@ -821,7 +820,7 @@ def leave(session: Session, exercise: Exercise, actor: Actor) -> None:
     """*Leave* (segment AD2O): an operator takes themself off. An Owner
     steps down first (`applydesk/spec/permissions.md` §3)."""
     _lock(session, exercise)
-    _changeable(session, exercise)
+    _changeable(exercise)
     if actor.person is None:
         raise Refused("Not an operator of this exercise.", key="not_operator")
     grant = _grant(session, exercise, actor.person)

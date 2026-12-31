@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import CursorResult, select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit, clock, db, process_store, sample_data, stages, standing
+from applydesk import audit, clock, db, exercise_lock, process_store, sample_data, stages, standing
 from applydesk.models import (
     Application,
     Dossier,
@@ -443,7 +443,13 @@ def save(
     one), refused while ``release_fixed`` gives a reason; one off marks
     them withdrawn, deleting nothing. Audited as one ``cell.saved``; the
     new revision. Flushes."""
-    exercise = session.scalars(select(Exercise).where(Exercise.public_id == public_id)).one()
+    # Before the table is read: a gate opened, or the exercise closed,
+    # between a check below and the save would be missed.
+    exercise = exercise_lock.take(session, public_id)
+    if exercise is None:
+        raise Refused("Not saved: that exercise is no longer on record.")
+    if (no := standing.read_only(exercise)) is not None:
+        raise Refused(f"Not saved. {no.message}")
     plan = stages.plan_of(public_id)
     rows = {r.dossier.key: r for r in plan.rows}
     columns = {c.key: c for c in plan.columns}
@@ -493,9 +499,6 @@ def save(
     )
     if moved.rowcount != 1:
         raise Refused("Not saved: the table was saved since this page opened. Reload to see it.")
-    # The update above holds the exercise: closed or archived meanwhile?
-    if (no := standing.read_only_now(session, exercise)) is not None:
-        raise Refused(f"Not saved. {no.message}")
     gates = {
         g.key: g
         for g in session.scalars(

@@ -56,6 +56,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/timeline.py` | The timeline Home and the applicant's page share: nothing operator-only |
 | `applydesk/closing.py` | What Home's *Close exercise* card shows (segment AD3, R8): what is outstanding and which gates are out, or when it was closed and by whom |
 | `applydesk/changes.py` | The changes a published exercise's applicants are told about (segment AD3, R5): `note` and `note_reopened` record one inside the save that makes it, `untold` is Home's list and `concerning` one applicant's. Flushes, never commits |
+| `applydesk/exercise_lock.py` | The one way to lock an exercise: `take` (by public ID, None when gone) and `hold` (one already loaded, `shared` for an application started, saved or submitted), each reading the row afresh. `applydesk/tests/test_lock_wiring.py` fails on any other |
 | `applydesk/standing.py` | Whether an exercise takes changes (segment AD3, R8): `read_only`, asked under the lock by every store an operator writes through, and `MOVES`, the states *Close*, *Reopen*, *Archive* and *Restore* start from |
 | `applydesk/home_ops.py` | The operator's part of Home's timeline |
 | `applydesk/extract.py` | Extract data's files: names, columns and rows |
@@ -237,7 +238,7 @@ unique index defined identically for SQLite and Postgres:
   neither archived nor deleted): one live exercise per code, ignoring case.
 
 An exercise may have several Owners, so there is no one-Owner index: changes
-to its Owners and operators take its row lock (`operators._lock`) instead,
+to its Owners and operators take its row lock (`exercise_lock.hold`) instead,
 and an Owner is never removed directly.
 
 ### Exercises
@@ -262,7 +263,7 @@ or the first change, records them (`exercise.settings_recorded`).
   and its audit trail stay, and the exercise leaves every page.
 - **Owner-only.** Archive, restore and delete require an Owner
   (`operators.is_owner`); a ticked set is done whole or not at all.
-- **Locks.** Each change takes the exercise's row lock. The route, not the
+- **Locks.** Each change takes the exercise's row lock (`exercise_lock`). The route, not the
   service, refuses what the page locks: a published exercise's code, and
   blind review once a gate's stage is published or its session has opened. Who may apply is the Form's,
   refused while its stage is published (`exercises.set_eligibility`), and
@@ -338,7 +339,8 @@ number or text and an outcome's value never share a column. Absence is the one
   gate's headline result's text or an outcome's decision day.
 - **The writer** is `cells.save`, in the route's transaction
   (`routes_operator.dossiers_cells`), audited `cell.saved` with counts (gates,
-  outcomes, released, withdrawn). It checks everything before it writes:
+  outcomes, released, withdrawn). It takes the exercise's lock, then reads the table
+  and checks everything before it writes:
   `exercise.dossiers_revision` is raised by a conditional update that must
   match the page's revision, so a concurrent Lock fails whole (`Refused`, 409;
   a database race is reported the same way). A cell cleared deletes its row;

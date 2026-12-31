@@ -33,7 +33,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit, directory_check, dossiers, people, standing
+from applydesk import audit, directory_check, dossiers, exercise_lock, people, standing
 from applydesk.models import Candidate, Exercise, Person, Stage
 
 #: How a candidate came: picked in the search, or a CSV row.
@@ -85,15 +85,16 @@ class Imported:
 
 
 def _exercise(session: Session, public_id: str, *, lock: bool = False) -> Exercise:
-    query = select(Exercise).where(Exercise.public_id == public_id, Exercise.deleted_at.is_(None))
     # Locked while an add counts a person's entries, so two adds at once
     # cannot both pass the per-person limit: the row lock on Postgres, and a
     # no-op write on SQLite, which has no row locks but serializes writers
     # (as `panels_store.lock`, cold read).
-    # Read afresh under it, as `panels_store._exercise`: a copy the session
-    # holds may predate a close.
-    found = session.scalar(
-        query.with_for_update().execution_options(populate_existing=True) if lock else query
+    found = (
+        exercise_lock.take(session, public_id)
+        if lock
+        else session.scalar(
+            select(Exercise).where(Exercise.public_id == public_id, Exercise.deleted_at.is_(None))
+        )
     )
     if found is not None and lock:
         session.execute(

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from applydesk import (
     audit,
     db,
+    exercise_lock,
     handoff,
     results_in,
     review_robin,
@@ -263,11 +264,7 @@ def _locked(
     save on the exercise takes them), and the gate as planned; refused if
     either is gone, the exercise archived, or the card's ``revision`` is
     not the gate's."""
-    exercise = session.scalar(
-        select(Exercise)
-        .where(Exercise.public_id == sample.public_id, Exercise.deleted_at.is_(None))
-        .with_for_update()
-    )
+    exercise = exercise_lock.take(session, sample.public_id)
     if exercise is None:
         raise Refused("That exercise is no longer on record.", "gone")
     if (held := standing.read_only(exercise)) is not None:
@@ -276,6 +273,7 @@ def _locked(
         select(Gate)
         .where(Gate.exercise_id == exercise.id, Gate.key == gate_key, Gate.retired_at.is_(None))
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     planned = stages.gate_keyed(stages.plan_of(sample.public_id), gate_key)
     if gate is None or planned is None:
@@ -701,11 +699,7 @@ def receive(
     refused, it is closed with the answer and the gate is left. Refused
     (``stale``) for a transfer that is not pending. Returns the answer as
     recorded and the transfer's kind. Flushes."""
-    exercise = session.scalar(
-        select(Exercise)
-        .where(Exercise.public_id == sample.public_id, Exercise.deleted_at.is_(None))
-        .with_for_update()
-    )
+    exercise = exercise_lock.take(session, sample.public_id)
     if exercise is not None and (held := standing.read_only(exercise)) is not None:
         # Closed or archived since the page's check: the transfer stays
         # pending, to be sent again unchanged once it is reopened.
@@ -715,6 +709,7 @@ def receive(
             select(Gate)
             .where(Gate.exercise_id == exercise.id, Gate.key == gate_key)
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if exercise is not None
         else None

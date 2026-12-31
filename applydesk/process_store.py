@@ -35,7 +35,18 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from applydesk import audit, changes, clock, db, dossiers, form_store, sample_data, stages, standing
+from applydesk import (
+    audit,
+    changes,
+    clock,
+    db,
+    dossiers,
+    exercise_lock,
+    form_store,
+    sample_data,
+    stages,
+    standing,
+)
 
 if TYPE_CHECKING:
     from applydesk.dossier_fields import Field as DossierField
@@ -72,11 +83,12 @@ def _now() -> datetime:
 
 
 def _exercise(session: Session, public_id: str, *, lock: bool = False) -> Exercise:
-    query = select(Exercise).where(Exercise.public_id == public_id, Exercise.deleted_at.is_(None))
-    # Under the lock, the row as committed now: a copy the session already
-    # holds may carry an older revision (Codex on #4154).
-    found = session.scalar(
-        query.with_for_update().execution_options(populate_existing=True) if lock else query
+    found = (
+        exercise_lock.take(session, public_id)
+        if lock
+        else session.scalar(
+            select(Exercise).where(Exercise.public_id == public_id, Exercise.deleted_at.is_(None))
+        )
     )
     if found is None:
         raise Refused("That exercise is no longer on record.", key="gone")

@@ -14,8 +14,6 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from sqlalchemy.orm import Session
-
 from applydesk.models import Exercise
 
 
@@ -34,13 +32,6 @@ def read_only(exercise: Exercise) -> Refusal | None:
     if exercise.archived_at is not None:
         return ARCHIVED
     return CLOSED if exercise.closed_at is not None else None
-
-
-def read_only_now(session: Session, exercise: Exercise) -> Refusal | None:
-    """`read_only` on the row read afresh: for a caller whose copy may have
-    been loaded before another change closed or archived it."""
-    session.refresh(exercise, attribute_names=["archived_at", "closed_at"])
-    return read_only(exercise)
 
 
 #: Each move and the states it starts from; from any other it is refused,

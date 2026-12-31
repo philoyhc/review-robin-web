@@ -27,7 +27,7 @@ from typing import Any, cast
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, directory_check, people, sample_data, standing
+from applydesk import audit, db, directory_check, exercise_lock, people, sample_data, standing
 from applydesk.models import Exercise, PanelMember, Person, RosterEntry
 from applydesk.models import Panel as PanelRow
 from applydesk.sample_data import Member, Panel
@@ -65,9 +65,12 @@ def _now() -> datetime:
 
 
 def _exercise(session: Session, public_id: str, *, lock: bool = False) -> Exercise:
-    query = select(Exercise).where(Exercise.public_id == public_id, Exercise.deleted_at.is_(None))
-    found = session.scalar(
-        query.with_for_update().execution_options(populate_existing=True) if lock else query
+    found = (
+        exercise_lock.take(session, public_id)
+        if lock
+        else session.scalar(
+            select(Exercise).where(Exercise.public_id == public_id, Exercise.deleted_at.is_(None))
+        )
     )
     if found is None:
         raise Refused("That exercise is no longer on record.", key="gone")
