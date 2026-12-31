@@ -141,6 +141,10 @@ submitted:
   change under *What has changed*, without your name.
 - [ ] Move the form's stage's end on Process: a second line appears on both.
   Move it back: that line goes.
+- [ ] Move the end later again, and have someone start an application (withdraw
+  yours and start another, where the Form allows it). Move it back: Home says
+  *Closing date is … again*, concerning 1 person, and only that person's
+  exercise page lists it.
 - [ ] Clear *Results expected* and *Lock*: its line goes too, as nobody was told.
 
 ### Evaluations before publishing (AD3 rung 8)

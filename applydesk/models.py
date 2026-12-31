@@ -198,8 +198,10 @@ class Exercise(Base):
 class ExerciseChange(Base):
     """A change to a published exercise that people are told about (segment
     AD3, R5 and R6; `changes`): its ``kind``, what it was when people last
-    knew and what it is now, when and by whom it last moved. One entry per
-    kind until it is told, or dismissed with *Nothing to send* (AD7)."""
+    knew and what it is now, when it first moved from that (``since``), when
+    and by whom it last moved. One entry per
+    kind (a closing date moved back, its ``before`` and ``after`` alike, apart)
+    until it is told, or dismissed with *Nothing to send* (AD7)."""
 
     __tablename__ = "exercise_change"
     __table_args__ = (
@@ -208,8 +210,10 @@ class ExerciseChange(Base):
             "exercise_id",
             "kind",
             unique=True,
-            sqlite_where=text("told_at IS NULL AND dismissed_at IS NULL"),
-            postgresql_where=text("told_at IS NULL AND dismissed_at IS NULL"),
+            sqlite_where=text('told_at IS NULL AND dismissed_at IS NULL AND "before" <> "after"'),
+            postgresql_where=text(
+                'told_at IS NULL AND dismissed_at IS NULL AND "before" <> "after"'
+            ),
         ),
     )
 
@@ -220,6 +224,7 @@ class ExerciseChange(Base):
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     before: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     after: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    since: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     changed_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("person.id", name="fk_exercise_change_changed_by")
