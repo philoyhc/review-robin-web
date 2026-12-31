@@ -104,6 +104,10 @@ The run also writes a **review sheet**: one self-contained HTML file the author 
 - **Each step:** what was done, what was expected, pictures before and after, and the wording of each browser prompt.
 - **Each page the unit changed:** desktop (1280px) and phone (390px), light and dark, and locked and unlocked where it has a lock.
 
+- **Each of those pages as it was before the unit**, beside how it is, so that a change nobody meant is visible. *(Added 2026-12-31, the author's ruling on the brief's item 5.)*
+
+**A second agent only looks.** After the run, a fresh agent reads the pictures against `spec/ui_elements.md` and says what a person would find wrong or odd. AD3's missing gap was in the run's own pictures, and nobody looked. What it reports is evidence for the author, not a verdict. *(Added with the same ruling.)*
+
 **Still walked in a browser:** real sign-in, mail and anything on Azure, always; a new page or flow, once, since a picture does not show that something is awkward or slow; and whatever the author chooses.
 
 **The switch is earned.** For the next two units the author reads the sheet first, then walks the list as now, and `Status` records what only the walk found. Then the author rules. The agent never makes the switch itself.
@@ -116,7 +120,8 @@ Rejected:
 
 ### Semantics
 
-- **A step with no before picture** is listed at the top, so it is not taken for a complete one.
+- **A step with no before or no after picture** is listed at the top, so it is not taken for a complete one.
+- **A page that does not load again**, or goes elsewhere, blocks its step rather than being pictured.
 - **A step that differs** keeps its pictures and shows what was seen.
 - **Before means before the control is ready**: ahead of the tick, or of *Unlock*.
 - **The sheet is sent in the session and not committed.** It holds seeded data only.
@@ -124,6 +129,8 @@ Rejected:
 
 ### Judgment calls — decided
 
+- **The earlier pictures come from running the same steps on the earlier code**, not from opening an address: a page's state is what the steps made it. A step that fails there is not a finding, and a page it never reached is said to have no earlier picture.
+- **What the conventions pass and the looking agent found comes with the sheet, not inside it**, apart from sideways scrolling, which the tool sees. They cite its step numbers and page letters.
 - **No before picture is listed, not failed.** Some steps only look at a page.
 - **Sideways scrolling is listed at the top, and does not make a step differ.** Whether a convention should is the brief's item 3.
 - **A phone is 390px**, not the 700px `tools/css_parity_check.py` samples, which is there to sit below one breakpoint.
@@ -140,13 +147,13 @@ Taken 2026-12-31 at `7221416a7`.
 
 ### PR ladder
 
-1. **PR 1 — The sheet.** Lands: before and after pictures, the changed pages' views and the HTML file in `tools/browser_check.py`; the `browser-check` skill sends it with the list. Must not touch: who walks what.
+1. **PR 1 — The sheet, and the looking agent.** Lands: before and after pictures, the changed pages' views, `--base` and the HTML file in `tools/browser_check.py`; the looking agent's rules and the hand-over in the `browser-check` skill. Must not touch: who walks what.
 2. **Two units on both.** No PR. Each unit's `Status` records what only the walk found.
 3. **PR 2 — The walk becomes optional**, only on the author's ruling. Lands, in this order: the practice document, an annotation to Article IV, `CLAUDE.md` and its twin, the two skills. The author approves the wording before it merges.
 
 ### Definition of done
 
-- `tests/unit/test_browser_check.py` holds that the sheet lists every step, puts those that differ first, and names a step with no before picture.
+- `tests/unit/test_browser_check.py` holds that the sheet lists every step, puts those that differ first, and names a step with no before picture; and that a page is shown beside how it was, or said to have no earlier picture.
 - Two units' `Status` say what the walk found that the sheet did not.
 - The author's ruling is recorded here, with its date.
 - `### Doc impact` section present and current
@@ -165,6 +172,7 @@ Answered by the author, 2026-12-31:
 
 ### Out of scope
 
+- From the brief's item 5, for the author after the trial: its tiers by kind of unit, showing the other pages unchanged with `tools/css_parity_check.py`, moving the look to a release, and recordings.
 - Judging layout by program. The conventions the brief wants as code are its own item 3.
 - Any change to what is checked on Azure.
 
@@ -174,6 +182,6 @@ Answered by the author, 2026-12-31:
 - `constitution.md` — Article IV: an annotation that reading the sheet counts as the author's look, and where it does not.
 - `CLAUDE.md` — "Where work runs": the sheet, and when the walk is owed.
 - `AGENTS.md` — its twin.
-- `.claude/skills/browser-check/SKILL.md` — before and after pictures, the sheet, the hand-over.
+- `.claude/skills/browser-check/SKILL.md` — before and after pictures, the sheet, the looking agent, the hand-over.
 - `.claude/skills/babysit-merge/SKILL.md` — the hand-off report sends the sheet.
 - `tools/README.md` — the `browser_check.py` row names the sheet.

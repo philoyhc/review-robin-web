@@ -17,7 +17,7 @@ function per numbered step, through the browser only:
         ...
         s.ok("it is closed", row.get_by_text("Closed").count() == 1)
         s.shot("the row", row)
-        s.views("The Lobby")
+        s.views("The Lobby")  # a fresh load each: views("...", ready) to redo an Unlock
 
 DIR must be empty or absent, and outside the repository. The app runs on a
 Postgres 16 server of the run's own, on this machine only and deleted at the
@@ -30,7 +30,9 @@ request to another host is refused, and listed with its step.
 
 Writes DIR/results.md, DIR/results.json, DIR/shots/ and DIR/sheet.html, one
 file for the author to read: what to look at first, each step with its pictures
-before and after, then each page `views` was asked for. A step is *pass* or
+before and after, then each page `views` was asked for. With `--base COMMIT`,
+the code before the unit, the same steps run first on that code, and each page
+is shown as it was beside how it is; those steps are not checked. A step is *pass* or
 *differs* by its `ok` checks, and *differs* too when its page had a script
 error or asked another host for something; *needs a person* when it says so;
 *blocked* when it raised or checked nothing; and *not run* when STEPS.py has no function for
@@ -45,6 +47,7 @@ import argparse
 import base64
 import html
 import importlib.util
+import io
 import json
 import os
 import shlex
@@ -54,6 +57,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
@@ -106,6 +110,7 @@ class View:
     """A page the unit changed, at each width and in each theme."""
 
     name: str
+    step: int = 0
     pictures: list[Picture] = field(default_factory=list[Picture])
     sideways: list[str] = field(default_factory=list[str])
 
@@ -131,6 +136,8 @@ class Step:
     expected: str = ""
     pictures: list[Picture] = field(default_factory=list[Picture])
     pages: list[View] = field(default_factory=list[View])
+    viewing: bool = False
+    stop_pictured: bool = False
 
     def ok(self, what: str, held: bool, saw: object = "") -> None:
         """One thing the list expects, whether it held, and what was seen."""
@@ -162,7 +169,10 @@ class Step:
         self.pictures.append(Picture(caption, file, before, of is not None))
 
     def stopped(self) -> None:
-        self._take("When it stopped")
+        """What the page showed when the step failed, once."""
+        if not self.stop_pictured:
+            self._take("When it stopped")
+            self.stop_pictured = True
 
     def _whole_page(self, file: Path) -> None:
         # From the top: on a scrolled page a sticky bar is drawn over what is
@@ -175,10 +185,12 @@ class Step:
 
     def views(self, name: str, ready: Callable[[], object] | None = None) -> None:
         """The page now open, on a desktop and a phone, light and dark. Each is
-        a fresh load, so ``ready`` does again what it needs, such as *Unlock*."""
-        view = View(name)
+        a fresh load, and so is the page the step goes on with: ``ready`` does
+        again what a picture needs, such as *Unlock*."""
+        view = View(name, self.number)
         self.pages.append(view)
         address = self.page.url
+        self.viewing = True
         try:
             for theme in ("light", "dark"):
                 self._theme(theme)
@@ -196,10 +208,21 @@ class Step:
                     over = self.page.evaluate("document.documentElement.scrollWidth - innerWidth")
                     if over > 0:
                         view.sideways.append(f"{caption}: scrolls sideways by {over}px")
+            self._as_it_was(address)
+        except Exception:
+            # Pictured before the page is put back, which must not hide why.
+            with suppress(Exception):
+                self.stopped()
+            with suppress(Exception):
+                self._as_it_was(address)
+            raise
         finally:
-            self._theme("light")
-            self.page.set_viewport_size(DESKTOP)
-            self._load(address)
+            self.viewing = False
+
+    def _as_it_was(self, address: str) -> None:
+        self.page.set_viewport_size(DESKTOP)
+        self._theme("light")
+        self._load(address)
 
     def _theme(self, theme: str) -> None:
         self.page.evaluate("theme => localStorage.setItem('rrw-theme', theme)", theme)
@@ -207,7 +230,11 @@ class Step:
     def _load(self, address: str) -> None:
         # A `goto` that changes only the #part would not load the page again.
         self.page.goto(address)
-        self.page.reload(wait_until="networkidle")
+        answer = self.page.reload(wait_until="networkidle")
+        if answer is not None and not answer.ok:
+            raise RuntimeError(f"{address} answered {answer.status} when loaded again")
+        if self.page.url != address:
+            raise RuntimeError(f"{address} went to {self.page.url} when loaded again")
 
     @property
     def result(self) -> str:
@@ -248,12 +275,12 @@ def prepare(out: Path) -> Path:
     return out
 
 
-def environment(urls: dict[str, str]) -> dict[str, str]:
+def environment(urls: dict[str, str], tree: Path = REPO) -> dict[str, str]:
     """The app's whole environment: none of this shell's own settings, the
     run's new databases, and proxies nothing answers."""
     env = {name: os.environ[name] for name in KEPT if name in os.environ}
     env |= urls
-    env |= {"APP_ENV": "local", "ALLOW_FAKE_AUTH": "true", "PYTHONPATH": str(REPO)}
+    env |= {"APP_ENV": "local", "ALLOW_FAKE_AUTH": "true", "PYTHONPATH": str(tree)}
     for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
         env[name] = env[name.lower()] = CLOSED
     env["NO_PROXY"] = env["no_proxy"] = "127.0.0.1,localhost"
@@ -388,13 +415,13 @@ def _run(args: list[str], env: dict[str, str], cwd: Path) -> None:
 
 
 @contextmanager
-def serving(out: Path, seeds: list[str], urls: dict[str, str]) -> Generator[str]:
+def serving(out: Path, seeds: list[str], urls: dict[str, str], tree: Path = REPO) -> Generator[str]:
     """The app, migrated and seeded, on a free port. It runs from ``out``, so
     the settings' relative `.env` is not the repository's. The migrations run
-    from the repository, where these databases still win over a `.env`."""
-    env = environment(urls)
+    from ``tree``, the code to run, where these databases still win over a `.env`."""
+    env = environment(urls, tree)
     for chain in CHAINS:
-        _run(["-m", "alembic", "-c", chain, "upgrade", "head"], env, REPO)
+        _run(["-m", "alembic", "-c", chain, "upgrade", "head"], env, tree)
     for seed in seeds:
         _run(shlex.split(seed), env, out)
     port = free_port()
@@ -433,7 +460,13 @@ def drive(base: str, out: Path) -> list[Step]:
     done: list[Step] = []
 
     def answer(dialog: Dialog) -> None:
-        done[-1].dialogs.append(dialog.message)
+        if dialog.type == "beforeunload":  # it has no message of its own
+            if done[-1].viewing:  # `views` loading the page again, not the step
+                dialog.accept()
+                return
+            done[-1].dialogs.append("(Leave this page? Changes may not be saved.)")
+        else:
+            done[-1].dialogs.append(dialog.message)
         if done[-1].accept:
             dialog.accept()
         else:
@@ -480,7 +513,51 @@ def drive(base: str, out: Path) -> list[Step]:
     return done
 
 
-def report(done: list[Step], of: int, out: Path, database: str) -> bool:
+def _counted(texts: list[str]) -> list[str]:
+    """Each once, in order, with how often: `views` loads a page many times."""
+    return [
+        text if texts.count(text) == 1 else f"{text} ({texts.count(text)} times)"
+        for text in dict.fromkeys(texts)
+    ]
+
+
+@contextmanager
+def code_at(commit: str, folder: Path) -> Generator[Path]:
+    """The repository as it was at ``commit``, in ``folder`` and then deleted."""
+    packed = subprocess.run(
+        ["git", "archive", "--format=tar", f"{commit}^{{commit}}"],
+        cwd=REPO,
+        capture_output=True,
+        check=False,
+    )
+    if packed.returncode:
+        raise CannotRun(f"--base {commit}: {packed.stderr.decode().strip()}")
+    try:
+        with tarfile.open(fileobj=io.BytesIO(packed.stdout)) as archive:
+            archive.extractall(folder, filter="data")
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def earlier_views(given: argparse.Namespace, out: Path) -> list[View]:
+    """The pages as they were at ``--base``: the same steps, on that code and
+    on databases of their own. A step that fails there is not a finding."""
+    folder = out / "earlier"
+    (folder / "shots").mkdir(parents=True)
+    print(f"on the code at {given.base}, for the pictures only:")
+    with (
+        code_at(given.base, folder / "code") as tree,
+        databases(folder, sqlite=given.sqlite) as (urls, _),
+        serving(folder, given.seed, urls, tree) as base,
+    ):
+        done = drive(base, folder)
+    return [view for item in done for view in item.pages]
+
+
+def report(
+    done: list[Step], of: int, out: Path, database: str, earlier: list[View] | None = None
+) -> bool:
     """Writes the results; true when nothing differs, blocks or is missing."""
     found = {item.number: item for item in done}
     rows: list[dict[str, Any]] = []
@@ -490,10 +567,10 @@ def report(done: list[Step], of: int, out: Path, database: str) -> bool:
             rows.append({"step": number, "title": "", "result": NOT_RUN, "notes": []})
             continue
         notes = [f"{what} (saw: {saw})" for what, held, saw in item.checks if not held]
-        notes += [f"script error: {error}" for error in item.script_errors]
-        notes += [f"asked another host: {url}" for url in item.outside]
+        notes += [f"script error: {error}" for error in _counted(item.script_errors)]
+        notes += [f"asked another host: {url}" for url in _counted(item.outside)]
         notes += [f"for a person: {what}" for what in item.person]
-        notes += [f"browser prompt: {message}" for message in item.dialogs]
+        notes += [f"browser prompt: {message}" for message in _counted(item.dialogs)]
         notes += [item.error] if item.error else []
         notes += [] if item.checks or item.error or item.person else ["checked nothing"]
         rows.append({"step": number, "title": item.title, "result": item.result, "notes": notes})
@@ -509,10 +586,14 @@ def report(done: list[Step], of: int, out: Path, database: str) -> bool:
         lines.append(
             "| " + " | ".join(str(c).replace("|", "\\|").replace("\n", " ") for c in cells) + " |"
         )
+    pages = _lettered([view for item in done for view in item.pages])
+    if pages:
+        lines += ["", "Pages, in `shots/`:", ""]
+    lines += [f"- {n}. {v.name}: {', '.join(p.file.name for p in v.pictures)}" for n, v in pages]
     (out / "results.md").write_text("\n".join(lines) + "\n")
     (out / "results.json").write_text(json.dumps(rows, indent=1))
     sheet = out / "sheet.html"
-    sheet.write_text(_sheet(rows, found, f"{tally}. On {database}."))
+    sheet.write_text(_sheet(rows, found, f"{tally}. On {database}.", earlier))
     size = sheet.stat().st_size / 1_000_000
     print(f"{tally}. On {database}. {out / 'results.md'}")
     print(f"For the author: {sheet} ({size:.1f} MB)")
@@ -529,6 +610,8 @@ blockquote{margin:0 0 8px;padding:8px 12px;border:1px solid var(--line)}
 background:#991b1b;color:#fff}.result.pass{background:#166534}
 .pictures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));
 gap:16px;margin-top:16px}.pictures.view{grid-template-columns:3fr 1fr}
+.pictures.pairs{grid-template-columns:repeat(4,1fr)}
+.pairs figure{grid-column:span 2}.pairs figure.phone{grid-column:span 1}
 figure{margin:0;min-width:0}figure.part{grid-column:1/-1}figcaption{font-size:14px}
 figure button{all:unset;display:block;width:100%;box-sizing:border-box;
 border:1px solid var(--line);cursor:zoom-in}
@@ -554,15 +637,34 @@ def _figures(pictures: list[Picture], kind: str = "") -> str:
     for picture in pictures:
         caption = html.escape(picture.caption)
         data = base64.b64encode(picture.file.read_bytes()).decode()
+        shape = "part" if picture.part else "phone" if picture.caption.startswith("Phone") else ""
         shown.append(
-            f"<figure{' class="part"' if picture.part else ''}><figcaption>{caption}</figcaption>"
+            f'<figure class="{shape}"><figcaption>{caption}</figcaption>'
             f'<button aria-label="Enlarge: {caption}">'
             f'<img alt="{caption}" src="data:image/jpeg;base64,{data}"></button></figure>'
         )
     return f'<div class="pictures{kind}">{"".join(shown)}</div>' if shown else ""
 
 
-def _sheet(rows: list[dict[str, Any]], found: dict[int, Step], summary: str) -> str:
+def _paired(view: View, earlier: list[View]) -> list[Picture]:
+    """Each picture of a page after the same one from before the change, the
+    phones last: they are narrow, so all of them share a row."""
+    was = [old for old in earlier if (old.step, old.name) == (view.step, view.name)]
+    old = {picture.caption: picture for picture in was[0].pictures} if was else {}
+    shown: list[Picture] = []
+    for picture in sorted(view.pictures, key=lambda one: one.caption.startswith("Phone")):
+        if picture.caption in old:
+            shown.append(Picture(f"{picture.caption}: before", old[picture.caption].file))
+        shown.append(Picture(f"{picture.caption}: now", picture.file))
+    return shown
+
+
+def _sheet(
+    rows: list[dict[str, Any]],
+    found: dict[int, Step],
+    summary: str,
+    earlier: list[View] | None = None,
+) -> str:
     """The run as one file with its pictures inside, for the author to read."""
     text = html.escape
     pages = [view for _, item in sorted(found.items()) for view in item.pages]
@@ -572,8 +674,14 @@ def _sheet(rows: list[dict[str, Any]], found: dict[int, Step], summary: str) -> 
         if row["result"] != PASS
     ]
     first += [f"Page {n}, {view.name}. {s}" for n, view in _lettered(pages) for s in view.sideways]
-    bare = [str(n) for n, item in sorted(found.items()) if not any(p.before for p in item.pictures)]
-    first += [f"No before picture: step {', '.join(bare)}"] if bare else []
+    for which in ("before", "after"):
+        bare = [
+            str(n)
+            for n, item in sorted(found.items())
+            if not any(p.before == (which == "before") for p in item.pictures)
+            and not (which == "after" and item.pages)
+        ]
+        first += [f"No {which} picture: step {', '.join(bare)}"] if bare else []
     body = "".join(f"<li>{text(line)}</li>" for line in first) or "<li>Nothing.</li>"
     body = f"<h2>To look at first</h2><ul>{body}</ul>"
     for row in rows:
@@ -584,15 +692,24 @@ def _sheet(rows: list[dict[str, Any]], found: dict[int, Step], summary: str) -> 
         if item:
             expected = item.expected or "; ".join(what for what, _, _ in item.checks)
             body += f"<p><b>Expected:</b> {text(expected)}</p>" if expected else ""
-            notes = [n for n in row["notes"] if not n.startswith("browser prompt: ")]
+            prompts = _counted(item.dialogs)
+            notes = [n for n in row["notes"] if n not in {f"browser prompt: {p}" for p in prompts}]
             body += "".join(f"<p><b>Note:</b> {text(note)}</p>" for note in notes)
             body += "<p><b>The browser asked:</b></p>" if item.dialogs else ""
-            body += "".join(f"<blockquote>{text(asked)}</blockquote>" for asked in item.dialogs)
+            body += "".join(f"<blockquote>{text(asked)}</blockquote>" for asked in prompts)
             body += _figures(item.pictures)
         body += "</section>"
     for letter, view in _lettered(pages):
         body += f"<section><h2>{letter}. {text(view.name)}</h2>"
-        body += f"{_figures(view.pictures, ' view')}</section>"
+        if earlier is None:
+            body += _figures(view.pictures, " view")
+        else:
+            pictures = _paired(view, earlier)
+            if len(pictures) < 2 * len(view.pictures):
+                body += "<p>Not every picture has one from before the change: the page is new, "
+                body += "or the steps do not reach it there.</p>"
+            body += _figures(pictures, " pairs")
+        body += "</section>"
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width"><title>Review sheet</title>'
@@ -630,6 +747,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--of", type=int, required=True, help="how many steps the list has")
     parser.add_argument("--out", type=Path, required=True, help="an empty folder for the run")
     parser.add_argument("--seed", action="append", default=[], help="arguments to python")
+    parser.add_argument("--base", help="the commit before the unit, for its pages as they were")
     parser.add_argument("--sqlite", action="store_true", help="even where Postgres 16 is there")
     given = parser.parse_args(argv)
     # A stopped run still stops its servers and deletes its Postgres.
@@ -638,6 +756,11 @@ def main(argv: list[str] | None = None) -> int:
         _load(given.steps)
         out = prepare(given.out)
         shutil.copy(given.steps, out / "steps.py")
+        earlier = None
+        if given.base:
+            earlier = earlier_views(given, out)
+            STEPS.clear()  # and read again: a steps file may keep what it saw
+            _load(given.steps)
         with (
             databases(out, sqlite=given.sqlite) as (urls, database),
             serving(out, given.seed, urls) as base,
@@ -646,7 +769,7 @@ def main(argv: list[str] | None = None) -> int:
     except CannotRun as exc:
         print(f"could not run: {exc}", file=sys.stderr)
         return 2
-    return 0 if report(done, given.of, out, database) else 1
+    return 0 if report(done, given.of, out, database, earlier) else 1
 
 
 if __name__ == "__main__":
