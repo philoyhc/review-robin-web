@@ -2417,8 +2417,8 @@ for a Create dossiers dossier, while the applicant holds another draft in the
 exercise. Of the ticked rows the submitted ones are sent,
 each returned or refused on its own, and each refused one says why. Ticks
 only choose rows; the *Dossier* header's tick ticks every
-row in view, or clears them, and *Set ticked rows* with none ticked says *No
-rows ticked*. *Download CSV* writes the rows in view in the shape *Upload
+row in view, or clears them. *Set ticked rows*, *Return ticked to draft* and
+*Remove ticked* are off while no row in view is ticked (the author, 2026-12-31). *Download CSV* writes the rows in view in the shape *Upload
 CSV* reads, a cell a spreadsheet would run as a formula guarded with `'` (a
 lone `-`, no status, is not), named `<code>_dossiers_<date>.csv`; *Upload
 CSV* undoes the guard.
@@ -2520,8 +2520,10 @@ verified one (author, 2026-11-28).
   row counts. A gate rule's *last N submitted* ranks submissions by time too
   (`stages.submitted_rank`), a Create dossiers dossier by its submitted
   application. The three combine, and *Showing N of M dossiers* beside them
-  counts the rows in view. The ticked rows' actions (*Set ticked rows*, *Return
-  ticked to draft*) and *Download CSV* stand in a row above the table.
+  counts the rows in view. The changes' count, *Discard changes* and *Lock*
+  end the filters' row, *Lock* where *Unlock* was. The ticked rows' actions
+  (*Set ticked rows*, *Return ticked to draft*, *Remove ticked*), *Apply rules…*,
+  *Upload CSV* and *Download CSV* stand in a row above the table.
 - **The CSV.** *Download CSV* writes `Application ID`, `Applicant`, `Email`,
   `Status`, then a column per gate and outcome headed by its label, UTF-8
   with a byte-order mark; no status yet (*—*) is written `-`. A Create
@@ -2585,7 +2587,8 @@ custom.
 At `/operator/exercises/<id>/evaluations`: the **Gates** table (gate, type,
 state, progress, with how many of its dossiers were submitted again since it was
 sent, and a link to the gate's Review Robin card, *Review Robin card
-→*, ruling 64, flush right, ruling 65), then **Assignments**, one card with a row per gate:
+→*, ruling 64, flush right, ruling 65; below 640px on a line of its own under
+the gate), then **Assignments**, one card with a row per gate:
 its mode, its counts (*42 dossiers · 40 filled · 2 short*, over every pair),
 its load line per panel source (*Ana 6 · Ben 5 …*) and a link, *Pairs (n)
 →*, to the gate's own page. A draft exercise's gates show here once saved, to
