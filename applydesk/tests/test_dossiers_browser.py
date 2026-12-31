@@ -1487,3 +1487,75 @@ def test_decided_follows_a_dossier_newly_reached(page: Page) -> None:
     )
     out.first.locator('[data-cell="o1"] select').select_option("Interview")
     assert decided.is_hidden()
+
+
+def test_lock_names_the_texts_that_stay_under_a_corrected_result(page: Page) -> None:
+    """Author, 2026-12-31: a note written for the old result reads on under
+    the new one, so *Lock* lists it, unless it is changed too or hidden."""
+    page.goto(PAGE)
+    cell = _row(page, "kenji.russo").locator('[data-cell="o1"]')
+    # As the server draws a cell with texts; *Unlock* reads what it holds.
+    cell.evaluate(
+        "td => { td.dataset.note = 'The panel liked it.'; td.dataset.next = 'Bring it.'; }"
+    )
+    _unlock(page)
+    lock, ask = page.locator("[data-ap-lock]"), page.locator('[data-ap-ask="correct"]')
+    kept = ask.locator("[data-ap-cor-kept]")
+    cell.locator("select").select_option("Not shortlisted")
+    lock.click()
+    assert kept.locator("li").all_inner_texts() == [
+        "Kenji Russo, Shortlisting: Note: The panel liked it.",
+        "Kenji Russo, Shortlisting: Next steps: Bring it.",
+    ]
+    # Changed too: only the other one stays.
+    _row(page, "kenji.russo").locator("[data-ap-tick]").check()
+    page.locator("[data-ap-set-col]").select_option(label="Outcome 1 · Shortlisting: Note")
+    page.locator("[data-ap-set-text]").fill("Sorry.")
+    page.locator("[data-ap-set]").click()
+    lock.click()
+    assert kept.locator("li").all_inner_texts() == [
+        "Kenji Russo, Shortlisting: Next steps: Bring it."
+    ]
+    # Withdrawn: the applicant reads neither.
+    cell.locator("select").select_option("Pending")
+    lock.click()
+    assert ask.is_visible() and kept.is_hidden()
+
+
+def test_a_fixed_cell_uploaded_as_it_is_says_nothing(page: Page) -> None:
+    page.goto(PAGE)
+    page.locator('[data-cell="g1"] [data-ap-adm]').first.wait_for()
+    chip = page.locator('[data-cell="g1"] [data-ap-adm]').first
+    chip.evaluate("el => el.setAttribute('data-ap-fixed', '')")
+    _unlock(page)
+    row = chip.locator("xpath=ancestor::tr")
+    app, now = row.get_attribute("data-ap-app"), chip.get_attribute("data-v")
+    other = "Not entered" if now == "Entered" else "Entered"
+    panel = page.locator("[data-ap-proposal]")
+    for value, told in ((now, 0), (other, 1)):
+        page.locator("[data-ap-csv]").set_input_files(
+            files=[
+                {
+                    "name": f"{told}.csv",
+                    "mimeType": "text/csv",
+                    "buffer": f"Application ID,Gate 1\n{app},{value}".encode(),
+                }
+            ]
+        )
+        panel.locator("h2", has_text=f"{told}.csv").wait_for()
+        assert "Nothing would change." in panel.inner_text()
+        assert panel.locator("[data-ap-prop-skip] li").count() == told
+
+
+def test_a_change_shows_from_and_to_on_a_phone(page: Page) -> None:
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(PAGE)
+    _unlock(page)
+    _row(page, "kenji.russo").locator('[data-cell="o1"] select').select_option("Not shortlisted")
+    page.locator("[data-ap-lock]").click()
+    wrap = page.locator('[data-ap-ask="correct"] .ap-prop-wrap')
+    assert wrap.evaluate("el => el.scrollWidth <= el.clientWidth")
+    last = wrap.locator("td").last
+    assert last.inner_text() == "Not shortlisted" and last.get_attribute("data-th") == "To"
+    box, around = last.bounding_box(), wrap.bounding_box()
+    assert box and around and box["x"] + box["width"] <= around["x"] + around["width"] + 1

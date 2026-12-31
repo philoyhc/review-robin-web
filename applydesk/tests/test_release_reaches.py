@@ -181,3 +181,10 @@ def test_an_open_release_waits_until_it_is_next_released() -> None:
     before = _live("o1")
     _tick("o1", ("Evaluators",))
     assert before == ["applicants"] == _live("o1")
+
+
+def test_a_released_outcome_says_when_its_ticks_are_read_next() -> None:
+    page = TestClient(host_with(("applydesk",))[0]).get(
+        f"/applydesk/operator/exercises/{MODEL}/process"
+    )
+    assert "to applicants. A change to whom it reaches waits" in page.text

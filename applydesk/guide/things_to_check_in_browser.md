@@ -76,16 +76,22 @@ On *Residence Arts Fund 2027*.
 
 - [ ] **One released, one waiting.** Home's timeline has *Shortlisting*
   released and *Award* with *opens* and when. *Switch to Divya Petrova* and
-  open it at `/applydesk/me`: *Shortlisted*, a note and next steps; nothing
-  of an award.
-- [ ] **It opens by itself.** Back as Local Operator, on Dossiers, *Unlock*
-  and set *Award*'s time two minutes ahead, *Lock*. As Divya Petrova, reload
-  their page before and after it: *Awarded* appears after, with nothing
-  pressed.
+  open it at `/applydesk/me`: *Shortlisted*, a note and next steps. The
+  timeline names the *Award* stage and its date; no award result shows. At
+  phone width, *Now · until …* is clear of the dates beside it.
+- [ ] **It opens by itself.** Back as Local Operator, on Dossiers, *Unlock*,
+  untick and tick *Award*'s *Released*, set its time two minutes ahead and
+  *Lock*. As Divya Petrova, reload their page before and after it: *Awarded*
+  appears after, with nothing pressed.
+- [ ] **A note that no longer fits.** As the operator, *Unlock*, set Divya
+  Petrova's Shortlisting to *Not shortlisted* and *Lock*: under the change, the
+  panel lists the note and next steps that would stay. At phone width each
+  change shows *From* and *To* without scrolling. *Back to the table*, *Discard
+  changes*.
 - [ ] **Whom a release reaches.** On *Community Project Grant 2027*'s
   Process, open Award's *When released*: ticking *Send email* for Evaluators
   ticks their *Update timeline*, and unticking that unticks both. Untick all
-  four: the head reads *Reaches nobody*. *Save*. On Dossiers, *Unlock*:
+  four: folded, the section reads *Reaches nobody*. *Save*. On Dossiers, *Unlock*:
   Award's *Released* stays off, and its title says why. Put back Applicants'
   two ticks and *Save*.
 

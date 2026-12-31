@@ -269,9 +269,11 @@
     .tl[data-layout="v"] .tl-next .tl-bar { border-color: var(--border-subtle); }
     .tl[data-layout="v"] .tl-now .tl-bar { border-image: linear-gradient(var(--accent) var(--p, 0%), var(--border-subtle) var(--p, 0%)) 1; }
     .tl[data-layout="v"] .tl-today { left: -10px; width: 20px; height: 3px; top: var(--p, 0%); }
+    /* It hangs below its mark at the stage's start and stands above it at
+       its end, off the dates beside it. */
     /* Wrapped within the 96px dates column, clear of the card's border
        (the author's recheck, 2026-12-15), as the phone rule below. */
-    .tl[data-layout="v"] .tl-today span { right: calc(100% + 18px); top: -7px; white-space: normal; width: 84px; text-align: right; line-height: 1.2; }
+    .tl[data-layout="v"] .tl-today span { right: calc(100% + 18px); top: calc(-7px + var(--hang, 24px) * (1 - var(--pn, 0)) + 8px * var(--pn, 0)); transform: translateY(calc(-100% * var(--pn, 0))); white-space: normal; width: 84px; text-align: right; line-height: 1.2; }
     /* The operator's part (Decision amended again). Horizontal: the
        stages share one grid's rows (subgrid), so the rule above every
        stage's part runs on one line. Vertical: a column to the right. */
@@ -304,7 +306,7 @@
       .tl[data-layout="v"] .tl-op { border-left: 0; margin-left: 0; padding: 0 0 18px; }
       .tl[data-layout="v"] .tl-stage:not(:first-child) .tl-op-k { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
       .tl[data-layout="v"] .tl-stage { grid-template-columns: 64px 24px minmax(0, 1fr); column-gap: 8px; }
-      .tl[data-layout="v"] .tl-today span { white-space: normal; width: 56px; text-align: right; line-height: 1.2; top: -7px; }
+      .tl[data-layout="v"] .tl-today span { white-space: normal; width: 56px; text-align: right; line-height: 1.2; --hang: 36px; }  /* a date may wrap to three lines here */
     }
     .tl-nextline { margin: 14px 0 0; font-size: 14px; border-top: 1px solid var(--border-subtle); padding-top: 10px; }
     /* Ruling 76: the form's own move, as Home's next step. */
@@ -671,6 +673,17 @@
     .ap-check { font-size: 13px; }
     .ap-prop-wrap { max-height: 280px; overflow: auto; }
     .ap-prop { font-size: 13px; }
+    /* On a phone a change is a block, each part under its heading, so that
+       *To* is in view (author, 2026-12-31). */
+    @media (max-width: 639px) {
+      .ap-prop thead { display: none; }
+      .ap-prop, .ap-prop tbody { display: block; }
+      .ap-prop tr { display: block; padding: 6px 0; border-bottom: 1px solid var(--border-subtle); }
+      .ap-prop td { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; padding: 2px 0; border: 0; overflow-wrap: anywhere; white-space: normal; }
+      .ap-prop td::before { content: attr(data-th); color: var(--text-subtle); }
+    }
+    .ap-kept { margin: 10px 0; font-size: 13px; }
+    .ap-kept ul { max-height: 200px; overflow: auto; margin: 4px 0 0; padding-left: 18px; white-space: pre-line; overflow-wrap: anywhere; }
     .ap-prop-skip { font-size: 13px; color: var(--text-subtle); margin: 8px 0 0; padding-left: 18px; }
     .ap-prop-skip:empty { display: none; }
     /* A box of people, after Residential's (Select people, AD1B): a pill

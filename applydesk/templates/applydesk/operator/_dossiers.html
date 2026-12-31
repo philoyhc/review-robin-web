@@ -103,6 +103,12 @@
     <p class="muted">These results are released, so people may have read them. They change as soon as this is saved, and applicants see that theirs was corrected or withdrawn, not why.</p>
     <div class="ap-prop-wrap"><table class="ap-prop"><thead><tr><th>Dossier</th><th>Applicant</th><th>Outcome</th><th>From</th><th>To</th></tr></thead><tbody data-ap-cor-rows></tbody></table></div>
     <p class="ap-ask-warn" data-ap-cor-later hidden></p>
+    {# The note and next steps under a result that changes stay unless they
+       are changed too, and may no longer fit it (author, 2026-12-31). #}
+    <div class="ap-kept" data-ap-cor-kept hidden>
+      <p class="ap-ask-warn">Applicants will read these, unchanged, under the new result. To change one, go back to the table.</p>
+      <ul data-ap-cor-kept-rows></ul>
+    </div>
     <label class="fc-l">Reason <span class="dt-why">· for operators only</span><textarea class="fc-in" rows="2" maxlength="500" data-ap-ask-reason required></textarea></label>
     <div class="btnrow"><button class="btn btn-primary" type="button" data-ap-ask-yes>Save and lock</button><button class="btn btn-secondary" type="button" data-ap-ask-no>Back to the table</button></div>
   </section>
@@ -526,6 +532,29 @@
     var later = enteredLater(found), warn = panel.querySelector("[data-ap-cor-later]");
     warn.hidden = !later;
     warn.textContent = later + (later === 1 ? " dossier is" : " dossiers are") + " already entered at a later gate, and " + (later === 1 ? "stays" : "stay") + " entered.";
+    var kept = keptTexts(found), list = panel.querySelector("[data-ap-cor-kept-rows]");
+    list.textContent = "";
+    kept.forEach(function (k) {
+      var li = document.createElement("li");
+      li.textContent = whoOf(k.row) + ", " + head[k.key].dataset.label + ": " + TEXT_NAMES[k.text] + ": " + shortText(k.held);
+      if (k.held.length > 120) li.title = k.held;
+      list.appendChild(li);
+    });
+    panel.querySelector("[data-ap-cor-kept]").hidden = !kept.length;
+  }
+  // The texts applicants go on reading under a result that changes to
+  // another: not those changed too, nor of one withdrawn, which hides them.
+  function keptTexts(found) {
+    var kept = [];
+    found.forEach(function (moved) {
+      var c = moved[0];
+      if (c.text || undecided(c.to) || !head[c.key].querySelector("[data-to-applicants]")) return;
+      var cell = cellOf(c.row, c.key).closest("td");
+      TEXTS.forEach(function (t) {
+        if (cell.dataset[t] && !moved.some(function (m) { return m.text === t; })) kept.push({ row: c.row, key: c.key, text: t, held: cell.dataset[t] });
+      });
+    });
+    return kept;
   }
   lockBtn.addEventListener("click", function () {
     if (saving) return;
@@ -942,11 +971,14 @@
   function td(text) { var c = document.createElement("td"); c.textContent = text; return c; }
   // One change as a proposal and Lock's prompt list it. A long text is cut
   // on screen, whole in its title.
+  function shortText(t) { return t.length > 120 ? t.slice(0, 120) + "…" : t; }
+  var CHANGE_HEADS = ["Dossier", "Applicant", "Outcome", "From", "To"];
   function changeRow(c) {
     var tr = document.createElement("tr");
     [nameOf(c.row), whoOf(c.row), head[c.key].dataset.label + (c.text ? ": " + TEXT_NAMES[c.text] : ""), c.from, c.to].forEach(function (t, i) {
       var cell = td(c.text && i > 2 ? t || "—" : t);
-      if (c.text && i > 2 && t.length > 120) { cell.textContent = t.slice(0, 120) + "…"; cell.title = t; }
+      if (c.text && i > 2 && t.length > 120) { cell.textContent = shortText(t); cell.title = t; }
+      cell.dataset.th = i === 2 && head[c.key].dataset.kind === "gate" ? "Gate" : CHANGE_HEADS[i];  // its heading on a phone
       tr.appendChild(cell);
     });
     return tr;
@@ -1199,6 +1231,7 @@
         if (!val) { skipped.push(id + ": \"" + typed + "\" is not a value of " + head[key].dataset.label + "."); return; }
         var el = cellOf(r, key);
         if (!el) { skipped.push(id + ": " + head[key].dataset.label + " cannot be set (a draft, or never admitted)."); return; }
+        if (el.hasAttribute("data-ap-fixed") && el.dataset.v === val) return;  // as downloaded: nothing to say
         if (el.hasAttribute("data-ap-fixed")) { skipped.push(id + ": " + head[key].dataset.label + " is fixed: its Review Robin session has opened."); return; }
         want(r, key, "", val);
       });
