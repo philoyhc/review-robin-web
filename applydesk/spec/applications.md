@@ -1283,7 +1283,7 @@ include.
   Then the form's state with submitted and draft counts; each gate's state, mode,
   evaluators, pairs and progress, linking to its Evaluations gate page (no
   link for a Draft); each outcome's Dossiers tally and *Released* /
-  *Pending*, linking to Dossiers. It never appears on the applicant's page.
+  *Pending* (with *opens* and when, for a release at a set time), linking to Dossiers. It never appears on the applicant's page.
 - **The applicant's page** draws the same partial beside *Apply*, without the
   operator's part or the Next step line, for an exercise that shows on `/me`.
   *Apply* links each of the applicant's own applications there by its name
@@ -2433,7 +2433,8 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   refused as *the table was saved since this page opened* unless it equals
   `exercise.dossiers_revision`, which each save raises by one (one counter for
   the grid, as Process and Panels each keep theirs). Two Locks racing: the
-  second is refused, nothing partial written.
+  second is refused, nothing partial written. A new timezone in Details raises
+  it too, as the page's release times are in the old one.
 - **Refused, nothing written:** a stale page; a row or column the table no
   longer holds, including a gate or outcome retired meanwhile; a gate fixed by
   its Review Robin session (the server checks, not only the page); a value the
@@ -2444,8 +2445,8 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   reaching; an outcome's *—* is a clear too.
 - **What is kept.** A gate's cell is *Entered* or *Not entered*, an outcome's
   one of its values, each recorded with how it was set (`rule`, `hand` or
-  `csv`), who and when, the day being the exercise's today (`sample_data.midday`), as the
-  page dates it. A cell with no row is *—* at a gate and *Pending* at an
+  `csv`), who and when, at the exercise's time now (`sample_data.moment`); the page
+  shows the day. A cell with no row is *—* at a gate and *Pending* at an
   outcome; absence is the one "nothing". A CSV's cell, like a hand change,
   overrides its column's rule, so *Apply rules…* leaves it unless *Also replace
   cells set by hand* is ticked. A gate's results are never written here: they
@@ -2460,7 +2461,25 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
 - **Release per audience.** *Released* is saved by the same Lock: on records a
   release to each audience Process emails for that outcome (applicants alone
   when it emails no one); off keeps the rows and sets `withdrawn_at`, and on
-  again clears it. What a release opens, and to whom, is each outcome's views on Visibility.
+  again is a new row. What a release opens, and to whom, is each outcome's views on Visibility.
+- **A release at a set time** (segment AD7A) is held on the row (`opens_at`) and
+  asked of the clock whenever a page is read (`process_store.is_waiting`), so
+  nothing runs at that time. Until it has passed, the outcome is not released
+  to any reader: `stages.Outcome.released` is empty, and only `opens` and
+  `opens_at`, for operators, carry it. The applicants' timeline goes on saying
+  *expected*. One time serves every audience.
+  - It may be changed, made at once or taken off freely until it opens.
+  - A time not after now is refused, and one that clocks going forward skip in
+    the exercise's timezone. A post also names the outcomes whose
+    release was still to open when the page was read: if one has opened since, a change to
+    its results or its release is refused, saying it has just been released.
+  - A release already open that is taken off and set to a time in one *Lock* is
+    withdrawn and made again.
+  - A new timezone in Details keeps the time on the wall, as for a closing date
+    (`process_store.move_releases`), and is refused where that would bring the
+    release into the past or to such a skipped time. One already open never moves.
+  - It counts as outstanding, with its time, on its stage and on *Close
+    exercise*; closing does not stop it opening.
 - **Decided** (ruling 38) is derived, never stored: an outcome's header shows
   it when at least one dossier is at the outcome and none reached is *Pending*
   (`stages.decided`); the page follows it live as cells change.
@@ -2542,16 +2561,19 @@ verified one (author, 2026-11-28).
 - **Released** asks first, in a panel above the table (Esc is its
   *Cancel*). Turning it on asks *Release <outcome>?*, naming how many
   dossiers it reaches are still undecided or *Pending*, and says Process sets
-  who it reaches and that no email is sent; turning it off asks *Withdraw the
+  who it reaches and that no email is sent. It opens *Now, when you Lock* or
+  *At a set time*, a later date and time in the exercise's timezone. Turning it off asks *Withdraw the
   release of <outcome>?*. The checkbox moves only once confirmed; the note
-  under it then reads today's date *· as Process sets*, or *Not yet*, and
-  *Lock* saves it (above).
+  under it then reads today's date *· as Process sets*, *Opens 5 Mar 2026,
+  09:00*, or *Not yet*, and *Lock* saves it (above). A release still to open,
+  or not saved yet, is taken off without asking; ticked again, it offers the
+  time it had.
 - **Changing released results asks too.** When *Lock* would change a value an
   outcome released before *Unlock*, and still ticked *Released*, already held,
   it first lists each, from and to, under *N released results will change*, with how many of the
   dossiers are already entered at a later gate, whose entries stay. *Save and
   lock* saves; *Back to the table* does not. Any change to the table closes a
-  panel. (A set opening time and the reasons are placeholders: segment AD7A.)
+  panel. (The reasons are placeholders: segment AD7A.)
 
 *Apply rules…* proposes each outcome and gate cell from the rule Process
 holds (branches in order, a form answer from the application's answers, the

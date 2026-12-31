@@ -92,6 +92,12 @@ def now(e: Exercise, at: datetime | None = None) -> datetime:
     return clock.wall(timezone(e), sample=is_sample(e.public_id), at=at)
 
 
+def moment(e: Exercise) -> datetime:
+    """The exercise's now as a stored moment (`clock.moment`): what a
+    release is dated, and opens, by."""
+    return clock.moment(timezone(e), sample=is_sample(e.public_id))
+
+
 def utc_offset(zone: str, at: datetime | None = None) -> str:
     """``zone``'s offset from UTC at ``at`` (now by default), as the
     Operator Lobby prints it: "GMT+8", "GMT+5:30", "GMT-4", "GMT"."""

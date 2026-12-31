@@ -7,6 +7,7 @@ import functools
 import json
 import re
 from collections.abc import Callable, Iterable
+from datetime import datetime
 from typing import Any, cast
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -1304,8 +1305,14 @@ def _changes_sent(v: Any) -> tuple[cells.Change, ...] | None:
     return tuple(out)
 
 
+#: A ``datetime-local`` field's value, its year within four digits a zone
+#: can shift.
+_WALL = re.compile(r"[12][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}")
+
+
 def _releases_sent(v: Any) -> tuple[cells.Release, ...] | None:
-    """The page's changed releases, ``[{key, on}]``, else None."""
+    """The page's changed releases, ``[{key, on, opens}]``, ``opens`` a time
+    on the exercise's wall clock or "" for now, else None."""
     if v is None:
         return ()
     if not isinstance(v, list) or len(cast(list[Any], v)) > 1000:
@@ -1314,10 +1321,17 @@ def _releases_sent(v: Any) -> tuple[cells.Release, ...] | None:
     for item in cast(list[Any], v):
         if not isinstance(item, dict):
             return None
-        key, on = cast(dict[str, Any], item).get("key"), cast(dict[str, Any], item).get("on")
+        got = cast(dict[str, Any], item)
+        key, on, opens = got.get("key"), got.get("on"), got.get("opens", "")
         if not isinstance(key, str) or len(key) > 500 or not isinstance(on, bool):
             return None
-        out.append(cells.Release(key, on))
+        if not isinstance(opens, str) or (opens and not _WALL.fullmatch(opens)):
+            return None
+        try:
+            when = datetime.fromisoformat(opens) if opens else None
+        except ValueError:  # a day or an hour that does not exist
+            return None
+        out.append(cells.Release(key, on, when))
     return tuple(out)
 
 
@@ -1335,11 +1349,13 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
     got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
     changes, revision = _changes_sent(got.get("cells")), got.get("revision")
     releases = _releases_sent(got.get("releases"))
+    waiting = got.get("waiting", [])
     if (
         changes is None
         or releases is None
         or not isinstance(revision, int)
         or isinstance(revision, bool)
+        or not isinstance(waiting, list)
     ):
         return JSONResponse({"error": "The table sent is malformed."}, status_code=400)
     session = db.new_session()
@@ -1352,7 +1368,7 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
             changes,
             actor,
             lambda g: locks.cells_lock(exercise, g).fixed,
-            sample_data.midday(exercise),
+            sample_data.moment(exercise),
             releases,
             lambda o: tuple(
                 cells.RELEASE_AUDIENCE[m.audience]
@@ -1360,6 +1376,7 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
                 if m.audience in cells.RELEASE_AUDIENCE
             ),
             functools.partial(_release_owed, exercise),
+            frozenset(k for k in cast(list[Any], waiting) if isinstance(k, str)),
         )
         session.commit()
     except cells.Refused as why:
@@ -3298,6 +3315,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         STATUS_CHIP=locks.STATUS_CHIP,
         now_value=stages.local_value(sample_data.midday(exercise)),
         form_now=stages.local_value(sample_data.now(exercise)),
+        zone_text=sample_data.timezone(exercise),
         cells_lock=locks.cells_locks(exercise),
         release_lock=functools.partial(locks.release_lock, exercise),
         blind_lock=locks.blind_lock(exercise),

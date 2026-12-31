@@ -418,7 +418,17 @@ def save_details(
     if "timezone" in changed:
         from applydesk import process_store  # it reads the pages' exercises
 
+        why = process_store.move_releases(session, exercise, values["timezone"])
+        if why:
+            raise Refused(
+                f"{why} Change its release on Dossiers first.",
+                key="release_passed",
+                field="timezone",
+            )
         process_store.keep_form_closed(session, exercise, values["timezone"], actor)
+        # An open Dossiers page names its release times in the old timezone:
+        # its *Lock* is refused, not read in the new one (Codex on #4571).
+        exercise.dossiers_revision += 1
     closing_was = changes.closing_at(session, exercise)
     for name, value in values.items():
         setattr(exercise, name, value)

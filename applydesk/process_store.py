@@ -307,7 +307,7 @@ def load(session: Session, public_id: str) -> Stored | None:
     weights = list(
         session.scalars(select(OutcomeWeight).where(OutcomeWeight.outcome_id.in_(outcome_ids)))
     )
-    released = _released(session, outcome_ids, exercise.timezone)
+    released, waiting = _releases(session, outcome_ids, exercise)
     gate_key = {g.id: g.key for g in gates}
     value_labels: dict[int, dict[str, str]] = {}
     for v in values:
@@ -383,8 +383,11 @@ def load(session: Session, public_id: str) -> Stored | None:
             ),
             rule_of(o.rule, own, by_outcome_key),
             value_keys=tuple(own.keys()),
+            opens=clock.day_and_time(waiting[o.id], exercise.timezone) if o.id in waiting else "",
+            opens_at=(clock.wall(zone, at=waiting[o.id]) if o.id in waiting else None),
         )
 
+    zone = exercise.timezone or sample_data.DEFAULT_TIMEZONE
     built: list[stages.Stage] = []
     gates_n = outcomes_n = 0
     for st in rows:
@@ -848,24 +851,78 @@ def _retire_missing[R: (StageRow, GateRow, Outcome, GateField, GateResult, Outco
 _AUDIENCES = ("applicants", "reviewers")
 
 
-def _released(session: Session, outcome_ids: list[int], zone: str | None) -> dict[int, str]:
+def is_waiting(release: OutcomeRelease, now: datetime) -> bool:
+    """Whether a release has yet to open at ``now`` (segment AD7A)."""
+    return release.opens_at is not None and clock.aware(release.opens_at) > now
+
+
+def _releases(
+    session: Session, outcome_ids: list[int], exercise: Exercise
+) -> tuple[dict[int, str], dict[int, datetime]]:
     """Each released outcome's line, "6 Nov · to applicants", from its live
     releases (segment AD2H): the first day, then each audience; one
-    withdrawn is not read."""
+    withdrawn is not read. And when each still to open will (segment AD7A),
+    asked of the clock at each read, so nothing runs at that time."""
     rows = session.scalars(
-        select(OutcomeRelease)
-        .where(OutcomeRelease.outcome_id.in_(outcome_ids), OutcomeRelease.withdrawn_at.is_(None))
-        .order_by(OutcomeRelease.released_at)
+        select(OutcomeRelease).where(
+            OutcomeRelease.outcome_id.in_(outcome_ids), OutcomeRelease.withdrawn_at.is_(None)
+        )
+    )
+    zone = exercise.timezone
+    now = clock.moment(
+        zone or sample_data.DEFAULT_TIMEZONE, sample=sample_data.is_sample(exercise.public_id)
     )
     first: dict[int, datetime] = {}
     to: dict[int, set[str]] = {}
+    waiting: dict[int, datetime] = {}
     for r in rows:
-        first.setdefault(r.outcome_id, r.released_at)
+        when = clock.aware(r.opens_at or r.released_at)
+        if is_waiting(r, now):
+            waiting[r.outcome_id] = min(when, waiting.get(r.outcome_id, when))
+            continue
+        first[r.outcome_id] = min(when, first.get(r.outcome_id, when))
         to.setdefault(r.outcome_id, set()).add(r.audience)
-    return {
+    lines = {
         o: f"{clock.short_at(when, zone)} · to {' and '.join(a for a in _AUDIENCES if a in to[o])}"
         for o, when in first.items()
     }
+    return lines, {o: when for o, when in waiting.items() if o not in lines}
+
+
+def move_releases(session: Session, exercise: Exercise, timezone: str | None) -> str:
+    """The exercise's releases still to open, kept at the same time on the
+    wall in its new ``timezone`` (segment AD7A, R2), as a closing date is;
+    one already open never moves. Why not, with nothing moved, where that
+    would bring one into the past or to a time clocks go forward over, else
+    "". The caller holds the exercise's lock."""
+    old, new = (z or sample_data.DEFAULT_TIMEZONE for z in (exercise.timezone, timezone))
+    now = clock.moment(old, sample=sample_data.is_sample(exercise.public_id))
+    moved: list[tuple[OutcomeRelease, datetime]] = []
+    for r, label in session.execute(
+        select(OutcomeRelease, Outcome.label)
+        .join(Outcome, Outcome.id == OutcomeRelease.outcome_id)
+        .where(
+            Outcome.exercise_id == exercise.id,
+            Outcome.retired_at.is_(None),
+            OutcomeRelease.withdrawn_at.is_(None),
+            OutcomeRelease.opens_at.is_not(None),
+        )
+        .order_by(OutcomeRelease.id)
+    ):
+        if r.opens_at is None or not is_waiting(r, now):
+            continue
+        there = clock.wall(old, at=clock.aware(r.opens_at))
+        opens = clock.at_wall(there, new)
+        time = f"In that timezone, the time {label or 'an outcome'} is set to be released"
+        if clock.skipped(there, new):
+            return f"{time} does not exist, as clocks go forward over it."
+        if opens <= now:
+            return f"{time} has already passed."
+        moved.append((r, opens))
+    for r, opens in moved:
+        r.opens_at = opens
+    session.flush()
+    return ""
 
 
 def recheck_rules(session: Session, public_id: str, built: tuple[stages.Stage, ...]) -> None:

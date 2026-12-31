@@ -73,6 +73,8 @@ def _outcome(e: Exercise, o: stages.Outcome, plan: stages.Plan) -> Row:
         return Row(
             o.label or "Untitled outcome", "Released", tones.tone("Released"), detail, "dossiers"
         )
+    if o.opens:
+        detail += f" · opens {o.opens}"
     return Row(o.label or "Untitled outcome", "Pending", tones.tone("Pending"), detail, "dossiers")
 
 
