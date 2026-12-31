@@ -528,8 +528,10 @@
   <details class="gsec" data-gsec="values">
     <summary><span class="gsec-t">Values</span><span class="gsec-s" data-gsec-sum>{{ o.values | join(" · ") if o.values else "No values" }}</span></summary>
   <div class="gsec-b pc-values" data-pc-values role="group" aria-label="Values">
+    {# Segment AD7A, R6: what people read, or are about to, does not change here. #}
+    {% set live = o.released or o.opens %}{% if live %}<p class="pc-line muted pc-hint" data-pc-values-fixed>{{ "Released" if o.released else "Set to be released" }}: to rename or remove a value, withdraw the release on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers') }}">Dossiers</a> first. A value may be added at the end.</p>{% endif %}
     <ol class="pc-value-list" data-pc-value-list>
-      {% for v in o.values %}<li data-value-key="{{ o.value_keys[loop.index0] if o.value_keys | length > loop.index0 else '' }}"><input class="fc-in" data-pc="value" maxlength="200" value="{{ v }}" data-was="{{ v }}" aria-label="Value {{ loop.index }}"><button type="button" class="btn btn-secondary btn-short" data-pc-act="remove-value" aria-label="Remove {{ v }}">Remove</button></li>{% endfor %}
+      {% for v in o.values %}<li data-value-key="{{ o.value_keys[loop.index0] if o.value_keys | length > loop.index0 else '' }}"><input class="fc-in" data-pc="value" maxlength="200" value="{{ v }}" data-was="{{ v }}"{% if live %} disabled{% endif %} aria-label="Value {{ loop.index }}"><button type="button" class="btn btn-secondary btn-short" data-pc-act="remove-value"{% if live %} disabled{% endif %} aria-label="Remove {{ v }}">Remove</button></li>{% endfor %}
     </ol>
     <button type="button" class="btn btn-secondary btn-short" data-pc-act="add-value">+Value</button>
   </div>
@@ -572,7 +574,7 @@
     </div>
   </div>
   </details>
-  <p class="pc-line muted">{{ ("Released " ~ o.released) if o.released else "Not released yet: its Released checkbox is on Dossiers." }}</p>
+  <p class="pc-line muted">{{ ("Released " ~ o.released) if o.released else ("Opens " ~ o.opens ~ ", set on Dossiers.") if o.opens else "Not released yet: its Released checkbox is on Dossiers." }}</p>
   </fieldset>
   </div>
 </div>

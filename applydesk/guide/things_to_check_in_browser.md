@@ -138,8 +138,8 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   its result line. No row offers *Return to draft*.
 - [ ] **Release and Decided.** *Unlock*, set one Shortlisting cell to
   *Pending* and untick the column's *Released*: a panel above the table
-  asks; *Withdraw*, *Lock*: it says what was saved; *Decided* is gone and
-  *Released* reads *Not yet*. Put both back.
+  asks for a reason; *Withdraw*, *Lock*: it says what was saved; *Decided* is
+  gone and *Released* reads *Not yet*. Put both back.
 - [ ] **A release at a set time (AD7A).** *Unlock*, tick Selection's
   *Released* and choose *At a set time*: a past time is refused, a later one
   reads *Opens …* under the column, and *Lock* keeps it. Home says *opens* and
@@ -148,8 +148,17 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   so it never opens here; on an ordinary exercise, set one a few minutes on
   and reload after it.) If Selection's *Released* is off, write its emails first.
 - [ ] **Changing a released result (AD7A).** With Shortlisting released,
-  *Unlock*, change one of its results and *Lock*: a panel lists it, from and
-  to. *Back to the table*, then *Discard changes*.
+  *Unlock*, change Aisha Bello's result and *Lock*: a panel lists it, from and
+  to, and does not save without a reason. Give one and *Save and lock*. Her
+  dossier's page lists the earlier result, who changed it and why. *Switch to
+  Aisha Bello*: her page on `/me` shows the new result, *Corrected* and when,
+  and neither the earlier one nor the reason.
+- [ ] **Withdrawing a result (AD7A).** As the operator, put the same result
+  back to *Pending*, with a reason. Her page says it was withdrawn, when, and
+  whom to ask.
+- [ ] **A released outcome on Process (AD7A).** *Revert to draft* the
+  Shortlisting stage and open *Values*: the values and their *Remove* are
+  off, with a line saying why; *+Value* works.
 - [ ] **Dossiers you reviewed.** *Switch to Divya Petrova*: the User Lobby
   shows *Dossiers reviewed* on RA-2027, and its page a *Dossiers you
   reviewed* card that opens one read-only.

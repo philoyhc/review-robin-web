@@ -37,6 +37,7 @@ from applydesk.models import (
     OutcomeRelease,
     OutcomeValue,
     Person,
+    ResultChange,
 )
 
 #: A hand-set cell's note, as the samples write it: its reason follows.
@@ -380,11 +381,13 @@ class Change:
 @dataclass(frozen=True)
 class Release:
     """An outcome's *Released* as a Lock sends it: on, or withdrawn; on at
-    once, or at a set time on the exercise's wall clock (segment AD7A)."""
+    once, or at a set time on the exercise's wall clock (segment AD7A).
+    ``reason`` is why one people can read is withdrawn."""
 
     key: str
     on: bool
     opens: datetime | None = None
+    reason: str = ""
 
 
 #: Process's audiences (``workflow.APPLICANTS`` / ``EVALUATORS``) as a
@@ -420,6 +423,103 @@ def _reached(
     return frozenset(out)
 
 
+@dataclass(frozen=True)
+class _Replaced:
+    """A result people can read before a Lock: its dossier's ID, its
+    outcome's key, its value, and the value the Lock leaves there."""
+
+    dossier: str
+    key: str
+    was: str
+    now: str
+
+
+def _open_releases(
+    session: Session, exercise: Exercise, now: datetime
+) -> dict[str, dict[str, datetime]]:
+    """Each outcome with a release open at ``now``, by key: when it opened
+    to each audience."""
+    out: dict[str, dict[str, datetime]] = {}
+    for r, key in session.execute(
+        select(OutcomeRelease, Outcome.key)
+        .join(Outcome, Outcome.id == OutcomeRelease.outcome_id)
+        .where(
+            Outcome.exercise_id == exercise.id,
+            Outcome.retired_at.is_(None),
+            OutcomeRelease.withdrawn_at.is_(None),
+        )
+    ):
+        if not process_store.is_waiting(r, now):
+            out.setdefault(key, {})[r.audience] = clock.aware(r.opens_at or r.released_at)
+    return out
+
+
+def _replaced(
+    columns: dict[str, stages.Gate | stages.Outcome],
+    rows: dict[str, stages.Row],
+    after: dict[str, dict[str, stages.Cell]],
+    open_now: frozenset[str],
+) -> list[_Replaced]:
+    """Every result showing in an outcome of ``open_now``, with what the
+    Lock leaves in its place."""
+    out: list[_Replaced] = []
+    for key in sorted(open_now):
+        column = columns.get(key)
+        if not isinstance(column, stages.Outcome):
+            continue
+        for row_key, row in rows.items():
+            was = row.cells.get(key, stages.Cell("")).value
+            if was in column.values and row.dossier.public_id:
+                out.append(_Replaced(row.dossier.public_id, key, was, after[row_key][key].value))
+    return out
+
+
+def _keep_replaced(
+    session: Session,
+    replaced: list[_Replaced],
+    open_now: dict[str, dict[str, datetime]],
+    gone: dict[str, str],
+    reason: str,
+    outcome_ids: dict[str, int],
+    dossier_ids: dict[str, int],
+    now: datetime,
+    by: int | None,
+) -> None:
+    """Each result that stops showing, kept as it read (R4, R5), before the
+    decision it is read from changes."""
+    if not replaced:
+        return
+    held = {
+        (d.dossier_id, d.outcome_id): d
+        for d in session.scalars(
+            select(OutcomeDecision).where(
+                OutcomeDecision.outcome_id.in_({outcome_ids[r.key] for r in replaced})
+            )
+        )
+    }
+    for r in replaced:
+        decision = held.get((dossier_ids[r.dossier], outcome_ids[r.key]))
+        if decision is None:
+            continue
+        opened = open_now[r.key]
+        since = opened.get("applicants") or min(opened.values())
+        withdrawn = r.key in gone or r.now == "Pending"
+        session.add(
+            ResultChange(
+                dossier_id=decision.dossier_id,
+                outcome_id=decision.outcome_id,
+                value_id=decision.value_id,
+                label=r.was,
+                to_applicant="applicants" in opened,
+                shown_from=max(since, clock.aware(decision.result_at or since)),
+                shown_until=now,
+                kind="withdrawn" if withdrawn else "corrected",
+                reason=gone.get(r.key, reason),
+                changed_by_id=by,
+            )
+        )
+
+
 def save(
     session: Session,
     public_id: str,
@@ -432,6 +532,7 @@ def save(
     audiences: Callable[[stages.Outcome], tuple[str, ...]] = lambda o: ("applicants",),
     release_fixed: Callable[[stages.Outcome], str] = lambda o: "",
     waiting: frozenset[str] = frozenset(),
+    reason: str = "",
 ) -> int:
     """A Lock's changed cells, kept in one go (segment AD2H rung 4): each
     refused, and nothing written, for a page opened before the grid's last
@@ -446,8 +547,12 @@ def save(
     one), refused while ``release_fixed`` gives a reason or for a set time
     not after ``at``; one off marks them withdrawn, deleting nothing.
     ``waiting`` names the outcomes whose release was still to open on the
-    page: one open by now is refused any change (segment AD7A). Audited as
-    one ``cell.saved``; the new revision. Flushes."""
+    page: one open by now is refused any change (segment AD7A).
+
+    A result people can already read is not changed or hidden without a
+    reason (R4, R5): ``reason`` for the values changed, a release's own for
+    its withdrawal. Each is kept as it read (`ResultChange`). Audited as one
+    ``cell.saved``; the new revision. Flushes."""
     now = clock.aware(at)
     # Before the table is read: a gate opened, or the exercise closed,
     # between a check below and the save would be missed.
@@ -511,6 +616,24 @@ def save(
                 f"Not saved: {outcome.label} has just been released, at the time set for it."
                 " Reload to see the table as it is now."
             )
+    open_now = _open_releases(session, exercise, now)
+    gone = {
+        r.key: r.reason.strip() for r in releases if r.key in open_now and (not r.on or r.opens)
+    }
+    for key, why in gone.items():
+        if not why:
+            raise Refused(
+                f"Not saved: give a reason for withdrawing {columns[key].label}. Its results"
+                " are released."
+            )
+    replaced = _replaced(columns, rows, after, frozenset(open_now))
+    corrected = [r for r in replaced if r.key not in gone and r.now != r.was]
+    if corrected and not reason.strip():
+        n = len(corrected)
+        raise Refused(
+            f"Not saved: this changes {n} released {'result' if n == 1 else 'results'}, which"
+            " needs a reason. Reload to see the table as it is now."
+        )
     for change in changes:
         if change.value in (stages.NO_STATUS, "Pending"):
             continue  # clearing never needs reaching
@@ -542,6 +665,17 @@ def save(
         )
     }
     by = actor.id if actor else None
+    _keep_replaced(
+        session,
+        [r for r in replaced if r.key in gone] + corrected,
+        open_now,
+        gone,
+        reason.strip(),
+        {k: o.id for k, o in outcomes.items()},
+        dossier_ids,
+        now,
+        by,
+    )
     gate_n = outcome_n = 0
     for change in changes:
         dossier_id = dossier_ids[rows[change.row].dossier.public_id]
@@ -606,9 +740,12 @@ def save(
                     reason="",
                     set_by_id=by,
                     set_at=now,
+                    result_at=now,
                 )
             )
         else:
+            if decision.value_id != value_id:
+                decision.result_at = now
             decision.value_id = value_id
             decision.how, decision.reason, decision.set_by_id, decision.set_at = (
                 change.how,
@@ -633,7 +770,7 @@ def save(
         }
         if not release.on:
             for r in held.values():
-                r.withdrawn_at = now
+                r.withdrawn_at, r.reason = now, gone.get(release.key, "")
             withdrawn += bool(held)
             continue
         opens = clock.at_wall(release.opens, zone) if release.opens else None
@@ -644,7 +781,7 @@ def save(
             # One open, taken off and set to a time in the same Lock: hidden
             # again until then. Flushed first, as one row a pair may be live.
             for r in held.values():
-                r.withdrawn_at = now
+                r.withdrawn_at, r.reason = now, gone.get(release.key, "")
             held = {}
             withdrawn += 1
             session.flush()
@@ -675,7 +812,11 @@ def save(
         actor=actor,
         exercise=exercise,
         payload=audit.counts(
-            gates=gate_n, outcomes=outcome_n, released=released, withdrawn=withdrawn
+            gates=gate_n,
+            outcomes=outcome_n,
+            released=released,
+            withdrawn=withdrawn,
+            corrected=len(corrected),
         ),
     )
     if gate_n:

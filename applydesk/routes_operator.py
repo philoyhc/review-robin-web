@@ -47,6 +47,7 @@ from applydesk import (
     photos,
     process_save,
     process_store,
+    results,
     results_in,
     rr_store,
     rules,
@@ -1311,8 +1312,8 @@ _WALL = re.compile(r"[12][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}")
 
 
 def _releases_sent(v: Any) -> tuple[cells.Release, ...] | None:
-    """The page's changed releases, ``[{key, on, opens}]``, ``opens`` a time
-    on the exercise's wall clock or "" for now, else None."""
+    """The page's changed releases, ``[{key, on, opens, reason}]``, ``opens``
+    a time on the exercise's wall clock or "" for now, else None."""
     if v is None:
         return ()
     if not isinstance(v, list) or len(cast(list[Any], v)) > 1000:
@@ -1323,6 +1324,9 @@ def _releases_sent(v: Any) -> tuple[cells.Release, ...] | None:
             return None
         got = cast(dict[str, Any], item)
         key, on, opens = got.get("key"), got.get("on"), got.get("opens", "")
+        why = got.get("reason", "")
+        if not isinstance(why, str) or len(why) > 500:
+            return None
         if not isinstance(key, str) or len(key) > 500 or not isinstance(on, bool):
             return None
         if not isinstance(opens, str) or (opens and not _WALL.fullmatch(opens)):
@@ -1331,7 +1335,7 @@ def _releases_sent(v: Any) -> tuple[cells.Release, ...] | None:
             when = datetime.fromisoformat(opens) if opens else None
         except ValueError:  # a day or an hour that does not exist
             return None
-        out.append(cells.Release(key, on, when))
+        out.append(cells.Release(key, on, when, why))
     return tuple(out)
 
 
@@ -1349,13 +1353,15 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
     got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
     changes, revision = _changes_sent(got.get("cells")), got.get("revision")
     releases = _releases_sent(got.get("releases"))
-    waiting = got.get("waiting", [])
+    waiting, reason = got.get("waiting", []), got.get("reason", "")
     if (
         changes is None
         or releases is None
         or not isinstance(revision, int)
         or isinstance(revision, bool)
         or not isinstance(waiting, list)
+        or not isinstance(reason, str)
+        or len(reason) > 500
     ):
         return JSONResponse({"error": "The table sent is malformed."}, status_code=400)
     session = db.new_session()
@@ -1377,6 +1383,7 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
             ),
             functools.partial(_release_owed, exercise),
             frozenset(k for k in cast(list[Any], waiting) if isinstance(k, str)),
+            reason,
         )
         session.commit()
     except cells.Refused as why:
@@ -2983,6 +2990,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
                 cells=held.cells if held else {},
                 newer=_newer_of(exercise.public_id, dossier_id),
                 earlier=_earlier_versions(exercise, dossier_id, answered),
+                before=results.before(exercise.public_id, dossier_id),
                 going_on=stages.going_on,
                 shown=split[0],
                 not_shown=split[1],
@@ -3010,6 +3018,7 @@ def operator_dossier(request: Request, exercise_id: str, dossier_id: str) -> Res
         cells=row.cells if row else {},
         newer=_newer_of(exercise.public_id, dossier_id),
         earlier=_earlier_versions(exercise, dossier_id, app),
+        before=results.before(exercise.public_id, dossier_id),
         going_on=stages.going_on,
         shown=answered[0],
         not_shown=answered[1],

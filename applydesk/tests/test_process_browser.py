@@ -2333,6 +2333,30 @@ def test_values_are_added_and_removed_as_rows(page: Page) -> None:
     assert _values(o1) == was
 
 
+def test_a_released_outcome_s_values_are_fixed_but_for_one_added(page: Page) -> None:
+    """Segment AD7A (R6): people have read them, so only adding is offered."""
+    page.goto(MODEL)
+    _revert(_item(page, "o1").locator("xpath=ancestor::article[1]"))
+    o1, o2 = _item(page, "o1"), _item(page, "o2")
+    assert "withdraw the release" in (o1.locator("[data-pc-values-fixed]").text_content() or "")
+    was = o1.locator('[data-pc="value"]')
+    held = was.count()
+    assert held and all(was.nth(i).is_disabled() for i in range(held))
+    gone = o1.locator('[data-pc-act="remove-value"]')
+    assert all(gone.nth(i).is_disabled() for i in range(held))
+    # Selection is not released: its values are the operator's to change.
+    assert o2.locator("[data-pc-values-fixed]").count() == 0
+    assert o2.locator('[data-pc="value"]').first.is_enabled()
+    names = _values(o1)
+    o1.locator('[data-pc-act="add-value"]').click()
+    o1.locator('[data-pc="value"]').last.fill("Waitlisted")
+    snap = page.evaluate("() => window.applydeskProcessSnapshot()")
+    outcome = next(s["outcome"] for s in snap["stages"] if (s["outcome"] or {}).get("key") == "o1")
+    assert outcome["values"] == [*names, "Waitlisted"]
+    gone.last.click()
+    assert _values(o1) == names
+
+
 def test_a_value_typed_through_another_s_label_keeps_both_rules(page: Page) -> None:
     """The cold read on rungs 7-10: a value renamed through a sibling's label
     (or a swap half-done) does not take the sibling's rules with it."""

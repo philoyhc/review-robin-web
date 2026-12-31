@@ -139,7 +139,9 @@ def test_a_waiting_release_is_moved_made_now_or_taken_off() -> None:
 
 def test_an_open_release_set_to_a_time_is_hidden_until_then() -> None:
     assert _o("o1").released
-    assert _lock([{"key": "o1", "on": True, "opens": OPENS}]).status_code == 200
+    timed = {"key": "o1", "on": True, "opens": OPENS}
+    assert "a reason for withdrawing" in _lock([timed]).json()["error"]
+    assert _lock([timed | {"reason": "Too early"}]).status_code == 200
     assert _o("o1").released == "" and _o("o1").opens == "5 Dec 2026, 09:00"
     assert [live for _, live, _ in _rows("o1")][0] is False
 

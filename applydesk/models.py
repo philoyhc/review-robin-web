@@ -738,6 +738,40 @@ class OutcomeDecision(Base):
         ForeignKey("person.id", name="fk_outcome_decision_by")
     )
     set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # When the result became what it is (segment AD7A): ``set_at`` moves with
+    # how it was set too. Empty for one set before this was kept.
+    result_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ResultChange(Base):
+    """A released result that stopped showing (segment AD7A, R4, R5): what
+    it said, from when to when, whether its applicant could read it, and
+    who changed it and why. ``kind`` is ``corrected``, another result in its
+    place, or ``withdrawn``, none. Written in the transaction that changes
+    it (`cells.save`); never changed after."""
+
+    __tablename__ = "result_change"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    dossier_id: Mapped[int] = mapped_column(
+        ForeignKey("dossier.id", name="fk_result_change_dossier"), nullable=False, index=True
+    )
+    outcome_id: Mapped[int] = mapped_column(
+        ForeignKey("outcome.id", name="fk_result_change_outcome"), nullable=False, index=True
+    )
+    value_id: Mapped[int] = mapped_column(
+        ForeignKey("outcome_value.id", name="fk_result_change_value"), nullable=False
+    )
+    # The value as it read then: its row may be renamed since.
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    to_applicant: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    shown_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    shown_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    changed_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id", name="fk_result_change_by")
+    )
 
 
 class Invitee(Base):
