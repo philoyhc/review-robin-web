@@ -2,7 +2,7 @@
 
 **Opened:** 2026-12-31 · **Theme:** an outcome opens to people when the operator says, and changing one afterwards leaves a record · **Related:** `applydesk/guide/segment_AD7B_messages.md` (built after this one), `applydesk/guide/todo_master.md` (gate G7), `guide/segment_24A_browser_checks.md` (Item 2)
 
-**Awaiting the author's rulings, R1 to R8.** Each is a recommendation until then, and nothing is built. The author split AD7 in two on 2026-12-31. This half sends no email.
+**Ruled.** The author accepted **R1** to **R8** as recommended (2026-12-31). The author split AD7 in two on 2026-12-31. This half sends no email.
 
 ## Opportunity
 
@@ -109,7 +109,7 @@ Then the trial in 24A Item 2: the agent's run and review sheet, the author reads
 
 ## Open questions
 
-- R1 to R8: the author.
+None. R1 to R8 ruled 2026-12-31, as recommended.
 
 ## Out of scope
 

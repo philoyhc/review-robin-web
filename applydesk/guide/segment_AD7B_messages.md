@@ -2,7 +2,7 @@
 
 **Opened:** 2026-12-31 · **Theme:** the emails operators already write go out, each with a record of whether it went · **Related:** `applydesk/guide/segment_AD7A_outcomes.md` (built first), `applydesk/guide/todo_master.md` (gates G2 and G5), `cordware/app_mail.py`, `guide/segment_24A_browser_checks.md` (Item 2)
 
-**Awaiting the author's rulings, R1 to R9.** Each is a recommendation until then, and nothing is built. The author split AD7 in two on 2026-12-31. One review sheet and one walk cover the whole of it.
+**Ruled.** The author accepted **R1** to **R9** as recommended (2026-12-31). The author split AD7 in two on 2026-12-31. One review sheet and one walk cover the whole of it.
 
 ## Opportunity
 
@@ -126,7 +126,7 @@ Then the trial in 24A Item 2, on the whole segment: the agent's run and review s
 
 ## Open questions
 
-- R1 to R9: the author.
+- R1 to R9: ruled 2026-12-31, as recommended.
 - When to switch the clock on for a server: the author, after the check on Azure.
 
 ## Out of scope
