@@ -233,3 +233,25 @@ def test_a_new_timezone_that_would_open_it_early_is_refused() -> None:
     )
     assert reply.status_code != 200 and "has already passed" in reply.text
     assert _rows() == held
+
+
+def test_a_page_opened_before_a_new_timezone_cannot_set_a_time() -> None:
+    """Its time was read in the old one (Codex on #4571)."""
+    client = TestClient(host_with(("applydesk",))[0])
+    opened = cells.revision(MODEL)
+    reply = client.post(
+        f"/applydesk/operator/exercises/{MODEL}/details",
+        json=_details(MODEL, timezone="Europe/London"),
+    )
+    assert reply.status_code == 200
+    sent = {
+        "revision": opened,
+        "cells": [],
+        "releases": [{"key": "o2", "on": True, "opens": OPENS}],
+        "waiting": [],
+    }
+    reply = client.post(URL, json=sent)
+    assert reply.status_code == 409 and "since this page opened" in reply.json()["error"]
+    assert _rows() == []
+    assert client.post(URL, json={**sent, "revision": cells.revision(MODEL)}).status_code == 200
+    assert _rows()

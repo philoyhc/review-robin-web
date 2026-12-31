@@ -2433,7 +2433,8 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   refused as *the table was saved since this page opened* unless it equals
   `exercise.dossiers_revision`, which each save raises by one (one counter for
   the grid, as Process and Panels each keep theirs). Two Locks racing: the
-  second is refused, nothing partial written.
+  second is refused, nothing partial written. A new timezone in Details raises
+  it too, as the page's release times are in the old one.
 - **Refused, nothing written:** a stale page; a row or column the table no
   longer holds, including a gate or outcome retired meanwhile; a gate fixed by
   its Review Robin session (the server checks, not only the page); a value the
