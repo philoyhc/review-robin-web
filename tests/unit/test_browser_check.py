@@ -1,0 +1,102 @@
+"""``tools/browser_check.py``: what keeps a browser-check run harmless, and
+how it counts. Starting the app and Chromium is the run itself, not tested."""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools"))
+
+import browser_check  # noqa: E402
+from browser_check import BLOCKED, DIFFERS, PASS, PERSON, CannotRun, Step  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_steps() -> Iterator[None]:
+    browser_check.STEPS.clear()
+    yield
+    browser_check.STEPS.clear()
+
+
+def _step(number: int = 1) -> Step:
+    return Step(number, "A step", cast("browser_check.Page", None), "", Path())
+
+
+def test_the_app_gets_none_of_this_shells_settings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://somewhere/real")
+    monkeypatch.setenv("APPLYDESK_DATABASE_URL", "postgresql://somewhere/real")
+    for name in ("CORDWARE_ANY_SECRET", "SMTP_ENCRYPTION_KEY"):  # no key, no mail account
+        monkeypatch.setenv(name, "x")
+    env = browser_check.environment(tmp_path)
+    assert "real" not in "".join(env.values()) and not {
+        "CORDWARE_ANY_SECRET",
+        "SMTP_ENCRYPTION_KEY",
+    } & set(env)
+    assert all(
+        env[name] == f"sqlite:///{tmp_path / f}" for name, f in browser_check.DATABASES.items()
+    )
+    assert env["HTTPS_PROXY"] == env["https_proxy"] == browser_check.CLOSED
+
+
+def test_a_run_never_writes_in_the_repository_or_over_a_folder(tmp_path: Path) -> None:
+    with pytest.raises(CannotRun, match="outside the repository"):
+        browser_check.prepare(REPO / "run")
+    (tmp_path / "kept").write_text("x")
+    with pytest.raises(CannotRun, match="not an empty folder"):
+        browser_check.prepare(tmp_path)
+    assert (browser_check.prepare(tmp_path / "new") / "shots").is_dir()
+
+
+def test_a_step_that_checked_nothing_does_not_pass() -> None:
+    assert _step().result == BLOCKED
+    passed = _step()
+    passed.ok("shown", True)
+    assert passed.result == PASS
+    passed.needs_person("the look of it")
+    assert passed.result == PERSON
+    passed.ok("gone", False, "still there")
+    assert passed.result == DIFFERS
+    raised = _step()
+    raised.ok("shown", True)
+    raised.error = "TimeoutError"
+    assert raised.result == BLOCKED
+
+
+def test_a_locator_or_an_uncalled_method_is_not_a_check() -> None:
+    """Both are always true, so a step would pass on a page without them."""
+    with pytest.raises(TypeError, match="not True or False"):
+        _step().ok("visible", cast(bool, "text".isalpha))
+
+
+def test_a_script_error_or_another_host_is_a_difference() -> None:
+    for name in ("script_errors", "outside"):
+        one = _step()
+        one.ok("shown", True)
+        getattr(one, name).append("x")
+        assert one.result == DIFFERS
+
+
+def test_a_step_with_no_function_is_reported_and_fails_the_run(tmp_path: Path) -> None:
+    one = _step(1)
+    one.ok("shown", True)
+    assert browser_check.report([one], 1, tmp_path)
+    one.dialogs.append("Delete it?")
+    assert not browser_check.report([one], 2, tmp_path)
+    kept = json.loads((tmp_path / "results.json").read_text())
+    assert [row["result"] for row in kept] == ["pass", "not run"]
+    assert "browser prompt: Delete it?" in (tmp_path / "results.md").read_text()
+
+
+def test_a_number_is_written_once() -> None:
+    browser_check.step(3, "First")(lambda _s: None)
+    with pytest.raises(CannotRun, match="step 3 is written twice"):
+        browser_check.step(3, "Again")(lambda _s: None)

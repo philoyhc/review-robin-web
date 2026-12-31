@@ -85,11 +85,12 @@ When stopping: park that PR (leave it open), say exactly what the ruling is with
 
 Merging is delegated; the close is not. When the queue is empty:
 - Do NOT run the `segment-plan` close (no `tools/close_check.py`, no closing `spec-writer` pass, no `Status`/`Doc impact` close edits), close the tracking issue, or declare the work complete.
+- If the unit changed what a person sees, run the `browser-check` skill first. A difference that is plainly a bug goes back through the loop as a new PR; anything else waits for the author.
 - Post a hand-off report:
   - each PR: number, title, class, merged SHA, fix rounds taken
   - `diff-reviewer` reads: how many, on which PRs, and what they turned up (the item's `Status` block needs this at close)
   - Codex comments declined, with the reason; PRs merged under the stall rule
   - out-of-scope items noted for later
   - parked PRs and the ruling each needs
-  - **browser checklist**: the pages, flows and roles to exercise at `http://127.0.0.1:8000/reviewrobin/`, derived from what the merged PRs touched
+  - **browser checklist**: the pages, flows and roles to exercise at `http://127.0.0.1:8000/reviewrobin/`, the unit's rows in the package's `things_to_check_in_browser.md`, numbered as the `browser-check` skill numbered them (or, with no register, derived from what the merged PRs touched), with that run's results: what differed, and which steps need a person
 - Then wait for the user's browser checks. Fix anything they find as a new PR through the same loop. Run the close only when they say so.

@@ -307,6 +307,11 @@ reject it.
 - **Pushing early is fine; the readers come before ready, not before
   push.** An unpushed commit in an ephemeral container can be lost. The
   test, lint and type gates are owed on every push.
+- **The agent runs the browser checklist first** (the `browser-check`
+  skill): once per closing unit that changes what a person sees, after its
+  last build rung and before the author is handed the list, headless and on a
+  throwaway local copy (`tools/browser_check.py`). It hands over what
+  differed and what needs a person, and ticks no register row.
 - End-to-end verification is the author's, in a browser: layout, in-browser
   behavior and redirects locally; real Easy Auth, deployed configuration
   and the network on Azure. When a change touches UI or anything the suite
