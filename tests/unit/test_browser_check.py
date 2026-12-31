@@ -34,9 +34,13 @@ def test_the_app_gets_none_of_this_shells_settings(
 ) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql://somewhere/real")
     monkeypatch.setenv("APPLYDESK_DATABASE_URL", "postgresql://somewhere/real")
-    monkeypatch.setenv("CORDWARE_ANY_SECRET", "x")
+    for name in ("CORDWARE_ANY_SECRET", "SMTP_ENCRYPTION_KEY"):  # no key, no mail account
+        monkeypatch.setenv(name, "x")
     env = browser_check.environment(tmp_path)
-    assert "real" not in "".join(env.values()) and "CORDWARE_ANY_SECRET" not in env
+    assert "real" not in "".join(env.values()) and not {
+        "CORDWARE_ANY_SECRET",
+        "SMTP_ENCRYPTION_KEY",
+    } & set(env)
     assert all(
         env[name] == f"sqlite:///{tmp_path / f}" for name, f in browser_check.DATABASES.items()
     )
@@ -61,18 +65,35 @@ def test_a_step_that_checked_nothing_does_not_pass() -> None:
     assert passed.result == PERSON
     passed.ok("gone", False, "still there")
     assert passed.result == DIFFERS
-    passed.error = "TimeoutError"
-    assert passed.result == BLOCKED
+    raised = _step()
+    raised.ok("shown", True)
+    raised.error = "TimeoutError"
+    assert raised.result == BLOCKED
+
+
+def test_a_locator_or_an_uncalled_method_is_not_a_check() -> None:
+    """Both are always true, so a step would pass on a page without them."""
+    with pytest.raises(TypeError, match="not True or False"):
+        _step().ok("visible", cast(bool, "text".isalpha))
+
+
+def test_a_script_error_or_another_host_is_a_difference() -> None:
+    for name in ("script_errors", "outside"):
+        one = _step()
+        one.ok("shown", True)
+        getattr(one, name).append("x")
+        assert one.result == DIFFERS
 
 
 def test_a_step_with_no_function_is_reported_and_fails_the_run(tmp_path: Path) -> None:
     one = _step(1)
     one.ok("shown", True)
-    assert browser_check.report([one], 1, [], [], tmp_path)
-    assert not browser_check.report([one], 2, ["https://example.edu/"], [], tmp_path)
+    assert browser_check.report([one], 1, tmp_path)
+    one.dialogs.append("Delete it?")
+    assert not browser_check.report([one], 2, tmp_path)
     kept = json.loads((tmp_path / "results.json").read_text())
-    assert [row["result"] for row in kept["steps"]] == ["pass", "not run"]
-    assert "https://example.edu/" in (tmp_path / "results.md").read_text()
+    assert [row["result"] for row in kept] == ["pass", "not run"]
+    assert "browser prompt: Delete it?" in (tmp_path / "results.md").read_text()
 
 
 def test_a_number_is_written_once() -> None:

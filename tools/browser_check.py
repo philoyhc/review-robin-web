@@ -16,13 +16,15 @@ function per numbered step, through the browser only:
         s.shot()
 
 The app runs on new SQLite databases in DIR, which must be empty or absent
-and outside the repository. It gets none of this shell's settings, reads no
-`.env`, and its proxies point at a closed port, so no mail or directory
-request leaves; the page's own requests elsewhere are refused and listed.
+and outside the repository. It gets none of this shell's settings and does not
+serve from the repository, so it has no `.env`: no mail account, no directory.
+Its proxies, and the browser's, point at a closed port as well. A page's own
+request to another host is refused, and listed with its step.
 
 Writes DIR/results.md, DIR/results.json and DIR/shots/. A step is *pass* or
-*differs* by its `ok` checks, *needs a person* when it says so, *blocked* when
-it raised or checked nothing, and *not run* when STEPS.py has no function for
+*differs* by its `ok` checks, and *differs* too when its page had a script
+error or asked another host for something; *needs a person* when it says so;
+*blocked* when it raised or checked nothing; and *not run* when STEPS.py has no function for
 it. Exit 0: all pass or need a person. 1: any other result. 2: could not run.
 
 The rules for a run are in `.claude/skills/browser-check/SKILL.md`.
@@ -82,8 +84,11 @@ class Step:
     page: Page
     base: str
     shots: Path
-    #: Every browser prompt's message so far, in order; answered by `accept`.
+    #: This step's browser prompts, in order, each answered by `accept`; the
+    #: results list them, since a prompt nobody expected is a finding.
     dialogs: list[str] = field(default_factory=list[str])
+    outside: list[str] = field(default_factory=list[str])
+    script_errors: list[str] = field(default_factory=list[str])
     accept: bool = True
     checks: list[tuple[str, bool, str]] = field(default_factory=list[tuple[str, bool, str]])
     person: list[str] = field(default_factory=list[str])
@@ -92,7 +97,10 @@ class Step:
 
     def ok(self, what: str, held: bool, saw: object = "") -> None:
         """One thing the list expects, whether it held, and what was seen."""
-        self.checks.append((what, bool(held), str(saw)))
+        if held is not True and held is not False:
+            # A locator, or a method missing its (), is always true.
+            raise TypeError(f"{what!r} was given {held!r}, not True or False")
+        self.checks.append((what, held, str(saw)))
 
     def needs_person(self, what: str) -> None:
         """Something in the step that only the author can judge."""
@@ -107,10 +115,10 @@ class Step:
 
     @property
     def result(self) -> str:
+        if self.outside or self.script_errors or any(not held for _, held, _ in self.checks):
+            return DIFFERS
         if self.error:
             return BLOCKED
-        if any(not held for _, held, _ in self.checks):
-            return DIFFERS
         if self.person:
             return PERSON
         return PASS if self.checks else BLOCKED
@@ -166,7 +174,8 @@ def _run(args: list[str], env: dict[str, str], cwd: Path) -> None:
 @contextmanager
 def serving(out: Path, seeds: list[str]) -> Generator[str]:
     """The app, migrated and seeded, on a free port. It runs from ``out``, so
-    the settings' relative `.env` is not the repository's."""
+    the settings' relative `.env` is not the repository's. The migrations run
+    from the repository, where these databases still win over a `.env`."""
     env = environment(out)
     for chain in CHAINS:
         _run(["-m", "alembic", "-c", chain, "upgrade", "head"], env, REPO)
@@ -203,18 +212,14 @@ def _answers(base: str) -> bool:
     return True
 
 
-def drive(base: str, out: Path) -> tuple[list[Step], list[str], list[str]]:
-    """Every registered step in order, in one signed-in browser window; then
-    the outside addresses the pages asked for, and their script errors."""
+def drive(base: str, out: Path) -> list[Step]:
+    """Every registered step in order, in one signed-in browser window."""
     from playwright.sync_api import Error, sync_playwright
 
     done: list[Step] = []
-    outside: list[str] = []
-    errors: list[str] = []
-    dialogs: list[str] = []
 
     def answer(dialog: Dialog) -> None:
-        dialogs.append(dialog.message)
+        done[-1].dialogs.append(dialog.message)
         if done[-1].accept:
             dialog.accept()
         else:
@@ -224,17 +229,19 @@ def drive(base: str, out: Path) -> tuple[list[Step], list[str], list[str]]:
         if route.request.url.startswith(base + "/"):
             route.continue_()
         else:
-            outside.append(route.request.url)
+            done[-1].outside.append(route.request.url)
             route.abort()
 
     def watch(page: Page) -> None:
         page.on("dialog", answer)
-        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("pageerror", lambda error: done[-1].script_errors.append(str(error)))
 
     with sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(
-                executable_path=os.environ.get("RRW_CHROMIUM") or None
+                executable_path=os.environ.get("RRW_CHROMIUM") or None,
+                # Not `proxy=`, which would send this machine's own address there too.
+                args=[f"--proxy-server={CLOSED}"],
             )
         except Error as exc:
             why = exc.message.splitlines()[0]
@@ -245,20 +252,21 @@ def drive(base: str, out: Path) -> tuple[list[Step], list[str], list[str]]:
         context.on("page", watch)
         page = context.new_page()
         for number, (title, function) in sorted(STEPS.items()):
-            current = Step(number, title, page, base, out / "shots", dialogs)
+            current = Step(number, title, page, base, out / "shots")
             done.append(current)
             try:
                 function(current)
+                page.wait_for_timeout(100)  # a late script error is this step's
             except Exception as exc:  # noqa: BLE001  -- one step's fault must not end the run
                 current.error = f"{type(exc).__name__}: {(str(exc).splitlines() or [''])[0]}"
                 with suppress(Error):
                     current.shot()
             print(f"{number:>3}  {current.result}  {title}", flush=True)
         browser.close()
-    return done, outside, errors
+    return done
 
 
-def report(done: list[Step], of: int, outside: list[str], errors: list[str], out: Path) -> bool:
+def report(done: list[Step], of: int, out: Path) -> bool:
     """Writes the results; true when nothing differs, blocks or is missing."""
     found = {item.number: item for item in done}
     rows: list[dict[str, Any]] = []
@@ -268,7 +276,10 @@ def report(done: list[Step], of: int, outside: list[str], errors: list[str], out
             rows.append({"step": number, "title": "", "result": NOT_RUN, "notes": []})
             continue
         notes = [f"{what} (saw: {saw})" for what, held, saw in item.checks if not held]
+        notes += [f"script error: {error}" for error in item.script_errors]
+        notes += [f"asked another host: {url}" for url in item.outside]
         notes += [f"for a person: {what}" for what in item.person]
+        notes += [f"browser prompt: {message}" for message in item.dialogs]
         notes += [item.error] if item.error else []
         notes += [] if item.checks or item.error or item.person else ["checked nothing"]
         rows.append({"step": number, "title": item.title, "result": item.result, "notes": notes})
@@ -278,8 +289,6 @@ def report(done: list[Step], of: int, outside: list[str], errors: list[str], out
         if (count := sum(row["result"] == name for row in rows))
     )
     lines = ["# Browser check", "", f"{tally}.", ""]
-    lines += [f"- Requests to other hosts, refused: {', '.join(sorted(set(outside))) or 'none'}"]
-    lines += [f"- Script errors: {'; '.join(sorted(set(errors))) or 'none'}", ""]
     lines += ["| Step | What | Result | Notes |", "|---|---|---|---|"]
     for row in rows:
         cells = (row["step"], row["title"], row["result"], "; ".join(row["notes"]))
@@ -287,8 +296,7 @@ def report(done: list[Step], of: int, outside: list[str], errors: list[str], out
             "| " + " | ".join(str(c).replace("|", "\\|").replace("\n", " ") for c in cells) + " |"
         )
     (out / "results.md").write_text("\n".join(lines) + "\n")
-    found_all: dict[str, Any] = {"steps": rows, "outside": outside, "errors": errors}
-    (out / "results.json").write_text(json.dumps(found_all, indent=1))
+    (out / "results.json").write_text(json.dumps(rows, indent=1))
     print(f"{tally}. {out / 'results.md'}")
     return all(row["result"] in (PASS, PERSON) for row in rows)
 
@@ -314,11 +322,11 @@ def main(argv: list[str] | None = None) -> int:
         out = prepare(given.out)
         shutil.copy(given.steps, out / "steps.py")
         with serving(out, given.seed) as base:
-            done, outside, errors = drive(base, out)
+            done = drive(base, out)
     except CannotRun as exc:
         print(f"could not run: {exc}", file=sys.stderr)
         return 2
-    return 0 if report(done, given.of, outside, errors, out) else 1
+    return 0 if report(done, given.of, out) else 1
 
 
 if __name__ == "__main__":

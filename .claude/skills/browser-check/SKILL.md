@@ -1,6 +1,6 @@
 ---
 name: browser-check
-description: Run a segment's or item's browser checklist yourself, headless, on a throwaway local copy of the app, before the author is handed the list. Use at the last build rung of any closing unit that changes what a person sees, when the user says "run the browser checks" or "do the browser check list yourself", and before walking the author through one.
+description: Run a segment's or item's browser checklist yourself, headless, on a throwaway local copy of the app, before the author is handed the list. Use once the last build rung of a closing unit that changes what a person sees has merged, when the user says "run the browser checks" or "do the browser check list yourself", and before walking the author through one.
 ---
 
 # Browser check
@@ -28,7 +28,9 @@ The unit's rows in its package's `things_to_check_in_browser.md`, in walking ord
    ```
 
    The tool gives the app new databases, no settings from the shell or a `.env`, and no way out to mail or the directory. `RRW_CHROMIUM` names a Chromium when Playwright's own is missing.
-3. Look at every screenshot. The script finds what the list asked about; the picture shows what it did not.
+   Give `ok` a real True or False, with what was seen. A script error, or a request to another host, makes a step differ by itself.
+3. Read the browser prompts in the results: one that no step expects is a finding.
+4. Look at every screenshot. The script finds what the list asked about; the picture shows what it did not.
 
 ## The rules
 
@@ -40,7 +42,7 @@ The unit's rows in its package's `things_to_check_in_browser.md`, in walking ord
 
 ## Beside the list
 
-On each page the unit changed, also check the conventions a list forgets to ask about. The author found all of these on AD3 after a clean run:
+On each page the unit changed, also check the conventions a list forgets to ask about. On AD3 the author found the first three, which no step had asked about, after this run had passed:
 
 - a button that needs a tick is off until the tick (`spec/ui_elements.md`, the delete-confirm standard);
 - a control that belongs to a lock is off until *Unlock*;

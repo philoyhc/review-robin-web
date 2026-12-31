@@ -244,7 +244,8 @@ these are the details that matter.
   The rules stay. Re-point the seed command and the conventions the skill
   names, and in the tool `DATABASES`, `CHAINS` and the `uvicorn` app. The
   tool needs `playwright` in the `dev` extra; until the project has pages,
-  delete both and the bullet in `CLAUDE.md` that names them.
+  delete both, and the lines naming them in `CLAUDE.md`,
+  `babysit-merge` and `segment-plan`.
 - **`.github/workflows/ci.yml`.** Delete the *Install Chromium* step and
   the `RRW_REQUIRE_BROWSER` env on the test step until the project has a
   `tests/browser/`: the step runs `python -m playwright`, which the step-4

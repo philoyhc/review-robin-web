@@ -92,5 +92,5 @@ Merging is delegated; the close is not. When the queue is empty:
   - Codex comments declined, with the reason; PRs merged under the stall rule
   - out-of-scope items noted for later
   - parked PRs and the ruling each needs
-  - **browser checklist**: the pages, flows and roles to exercise at `http://127.0.0.1:8000/reviewrobin/`, derived from what the merged PRs touched, with the `browser-check` run's results: what differed, and which steps need a person
+  - **browser checklist**: the pages, flows and roles to exercise at `http://127.0.0.1:8000/reviewrobin/`, the unit's rows in the package's `things_to_check_in_browser.md`, numbered as the `browser-check` skill numbered them (or, with no register, derived from what the merged PRs touched), with that run's results: what differed, and which steps need a person
 - Then wait for the user's browser checks. Fix anything they find as a new PR through the same loop. Run the close only when they say so.
