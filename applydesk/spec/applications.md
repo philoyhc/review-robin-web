@@ -2547,8 +2547,8 @@ verified one (author, 2026-11-28).
   under it then reads today's date *· as Process sets*, or *Not yet*, and
   *Lock* saves it (above).
 - **Changing released results asks too.** When *Lock* would change a value an
-  outcome released before *Unlock* already held, it first lists each, from
-  and to, under *N released results will change*, with how many of the
+  outcome released before *Unlock*, and still ticked *Released*, already held,
+  it first lists each, from and to, under *N released results will change*, with how many of the
   dossiers are already entered at a later gate, whose entries stay. *Save and
   lock* saves; *Back to the table* does not. Any change to the table closes a
   panel. (A set opening time and the reasons are placeholders: segment AD7A.)
