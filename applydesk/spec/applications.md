@@ -1193,6 +1193,12 @@ exercise once its form has opened, though the form be taken off the timeline sin
 - **One entry per kind** until it is told. A further change updates it, keeping
   what people last knew; a change back to that takes it off. The audit trail keeps
   each (`exercise.change_noted`).
+- **A closing date moved, then moved back** (the author, 2026-12-31): those who
+  began an application while it was moved, and still hold it, are told
+  *Closing date is <date> again* (*Closing date removed again* where there was
+  none). Nobody else is told anything, and with nobody to tell nothing is listed.
+  A further move starts an entry of its own; while the date stands moved, the
+  *again* line is not shown.
 - **Home** lists them on a **Changes for applicants** card, above *Close
   exercise*: what changed, when, by whom, and how many people it concerns. No
   card shows with none. The applicant's exercise page lists those that concern

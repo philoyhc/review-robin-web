@@ -255,6 +255,73 @@ def test_a_moved_closing_date_concerns_drafts_too_and_moves_back(grant: str) -> 
     assert _texts(grant) == []
 
 
+def _begin_now(public_id: str, person_id: int, **values: Any) -> None:
+    with _writing() as session:
+        row = session.scalars(
+            select(Application)
+            .join(Exercise, Exercise.id == Application.exercise_id)
+            .where(Exercise.public_id == public_id, Application.person_id == person_id)
+        ).one()
+        row.started_at = datetime.now(UTC)
+        for name, value in values.items():
+            setattr(row, name, value)
+
+
+def test_a_closing_date_moved_back_is_told_to_those_who_began_meanwhile(grant: str) -> None:
+    """The author, 2026-12-31: they alone saw the date it is no longer."""
+    before = stages.closes_text(grant)
+    early, late = _people(grant, "draft")[0], _people(grant, "submitted")[0]
+    _move_end(grant, timedelta(days=2))
+    _begin_now(grant, late)
+    _move_end(grant, timedelta(days=1))  # moved again, in between
+    _move_end(grant, timedelta(days=-3))
+    (home,) = changes.untold(grant)
+    assert (home.text, home.people) == (f"Closing date is {before} again", 1)
+    assert [c.text for c in changes.concerning(grant, late)] == [home.text]
+    assert changes.concerning(grant, early) == ()
+
+    # Moved once more, it is everyone's again, from the date they knew.
+    _move_end(grant, timedelta(days=2))
+    (home,) = changes.untold(grant)
+    assert home.text.startswith(f"Closing date moved from {before} to ")
+    assert home.people == 6
+
+
+def test_each_time_moved_and_back_tells_only_those_who_began_in_it(grant: str) -> None:
+    """The cold read: someone who began between two of them was told."""
+    first, between = _people(grant, "submitted")[:2]
+    third = _people(grant, "draft")[0]
+    _move_end(grant, timedelta(days=2))
+    _begin_now(grant, first)
+    _move_end(grant, timedelta(days=-2))
+    _begin_now(grant, between)
+    _move_end(grant, timedelta(days=4))
+    _begin_now(grant, third)
+    (text,) = _texts(grant)
+    assert text.startswith("Closing date moved from ")
+    _move_end(grant, timedelta(days=-4))
+    assert [e.people for e in changes.untold(grant)] == [1, 1]
+    told = [len(changes.concerning(grant, who)) for who in (first, between, third)]
+    assert told == [1, 0, 1]
+
+
+def test_the_line_goes_when_those_it_concerns_withdraw(grant: str) -> None:
+    who = _people(grant, "draft")[0]
+    _move_end(grant, timedelta(days=2))
+    _begin_now(grant, who)
+    _move_end(grant, timedelta(days=-2))
+    assert len(_texts(grant)) == 1
+    _begin_now(grant, who, state="withdrawn")
+    assert _texts(grant) == []
+
+
+def test_a_closing_date_moved_back_tells_nobody_who_has_withdrawn(grant: str) -> None:
+    _move_end(grant, timedelta(days=2))
+    _begin_now(grant, _people(grant, "draft")[0], state="withdrawn")
+    _move_end(grant, timedelta(days=-2))
+    assert _texts(grant) == []
+
+
 def test_a_new_timezone_moves_the_closing_date(grant: str) -> None:
     assert _lock(grant, timezone="Europe/London").status_code == 200
     assert [t[:12] for t in _texts(grant)] == ["Closing date"]
