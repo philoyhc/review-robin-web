@@ -128,6 +128,9 @@ picture. **The pictures go for good, so use one made for this.**
 - [ ] Before restoring it, open it from the Archive: every page says *Archived:
   read-only* and links the Archive, and none says to reopen it.
 - [ ] An exercise with no pictures archives without asking.
+- [ ] On another made for this, holding a picture: tick *Yes, delete* and press
+  *Delete*. The panel asks the same way, and *Delete with its pictures* is off
+  until you tick the box. With no pictures, the browser asks as before.
 
 ### Results expected, and changes for applicants (AD3 rung 7)
 

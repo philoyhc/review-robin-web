@@ -548,7 +548,9 @@ stated here.
       deleting nothing. With none held it does not ask.
     - *Delete* asks first (*Yes, delete* must be ticked, else *Not
       deleted*). The exercise leaves every page, and its row, grants and
-      audit trail stay (nothing is hard-deleted).
+      audit trail stay. **Its applications' pictures and scans are deleted for
+      good**, asked and checked as an archive's are (the author, 2026-12-31);
+      nothing else is hard-deleted. It need not be closed first.
     - *Archive*, *Restore* and *Delete* are Owner-only
       (`applydesk/spec/permissions.md` §3): the server refuses an operator,
       saying so, and does nothing for any of a ticked set when one is refused.
@@ -613,7 +615,7 @@ stated here.
     its revision recorded; it is not recorded as a sample.
   - **Who sees one.** The grant gate decides ("The Lobbies" above;
     `applydesk/spec/permissions.md` §3), so a co-operator sees it.   - **Deleting.** *Delete* on the Lobby's panel (above) is the only way, and
-    an Owner's alone: the row and its grants stay, its code is free again.
+    an Owner's alone: the row and its grants stay, its pictures go for good, and its code is free again.
     There is no second route and no exception for the person who made it.
   - **A save** is a same-site JSON post (403 for another site, 415 for
     non-JSON, 400 for malformed JSON) of at most `web.MAX_BODY` (256 KiB; 413
@@ -928,15 +930,15 @@ stated here.
       picture was not kept: see the questions marked below.*), the draft's other
       answers are still saved, and a *Submit* with a refusal saves without
       submitting. A new picture replaces the draft's earlier one, whose bytes
-      are **deleted, not retired** (personal data never submitted: the one
-      exception to "nothing is hard-deleted"); a draft saved without a new file
+      are **deleted, not retired** (personal data never submitted; the only
+      other hard delete is an archive's or a delete's, below); a draft saved without a new file
       keeps the picture held. After *Return to draft* the picture held was
       submitted, and replacing it overwrites it likewise: the operator chose to
       reopen the application, and the audit records the replacement.
     - **Submit.** A *Required* photo question needs a picture held. A submitted
       application's pictures are never replaced or removed; a withdrawn one's
       are kept with its answers.
-    - **Deleted when the exercise is archived** ("The Operator Lobby"): the file's name,
+    - **Deleted when the exercise is archived or deleted** ("The Operator Lobby"): the file's name,
       its size in pixels and when it was deleted stay. Where the picture was,
       pages say *Picture deleted* and when, and the applicant's own page the
       file's name and size too. If the exercise is restored and reopened, a

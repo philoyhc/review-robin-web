@@ -371,7 +371,7 @@ def remove(
 @dataclass(frozen=True)
 class Held:
     """A picture an application holds, as its page names it, or one it held
-    until its exercise was archived (``deleted_at``; segment AD3, R9)."""
+    until its exercise was archived or deleted (``deleted_at``; segment AD3, R9)."""
 
     file_name: str
     width: int
@@ -414,7 +414,7 @@ def held_by(application_public_id: str) -> dict[str, Held]:
 
 def tally(exercise_public_ids: Sequence[str]) -> dict[str, tuple[int, int]]:
     """How many pictures each exercise's applications hold and their bytes
-    together, by its public ID, for the Lobby's archive question; one with
+    together, by its public ID, for the Lobby's archive and delete questions; one with
     none is left out."""
     from applydesk import db  # the pages' sessions; the services take one
 
@@ -455,7 +455,8 @@ def delete_in(session: Session, exercise: Exercise, at: datetime) -> int:
     """Delete every picture the exercise's applications hold, for good
     (ruling 85; segment AD3, R9), and say how many. Each one's row stays
     with its file name, size and ``deleted_at``. Only `exercises.archive`
-    calls this, under the exercise's lock; it audits. Flushes."""
+    and `exercises.delete` call this, under the exercise's lock; they
+    audit. Flushes."""
     held = list(session.scalars(select(ApplicationPhoto.id).where(_of_exercises([exercise.id]))))
     if held:
         session.execute(

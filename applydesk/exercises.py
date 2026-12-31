@@ -680,6 +680,16 @@ def _owned(session: Session, exercise: Exercise, actor: operators.Actor) -> None
         )
 
 
+def _told(session: Session, found: list[Exercise], pictures: int, what: str, key: str) -> None:
+    """Refuse unless ``pictures`` is how many the exercises now hold, so
+    none goes without the question asked (segment AD3, R9). A count: a
+    picture replaced since, all being agreed to, does not refuse."""
+    if photos.count_in(session, [e.id for e in found]) != pictures:
+        raise Refused(
+            f"{what}: its pictures would be deleted, and that was not confirmed.", key=key
+        )
+
+
 def archive(
     session: Session,
     public_ids: list[str],
@@ -712,11 +722,7 @@ def archive(
             key="archive_unclosed",
             on=tuple(e.public_id for e in unclosed),
         )
-    if photos.count_in(session, [e.id for e in found]) != pictures:
-        raise Refused(
-            "Not archived: its pictures would be deleted, and that was not confirmed.",
-            key="pictures_unconfirmed",
-        )
+    _told(session, found, pictures, "Not archived", "pictures_unconfirmed")
     at = datetime.now(UTC)
     for exercise in found:
         _ready(session, exercise, actor.person)
@@ -832,18 +838,30 @@ def closed_by(public_id: str) -> str:
         session.close()
 
 
-def delete(session: Session, public_ids: list[str], actor: operators.Actor) -> None:
+def delete(
+    session: Session, public_ids: list[str], actor: operators.Actor, pictures: int = 0
+) -> None:
     """Delete each exercise (Owner-only, every one or none): it leaves
-    every page; its row and audit trail stay (ruling 74)."""
-    for public_id in sorted(set(public_ids)):
-        exercise = _locked(session, public_id)
+    every page, and its applications' pictures are deleted for good, as an
+    archive's are (the author, 2026-12-31); its row and audit trail stay
+    (ruling 74). ``pictures`` is how many the Owner was told would go."""
+    found = [_locked(session, public_id) for public_id in sorted(set(public_ids))]
+    for exercise in found:
         _owned(session, exercise, actor)
         _unarchived(exercise)  # restored first, as the spec says (cold read)
-        exercise.deleted_at = datetime.now(UTC)
+    _told(session, found, pictures, "Not deleted", "delete_pictures_unconfirmed")
+    at = datetime.now(UTC)
+    for exercise in found:
+        exercise.deleted_at = at
         exercise.revision += 1
+        gone = photos.delete_in(session, exercise, at)
         session.flush()
         audit.write_event(
-            session, event_type="exercise.deleted", actor=actor.person, exercise=exercise
+            session,
+            event_type="exercise.deleted",
+            actor=actor.person,
+            exercise=exercise,
+            payload=audit.counts(pictures_deleted=gone) if gone else None,
         )
 
 

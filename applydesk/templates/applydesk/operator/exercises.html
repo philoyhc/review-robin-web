@@ -101,7 +101,7 @@
           <button class="btn btn-secondary" type="button" disabled title="Duplicating the whole setup is not built yet; Duplicate settings only copies the settings and tags">Duplicate</button>
           <button class="btn btn-secondary" type="submit" name="action" value="duplicate" formnovalidate>Duplicate settings only</button>
           <button class="btn btn-alert" type="submit" name="action" value="archive" title="Archives, and deletes any pictures for good. Nothing else is purged yet" data-lb-archive>Purge and archive</button>
-          <button class="btn btn-destructive" type="submit" name="action" value="delete" data-lb-delete>Delete</button>
+          <button class="btn btn-destructive" type="submit" name="action" value="delete" title="It leaves every page, and any pictures are deleted for good" data-lb-delete>Delete</button>
         </div>
         <div class="lb-btns" data-lb-many hidden>
           <button class="btn btn-secondary" type="button" data-lb-cancel>Cancel</button>
@@ -110,14 +110,14 @@
           <button class="btn btn-secondary" type="submit" name="action" value="add_tags">All tags to all</button>
           <button class="btn btn-secondary" type="submit" name="action" value="remove_tags">Remove from all</button>
           <button class="btn btn-alert" type="submit" name="action" value="archive" title="Archives, and deletes any pictures for good. Nothing else is purged yet" data-lb-archive>Purge and archive all</button>
-          <button class="btn btn-destructive" type="submit" name="action" value="delete" data-lb-delete>Delete all</button>
+          <button class="btn btn-destructive" type="submit" name="action" value="delete" title="It leaves every page, and any pictures are deleted for good" data-lb-delete>Delete all</button>
         </div>
       </div>
-      {# Segment AD3, R9: asked before an archive that deletes pictures; the
-         server refuses one that was not told the right number. #}
+      {# Segment AD3, R9: asked before an archive or a delete that deletes
+         pictures (a delete too: the author, 2026-12-31); the server refuses one that was not told the right number. #}
       <div class="lb-ask" role="group" aria-labelledby="lb-ask-h" data-lb-ask hidden>
         <p id="lb-ask-h" tabindex="-1" data-lb-ask-title><strong data-lb-ask-what></strong></p>
-        <p><span data-lb-ask-held></span> deleted at once, for good. <em>Restore</em> brings the exercise back without them. Each one's file name, size and date of deletion stay on its application.</p>
+        <p><span data-lb-ask-held></span> deleted at once, for good. <span data-lb-ask-if="archive"><em>Restore</em> brings the exercise back without them. Each one's file name, size and date of deletion stay on its application.</span><span data-lb-ask-if="delete" hidden>The exercise leaves every page; its audit trail stays.</span></p>
         <p><label><input type="checkbox" name="pictures" value="" disabled data-lb-ask-tick> <span data-lb-ask-label></span></label></p>
         <div class="btnrow"><button class="btn btn-secondary" type="button" data-lb-ask-cancel>Keep it</button> <button class="btn btn-destructive" type="submit" name="action" value="archive" disabled data-lb-ask-go>Archive and delete pictures</button></div>
       </div>
@@ -208,9 +208,9 @@
     }
     panel.hidden = false;
   }
-  // What an archive deletes, asked in the panel: null puts it away. The
+  // What an archive or a delete (`what`) deletes, asked in the panel: null puts it away. The
   // tick's value is the number of pictures shown, which the server checks.
-  function ask(on) {
+  function ask(on, what) {
     var box = panel.querySelector("[data-lb-ask]"), tick = box.querySelector("[data-lb-ask-tick]");
     var n = 0, bytes = 0;
     (on || []).forEach(function (b) { n += Number(row(b).dataset.pictures); bytes += Number(row(b).dataset.bytes); });
@@ -220,9 +220,13 @@
     if (!n) return false;
     var mb = bytes / 1048576, size = mb < 0.1 ? "under 0.1" : mb.toFixed(1);
     var many = n === 1 ? "picture" : n + " pictures";
-    box.querySelector("[data-lb-ask-what]").textContent = "Archive " + (on.length === 1 ? row(on[0]).dataset.name : on.length + " exercises") + "?";
+    box.querySelector("[data-lb-ask-what]").textContent = (what === "delete" ? "Delete " : "Archive ") + (on.length === 1 ? row(on[0]).dataset.name : on.length + " exercises") + "?";
     box.querySelector("[data-lb-ask-held]").textContent = (n === 1 ? "The one picture or scan" : "The " + n + " pictures and scans") + " in " + (on.length === 1 ? "its" : "their") + " applications (" + size + " MB) " + (n === 1 ? "is" : "are");
     box.querySelector("[data-lb-ask-label]").textContent = "Delete the " + many;
+    box.querySelectorAll("[data-lb-ask-if]").forEach(function (x) { x.hidden = x.dataset.lbAskIf !== what; });
+    var go = box.querySelector("[data-lb-ask-go]");
+    go.value = what;
+    go.textContent = what === "delete" ? "Delete with its pictures" : "Archive and delete pictures";
     box.querySelector("[data-lb-ask-title]").focus();
     return true;
   }
@@ -230,9 +234,10 @@
     panel.querySelector("[data-lb-ask-go]").disabled = !this.checked;
   });
   panel.querySelector("[data-lb-ask-cancel]").addEventListener("click", function () {
+    var what = panel.querySelector("[data-lb-ask-go]").value;
     ask(null);
     var one = ticks.filter(function (b) { return b.checked; }).length === 1;
-    panel.querySelector((one ? "[data-lb-one]" : "[data-lb-many]") + " [data-lb-archive]").focus();
+    panel.querySelector((one ? "[data-lb-one]" : "[data-lb-many]") + " [data-lb-" + what + "]").focus();
   });
   function untick(boxes) { boxes.forEach(function (b) { b.checked = false; ticked(b); }); sync(); }
   ticks.forEach(function (b) {
@@ -256,8 +261,9 @@
   lbForm.addEventListener("submit", function (e) {
     var on = ticks.filter(function (b) { return b.checked; });
     var by = e.submitter;
-    if (by && by.hasAttribute("data-lb-archive") && ask(on)) { e.preventDefault(); return; }
-    if (by && by.value === "delete" && lbForm.querySelector("[data-lb-confirm]").checked) {
+    if (by && by.hasAttribute("data-lb-archive") && ask(on, "archive")) { e.preventDefault(); return; }
+    if (by && by.hasAttribute("data-lb-delete") && lbForm.querySelector("[data-lb-confirm]").checked) {
+      if (ask(on, "delete")) { e.preventDefault(); return; }
       var what = on.length === 1 ? row(on[0]).dataset.name : on.length + " exercises";
       if (!window.confirm("Delete " + what + "? It leaves every page; its audit trail stays.")) { e.preventDefault(); return; }
     }
