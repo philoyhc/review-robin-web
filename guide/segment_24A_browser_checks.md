@@ -100,10 +100,9 @@ After the agent's run, the author walks the whole list again. On AD3 both runs p
 
 The run also writes a **review sheet**: one self-contained HTML file the author scrolls through instead of walking the list. The author answers by step number. The walk stays available, and stops being required for what the sheet can show.
 
-- **At the top:** each step that differs, is blocked or needs a person, and what the conventions pass found.
+- **At the top:** each step that differs, is blocked or needs a person, and any page that scrolls sideways.
 - **Each step:** what was done, what was expected, pictures before and after, and the wording of each browser prompt.
 - **Each page the unit changed:** desktop (1280px) and phone (390px), light and dark, and locked and unlocked where it has a lock.
-
 - **Each of those pages as it was before the unit**, beside how it is, so that a change nobody meant is visible. *(Added 2026-12-31, the author's ruling on the brief's item 5.)*
 
 **A second agent only looks.** After the run, a fresh agent reads the pictures against `spec/ui_elements.md` and says what a person would find wrong or odd. AD3's missing gap was in the run's own pictures, and nobody looked. What it reports is evidence for the author, not a verdict. *(Added with the same ruling.)*

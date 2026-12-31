@@ -187,6 +187,8 @@ class Step:
         """The page now open, on a desktop and a phone, light and dark. Each is
         a fresh load, and so is the page the step goes on with: ``ready`` does
         again what a picture needs, such as *Unlock*."""
+        if name in [view.name for view in self.pages]:
+            raise ValueError(f"two views called {name}: each needs a name of its own")
         view = View(name, self.number)
         self.pages.append(view)
         address = self.page.url
@@ -540,23 +542,44 @@ def code_at(commit: str, folder: Path) -> Generator[Path]:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def earlier_views(given: argparse.Namespace, out: Path) -> list[View]:
+@dataclass
+class Earlier:
+    """The steps as they went on the code before the unit."""
+
+    commit: str
+    done: list[Step]
+
+    @property
+    def views(self) -> list[View]:
+        return [view for item in self.done for view in item.pages]
+
+    def __str__(self) -> str:
+        said = f"Before is the code at {self.commit}"
+        if short := [str(item.number) for item in self.done if item.error]:
+            said += f", where step {', '.join(short)} did not finish: a page from it or a later "
+            said += "step may differ for that reason"
+        return f"{said}."
+
+
+def earlier_run(given: argparse.Namespace, out: Path) -> Earlier:
     """The pages as they were at ``--base``: the same steps, on that code and
     on databases of their own. A step that fails there is not a finding."""
     folder = out / "earlier"
     (folder / "shots").mkdir(parents=True)
     print(f"on the code at {given.base}, for the pictures only:")
-    with (
-        code_at(given.base, folder / "code") as tree,
-        databases(folder, sqlite=given.sqlite) as (urls, _),
-        serving(folder, given.seed, urls, tree) as base,
-    ):
-        done = drive(base, folder)
-    return [view for item in done for view in item.pages]
+    try:
+        with (
+            code_at(given.base, folder / "code") as tree,
+            databases(folder, sqlite=given.sqlite) as (urls, _),
+            serving(folder, given.seed, urls, tree) as base,
+        ):
+            return Earlier(given.base, drive(base, folder))
+    except CannotRun as exc:
+        raise CannotRun(f"on the earlier code (leave --base out to go without it): {exc}") from exc
 
 
 def report(
-    done: list[Step], of: int, out: Path, database: str, earlier: list[View] | None = None
+    done: list[Step], of: int, out: Path, database: str, earlier: Earlier | None = None
 ) -> bool:
     """Writes the results; true when nothing differs, blocks or is missing."""
     found = {item.number: item for item in done}
@@ -579,7 +602,10 @@ def report(
         for name in (PASS, DIFFERS, PERSON, BLOCKED, NOT_RUN)
         if (count := sum(row["result"] == name for row in rows))
     )
-    lines = ["# Browser check", "", f"{tally}. On {database}.", ""]
+    summary = f"{tally}. On {database}."
+    if earlier is not None:
+        summary += f" {earlier}"
+    lines = ["# Browser check", "", summary, ""]
     lines += ["| Step | What | Result | Notes |", "|---|---|---|---|"]
     for row in rows:
         cells = (row["step"], row["title"], row["result"], "; ".join(row["notes"]))
@@ -593,9 +619,9 @@ def report(
     (out / "results.md").write_text("\n".join(lines) + "\n")
     (out / "results.json").write_text(json.dumps(rows, indent=1))
     sheet = out / "sheet.html"
-    sheet.write_text(_sheet(rows, found, f"{tally}. On {database}.", earlier))
+    sheet.write_text(_sheet(rows, found, summary, earlier))
     size = sheet.stat().st_size / 1_000_000
-    print(f"{tally}. On {database}. {out / 'results.md'}")
+    print(f"{summary} {out / 'results.md'}")
     print(f"For the author: {sheet} ({size:.1f} MB)")
     return all(row["result"] in (PASS, PERSON) for row in rows)
 
@@ -663,7 +689,7 @@ def _sheet(
     rows: list[dict[str, Any]],
     found: dict[int, Step],
     summary: str,
-    earlier: list[View] | None = None,
+    earlier: Earlier | None = None,
 ) -> str:
     """The run as one file with its pictures inside, for the author to read."""
     text = html.escape
@@ -704,7 +730,7 @@ def _sheet(
         if earlier is None:
             body += _figures(view.pictures, " view")
         else:
-            pictures = _paired(view, earlier)
+            pictures = _paired(view, earlier.views)
             if len(pictures) < 2 * len(view.pictures):
                 body += "<p>Not every picture has one from before the change: the page is new, "
                 body += "or the steps do not reach it there.</p>"
@@ -757,8 +783,8 @@ def main(argv: list[str] | None = None) -> int:
         out = prepare(given.out)
         shutil.copy(given.steps, out / "steps.py")
         earlier = None
-        if given.base:
-            earlier = earlier_views(given, out)
+        if given.base is not None:
+            earlier = earlier_run(given, out)
             STEPS.clear()  # and read again: a steps file may keep what it saw
             _load(given.steps)
         with (

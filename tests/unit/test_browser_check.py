@@ -174,6 +174,8 @@ def test_a_view_that_fails_is_pictured_as_it_failed_and_the_page_put_back(tmp_pa
     one.stopped()  # as `drive` does: already pictured
     assert [picture.caption for picture in one.pictures] == ["When it stopped"]
     assert page.widths_pictured == [1280, 390] and page.width == 1280
+    with pytest.raises(ValueError, match="two views called The Lobby"):
+        one.views("The Lobby")
 
 
 def test_the_same_note_is_given_once_with_its_count(tmp_path: Path) -> None:
@@ -194,10 +196,16 @@ def test_a_page_is_shown_beside_how_it_was(tmp_path: Path) -> None:
 
     one = _step(1)
     one.pages += [view(1, "Lobby", b"new"), view(1, "Fresh", b"new")]
-    browser_check.report([one], 1, tmp_path, "SQLite 3", [view(1, "Lobby", b"old")])
+    was = _step(1)
+    was.pages.append(view(1, "Lobby", b"old"))
+    was.error = "no such button"
+    browser_check.report([one], 1, tmp_path, "SQLite 3", browser_check.Earlier("abc123", [was]))
     lobby, fresh = (tmp_path / "sheet.html").read_text().split("<section>")[2:]
     assert lobby.index("dark: before") < lobby.index("dark: now") and "Not every" not in lobby
     assert "dark: before" not in fresh and "Not every picture" in fresh
+    # A page there after a step that stopped may be in another state.
+    said = "Before is the code at abc123, where step 1 did not finish"
+    assert said in (tmp_path / "sheet.html").read_text()
     assert "- B. Fresh: 1-Fresh-new.jpg" in (tmp_path / "results.md").read_text()
 
 
