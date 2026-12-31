@@ -2444,8 +2444,8 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   reaching; an outcome's *—* is a clear too.
 - **What is kept.** A gate's cell is *Entered* or *Not entered*, an outcome's
   one of its values, each recorded with how it was set (`rule`, `hand` or
-  `csv`), who and when, the day being the exercise's today (`sample_data.midday`), as the
-  page dates it. A cell with no row is *—* at a gate and *Pending* at an
+  `csv`), who and when, at the exercise's time now (`sample_data.moment`); the page
+  shows the day. A cell with no row is *—* at a gate and *Pending* at an
   outcome; absence is the one "nothing". A CSV's cell, like a hand change,
   overrides its column's rule, so *Apply rules…* leaves it unless *Also replace
   cells set by hand* is ticked. A gate's results are never written here: they
@@ -2469,7 +2469,7 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
   *expected*. One time serves every audience.
   - It may be changed, made at once or taken off freely until it opens.
   - A time not after now is refused. A post also names the outcomes whose
-    release was still to open at *Unlock*: if one has opened since, a change to
+    release was still to open when the page was read: if one has opened since, a change to
     its results or its release is refused, saying it has just been released.
   - A release already open that is taken off and set to a time in one *Lock* is
     withdrawn and made again.
