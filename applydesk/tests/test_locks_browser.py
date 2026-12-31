@@ -59,15 +59,10 @@ def test_a_release_waits_on_its_emails_and_a_withdrawn_one_too(page: Page) -> No
     assert title.startswith("Write its emails on Emails first: Selection: Outcome · Applicants")
     shortlisting = page.locator('[data-ap-release="Shortlisting"]')
     assert shortlisting.is_enabled()  # released already: it may be withdrawn
-    said: list[str] = []
-
-    def dismiss(d: Dialog) -> None:
-        said.append(d.message)
-        d.dismiss()
-
-    page.once("dialog", dismiss)
     shortlisting.click()
-    assert said and said[0].startswith("Withdraw the release of Shortlisting")
+    ask = page.locator('[data-ap-ask="withdraw"]')
+    assert ask.locator("h2").inner_text() == "Withdraw the release of Shortlisting?"
+    ask.locator("[data-ap-ask-no]").click()
     assert shortlisting.is_checked()  # dismissed: still released
 
 
@@ -91,8 +86,8 @@ def test_a_withdrawn_release_waits_on_owed_emails(
     page.goto(f"{MODEL}/dossiers")
     page.locator("[data-ap-lock]").click()
     shortlisting = page.locator('[data-ap-release="Shortlisting"]')
-    page.once("dialog", lambda d: d.accept())
     shortlisting.click()  # withdrawn
+    page.locator('[data-ap-ask="withdraw"] [data-ap-ask-yes]').click()
     assert not shortlisting.is_checked()
     said: list[str] = []
 
