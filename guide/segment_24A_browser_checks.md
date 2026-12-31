@@ -2,7 +2,7 @@
 
 **Opened:** 2026-12-31 · **Theme:** the agent's run of a browser checklist gets closer to what production does · **Related:** `.claude/skills/browser-check/SKILL.md`, `tools/browser_check.py`, `rrw_sdd_in_practice.md` §6
 
-Items close independently. Item 1 is built. Item 2 is a draft waiting for the author's ruling.
+Items close independently. Item 1 is built. Item 2 is being built.
 
 ## Item 1 — Run on Postgres
 
@@ -90,7 +90,7 @@ None.
 
 ## Item 2 — The review sheet, so the walk becomes optional
 
-**Drafted 2026-12-31, not ruled.** Nothing here is built until the author has ruled on the open questions.
+**Ruled 2026-12-31**, on a sample sheet.
 
 ### Opportunity
 
@@ -124,7 +124,9 @@ Rejected:
 
 ### Judgment calls — decided
 
-None yet.
+- **No before picture is listed, not failed.** Some steps only look at a page.
+- **Sideways scrolling is listed at the top, and does not make a step differ.** Whether a convention should is the brief's item 3.
+- **A phone is 390px**, not the 700px `tools/css_parity_check.py` samples, which is there to sit below one breakpoint.
 
 ### Blast radius (measured)
 
@@ -155,9 +157,11 @@ Taken 2026-12-31 at `7221416a7`.
 
 ### Open questions
 
-- **Is the sample sheet's format right?** The author, from the sample made 2026-12-31.
-- **Is two units the right trial?** The author. Recommended: two, one of them with a new page.
-- **What makes the walk optional?** The author. Recommended: neither walk found something the sheet should have shown and did not.
+Answered by the author, 2026-12-31:
+
+- The sample's format is right.
+- The trial is two units, one of them with a new page.
+- The walk becomes optional if neither walk finds something the sheet should have shown and did not.
 
 ### Out of scope
 

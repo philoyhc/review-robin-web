@@ -23,7 +23,7 @@ A **fresh agent**, not the one that built the unit: whoever built it knows what 
 
 ## Running it
 
-1. Write a steps file in a scratch folder: one `@step(n, title)` function per numbered step. `tools/browser_check.py`'s docstring shows the shape. The file is not committed.
+1. Write a steps file in a scratch folder: one `@step(n, title, expected)` function per numbered step, both in the list's own words. `tools/browser_check.py`'s docstring shows the shape. The file is not committed.
 2. Run it:
 
    ```bash
@@ -39,6 +39,8 @@ A **fresh agent**, not the one that built the unit: whoever built it knows what 
 ## Writing a step
 
 - **Wait for the state the step expects**, never a fixed interval: Playwright's `expect(...)` and `wait_for`. A step about the clock waits for what the clock changes.
+- **Picture it before and after.** `s.before(...)` ahead of the action, and `s.shot(...)` after it. Before means before a control is ready: ahead of the tick, or of *Unlock*. Give either a row or a card as well when the page is long.
+- **Show each page the unit changed** with `s.views(name)`, from the step that leaves it in the state worth seeing, and again unlocked where it has a lock. Each is a desktop and a phone, light and dark, and says if the page scrolls sideways.
 - **Find things by role and accessible name first**, `data-` attributes second, class names last.
 
 ## The rules
@@ -60,7 +62,7 @@ On each page the unit changed, also check the conventions a list forgets to ask 
 
 ## Handing over
 
-Give the author:
+Send the author `sheet.html`, the **review sheet**: one file with every step, its pictures and each browser prompt, and what to look at first at the top. They answer by step number or page letter. It is on trial (segment 24A Item 2): for two units they read it first and then walk the list as before, and `Status` records what only the walk found. With it, give them:
 
 - the tally, the database and version the results name, and a row for each step that is not a plain pass, with what was seen;
 - the steps that need them, first;

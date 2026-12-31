@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -96,6 +97,37 @@ def test_a_step_with_no_function_is_reported_and_fails_the_run(tmp_path: Path) -
     assert [row["result"] for row in kept] == ["pass", "not run"]
     results = (tmp_path / "results.md").read_text()
     assert "browser prompt: Delete it?" in results and "On SQLite 3." in results
+
+
+def test_the_sheet_has_every_step_and_puts_what_needs_the_author_first(tmp_path: Path) -> None:
+    (tmp_path / "x.jpg").write_bytes(b"picture")
+    fine, wrong = _step(1), _step(2)
+    fine.ok("shown", True)
+    fine.expected = "It is <listed>"
+    fine.pictures.append(browser_check.Picture("Before", tmp_path / "x.jpg", before=True))
+    fine.pages.append(
+        browser_check.View("The Lobby", sideways=["Phone, dark: scrolls sideways by 9px"])
+    )
+    wrong.ok("closed", False, "still open")
+    wrong.dialogs.append("Close it?")
+    browser_check.report([fine, wrong], 3, tmp_path, "SQLite 3")
+    sheet = (tmp_path / "sheet.html").read_text()
+    first, *steps = sheet.split("<section>")
+    assert "Step 2 differs: closed (saw: still open)" in first and "Step 3 not run" in first
+    assert "Page A, The Lobby. Phone, dark: scrolls sideways by 9px" in first
+    assert "No before picture: step 2<" in first and "Step 1" not in first
+    assert [re.sub(r"^<h2>(\w+)\..*", r"\1", part, flags=re.S) for part in steps] == [
+        *("1", "2", "3"),
+        "A",
+    ]
+    assert "It is &lt;listed&gt;" in steps[0] and "data:image/jpeg;base64," in steps[0]
+    assert "<blockquote>Close it?</blockquote>" in steps[1]
+
+
+def test_the_sheet_reaches_nothing_outside_itself(tmp_path: Path) -> None:
+    browser_check.report([_step()], 1, tmp_path, "SQLite 3")
+    sheet = (tmp_path / "sheet.html").read_text()
+    assert "http" not in sheet and "url(" not in sheet and "Nothing." not in sheet
 
 
 def test_a_number_is_written_once() -> None:
