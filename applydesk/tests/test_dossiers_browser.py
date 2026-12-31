@@ -248,13 +248,48 @@ def test_ticked_rows_are_set_together(page: Page) -> None:
     assert " not set (fixed, its Review Robin session has opened): " in said.inner_text()
 
 
+def test_ticked_row_actions_are_off_until_a_row_is_ticked(page: Page) -> None:
+    """Author, 2026-12-31: with none ticked in view they are off, as they
+    are while the page is locked."""
+    page.goto(PAGE)
+    acts = page.locator("[data-ap-set], [data-ap-redraft]")
+    tick = _row(page, "aisha.bello").locator("[data-ap-tick]")
+
+    def off() -> list[bool]:
+        return acts.evaluate_all("els => els.map(el => el.disabled)")
+
+    tick.check()
+    assert off() == [True, True]  # locked still
+    _unlock(page)
+    assert off() == [False, False]
+    page.locator("[data-ap-status]").select_option("Draft")  # her row is out of view
+    assert off() == [True, True]
+    page.locator("[data-ap-status]").select_option("")
+    assert off() == [False, False]
+    tick.uncheck()
+    assert off() == [True, True]
+
+
+def test_lock_is_where_unlock_was(page: Page) -> None:
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.goto(PAGE)
+    button = page.locator("[data-ap-lock]")
+    was = button.bounding_box()
+    _unlock(page)
+    now = button.bounding_box()
+    assert was and now and button.inner_text() == "Lock"
+    assert was["y"] == now["y"] and was["x"] + was["width"] == now["x"] + now["width"]
+    # And with the longest count of changes beside it.
+    page.locator("[data-ap-changes]").evaluate(
+        "el => el.textContent = '104 changes since unlocked'"
+    )
+    assert button.bounding_box() == now
+
+
 def test_the_header_tick_ticks_the_rows_in_view(page: Page) -> None:
-    """AD-22: the header's tick for every row in view, and Set with none
-    ticked says so."""
+    """AD-22: the header's tick for every row in view."""
     page.goto(PAGE)
     _unlock(page)
-    page.locator("[data-ap-set]").click()
-    assert page.locator("[data-ap-said]").inner_text().startswith("No rows ticked")
     page.locator("[data-ap-status]").select_option("Draft")
     every = page.locator("[data-ap-tick-all]")
     every.check()

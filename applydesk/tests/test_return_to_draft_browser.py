@@ -43,6 +43,9 @@ def test_a_row_returns_its_application_to_draft(page: Page, open_form: str) -> N
     expect(one).to_be_disabled()
     expect(several).to_be_disabled()
     page.locator("[data-ap-lock]").click()
+    expect(one).to_be_enabled()
+    expect(several).to_be_disabled()  # until a row is ticked
+    row.locator("[data-ap-tick]").check()
     expect(several).to_be_enabled()
     # Changes not yet locked would go with the page, so it waits for them.
     row.locator("[data-ap-adm]").first.click()

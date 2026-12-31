@@ -27,19 +27,19 @@
       <option value="all">All dossiers</option><option value="last">Last applications</option>
     </select></label>
     <span class="muted ap-shown" data-ap-shown></span>
-    <span class="ap-gap"></span>
-    {% if cols %}
-    <button class="btn btn-secondary" type="button" data-ap-rule-open data-ap-locks disabled aria-expanded="false" aria-controls="ap-rule">Apply rules…</button>
-    <button class="btn btn-secondary" type="button" data-ap-csv-open data-ap-locks disabled>Upload CSV</button>
-    <input type="file" accept=".csv,text/csv" data-ap-csv hidden aria-label="CSV file">
-    {% endif %}
+    {# Kept together at the row's end, so that Lock is where Unlock was
+       (author, 2026-12-31). #}
+    <span class="ap-locking">
     <span class="fb-unsaved" data-ap-changes hidden></span>
     <button class="btn btn-secondary" type="button" data-ap-undo hidden>Discard changes</button>
     {# Nothing to change with no applications: Unlock is off, saying why,
        in its place (AD-79, U16). #}
     <button class="btn btn-secondary" type="button" data-ap-lock{% if any_rows %} title="Unlock the table to change it"{% else %} disabled title="No applications to change yet"{% endif %}>Unlock</button>
+    </span>
   </div>
-  {# The ticked rows' actions and the file, above the table (U17). #}
+  {# The ticked rows' actions, the rules and the file, above the table
+     (U17). An action on ticked rows is off until one is ticked (author,
+     2026-12-31). #}
   <div class="ap-bulk">
     {% if cols %}
     <span class="ap-set" role="group" aria-label="Set the ticked rows">
@@ -47,18 +47,23 @@
         {% for c in cols %}<option value="{{ c.key }}">{{ "Gate " ~ c.number if c.via is defined else "Outcome " ~ c.number }} · {{ c.label }}</option>{% endfor %}
       </select>
       <select class="ap-sel" data-ap-set-val aria-label="Value to set"></select>
-      <button class="btn btn-secondary" type="button" data-ap-set data-ap-locks disabled>Set ticked rows</button>
+      <button class="btn btn-secondary" type="button" data-ap-set data-ap-locks data-ap-needs-tick disabled>Set ticked rows</button>
     </span>
     {% endif %}
     {# Ruling 49: Return to draft per row, and for the ticked rows, until a
        gate holding the dossier completes; with or without gates yet
        (segment AD4D rung 5). Its prompt is the confirm and the reason. It
        waits for Unlock (author, 2026-12-31). #}
-    <button class="btn btn-alert" type="button" data-ap-redraft="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/redraft') }}" data-ap-locks disabled{% if not form_taking %} data-ap-form-closed{% endif %}>Return ticked to draft</button>
+    <button class="btn btn-alert" type="button" data-ap-redraft="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/redraft') }}" data-ap-locks data-ap-needs-tick disabled{% if not form_taking %} data-ap-form-closed{% endif %}>Return ticked to draft</button>
     {# Dossiers created by hand are removed here, kept at once; a minted
        one is retired (ruling 83). Not under the table's lock. #}
-    {% if by_hand or hand_minted or hand_pending %}<button class="btn btn-destructive" type="button" data-ap-remove="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/candidates') }}">Remove ticked</button>{% endif %}
-    {% if cols %}<button class="btn btn-secondary" type="button" data-ap-csv-down>Download CSV</button>{% endif %}
+    {% if by_hand or hand_minted or hand_pending %}<button class="btn btn-destructive" type="button" data-ap-remove="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/candidates') }}" data-ap-needs-tick disabled>Remove ticked</button>{% endif %}
+    {% if cols %}
+    <button class="btn btn-secondary" type="button" data-ap-rule-open data-ap-locks disabled aria-expanded="false" aria-controls="ap-rule">Apply rules…</button>
+    <button class="btn btn-secondary" type="button" data-ap-csv-open data-ap-locks disabled>Upload CSV</button>
+    <input type="file" accept=".csv,text/csv" data-ap-csv hidden aria-label="CSV file">
+    <button class="btn btn-secondary" type="button" data-ap-csv-down>Download CSV</button>
+    {% endif %}
   </div>
   {% if by_hand %}{% from "applydesk/operator/_process_cards.html" import people_list with context %}
   <div class="ap-hand-add" data-people-root>
@@ -333,6 +338,7 @@
     // A gate whose session has opened keeps its entries, and a release
     // waits on its emails (segment AD1K, AD-04, AD-21), unlocked or not.
     root.querySelectorAll("[data-ap-locks]").forEach(function (el) { el.disabled = lock || el.hasAttribute("data-ap-fixed"); });
+    drawNeedsTick();
     if (lock) root.removeAttribute("data-unlocked"); else root.setAttribute("data-unlocked", "");
     lockBtn.textContent = lock ? "Unlock" : "Lock";
     // Lock is the page's one affirmative act once unlocked (ruling 64, F13).
@@ -361,7 +367,7 @@
     });
     return out;
   }
-  var saving = false;
+  var saving = false, sending = false;  // sending: a return or a removal, under way
   lockBtn.addEventListener("click", function () {
     if (saving) return;
     if (!unlocked) { base = state(); setLocked(false); said.textContent = "Unlocked: the table can be changed."; return; }
@@ -579,6 +585,13 @@
     var inView = rows.filter(function (r) { return !r.hidden; }).length, n = ticked().length;
     tickAll.checked = inView > 0 && n === inView;
     tickAll.indeterminate = n > 0 && n < inView;
+    drawNeedsTick();
+  }
+  // What acts on the ticked rows is off until one is ticked, and while
+  // the page is locked where it waits for Unlock (author, 2026-12-31).
+  function drawNeedsTick() {
+    var off = saving || sending || !ticked().length;
+    root.querySelectorAll("[data-ap-needs-tick]").forEach(function (el) { el.disabled = off || (!unlocked && el.hasAttribute("data-ap-locks")); });
   }
   tickAll.addEventListener("change", function () {
     var on = tickAll.checked;
@@ -586,6 +599,7 @@
     drawTickAll();
   });
   root.addEventListener("change", function (e) { if (e.target.matches("[data-ap-tick]")) drawTickAll(); });
+  drawTickAll();  // ticks a browser kept over a reload
   // Remove ticked (author, 2026-11-27): the ticked dossiers created by
   // hand, each kept at once through Create dossiers' route (a minted one
   // retired, ruling 83), then the page drawn again. Not under the lock.
@@ -595,7 +609,8 @@
     if (!picked.length) { said.textContent = "No dossiers created by hand ticked: tick them to remove first."; return; }
     var n = picked.length;
     if (!window.confirm("Remove " + n + (n === 1 ? " dossier" : " dossiers") + " created by hand? A dossier already made is retired.")) return;
-    removeBtn.disabled = true;
+    sending = true;
+    drawNeedsTick();
     said.textContent = "Removing…";
     var chain = Promise.resolve(0);
     picked.forEach(function (r) {
@@ -605,7 +620,7 @@
       });
     });
     chain.then(function (failed) {
-      if (failed) { said.textContent = (n - failed) + " removed; " + failed + " not: reload and try again."; removeBtn.disabled = false; return; }
+      if (failed) { said.textContent = (n - failed) + " removed; " + failed + " not: reload and try again."; sending = false; drawNeedsTick(); return; }
       window.location.reload();
     });
   });
@@ -631,18 +646,21 @@
     ask += "\n\nReason (optional):";
     var reason = window.prompt(ask, "");
     if (reason === null) return;
+    function done() { sending = false; by.disabled = !unlocked; drawNeedsTick(); }
+    sending = true;
     by.disabled = true;
+    drawNeedsTick();
     said.textContent = "Returning…";
     fetch(redraftBtn.dataset.apRedraft, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ applications: names, reason: reason }) })
       .then(function (resp) { return resp.json().then(function (got) { return [resp.ok, got]; }); })
       .then(function (got) {
         var ok = got[0], body = got[1];
-        if (!ok) { said.textContent = body.error || "Not returned: reload and try again."; by.disabled = !unlocked; return; }
+        if (!ok) { said.textContent = body.error || "Not returned: reload and try again."; done(); return; }
         var no = Object.keys(body.refused || {});
         if (!no.length) { window.location.reload(); return; }
         said.textContent = body.returned.length + " returned; not returned: " + no.map(function (k) { return k + " (" + body.refused[k] + ")"; }).join("; ") + " Reload to see the rest.";
-        by.disabled = !unlocked;
-      }, function () { said.textContent = "Not returned: reload and try again."; by.disabled = !unlocked; });
+        done();
+      }, function () { said.textContent = "Not returned: reload and try again."; done(); });
   }
   if (redraftBtn) {
     redraftBtn.addEventListener("click", function () {
@@ -666,8 +684,6 @@
     setCol.addEventListener("change", values);
     root.querySelector("[data-ap-set]").addEventListener("click", function () {
       if (!unlocked) return;
-      // Nothing ticked in view is said, not silently done (AD-22).
-      if (!ticked().length) { said.textContent = "No rows ticked: tick the rows to set first."; return; }
       var label = head[setCol.value].dataset.label, skipped = {};
       function skip(r, why) { (skipped[why] = skipped[why] || []).push(idOf(r) || whoOf(r)); }
       ticked().forEach(function (r) {

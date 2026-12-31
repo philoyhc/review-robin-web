@@ -134,3 +134,17 @@ def test_no_page_scrolls_sideways_on_a_phone(page: Page) -> None:
         page.goto(path)
         wide = page.evaluate("document.documentElement.scrollWidth")
         assert wide <= 390, (path, wide)
+
+
+def test_a_gates_button_is_in_view_on_a_phone(page: Page) -> None:
+    """Author, 2026-12-31: Evaluations' Gates table put it off the edge."""
+    page.set_viewport_size({"width": 390, "height": 900})
+    page.goto(f"{EX}/evaluations")
+    rows = page.locator("[data-gate]")
+    assert rows.count()
+    for row in rows.all():
+        button = row.get_by_role("link", name="Review Robin card →").bounding_box()
+        card = page.locator(".ev-gates").bounding_box()
+        assert button and card and button["x"] + button["width"] <= card["x"] + card["width"]
+    table = page.locator(".table-wrap", has=page.locator(".ev-gates"))
+    assert table.evaluate("el => el.scrollWidth <= el.clientWidth")

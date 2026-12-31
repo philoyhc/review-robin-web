@@ -536,7 +536,7 @@
     .ap-ocw:has(.ap-oc:disabled)::after { display: none; }
     .ap-rel:has(input:disabled) { cursor: default; }
     [data-applications][data-unlocked] .ap-wrap { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-    .ap-gap { flex: 1; }
+    .ap-locking { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-left: auto; }
     .ap-f { display: inline-flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 600; color: var(--text-body); }
     .ap-tool { align-items: flex-end; }
     .ap-shown { align-self: center; font-size: 13px; }
@@ -557,6 +557,15 @@
     /* A button beside a field takes the field's height, top and bottom in line (ruling 65). */
     .em-insert-row .btn, .pn-toolbar .btn, .em-insert-row select, .pn-toolbar .fc-in { box-sizing: border-box; height: 40px; min-height: 40px; }
     td.ev-go { text-align: right; white-space: nowrap; }
+    /* On a phone a gate's button takes a line of its own, not a column off
+       the edge (author, 2026-12-31). */
+    @media (max-width: 639px) {
+      .ev-gates, .ev-gates thead, .ev-gates tbody { display: block; }
+      .ev-gates tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 100px minmax(0, 1fr); border-bottom: 1px solid var(--border-subtle); }
+      .ev-gates th, .ev-gates td { border-bottom: 0; padding-left: 6px; padding-right: 6px; }
+      .ev-gates th:last-child, .ev-gates td.ev-go { grid-column: 1 / -1; }
+      .ev-gates th:last-child { padding: 0; }
+    }
     .pc-tpl { font-size: 13px; margin-right: 8px; }
     .em-none { color: var(--text-subtle); font-style: italic; }
     .em-preview { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--border-default); border-radius: 6px; background: var(--surface-muted); }
