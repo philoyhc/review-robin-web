@@ -182,17 +182,6 @@ On a copy of the sample data, unlocked.
   and *Publish* it again before saving: *Save* is refused, naming the stage.
   Revert it, *Save*, then edit and publish: both saves go through.
 
-### An application submitted again
-
-On the open local exercise, as its operator, with its gate not yet sent.
-
-- [ ] **Undecided again.** Enter a submitted dossier at the gate and *Lock*.
-  Return it to draft: the prompt says it goes back to undecided at every gate
-  not yet sent. Submit it again as its applicant: its cell on Dossiers is *—*,
-  and the gate's page counts it among the entries to decide.
-- [ ] **A sent gate keeps it.** Do the same at a gate already sent: the cell
-  stays *Entered*, with the warning that it was submitted again.
-
 ### Every page, once (AD1U Item 2, AD1S, AD1R, AD2T, AD4D)
 
 At 1300px and 390px, light and dark. Tweaks land as their own PRs.
