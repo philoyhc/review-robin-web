@@ -172,6 +172,7 @@ class Row:
     tone: str
     why: str
     when: str
+    waiting: bool
     again: bool
     maybe: bool
 
@@ -235,6 +236,7 @@ def _row(message: Message, person: Person, zone: str) -> Row:
         tone=tone,
         why=why,
         when=clock.stamp(message.finished_at or message.queued_at, zone),
+        waiting=message.state in (WAITING, SENDING),
         again=message.state in AGAIN,
         maybe=message.state == MAYBE,
     )

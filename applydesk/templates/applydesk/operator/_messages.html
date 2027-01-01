@@ -29,7 +29,7 @@
     <tr data-ms-row>
       <td class="ap-id">{% if m.again %}<input type="checkbox" name="email" value="{{ m.id }}" aria-label="Tick the {{ m.kind | lower }} to {{ m.name }}"{% if m.maybe %} data-ms-maybe{% endif %}>{% endif %}</td>
       <td class="ap-who">{{ m.name }}{% if m.address != m.name %}<span class="ap-mail">{{ m.address or "—" }}</span>{% endif %}</td>
-      <td class="ms-mail">{% if m.body %}<details><summary>{{ m.kind }} <span class="muted">· {{ m.subject }}</span></summary><div class="em-preview"><p class="em-preview-s">{{ m.subject }}</p><div class="em-preview-b"><p class="em-para">{{ m.body }}</p></div></div></details>{% else %}{{ m.kind }} <span class="muted">· written when it is sent</span>{% endif %}</td>
+      <td class="ms-mail">{% if m.body %}<details><summary>{{ m.kind }} <span class="muted">· {{ m.subject }}</span></summary><div class="em-preview"><p class="em-preview-s">{{ m.subject }}</p><div class="em-preview-b"><p class="em-para">{{ m.body }}</p></div></div></details>{% else %}{{ m.kind }}{% if m.waiting %} <span class="muted">· written when it is sent</span>{% endif %}{% endif %}</td>
       <td><span class="chip chip-{{ m.tone }}">{{ m.state }}</span>{% if m.why %}<span class="ms-note">{{ m.why }}</span>{% endif %}</td>
       <td class="ms-when">{{ m.when }}</td>
     </tr>
