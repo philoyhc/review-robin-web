@@ -248,6 +248,7 @@ def visibility_sample(session: Session, owner_id: int) -> bool:
                 outcome_id=shortlisting.id,
                 audience="reviewers",
                 released_at=datetime.now(UTC),
+                notified_at=datetime.now(UTC),
                 released_by_id=owner_id,
             )
         )

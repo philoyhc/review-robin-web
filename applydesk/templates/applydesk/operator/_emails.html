@@ -11,14 +11,14 @@
 {% from "applydesk/_empty.html" import empty %}
 <div class="fb-split" data-emails data-em-ex="{{ exercise.public_id }}" data-em-save="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}" data-em-revision="{{ process_revision }}">
 <div class="fb-main">
-<p class="muted pc-intro">Every email this exercise sends, one template each. <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a> says which items email whom; each one it ticks is listed here, to be written. Evaluators' invitations and reminders for a linked gate come from Apply Desk; Review Robin sends none. A template you save is kept for this exercise, and the status row's <em>Emails</em> and Home follow it.</p>
+<p class="muted pc-intro">Every email this exercise sends, one template each. <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a> says which items email whom; each one it ticks is listed here, to be written. One about a changed result has a usual text already. Evaluators' invitations and reminders for a linked gate come from Apply Desk; Review Robin sends none. A template you save is kept for this exercise, and the status row's <em>Emails</em> and Home follow it.</p>
 {% for e in emails %}
 {% set sample = email_sample(e) %}
 {% set t = email_text(e) %}
 <section class="card em-card" id="{{ e.anchor }}" data-email="{{ e.name }}" data-em-item="{{ e.item }}" data-em-audience="{{ e.audience }}" data-em-kind="{{ e.kind }}" data-em-version="{{ t[2] }}" data-em-sample="{{ sample | tojson | forceescape }}">
   <h2>{{ e.name }} <span class="chip chip-{{ 'ok' if e.ok else 'warn' }}" data-em-chip>{{ "Written" if e.ok else "Owed" }}</span></h2>
   {# Back to what ticks it on Process (ruling 65): the form's card or the outcome's. #}
-  <p class="muted em-help">{{ e.when }} · <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}#{{ e.process_anchor }}" data-em-process>Set on Process →</a></p>
+  <p class="muted em-help">{{ e.when }}{% if e.usual %}. Until you save your own, the text below is sent.{% else %} · <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}#{{ e.process_anchor }}" data-em-process>Set on Process →</a>{% endif %}</p>
   {# As its card last saved it; else a written sample template shows its
      kind's default, an owed one empty. #}
   <div class="field"><label>Subject <input type="text" class="fc-in" data-em-subject value="{{ t[0] }}" maxlength="300"></label></div>

@@ -73,6 +73,7 @@ def test_a_lock_saves_its_cells_and_moves_the_revision() -> None:
             "withdrawn": 0,
             "corrected": 0,
             "texts": 0,
+            "emails": 0,
         }
     finally:
         session.close()

@@ -51,6 +51,12 @@ class Email:
         return email_anchor(self.item, self.audience)
 
     @property
+    def usual(self) -> bool:
+        """Whether Process does not tick it: it starts from its default, so
+        it is never owed (segment AD7B, R7)."""
+        return self.item in USUAL
+
+    @property
     def process_anchor(self) -> str:
         """The id Process opens for what ticks it (ruling 65): the form's
         card, or its outcome's."""
@@ -64,8 +70,9 @@ class Email:
     @property
     def kind(self) -> str:
         """Its kind, which sets its fields and its default (segment AD1L):
-        "receipt", "reminder", "outcome-applicants" or "outcome-evaluators"."""
-        if self.item in _FORM_MAIL:
+        "receipt", "reminder", "outcome-applicants" or "outcome-evaluators",
+        or one of ``USUAL``."""
+        if self.item in _FORM_MAIL or self.item in USUAL:
             return self.item
         return "outcome-applicants" if self.audience == APPLICANTS else "outcome-evaluators"
 
@@ -99,6 +106,16 @@ EMAIL_FIELDS: dict[str, tuple[str, ...]] = {
         "exercise_url",
         "help_contact",
     ),
+    "correction": (
+        "applicant_name",
+        "exercise_name",
+        "application_id",
+        "stage_name",
+        "change",
+        "outcome",
+        "exercise_url",
+        "help_contact",
+    ),
 }
 
 #: Each kind's name, as the Emails side card lists a tag's kinds.
@@ -107,6 +124,7 @@ KIND_LABELS: dict[str, str] = {
     "reminder": "Reminder",
     "outcome-applicants": "Outcome · Applicants",
     "outcome-evaluators": "Outcome · Evaluators",
+    "correction": "Result changed",
 }
 
 
@@ -119,7 +137,8 @@ TAG_HELP: dict[str, str] = {
     "application_id": "the application's ID",
     "closes": "when the form closes",
     "stage_name": "the stage's name",
-    "outcome": "the outcome (to evaluators, its tally)",
+    "change": "“corrected” or “withdrawn”",
+    "outcome": "the outcome (to evaluators, its tally; “none” once withdrawn)",
     "exercise_url": "the link to the exercise's page",
     "help_contact": "the exercise's help contact",
 }
@@ -151,6 +170,12 @@ DEFAULT_TEMPLATES: dict[str, tuple[str, str]] = {
         " released: $outcome.\n\nThank you for your evaluations. More at"
         " $exercise_url\n\nQuestions? Contact $help_contact.",
     ),
+    "correction": (
+        "$exercise_name: your $stage_name result has changed",
+        "Dear $applicant_name,\n\nYour $stage_name result for your application to"
+        " $exercise_name, $application_id, has been $change.\n\nYour result is now:"
+        " $outcome.\n\nMore at $exercise_url\n\nQuestions? Contact $help_contact.",
+    ),
 }
 
 
@@ -158,6 +183,15 @@ DEFAULT_TEMPLATES: dict[str, tuple[str, str]] = {
 _FORM_MAIL = {
     "receipt": ("Receipt", "When an application is submitted"),
     "reminder": ("Reminder", "To drafts, 7 days before the form closes"),
+}
+
+#: The emails Process does not tick (segment AD7B, R7), each to applicants:
+#: its name on Emails, and when it goes. Each starts from its default.
+USUAL: dict[str, tuple[str, str]] = {
+    "correction": (
+        "Results: Corrected or withdrawn",
+        "When you correct or withdraw a released result and tick its email",
+    ),
 }
 
 #: What each sample exercise's Process says emails whom: (item, audience).
@@ -589,6 +623,17 @@ def emails(exercise_id: str) -> tuple[Email, ...]:
     return tuple(out)
 
 
+def usual_emails(exercise_id: str) -> tuple[Email, ...]:
+    """The templates Process does not tick (``USUAL``), where the exercise
+    has an outcome: always written, as the default until saved."""
+    if not any(isinstance(c, stages.Outcome) for c in stages.plan_of(exercise_id).columns):
+        return ()
+    return tuple(
+        Email(f"{name} · {APPLICANTS}", when, True, item, APPLICANTS)
+        for item, (name, when) in USUAL.items()
+    )
+
+
 def tag_rows(emails: tuple[Email, ...]) -> tuple[tuple[str, str, tuple[str, ...]], ...]:
     """The Emails side card's merge tags (author, 2026-11-19): each tag some
     email on the page can take, its description and the kinds that take
@@ -611,6 +656,10 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
     the mount.
     Only the email's kind's fields."""
     plan = stages.plan_of(exercise.public_id)
+    # A usual email is about no one outcome: the first stands for it.
+    item = email.item
+    if email.usual:
+        item = next((c.key for c in plan.columns if isinstance(c, stages.Outcome)), "")
     held = next(
         (
             (r, a)
@@ -620,8 +669,8 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
         None,
     )
     row = held[0] if held else None
-    stage = next((st for st in plan.stages if any(c.key == email.item for c in st.columns)), None)
-    outcome = next((c for c in plan.columns if c.key == email.item), None)
+    stage = next((st for st in plan.stages if any(c.key == item for c in st.columns)), None)
+    outcome = next((c for c in plan.columns if c.key == item), None)
     panels = {p.key: p for p in sample_data.panels_of(exercise.public_id)}
     # The gates an outcome reads, which sit in the stages before its own
     # (segment AD2Z: an outcome is a stage of its own).
@@ -637,13 +686,14 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
         if s.kind == "panel" and s.ref in panels and panels[s.ref].members
     ]
     member = panels[refs[0]].members[0] if refs else None
-    value = row.cells[email.item].value if row and email.item in row.cells else ""
+    value = row.cells[item].value if row and item in row.cells else ""
     every = {
         "applicant_name": row.dossier.name if row else "",
         "exercise_name": exercise.name,
         "application_id": held[1].public_id if held else "",
         "closes": stages.closes_text(exercise.public_id),
         "stage_name": stage.label if stage else "",
+        "change": "corrected",
         "outcome": (
             stages.counts(plan, outcome)
             if outcome and email.audience == EVALUATORS

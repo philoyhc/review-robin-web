@@ -83,7 +83,8 @@
   <section class="card ap-panel ap-ask" data-ap-ask="release" hidden aria-labelledby="ap-rel-h" tabindex="-1">
     <h2 id="ap-rel-h" data-ap-ask-title></h2>
     <p class="ap-ask-warn" data-ap-ask-open hidden></p>
-    <p class="muted">Who it reaches, and any email, are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>. <em>Lock</em> saves it; no email is sent yet.</p>
+    <p class="muted">Who it reaches, and any email, are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>. <em>Lock</em> saves it.</p>
+    <p data-ap-ask-told></p>
     <fieldset class="ap-ask-when"><legend>Opens</legend>
       <label class="ap-check"><input type="radio" name="ap-opens" value="now" data-ap-opens checked> Now, when you <em>Lock</em></label>
       <label class="ap-check"><input type="radio" name="ap-opens" value="at" data-ap-opens> At a set time</label>
@@ -96,6 +97,7 @@
     <h2 id="ap-wd-h" data-ap-ask-title></h2>
     <p class="muted">Its results are hidden again once you <em>Lock</em>. Each applicant who could read one sees that it was withdrawn, and whom to ask.</p>
     <label class="fc-l">Reason <span class="dt-why">· for operators only</span><textarea class="fc-in" rows="2" maxlength="500" data-ap-ask-reason required></textarea></label>
+    <label class="ap-check" data-ap-ask-mail hidden><input type="checkbox" data-ap-ask-email> <span></span></label>
     <div class="btnrow"><button class="btn btn-alert" type="button" data-ap-ask-yes>Withdraw</button><button class="btn btn-secondary" type="button" data-ap-ask-no>Cancel</button></div>
   </section>
   <section class="card ap-panel ap-ask" data-ap-ask="correct" hidden aria-labelledby="ap-cor-h" tabindex="-1">
@@ -110,6 +112,7 @@
       <ul data-ap-cor-kept-rows></ul>
     </div>
     <label class="fc-l">Reason <span class="dt-why">· for operators only</span><textarea class="fc-in" rows="2" maxlength="500" data-ap-ask-reason required></textarea></label>
+    <label class="ap-check" data-ap-ask-mail hidden><input type="checkbox" data-ap-ask-email> <span></span></label>
     <div class="btnrow"><button class="btn btn-primary" type="button" data-ap-ask-yes>Save and lock</button><button class="btn btn-secondary" type="button" data-ap-ask-no>Back to the table</button></div>
   </section>
   {# A rule: one column set from an earlier gate's result. It proposes;
@@ -170,7 +173,7 @@
             {% if c.weights %}<span class="ap-weights">{% for k, w in c.weights if w %}{{ result_label(k) }} {{ (w * 100) | round | int }}%{{ " · " if not loop.last }}{% endfor %}</span>{% endif %}
             {% set rt = rule_text(plan, c) %}<span class="ap-rule-line" tabindex="0" title="{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}">{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}</span>
             {% set rl = release_lock(c) %}
-            <label class="ap-rel"{% if rl.fixed %} title="{{ rl.reason }}"{% endif %}><input type="checkbox" data-ap-release="{{ c.label }}" data-ap-locks disabled{% if rl.fixed %} data-ap-fixed="{{ rl.reason }}"{% endif %}{% if rl.owed %} data-ap-owed="{{ rl.owed }}"{% endif %} aria-label="Released: {{ c.label }}"{% if "applicants" in c.released %} data-to-applicants{% endif %}{% if c.opens_at %} data-opens="{{ local_value(c.opens_at) }}"{% endif %}{% if c.released or c.opens %} checked{% endif %}> Released</label>
+            <label class="ap-rel"{% if rl.fixed %} title="{{ rl.reason }}"{% endif %}><input type="checkbox" data-ap-release="{{ c.label }}" data-ap-locks disabled{% if rl.fixed %} data-ap-fixed="{{ rl.reason }}"{% endif %}{% if rl.owed %} data-ap-owed="{{ rl.owed }}"{% endif %} aria-label="Released: {{ c.label }}"{% if "applicants" in c.released %} data-to-applicants{% endif %}{% if c.opens_at %} data-opens="{{ local_value(c.opens_at) }}"{% endif %}{% if mails[c.key].applicants %} data-mail-applicants{% endif %} data-mail-evaluators="{{ mails[c.key].evaluators }}"{% if c.released or c.opens %} checked{% endif %}> Released</label>
             <span class="ap-relnote{{ ' ap-relnote-on' if c.released or c.opens }}" data-ap-relnote>{{ c.released or ("Opens " ~ c.opens if c.opens else "Not yet") }}</span>
           </th>
           {% endif %}
@@ -430,7 +433,7 @@
     state().rels.forEach(function (c, i) {
       if (c.on !== base.rels[i].on || c.opens !== base.rels[i].opens) {
         var col = c.box.closest("th").dataset.col;
-        out.push({ key: col, on: c.on, opens: c.opens, reason: whyOff[col] || "" });
+        out.push({ key: col, on: c.on, opens: c.opens, reason: whyOff[col] || "", email: !!mailOff[col] });
       }
     });
     return out;
@@ -444,7 +447,7 @@
   // The page's own prompts (segment AD7A): one at a time, above the table.
   // ``yes`` runs once its button is pressed; Cancel, Esc and a change to
   // the table each drop it.
-  var asking = null, lastOpens = {}, whyOff = {};  // of each release taken off here: the time it had, and why
+  var asking = null, lastOpens = {}, whyOff = {}, mailOff = {};  // of each release taken off here: the time it had, why, and whether to email
   function ask(which, title, from, yes) {
     dropAsk();
     var panel = root.querySelector('[data-ap-ask="' + which + '"]');
@@ -474,13 +477,30 @@
         why.setCustomValidity(said ? "" : "Give a reason.");
         if (!why.reportValidity()) return;
       }
-      var yes = asking.yes;
+      var yes = asking.yes, mail = panel.querySelector("[data-ap-ask-email]");
       dropAsk(true);
-      yes(said);
+      yes(said, !!mail && !mail.closest("label").hidden && mail.checked);
     });
     panel.addEventListener("input", function (e) { if (e.target.matches("[data-ap-ask-reason]")) e.target.setCustomValidity(""); });
     panel.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); dropAsk(true); } });
   });
+  // Whom a Lock emails (segment AD7B): "3 applicants", "1 evaluator".
+  function many(n, one) { return n + " " + one + (n === 1 ? "" : "s"); }
+  // A prompt's *Email* tick, on each time it opens; none with nobody to email.
+  function askEmail(panel, n) {
+    var label = panel.querySelector("[data-ap-ask-mail]");
+    label.hidden = !n;
+    label.querySelector("input").checked = true;
+    label.querySelector("span").textContent = "Email the " + (n === 1 ? "applicant" : n + " applicants") + " affected";
+  }
+  // The applicants who can read a result of this outcome, as the cells say.
+  function readersOf(col, value) {
+    return rows.filter(function (r) {
+      if (r.dataset.appState !== "Submitted") return false;
+      var el = cellOf(r, col);
+      return !!el && !undecided(value ? value(el.closest("td")) : el.dataset.v || "");
+    }).length;
+  }
   // A release's set time (segment AD7A), "" for at once: kept on its box as
   // the field holds it, and worded as the server words it.
   function setOpens(box, at) { if (at) box.dataset.opens = at; else delete box.dataset.opens; }
@@ -541,6 +561,10 @@
       list.appendChild(li);
     });
     panel.querySelector("[data-ap-cor-kept]").hidden = !kept.length;
+    // Each applicant once, however many of their results change.
+    askEmail(panel, found.filter(function (moved) {
+      return moved[0].row.dataset.appState === "Submitted" && head[moved[0].key].querySelector("[data-to-applicants]");
+    }).map(function (moved) { return moved[0].row; }).filter(function (row, i, all) { return all.indexOf(row) === i; }).length);
   }
   // The texts applicants go on reading under a result that changes to
   // another: not those changed too, nor of one withdrawn, which hides them.
@@ -559,11 +583,11 @@
   lockBtn.addEventListener("click", function () {
     if (saving) return;
     dropAsk();
-    if (!unlocked) { base = state(); whyOff = {}; setLocked(false); said.textContent = "Unlocked: the table can be changed."; return; }
+    if (!unlocked) { base = state(); whyOff = {}; mailOff = {}; setLocked(false); said.textContent = "Unlocked: the table can be changed."; return; }
     var found = corrections();
     if (found.length) askCorrections(found); else save();
   });
-  function save(why) {
+  function save(why, mail) {
     var sent = cellChanges(), rels = relChanges(), texts = textChanges();
     // Nothing to save: a date Apply moved alone is not a change the store
     // holds, so the page as it stands is the page as saved (cold read).
@@ -580,7 +604,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent, texts: texts, releases: rels, waiting: stillWaiting(), reason: why || "" })
+      body: JSON.stringify({ revision: Number(root.dataset.apRev), cells: sent, texts: texts, releases: rels, waiting: stillWaiting(), reason: why || "", email: !!mail })
     }).then(function (r) { return r.json().then(function (got) { return [r.ok, got]; }, function () { return [false, {}]; }); })
       .then(function (got) {
         saving = false;
@@ -705,8 +729,8 @@
       if (!on && (rel.dataset.opens || !base.rels.some(function (c) { return c.box === rel && c.on; }))) { lastOpens[col] = rel.dataset.opens || ""; mark(""); return; }
       // The box moves once the prompt says so, not before.
       rel.checked = !on;
-      var panel = ask(on ? "release" : "withdraw", (on ? "Release " : "Withdraw the release of ") + name + "?", rel, function (why) {
-        if (!on) whyOff[col] = why;
+      var panel = ask(on ? "release" : "withdraw", (on ? "Release " : "Withdraw the release of ") + name + "?", rel, function (why, mail) {
+        if (!on) { whyOff[col] = why; mailOff[col] = mail; }
         var at = root.querySelector("[data-ap-opens-at]");
         mark(on && !at.disabled ? at.value : "");
       });
@@ -718,6 +742,17 @@
         var warnEl = panel.querySelector("[data-ap-ask-open]");
         warnEl.hidden = !warn;
         warnEl.textContent = warn;
+        var to = [], toA = rel.hasAttribute("data-mail-applicants"), toE = Number(rel.dataset.mailEvaluators);
+        if (toA) to.push(many(readersOf(col), "applicant"));
+        if (toE) to.push(many(toE, "evaluator"));
+        panel.querySelector("[data-ap-ask-told]").textContent = to.length
+          ? "As the table stands, it emails " + to.join(" and ") + " once it opens." + (toA ? " An applicant decided later is emailed then." : "")
+          : "It emails nobody.";
+      } else {
+        // Those who could read it: as the table was when unlocked.
+        var held = {};
+        base.cells.forEach(function (c) { if (c.td.dataset.cell === col) held[c.td.closest("tr").dataset.apApp] = c.v || ""; });
+        askEmail(panel, rel.hasAttribute("data-to-applicants") ? readersOf(col, function (td) { return held[td.closest("tr").dataset.apApp] || ""; }) : 0);
       }
     }
   });

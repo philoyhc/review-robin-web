@@ -846,6 +846,9 @@ def submit(
     # Its dossier, written at submit (series ruling, 2026-11-28).
     dossiers.for_application(session, exercise, application, person)
     session.flush()
+    from applydesk import notices  # it reads the process store, which reads this
+
+    notices.submitted(session, exercise, application)
     # Segment AD2P (ruling 82): a dossier entered at a gate is given its
     # pairs, and one now undecided loses them until it is entered again.
     from applydesk import pairs  # it reads this module's applications

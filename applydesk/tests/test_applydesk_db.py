@@ -603,3 +603,30 @@ def test_the_retired_switch_becomes_each_unsaved_exercises_seed(tmp_path: Path) 
     names = {col["name"] for col in inspect(engine).get_columns("form_card")}
     assert "shown" not in names
     assert "shown" not in {col["name"] for col in inspect(engine).get_columns("dossier_field")}
+
+
+def test_releases_made_before_emails_count_as_dealt_with(tmp_path: Path) -> None:
+    """AD7B: nothing is emailed for the past, a release still to open at the
+    migration included."""
+    url = f"sqlite:///{tmp_path / 'n.db'}"
+    config = _config(url)
+    command.upgrade(config, "ad7b1message")
+    engine = create_engine(url)
+    with engine.begin() as c:
+        for statement in (
+            "INSERT INTO exercise (id, public_id, name, sends_saved, created_at) VALUES"
+            " (1, 'saved', 'A', 1, '2026-11-01')",
+            "INSERT INTO stage (id, exercise_id, key, position, status, shown) VALUES"
+            " (1, 1, 's1', 1, 'draft', 1)",
+            "INSERT INTO outcome (id, exercise_id, stage_id, key, label) VALUES"
+            " (1, 1, 1, 'o1', 'O1'), (2, 1, 1, 'o2', 'O2')",
+            "INSERT INTO outcome_release (outcome_id, audience, released_at, opens_at) VALUES"
+            " (1, 'applicants', '2026-12-01', NULL), (2, 'applicants', '2026-12-01', '2099-01-01')",
+        ):
+            c.exec_driver_sql(statement)
+    command.upgrade(config, "head")
+    with engine.connect() as c:
+        got = c.exec_driver_sql("SELECT released_at, notified_at FROM outcome_release").all()
+    assert len(got) == 2 and all(released == notified for released, notified in got)
+    command.downgrade(config, "ad7b1message")
+    command.upgrade(config, "head")

@@ -259,7 +259,10 @@ def test_the_side_card_s_outline_and_tags(page: Page) -> None:
     card.locator('[data-em-act="save"]').click()
     card.locator("[data-em-said]").filter(has_text="Saved.").wait_for()  # the server's (AD2L)
     chip = side.locator(f'[data-em-o-chip="{OWED}"]')
+    usual = len(workflow.usual_emails("wa9juxbc2t"))  # never owed
     assert chip.text_content() == "Written"  # CSS uppercases the chip
-    assert side.locator("[data-em-counts]").inner_text() == "5 emails · 4 written · 1 owed"
+    assert side.locator("[data-em-counts]").inner_text() == (
+        f"{5 + usual} emails · {4 + usual} written · 1 owed"
+    )
     link = side.locator(".fb-o-item", has_text=OWED)
     assert link.get_attribute("href") == f"#{card.get_attribute('id')}"

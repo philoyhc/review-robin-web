@@ -22,7 +22,18 @@ from fastapi import FastAPI
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from applydesk import audit, db, email_store, messages, sample_data, workflow
+from applydesk import (
+    audit,
+    db,
+    email_store,
+    exercise_lock,
+    messages,
+    notices,
+    sample_data,
+    stages,
+    submissions,
+    workflow,
+)
 from applydesk.models import Application, Exercise, Message, Person
 from cordware.app_mail import (
     AppMailError,
@@ -102,6 +113,9 @@ def _claim(session: Session, now: datetime) -> Message | None:
                 claimed_at=now,
                 attempts=Message.attempts + 1,
                 why="",
+                # Blank until written: `messages.unwritten` tells by it.
+                subject="",
+                body="",
             )
             .returning(Message.id)
             .execution_options(synchronize_session=False)
@@ -111,31 +125,38 @@ def _claim(session: Session, now: datetime) -> Message | None:
             return session.get(Message, found, populate_existing=True)
 
 
-def _written(session: Session, row: Message, base: str) -> AppMessage:
+def _written(session: Session, row: Message, base: str, now: datetime) -> AppMessage:
     """The email, its tags filled from how things stand now, and kept on its
-    row as it goes out; `_Stop` where it cannot be. Read afresh: one put back
-    after its exercise was archived was not canceled then."""
+    row as it goes out; `_Stop` where it cannot be. Under the exercise's
+    shared lock until the caller commits, and read afresh: a Lock under way
+    is waited for, so what it changes is never sent as it was."""
     session.expire_all()
     exercise = session.get_one(Exercise, row.exercise_id)
+    exercise_lock.hold(session, exercise, shared=True)
     for at, why in ((exercise.deleted_at, "deleted"), (exercise.archived_at, "archived")):
         if at is not None:
             raise _Stop(why, messages.CANCELED)
     person = session.get_one(Person, row.person_id)
+    # Read first: what the email is about may be gone, whatever its address.
+    values = _values(session, row, exercise, person, base, now)
     row.address = (person.email or "").strip()
     if not row.address:
         raise _Stop("no_address")
     if not looks_like_address(row.address):
         raise _Stop("bad_address")
-    pair = (row.item, row.audience)
+    usual_one = row.kind in workflow.USUAL
+    pair = (row.kind if usual_one else row.item, row.audience)
     kept = email_store.templates(session, exercise.public_id).get(pair)
     usual = workflow.DEFAULT_TEMPLATES[row.kind]
     if kept is not None:
         subject, body, written = kept.subject, kept.body, kept.written
     else:  # never saved: a sample's may still be written, as its default
-        (subject, body), written = usual, workflow.sample_wrote(exercise.public_id, pair)
+        (subject, body), written = (
+            usual,
+            usual_one or workflow.sample_wrote(exercise.public_id, pair),
+        )
     if not written:
         raise _Stop("no_template")
-    values = _values(session, row, exercise, person, base)
     # A subject is one line, whatever a name holds.
     row.subject = " ".join(workflow.fill(subject, values).split())
     row.body = workflow.fill(body, values, default=body == usual[1])
@@ -147,11 +168,48 @@ def _written(session: Session, row: Message, base: str) -> AppMessage:
 
 
 def _values(
-    session: Session, row: Message, exercise: Exercise, person: Person, base: str
+    session: Session, row: Message, exercise: Exercise, person: Person, base: str, now: datetime
 ) -> dict[str, str]:
+    """What the email's tags say, as things stand ``now``; `_Stop` where
+    there is no longer anything to say."""
     application = session.get(Application, row.application_id) if row.application_id else None
+    public_id, kind = exercise.public_id, row.kind
+    outcome = change = stage = ""
+    if kind == "reminder":
+        if (
+            application is None
+            or application.state != "draft"
+            or not submissions.is_open(session, exercise, now)
+        ):
+            raise _Stop("moot", messages.CANCELED)
+        if notices.too_late(session, public_id, row.queued_at, now):
+            raise _Stop("late", messages.CANCELED)
+    elif kind != "receipt":
+        plan = stages.plan_of(public_id)
+        column = next((c for c in plan.columns if c.key == row.item), None)
+        if kind == "outcome-evaluators":
+            if not isinstance(column, stages.Outcome) or not notices.open_to_evaluators(
+                session, exercise, row.item, now
+            ):
+                raise _Stop("withdrawn", messages.CANCELED)
+            outcome = stages.counts(plan, column)
+        else:
+            outcome = notices.showing(session, exercise, row.item, row.application_id or 0, now)
+            if kind == "correction":
+                if application is None or application.state != "submitted":
+                    raise _Stop("withdrawn", messages.CANCELED)
+                change = "corrected" if outcome else "withdrawn"
+                outcome = outcome or "none"
+            elif not outcome:
+                raise _Stop("withdrawn", messages.CANCELED)
+        stage = notices.stage_name(session, exercise, plan, row.item)
     return {
         "applicant_name": person.label,
+        "evaluator_name": person.label,
+        "closes": stages.closes_text(public_id) if kind == "reminder" else "",
+        "stage_name": stage,
+        "outcome": outcome,
+        "change": change,
         "exercise_name": exercise.name or exercise.public_id,
         "application_id": application.public_id if application is not None else "",
         "exercise_url": f"{base}/me/exercises/{exercise.public_id}",
@@ -181,7 +239,7 @@ def _send(session: Session, row: Message, mailer: AppSender, base: str, now: dat
     if sample_data.is_sample(public_id) and not isinstance(mailer, FakeAppMailer):
         return _end(session, row, messages.CANCELED, "sample")
     try:
-        message = _written(session, row, base)
+        message = _written(session, row, base, now)
         session.commit()  # what is about to go, before it goes
     except _Stop as stop:
         return _end(session, row, stop.state, stop.why)
@@ -192,7 +250,8 @@ def _send(session: Session, row: Message, mailer: AppSender, base: str, now: dat
     try:
         mailer.send_mail(message)
     except AppMailError as error:
-        if error.step != "send" or error.kind == "throttled":
+        # Turned away whole, mailbox and all, or for now: not this email.
+        if error.step != "send" or error.kind in ("throttled", "unauthorized", "forbidden"):
             return _later(session, row, now)
         if error.kind in ("network", "server"):
             return _end(session, row, messages.MAYBE, "broke")
@@ -212,9 +271,12 @@ def run_pass(
     sender: Callable[[], AppSender],
     base: str,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    stopping: Callable[[], bool] = lambda: False,
 ) -> Counter[str]:
-    """Send what is due, as many as the minute allows; how each ended. Ends
-    early when the mail service is busy: the rest would only be refused too.
+    """Queue what the time alone causes (`notices.due`), then send what is
+    due, as many as the minute allows; how each ended. Ends
+    early when the mail service is busy, as the rest would only be refused too,
+    or when the server is ``stopping``.
     Nothing is claimed while the mail service is not set up, so nothing
     fails for it."""
     now = clock()
@@ -225,6 +287,8 @@ def run_pass(
         .execution_options(synchronize_session=False)
     )
     session.commit()
+    notices.due(session, now)
+    now = clock()  # what was just queued is due
     due = select(Message.id).where(Message.state == messages.WAITING, Message.due_at <= now)
     if session.scalar(due.limit(1)) is None:
         session.rollback()
@@ -232,7 +296,7 @@ def run_pass(
     session.rollback()
     mailer = sender()  # raises, logged by the host, where it is not set up
     ended: Counter[tuple[int, str]] = Counter()
-    while (row := _claim(session, clock())) is not None:
+    while not stopping() and (row := _claim(session, clock())) is not None:
         exercise_id = row.exercise_id
         state = _send(session, row, mailer, base, clock())
         ended[exercise_id, state] += 1
@@ -251,12 +315,12 @@ def run_pass(
     return Counter({s: sum(n for (_, t), n in ended.items() if t == s) for _, s in ended})
 
 
-def one_pass(app: FastAPI) -> Counter[str]:
+def one_pass(app: FastAPI, stopping: Callable[[], bool] = lambda: False) -> Counter[str]:
     if holding(app):
         return Counter()
     session = db.new_session()
     try:
-        return run_pass(session, app_mailer, _base(app))
+        return run_pass(session, app_mailer, _base(app), stopping=stopping)
     finally:
         session.close()
 
@@ -267,7 +331,7 @@ async def run_forever(app: FastAPI, every: float, stop: asyncio.Event) -> None:
     down, must not stop Apply Desk."""
     while not stop.is_set():
         try:
-            ended = await asyncio.to_thread(one_pass, app)
+            ended = await asyncio.to_thread(one_pass, app, stop.is_set)
             if ended:
                 log.info(
                     "mail clock pass", extra={"event": "applydesk.mail_pass", "ended": dict(ended)}

@@ -83,6 +83,12 @@ Spec: a new "The Messages page" in `applydesk/spec/applications.md`, and "Emails
 
 - The clock only sends. No state of an exercise depends on it, which keeps AD3's reason for having none.
 - A copy of Utilities' clock and claim, not a shared module: three small loops do not yet justify one, and the host must not learn about exercises.
+- An applicant first decided after the release opened is emailed then: otherwise nobody would tell them. *(2027-01-01)*
+- Someone with a dossier and no application gets no outcome email: they have no page to read the result on. *(2027-01-01)*
+- Evaluators are those paired at a sent gate since the outcome before, once each. *(2027-01-01)*
+- A release set before this segment for a later time sends no notices unless its time is set again: its operator was told that no email is sent. Someone first decided in it afterwards is emailed then, as in any. *(2027-01-01)*
+- Someone whose application was in draft when a result's email went is told once they submit again, unless they have had an email about it. *(2027-01-01, cold read)*
+- A mailbox or a sign-in the mail service refuses (401, 403) is tried again like a busy one: it is not a refusal of that email. *(2027-01-01, cold read)*
 - The setting is per server, not per exercise: Process's *Send email* ticks already choose per exercise.
 
 ## Blast radius (measured)
@@ -97,6 +103,10 @@ Taken 2026-12-31 at `3172e8c40`.
 | Modules on recorded changes | 4 | `grep -rlE "ExerciseChange\|changes\.(untold\|concerning)" applydesk/*.py` |
 | Files naming the simulated send's log | 2 | `grep -rlE "applydesk-rr-log" applydesk/templates applydesk/tests applydesk/spec` |
 | Files drawing the timeline | 9 | `grep -rlE "_timeline.html\|timeline\.of" applydesk --include=*.py --include=*.html` |
+
+## Status
+
+- **First `diff-reviewer` read, at rung 3's boundary** (2027-01-01; base `198da9b1a`): six defects, all reproduced and fixed in rung 3, and two notes. The worst: an email written while a *Lock* was still open said the old result, and no correction followed; and a result withdrawn then given again before the clock ran was two emails. The next read's base is the `main` SHA after rung 3 merges.
 
 ## PR ladder
 
@@ -127,7 +137,7 @@ Then the trial in 24A Item 2, on the whole segment: the agent's run and review s
 ## Open questions
 
 - R1 to R9: ruled 2026-12-31, as recommended.
-- A release waiting for its time, to which Process then adds an email nobody has written: it opens today with that email unwritten, as only *Lock* checks. Hold it, or send without that email? The author, before the rung that sends outcome emails.
+- A release waiting for its time, to which Process then adds an email nobody has written. Built as recommended, unless the author says otherwise: the release opens on time, the email is *Not sent: its wording is not written*, and the operator writes it and presses *Try ticked again*.
 - When to switch the clock on for a server: the author, after the check on Azure.
 
 ## Out of scope

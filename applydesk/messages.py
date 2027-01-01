@@ -14,7 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, Select, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -41,7 +41,7 @@ STATES: dict[str, tuple[str, str]] = {
 }
 #: The states *Try ticked again* works on.
 AGAIN = (MAYBE, NOT_SENT)
-KINDS: dict[str, str] = {"receipt": "Receipt"}
+KINDS = workflow.KIND_LABELS
 #: Why one is where it is, by the key its row keeps.
 WHY: dict[str, str] = {
     "": "",
@@ -54,6 +54,10 @@ WHY: dict[str, str] = {
     "stopped": "The server stopped while it was being handed over. Ask them before trying again.",
     "failed": "Something went wrong before it was handed over",
     "sample": "A sample exercise emails nobody",
+    "withdrawn": "The result was withdrawn first, or the application was",
+    "replaced": "A later email about the same result went instead",
+    "moot": "The application was no longer a draft, or the form had closed",
+    "late": "Its time had passed by over a day before it could go",
     "archived": "The exercise was archived first",
     "deleted": "The exercise was deleted first",
 }
@@ -77,7 +81,7 @@ def _now() -> datetime:
 # --- Queuing -----------------------------------------------------------------
 
 
-def _queue(session: Session, row: Message) -> bool:
+def queue(session: Session, row: Message) -> bool:
     """Add ``row`` unless its occasion was queued before, by whichever
     server; whether it was added. Flushes."""
     try:
@@ -98,7 +102,7 @@ def receipt(
     transaction, so there is none for one that fails."""
     saved = email_store.sends(session, exercise.public_id)
     if workflow.ticked(saved, exercise.public_id, "receipt", workflow.APPLICANTS):
-        _queue(
+        queue(
             session,
             Message(
                 exercise_id=exercise.id,
@@ -113,14 +117,40 @@ def receipt(
 
 
 def cancel(session: Session, exercise: Exercise, why: str) -> None:
-    """What the exercise has waiting will not go: it was archived or deleted,
-    in the caller's transaction. One a server holds already goes."""
+    """What the exercise has waiting will not go: it was archived or
+    deleted."""
+    stop(session, why, Message.exercise_id == exercise.id)
+
+
+def stop(session: Session, why: str, *which: ColumnElement[bool]) -> None:
+    """The waiting emails ``which`` names will not go, in the caller's
+    transaction. One a server holds already goes."""
     session.execute(
         update(Message)
-        .where(Message.exercise_id == exercise.id, Message.state == WAITING)
+        .where(Message.state == WAITING, *which)
         .values(state=CANCELED, why=why, finished_at=_now())
         .execution_options(synchronize_session=False)
     )
+
+
+def put_back(session: Session, occasion: str) -> bool:
+    """An email canceled before it went waits again; whether it was one."""
+    at = _now()
+    found = session.execute(
+        update(Message)
+        .where(Message.occasion == occasion, Message.state == CANCELED)
+        .values(state=WAITING, why="", attempts=0, queued_at=at, due_at=at, finished_at=None)
+        .returning(Message.id)
+        .execution_options(synchronize_session=False)
+    ).all()
+    return bool(found)
+
+
+def unwritten() -> ColumnElement[bool]:
+    """An email that will still be written from how things then stand:
+    waiting, or held by a server that has yet to read them. Asked under the
+    exercise's full lock, which the writing waits for."""
+    return or_(Message.state == WAITING, and_(Message.state == SENDING, Message.body == ""))
 
 
 def try_again(session: Session, public_id: str, ids: Iterable[int], actor: Person | None) -> int:
@@ -138,7 +168,7 @@ def try_again(session: Session, public_id: str, ids: Iterable[int], actor: Perso
             Message.id.in_(set(ids)),
             Message.state.in_(AGAIN),
         )
-        .values(state=WAITING, why="", attempts=0, due_at=at, finished_at=None)
+        .values(state=WAITING, why="", attempts=0, queued_at=at, due_at=at, finished_at=None)
         .returning(Message.id)
         .execution_options(synchronize_session=False)
     ).all()
