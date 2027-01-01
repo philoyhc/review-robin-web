@@ -4,12 +4,12 @@ takes it off the list again."""
 
 from __future__ import annotations
 
-import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,6 +23,7 @@ from applydesk import (
     exercises,
     form_store,
     local_seed,
+    mail_clock,
     operators,
     process_store,
     sample_data,
@@ -38,10 +39,12 @@ from applydesk.models import (
     ExerciseChange,
     FormVersion,
     Invitee,
+    Message,
     Person,
 )
 from applydesk.models import Stage as StageRow
 from applydesk.tests._host import host_with
+from cordware.app_mail import FakeAppMailer
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
 
@@ -202,9 +205,7 @@ def test_results_expected_concerns_those_who_submitted(grant: str) -> None:
     assert changes.concerning(grant, draft) == () == changes.concerning(grant, None)
     home = _client().get(f"{LOBBY}/{grant}").text
     assert "Changes for applicants" in home and "concerns 4 people" in home
-    # Scaffold (segment AD7B): both are off, and say why.
-    for name in ("send", "none"):
-        assert re.search(rf"<button[^>]* disabled title=[^>]* data-changes-{name}>", home)
+    assert "data-changes-send" in home and "data-changes-none" in home
 
 
 def test_a_change_moved_back_leaves_the_list_and_the_audit_keeps_both(grant: str) -> None:
@@ -557,3 +558,99 @@ def test_a_close_with_every_result_released_is_none(grant: str) -> None:
     with _writing() as session:
         exercises.reopen(session, grant, OWNER)
     assert _texts(grant) == []
+
+
+# --- Telling people (segment AD7B) ---------------------------------------------
+
+
+def _marks(public_id: str) -> list[str]:
+    return [c.mark for c in changes.untold(public_id)]
+
+
+def _press(public_id: str, act: str, marks: list[str]) -> str:
+    """One of the card's two buttons; what Home then says it did."""
+    reply = _client().post(f"{LOBBY}/{public_id}/changes/{act}", data={"change": marks})
+    assert reply.status_code == 303
+    return parse_qs(urlsplit(reply.headers["location"]).query)["changes_said"][0]
+
+
+def _sent() -> dict[int, str]:
+    """The body of what the clock sends each person; each gets one."""
+    mailer = FakeAppMailer()
+    with _writing() as session:
+        mail_clock.run_pass(session, lambda: mailer, "https://desk.example.edu/applydesk")
+        gone = session.scalars(select(Message).where(Message.state == "sent")).all()
+        found = {m.person_id: m.body for m in gone}
+    assert len(found) == len(mailer.sent)
+    return found
+
+
+def test_everyone_concerned_gets_one_email_of_what_concerns_them(grant: str) -> None:
+    assert _lock(grant, expected="March 2027").status_code == 200
+    _move_end(grant, timedelta(days=2))
+    assert _press(grant, "email", _marks(grant)) == "told"
+    assert changes.untold(grant) == ()
+    sent = _sent()
+    submitted, drafts = _people(grant, "submitted"), _people(grant, "draft")
+    assert set(sent) == {*submitted, *drafts}
+    both, one = sent[submitted[0]], sent[drafts[0]]
+    assert "- Results expected set to “March 2027”" in both and "- Closing date moved" in both
+    assert "Results expected" not in one and "- Closing date moved" in one
+    # Still on their page; a further move is a change from what they were told.
+    assert len(changes.concerning(grant, submitted[0])) == 2
+    assert _lock(grant, expected="April 2027").status_code == 200
+    assert _texts(grant) == ["Results expected changed from “March 2027” to “April 2027”"]
+
+
+def test_nothing_to_send_emails_nobody_and_leaves_their_page(grant: str) -> None:
+    assert _lock(grant, expected="March 2027").status_code == 200
+    assert _press(grant, "dismiss", _marks(grant)) == "dismissed"
+    assert changes.untold(grant) == () and _sent() == {}
+    assert len(changes.concerning(grant, _people(grant, "submitted")[0])) == 1
+    home = _client().get(f"{LOBBY}/{grant}?changes_said=dismissed").text
+    assert "Nobody was emailed" in home and "data-changes-send" not in home
+
+
+@pytest.mark.parametrize("act", ["email", "dismiss"])
+def test_a_page_that_listed_something_else_tells_nobody(grant: str, act: str) -> None:
+    assert _lock(grant, expected="March 2027").status_code == 200
+    listed = _marks(grant)
+    assert _lock(grant, expected="April 2027").status_code == 200
+    assert _press(grant, act, listed) == _press(grant, act, []) == "stale"
+    assert _lock(grant, expected="March 2027").status_code == 200
+    assert _press(grant, act, listed) == "stale"  # the same again, changed since
+    assert len(_texts(grant)) == 1 and _sent() == {}
+    assert _press(grant, act, _marks(grant)) != "stale"
+    assert _press(grant, act, listed) == "stale"  # told once
+
+
+def test_someone_who_withdraws_first_is_not_emailed(grant: str) -> None:
+    assert _lock(grant, expected="March 2027").status_code == 200
+    who = _people(grant, "submitted")[0]
+    assert _press(grant, "email", _marks(grant)) == "told"
+    with _writing() as session:
+        mine = select(Application).where(Application.person_id == who)
+        for a in session.scalars(mine):
+            a.state = "withdrawn"
+    assert who not in _sent()
+    with _writing() as session:
+        row = session.scalars(select(Message).where(Message.person_id == who)).one()
+        assert (row.state, row.why) == ("canceled", "unconcerned")
+
+
+def test_a_close_is_told_once_closed_but_not_once_archived(grant: str) -> None:
+    early = {"anyway": "1", "reason": "Called off"}
+    assert _client().post(f"{LOBBY}/{grant}/close", data=early).status_code == 303
+    marks = _marks(grant)
+    assert _press(grant, "email", marks) == "told"
+    bodies = list(_sent().values())
+    assert len(bodies) == 6 and all("closed before all its results" in b for b in bodies)
+    assert not any("Called off" in b for b in bodies)
+    again = f"{LOBBY}/{grant}/messages/again"
+    assert _client().post(again, data={"email": "1"}).status_code == 303
+    with _writing() as session:
+        row = session.scalars(select(Exercise).where(Exercise.public_id == grant)).one()
+        row.archived_at = datetime.now(UTC)
+    assert _client().post(again, data={"email": "1"}).status_code == 409
+    asked = _client().post(f"{LOBBY}/{grant}/changes/email", data={"change": marks})
+    assert asked.status_code == 409

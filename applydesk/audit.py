@@ -153,6 +153,9 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # Segment AD7B: what one pass of the mail clock sent, and *Try ticked again*.
     "exercise.emails_sent": EventSchema(_EXERCISE | {"counts"}),
     "exercise.emails_retried": EventSchema(_EXERCISE | {"counts"}),
+    # Segment AD7B: Home's *Email everyone concerned* and *Nothing to send*.
+    "exercise.changes_told": EventSchema(_EXERCISE | {"counts"}),
+    "exercise.changes_dismissed": EventSchema(_EXERCISE | {"counts"}),
     # Segment AD2V: the Visibility page's views saved (ruling 79).
     "exercise.visibility_saved": EventSchema(_EXERCISE | {"counts", "context"}),
     "exercise.visibility_seeded": EventSchema(_EXERCISE | {"counts"}),

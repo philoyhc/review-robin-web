@@ -423,7 +423,7 @@ def test_dossiers_carries_whom_each_release_emails(client: TestClient) -> None:
 
 
 def test_the_corrected_template_is_never_owed(client: TestClient) -> None:
-    (email,) = workflow.usual_emails(MODEL)
+    email = next(e for e in workflow.usual_emails(MODEL) if e.item == "correction")
     assert email.ok and email.usual and email not in workflow.emails(MODEL)
     page = client.get(f"/applydesk/operator/exercises/{MODEL}/emails").text
     assert email.name in page and "Until you save your own" in page

@@ -202,7 +202,8 @@ class ExerciseChange(Base):
     knew and what it is now, when it first moved from that (``since``), when
     and by whom it last moved. One entry per
     kind (a closing date moved back, its ``before`` and ``after`` alike, apart)
-    until it is told, or dismissed with *Nothing to send* (AD7)."""
+    until it is told (those told together share their ``told_at``), or dismissed
+    with *Nothing to send* (segment AD7B)."""
 
     __tablename__ = "exercise_change"
     __table_args__ = (

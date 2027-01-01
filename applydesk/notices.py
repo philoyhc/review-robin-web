@@ -1,6 +1,6 @@
-"""The emails a result and a closing date cause (segment AD7B, rung 3):
-outcome notices once a release opens, a notice that a result was corrected or
-withdrawn, and the reminder to drafts.
+"""The emails an exercise's own events cause (segment AD7B): outcome notices
+once a release opens, a notice that a result was corrected or withdrawn, the
+reminder to drafts, and what changed in the exercise.
 
 A release opened by *Lock* queues its notices in that Lock (`opened`); one set
 for later, and the reminders, are found by the mail clock (`due`). An
@@ -21,19 +21,24 @@ from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from applydesk import (
+    audit,
+    changes,
     clock,
     email_store,
     exercise_lock,
     messages,
+    panels_store,
     process_store,
     sample_data,
     stages,
+    standing,
     workflow,
 )
 from applydesk.models import (
     Application,
     Dossier,
     Exercise,
+    ExerciseChange,
     Gate,
     Message,
     Outcome,
@@ -41,6 +46,7 @@ from applydesk.models import (
     OutcomeRelease,
     OutcomeValue,
     Pair,
+    Person,
     ResultChange,
 )
 from applydesk.models import Stage as StageRow
@@ -408,6 +414,94 @@ def withdrawn(session: Session, exercise: Exercise, outcome: str) -> None:
         "withdrawn",
         Message.exercise_id == exercise.id,
         Message.item == outcome,
+    )
+
+
+# --- Changes to the exercise --------------------------------------------------
+
+
+class Stale(Exception):
+    """The changes waiting are not those the page listed."""
+
+
+def _waiting(
+    session: Session, public_id: str, marks: Collection[str]
+) -> tuple[Exercise, list[ExerciseChange]]:
+    """The exercise, locked, and its changes waiting, where they are the ones
+    the page listed (``marks``); `Stale` where not."""
+    exercise = panels_store.lock(session, public_id)
+    if exercise.archived_at is not None:
+        raise email_store.Refused(standing.ARCHIVED.message, key=standing.ARCHIVED.key)
+    _, found = changes.waiting(session, public_id)
+    if not found or {changes.mark(c) for c in found} != set(marks):
+        raise Stale
+    return exercise, found
+
+
+def tell(session: Session, public_id: str, marks: Collection[str], actor: Person | None) -> int:
+    """*Email everyone concerned*: one email to each person a waiting change
+    concerns, and the changes are told. How many were queued. Works on a
+    closed exercise, whose close may be the news. Flushes."""
+    exercise, found = _waiting(session, public_id, marks)
+    now = datetime.now(UTC)
+    batch = max(c.id for c in found)
+    who = set[int]().union(*(changes.concerned(session, exercise, c) for c in found))
+    for c in found:
+        c.told_at = now
+    queued = sum(
+        messages.queue(
+            session,
+            Message(
+                exercise_id=exercise.id,
+                person_id=person_id,
+                kind="change",
+                item=str(batch),
+                audience=workflow.APPLICANTS,
+                occasion=f"change:{batch}:{person_id}",
+            ),
+        )
+        for person_id in sorted(who)
+    )
+    audit.write_event(
+        session,
+        event_type="exercise.changes_told",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(changes=len(found), emails=queued),
+    )
+    session.flush()
+    return queued
+
+
+def dismiss(session: Session, public_id: str, marks: Collection[str], actor: Person | None) -> None:
+    """*Nothing to send*: the waiting changes leave Home, emailing nobody."""
+    exercise, found = _waiting(session, public_id, marks)
+    now = datetime.now(UTC)
+    for c in found:
+        c.dismissed_at = now
+    audit.write_event(
+        session,
+        event_type="exercise.changes_dismissed",
+        actor=actor,
+        exercise=exercise,
+        payload=audit.counts(changes=len(found)),
+    )
+    session.flush()
+
+
+def changes_for(session: Session, exercise: Exercise, batch: int, person_id: int) -> str:
+    """What one email says changed: those told together with change ``batch``
+    that still concern the person, oldest first, one to a line; else empty."""
+    told_at = select(ExerciseChange.told_at).where(ExerciseChange.id == batch).scalar_subquery()
+    found = session.scalars(
+        select(ExerciseChange)
+        .where(ExerciseChange.exercise_id == exercise.id, ExerciseChange.told_at == told_at)
+        .order_by(ExerciseChange.changed_at, ExerciseChange.id)
+    ).all()
+    return "\n".join(
+        f"- {changes.text(c, exercise.timezone)}"
+        for c in found
+        if person_id in changes.concerned(session, exercise, c)
     )
 
 

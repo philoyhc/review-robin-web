@@ -116,6 +116,7 @@ EMAIL_FIELDS: dict[str, tuple[str, ...]] = {
         "exercise_url",
         "help_contact",
     ),
+    "change": ("applicant_name", "exercise_name", "changes", "exercise_url", "help_contact"),
 }
 
 #: Each kind's name, as the Emails side card lists a tag's kinds.
@@ -125,6 +126,7 @@ KIND_LABELS: dict[str, str] = {
     "outcome-applicants": "Outcome · Applicants",
     "outcome-evaluators": "Outcome · Evaluators",
     "correction": "Result changed",
+    "change": "Exercise changed",
 }
 
 
@@ -138,6 +140,7 @@ TAG_HELP: dict[str, str] = {
     "closes": "when the form closes",
     "stage_name": "the stage's name",
     "change": "“corrected” or “withdrawn”",
+    "changes": "what changed, one to a line",
     "outcome": "the outcome (to evaluators, its tally; “none” once withdrawn)",
     "exercise_url": "the link to the exercise's page",
     "help_contact": "the exercise's help contact",
@@ -176,6 +179,11 @@ DEFAULT_TEMPLATES: dict[str, tuple[str, str]] = {
         " $exercise_name, $application_id, has been $change.\n\nYour result is now:"
         " $outcome.\n\nMore at $exercise_url\n\nQuestions? Contact $help_contact.",
     ),
+    "change": (
+        "$exercise_name: something has changed",
+        "Dear $applicant_name,\n\nThis has changed in $exercise_name:\n\n$changes\n\nMore at"
+        " $exercise_url\n\nQuestions? Contact $help_contact.",
+    ),
 }
 
 
@@ -192,6 +200,7 @@ USUAL: dict[str, tuple[str, str]] = {
         "Results: Corrected or withdrawn",
         "When you correct or withdraw a released result and tick its email",
     ),
+    "change": ("Exercise: Something changed", "When you press Email everyone concerned on Home"),
 }
 
 #: What each sample exercise's Process says emails whom: (item, audience).
@@ -624,13 +633,13 @@ def emails(exercise_id: str) -> tuple[Email, ...]:
 
 
 def usual_emails(exercise_id: str) -> tuple[Email, ...]:
-    """The templates Process does not tick (``USUAL``), where the exercise
-    has an outcome: always written, as the default until saved."""
-    if not any(isinstance(c, stages.Outcome) for c in stages.plan_of(exercise_id).columns):
-        return ()
+    """The templates Process does not tick (``USUAL``): always written, as
+    the default until saved. A corrected result's needs an outcome."""
+    outcomes = any(isinstance(c, stages.Outcome) for c in stages.plan_of(exercise_id).columns)
     return tuple(
         Email(f"{name} · {APPLICANTS}", when, True, item, APPLICANTS)
         for item, (name, when) in USUAL.items()
+        if outcomes or item != "correction"
     )
 
 
@@ -694,6 +703,8 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
         "closes": stages.closes_text(exercise.public_id),
         "stage_name": stage.label if stage else "",
         "change": "corrected",
+        "changes": "- Results expected set to “March 2027”\n"
+        "- The application form's questions changed",
         "outcome": (
             stages.counts(plan, outcome)
             if outcome and email.audience == EVALUATORS

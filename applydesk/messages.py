@@ -58,6 +58,7 @@ WHY: dict[str, str] = {
     "replaced": "A later email about the same result went instead",
     "moot": "The application was no longer a draft, or the form had closed",
     "late": "Its time had passed by over a day before it could go",
+    "unconcerned": "It no longer concerned them: withdrawn, taken off or back in draft",
     "archived": "The exercise was archived first",
     "deleted": "The exercise was deleted first",
 }

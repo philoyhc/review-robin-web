@@ -2,8 +2,7 @@
 
 > **Built:** every page below, on the database, behind a real check of who may
 > reach it. Exercises Diagnostics and System Status are scaffolds. Emails
-> go where a server's mail clock is on, those about a change to the exercise and to
-> invite evaluators aside ("The Messages page"). What is still sample data is listed at the top of
+> go where a server's mail clock is on, those to invite evaluators aside ("The Messages page"). What is still sample data is listed at the top of
 > `applydesk/spec/architecture.md`. A made exercise ("Ordinary exercises") is a row in the database like
 > any other, and its gates reach the real Review Robin; a sample's are simulated
 > ("The Evaluations page").
@@ -83,6 +82,7 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/evaluations/<gate>/<kind>.csv` | One of the files a gate is sent with: `reviewers`, `reviewees`, `relationships` or `settings`; 404 for any other kind, a Draft exercise, or where the gate's page is |
 | `…/<id>/messages` | Messages: the exercise's emails ("The Messages page"); its timeline cards are a scaffold, inert |
 | `…/<id>/messages/again` | Post: *Try ticked again* |
+| `…/<id>/changes/email`, `…/<id>/changes/dismiss` | Posts: Home's *Email everyone concerned* and *Nothing to send* ("Changes for applicants") |
 | `…/<id>/extract` | Extract data: the download cards |
 | `…/<id>/extract/<file>` | One download (see Extract data, "The route") |
 | `/admin/exercises` | Admin → Exercises Diagnostics: the exercises, a scaffold (Admins and the super-admin) |
@@ -1185,7 +1185,7 @@ archived exercise has no such card.
   and every download still works, under a line saying *Exercise closed*, and any
   change is refused (`applydesk/standing.py`, asked by each operator's store under its lock,
   and by the pages' own check). *Duplicate settings only* still copies it, and Messages'
-  *Try ticked again* still works.
+  *Try ticked again* and Home's two buttons for *Changes for applicants* still work.
 - Its application form is *Closed* with it and cannot be opened; nobody can start,
   save, submit or withdraw an application; evaluators of a gate whose results are
   not in lose its dossiers, keeping what a released outcome opened to them.
@@ -1221,15 +1221,22 @@ exercise once its form has opened, though the form be taken off the timeline sin
   A further move starts an entry of its own; while the date stands moved, the
   *again* line is not shown.
 - **Home** lists them on a **Changes for applicants** card, above *Close
-  exercise*: what changed, when, by whom, and how many people it concerns. No
-  card shows with none. The applicant's exercise page lists those that concern
+  exercise*: what changed, when, by whom, and how many people it concerns. With none
+  listed the card shows only to say what its button just did. The applicant's exercise page lists those that concern
   the reader under *What has changed*, without who made them or a close's reason.
 - **A closing date** is listed only while it governs: not once the form is
   closed by hand or the exercise is closed, nor while its stage is in draft or
   the form is off the timeline. It
   stays listed after the date passes.
-- **Nothing is emailed.** AD7 sends what is not yet told and marks it told
-  (`told_at`), or an operator dismisses it (`dismissed_at`); nothing sets either yet.
+- ***Email everyone concerned*** (`notices.tell`) queues one email to each
+  person a listed change concerns, from the *Something changed* template,
+  listing only what concerns them, and marks the changes told. Someone who
+  withdraws before theirs is written is not emailed.
+- ***Nothing to send*** asks first, then clears the list and emails nobody.
+- Either way the list clears, the changes stay on the exercise page of those
+  they concern, and a further change is measured from there. Neither acts
+  where the list has changed since the page opened: it says so. A closed
+  exercise allows both, as its close may be the news; an archived one neither.
 
 ### The timeline
 
@@ -3226,11 +3233,12 @@ timeline order (`workflow.emails`). A line above them says Process ticks
 which items email whom, that evaluators' invitations and reminders for a
 linked gate come from Apply Desk (AD7; Review Robin sends none).
 
-After them comes one Process does not tick, where the exercise has an outcome
-(`workflow.usual_emails`, segment AD7B): *Results: Corrected or withdrawn ·
-Applicants*. It starts from its default, so it is always *Written* and never
-holds anything back; its card says the text shown is sent until another is
-saved, and a save with no subject or no body is refused (400).
+After them come those Process does not tick (`workflow.usual_emails`, segment
+AD7B): *Results: Corrected or withdrawn · Applicants*, where the exercise has
+an outcome, and *Exercise: Something changed · Applicants*. Each starts from
+its default, so it is always *Written* and never holds anything back; its card
+says the text shown is sent until another is saved, and a save with no subject
+or no body is refused (400).
 
 - **Each card** is named for its email, `em-<item>-<audience>`
   (`workflow.email_anchor`), so a link reaches it wherever it falls; its
@@ -3251,11 +3259,13 @@ saved, and a save with no subject or no body is refused (400).
 - **A card**: the template's name with a *Written* or
   *Owed* chip; when it goes (*When an application is submitted*, *To
   drafts, 7 days before the form closes*, *When <outcome> is released*, *When
-  you correct or withdraw a released result and tick its email*);
+  you correct or withdraw a released result and tick its email*, *When you
+  press Email everyone concerned on Home*);
   then *Subject* and *Body*, both editable. A template written in the
   sample shows its kind's default; an owed one starts empty.
 - **Its kind** (`Email.kind`): *receipt*, *reminder*, an outcome to
-  applicants, an outcome to evaluators, or *Result changed*. The kind sets the template's
+  applicants, an outcome to evaluators, *Result changed* or *Exercise
+  changed*. The kind sets the template's
   default (`workflow.DEFAULT_TEMPLATES`).
 - **Save**, each card's own (ruling 23; the page has none): on while the
   card differs from what it last saved, an *Unsaved changes* marker beside
@@ -3304,6 +3314,8 @@ saved, and a save with no subject or no body is refused (400).
   outcome's tally; no applicant tag, so a blind exercise's names no one.
   *Result changed*: an outcome to applicants' with `$application_id` and
   `$change`, *corrected* or *withdrawn*; once withdrawn, `$outcome` is *none*.
+  *Exercise changed*: `$applicant_name`, `$exercise_name`, `$changes` (one to a
+  line), `$exercise_url`, `$help_contact`.
   *Insert field*, on each card, is a menu of the kind's tags, each with
   what it stands for (`workflow.TAG_HELP`), and an *Insert* button, as tall
   as the menu and in line with it, which
@@ -3330,9 +3342,6 @@ saved, and a save with no subject or no body is refused (400).
   value in the sample (a draft has no application) shows dimmed. Another
   kind's tag shows marked.
   It follows the card as it is typed.
-- **Empty**: an exercise with no outcome, owing no template, shows one card, *No emails yet*,
-  saying each email ticked on Process is listed here as a template to
-  write.
 
 ## The Messages page
 
@@ -3354,10 +3363,14 @@ exercise has queued, newest first, 50 a page. The server draws it
     person paired at a sent gate since the outcome before it.
 
   And *Result changed*, when a result an applicant could read is corrected or
-  withdrawn and the prompt's *Email* is ticked. A release made before these
+  withdrawn and the prompt's *Email* is ticked; and *Exercise changed*, when an
+  operator presses *Email everyone concerned* on Home ("Changes for
+  applicants"). A release made before these
   notices existed, or set before them for a later time, sends none to those
   already decided in it, unless its time is set again.
-- **An email says how things stand when it is written.** A result corrected
+- **An email says how things stand when it is written**, except that *Exercise
+  changed* gives each change as it was told: one made since is a new entry on
+  Home. A result corrected
   while its notice waits goes corrected, with no second email; one withdrawn and
   given again before either email goes is one email. One withdrawn,
   or whose application was, is canceled, as is a reminder to a draft since

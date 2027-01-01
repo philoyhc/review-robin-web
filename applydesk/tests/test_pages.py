@@ -1532,8 +1532,10 @@ def test_a_blank_draft_s_empty_states_are_one_block(
     assert '<div class="ap-wrap" hidden>' in dossiers and "<td colspan=" not in dossiers
     # One empty message: the no-gates foot line waits for rows (AD1R read).
     assert 'class="ap-foot"' not in dossiers
+    # Emails always lists what Process does not tick (segment AD7B).
     monkeypatch.setattr(workflow, "emails", lambda ex: ())
-    assert _empties(client.get(f"{base}/emails").text) == [("No emails yet", [f"{base}/process"])]
+    page = client.get(f"{base}/emails").text
+    assert _empties(page) == [] and "Exercise: Something changed" in page
     # A draft that has gates but no applications links its own pages.
     assert _empties(client.get(f"/applydesk/operator/exercises/{DRAFT}/dossiers").text) == [
         ("No applications yet", [f"/applydesk/operator/exercises/{DRAFT}"])

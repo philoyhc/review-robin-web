@@ -1,6 +1,7 @@
 """Changes to a published exercise that people are told about (segment
 AD3, R5 and R6): recorded here, shown on the applicant's exercise page
-and on Home. Nothing is sent: AD7 emails what is not yet told.
+and on Home, whose *Email everyone concerned* emails what is not yet told
+(`notices.tell`, segment AD7B), or whose *Nothing to send* drops it from there.
 
 A kind has at most one entry not yet told. A further change to it before
 then updates that entry, whose ``before`` stays what people last knew, and
@@ -41,12 +42,21 @@ CLOSED = "closed"
 @dataclass(frozen=True)
 class Entry:
     """One change as the pages list it. ``by`` and ``people``, how many it
-    concerns, are Home's."""
+    concerns, are Home's, as is ``mark``, which a post names to say what its
+    page listed."""
 
     text: str
     when: str
     by: str = ""
     people: int = 0
+    mark: str = ""
+
+
+def mark(change: ExerciseChange) -> str:
+    """The entry as it stands: a further change to it makes another, though
+    it comes back to the same value."""
+    at = clock.aware(change.changed_at).timestamp()
+    return f"{change.id}.{at}.{change.before}.{change.after}"
 
 
 def _form_stage(session: Session, exercise: Exercise) -> Stage | None:
@@ -125,7 +135,7 @@ def note(
     entry.changed_at = now
     entry.changed_by_id = actor.id if actor is not None else None
     session.flush()
-    if _is_back(entry) and not (kind == CLOSING_DATE and _concerned(session, exercise, entry)):
+    if _is_back(entry) and not (kind == CLOSING_DATE and concerned(session, exercise, entry)):
         session.delete(entry)
         session.flush()
     audit.write_event(
@@ -154,7 +164,7 @@ def note_reopened(session: Session, exercise: Exercise, actor: Person | None) ->
         note(session, exercise, CLOSED, "closed", "open", actor)
 
 
-def _concerned(session: Session, exercise: Exercise, change: ExerciseChange) -> set[int]:
+def concerned(session: Session, exercise: Exercise, change: ExerciseChange) -> set[int]:
     """Who the change concerns (R5): those with an application now submitted
     or in draft, begun before it, whatever they have done since; for *Results
     expected*, those with one now submitted, first submitted before it; for
@@ -202,7 +212,7 @@ def _concerned(session: Session, exercise: Exercise, change: ExerciseChange) -> 
     return found
 
 
-def _text(change: ExerciseChange, zone: str | None) -> str:
+def text(change: ExerciseChange, zone: str | None) -> str:
     was, now = change.before, change.after
     if change.kind == CLOSING_DATE:
         was, now = (
@@ -228,7 +238,7 @@ def _text(change: ExerciseChange, zone: str | None) -> str:
     return "The exercise was reopened"
 
 
-def _shown(session: Session, public_id: str) -> tuple[Exercise | None, list[ExerciseChange]]:
+def shown(session: Session, public_id: str) -> tuple[Exercise | None, list[ExerciseChange]]:
     """The exercise's changes, newest first. The closing date's only while
     the date governs: a form closed by hand, kept closed or closed with
     its exercise did not close on it, and one whose stage is back in draft may move
@@ -238,7 +248,7 @@ def _shown(session: Session, public_id: str) -> tuple[Exercise | None, list[Exer
         return None, []
     found = session.scalars(
         select(ExerciseChange)
-        .where(ExerciseChange.exercise_id == exercise.id, ExerciseChange.dismissed_at.is_(None))
+        .where(ExerciseChange.exercise_id == exercise.id)
         .order_by(ExerciseChange.changed_at.desc(), ExerciseChange.id.desc())
     ).all()
     form = _form_stage(session, exercise)
@@ -255,28 +265,33 @@ def _shown(session: Session, public_id: str) -> tuple[Exercise | None, list[Exer
         c
         for c in found
         if (dated or c.kind != CLOSING_DATE)
-        and not (_is_back(c) and (c.id < moved or not _concerned(session, exercise, c)))
+        and not (_is_back(c) and (c.id < moved or not concerned(session, exercise, c)))
     ]
+
+
+def waiting(session: Session, public_id: str) -> tuple[Exercise | None, list[ExerciseChange]]:
+    """The exercise's changes neither told nor dismissed, newest first."""
+    exercise, found = shown(session, public_id)
+    return exercise, [c for c in found if c.told_at is None and c.dismissed_at is None]
 
 
 def untold(public_id: str) -> tuple[Entry, ...]:
     """Home's list: every change not yet told, whoever it concerns."""
     session = db.new_session()
     try:
-        exercise, found = _shown(session, public_id)
+        exercise, found = waiting(session, public_id)
         if exercise is None:
             return ()
         out: list[Entry] = []
         for c in found:
-            if c.told_at is not None:
-                continue
             who = session.get(Person, c.changed_by_id) if c.changed_by_id is not None else None
             out.append(
                 Entry(
-                    _text(c, exercise.timezone),
+                    text(c, exercise.timezone),
                     clock.day_and_time(c.changed_at, exercise.timezone),
                     who.label if who is not None else "",
-                    len(_concerned(session, exercise, c)),
+                    len(concerned(session, exercise, c)),
+                    mark(c),
                 )
             )
         return tuple(out)
@@ -290,13 +305,13 @@ def concerning(public_id: str, person_id: int | None) -> tuple[Entry, ...]:
         return ()
     session = db.new_session()
     try:
-        exercise, found = _shown(session, public_id)
+        exercise, found = shown(session, public_id)
         if exercise is None:
             return ()
         return tuple(
-            Entry(_text(c, exercise.timezone), clock.day_and_time(c.changed_at, exercise.timezone))
+            Entry(text(c, exercise.timezone), clock.day_and_time(c.changed_at, exercise.timezone))
             for c in found
-            if person_id in _concerned(session, exercise, c)
+            if person_id in concerned(session, exercise, c)
         )
     finally:
         session.close()

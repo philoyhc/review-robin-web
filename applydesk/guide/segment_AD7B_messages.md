@@ -89,6 +89,8 @@ Spec: a new "The Messages page" in `applydesk/spec/applications.md`, and "Emails
 - A release set before this segment for a later time sends no notices unless its time is set again: its operator was told that no email is sent. Someone first decided in it afterwards is emailed then, as in any. *(2027-01-01)*
 - Someone whose application was in draft when a result's email went is told once they submit again, unless they have had an email about it. *(2027-01-01, cold read)*
 - A mailbox or a sign-in the mail service refuses (401, 403) is tried again like a busy one: it is not a refusal of that email. *(2027-01-01, cold read)*
+- *Nothing to send* clears Home's list only: those concerned still see the changes on their exercise page. *(2027-01-01)*
+- *Something changed* is on Emails for every exercise, so that page is never empty. *(2027-01-01)*
 - The setting is per server, not per exercise: Process's *Send email* ticks already choose per exercise.
 
 ## Blast radius (measured)
