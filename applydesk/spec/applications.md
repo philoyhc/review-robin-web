@@ -1,8 +1,8 @@
 # Apply Desk as the host sees it
 
 > **Built:** every page below, on the database, behind a real check of who may
-> reach it. Exercises Diagnostics and System Status are scaffolds, and no
-> email is sent yet (AD7). What is still sample data is listed at the top of
+> reach it. Exercises Diagnostics and System Status are scaffolds. The only
+> email sent is a receipt, where a server's mail clock is on ("The Messages page"). What is still sample data is listed at the top of
 > `applydesk/spec/architecture.md`. A made exercise ("Ordinary exercises") is a row in the database like
 > any other, and its gates reach the real Review Robin; a sample's are simulated
 > ("The Evaluations page").
@@ -1183,7 +1183,8 @@ archived exercise has no such card.
 - **A closed exercise is read-only for its operators**: every page still opens
   and every download still works, under a line saying *Exercise closed*, and any
   change is refused (`applydesk/standing.py`, asked by each operator's store under its lock,
-  and by the pages' own check). *Duplicate settings only* still copies it.
+  and by the pages' own check). *Duplicate settings only* still copies it, and Messages'
+  *Try ticked again* still works.
 - Its application form is *Closed* with it and cannot be opened; nobody can start,
   save, submit or withdraw an application; evaluators of a gate whose results are
   not in lose its dossiers, keeping what a released outcome opened to them.
@@ -2150,8 +2151,8 @@ but the lobby's *Stage* column reads:
   outcome with an owed email, or one that reaches nobody, is not ready to
   release. `workflow.steps` records which audiences' emails are not written, but no page shows it
   until a Workflow card returns; meanwhile the *Owed* chips and the status
-  row's Emails pill do. Template text is written on Emails; sending comes
-  later (AD7).
+  row's Emails pill do. Template text is written on Emails; a receipt is sent
+  ("The Messages page"), the other kinds are not yet.
 - **Preview** of the timeline the cards describe is not built.
 
 ## The Visibility page
@@ -3329,14 +3330,16 @@ exercise has queued, newest first, 50 a page. The server draws it
   where Process ticks it. Nothing that happened before segment AD7B is
   emailed.
 - **A row** names the person and address, the kind and subject (opened, the
-  email as it was sent), its status and when. One not yet sent has no text:
-  it is written as it goes, from the template and the details as they then
-  stand.
+  email as it was sent), its status and when. One never
+  tried has no text: it is written each time it is tried, from the template and
+  the details as they then stand.
 - **The statuses.** *Waiting*; *Sent* (the mail service took it, which does
   not prove it arrived, as the page says); *May have gone*; *Not sent*, with
-  why; *Canceled*, where the exercise was archived or deleted first.
+  why; *Canceled*, where the exercise was archived or deleted first, or is a
+  sample.
 - **Tried again by itself** only where nothing can have gone: the service was
-  busy or could not be reached. Five tries in about an hour, then *Not sent*.
+  busy, could not be reached, or turned Apply Desk away before taking the email.
+  Five tries in about an hour, then *Not sent*.
 - **Try ticked again** puts the ticked *May have gone* and *Not sent* rows
   back to *Waiting*. It asks first where one may have gone, as that person
   could get it twice. A closed exercise allows it; an archived one does not.

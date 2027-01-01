@@ -48,7 +48,7 @@ WHY: dict[str, str] = {
     "no_address": "No address on record",
     "bad_address": "The address on record is not an email address",
     "no_template": "Its wording on Emails is not written",
-    "busy": "The mail service was busy or could not be reached",
+    "busy": "The mail service was busy, could not be reached or turned Apply Desk away",
     "refused": "The mail service refused it",
     "broke": "The connection broke while it was being handed over. Ask them before trying again.",
     "stopped": "The server stopped while it was being handed over. Ask them before trying again.",
@@ -138,7 +138,7 @@ def try_again(session: Session, public_id: str, ids: Iterable[int], actor: Perso
             Message.id.in_(set(ids)),
             Message.state.in_(AGAIN),
         )
-        .values(state=WAITING, why="", attempts=0, due_at=at, claimed_at=None, finished_at=None)
+        .values(state=WAITING, why="", attempts=0, due_at=at, finished_at=None)
         .returning(Message.id)
         .execution_options(synchronize_session=False)
     ).all()
