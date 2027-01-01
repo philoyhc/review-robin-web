@@ -180,6 +180,17 @@ def _announce(
     if release.audience == "reviewers":
         if dossiers is not None or not _ticked(session, exercise, outcome.key, workflow.EVALUATORS):
             return 0
+        # One a server is about to write, for a release withdrawn since, says this.
+        held = set(
+            session.scalars(
+                select(Message.person_id).where(
+                    Message.exercise_id == exercise.id,
+                    Message.item == outcome.key,
+                    Message.kind == "outcome-evaluators",
+                    messages.unwritten(),
+                )
+            )
+        )
         return sum(
             messages.queue(
                 session,
@@ -193,26 +204,31 @@ def _announce(
                 ),
             )
             for person_id in _evaluators(session, outcome)
+            if person_id not in held
         )
     if not _ticked(session, exercise, outcome.key, workflow.APPLICANTS):
         return 0
     only = Dossier.id.is_not(None) if dossiers is None else Dossier.id.in_(dossiers)
     readers = _readers(session, outcome.id, only)
     # A correction not yet written would say the same result: this one goes
-    # instead, unless a server is already about to write it.
-    corrections = (
-        Message.exercise_id == exercise.id,
-        Message.item == outcome.key,
-        Message.kind == "correction",
-    )
+    # instead, unless a server is already about to write it. So would a notice
+    # of a release withdrawn since, if a server holds it.
+    about = (Message.exercise_id == exercise.id, Message.item == outcome.key)
     messages.stop(
         session,
         "replaced",
-        *corrections,
+        *about,
+        Message.kind == "correction",
         Message.application_id.in_([r.application_id for r in readers]),
     )
     going = set(
-        session.scalars(select(Message.application_id).where(*corrections, messages.unwritten()))
+        session.scalars(
+            select(Message.application_id).where(
+                *about,
+                Message.kind.in_(("correction", "outcome-applicants")),
+                messages.unwritten(),
+            )
+        )
     )
     return sum(
         _notify(session, exercise, release, outcome, r)
@@ -509,15 +525,27 @@ def _opened_now(session: Session, public_id: str, now: datetime) -> int:
     return opened(session, exercise, _moment(exercise, now)) if exercise is not None else 0
 
 
-def _remind(session: Session, public_id: str, now: datetime) -> int:
-    """The reminder to each draft begun before its time, once per
-    application, and not when its time passed over a day ago."""
+def _remind_at(session: Session, public_id: str) -> datetime | None:
+    """When an open form's drafts are reminded; None for one with no end."""
     form = process_store.stored_form(session, public_id)
     zone = session.scalar(select(Exercise.timezone).where(Exercise.public_id == public_id))
     if form is None or form.state != "open" or form.ends_at is None:
-        return 0
-    at = clock.at_wall(form.ends_at - BEFORE, zone or clock.DEFAULT_ZONE)
-    if not at <= now <= at + LATE:
+        return None
+    return clock.at_wall(form.ends_at - BEFORE, zone or clock.DEFAULT_ZONE)
+
+
+def too_late(session: Session, public_id: str, due: datetime, now: datetime) -> bool:
+    """Whether a reminder ``due`` in its time has waited past it. One an
+    operator tries again after that is due later, and goes."""
+    at = _remind_at(session, public_id)
+    return at is not None and clock.aware(due) <= at + LATE < now
+
+
+def _remind(session: Session, public_id: str, now: datetime) -> int:
+    """The reminder to each draft begun before its time, once per
+    application, and not when its time passed over a day ago."""
+    at = _remind_at(session, public_id)
+    if at is None or not at <= now <= at + LATE:
         return 0
     drafts = (
         select(Application)

@@ -311,6 +311,20 @@ def test_a_result_given_again_before_the_email_goes_is_one_email(
     assert waiting == ["outcome-applicants"]
 
 
+def test_released_again_while_a_server_holds_the_first_is_one_email_each(
+    client: TestClient, session: Session
+) -> None:
+    """Claimed but not yet written, it will say the new release's result."""
+    _again(client, session)
+    found = len(_rows(session))
+    session.execute(update(Message).values(state="sending", claimed_at=datetime.now(UTC)))
+    session.commit()
+    off = {"key": "o1", "on": False, "opens": "", "reason": "Wrong list"}
+    _lock(client, releases=[off])
+    _lock(client, releases=[{"key": "o1", "on": True, "opens": ""}])
+    assert {r.state for r in _rows(session)} == {"sending"} and len(_rows(session)) == found
+
+
 def test_one_corrected_as_its_timed_release_opens_is_one_email(
     client: TestClient, session: Session
 ) -> None:
@@ -468,6 +482,22 @@ def test_a_draft_is_reminded_a_week_before_or_not_at_all(
         # Once per application, though the close moves later.
         _closes(session, closing, now + WEEK + early)
         assert _pass(session, WEEK).sent == []
+
+
+@pytest.mark.parametrize("again", [False, True])
+def test_a_reminder_held_up_past_its_time_goes_only_if_tried_again(
+    session: Session, closing: Exercise, again: bool
+) -> None:
+    now = datetime.now(UTC)
+    _closes(session, closing, now + WEEK - timedelta(hours=2))
+    assert notices.due(session, now) == 1
+    if again:
+        later = now + timedelta(days=2) - timedelta(minutes=1)
+        session.execute(update(Message).values(due_at=later))
+    session.commit()
+    assert len(_pass(session, timedelta(days=2)).sent) == again
+    (row,) = _rows(session)
+    assert (row.state, row.why) == (("sent", "") if again else ("canceled", "late"))
 
 
 def test_one_begun_too_late_or_sent_meanwhile_is_not_reminded(

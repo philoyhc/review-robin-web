@@ -182,6 +182,8 @@ def _values(
             or not submissions.is_open(session, exercise, now)
         ):
             raise _Stop("moot", messages.CANCELED)
+        if notices.too_late(session, public_id, row.due_at, now):
+            raise _Stop("late", messages.CANCELED)
     elif kind != "receipt":
         plan = stages.plan_of(public_id)
         column = next((c for c in plan.columns if c.key == row.item), None)

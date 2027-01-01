@@ -3344,7 +3344,7 @@ exercise has queued, newest first, 50 a page. The server draws it
   - *Receipt*: each time an application is submitted.
   - *Reminder*: 7 days before the form closes, to each application still a
     draft and begun before then, once ever. It goes up to a day late, then not
-    at all.
+    at all, unless it was *Not sent* and is tried again.
   - *Outcome · Applicants*: when a release to applicants opens, one for each
     submitted application with a result in it; one decided later, or again after
     being withdrawn, when *Lock* saves it; one returned to draft then, once it is
@@ -3361,7 +3361,7 @@ exercise has queued, newest first, 50 a page. The server draws it
   while its notice waits goes corrected, with no second email; one withdrawn and
   given again before either email goes is one email. One withdrawn,
   or whose application was, is canceled, as is a reminder to a draft since
-  submitted or whose form has closed.
+  submitted, whose form has closed, or that waited past its time.
 - **A release opens whether or not its email is written.** Process can add an
   email to one already set for a later time; unwritten, it is *Not sent*, to be
   written and tried again.
