@@ -207,7 +207,8 @@ def test_one_that_cannot_be_written_is_not_sent_and_says_why(
         ("unauthorized", "identity", "waiting", "busy"),
         ("network", "send", "may_have_gone", "broke"),
         ("server", "send", "may_have_gone", "broke"),
-        ("forbidden", "send", "not_sent", "refused"),
+        ("forbidden", "send", "waiting", "busy"),
+        ("unauthorized", "send", "waiting", "busy"),
         ("bad_response", "send", "not_sent", "refused"),
     ],
 )
@@ -261,6 +262,14 @@ def test_one_put_back_once_its_exercise_is_archived_does_not_go(
         "canceled": 1
     }
     assert [r.why for r in _rows(session)] == ["archived"]
+
+
+def test_a_stopping_server_takes_up_no_more(session: Session, exercise: Exercise) -> None:
+    _submit(session, exercise)
+    _copies(session, exercise, 3)
+    mailer, at = FakeAppMailer(), datetime.now(UTC) + timedelta(seconds=1)
+    mail_clock.run_pass(session, lambda: mailer, BASE, lambda: at, lambda: len(mailer.sent) == 2)
+    assert len(mailer.sent) == 2
 
 
 def test_twenty_five_go_in_a_minute_and_the_rest_wait(session: Session, exercise: Exercise) -> None:
@@ -332,7 +341,7 @@ def test_archiving_cancels_what_waits_and_trying_again_is_refused(
     session: Session, exercise: Exercise
 ) -> None:
     _submit(session, exercise)
-    _pass(session, Refusing(AppMailError("forbidden", step="send")))
+    _pass(session, Refusing(AppMailError("bad_response", step="send")))
     (row,) = _rows(session)
     _copies(session, exercise, 1)
     exercise.closed_at = datetime.now(UTC)
@@ -407,7 +416,7 @@ def test_try_ticked_again_queues_only_this_exercise_s_unsent(
 ) -> None:
     _submit(session, exercise)
     _copies(session, exercise, 1)
-    _pass(session, Refusing(AppMailError("forbidden", step="send")))
+    _pass(session, Refusing(AppMailError("bad_response", step="send")))
     session.rollback()
     exercise.closed_at = datetime.now(UTC)  # which still takes it (Codex on #4580)
     session.commit()

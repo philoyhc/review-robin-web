@@ -42,6 +42,7 @@ from applydesk import (
     locks,
     mail_clock,
     messages,
+    notices,
     operators,
     paging,
     panels_store,
@@ -1136,6 +1137,14 @@ def _hand_rows(public_id: str, section: str) -> dict[str, Any]:
     }
 
 
+def _told(public_id: str) -> dict[str, notices.Told]:
+    session = db.new_session()
+    try:
+        return notices.told(session, public_id)
+    finally:
+        session.close()
+
+
 def _invitees_of(public_id: str) -> tuple[candidates.Listed, ...]:
     session = db.new_session()
     try:
@@ -1316,7 +1325,7 @@ _WALL = re.compile(r"[12][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}")
 
 
 def _releases_sent(v: Any) -> tuple[cells.Release, ...] | None:
-    """The page's changed releases, ``[{key, on, opens, reason}]``, ``opens``
+    """The page's changed releases, ``[{key, on, opens, reason, email}]``, ``opens``
     a time on the exercise's wall clock or "" for now, else None."""
     if v is None:
         return ()
@@ -1328,8 +1337,8 @@ def _releases_sent(v: Any) -> tuple[cells.Release, ...] | None:
             return None
         got = cast(dict[str, Any], item)
         key, on, opens = got.get("key"), got.get("on"), got.get("opens", "")
-        why = got.get("reason", "")
-        if not isinstance(why, str) or len(why) > 500:
+        why, email = got.get("reason", ""), got.get("email", False)
+        if not isinstance(why, str) or len(why) > 500 or not isinstance(email, bool):
             return None
         if not isinstance(key, str) or len(key) > 500 or not isinstance(on, bool):
             return None
@@ -1339,7 +1348,7 @@ def _releases_sent(v: Any) -> tuple[cells.Release, ...] | None:
             when = datetime.fromisoformat(opens) if opens else None
         except ValueError:  # a day or an hour that does not exist
             return None
-        out.append(cells.Release(key, on, when, why))
+        out.append(cells.Release(key, on, when, why, email))
     return tuple(out)
 
 
@@ -1381,6 +1390,7 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
     changes, revision = _changes_sent(got.get("cells")), got.get("revision")
     releases, texts = _releases_sent(got.get("releases")), _texts_sent(got.get("texts"))
     waiting, reason = got.get("waiting", []), got.get("reason", "")
+    email = got.get("email", False)  # a page opened before segment AD7B asks for none
     if (
         changes is None
         or releases is None
@@ -1390,6 +1400,7 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
         or not isinstance(waiting, list)
         or not isinstance(reason, str)
         or len(reason) > 500
+        or not isinstance(email, bool)
     ):
         return JSONResponse({"error": "The table sent is malformed."}, status_code=400)
     session = db.new_session()
@@ -1408,6 +1419,7 @@ def _save_cells(request: Request, exercise_id: str, sent: Any) -> Response:
             frozenset(k for k in cast(list[Any], waiting) if isinstance(k, str)),
             reason,
             texts,
+            email,
         )
         session.commit()
     except cells.Refused as why:
@@ -1619,7 +1631,10 @@ def _save_email(request: Request, exercise_id: str, sent: Any) -> Response:
         return next(
             (
                 e
-                for e in workflow.emails(exercise.public_id)
+                for e in (
+                    *workflow.emails(exercise.public_id),
+                    *workflow.usual_emails(exercise.public_id),
+                )
                 if (e.item, e.audience, e.name) == (item, audience, name)
             ),
             None,
@@ -1629,6 +1644,11 @@ def _save_email(request: Request, exercise_id: str, sent: Any) -> Response:
     if owed is None:
         return JSONResponse(
             {"error": "That email is not one Process owes now: reload Emails."},
+            status_code=400,
+        )
+    if owed.usual and not (subject.strip() and body.strip()):
+        return JSONResponse(
+            {"error": "Not saved: it needs a subject and a body. Reset to default fills both."},
             status_code=400,
         )
     bad = workflow.foreign_tags(owed.kind, subject + "\n" + body)
@@ -3312,6 +3332,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         dossiers_csv=extract.zip_name(exercise, "dossiers", ext="csv"),
         dossiers_revision=dossiers_revision,
         texts=cells.texts_of(exercise.public_id) if section == "dossiers" else {},
+        mails=_told(exercise.public_id) if section == "dossiers" else {},  # segment AD7B
         text_max=cells.TEXT_MAX,
         redraft_closed=workflow.closed_by(exercise.public_id) if section == "dossiers" else {},
         # Segment AD3 (R4): the applications at a gate already sent, and the
@@ -3494,7 +3515,11 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         blank_source=stages.Source("panel", "", 1, 1),
         source_kinds=stages.SOURCE_KINDS,
         modes=stages.MODES,
-        emails=(owed := workflow.emails(exercise.public_id)),
+        emails=(
+            owed := (
+                workflow.emails(exercise.public_id) + workflow.usual_emails(exercise.public_id)
+            )
+        ),
         tag_rows=workflow.tag_rows(owed),
         email_defaults=workflow.DEFAULT_TEMPLATES,
         email_text=functools.partial(workflow.template_text, exercise.public_id),

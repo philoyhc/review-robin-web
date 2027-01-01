@@ -730,7 +730,9 @@ def test_a_gate_with_no_panel_has_no_evaluators(client: TestClient) -> None:
 
 def test_emails_lists_every_template_process_makes_owed(client: TestClient) -> None:
     """Ruling 16: one template per item and audience Process ticks, named
-    for its stage, in timeline order; written or owed."""
+    for its stage, in timeline order; written or owed. Then those nobody
+    ticks, never owed."""
+    usual = workflow.usual_emails(EX)
     text = client.get(f"/applydesk/operator/exercises/{EX}/emails").text
     names = re.findall(r'<section class="card em-card" id="em-[\w-]+" data-email="([^"]+)"', text)
     assert names == [
@@ -739,23 +741,24 @@ def test_emails_lists_every_template_process_makes_owed(client: TestClient) -> N
         "Shortlisting: Outcome · Applicants",
         "Selection: Outcome · Applicants",
         "Selection: Outcome · Evaluators",
+        *(e.name for e in usual),
     ]
     chips = re.findall(r'<span class="chip chip-\w+" data-em-chip>(Written|Owed)</span>', text)
-    assert chips == ["Written", "Written", "Written", "Owed", "Owed"]
+    assert chips == ["Written", "Written", "Written", "Owed", "Owed", *["Written"] * len(usual)]
     # The side card (author, 2026-11-19): an Outline linking each email,
     # its chip beside it, and the counts; then the merge tags.
     outline = re.findall(
         r'<a class="fb-o-item" href="#(em-[\w-]+)">([^<]+)</a> <span[^>]*>(\w+)</span>', text
     )
     # Each id names its email (ruling 65), as Process's Template → links do.
-    emails = workflow.emails(EX)
+    emails = workflow.emails(EX) + usual
     assert [(a, b) for a, _, b in outline] == [
         (e.anchor, "Written" if e.ok else "Owed") for e in emails
     ]
-    assert [b for _, _, b in outline] == ["Written", "Written", "Written", "Owed", "Owed"]
+    assert [b for _, _, b in outline] == chips
     assert all(f'id="{e.anchor}"' in text for e in emails)
     assert [n for _, n, _ in outline] == names
-    assert "5 emails · 3 written · 2 owed" in text
+    assert f"{5 + len(usual)} emails · {3 + len(usual)} written · 2 owed" in text
     assert re.findall(r'data-em-tag="(\w+)"', text) == list(workflow.TAG_HELP)
     # Ruling 23: a Save on each template card, none for the page.
     cards = text.split(" data-email=")[1:]

@@ -74,7 +74,8 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/versions.py` | An application's submitted versions: `keep` writes the numbered copy at each submit, `entered` works out what a gate's send notes; `newer` the dossiers submitted again since, by gate; `earlier` what the operator's dossier page shows under the current answers |
 | `applydesk/submissions.py` | An applicant's application ("Applications"): `start`, `save` and `submit` (each checks `eligibility.may_apply` and `is_open`, refusing with `Refused` and its `key`), `withdraw`, `return_to_draft` and `return_many` (the operator's), `held` (the count against *Max dossiers per person*), `problems` (submit's checks over a version's cards), `from_post`, and the readers the routes and pages use: `draft_of`, `start_refusal`, `workable`, `people_pools`, `pool_members`, `pool_search` and `known_in` (whom a *Select people* answer may name, the directory asked only by the caller). Flushes, never commits |
 | `applydesk/email_store.py` | An exercise's emails in the database (segment AD2L): `sends`, `stored_sends` and `save_sends` (Process's ticks, in its transaction); `templates`, `stored_templates` and `save_template` (one card, under `panels_store.lock`, the owed check made under the lock, guarded by the template's `version`; "Emails") |
-| `applydesk/messages.py` | The emails an exercise sends (segment AD7B, "Emails"): `receipt` queues one, `cancel` and `try_again` move them, `listing` is the Messages page's rows and `troubled` Home's count. Flushes, never commits |
+| `applydesk/messages.py` | The emails an exercise sends (segment AD7B, "Emails"): `queue` and `receipt` queue one, `cancel`, `stop` and `try_again` move them, `listing` is the Messages page's rows and `troubled` Home's count. Flushes, never commits |
+| `applydesk/notices.py` | The emails a result and a closing date cause (segment AD7B, "Emails"): `opened`, `decided`, `changed` and `withdrawn` in a Lock's transaction; `due`, what the clock finds, committing each exercise's; `told`, whom a release would email; `showing` and `open_to_evaluators`, asked again as one is written |
 | `applydesk/mail_clock.py` | The loop that writes and sends them (segment AD7B, "Emails"): `run_pass` is one pass, `holding` why this server does not send. Commits its own work |
 | `applydesk/panels_store.py` | An exercise's panels and the Panels roster in the database (segment AD2E): `load`, `stored`, `revision`, `lock`, `save` (guarded by `exercise.panels_revision`) and `adopt` for the panels Form and Process make; `unbound_addresses`, the members no bound person holds (what a save asks the directory); `bound_among`, which addresses a bound person holds (the table's pills); `person_ids`, the people *Recheck* looks at (`applydesk/spec/applications.md`, "The Panels page") |
 | `applydesk/tones.py` | Each state's chip tone, one map for every page |
@@ -202,7 +203,10 @@ existing rows, which read as shown since their release) and
 `ad7a3outcometexts`: `outcome.reaches_applicants` and `reaches_evaluators`,
 existing rows taking the audiences Process emails, or applicants) and
 `ad7b1_message.py` (revision `ad7b1message` after `ad7a4releasereaches`:
-`message`, empty: nothing is queued for what came before it).
+`message`, empty: nothing is queued for what came before it) and
+`ad7b2_release_notified.py` (revision `ad7b2releasenotified` after
+`ad7b1message`: `outcome_release.notified_at`, existing rows taking
+`released_at`, so none made before it sends its notices).
 
 | Table (model) | Holds |
 |---|---|
@@ -232,7 +236,7 @@ existing rows taking the audiences Process emails, or applicants) and
 | `outcome` (`Outcome`) | `stage_id`, `key` (`o<n>`), `label`, `rule` (JSON), `reaches_applicants` and `reaches_evaluators` (whom its release reaches, Process's *Update timeline* ticks), `retired_at`. (exercise, `key`) unique. Its date is its stage's `ends_at` (`stages.Outcome.due_at` reads it) |
 | `outcome_value` (`OutcomeValue`) | A value of an outcome: `outcome_id`, `key` (`v<n>`), `position`, `label`, `advances`, `retired_at`. (outcome, `key`) unique |
 | `outcome_weight` (`OutcomeWeight`) | A weight in an outcome's combined result: `outcome_id`, `gate_id`, `result_key`, `weight`. (outcome, gate, result) unique |
-| `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `opens_at` (when it opens; NULL for one open from `released_at`), `withdrawn_at` (set when the release is withdrawn; the row stays, and one made again is a new row) and `reason` (why it was withdrawn; empty for one taken off before it opened). (outcome, `audience`) unique among live rows (`uq_outcome_release_live`). Migration `applydesk/alembic/versions/ad7a1_timed_release.py`, revision `ad7a1timedrelease` after `ad3e1changesince`. Written by Dossiers' Lock (`cells.save`) and the seed; one still to open is also moved by a new timezone in Details (`process_store.move_releases`) and made to follow Process's ticks by its Save (`process_store._follow_ticks`) |
+| `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `opens_at` (when it opens; NULL for one open from `released_at`), `withdrawn_at` (set when the release is withdrawn; the row stays, and one made again is a new row) and `reason` (why it was withdrawn; empty for one taken off before it opened), and `notified_at` (when its notices were dealt with, any queued or not; NULL while they are still to be; cleared when a waiting release is set again; a sample's is set from the start). (outcome, `audience`) unique among live rows (`uq_outcome_release_live`). Migration `applydesk/alembic/versions/ad7a1_timed_release.py`, revision `ad7a1timedrelease` after `ad3e1changesince`. Written by Dossiers' Lock (`cells.save`) and the seed, `notified_at` also by the clock (`notices.opened`); one still to open is also moved by a new timezone in Details (`process_store.move_releases`) and made to follow Process's ticks by its Save (`process_store._follow_ticks`) |
 | `gate_entry` (`GateEntry`) | A dossier at a gate: `dossier_id`, `gate_id`, `entered` (*Entered* or *Not entered*; no row is *—*), `how` (`rule`, `hand`, `csv` or `seed`; `models.CELL_HOW`), `reason` (text, "" when none), `set_by_id` (nullable), `set_at`. (dossier, gate) unique (`uq_gate_entry_pair`) |
 | `gate_result_value` (`GateResultValue`) | A gate's finished result for a dossier, one row per result: `dossier_id`, `gate_result_id`, `number` (nullable), `text` ("" when none), `set_at`. (dossier, result) unique (`uq_gate_result_value_pair`). The headline result's `text` is its note on Dossiers. Written by the seed (a sample's) and by *Pull final results* (`results_in.fill`, which replaces a gate's rows); no Lock does |
 | `outcome_decision` (`OutcomeDecision`) | A dossier's value at an outcome: `dossier_id`, `outcome_id`, `value_id` (an `outcome_value`), `how`, `reason`, `set_by_id`, `set_at` as `gate_entry`; `result_at` (when the result became what it is; `set_at` moves with how it was set too; NULL for one set before segment AD7A, or seeded); no row is *Pending*. (dossier, outcome) unique (`uq_outcome_decision_pair`) |
@@ -366,7 +370,7 @@ Dossiers page").
 - **The writer** is `cells.save` (`submissions._undecide` also clears entries, raising
   the revision, when an application is returned or submitted again), in the route's transaction
   (`routes_operator.dossiers_cells`), audited `cell.saved` with counts (gates,
-  outcomes, texts, released, withdrawn, corrected). It takes the exercise's lock, then reads the table
+  outcomes, texts, released, withdrawn, corrected, emails queued). It takes the exercise's lock, then reads the table
   and checks everything before it writes:
   `exercise.dossiers_revision` is raised by a conditional update that must
   match the page's revision, so a concurrent Lock fails whole (`Refused`, 409;
@@ -712,12 +716,23 @@ records and each card's template. Nothing is deleted.
   `uq_email_template_pair`, which the route reports as a lost race.
 - **Queuing** (segment AD7B). `messages` adds a `message` row in the
   transaction of what caused it, so a submit that fails queues nothing. Its
-  `occasion` (`receipt:<application>:<version>`) is unique, so one cause
-  queues one email.
+  `occasion` is unique, so one cause queues one email:
+  `receipt:<application>:<version>`, `reminder:<application>`,
+  `outcome:<release>:<application>:<times changed>`,
+  `outcome:<release>:person:<person>`, `correction:<result_change>`.
+- **Releases.** `notices.opened` queues a release's emails once it is open and
+  sets `notified_at`, under the exercise's lock: in the Lock that opens it, or
+  in the clock's pass (`notices.due`) for one set for later. `cells.save` also
+  queues those for results first decided in an open release and for results
+  changed, and a submit those its applicant missed while in draft
+  (`notices.submitted`). A notice replaces a correction not yet written. `due` takes one exercise at a time, so one that fails is logged and
+  holds up no other.
 - **The clock.** `mail_clock.run_forever` starts with the application where
   `APPLYDESK_MAIL_CLOCK_SECONDS` is set. A pass claims an email with one
   conditional update, committed before it is written, so two servers never
-  send the same one; fills the template (`workflow.fill`), commits the text
+  send the same one; reads again whether it still applies (`mail_clock._values`;
+  else *canceled*), under the exercise's shared lock, so a save under way is
+  waited for and never half told; fills the template (`workflow.fill`), commits the text
   as it will go, then hands it to `cordware.app_mail`. It claims none while 25 were
   in the last minute, counted from `claimed_at` across servers; two counting at
   once may pass that by one each.

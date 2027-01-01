@@ -83,6 +83,7 @@ def store_sample_timeline(session: Session, exercise: Exercise, actor: Person | 
                     outcome_id=outcomes[column.key].id,
                     audience=audience.strip(),
                     released_at=when,
+                    notified_at=when,  # a sample's past: nobody is emailed
                     released_by_id=actor.id if actor else None,
                 )
             )
@@ -383,12 +384,14 @@ class Change:
 class Release:
     """An outcome's *Released* as a Lock sends it: on, or withdrawn; on at
     once, or at a set time on the exercise's wall clock (segment AD7A).
-    ``reason`` is why one people can read is withdrawn."""
+    ``reason`` is why one people can read is withdrawn, and ``email``
+    whether to email those who could (segment AD7B)."""
 
     key: str
     on: bool
     opens: datetime | None = None
     reason: str = ""
+    email: bool = False
 
 
 #: The longest a note or a next steps text may be, in characters.
@@ -546,11 +549,12 @@ def _keep_replaced(
     dossier_ids: dict[str, int],
     now: datetime,
     by: int | None,
-) -> None:
+) -> list[tuple[_Replaced, ResultChange]]:
     """Each result that stops showing, kept as it read (R4, R5), before the
-    decision it is read from changes."""
+    decision it is read from changes; each with its row."""
+    kept: list[tuple[_Replaced, ResultChange]] = []
     if not replaced:
-        return
+        return kept
     held = {
         (d.dossier_id, d.outcome_id): d
         for d in session.scalars(
@@ -566,22 +570,23 @@ def _keep_replaced(
         opened = open_now[r.key]
         since = opened.get("applicants") or min(opened.values())
         withdrawn = r.key in gone or r.now == "Pending"
-        session.add(
-            ResultChange(
-                dossier_id=decision.dossier_id,
-                outcome_id=decision.outcome_id,
-                value_id=decision.value_id,
-                label=r.was,
-                note=r.texts.note,
-                next_steps=r.texts.next_steps,
-                to_applicant="applicants" in opened,
-                shown_from=max(since, clock.aware(decision.result_at or since)),
-                shown_until=now,
-                kind="withdrawn" if withdrawn else "corrected",
-                reason=gone.get(r.key, reason),
-                changed_by_id=by,
-            )
+        row = ResultChange(
+            dossier_id=decision.dossier_id,
+            outcome_id=decision.outcome_id,
+            value_id=decision.value_id,
+            label=r.was,
+            note=r.texts.note,
+            next_steps=r.texts.next_steps,
+            to_applicant="applicants" in opened,
+            shown_from=max(since, clock.aware(decision.result_at or since)),
+            shown_until=now,
+            kind="withdrawn" if withdrawn else "corrected",
+            reason=gone.get(r.key, reason),
+            changed_by_id=by,
         )
+        session.add(row)
+        kept.append((r, row))
+    return kept
 
 
 def _keep_texts(
@@ -636,6 +641,7 @@ def save(
     waiting: frozenset[str] = frozenset(),
     reason: str = "",
     texts: tuple[TextChange, ...] = (),
+    email: bool = False,
 ) -> int:
     """A Lock's changed cells, kept in one go (segment AD2H rung 4): each
     refused, and nothing written, for a page opened before the grid's last
@@ -657,7 +663,12 @@ def save(
 
     A result people can already read, its texts included, is not changed or
     hidden without a reason (R4, R5): ``reason`` for the values changed, a release's own for
-    its withdrawal. Each is kept as it read (`ResultChange`). Audited as one
+    its withdrawal. Each is kept as it read (`ResultChange`).
+
+    What it emails is queued with it (segment AD7B, `notices`): a release
+    opened at once, a result first decided in one already open, and, where
+    ``email`` (or a withdrawal's own) asks, each applicant whose result
+    changed. Audited as one
     ``cell.saved``; the new revision. Flushes."""
     now = clock.aware(at)
     # Before the table is read: a gate opened, or the exercise closed,
@@ -786,7 +797,7 @@ def save(
         )
     }
     by = actor.id if actor else None
-    _keep_replaced(
+    kept_rows = _keep_replaced(
         session,
         [r for r in replaced if r.key in gone] + corrected,
         open_now,
@@ -934,9 +945,38 @@ def save(
         for r in held.values():
             if process_store.is_waiting(r, now):
                 r.opens_at, r.released_at, r.released_by_id = opens, now, by
+                r.notified_at = None  # set again, it emails as its prompt said
                 opened = True
         released += opened
     session.flush()
+    from applydesk import notices  # it reads the process store, as this does
+
+    for key in gone:
+        notices.withdrawn(session, exercise, key)
+    asked = {r.key for r in releases if r.email}
+    queued = notices.changed(
+        session,
+        exercise,
+        [
+            notices.Changed(
+                row,
+                r.key,
+                showing=row.kind == "corrected",
+                email=r.key in asked if r.key in gone else email,
+            )
+            for r, row in kept_rows
+        ],
+    )
+    first: dict[int, set[int]] = {}
+    for change in changes:
+        column = columns[change.key]
+        if change.key in open_now and change.key not in gone and isinstance(column, stages.Outcome):
+            was = rows[change.row].cells.get(change.key, stages.Cell("")).value
+            if was not in column.values and change.value in column.values:
+                dossier_id = dossier_ids[rows[change.row].dossier.public_id]
+                first.setdefault(outcomes[change.key].id, set()).add(dossier_id)
+    queued += notices.decided(session, exercise, first)
+    queued += notices.opened(session, exercise, now)
     audit.write_event(
         session,
         event_type="cell.saved",
@@ -949,6 +989,7 @@ def save(
             withdrawn=withdrawn,
             corrected=len(corrected),
             texts=len(new_texts),
+            emails=queued,
         ),
     )
     if gate_n:

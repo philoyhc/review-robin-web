@@ -973,6 +973,7 @@ def _follow_ticks(
                 released_at=waiting[0].released_at,
                 released_by_id=waiting[0].released_by_id,
                 opens_at=waiting[0].opens_at,
+                notified_at=waiting[0].notified_at,
             )
         )
     session.flush()

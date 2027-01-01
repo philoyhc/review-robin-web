@@ -15,6 +15,7 @@ import json
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
@@ -28,6 +29,7 @@ from applydesk import (
     candidates,
     db,
     directory_check,
+    exercise_lock,
     ids,
     invitees,
     mail_clock,
@@ -41,6 +43,7 @@ from applydesk.models import Application, Exercise, Message, Person
 from applydesk.operators import Actor
 from applydesk.tests.test_submissions import _anyone, _applicant, _exercise, _keys, _valid
 from applydesk.tests.test_submissions import open_form as open_form  # the fixture
+from cordware.app_mail import FakeAppMailer
 from cordware.identity import Identity
 
 pytestmark = pytest.mark.usefixtures("unseeded")
@@ -333,6 +336,42 @@ def test_a_directory_recheck_during_a_close_is_refused(
             assert sending.result(timeout=10) == standing.CLOSED.message
     finally:
         other.close()
+
+
+def test_an_email_waits_for_a_save_under_way(session: Session, open_form: str) -> None:
+    """Segment AD7B's cold read: written while a Lock was still open, an
+    email said what the Lock was changing."""
+    exercise = _exercise(session, open_form)
+    session.add(
+        Message(
+            exercise_id=exercise.id,
+            person_id=_applicant(session).id,
+            kind="receipt",
+            item="receipt",
+            audience="Applicants",
+            occasion="test:waits",
+        )
+    )
+    session.commit()
+    exercise_lock.hold(session, exercise)
+    exercise.archived_at = datetime.now(UTC)
+    session.flush()
+    mailer = FakeAppMailer()
+
+    def clock() -> dict[str, int]:
+        own = db.new_session()
+        try:
+            return dict(mail_clock.run_pass(own, lambda: mailer, "https://desk.example.edu"))
+        finally:
+            own.close()
+
+    with ThreadPoolExecutor(1) as pool:
+        passing = pool.submit(clock)
+        with pytest.raises(FutureTimeout):
+            passing.result(timeout=1)
+        session.commit()
+        assert passing.result(timeout=10) == {"canceled": 1}
+    assert mailer.sent == []
 
 
 def test_two_clocks_at_once_send_each_email_once(session: Session, open_form: str) -> None:

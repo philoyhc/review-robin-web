@@ -7,6 +7,7 @@ skip into a failure."""
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterator
 from dataclasses import replace
 from typing import Any
@@ -14,8 +15,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from playwright.sync_api import Dialog, Error, Locator, Page, Route, sync_playwright
+from sqlalchemy import select
 
-from applydesk import locks, sample_data, stages
+from applydesk import db, locks, sample_data, stages
+from applydesk.models import Message
 from applydesk.tests._host import host_with
 
 
@@ -186,6 +189,15 @@ def test_an_outcome_is_picked_and_dated(page: Page) -> None:
     assert row.locator('[data-cell="o2"] [data-ap-date]').inner_text() == "Due 4 Dec"
 
 
+def _emails() -> list[str]:
+    """The kind of each email queued (segment AD7B)."""
+    session = db.new_session()
+    try:
+        return list(session.scalars(select(Message.kind).order_by(Message.id)))
+    finally:
+        session.close()
+
+
 def test_a_release_asks_first(page: Page) -> None:
     page.goto(PAGE)
     _unlock(page)
@@ -200,6 +212,11 @@ def test_a_release_asks_first(page: Page) -> None:
     # Pending, not the 45 Shortlisting stopped (Codex).
     warn = ask.locator("[data-ap-ask-open]")
     assert warn.inner_text() == "55 dossiers are still undecided or Pending here."
+    # Whom it emails (segment AD7B): none decided, and no evaluator's gate sent.
+    assert ask.locator("[data-ap-ask-told]").inner_text() == (
+        "As the table stands, it emails 0 applicants once it opens."
+        " An applicant decided later is emailed then."
+    )
     page.keyboard.press("Escape")
     assert ask.is_hidden() and not switch.is_checked()
     switch.click()
@@ -1222,11 +1239,16 @@ def test_lock_saves_a_release_and_decided_follows(page: Page) -> None:
         ask.locator("[data-ap-ask-reason]").fill(blank)
         ask.locator("[data-ap-ask-yes]").click()
         assert ask.is_visible()
+    told = ask.locator("[data-ap-ask-mail]")  # ticked to start with (segment AD7B)
+    assert re.fullmatch(r"Email the \d+ applicants affected", told.inner_text().strip())
+    assert told.locator("input").is_checked()
+    told.locator("input").uncheck()
     ask.locator("[data-ap-ask-reason]").fill("Wrong list")
     ask.locator("[data-ap-ask-yes]").click()
     page.locator("[data-ap-lock]").click()
     page.locator("[data-ap-said]").filter(has_text="1 release saved").wait_for()
     page.reload()
+    assert _emails() == []  # unticked
     assert not page.locator('[data-ap-release="Shortlisting"]').is_checked()
     assert page.locator('th[data-col="o1"] [data-ap-relnote]').inner_text() == "Not yet"
 
@@ -1259,8 +1281,12 @@ def test_lock_lists_the_released_results_it_would_change(page: Page) -> None:
     ask.locator("[data-ap-ask-yes]").click()
     assert ask.is_visible()  # not without a reason
     ask.locator("[data-ap-ask-reason]").fill("Typed in the wrong row")
+    assert ask.locator("[data-ap-ask-mail]").inner_text().strip() == (
+        "Email the applicant affected"
+    )
     ask.locator("[data-ap-ask-yes]").click()
     page.locator("[data-ap-said]").filter(has_text="1 cell saved").wait_for()
+    assert _emails() == ["correction"]
 
 
 def test_ticked_rows_take_a_note(page: Page) -> None:

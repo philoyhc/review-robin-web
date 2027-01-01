@@ -300,4 +300,5 @@ def test_the_emails_side_card_lists_only_tags_an_email_takes() -> None:
     rows = workflow.tag_rows(receipt_only)
     assert [r[0] for r in rows] == list(workflow.EMAIL_FIELDS["receipt"])
     assert all(r[2] == ("Receipt",) for r in rows)
-    assert {r[0] for r in workflow.tag_rows(owed)} == set(workflow.TAG_HELP)
+    every = owed + workflow.usual_emails("wa9juxbc2t")
+    assert {r[0] for r in workflow.tag_rows(every)} == set(workflow.TAG_HELP)

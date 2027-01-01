@@ -605,6 +605,8 @@ class OutcomeRelease(Base):
     # When it opens (segment AD7A): empty, from ``released_at``. Until then
     # it reads as unreleased to all but operators.
     opens_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When its emails were queued (segment AD7B), once it opened; empty until.
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # A release withdrawn (unticked) deletes nothing (segment AD2H).
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Why it was withdrawn, for operators only (segment AD7A).

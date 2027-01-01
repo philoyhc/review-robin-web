@@ -1,8 +1,9 @@
 # Apply Desk as the host sees it
 
 > **Built:** every page below, on the database, behind a real check of who may
-> reach it. Exercises Diagnostics and System Status are scaffolds. The only
-> email sent is a receipt, where a server's mail clock is on ("The Messages page"). What is still sample data is listed at the top of
+> reach it. Exercises Diagnostics and System Status are scaffolds. Emails
+> go where a server's mail clock is on, those about a change to the exercise and to
+> invite evaluators aside ("The Messages page"). What is still sample data is listed at the top of
 > `applydesk/spec/architecture.md`. A made exercise ("Ordinary exercises") is a row in the database like
 > any other, and its gates reach the real Review Robin; a sample's are simulated
 > ("The Evaluations page").
@@ -2151,8 +2152,8 @@ but the lobby's *Stage* column reads:
   outcome with an owed email, or one that reaches nobody, is not ready to
   release. `workflow.steps` records which audiences' emails are not written, but no page shows it
   until a Workflow card returns; meanwhile the *Owed* chips and the status
-  row's Emails pill do. Template text is written on Emails; a receipt is sent
-  ("The Messages page"), the other kinds are not yet.
+  row's Emails pill do. Template text is written on Emails; "The Messages page" says when
+  each goes.
 - **Preview** of the timeline the cards describe is not built.
 
 ## The Visibility page
@@ -2636,9 +2637,13 @@ verified one (author, 2026-11-28).
 - **Released** asks first, in a panel above the table (Esc is its
   *Cancel*). Turning it on asks *Release <outcome>?*, naming how many
   dossiers it reaches are still undecided or *Pending*, and says Process sets
-  who it reaches and that no email is sent. It opens *Now, when you Lock* or
+  who it reaches and any email. It says whom it emails as the table stands
+  (*it emails 12 applicants and 3 evaluators once it opens*, or *It emails
+  nobody*) and, where it emails applicants, that one decided later is emailed
+  then. It opens *Now, when you Lock* or
   *At a set time*, a later date and time in the exercise's timezone. Turning it off asks *Withdraw the
-  release of <outcome>?* and needs a reason. The checkbox moves only once confirmed; the note
+  release of <outcome>?* and needs a reason; *Email the N applicants affected*,
+  ticked to start with, is offered where any could read a result. The checkbox moves only once confirmed; the note
   under it then reads today's date *· as Process sets*, *Opens 5 Mar 2026,
   09:00*, or *Not yet*, and *Lock* saves it (above). A release still to open,
   or not saved yet, is taken off without asking; ticked again, it offers the
@@ -2650,7 +2655,7 @@ verified one (author, 2026-11-28).
   dossiers are already entered at a later gate, whose entries stay. It also lists
   each note and next steps that applicants will go on reading, unchanged, under a
   result changed to another. *Save and
-  lock* needs a reason, and saves; *Back to the table* does not. Any change to the table closes a
+  lock* needs a reason, offers the same *Email* tick where an applicant could read one of them, and saves; *Back to the table* does not. Any change to the table closes a
   panel.
 
 *Apply rules…* proposes each outcome and gate cell from the rule Process
@@ -3221,9 +3226,15 @@ timeline order (`workflow.emails`). A line above them says Process ticks
 which items email whom, that evaluators' invitations and reminders for a
 linked gate come from Apply Desk (AD7; Review Robin sends none).
 
+After them comes one Process does not tick, where the exercise has an outcome
+(`workflow.usual_emails`, segment AD7B): *Results: Corrected or withdrawn ·
+Applicants*. It starts from its default, so it is always *Written* and never
+holds anything back; its card says the text shown is sent until another is
+saved, and a save with no subject or no body is refused (400).
+
 - **Each card** is named for its email, `em-<item>-<audience>`
   (`workflow.email_anchor`), so a link reaches it wherever it falls; its
-  *when* line ends *Set on Process →*, to the form's card (`#form`) or the
+  *when* line ends *Set on Process →* (but for one Process does not tick), to the form's card (`#form`) or the
   outcome's (`#outcome-<key>`), which Process opens and scrolls to (ruling
   65). A name Process does not know opens the page as usual.
 - **Layout** (author, 2026-11-19), as Form's and Process's (`fb-split`):
@@ -3239,11 +3250,12 @@ linked gate come from Apply Desk (AD7; Review Robin sends none).
   box used yet it asks for one first.
 - **A card**: the template's name with a *Written* or
   *Owed* chip; when it goes (*When an application is submitted*, *To
-  drafts, 7 days before the form closes*, *When <outcome> is released*);
+  drafts, 7 days before the form closes*, *When <outcome> is released*, *When
+  you correct or withdraw a released result and tick its email*);
   then *Subject* and *Body*, both editable. A template written in the
   sample shows its kind's default; an owed one starts empty.
 - **Its kind** (`Email.kind`): *receipt*, *reminder*, an outcome to
-  applicants, or an outcome to evaluators. The kind sets the template's
+  applicants, an outcome to evaluators, or *Result changed*. The kind sets the template's
   default (`workflow.DEFAULT_TEMPLATES`).
 - **Save**, each card's own (ruling 23; the page has none): on while the
   card differs from what it last saved, an *Unsaved changes* marker beside
@@ -3290,6 +3302,8 @@ linked gate come from Apply Desk (AD7; Review Robin sends none).
   `$exercise_url`, `$help_contact`. *An outcome to evaluators*:
   `$evaluator_name` in place of `$applicant_name`, and `$outcome` the
   outcome's tally; no applicant tag, so a blind exercise's names no one.
+  *Result changed*: an outcome to applicants' with `$application_id` and
+  `$change`, *corrected* or *withdrawn*; once withdrawn, `$outcome` is *none*.
   *Insert field*, on each card, is a menu of the kind's tags, each with
   what it stands for (`workflow.TAG_HELP`), and an *Insert* button, as tall
   as the menu and in line with it, which
@@ -3316,7 +3330,7 @@ linked gate come from Apply Desk (AD7; Review Robin sends none).
   value in the sample (a draft has no application) shows dimmed. Another
   kind's tag shows marked.
   It follows the card as it is typed.
-- **Empty**: an exercise owing no template shows one card, *No emails yet*,
+- **Empty**: an exercise with no outcome, owing no template, shows one card, *No emails yet*,
   saying each email ticked on Process is listed here as a template to
   write.
 
@@ -3326,29 +3340,54 @@ linked gate come from Apply Desk (AD7; Review Robin sends none).
 exercise has queued, newest first, 50 a page. The server draws it
 (`messages.listing`); the filters are a GET, so a link keeps them.
 
-- **What is emailed.** A receipt, each time an application is submitted,
-  where Process ticks it. Nothing that happened before segment AD7B is
-  emailed.
+- **What is emailed.** Where Process ticks it:
+  - *Receipt*: each time an application is submitted.
+  - *Reminder*: 7 days before the form closes, to each application still a
+    draft and begun before then, once ever. It goes up to a day late, then not
+    at all.
+  - *Outcome · Applicants*: when a release to applicants opens, one for each
+    submitted application with a result in it; one decided later, or again after
+    being withdrawn, when *Lock* saves it; one returned to draft then, once it is
+    submitted again. A dossier with no application gets none: its person has no page
+    to read the result on.
+  - *Outcome · Evaluators*: when a release to evaluators opens, one to each
+    person paired at a sent gate since the outcome before it.
+
+  And *Result changed*, when a result an applicant could read is corrected or
+  withdrawn and the prompt's *Email* is ticked. A release made before these
+  notices existed, or set before them for a later time, sends none to those
+  already decided in it, unless its time is set again.
+- **An email says how things stand when it is written.** A result corrected
+  while its notice waits goes corrected, with no second email; one withdrawn and
+  given again before either email goes is one email. One withdrawn,
+  or whose application was, is canceled, as is a reminder to a draft since
+  submitted or whose form has closed.
+- **A release opens whether or not its email is written.** Process can add an
+  email to one already set for a later time; unwritten, it is *Not sent*, to be
+  written and tried again.
 - **A row** names the person and address, the kind and subject (opened, the
   email as it was sent), its status and when. One never
   tried has no text: it is written each time it is tried, from the template and
   the details as they then stand.
 - **The statuses.** *Waiting*; *Sent* (the mail service took it, which does
   not prove it arrived, as the page says); *May have gone*; *Not sent*, with
-  why; *Canceled*, where the exercise was archived or deleted first, or is a
-  sample.
+  why; *Canceled*, where it no longer applied (above), the exercise was archived
+  or deleted first, or it is a sample.
 - **Tried again by itself** only where nothing can have gone: the service was
-  busy, could not be reached, or turned Apply Desk away before taking the email.
+  busy, could not be reached, or turned Apply Desk away (its mailbox or its sign-in
+  refused) before taking the email.
   Five tries in about an hour, then *Not sent*.
 - **Try ticked again** puts the ticked *May have gone* and *Not sent* rows
   back to *Waiting*. It asks first where one may have gone, as that person
   could get it twice. A closed exercise allows it; an archived one does not.
 - **Above the rows**: how many wait and about how long they take, at 25 a
   minute for the whole of Apply Desk; or, where this server does not send,
-  that they wait.
+  that they wait. There, a release at a set time queues its emails only at
+  the next *Lock* after it opens, or once sending is on, and a reminder whose
+  day passes meanwhile is never sent.
 - **Replies** go to the exercise's help contact where that is an email
   address; otherwise the email ends by saying nobody reads replies.
-- **A usual template's line** whose tag is empty (no help contact) is left
+- **A default template's line** whose tag is empty (no help contact) is left
   out. An edited template is sent as written.
 - **A sample exercise** emails nobody but through local fake auth's stand-in.
 
