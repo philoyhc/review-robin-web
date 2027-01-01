@@ -190,6 +190,13 @@ def test_the_default_zone_adds_no_tz_and_older_events_keep_utc(
 def test_zero_offset_and_daylight_saving_zones(
     client: TestClient, db: Session, make_client, bob, monkeypatch, zone, chip, short
 ) -> None:
+    # Casablanca's zone data has no shift after 2026, so the year is fixed.
+    class _In2025(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2025, 7, 1, tzinfo=tz)
+
+    monkeypatch.setattr("app.web.views._audit_log.datetime", _In2025)
     code = "tz-" + zone.replace("/", "-").lower()
     bob_client, url, _ = _setup(client, db, make_client, bob, monkeypatch, code=code, zone=zone)
     body = bob_client.get(url).text

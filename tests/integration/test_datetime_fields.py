@@ -34,7 +34,7 @@ def _create(client: TestClient, db: Session, code: str) -> ReviewSession:
             "name": "Fields",
             "code": code,
             "display_timezone": "UTC",
-            "deadline": "2027-04-01 10:00",
+            "deadline": "2127-04-01 10:00",
         },
         follow_redirects=False,
     )
@@ -57,9 +57,9 @@ def test_no_page_renders_a_bare_native_box(client: TestClient, db: Session) -> N
 
 def test_the_lobby_seeds_end_as_24_hour_text_and_keeps_it(client: TestClient, db: Session) -> None:
     review_session = _create(client, db, "dt-lobby")
-    assert _naive_utc(review_session.deadline) == datetime(2027, 4, 1, 10, 0)
+    assert _naive_utc(review_session.deadline) == datetime(2127, 4, 1, 10, 0)
     body = client.get("/operator/sessions").text
-    assert 'data-deadline="2027-04-01 10:00"' in body
+    assert 'data-deadline="2127-04-01 10:00"' in body
 
     def save(deadline: str) -> None:
         response = client.post(
@@ -70,10 +70,10 @@ def test_the_lobby_seeds_end_as_24_hour_text_and_keeps_it(client: TestClient, db
         assert response.status_code == 303, response.text
         db.refresh(review_session)
 
-    save("2027-04-01 10:00")
-    assert _naive_utc(review_session.deadline) == datetime(2027, 4, 1, 10, 0)
-    save("2027-04-02 11:15")
-    assert _naive_utc(review_session.deadline) == datetime(2027, 4, 2, 11, 15)
+    save("2127-04-01 10:00")
+    assert _naive_utc(review_session.deadline) == datetime(2127, 4, 1, 10, 0)
+    save("2127-04-02 11:15")
+    assert _naive_utc(review_session.deadline) == datetime(2127, 4, 2, 11, 15)
     save("")
     assert review_session.deadline is None
 
@@ -84,7 +84,7 @@ def test_the_lobby_and_home_refuse_text_that_is_not_a_box_time(
     """A typed box reaches the server as typed; seconds, a bare date or
     an offset answer 422 and change nothing."""
     review_session = _create(client, db, "dt-shape")
-    for bad in ("2027-04-02", "2027-04-02 11:15:30", "2027-04-02T11:15+09:00"):
+    for bad in ("2127-04-02", "2127-04-02 11:15:30", "2127-04-02T11:15+09:00"):
         lobby = client.post(
             f"/operator/sessions/{review_session.public_id}/lobby-edit",
             data={"name": "Fields", "code": "dt-shape", "deadline": bad, "tags": ""},
@@ -98,7 +98,7 @@ def test_the_lobby_and_home_refuse_text_that_is_not_a_box_time(
         )
         assert home.status_code == 422, bad
         db.refresh(review_session)
-        assert _naive_utc(review_session.deadline) == datetime(2027, 4, 1, 10, 0)
+        assert _naive_utc(review_session.deadline) == datetime(2127, 4, 1, 10, 0)
 
 
 def test_the_pickers_and_the_lobby_box_belong_to_no_form(client: TestClient, db: Session) -> None:

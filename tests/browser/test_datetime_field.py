@@ -33,15 +33,15 @@ def test_the_box_takes_text_clears_in_one_press_and_saves(
     expect(end).to_have_attribute("type", "text")
 
     # A pasted `T` form reads as the box's own 24-hour text.
-    end.fill("2027-03-01T17:05")
+    end.fill("2127-03-01T17:05")
     end.press("Tab")
-    expect(end).to_have_value("2027-03-01 17:05")
+    expect(end).to_have_value("2127-03-01 17:05")
     expect(save).to_be_enabled()
 
     with page.expect_navigation():
         save.click()
     page.wait_for_load_state("load")
-    expect(end).to_have_value("2027-03-01 17:05")
+    expect(end).to_have_value("2127-03-01 17:05")
     expect(save).to_be_disabled()
 
     # One press empties it, and counts as an edit.
@@ -82,31 +82,31 @@ def test_create_flags_an_out_of_order_box_and_saves_text(page: Page) -> None:
         expect(field.locator("[data-dt-clear]")).to_be_visible()
 
     start, end = page.locator("#scheduled_activate_at"), page.locator("#deadline")
-    start.fill("2027-03-02 09:00")
-    end.fill("2027-03-01 09:00")
+    start.fill("2127-03-02 09:00")
+    end.fill("2127-03-01 09:00")
     message = end.evaluate("el => el.validationMessage")
     assert message == "End must be after Start."
-    end.fill("2027-03-02 09:00")  # equal to Start: strict since L3
+    end.fill("2127-03-02 09:00")  # equal to Start: strict since L3
     assert end.evaluate("el => el.validationMessage") == "End must be after Start."
-    end.fill("2027-03-01 09:00")
+    end.fill("2127-03-01 09:00")
     assert start.evaluate("el => el.validity.valid")
     # The picker behind End offers nothing before Start.
     expect(page.locator("[data-dt-field]", has=end).locator("[data-dt-picker]")).to_have_attribute(
-        "min", "2027-03-02T09:00"
+        "min", "2127-03-02T09:00"
     )
     assert not page.evaluate("document.getElementById('deadline').form.checkValidity()")
 
-    end.fill("2027-03-02T17:30")
+    end.fill("2127-03-02T17:30")
     end.press("Tab")
-    expect(end).to_have_value("2027-03-02 17:30")
+    expect(end).to_have_value("2127-03-02 17:30")
     assert end.evaluate("el => el.validity.valid")
     with page.expect_navigation():
         page.locator("#create-session-submit").click()
     page.wait_for_load_state("load")
     assert "/new" not in page.url
     page.goto(page.url.split("?")[0].split("#")[0] + "?editing=1")
-    expect(page.locator("#mock-start")).to_have_value("2027-03-02 09:00")
-    expect(page.locator("#mock-end")).to_have_value("2027-03-02 17:30")
+    expect(page.locator("#mock-start")).to_have_value("2127-03-02 09:00")
+    expect(page.locator("#mock-end")).to_have_value("2127-03-02 17:30")
 
 
 def test_the_lobby_expanders_end_is_the_field(page: Page, api: httpx.Client) -> None:
@@ -117,7 +117,7 @@ def test_the_lobby_expanders_end_is_the_field(page: Page, api: httpx.Client) -> 
             "name": f"Lobby {code}",
             "code": code,
             "display_timezone": "UTC",
-            "deadline": "2027-04-01T10:00",
+            "deadline": "2127-04-01T10:00",
         },
         follow_redirects=False,
     )
@@ -128,19 +128,19 @@ def test_the_lobby_expanders_end_is_the_field(page: Page, api: httpx.Client) -> 
     row.locator(".sessions-list-select-row").check()
     end = page.locator('[data-expander-field="deadline"]')
     field = page.locator("[data-dt-field]", has=end)
-    expect(end).to_have_value("2027-04-01 10:00")
+    expect(end).to_have_value("2127-04-01 10:00")
     expect(field.locator("[data-dt-pick]")).to_be_visible()
     clear = field.locator("[data-dt-clear]")
     expect(clear).to_be_visible()
 
     clear.click()
     expect(end).to_have_value("")
-    end.fill("2027-04-02 11:15")
+    end.fill("2127-04-02 11:15")
     with page.expect_navigation():
         page.locator("[data-expander-save]").click()
     page.wait_for_load_state("load")
     page.locator(f'tr[data-session-id="{session_id}"] .sessions-list-select-row').check()
-    expect(page.locator('[data-expander-field="deadline"]')).to_have_value("2027-04-02 11:15")
+    expect(page.locator('[data-expander-field="deadline"]')).to_have_value("2127-04-02 11:15")
 
 
 def _pick(page: Page, box: str, value: str) -> None:
@@ -159,8 +159,8 @@ def test_a_pick_writes_24_hour_text_and_counts_as_an_edit(
     page.goto(app_url(f"/operator/sessions/{session_id}?editing=1"))
     save = page.locator("[data-config-save]")
     expect(save).to_be_disabled()
-    _pick(page, "#mock-end", "2027-05-06T21:45")
-    expect(page.locator("#mock-end")).to_have_value("2027-05-06 21:45")
+    _pick(page, "#mock-end", "2127-05-06T21:45")
+    expect(page.locator("#mock-end")).to_have_value("2127-05-06 21:45")
     expect(save).to_be_enabled()
     picker = page.locator("[data-dt-field]", has=page.locator("#mock-end")).locator(
         "[data-dt-picker]"
@@ -177,11 +177,11 @@ def test_a_pick_then_a_zone_change_leaves_create_submittable(page: Page) -> None
     page.locator("#name").fill("Picked")
     page.locator("#code").fill(f"pk{uuid.uuid4().hex[:8]}")
     page.locator("#display_timezone").fill("UTC")
-    page.locator("#scheduled_activate_at").fill("2027-03-01 08:00")
-    _pick(page, "#deadline", "2027-03-01T09:00")
+    page.locator("#scheduled_activate_at").fill("2127-03-01 08:00")
+    _pick(page, "#deadline", "2127-03-01T09:00")
     page.locator("#display_timezone").fill("Asia/Singapore")
-    expect(page.locator("#scheduled_activate_at")).to_have_value("2027-03-01 16:00")
-    expect(page.locator("#deadline")).to_have_value("2027-03-01 17:00")
+    expect(page.locator("#scheduled_activate_at")).to_have_value("2127-03-01 16:00")
+    expect(page.locator("#deadline")).to_have_value("2127-03-01 17:00")
     assert page.evaluate("document.getElementById('deadline').form.checkValidity()")
 
 
@@ -190,7 +190,7 @@ def test_a_zone_change_leaves_an_impossible_time_as_typed(page: Page) -> None:
     not rolled by the zone conversion into another day."""
     page.goto(app_url("/operator/sessions/new"))
     page.locator("#display_timezone").fill("UTC")
-    for text in ("2027-02-31 10:00", "2027-13-01 10:00", "2027-01-01 10:99"):
+    for text in ("2127-02-31 10:00", "2127-13-01 10:00", "2127-01-01 10:99"):
         page.locator("#deadline").fill(text)
         page.locator("#display_timezone").fill("Asia/Singapore")
         expect(page.locator("#deadline")).to_have_value(text)
