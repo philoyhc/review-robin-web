@@ -228,7 +228,7 @@ existing rows taking the audiences Process emails, or applicants).
 | `outcome` (`Outcome`) | `stage_id`, `key` (`o<n>`), `label`, `rule` (JSON), `reaches_applicants` and `reaches_evaluators` (whom its release reaches, Process's *Update timeline* ticks), `retired_at`. (exercise, `key`) unique. Its date is its stage's `ends_at` (`stages.Outcome.due_at` reads it) |
 | `outcome_value` (`OutcomeValue`) | A value of an outcome: `outcome_id`, `key` (`v<n>`), `position`, `label`, `advances`, `retired_at`. (outcome, `key`) unique |
 | `outcome_weight` (`OutcomeWeight`) | A weight in an outcome's combined result: `outcome_id`, `gate_id`, `result_key`, `weight`. (outcome, gate, result) unique |
-| `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `opens_at` (when it opens; NULL for one open from `released_at`), `withdrawn_at` (set when the release is withdrawn; the row stays, and one made again is a new row) and `reason` (why it was withdrawn; empty for one taken off before it opened). (outcome, `audience`) unique among live rows (`uq_outcome_release_live`). Migration `applydesk/alembic/versions/ad7a1_timed_release.py`, revision `ad7a1timedrelease` after `ad3e1changesince`. Written by Dossiers' Lock (`cells.save`) and the seed |
+| `outcome_release` (`OutcomeRelease`) | Who released an outcome to which audience, when: `outcome_id`, `audience` (`applicants` or `reviewers`), `released_at`, `released_by_id`, `opens_at` (when it opens; NULL for one open from `released_at`), `withdrawn_at` (set when the release is withdrawn; the row stays, and one made again is a new row) and `reason` (why it was withdrawn; empty for one taken off before it opened). (outcome, `audience`) unique among live rows (`uq_outcome_release_live`). Migration `applydesk/alembic/versions/ad7a1_timed_release.py`, revision `ad7a1timedrelease` after `ad3e1changesince`. Written by Dossiers' Lock (`cells.save`) and the seed; one still to open is also moved by a new timezone in Details (`process_store.move_releases`) and made to follow Process's ticks by its Save (`process_store._follow_ticks`) |
 | `gate_entry` (`GateEntry`) | A dossier at a gate: `dossier_id`, `gate_id`, `entered` (*Entered* or *Not entered*; no row is *—*), `how` (`rule`, `hand`, `csv` or `seed`; `models.CELL_HOW`), `reason` (text, "" when none), `set_by_id` (nullable), `set_at`. (dossier, gate) unique (`uq_gate_entry_pair`) |
 | `gate_result_value` (`GateResultValue`) | A gate's finished result for a dossier, one row per result: `dossier_id`, `gate_result_id`, `number` (nullable), `text` ("" when none), `set_at`. (dossier, result) unique (`uq_gate_result_value_pair`). The headline result's `text` is its note on Dossiers. Written by the seed (a sample's) and by *Pull final results* (`results_in.fill`, which replaces a gate's rows); no Lock does |
 | `outcome_decision` (`OutcomeDecision`) | A dossier's value at an outcome: `dossier_id`, `outcome_id`, `value_id` (an `outcome_value`), `how`, `reason`, `set_by_id`, `set_at` as `gate_entry`; `result_at` (when the result became what it is; `set_at` moves with how it was set too; NULL for one set before segment AD7A, or seeded); no row is *Pending*. (dossier, outcome) unique (`uq_outcome_decision_pair`) |
@@ -340,7 +340,10 @@ one's). Dossiers' cells are read from the store (`cells.rows_of`, "Cells").
 `gate_result_value` and `outcome_decision`, each keyed on `dossier.id` (never
 the application). One shape per kind of cell, so a gate's entry, a result's
 number or text and an outcome's value never share a column. Absence is the one
-"nothing": no row is *—* at a gate and *Pending* at an outcome.
+"nothing": no row is *—* at a gate and *Pending* at an outcome. A result's
+note and next steps are in `outcome_text`, and a released result that stops
+showing is kept in `result_change` (`applydesk/spec/applications.md`, "The
+Dossiers page").
 
 - **The seed** stores each sample's timeline first, as Process would
   (`cells.store_sample_timeline`, with each outcome's releases), then records

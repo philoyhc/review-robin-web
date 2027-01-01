@@ -445,7 +445,9 @@ stated here.
   timezone (`day_and_time`). Operator pages print a stored moment as `YYYY-MM-DD HH:MM` in the
   exercise's own timezone (`stamp`), and a stored moment's day (an
   application's, a release's, a decision's, a listed person's) in the same
-  timezone (`applications.day`, `clock.short_at`). Today is the wall clock's in the
+  timezone (`applications.day`, `clock.short_at`); a release's set time and
+  the times under *Earlier results* read as applicant pages' do
+  (`day_and_time`). Today is the wall clock's in the
   exercise's timezone (`sample_data.today`); a sample exercise's is a fixed day
   (`clock.FROZEN`), since its stages are dated around it.
 
@@ -1293,7 +1295,8 @@ include.
   *started* and when, as *30 Dec 2026, 14:05* in the exercise's timezone. The
   User Lobby's pills list them all
   (`participant.my_applications`, the stored applications the viewer owns).
-  Under each, every outcome released to applicants is headed *Your result ·
+  Under each, every outcome released to applicants, or since withdrawn from
+  them, is headed *Your result ·
   Shortlisting*, in the style of *Note*, over the applicant's own value and
   when (`results.mine`; the application page lists them under *Your results*,
   worded alike):
@@ -2502,9 +2505,10 @@ table unlocked with the changes kept. Nothing is saved per cell as it changes.
     release into the past or to such a skipped time. One already open never moves.
   - It counts as outstanding, with its time, on its stage and on *Close
     exercise*; closing does not stop it opening.
-- **Changing released results** (segment AD7A). A result people can read is not
-  changed or hidden without a reason, one for the *Lock*'s changed values and
-  one for each release withdrawn; the save refuses a post without it. Each
+- **Changing released results** (segment AD7A). A released result, whichever
+  audience its release reaches, is not changed or hidden without a reason,
+  one for the *Lock*'s changed values and one for each release withdrawn; the
+  save refuses a post without it. Each
   result that stops showing is kept as it read (`result_change`): its value,
   from when to when, whether the applicant could read it, who changed it and
   why.
