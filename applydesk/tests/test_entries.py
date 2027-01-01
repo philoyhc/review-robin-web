@@ -10,9 +10,18 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from sqlalchemy import select, update
 
-from applydesk import clock, entries, exercises, mail_clock, messages, panels_store, timeline
+from applydesk import (
+    clock,
+    entries,
+    exercises,
+    mail_clock,
+    messages,
+    panels_store,
+    routes_me,
+    timeline,
+)
 from applydesk.lookups import exercise_or_404
-from applydesk.models import Application, Exercise, Message, TimelineEntry
+from applydesk.models import Application, Exercise, Message, Stage, TimelineEntry
 from applydesk.tests.test_changes import LOBBY, OWNER, _client, _people, _writing
 from applydesk.tests.test_changes import grant as grant  # the fixture
 from cordware.app_mail import FakeAppMailer
@@ -87,6 +96,18 @@ def test_a_coming_day_makes_a_milestone_in_the_stage_it_falls_in() -> None:
     assert (last.kind, last.kicker) == ("milestone", f"Milestone · {clock.short(day)} {day.year}")
     early = timeline.Added(clock.SAMPLE_TODAY - timedelta(days=900), last)
     assert timeline.of(e, added=(early,)).stages[0].items[-1] == last
+
+
+def test_with_no_stage_shown_an_entry_still_is(grant: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    _add(grant)
+    with _writing() as session:
+        session.execute(update(Stage).values(shown=False))
+    person = _people(grant, "submitted")[0]
+    monkeypatch.setattr(routes_me, "_person", lambda request: person)
+    page = _client().get(f"/applydesk/me/exercises/{grant}").text
+    assert "data-tl-stage=" not in page
+    assert page.count('<strong class="tl-i-t">Interviews</strong>') == 1
+    assert "0 stages" not in page and "Every stage is done" not in page
 
 
 @pytest.mark.parametrize(

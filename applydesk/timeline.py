@@ -56,6 +56,8 @@ class Timeline:
     start: date | None
     end: date | None
     today: date
+    #: What operators added, where no stage is there to hold it.
+    posted: tuple[Item, ...] = ()
 
     @property
     def now(self) -> StageView | None:
@@ -167,7 +169,8 @@ def of(
             items = _next_in(items)
         milestone = st.kind == "outcome"
         views.append(StageView(st.number, st.label, s, f, when, state, progress, items, milestone))
-    return Timeline(tuple(_put(views, added)), start, end, today)
+    alone = () if views else tuple(a.item for a in sorted(added, key=lambda a: a.day))
+    return Timeline(tuple(_put(views, added)), start, end, today, alone)
 
 
 def _next_in(items: tuple[Item, ...]) -> tuple[Item, ...]:

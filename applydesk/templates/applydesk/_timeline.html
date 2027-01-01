@@ -7,6 +7,7 @@
    Vertical, a date gutter and a spine through each stage's dot. Each
    viewer flips it, kept in their browser; it starts Vertical on a phone
    or past four stages. #}
+{% macro items(of) %}{% for i in of %}<li class="tl-i-{{ i.kind }}"><b>{{ i.kicker }}</b>{% if i.title %}<strong class="tl-i-t">{{ i.title }}</strong><span class="tl-i-x">{{ i.text }}</span>{% else %}{{ i.text }}{% endif %}</li>{% endfor %}{% endmacro %}
 <section class="card tl{{ ' tl-ops' if ops }}" data-timeline data-layout="{{ 'v' if tl.stages | length > 4 else 'h' }}" data-tl-count="{{ tl.stages | length }}">
   <div class="cardhead"><h2>Timeline</h2>
     <div class="tl-switch" role="group" aria-label="Timeline layout" hidden>
@@ -14,7 +15,7 @@
       <button type="button" data-tl-layout="v" aria-pressed="false">Vertical</button>
     </div>
   </div>
-  <p class="tl-sub">{{ tl.stages | length }} {{ "stage" if tl.stages | length == 1 else "stages" }}{% if tl.dates %}, {{ tl.dates }}{% endif %}, in {{ timezone(exercise) }} time.{% if tl.today_text %} {{ tl.today_text }}{% endif %}</p>
+  {% if not tl.posted %}<p class="tl-sub">{{ tl.stages | length }} {{ "stage" if tl.stages | length == 1 else "stages" }}{% if tl.dates %}, {{ tl.dates }}{% endif %}, in {{ timezone(exercise) }} time.{% if tl.today_text %} {{ tl.today_text }}{% endif %}</p>{% endif %}
   {# Create dossiers, a setup stage on no timeline (segment AD2Z): Home's
      operator part leads with it, before the first stage. #}
   {% if lead is defined and lead %}<div class="tl-op tl-lead" data-tl-lead>
@@ -36,7 +37,7 @@
       {% set op_status = stage_rows[loop.index0].status if ops and stage_rows and loop.index0 < stage_rows | length else "" %}
       <h3 class="tl-name">{{ s.name }} <span class="chip chip-{{ tone(op_status or ('Done' if s.state == 'Closed' else s.state)) }}">{{ op_status or s.state }}</span></h3>
       <p class="tl-when">{{ s.when }}</p>
-      <ul class="tl-items">{% for i in s.items %}<li class="tl-i-{{ i.kind }}"><b>{{ i.kicker }}</b>{% if i.title %}<strong class="tl-i-t">{{ i.title }}</strong><span class="tl-i-x">{{ i.text }}</span>{% else %}{{ i.text }}{% endif %}</li>{% endfor %}</ul>
+      <ul class="tl-items">{{ items(s.items) }}</ul>
       {# The operator's part (Decision amended again), only where the page
          passes it: Home does, the applicant's page never does. #}
       {# One *Operator only* across the Horizontal columns (AD1S): every
@@ -63,6 +64,8 @@
     </li>
     {% endfor %}
   </ol>
+  {# No stage is shown: what was posted is still theirs to read. #}
+  {% if tl.posted %}<ul class="tl-items" data-tl-posted>{{ items(tl.posted) }}</ul>{% endif %}
   {% if next_line %}<p class="tl-nextline" data-tl-next>{{ next_line }}</p>{% endif %}
   {# Ruling 76: the form's own move, as Home's next step: live once the
      exercise is published, its title saying why while it is not. #}
@@ -86,7 +89,7 @@ document.querySelectorAll("[data-timeline]:not([data-tl-on])").forEach(function 
   }
   show(stored === "h" || stored === "v" ? stored : (phone || Number(t.dataset.tlCount) > 4 ? "v" : "h"));
   t.querySelectorAll("[data-tl-p]").forEach(function (e) { e.style.setProperty("--p", e.dataset.tlP + "%"); e.style.setProperty("--pn", e.dataset.tlP / 100); });
-  t.querySelector(".tl-switch").hidden = false;
+  t.querySelector(".tl-switch").hidden = !Number(t.dataset.tlCount);
   t.addEventListener("click", function (e) {
     var b = e.target.closest("[data-tl-layout]");
     if (!b) return;

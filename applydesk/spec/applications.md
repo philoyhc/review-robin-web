@@ -1277,8 +1277,8 @@ include.
   the last stage begun by its day (of the first, before any has begun). Home
   shows every one, and says where only those who have submitted see it; the
   applicant's page shows those for the person, and none to an evaluator who
-  has not applied. With no stage *Shown to candidates* it has no timeline, so no
-  entries: their email still goes.
+  has not applied. With no stage *Shown to candidates* its timeline is the
+  entries alone, in day order.
 - **Layouts**: *Horizontal*, a bar of equal-width segments each heading its
   stage's column, the current one filled to today; *Vertical*, a date gutter
   and a spine through each stage's node, items beside it, the marker's label
