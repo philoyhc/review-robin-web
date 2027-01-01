@@ -1293,13 +1293,16 @@ include.
   *started* and when, as *30 Dec 2026, 14:05* in the exercise's timezone. The
   User Lobby's pills list them all
   (`participant.my_applications`, the stored applications the viewer owns).
-  Under each, every outcome released to applicants gives *Your result*
-  with the applicant's own value and when (`results.mine`; the
-  application page lists them as *Your results*, worded alike):
+  Under each, every outcome released to applicants is headed *Your result ·
+  Shortlisting*, in the style of *Note*, over the applicant's own value and
+  when (`results.mine`; the application page lists them under *Your results*,
+  worded alike):
   *released 6 Nov*, *Corrected 4 Mar 2026, 10:12*, or *This result was
   withdrawn on 4 Mar 2026.* with the exercise's help contact
   ("The Dossiers page", Changing released results), then its note and next
-  steps, if it has them. `/me`
+  steps, if it has them. A line parts one result from the next and the
+  applications from what follows them; a double line parts one application from
+  another and, where there are several, from what follows. `/me`
   shows only the exercises "The User Lobby" names (ruling 41): a Closed one
   stays, read-only, its *Apply* saying it is closed; Draft and Archived do
   not, and their application and dossier pages answer 404 (author,
@@ -2670,7 +2673,7 @@ custom.
   (`locks.cells_lock`; entry flips there change who the results cover). The
   column says so, its cells stay disabled when the table is unlocked, and
   *Set ticked rows*, *Apply rules…* and *Upload CSV* skip them, naming what
-  they skipped. A gate whose stage is published but not yet opened keeps live
+  they skipped (*Upload CSV*, only a cell it would change). A gate whose stage is published but not yet opened keeps live
   cells: entering applications is that stage's work while it runs.
 - **Released waits on its emails** (`locks.release_lock`): the checkbox is off,
   with the reason, while Process has the release reach nobody, or an email it

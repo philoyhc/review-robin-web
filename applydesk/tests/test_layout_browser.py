@@ -152,3 +152,27 @@ def test_a_gates_button_is_in_view_on_a_phone(page: Page) -> None:
         assert button and card and button["x"] + button["width"] <= card["x"] + card["width"]
     table = page.locator(".table-wrap", has=page.locator(".ev-gates"))
     assert table.evaluate("el => el.scrollWidth <= el.clientWidth")
+
+
+def test_an_applicants_results_are_ruled_off(page: Page) -> None:
+    """Author, 2027-01-01: a line between results and above what follows; a
+    double one between applications, and above what follows several."""
+    page.goto(f"{ORIGIN}/applydesk/me")
+    page.evaluate(
+        """() => {
+          const app = '<div class="me-app"><p>Application</p><p class="me-result">A</p>'
+            + '<p class="me-result">B</p></div>', end = '<p class="end">Closed</p>';
+          document.querySelector('main').innerHTML =
+            `<section class="card one"><h2>Apply</h2>${app}${end}</section>`
+            + `<section class="card two"><h2>Apply</h2>${app}${app}${end}</section>`;
+        }"""
+    )
+
+    def lines(of: str) -> list[str]:
+        return page.locator(of).evaluate_all(
+            "els => els.map(e => getComputedStyle(e).borderTopStyle)"
+        )
+
+    assert lines(".one .me-result") == ["none", "solid"]
+    assert lines(".one .me-app") == ["none"] and lines(".one .end") == ["solid"]
+    assert lines(".two .me-app") == ["none", "double"] and lines(".two .end") == ["double"]

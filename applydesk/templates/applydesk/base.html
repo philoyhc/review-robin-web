@@ -160,6 +160,12 @@
     .me-review-list { margin: 0; padding-left: 20px; }
     .me-review-list li { margin: 2px 0; }
     /* Segment AD4F: the dossiers an applicant picks from, each with Start. */
+    /* Ruled off (author, 2027-01-01): one outcome's result, its note and next
+       steps from the next; what follows the applications from them; and one
+       application from another, and several from what follows, by a double line. */
+    .me-result + .me-result, .me-app + :not(.me-app) { border-top: 1px solid var(--border-default); padding-top: 12px; }
+    .me-app + .me-app, .me-app + .me-app + :not(.me-app) { border-top: 4px double var(--border-default); padding-top: 12px; }
+    .me-result-h { display: block; font-size: 12px; font-weight: 600; color: var(--text-subtle); }
     .me-pick { list-style: none; margin: 0 0 12px; padding: 0; }
     .me-pick li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border-subtle); }
     .me-pick li > span { min-width: 0; overflow-wrap: anywhere; }
