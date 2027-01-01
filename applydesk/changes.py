@@ -53,8 +53,10 @@ class Entry:
 
 
 def mark(change: ExerciseChange) -> str:
-    """The entry as it stands: a further change to it makes another."""
-    return f"{change.id}.{change.before}.{change.after}"
+    """The entry as it stands: a further change to it makes another, though
+    it comes back to the same value."""
+    at = clock.aware(change.changed_at).timestamp()
+    return f"{change.id}.{at}.{change.before}.{change.after}"
 
 
 def _form_stage(session: Session, exercise: Exercise) -> Stage | None:

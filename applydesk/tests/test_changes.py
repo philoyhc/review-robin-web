@@ -617,6 +617,8 @@ def test_a_page_that_listed_something_else_tells_nobody(grant: str, act: str) ->
     listed = _marks(grant)
     assert _lock(grant, expected="April 2027").status_code == 200
     assert _press(grant, act, listed) == _press(grant, act, []) == "stale"
+    assert _lock(grant, expected="March 2027").status_code == 200
+    assert _press(grant, act, listed) == "stale"  # the same again, changed since
     assert len(_texts(grant)) == 1 and _sent() == {}
     assert _press(grant, act, _marks(grant)) != "stale"
     assert _press(grant, act, listed) == "stale"  # told once
