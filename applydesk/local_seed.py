@@ -66,6 +66,7 @@ OPEN_FORM = "Community Project Grant 2027"
 CREATE_DOSSIERS = "Peer Mentor Nominations 2027"
 LATER_FORM = "Peer Mentor Reports 2027"
 RESULTS = "Residence Arts Fund 2027"
+EMAILS = "Study Trip Bursary 2027"
 
 
 class LocalSeedRefused(RuntimeError):
@@ -665,9 +666,15 @@ def later_form(client: TestClient, owner: Person, settings: IdentitySettings) ->
 
 
 def _decision(
-    number: int, label: str, due: datetime, values: tuple[str, str], evaluators: bool
+    number: int,
+    label: str,
+    due: datetime,
+    values: tuple[str, str],
+    evaluators: bool,
+    email: bool = False,
 ) -> dict[str, object]:
-    """A published outcome stage, decided by hand, that emails nobody."""
+    """A published outcome stage, decided by hand; it emails applicants
+    where ``email`` says."""
     return {
         "name": label,
         "from": "",
@@ -685,7 +692,7 @@ def _decision(
             "rule": None,
             "applicants_timeline": True,
             "evaluators_timeline": evaluators,
-            "applicants_email": False,
+            "applicants_email": email,
             "evaluators_email": False,
         },
     }
@@ -784,6 +791,85 @@ def results_out(client: TestClient, owner: Person, settings: IdentitySettings) -
     return Made(RESULTS, public_id, made=True)
 
 
+#: When scenario 5's form closes: the reminder, a week before, was due half a
+#: day before the run, which the mail clock still sends.
+CLOSES_IN = timedelta(days=6, hours=12)
+
+
+def emails(client: TestClient, owner: Person, settings: IdentitySettings) -> Made:
+    """Scenario 5 (segment AD7B): an open Form with scenario 1's six people
+    that emails a receipt, a reminder to drafts and its *Selection*, each
+    written. One milestone is on the timeline, emailed to the six.
+    With ``APPLYDESK_MAIL_CLOCK_SECONDS`` set they go, to nobody: a local
+    run's mailer is a stand-in."""
+    from applydesk import entries, form_store, workflow
+
+    found = _existing(owner.id, EMAILS, lambda e: bool(entries.card(e).posted))
+    if found is not None:
+        return Made(EMAILS, found, made=False)
+    public_id = _make(client, EMAILS)
+    base = f"/operator/exercises/{public_id}"
+    form: dict[str, object] = {
+        "revision": form_store.revision(public_id),
+        "title": "Apply for a study trip bursary",
+        "description": "Tell us where you would go, and why.",
+        "cards": [_field("Trip title", min="1", max="120", required=True)],
+    }
+    _ok(client.post(f"{base}/form", json=form), "Form's Save")
+    now = datetime.now(ZoneInfo(sample_data.DEFAULT_TIMEZONE)).replace(second=0, microsecond=0)
+    process: dict[str, object] = {
+        "revision": _revision(client.get(f"{base}/process").text),
+        "who_may_apply": "open",
+        "stages": [
+            {
+                "name": "Applications",
+                "from": _when(now - OPENED),
+                "to": _when(now + CLOSES_IN),
+                "shown": True,
+                "published": True,
+                "form": {"receipt": True, "reminder": True},
+                "gates": [],
+                "outcome": None,
+            },
+            _decision(
+                1,
+                "Selection",
+                now + timedelta(days=14),
+                ("Awarded", "Not awarded"),
+                evaluators=False,
+                email=True,
+            ),
+        ],
+    }
+    _ok(client.post(f"{base}/process", json=process), "Process's Save")
+    for owed in workflow.emails(public_id):
+        subject, body = workflow.DEFAULT_TEMPLATES[owed.kind]
+        template: dict[str, object] = {
+            "item": owed.item,
+            "audience": owed.audience,
+            "name": owed.name,
+            "subject": subject,
+            "body": body,
+            "version": 0,
+            "revision": workflow.process_revision(public_id),
+        }
+        _ok(client.post(f"{base}/emails", json=template), f"Emails' Save of {owed.name}")
+    _move_form(client, base, "open")
+    _applications(public_id, owner, settings)
+    milestone = {
+        "title": "Briefing for everyone travelling",
+        "text": "Briefings are held in the week after the results.",
+        "day": (now + timedelta(days=21)).date().isoformat(),
+        "audience": entries.EVERYONE,
+        "email": "1",
+        "mark": "0",
+    }
+    posted = client.post(f"{base}/messages/timeline", data=milestone, follow_redirects=False)
+    if "tl_said=emailed" not in posted.headers.get("location", ""):
+        raise LocalSeedRefused(f"The timeline's post was refused: {posted.status_code}")
+    return Made(EMAILS, public_id, made=True)
+
+
 def _move_form(client: TestClient, base: str, to: str) -> None:
     """Home's *Open form* or *Close form*. The route names the move it made,
     or the refusal's key (cold read)."""
@@ -801,6 +887,7 @@ SCENARIOS: Sequence[Callable[[TestClient, Person, IdentitySettings], Made]] = (
     create_dossiers,
     later_form,
     results_out,
+    emails,
 )
 
 

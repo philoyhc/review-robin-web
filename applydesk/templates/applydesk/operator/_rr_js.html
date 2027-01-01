@@ -161,8 +161,8 @@
     });
   }
 
-  // An invitation or a reminder: asked for, shown, then sent as shown
-  // unless another was sent meanwhile (``mark``).
+  // An invitation or a reminder: asked for, shown, then sent
+  // unless another was sent meanwhile (``mark``), to those it concerns by then.
   function ask(kind, mark, then) {
     if (busy) return;
     busy = true;

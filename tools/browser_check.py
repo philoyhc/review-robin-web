@@ -301,10 +301,13 @@ def prepare(out: Path) -> Path:
 
 def environment(urls: dict[str, str], tree: Path = REPO) -> dict[str, str]:
     """The app's whole environment: none of this shell's own settings, the
-    run's new databases, and proxies nothing answers."""
+    run's new databases, and proxies nothing answers. Apply Desk's mail clock
+    is on, so an email is written and marked sent; a local run's mailer is a
+    stand-in, from which nothing leaves."""
     env = {name: os.environ[name] for name in KEPT if name in os.environ}
     env |= urls
     env |= {"APP_ENV": "local", "ALLOW_FAKE_AUTH": "true", "PYTHONPATH": str(tree)}
+    env["APPLYDESK_MAIL_CLOCK_SECONDS"] = "1"
     for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
         env[name] = env[name.lower()] = CLOSED
     env["NO_PROXY"] = env["no_proxy"] = "127.0.0.1,localhost"

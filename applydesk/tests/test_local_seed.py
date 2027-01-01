@@ -7,10 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from applydesk import db, local_seed, panels_store, stages, workflow
+from applydesk import db, local_seed, mail_clock, panels_store, stages, workflow
 from applydesk.lookups import exercise_or_404
-from applydesk.models import Application, Exercise
+from applydesk.models import Application, Exercise, Message
 from applydesk.tests._host import host_with
+from cordware.app_mail import FakeAppMailer
 from cordware.settings import identity_settings
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")
@@ -159,7 +160,9 @@ def test_the_second_account_is_a_plain_applicant() -> None:
     from applydesk import candidates
 
     made = {m.name: m.public_id for m in local_seed.seed_local()}
-    for public_id in made.values():
+    for name, public_id in made.items():
+        if name == local_seed.EMAILS:  # which has no panels
+            continue
         state = panels_store.stored(public_id)
         assert state is not None
         assert "divya.petrova@example.edu" not in {m.email for m, _ in state.roster}
@@ -355,4 +358,29 @@ def test_the_results_scenario_has_one_released_and_one_waiting() -> None:
     assert "<strong>Shortlisted</strong>" in page and "one-page budget" in page
     assert "Awarded" not in page and "grant letter" not in page
     again = next(m for m in local_seed.seed_local() if m.name == local_seed.RESULTS)
+    assert again.public_id == made.public_id and not again.made
+
+
+def test_the_emails_scenario_s_go_on_the_first_pass() -> None:
+    """Segment AD7B: the milestone's to all six, and the reminder to both
+    drafts; its Selection is written, so releasing it can email. The
+    milestone is on an applicant's page."""
+    made = next(m for m in local_seed.seed_local() if m.name == local_seed.EMAILS)
+    assert [e.name for e in workflow.emails(made.public_id) if not e.ok] == []
+    session = db.new_session()
+    try:
+        mailer = FakeAppMailer()
+        mail_clock.run_pass(session, lambda: mailer, "https://desk.example.edu/applydesk")
+        mine = select(Message.kind, Message.state, func.count()).join(Exercise)
+        rows = session.execute(
+            mine.where(Exercise.public_id == made.public_id).group_by(Message.kind, Message.state)
+        ).all()
+    finally:
+        session.close()
+    assert {tuple(r) for r in rows} == {("timeline", "sent", 6), ("reminder", "sent", 2)}
+    client = TestClient(host_with(("applydesk",))[0])
+    client.cookies.set("cordware_fake_as", "alt")
+    page = client.get(f"/applydesk/me/exercises/{made.public_id}").text
+    assert '<strong class="tl-i-t">Briefing for everyone travelling</strong>' in page
+    again = next(m for m in local_seed.seed_local() if m.name == local_seed.EMAILS)
     assert again.public_id == made.public_id and not again.made

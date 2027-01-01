@@ -119,7 +119,14 @@ def owns(request: Request, public_id: str) -> bool:
 
 #: The posts a closed exercise takes.
 WHILE_CLOSED = frozenset(
-    {"applydesk_close", "applydesk_reopen", "applydesk_changes", "applydesk_messages_again"}
+    {
+        "applydesk_close",
+        "applydesk_reopen",
+        "applydesk_changes",
+        "applydesk_messages_again",
+        "applydesk_timeline_post",
+        "applydesk_timeline_down",
+    }
 )
 
 

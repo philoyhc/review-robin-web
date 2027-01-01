@@ -35,7 +35,12 @@ by posting what the pages post:
 - **Residence Arts Fund 2027**: a closed Form, six applications, and two
   outcomes: *Shortlisting* released, with a note to the second fake account,
   and *Award* waiting to open at 09:00 a week after the seeding.
-- Each has two panels, *Readers* (Local Operator among them) and *Mentors*.
+- **Study Trip Bursary 2027**: an open Form, closing six and a half days after
+  the seeding, with the six applications; a receipt, a reminder and its
+  *Selection* are emailed, and a milestone is on its timeline. Start the server
+  with `APPLYDESK_MAIL_CLOCK_SECONDS=1` to see them go on Messages; a local
+  run's emails go nowhere.
+- Each but the bursary has two panels, *Readers* (Local Operator among them) and *Mentors*.
 
 New capabilities add a scenario as they land. The tests keep the sample
 exercises (`seed.seed()`); `--samples` loads those instead.

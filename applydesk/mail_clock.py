@@ -26,6 +26,7 @@ from applydesk import (
     audit,
     db,
     email_store,
+    entries,
     exercise_lock,
     gate_mail,
     messages,
@@ -193,6 +194,7 @@ def _values(
             raise _Stop("gate", messages.CANCELED)
         return dict(found)
     outcome = change = stage = lines = ""
+    added = {"title": "", "text": "", "date": ""}
     if kind == "reminder":
         if (
             application is None
@@ -206,6 +208,11 @@ def _values(
         lines = notices.changes_for(session, exercise, int(row.item), row.person_id)
         if not lines:
             raise _Stop("unconcerned", messages.CANCELED)
+    elif kind == entries.KIND:
+        says = entries.values(session, row)
+        if isinstance(says, str):
+            raise _Stop(says, messages.CANCELED)
+        added = says
     elif kind != "receipt":
         plan = stages.plan_of(public_id)
         column = next((c for c in plan.columns if c.key == row.item), None)
@@ -233,6 +240,7 @@ def _values(
         "outcome": outcome,
         "change": change,
         "changes": lines,
+        **added,
         "exercise_name": exercise.name or exercise.public_id,
         "application_id": application.public_id if application is not None else "",
         "exercise_url": f"{base}/me/exercises/{exercise.public_id}",

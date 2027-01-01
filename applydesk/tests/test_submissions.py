@@ -26,9 +26,12 @@ pytestmark = pytest.mark.usefixtures("applydesk_db")
 
 
 @pytest.fixture
-def open_form() -> str:
-    """The local seed's open Form: published, open, anyone signed in."""
-    return next(m for m in local_seed.seed_local() if m.name == local_seed.OPEN_FORM).public_id
+def open_form(monkeypatch: pytest.MonkeyPatch) -> str:
+    """The local seed's open Form: published, open, anyone signed in. It
+    alone: another scenario's emails wait, and a pass would send them."""
+    monkeypatch.setattr(local_seed, "SCENARIOS", (local_seed.open_form,))
+    (made,) = local_seed.seed_local()
+    return made.public_id
 
 
 @pytest.fixture

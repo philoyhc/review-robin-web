@@ -33,6 +33,7 @@ from applydesk import (
     dossiers,
     downloads,
     email_store,
+    entries,
     extract,
     form_store,
     gate,
@@ -2169,7 +2170,7 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
         raise HTTPException(status_code=404)
     # The settings and the revision Details' Lock names, from one read.
     exercise, revision = exercise_store.stored_at(found)
-    tl = timeline.of(exercise)
+    tl = timeline.of(exercise, added=entries.on_timeline(exercise.public_id))
     rows = locks.stage_rows(exercise)
     op_q = request.query_params.get("op_q", "").strip()
     no = exercise_store.read_only(exercise.public_id)
@@ -3296,7 +3297,9 @@ def _mail(request: Request, exercise_id: str) -> dict[str, Any]:
     offset = int(raw) if raw.isascii() and raw.isdigit() and len(raw) < 9 else 0
 
     def link(offset: int) -> str:
-        return "?" + urlencode({**at, "offset": str(offset)})
+        # Whole, as a refused *Post* draws this page at its own address.
+        asked = urlencode({**at, "offset": str(offset)})
+        return url_path(request, f"/operator/exercises/{exercise_id}/messages?{asked}")
 
     found = messages.listing(exercise_id, at["q"], at["state"], at["kind"], offset)
     return {
@@ -3307,6 +3310,9 @@ def _mail(request: Request, exercise_id: str) -> dict[str, Any]:
         "kinds": messages.KINDS,
         "said": MAIL_SAID.get(asked.get("said", ""), ""),
         "link": link,
+        # Segment AD7B, R8: the timeline's form and its list.
+        "tl": entries.card(exercise_id),
+        "tl_said": TIMELINE_SAID.get(asked.get("tl_said", ""), ""),
     }
 
 
@@ -3346,6 +3352,9 @@ def _try_again(request: Request, exercise_id: str, ids: set[int]) -> Response:
             else "none"
         )
         session.commit()
+    except panels_store.Refused:  # deleted while this waited for its lock
+        session.rollback()
+        raise HTTPException(status_code=404) from None
     except email_store.Refused:
         session.rollback()
         said = "archived"
@@ -3367,6 +3376,7 @@ CHANGES_SAID: dict[str, str] = {
     "nobody": "Told. There was nobody to email.",
     "dismissed": "Cleared. Nobody was emailed.",
     "stale": "Not done: these changed since the page opened. Look again and retry.",
+    "already": "Nothing is left to tell: these were emailed or cleared already.",
     "archived": standing.ARCHIVED.message,
     "changed": "Not done: someone else changed this exercise at the same moment. Try again.",
 }
@@ -3404,7 +3414,10 @@ def _changes(request: Request, exercise_id: str, act: str, marks: list[str]) -> 
         session.commit()
     except notices.Stale:
         session.rollback()
-        said = "stale"
+        said = "stale" if changes.untold(exercise.public_id) else "already"
+    except panels_store.Refused:  # deleted while this waited for its lock
+        session.rollback()
+        raise HTTPException(status_code=404) from None
     except email_store.Refused:
         session.rollback()
         said = "archived"
@@ -3419,8 +3432,112 @@ def _changes(request: Request, exercise_id: str, act: str, marks: list[str]) -> 
     return RedirectResponse(url_path(request, path), status_code=303)
 
 
+#: What *Posted* says after a post or a *Take down*, by its redirect's key.
+TIMELINE_SAID: dict[str, str] = {
+    "posted": "Posted.",
+    "emailed": "Posted: its emails are queued.",
+    "nobody": "Posted. There was nobody to email.",
+    "down": "Taken down.",
+    "gone": "It had been taken down already.",
+    "archived": standing.ARCHIVED.message,
+    "changed": "Not done: someone else changed this exercise at the same moment. Try again.",
+}
+
+
+@router.post("/exercises/{exercise_id}/messages/timeline", name="applydesk_timeline_post")
+async def timeline_post(request: Request, exercise_id: str) -> Response:
+    """*Post* on Messages' *Add to the timeline* (segment AD7B, R8): refused,
+    the page comes back with what was typed."""
+    gate.same_site(request)
+    body = await request.body()
+    if len(body) > MAX_BODY:
+        raise HTTPException(status_code=413)
+    fields = parse_qs(body.decode("utf-8", "replace"))
+    got = {k: v[-1].replace("\0", "") for k, v in fields.items()}
+    sent = entries.Draft(
+        got.get("title", ""),
+        got.get("text", ""),
+        got.get("day", ""),
+        got.get("audience", ""),
+        got.get("email") == "1",
+    )
+    return await run_in_threadpool(_post_entry, request, exercise_id, sent, got.get("mark", ""))
+
+
+def _post_entry(request: Request, exercise_id: str, sent: entries.Draft, mark: str) -> Response:
+    exercise = exercise_or_404(exercise_id)
+
+    def act(session: Session, person: Person | None) -> str:
+        if locks.is_draft(exercise):
+            raise entries.Refused("Not posted: publish the exercise first.")
+        entry = entries.post(session, exercise.public_id, sent, mark, person)
+        return "posted" if not sent.email else "emailed" if entry.emailed else "nobody"
+
+    try:
+        return _timeline(request, exercise_id, act)
+    except entries.Refused as no:
+        return _section(request, exercise_id, "messages", 409, draft=sent, draft_no=str(no))
+
+
+@router.post(
+    "/exercises/{exercise_id}/messages/timeline/{entry_id}/down", name="applydesk_timeline_down"
+)
+def timeline_down(request: Request, exercise_id: str, entry_id: int) -> Response:
+    """*Take down*, from Posted."""
+    gate.same_site(request)
+    exercise = exercise_or_404(exercise_id)
+    return _timeline(
+        request,
+        exercise_id,
+        lambda session, person: (
+            "down" if entries.take_down(session, exercise.public_id, entry_id, person) else "gone"
+        ),
+    )
+
+
+def _timeline(
+    request: Request, exercise_id: str, act: Callable[[Session, Person | None], str]
+) -> Response:
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    session = db.new_session()
+    try:
+        actor = team.actor_for(session, identity)
+        session.commit()  # as `_ops_change`: no person row held while it waits
+        said = act(session, actor.person)
+        session.commit()
+    except panels_store.Refused:  # deleted while this waited for its lock
+        session.rollback()
+        raise HTTPException(status_code=404) from None
+    except email_store.Refused:
+        session.rollback()
+        said = "archived"
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        said = "changed"
+    finally:
+        session.close()
+    path = f"/operator/exercises/{exercise_id}/messages?{urlencode({'tl_said': said})}#posted"
+    return RedirectResponse(url_path(request, path), status_code=303)
+
+
 @router.get("/exercises/{exercise_id}/{section}", name="applydesk_exercise_section")
 def exercise_section(request: Request, exercise_id: str, section: str) -> Response:
+    return _section(request, exercise_id, section)
+
+
+def _section(
+    request: Request,
+    exercise_id: str,
+    section: str,
+    status_code: int = 200,
+    draft: entries.Draft | None = None,
+    draft_no: str = "",
+) -> Response:
+    """A section's page; Messages' with ``draft``, an entry refused and why."""
     exercise = exercise_or_404(exercise_id)
     if section not in SECTIONS:
         raise HTTPException(status_code=404)
@@ -3445,6 +3562,12 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         exercise=exercise,
         section=section,
         heading=SECTIONS[section],
+        status_code=status_code,
+        entry=draft or entries.Draft(),
+        entry_no=draft_no,
+        audiences=entries.AUDIENCES,
+        is_draft=locks.is_draft(exercise) if section == "messages" else False,
+        first_day=sample_data.today(exercise).isoformat(),
         applications=sample_data.applications_of(exercise.public_id),
         extract=extract.of(exercise) if section == "extract" else None,
         mail=_mail(request, exercise.public_id) if section == "messages" else None,

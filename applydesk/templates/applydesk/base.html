@@ -261,6 +261,8 @@
     .tl[data-layout="h"] .tl-dot { grid-area: dot; align-self: center; }
     .tl[data-layout="h"] .tl-name { grid-area: name; align-self: center; }
     .tl[data-layout="h"] .tl-when { grid-area: when; }
+    .tl-i-t, .tl-i-x { display: block; overflow-wrap: anywhere; }
+    .tl-i-x, .ms-text { white-space: pre-line; }
     .tl[data-layout="h"] .tl-items { grid-area: items; }
     .tl[data-layout="h"] .tl-today { top: -9px; bottom: -9px; left: var(--p, 0%); width: 2px; }
     .tl[data-layout="h"] .tl-today span { bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 2px; }
@@ -663,6 +665,7 @@
     .ms-posted { list-style: none; margin: 0; padding: 0; }
     .ms-text, .ms-by { display: block; margin: 4px 0; overflow-wrap: anywhere; }
     .ms-by { font-size: 13px; }
+    .ms-posted li + li { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-default); }
     @media (max-width: 700px) {
       /* Each email a block of its own: a row's status would be off the side. */
       .ms-table .ap-heads th:not(.ap-id) { display: none; }

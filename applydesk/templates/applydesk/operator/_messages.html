@@ -1,7 +1,7 @@
 {# Messages (segment AD7B, R5 and R8): every email the exercise sends, by
-   person, and the announcements and milestones added to its timeline.
-   The timeline's two cards are a scaffold: inert, with an example. #}
-{% set off_tl = ' disabled title="Adding to the timeline is not built yet"' | safe %}
+   person, and the announcements and milestones added to its timeline
+   (`entries`). #}
+{% set off_tl = ' disabled title="Archived: restore the exercise first"' | safe if exercise.archived else ' disabled title="Publish the exercise first"' | safe if is_draft else '' %}
 {% set base = '/operator/exercises/' ~ exercise.public_id %}
 <p class="muted pc-intro">Every email this exercise sends, one row for each person, and what you add to its timeline. The wording comes from <a href="{{ url(base ~ '/emails') }}">Emails</a>.</p>
 <div class="fb-split" data-messages>
@@ -13,7 +13,7 @@
   {% if mail.holding %}<p class="ap-ask-warn" data-ms-off>{{ mail.holding }}</p>{% endif %}
   {% if found.total %}
   {% if found.waiting %}<p class="muted" data-ms-waiting>{{ found.waiting }} waiting{% if not mail.holding %}, about {{ found.minutes }} {{ "minute" if found.minutes == 1 else "minutes" }} to send{% endif %}.</p>{% endif %}
-  <form method="get" class="ap-tool-in" data-ms-filter>
+  <form method="get" action="{{ url(base ~ '/messages') }}" class="ap-tool-in" data-ms-filter>
     <label class="ap-f">Search<input type="search" class="ap-search" name="q" value="{{ mail.at.q }}" placeholder="Name, email or subject" maxlength="200"></label>
     <label class="ap-f">Status<select class="ap-sel" name="state"><option value="">All statuses</option>{% for k, label in mail.states.items() %}<option value="{{ k }}"{% if k == mail.at.state %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label class="ap-f">Kind<select class="ap-sel" name="kind"><option value="">All kinds</option>{% for k, label in mail.kinds.items() %}<option value="{{ k }}"{% if k == mail.at.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
@@ -71,21 +71,55 @@
 <aside class="fb-side">
   <section class="card" aria-labelledby="ms-add-h" data-ms-add>
     <div class="cardhead"><h2 id="ms-add-h">Add to the timeline</h2></div>
-    <p class="placeholder"><strong>Placeholder.</strong> Nothing can be posted yet.</p>
     <p class="muted">With a date it shows as a milestone; without one, as an announcement on the day you post it.</p>
-    <label class="fc-l">Title<input class="fc-in" type="text" maxlength="200"{{ off_tl }}></label>
-    <label class="fc-l">Text<textarea class="fc-in" rows="4" maxlength="2000"{{ off_tl }}></textarea></label>
-    <label class="fc-l">Date <span class="dt-why">· if it is for a coming day</span><input class="fc-in" type="date"{{ off_tl }}></label>
-    <label class="fc-l">Who sees it<select class="fc-in"{{ off_tl }}><option>Everyone applying, invited or named</option><option>Only those who have submitted</option></select></label>
-    <p class="ms-also"><label><input type="checkbox"{{ off_tl }}> Also email it</label></p>
-    <div class="btnrow"><button class="btn btn-primary" type="button"{{ off_tl }}>Post</button></div>
+    {% if is_draft %}<p class="muted">Nobody sees the timeline until the exercise is published.</p>{% endif %}
+    {% if entry_no %}<p class="ap-ask-warn" role="alert" data-ms-no>{{ entry_no }}</p>{% endif %}
+    <form method="post" action="{{ url(base ~ '/messages/timeline') }}" data-ms-post>
+      <input type="hidden" name="mark" value="{{ mail.tl.mark }}">
+      <label class="fc-l">Title<input class="fc-in" type="text" name="title" value="{{ entry.title }}" maxlength="200" required{{ off_tl }}></label>
+      <label class="fc-l">Text<textarea class="fc-in" name="text" rows="4" maxlength="2000" required{{ off_tl }}>{{ "\n" ~ entry.text }}</textarea></label>
+      <label class="fc-l">Date <span class="dt-why">· if it is for a coming day</span><input class="fc-in" type="date" name="day" value="{{ entry.day }}" min="{{ first_day }}"{{ off_tl }}></label>
+      <label class="fc-l">Who sees it<select class="fc-in" name="audience"{{ off_tl }}>{% for k, label in audiences.items() %}<option value="{{ k }}" data-reaches="{{ mail.tl.reaches[k] }}"{% if k == entry.audience %} selected{% endif %}>{{ label }} ({{ mail.tl.reaches[k] }})</option>{% endfor %}</select></label>
+      <p class="ms-also"><label><input type="checkbox" name="email" value="1"{% if entry.email %} checked{% endif %}{{ off_tl }}> Also email it</label> <span class="muted" data-ms-reach></span></p>
+      <div class="btnrow"><button class="btn btn-primary" type="submit"{{ off_tl }}>Post</button></div>
+    </form>
   </section>
-  <section class="card" aria-labelledby="ms-posted-h">
+  <section class="card" id="posted" aria-labelledby="ms-posted-h" data-ms-posted>
     <div class="cardhead"><h2 id="ms-posted-h">Posted</h2></div>
-    <p class="muted">A posted entry is not edited: take it down and post it again. The one below is an example.</p>
+    {% if mail.tl_said %}<p class="nx-said" role="status" data-ms-tl-said>{{ mail.tl_said }}</p>{% endif %}
+    {% if mail.tl.posted %}
+    <p class="muted">A posted entry is not edited: take it down and post it again.</p>
     <ul class="ms-posted">
-      <li><strong>Interviews</strong> <span class="muted">· 9 March 2027</span><span class="ms-text">Interviews will be held in the week of 9 March.</span><span class="muted ms-by">Posted 2027-01-04 10:00 by Example Operator · everyone · emailed</span><button class="btn btn-alert btn-short" type="button"{{ off_tl }}>Take down</button></li>
+      {% for e in mail.tl.posted %}<li data-ms-entry><strong>{{ e.title }}</strong> <span class="muted">· {{ e.day or "Announcement" }}</span><span class="ms-text">{{ e.text }}</span><span class="muted ms-by">Posted {{ e.posted }} · {{ e.audience }}{% if e.emailed %} · {{ e.emailed }} {{ "email" if e.emailed == 1 else "emails" }}{% endif %}</span>
+        {% if e.down %}<span class="muted ms-by" data-ms-was>Taken down {{ e.down }}</span>
+        {% else %}<form method="post" action="{{ url(base ~ '/messages/timeline/' ~ e.id ~ '/down') }}" data-ms-down>
+          <button class="btn btn-alert btn-short" type="button" aria-expanded="false"{% if exercise.archived %} disabled title="Archived: restore the exercise first"{% endif %} data-ms-ask>Take down</button>
+          <div data-ms-sure hidden><p class="muted">It leaves the timeline{% if e.emailed %}{% if e.waiting %}, and its {{ e.waiting }} {{ "email" if e.waiting == 1 else "emails" }} still waiting {{ "is" if e.waiting == 1 else "are" }} canceled{% endif %}. Emails already sent are not taken back{% endif %}.</p>
+          <div class="btnrow"><button class="btn btn-alert btn-short" type="submit">Take it down</button><button class="btn btn-secondary btn-short" type="button" data-ms-keep>Keep it</button></div></div>
+        </form>{% endif %}</li>
+      {% endfor %}
     </ul>
+    {% else %}<p class="muted" data-ms-posted-none>Nothing posted yet.</p>{% endif %}
   </section>
+  <script>
+  (function () {
+    var form = document.querySelector("[data-ms-post]"), reach = form.querySelector("[data-ms-reach]");
+    var post = form.querySelector("button[type=submit]"), off = post.disabled;
+    function say() {
+      var n = Number(form.audience.selectedOptions[0].dataset.reaches);
+      reach.textContent = form.email.checked ? "· to " + n + (n === 1 ? " person" : " people") + ", once you post it" : "";
+    }
+    form.addEventListener("change", say);
+    form.addEventListener("submit", function () { post.disabled = true; });  // once
+    window.addEventListener("pageshow", function () { post.disabled = off; say(); });
+    say();
+    document.querySelectorAll("[data-ms-down]").forEach(function (f) {
+      var ask = f.querySelector("[data-ms-ask]"), sure = f.querySelector("[data-ms-sure]");
+      function show(on) { sure.hidden = !on; ask.hidden = on; ask.setAttribute("aria-expanded", String(on)); (on ? sure.querySelector("button") : ask).focus(); }
+      ask.addEventListener("click", function () { show(true); });
+      f.querySelector("[data-ms-keep]").addEventListener("click", function () { show(false); });
+    });
+  })();
+  </script>
 </aside>
 </div>

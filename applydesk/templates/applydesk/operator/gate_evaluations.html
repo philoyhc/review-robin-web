@@ -30,8 +30,7 @@
 {% endif %}
 {# The gate's link to Review Robin (segment AD1M): its session's name and
    code (ruling 56), the link, the last send, what is sent, each
-   evaluator's progress, and its actions, simulated in the tab (ruling
-   55), all worked by _rr_js.html. Off until the script has run, so a
+   evaluator's progress, and its actions, all worked by _rr_js.html. Off until the script has run, so a
    page without it offers nothing. #}
 {% set rr_wait = ' disabled title="Once the exercise is published"' if draft else ' disabled data-rr-wait' %}
 <section class="card rr-card" id="ev-rr" data-rr-gate="{{ gate.key }}" aria-labelledby="ev-rr-h">
@@ -114,7 +113,7 @@
     </div>
   </details>
   {% else %}<p class="muted">No evaluators paired yet.</p>{% endif %}
-  {% if simulated %}<p class="muted">Simulated: nothing reaches Review Robin, and no email is sent.</p>{% endif %}
+  {% if simulated %}<p class="muted">Simulated: nothing reaches Review Robin, and no email leaves this server.</p>{% endif %}
   </div>
   </details>
 </section>

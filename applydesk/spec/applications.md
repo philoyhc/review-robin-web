@@ -80,7 +80,8 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/evaluations/<gate>/rr/answer` | Post (JSON): Review Robin's answer to a step the browser sent, recorded ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>` | A gate's pairs, a row each, read-only for a Draft exercise; 404 for no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
 | `…/<id>/evaluations/<gate>/<kind>.csv` | One of the files a gate is sent with: `reviewers`, `reviewees`, `relationships` or `settings`; 404 for any other kind, a Draft exercise, or where the gate's page is |
-| `…/<id>/messages` | Messages: the exercise's emails ("The Messages page"); its timeline cards are a scaffold, inert |
+| `…/<id>/messages` | Messages: the exercise's emails, and what is added to its timeline ("The Messages page") |
+| `…/<id>/messages/timeline`, `…/<id>/messages/timeline/<entry>/down` | Posts: *Post* and *Take down* |
 | `…/<id>/evaluations/<key>/mail` | Post: *Invite evaluators* and *Remind those not done*, shown and then sent |
 | `…/<id>/messages/again` | Post: *Try ticked again* |
 | `…/<id>/changes/email`, `…/<id>/changes/dismiss` | Posts: Home's *Email everyone concerned* and *Nothing to send* ("Changes for applicants") |
@@ -1186,7 +1187,8 @@ archived exercise has no such card.
   and every download still works, under a line saying *Exercise closed*, and any
   change is refused (`applydesk/standing.py`, asked by each operator's store under its lock,
   and by the pages' own check). *Duplicate settings only* still copies it, and Messages'
-  *Try ticked again* and Home's two buttons for *Changes for applicants* still work.
+  *Try ticked again*, *Post* and *Take down* and Home's two buttons for *Changes for
+  applicants* still work.
 - Its application form is *Closed* with it and cannot be opened; nobody can start,
   save, submit or withdraw an application; evaluators of a gate whose results are
   not in lose its dossiers, keeping what a released outcome opened to them.
@@ -1236,7 +1238,8 @@ exercise once its form has opened, though the form be taken off the timeline sin
 - ***Nothing to send*** asks first, then clears the list and emails nobody.
 - Either way the list clears, the changes stay on the exercise page of those
   they concern, and a further change is measured from there. Neither acts
-  where the list has changed since the page opened: it says so. A closed
+  where the list has changed since the page opened: it says so, or that nothing
+  is left to tell. A closed
   exercise allows both, as its close may be the news; an archived one neither.
 
 ### The timeline
@@ -1269,6 +1272,13 @@ include.
   vertically, its *Now* marker reading *Today*. Create dossiers is on neither
   page's timeline. Nothing operator-only (panels,
   rules, pairs, modes) is in this shape.
+- **What an operator added** ("The Messages page"): a *Milestone · <day>* or an
+  *Announcement · <day posted>*, with its title and text, after the items of
+  the last stage begun by its day (of the first, before any has begun). Home
+  shows every one, and says where only those who have submitted see it; the
+  applicant's page shows those for the person, and none to an evaluator who
+  has not applied. With no stage *Shown to candidates* it has no timeline, so no
+  entries: their email still goes.
 - **Layouts**: *Horizontal*, a bar of equal-width segments each heading its
   stage's column, the current one filled to today; *Vertical*, a date gutter
   and a spine through each stage's node, items beside it, the marker's label
@@ -2823,7 +2833,7 @@ keeps all of them.
     answers them from seeded reports, and every message the card shows for a
     saved step says *(simulated)*. Only a sample's gate page carries the
     *Placeholder* line under its heading and the card's closing *Simulated:
-    nothing reaches Review Robin, and no email is sent.*; a made exercise's
+    nothing reaches Review Robin, and no email leaves this server.*; a made exercise's
     carries neither.
 - **Refusals** (`409`, `key`): `gone` (exercise or gate no longer on
   record), `archived`, `stale`, `bad_step`; `opened` (the session has
@@ -2999,7 +3009,8 @@ keeps all of them.
   - **A reminder goes to those not done** as last pulled, each time it is
     pressed, but not to anyone whose last still waits.
   - Refused where someone else sent the same since the email was shown, and on
-    a closed or archived exercise.
+    a closed or archived exercise. It goes to those it concerns when sent: a
+    pairing, or the template, may have changed since it was shown.
   - One waiting is canceled if, as it is written, the session has closed or
     been unlinked, or the person is no longer paired; a reminder also if the
     session is not open or the person is done.
@@ -3248,7 +3259,8 @@ linked gate come from Apply Desk (Review Robin sends none).
 After them come those Process does not tick (`workflow.usual_emails`, segment
 AD7B): each gate's *Gate 1, Peer review: Invitation · Evaluators* and its
 *Reminder*; *Results: Corrected or withdrawn · Applicants*, where the exercise has
-an outcome, and *Exercise: Something changed · Applicants*. Each starts from
+an outcome; *Exercise: Something changed · Applicants*; and *Exercise: Added to
+the timeline · Applicants*. Each starts from
 its default, so it is always *Written* and never holds anything back; its card
 says the text shown is sent until another is saved, and a save with no subject
 or no body is refused (400).
@@ -3274,12 +3286,13 @@ or no body is refused (400).
   drafts, 7 days before the form closes*, *When <outcome> is released*, *When
   you correct or withdraw a released result and tick its email*, *When you
   press Email everyone concerned on Home*, *When you press Invite evaluators
-  on the gate's page*, *When you press Remind those not done on the gate's page*);
+  on the gate's page*, *When you press Remind those not done on the gate's page*,
+  *When you post to the timeline on Messages and tick Also email it*);
   then *Subject* and *Body*, both editable. A template written in the
   sample shows its kind's default; an owed one starts empty.
 - **Its kind** (`Email.kind`): *receipt*, *reminder*, an outcome to
   applicants, an outcome to evaluators, *Result changed*, *Exercise
-  changed*, or a gate's *Invitation* or *Reminder* to evaluators. The kind sets the template's
+  changed*, *Added to the timeline*, or a gate's *Invitation* or *Reminder* to evaluators. The kind sets the template's
   default (`workflow.DEFAULT_TEMPLATES`).
 - **Save**, each card's own (ruling 23; the page has none): on while the
   card differs from what it last saved, an *Unsaved changes* marker beside
@@ -3332,7 +3345,9 @@ or no body is refused (400).
   line), `$exercise_url`, `$help_contact`. *A gate's*: `$evaluator_name`,
   `$exercise_name`, `$gate_name`, `$review_robin_url`, `$help_contact`, and
   `$dossiers` (*12 dossiers*) in the invitation or `$remaining` (*3 of 12
-  reviews*) in the reminder; no applicant tag.
+  reviews*) in the reminder; no applicant tag. *Added to the timeline*:
+  `$applicant_name`, `$exercise_name`, `$title`, `$text`, `$date` (empty for an
+  announcement), `$exercise_url`, `$help_contact`.
   *Insert field*, on each card, is a menu of the kind's tags, each with
   what it stands for (`workflow.TAG_HELP`), and an *Insert* button, as tall
   as the menu and in line with it, which
@@ -3363,8 +3378,11 @@ or no body is refused (400).
 ## The Messages page
 
 `…/<id>/messages`, in the Operations row (segment AD7B): every email the
-exercise has queued, newest first, 50 a page. The server draws it
+exercise has queued, newest first, 50 a page, and beside it what is added to
+the timeline. The server draws it
 (`messages.listing`); the filters are a GET, so a link keeps them.
+
+### Its emails
 
 - **What is emailed.** Where Process ticks it:
   - *Receipt*: each time an application is submitted.
@@ -3383,7 +3401,7 @@ exercise has queued, newest first, 50 a page. The server draws it
   withdrawn and the prompt's *Email* is ticked; and *Exercise changed*, when an
   operator presses *Email everyone concerned* on Home ("Changes for
   applicants"); and a gate's invitations and reminders, when an operator sends
-  them from its page. A release made before these
+  them from its page; and *Added to the timeline*, below. A release made before these
   notices existed, or set before them for a later time, sends none to those
   already decided in it, unless its time is set again.
 - **An email says how things stand when it is written**, except that *Exercise
@@ -3416,11 +3434,34 @@ exercise has queued, newest first, 50 a page. The server draws it
   that they wait. There, a release at a set time queues its emails only at
   the next *Lock* after it opens, or once sending is on, and a reminder whose
   day passes meanwhile is never sent.
-- **Replies** go to the exercise's help contact where that is an email
-  address; otherwise the email ends by saying nobody reads replies.
+- **Replies** go to the exercise's own help contact where that is an email
+  address; otherwise the email ends by saying nobody reads replies. The
+  default that pages show for an unset one is a placeholder
+  (`sample_data.DEFAULT_HELP_CONTACT`) and goes in no email.
 - **A default template's line** whose tag is empty (no help contact) is left
   out. An edited template is sent as written.
 - **A sample exercise** emails nobody but through local fake auth's stand-in.
 
 Home says so, with a link here, while any email was not sent or may not have
 been.
+
+### Add to the timeline
+
+- **The form** takes a title (200 characters), a text (2,000), an optional
+  *Date*, who sees it, and *Also email it*. With a date, today or later in the
+  exercise's timezone, it is a milestone; without, an announcement.
+- **Who sees it**: *Everyone applying, invited or named*, those with a draft or
+  submitted application and those on the invite list or among Create
+  dossiers' people; or *Only those who have submitted*. Each says how many that is now. Someone
+  whose applications are all withdrawn is in neither. The page asks each time it is
+  opened, so someone who begins later sees it too; the email goes only to
+  those it is for when it is posted, and not to one it is no longer for as it is
+  written.
+- **Refused** (409), the page comes back with what was typed: no title or text, one too
+  long, a day that has passed, a draft exercise, or something posted since the
+  page opened, so one pressed twice is posted once.
+- **Posted** lists each, newest first, with who posted it and when, for whom and how many emails.
+  None is edited. *Take down* asks first, on the page: the entry leaves the
+  timeline, its emails still waiting are canceled, and its row stays, saying
+  who took it down and when.
+- A closed exercise takes both; an archived one neither.

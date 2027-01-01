@@ -36,7 +36,7 @@
       {% set op_status = stage_rows[loop.index0].status if ops and stage_rows and loop.index0 < stage_rows | length else "" %}
       <h3 class="tl-name">{{ s.name }} <span class="chip chip-{{ tone(op_status or ('Done' if s.state == 'Closed' else s.state)) }}">{{ op_status or s.state }}</span></h3>
       <p class="tl-when">{{ s.when }}</p>
-      <ul class="tl-items">{% for i in s.items %}<li class="tl-i-{{ i.kind }}"><b>{{ i.kicker }}</b>{{ i.text }}</li>{% endfor %}</ul>
+      <ul class="tl-items">{% for i in s.items %}<li class="tl-i-{{ i.kind }}"><b>{{ i.kicker }}</b>{% if i.title %}<strong class="tl-i-t">{{ i.title }}</strong><span class="tl-i-x">{{ i.text }}</span>{% else %}{{ i.text }}{% endif %}</li>{% endfor %}</ul>
       {# The operator's part (Decision amended again), only where the page
          passes it: Home does, the applicant's page never does. #}
       {# One *Operator only* across the Horizontal columns (AD1S): every

@@ -156,6 +156,9 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # Segment AD7B: Home's *Email everyone concerned* and *Nothing to send*.
     "exercise.changes_told": EventSchema(_EXERCISE | {"counts"}),
     "exercise.changes_dismissed": EventSchema(_EXERCISE | {"counts"}),
+    # Segment AD7B: an entry added to the timeline, and taken down.
+    "exercise.timeline_posted": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
+    "exercise.timeline_taken_down": EventSchema(_EXERCISE | {"refs"}),
     # Segment AD2V: the Visibility page's views saved (ruling 79).
     "exercise.visibility_saved": EventSchema(_EXERCISE | {"counts", "context"}),
     "exercise.visibility_seeded": EventSchema(_EXERCISE | {"counts"}),

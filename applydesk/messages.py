@@ -60,6 +60,7 @@ WHY: dict[str, str] = {
     "late": "Its time had passed by over a day before it could go",
     "unconcerned": "It no longer concerned them: withdrawn, taken off or back in draft",
     "gate": "The gate's session had closed, or they were done or no longer paired",
+    "taken_down": "It was taken down from the timeline first",
     "archived": "The exercise was archived first",
     "deleted": "The exercise was deleted first",
 }

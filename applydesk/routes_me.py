@@ -21,6 +21,7 @@ from applydesk import (
     db,
     directory,
     dossiers,
+    entries,
     evaluators,
     extract,
     ids,
@@ -109,12 +110,18 @@ def exercise(request: Request, exercise_id: str) -> Response:
     # holds nothing operator-only, and takes no Next step line.
     # The signed-in person's own here (segment AD4A).
     mine = _own(request, found)
+    person = _person(request)
     return render(
         request,
         "applydesk/me/exercise.html",
         area=USER_LOBBY,
         exercise=found,
-        tl=timeline.of(found, applicant=True),
+        # With what an operator added for them (segment AD7B, R8).
+        tl=timeline.of(
+            found,
+            applicant=True,
+            added=entries.on_timeline(found.public_id, person) if person is not None else (),
+        ),
         short=clock.short,
         mine=mine,
         names=me_lobby.names(mine),

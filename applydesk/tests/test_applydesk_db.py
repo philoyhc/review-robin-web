@@ -64,6 +64,7 @@ TABLES = {
     # AD2I: a Form's invitees.
     "invitee",
     "message",
+    "timeline_entry",
     # AD2E: panels, the Panels roster and memberships.
     "panel",
     "roster_entry",
@@ -461,6 +462,7 @@ def test_the_seed_builds_the_scenarios_not_the_samples(
         local_seed.CREATE_DOSSIERS,
         local_seed.LATER_FORM,
         local_seed.RESULTS,
+        local_seed.EMAILS,
     }
     assert not ids & {e.public_id for e in sample_data.EXERCISES}
     with pytest.raises(SystemExit):

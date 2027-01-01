@@ -8,7 +8,7 @@ serves both pages. Today is `sample_data.today`'s.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from applydesk import clock, locks, sample_data, stages
@@ -19,11 +19,21 @@ from applydesk.sample_data import Exercise
 class Item:
     """One line of a stage: *applicants*, *milestone*, *step*, *outcome*,
     *outcome-due* or *next* (the stage under way's first outcome due, AD1S),
-    with its kicker (e.g. "Outcome · released 6 Nov") and its text."""
+    with its kicker (e.g. "Outcome · released 6 Nov") and its text; or one an
+    operator added, *announcement* or *milestone*, with its title."""
 
     kind: str
     kicker: str
     text: str
+    title: str = ""
+
+
+@dataclass(frozen=True)
+class Added:
+    """An entry an operator added (`entries`), and its day."""
+
+    day: date
+    item: Item
 
 
 @dataclass(frozen=True)
@@ -108,10 +118,26 @@ def _items(st: stages.Stage, e: Exercise, applicant: bool = False) -> tuple[Item
     return tuple(out)
 
 
-def of(e: Exercise, today: date | None = None, applicant: bool = False) -> Timeline:
+def _put(views: list[StageView], added: tuple[Added, ...]) -> list[StageView]:
+    """Each entry in the last stage begun by its day, after the stage's own
+    items and in day order; before the first has begun, in the first."""
+    out = list(views)
+    for a in sorted(added, key=lambda a: a.day):
+        at = max((i for i, v in enumerate(out) if v.start and v.start <= a.day), default=0)
+        out[at : at + 1] = [replace(v, items=(*v.items, a.item)) for v in out[at : at + 1]]
+    return out
+
+
+def of(
+    e: Exercise,
+    today: date | None = None,
+    applicant: bool = False,
+    added: tuple[Added, ...] = (),
+) -> Timeline:
     """The exercise's timeline from Process's stages (Semantics, AD1I),
     against `today`, else the clock's in the exercise's timezone (AD-40);
     for an ``applicant``, only the stages *Shown to candidates* (ruling 46).
+    ``added`` is what operators put on it (`entries.on_timeline`).
     Create dossiers is on neither page's timeline: a setup stage, Home
     gives it the operator's lead row (segment AD2Z, `home_ops.lead`)."""
     today = today or sample_data.today(e)
@@ -141,7 +167,7 @@ def of(e: Exercise, today: date | None = None, applicant: bool = False) -> Timel
             items = _next_in(items)
         milestone = st.kind == "outcome"
         views.append(StageView(st.number, st.label, s, f, when, state, progress, items, milestone))
-    return Timeline(tuple(views), start, end, today)
+    return Timeline(tuple(_put(views, added)), start, end, today)
 
 
 def _next_in(items: tuple[Item, ...]) -> tuple[Item, ...]:

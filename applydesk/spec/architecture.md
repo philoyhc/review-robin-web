@@ -76,6 +76,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/email_store.py` | An exercise's emails in the database (segment AD2L): `sends`, `stored_sends` and `save_sends` (Process's ticks, in its transaction); `templates`, `stored_templates` and `save_template` (one card, under `panels_store.lock`, the owed check made under the lock, guarded by the template's `version`; "Emails") |
 | `applydesk/messages.py` | The emails an exercise sends (segment AD7B, "Emails"): `queue` and `receipt` queue one, `cancel`, `stop` and `try_again` move them, `listing` is the Messages page's rows and `troubled` Home's count. Flushes, never commits |
 | `applydesk/notices.py` | The emails an exercise's own events cause (segment AD7B, "Emails"): `opened`, `decided`, `changed` and `withdrawn` in a Lock's transaction; `due`, what the clock finds, committing each exercise's; `tell` and `dismiss`, Home's *Email everyone concerned* and *Nothing to send*, and `changes_for`, what one person's says; `told`, whom a release would email; `showing` and `open_to_evaluators`, asked again as one is written |
+| `applydesk/entries.py` | What an operator adds to the timeline (segment AD7B): `post` and `take_down`, which flush and never commit; `on_timeline`, what `timeline.of` draws; `card`, Messages' form and list; `values`, asked again as its email is written |
 | `applydesk/gate_mail.py` | A gate's emails to its evaluators (segment AD7B, "Emails"): `draft`, what a press would send; `send`, which queues it; `lines`, the card's *Invited* and *Reminded*; `values`, asked again as one is written. Flushes, never commits |
 | `applydesk/mail_clock.py` | The loop that writes and sends them (segment AD7B, "Emails"): `run_pass` is one pass, `holding` why this server does not send. Commits its own work |
 | `applydesk/panels_store.py` | An exercise's panels and the Panels roster in the database (segment AD2E): `load`, `stored`, `revision`, `lock`, `save` (guarded by `exercise.panels_revision`) and `adopt` for the panels Form and Process make; `unbound_addresses`, the members no bound person holds (what a save asks the directory); `bound_among`, which addresses a bound person holds (the table's pills); `person_ids`, the people *Recheck* looks at (`applydesk/spec/applications.md`, "The Panels page") |
@@ -207,7 +208,9 @@ existing rows taking the audiences Process emails, or applicants) and
 `message`, empty: nothing is queued for what came before it) and
 `ad7b2_release_notified.py` (revision `ad7b2releasenotified` after
 `ad7b1message`: `outcome_release.notified_at`, existing rows taking
-`released_at`, so none made before it sends its notices).
+`released_at`, so none made before it sends its notices) and
+`ad7b3_timeline_entry.py` (revision `ad7b3timelineentry` after
+`ad7b2releasenotified`: `timeline_entry`, empty).
 
 | Table (model) | Holds |
 |---|---|
@@ -245,6 +248,7 @@ existing rows taking the audiences Process emails, or applicants) and
 | `result_change` (`ResultChange`) | A released result that stopped showing (segment AD7A): `dossier_id`, `outcome_id`, `value_id` and its `label` as it read, its `note` and `next_steps`, `to_applicant` (whether it was released to applicants), `shown_from`, `shown_until`, `kind` (`corrected` or `withdrawn`), `reason`, `changed_by_id`. Written by Dossiers' Lock (`cells.save`), never changed after |
 | `email_send` (`EmailSend`) | An email Process ticks: `exercise_id`, `item` (`receipt`, `reminder` or an outcome's key), `audience` (`Applicants` or `Evaluators`), `retired_at` (an unticked pair is retired, never deleted, and revived if ticked again). (exercise, `item`, `audience`) unique (`uq_email_send_pair`). Recorded whole with each Process save; `exercise.sends_saved` is false until the first, and a sample keeps its own ticks until then |
 | `email_template` (`EmailTemplate`) | An email's template: `exercise_id`, `item`, `audience`, `subject` (at most 300 characters), `body`, `version` (how many times it was saved) and `saved_at`. (exercise, `item`, `audience`) unique (`uq_email_template_pair`). A card never saved has no row. The row of an email Process retires stays |
+| `timeline_entry` (`TimelineEntry`) | What an operator added to the timeline (segment AD7B): `exercise_id`, `title`, `text`, `on_day` (NULL for an announcement), `audience` (`everyone` or `submitted`), `emailed` (how many were queued), and by whom and when it was posted and taken down. Written by `entries`; never edited or deleted |
 | `message` (`Message`) | An email to one person (segment AD7B): `exercise_id`, `person_id`, `application_id` (NULL where none), `kind`, the template's `item` and `audience`, `occasion` (unique, `uq_message_occasion`), `state` (`waiting`, `sending`, `sent`, `may_have_gone`, `not_sent` or `canceled`), `attempts`, `queued_at`, `due_at`, `claimed_at`, `finished_at`, `why` (a key of `messages.WHY`), and `address`, `subject` and `body` as sent, blank until first tried. Deleted only by the purge, once built |
 | `invitee` (`Invitee`) | One person a Form invites: `exercise_id`, `person_id`, `via` (`search` or `csv`), `added_by_id`, `added_at`, `removed_at`. (exercise, `person_id`) unique (`uq_invitee_pair`), so removing sets `removed_at` and adding again clears it on the same row. Migration `applydesk/alembic/versions/ad2i1_invitees.py` |
 | `candidate` (`Candidate`) | One entry on an exercise's Create dossiers, one dossier each: `exercise_id`, `person_id`, `via` (`search` or `csv`), `title` (what tells a person's entries apart; *Dossier n* when none is given), `added_by_id`, `added_at`, `removed_at`, `fields` (JSON, nullable: the dossier fields' values by key, `{"d1": "Physics"}`, a list for a choose-any List; written by a CSV upload and by a submit's write-back, `picking.write_back`). A person may hold several, so no pair is unique (`ix_candidate_person` is an index); removing sets `removed_at`, and adding the person again is a new row |
@@ -722,7 +726,7 @@ records and each card's template. Nothing is deleted.
   `outcome:<release>:<application>:<times changed>`,
   `outcome:<release>:person:<person>`, `correction:<result_change>`,
   `change:<last change>:<person>`, `gate-invite:<gate>:<session round>:<person>`,
-  and `gate-remind:` likewise, ending in the press.
+  `gate-remind:` likewise, ending in the press, and `timeline:<entry>:<person>`.
 - **Releases.** `notices.opened` queues a release's emails once it is open and
   sets `notified_at`, under the exercise's lock: in the Lock that opens it, or
   in the clock's pass (`notices.due`) for one set for later. `cells.save` also
@@ -995,7 +999,7 @@ envelope: `added`, `already`, `bad` and the directory's `directory_*` counts;
 `exercise.directory_rechecked` (the directory's counts, `directory_held`
 when any; `context.list`: `candidates`, `invitees` or `panels`),
 `gate.seeded`, `gate.set_up`, `gate.sent`, `gate.refused`, `gate.pulled` and
-`gate.concluded` ("Review Robin"), `gate.evaluators_emailed` (`counts.emails`; `refs.gate_id`; `context`: `gate`, `kind`), `application.seeded` ("The seed"),
+`gate.concluded` ("Review Robin"), `exercise.timeline_posted` (`counts.emails`; `refs.timeline_entry_id`; `context`: `audience`, `on_day`), `exercise.timeline_taken_down` (`refs.timeline_entry_id`), `gate.evaluators_emailed` (`counts.emails`; `refs.gate_id`; `context`: `gate`, `kind`), `application.seeded` ("The seed"),
 `dossier.seeded`, `dossier.created`, `dossier.minted` and `dossier.retired`
 ("Dossiers"), `cell.seeded` and `cell.saved` ("Cells"), and `pair.seeded`,
 `pair.reconciled` and `pair.edited` ("Pairs"). A directory find is audited to the searcher, not the
@@ -1026,6 +1030,10 @@ through the pages' own requests as Local Operator:
   email nobody. The first is released, its text to the second fake account;
   the second waits to open at 09:00 a week from the run and reaches
   evaluators too.
+- **Scenario 5, emails** (`emails`, segment AD7B): an open Form with scenario
+  1's six people that emails a receipt, a reminder (due half a day before the
+  run) and its *Selection*; and one milestone, emailed to the six. They go
+  once `APPLYDESK_MAIL_CLOCK_SECONDS` is set, to the local stand-in.
 
 **The tests'**, `seed()` (and the CLI's `--samples`), loads the sample
 exercises, as below. `--owner EMAIL` goes with `--samples` only.
