@@ -75,7 +75,7 @@ Spec: a new "The Messages page" in `applydesk/spec/applications.md`, and "Emails
 - **Closed exercise:** what is waiting still goes, and *Try again* works. **Archived:** what is waiting is canceled.
 - **Nothing from the past.** The migration marks releases, submissions and gate sends made before this segment as dealt with. Changes still untold stay for the operator to send or dismiss.
 - **Samples never send.** On localhost the host's stand-in is used, and Messages shows what would have gone.
-- **Pace.** At most 25 a minute from Apply Desk, so 500 people take about 20 minutes, and Messages gives the estimate. The mailbox is shared with the host's other applications. Rung 2 checks the figure against Microsoft's published limit.
+- **Pace.** At most 25 a minute from Apply Desk, so 500 people take about 20 minutes, and Messages gives the estimate. The mailbox is shared with the host's other applications. Rung 2 checks the figure against Microsoft's published limit. *(Checked 2027-01-01: a mailbox may send [30 a minute](https://learn.microsoft.com/en-us/office365/servicedescriptions/exchange-online-service-description/exchange-online-limits) and reach 10,000 recipients in 24 hours.)*
 - **What an email says.** The result itself, where the operator's template has `$outcome`, and a link. AD7A's note and next steps are not in it: they are read after signing in.
 - **Storage.** `message`: exercise, person, address, kind, occasion key, state, attempts, times, the failure's kind, the subject and body as sent. `timeline_entry`: title, text, date, audience, posted and taken down, by whom.
 

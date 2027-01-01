@@ -74,6 +74,8 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/versions.py` | An application's submitted versions: `keep` writes the numbered copy at each submit, `entered` works out what a gate's send notes; `newer` the dossiers submitted again since, by gate; `earlier` what the operator's dossier page shows under the current answers |
 | `applydesk/submissions.py` | An applicant's application ("Applications"): `start`, `save` and `submit` (each checks `eligibility.may_apply` and `is_open`, refusing with `Refused` and its `key`), `withdraw`, `return_to_draft` and `return_many` (the operator's), `held` (the count against *Max dossiers per person*), `problems` (submit's checks over a version's cards), `from_post`, and the readers the routes and pages use: `draft_of`, `start_refusal`, `workable`, `people_pools`, `pool_members`, `pool_search` and `known_in` (whom a *Select people* answer may name, the directory asked only by the caller). Flushes, never commits |
 | `applydesk/email_store.py` | An exercise's emails in the database (segment AD2L): `sends`, `stored_sends` and `save_sends` (Process's ticks, in its transaction); `templates`, `stored_templates` and `save_template` (one card, under `panels_store.lock`, the owed check made under the lock, guarded by the template's `version`; "Emails") |
+| `applydesk/messages.py` | The emails an exercise sends (segment AD7B, "Emails"): `receipt` queues one, `cancel` and `try_again` move them, `listing` is the Messages page's rows and `troubled` Home's count. Flushes, never commits |
+| `applydesk/mail_clock.py` | The loop that writes and sends them (segment AD7B, "Emails"): `run_pass` is one pass, `holding` why this server does not send. Commits its own work |
 | `applydesk/panels_store.py` | An exercise's panels and the Panels roster in the database (segment AD2E): `load`, `stored`, `revision`, `lock`, `save` (guarded by `exercise.panels_revision`) and `adopt` for the panels Form and Process make; `unbound_addresses`, the members no bound person holds (what a save asks the directory); `bound_among`, which addresses a bound person holds (the table's pills); `person_ids`, the people *Recheck* looks at (`applydesk/spec/applications.md`, "The Panels page") |
 | `applydesk/tones.py` | Each state's chip tone, one map for every page |
 | `applydesk/paging.py` | A long table's pages, 200 rows each, and its sort read from the query |
@@ -198,7 +200,9 @@ existing rows, which read as shown since their release) and
 `next_steps`, blank on existing rows) and
 `ad7a4_release_reaches.py` (revision `ad7a4releasereaches` after
 `ad7a3outcometexts`: `outcome.reaches_applicants` and `reaches_evaluators`,
-existing rows taking the audiences Process emails, or applicants).
+existing rows taking the audiences Process emails, or applicants) and
+`ad7b1_message.py` (revision `ad7b1message` after `ad7a4releasereaches`:
+`message`, empty: nothing is queued for what came before it).
 
 | Table (model) | Holds |
 |---|---|
@@ -236,6 +240,7 @@ existing rows taking the audiences Process emails, or applicants).
 | `result_change` (`ResultChange`) | A released result that stopped showing (segment AD7A): `dossier_id`, `outcome_id`, `value_id` and its `label` as it read, its `note` and `next_steps`, `to_applicant` (whether it was released to applicants), `shown_from`, `shown_until`, `kind` (`corrected` or `withdrawn`), `reason`, `changed_by_id`. Written by Dossiers' Lock (`cells.save`), never changed after |
 | `email_send` (`EmailSend`) | An email Process ticks: `exercise_id`, `item` (`receipt`, `reminder` or an outcome's key), `audience` (`Applicants` or `Evaluators`), `retired_at` (an unticked pair is retired, never deleted, and revived if ticked again). (exercise, `item`, `audience`) unique (`uq_email_send_pair`). Recorded whole with each Process save; `exercise.sends_saved` is false until the first, and a sample keeps its own ticks until then |
 | `email_template` (`EmailTemplate`) | An email's template: `exercise_id`, `item`, `audience`, `subject` (at most 300 characters), `body`, `version` (how many times it was saved) and `saved_at`. (exercise, `item`, `audience`) unique (`uq_email_template_pair`). A card never saved has no row. The row of an email Process retires stays |
+| `message` (`Message`) | An email to one person (segment AD7B): `exercise_id`, `person_id`, `application_id` (NULL where none), `kind`, the template's `item` and `audience`, `occasion` (unique, `uq_message_occasion`), `state` (`waiting`, `sending`, `sent`, `may_have_gone`, `not_sent` or `canceled`), `attempts`, `queued_at`, `due_at`, `claimed_at`, `finished_at`, `why` (a key of `messages.WHY`), and `address`, `subject` and `body` as sent, blank until written. Never deleted |
 | `invitee` (`Invitee`) | One person a Form invites: `exercise_id`, `person_id`, `via` (`search` or `csv`), `added_by_id`, `added_at`, `removed_at`. (exercise, `person_id`) unique (`uq_invitee_pair`), so removing sets `removed_at` and adding again clears it on the same row. Migration `applydesk/alembic/versions/ad2i1_invitees.py` |
 | `candidate` (`Candidate`) | One entry on an exercise's Create dossiers, one dossier each: `exercise_id`, `person_id`, `via` (`search` or `csv`), `title` (what tells a person's entries apart; *Dossier n* when none is given), `added_by_id`, `added_at`, `removed_at`, `fields` (JSON, nullable: the dossier fields' values by key, `{"d1": "Physics"}`, a list for a choose-any List; written by a CSV upload and by a submit's write-back, `picking.write_back`). A person may hold several, so no pair is unique (`ix_candidate_person` is an index); removing sets `removed_at`, and adding the person again is a new row |
 | `dossier_field` (`DossierField`) | One field a Create dossiers dossier carries: `exercise_id`, `key` (`d<n>`, server-minted past every key the exercise has held, never reused), `position`, `label` (at most 200 characters), `type` (`string`, `integer`, `decimal` or `list`), `min`, `max`, `step`, `options` (comma-separated), `exclusive` (a List's choose one), `required`, `ceiling` (as on `form_card`), `retired_at`. (exercise, `key`) unique (`uq_dossier_field_key`). Removing sets `retired_at` and keeps the values stored on entries, unread. Migration `applydesk/alembic/versions/ad4g1_dossier_fields.py`, revision `ad4g1dossierfields` after `ad2z2gateshown`, which also adds `candidate.fields` |
@@ -705,6 +710,21 @@ records and each card's template. Nothing is deleted.
   `exercise.email_saved`, in the caller's transaction. It returns the new
   version. A first save of one template racing another meets
   `uq_email_template_pair`, which the route reports as a lost race.
+- **Queuing** (segment AD7B). `messages` adds a `message` row in the
+  transaction of what caused it, so a submit that fails queues nothing. Its
+  `occasion` (`receipt:<application>:<version>`) is unique, so one cause
+  queues one email.
+- **The clock.** `mail_clock.run_forever` starts with the application where
+  `APPLYDESK_MAIL_CLOCK_SECONDS` is set. A pass claims an email with one
+  conditional update, committed before it is written, so two servers never
+  send the same one; fills the template (`workflow.fill`), commits the text
+  as it will go, then hands it to `cordware.app_mail`. At most 25 are claimed
+  in any minute, counted from `claimed_at` across servers.
+- **After a failure.** Before the send step, or *throttled* at it, nothing
+  went: it waits 1, 4, 15 then 40 minutes, and the pass ends. A network or
+  server error at the send, or a claim ten minutes old, *may have gone* and is
+  never retried by itself. Anything else is *not sent*. A mail service not set
+  up raises before any claim.
 - **The readers** in `workflow` read these, else the sample's: `sends`,
   `template_text` (subject, body and version from one read, so a card's text
   and version agree) and `emails` (a template is written once it has a
@@ -946,7 +966,7 @@ and `retired`; `context.revision`), `exercise.stage_reverted` (`reason`,
 `application.submitted`, `application.withdrawn` and
 `application.returned_to_draft` ("Applications"), `application.photo_kept` and
 `application.photo_removed` ("Photo answers"), `dossier.viewed` ("Evaluators'
-dossiers"), `exercise.email_saved`
+dossiers"), `exercise.email_saved`, `exercise.emails_sent` (one a pass and exercise, by how each ended, no actor), `exercise.emails_retried`
 (`context`: `item`, `audience`, `version`, `written`), `candidate.added` (`refs.person_id`, `refs.candidate_id`, `context.via`), `candidate.removed`
 (`refs.person_id`, `refs.candidate_id`), `candidate.fields_written` (a counts envelope, `changed`; `refs.application_id`, `refs.candidate_id`; `context.fields`, the keys, never a value), `exercise.dossiers_per_person_set` (a changes envelope), `invitee.added` (`refs.person_id`, `context.via`) and `invitee.removed`
 (`refs.person_id`), `candidate.imported` (a counts envelope: `added`, `changed`, `already` (matched entries left as they were), `removed`, `bad` (always 0: a bad row refuses the

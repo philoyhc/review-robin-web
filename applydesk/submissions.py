@@ -44,6 +44,7 @@ from applydesk import (
     exercise_lock,
     form_store,
     ids,
+    messages,
     photos,
     sample_data,
     stages,
@@ -830,7 +831,7 @@ def submit(
     application.state = "submitted"
     application.submitted_at = _now()
     application.form_revision = exercise.form_revision
-    versions.keep(session, application)  # segment AD3, R3
+    kept = versions.keep(session, application)  # segment AD3, R3
     undecided = _undecide(session, exercise, application) if again else 0
     audit.write_event(
         session,
@@ -841,6 +842,7 @@ def submit(
         refs={"application_id": application.id},
         context={"revision": application.revision, "undecided": undecided},
     )
+    messages.receipt(session, exercise, application, person, kept.number)  # segment AD7B
     # Its dossier, written at submit (series ruling, 2026-11-28).
     dossiers.for_application(session, exercise, application, person)
     session.flush()

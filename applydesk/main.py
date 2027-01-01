@@ -3,17 +3,43 @@ registry entry `applydesk` (segment AD1)."""
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import Response
 from starlette.exceptions import HTTPException
 
+from applydesk import mail_clock
 from applydesk.routes_account import router as account_router
 from applydesk.routes_admin import router as admin_router
 from applydesk.routes_health import router as health_router
 from applydesk.routes_home import router as home_router
 from applydesk.routes_me import router as me_router
 from applydesk.routes_operator import router as operator_router
+
+log = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    """Starts the mail clock where ``APPLYDESK_MAIL_CLOCK_SECONDS`` is set
+    (segment AD7B), and stops it."""
+    every = mail_clock.interval()
+    if every <= 0:
+        yield
+        return
+    stop = asyncio.Event()
+    task = asyncio.create_task(mail_clock.run_forever(app, every, stop))
+    log.info("mail clock started", extra={"event": "applydesk.mail_clock_started"})
+    try:
+        yield
+    finally:
+        stop.set()
+        await task
 
 
 async def _not_found(request: Request, exc: Exception) -> Response:
@@ -39,7 +65,9 @@ async def _not_found(request: Request, exc: Exception) -> Response:
 def create_app() -> FastAPI:
     # No schema pages, as Residential's and Utilities': not an API, and they
     # would list its routes to anyone signed out.
-    app = FastAPI(title="Apply Desk", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="Apply Desk", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
     app.include_router(health_router)
     app.include_router(home_router)
     app.include_router(operator_router)

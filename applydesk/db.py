@@ -32,6 +32,10 @@ class ApplyDeskSettings(BaseSettings):
         default="sqlite:///./applydesk.db",
         validation_alias="APPLYDESK_DATABASE_URL",
     )
+    # Seconds between the mail clock's passes (segment AD7B, R3). Off (0)
+    # unless set, so nothing is emailed until a server is switched on; a
+    # deployment sets 30.
+    mail_clock_seconds: float = Field(default=0.0, validation_alias="APPLYDESK_MAIL_CLOCK_SECONDS")
 
 
 class Base(DeclarativeBase):
