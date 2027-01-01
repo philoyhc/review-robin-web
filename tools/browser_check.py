@@ -694,7 +694,9 @@ def _entries(
         if item is None:
             entries.append(Entry(number, "Not run", []))
             continue
+        # Never nothing to look for: the step's own words, last its title.
         expected = _listed(item.expected) or [what for what, _, _ in item.checks]
+        expected = expected or item.person or [item.title]
         mine = [Entry(number, p.caption, p.look or expected, p) for p in item.pictures]
         for view in item.pages:
             mine += _page_entries(view, earlier)
@@ -790,10 +792,16 @@ def _sheet(
 
 
 def _told(row: dict[str, Any], item: Step | None) -> str:
-    """What the run noted about a step, and what the browser asked in it."""
+    """Once a step: what the list expects of it, what the run noted, and what
+    the browser asked in it."""
     prompts = _counted(item.dialogs) if item else []
     notes = [n for n in row["notes"] if n not in {f"browser prompt: {p}" for p in prompts}]
-    told = "".join(f"<p><b>Note:</b> {html.escape(note)}</p>" for note in notes)
+    told = (
+        f"<p><b>The step expects:</b> {html.escape(item.expected)}</p>"
+        if item and item.expected
+        else ""
+    )
+    told += "".join(f"<p><b>Note:</b> {html.escape(note)}</p>" for note in notes)
     told += "<p><b>The browser asked:</b></p>" if prompts else ""
     return told + "".join(f"<blockquote>{html.escape(asked)}</blockquote>" for asked in prompts)
 

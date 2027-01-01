@@ -224,7 +224,21 @@ def test_each_picture_is_its_number_what_to_look_for_the_picture_and_a_rule(
         assert re.findall(r"<li>(.*?)</li>", part) == look
         order = [part.index(tag) for tag in ("<h2>", "Look for:", "<img", "<hr>")]
         assert order == sorted(order) and part.count("<img") == 1
+    # The list's own words, once, whatever each picture says to look for.
+    said = "<b>The step expects:</b> It is closed<"
+    assert said in parts[0] and (tmp_path / "sheet.html").read_text().count(said) == 1
     assert "- 2. Step 1. After: x.jpg" in (tmp_path / "results.md").read_text()
+
+
+def test_a_picture_with_nothing_said_of_it_is_not_left_bare(tmp_path: Path) -> None:
+    (tmp_path / "x.jpg").write_bytes(b"picture")
+    one, two = _step(1), _step(2)
+    one.needs_person("the spacing")
+    for step in (one, two):
+        step.pictures.append(browser_check.Picture("After", tmp_path / "x.jpg"))
+    browser_check.report([one, two], 2, tmp_path, "SQLite 3")
+    looks = [re.findall(r"<li>(.*?)</li>", part) for part in _sections(tmp_path)]
+    assert looks == [["the spacing"], ["A step"]]
 
 
 def test_a_page_says_what_to_look_for() -> None:

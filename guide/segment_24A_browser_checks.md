@@ -98,7 +98,7 @@ After the agent's run, the author walks the whole list again. On AD3 both runs p
 
 ### Decision
 
-The run also writes a **review sheet**: one self-contained HTML file the author scrolls through instead of walking the list. The author answers by step number. The walk stays available, and stops being required for what the sheet can show.
+The run also writes a **review sheet**: one self-contained HTML file the author scrolls through instead of walking the list. The author answers by step number *(by the picture's number since 2027-01-01)*. The walk stays available, and stops being required for what the sheet can show.
 
 - **At the top:** each step that differs, is blocked or needs a person, and any page that scrolls sideways.
 - **Each step:** what was done, what was expected, pictures before and after, and the wording of each browser prompt.
@@ -109,7 +109,7 @@ The run also writes a **review sheet**: one self-contained HTML file the author 
 
 **Still walked in a browser:** real sign-in, mail and anything on Azure, always; a new page or flow, once, since a picture does not show that something is awkward or slow; and whatever the author chooses.
 
-**The switch is earned.** For the next two units the author reads the sheet first, then walks the list as now, and `Status` records what only the walk found. Then the author rules. The agent never makes the switch itself.
+**The switch is earned.** For the next two units the author reads the sheet first, then walks the list as now, and `Status` records what only the walk found. Then the author rules. *(For AD7B, the author reads only the sheet: ladder item 2.)* The agent never makes the switch itself.
 
 Rejected:
 
@@ -168,7 +168,7 @@ Answered by the author, 2026-12-31:
 
 - The sample's format is right.
 - The trial is two units, one of them with a new page.
-- The walk becomes optional if neither walk finds something the sheet should have shown and did not.
+- The walk becomes optional if neither walk finds something the sheet should have shown and did not. AD7B now has no walk planned, so how it counts is the author's to say when it closes.
 
 ### Out of scope
 
