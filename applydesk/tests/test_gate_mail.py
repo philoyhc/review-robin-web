@@ -48,7 +48,7 @@ def _gate(session: Session, state: str) -> tuple[str, list[int]]:
         .join(Exercise, Exercise.id == Gate.exercise_id)
         .join(Pair, Pair.gate_id == Gate.id)
         .where(Exercise.public_id == MODEL)
-        .order_by(Gate.position)
+        .order_by(Gate.id)
     ).first()
     assert gate is not None
     gate.rr_state = state
