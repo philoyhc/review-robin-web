@@ -7,6 +7,7 @@ import functools
 import json
 import re
 from collections.abc import Callable, Iterable
+from dataclasses import asdict
 from datetime import datetime
 from typing import Any, Literal, cast
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -35,6 +36,7 @@ from applydesk import (
     extract,
     form_store,
     gate,
+    gate_mail,
     handoff,
     home_ops,
     invitees,
@@ -2376,9 +2378,7 @@ def _rr_data(
     steps saved on the server since segment AD2T): the gate's state,
     whether only approvals stand between it and *Ready*, the bundle's
     name, code and digest, the other gates' codes, which a send may not
-    take (ruling 56), each evaluator's progress as last pulled, and what
-    an invitation or a reminder says, with Review Robin's ``/me`` as its
-    link."""
+    take (ruling 56), and each evaluator's progress as last pulled."""
     plan = stages.plan_of(exercise.public_id)
     kept = rr_store.card(exercise.public_id, gate.key)
     return {
@@ -2418,10 +2418,6 @@ def _rr_data(
             [email, n, done]
             for _, email, n, done in workflow.progress_of(exercise.public_id, gate.key, people)
         ],
-        "exercise": exercise.name,
-        "gate": gate.label or f"Gate {gate.number}",
-        "help": sample_data.help_contact(exercise),
-        "rrMe": rr_me,
         # Segment AD6: a real gate's steps are sent from the browser to
         # Review Robin's handoff routes, beside Apply Desk on the host; a
         # sample gate's answer from the stand-in, on the server.
@@ -2554,6 +2550,7 @@ def gate_evaluations(
         assignment_counts=stages.assignment_counts,
         bundle=sent_with,
         people=people,
+        mailed=_mailed(exercise.public_id, found.key),
         rr_data=_rr_data(
             exercise, found, state, sent, sent_with, people, _rr_me(request), _rr_by_code(request)
         ),
@@ -2840,6 +2837,66 @@ def _gate_rr_answer(request: Request, exercise_id: str, gate_key: str, sent: Any
             recorded, f"Review Robin refused it ({recorded}); nothing has changed."
         )
     return JSONResponse(reply)
+
+
+def _mailed(public_id: str, gate_key: str) -> dict[str, str]:
+    """The card's *Invited* and *Reminded* lines (`gate_mail.lines`)."""
+    session = db.new_session()
+    try:
+        return gate_mail.lines(session, public_id, gate_key)
+    finally:
+        session.close()
+
+
+@router.post("/exercises/{exercise_id}/evaluations/{gate}/mail", name="applydesk_gate_mail")
+async def gate_mail_post(request: Request, exercise_id: str, gate: str) -> Response:
+    """*Invite evaluators* or *Remind those not done* (segment AD7B): the
+    email as it would go, or, with the ``mark`` that answered, sent."""
+    sent = await _page_json(request)
+    return await run_in_threadpool(_gate_mail, request, exercise_id, gate, sent)
+
+
+def _gate_mail(request: Request, exercise_id: str, gate_key: str, sent: Any) -> Response:
+    exercise = exercise_or_404(exercise_id)
+    found = _gate_or_404(exercise, gate_key)
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    got = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
+    kind, mark = got.get("kind"), got.get("mark")
+    if kind not in gate_mail.KINDS or not (mark is None or type(mark) is int):
+        return JSONResponse({"error": "Not sent: the page sent nothing to send."}, status_code=400)
+    session = db.new_session()
+    try:
+        if mark is None:
+            shown = gate_mail.draft(
+                session, exercise.public_id, found.key, found.number, kind, _rr_me(request)
+            )
+            return JSONResponse(asdict(shown))
+        actor = people.resolve(session, identity)
+        session.commit()  # as `_ops_change`: no person row held while it waits
+        n = gate_mail.send(session, exercise.public_id, found.key, kind, mark, actor)
+        session.commit()
+    except gate_mail.Refused as why:
+        session.rollback()
+        return JSONResponse({"error": str(why)}, status_code=409)
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        return JSONResponse(
+            {"error": "Not sent: someone else changed this exercise just now. Try again."},
+            status_code=409,
+        )
+    finally:
+        session.close()
+    emails = "email is" if n == 1 else "emails are"
+    return JSONResponse(
+        {
+            "said": f"{n} {emails} queued. Messages says when each has gone.",
+            "line": _mailed(exercise.public_id, found.key)[kind],
+        }
+    )
 
 
 #: The most reviewer rows a pull's reading may carry.
@@ -3226,6 +3283,8 @@ def _email_sample(
     values = workflow.sample_values(exercise, email)
     if "exercise_url" in values:
         values["exercise_url"] = url_path(request, values["exercise_url"])
+    if "review_robin_url" in values:
+        values["review_robin_url"] = _rr_me(request)
     return values
 
 

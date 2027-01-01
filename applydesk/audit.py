@@ -213,6 +213,8 @@ EVENT_SCHEMAS: dict[str, EventSchema] = {
     # Segment AD6: a transfer Review Robin refused, closed with its answer.
     "gate.refused": EventSchema(_EXERCISE | {"changes", "refs", "context"}),
     "gate.concluded": EventSchema(_EXERCISE | {"changes", "refs", "context"}),
+    # Segment AD7B: its evaluators invited or reminded (`context.kind`).
+    "gate.evaluators_emailed": EventSchema(_EXERCISE | {"counts", "refs", "context"}),
     # Segment AD2F: Create dossiers' dossiers minted, and retired (AD2K: one per entry).
     "dossier.minted": EventSchema(_EXERCISE | {"counts"}),
     "dossier.created": EventSchema(_EXERCISE | {"refs"}),

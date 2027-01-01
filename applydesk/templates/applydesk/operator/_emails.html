@@ -10,7 +10,7 @@
    its email, em-<item>-<audience>, so Process links reach it (ruling 65). #}
 <div class="fb-split" data-emails data-em-ex="{{ exercise.public_id }}" data-em-save="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/emails') }}" data-em-revision="{{ process_revision }}">
 <div class="fb-main">
-<p class="muted pc-intro">Every email this exercise sends, one template each. <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a> says which items email whom; each one it ticks is listed here, to be written. Those about a changed result or a changed exercise have a usual text already. Evaluators' invitations and reminders for a linked gate come from Apply Desk; Review Robin sends none. A template you save is kept for this exercise, and the status row's <em>Emails</em> and Home follow it.</p>
+<p class="muted pc-intro">Every email this exercise sends, one template each. <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a> says which items email whom; each one it ticks is listed here, to be written. Those to a gate's evaluators, and those about a changed result or a changed exercise, have a usual text already. Evaluators' invitations and reminders for a linked gate come from Apply Desk; Review Robin sends none. A template you save is kept for this exercise, and the status row's <em>Emails</em> and Home follow it.</p>
 {% for e in emails %}
 {% set sample = email_sample(e) %}
 {% set t = email_text(e) %}

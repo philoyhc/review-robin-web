@@ -91,6 +91,7 @@ Spec: a new "The Messages page" in `applydesk/spec/applications.md`, and "Emails
 - A mailbox or a sign-in the mail service refuses (401, 403) is tried again like a busy one: it is not a refusal of that email. *(2027-01-01, cold read)*
 - *Nothing to send* clears Home's list only: those concerned still see the changes on their exercise page. *(2027-01-01)*
 - *Something changed* is on Emails for every exercise, so that page is never empty. *(2027-01-01)*
+- An invitation goes once to each person paired, for each session a gate has; pressing again reaches only those paired since. A second copy is *Try ticked again* or a reminder. *(2027-01-01)*
 - The setting is per server, not per exercise: Process's *Send email* ticks already choose per exercise.
 
 ## Blast radius (measured)
