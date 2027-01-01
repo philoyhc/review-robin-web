@@ -325,6 +325,24 @@ def test_released_again_while_a_server_holds_the_first_is_one_email_each(
     assert {r.state for r in _rows(session)} == {"sending"} and len(_rows(session)) == found
 
 
+@pytest.mark.parametrize("first", ["correction", "outcome-applicants"])
+def test_one_withdrawn_while_a_server_holds_its_email_is_told_once(
+    client: TestClient, session: Session, first: str
+) -> None:
+    """The held correction will say it is withdrawn; a held notice will not go."""
+    if first == "correction":
+        _lock(client, [(_mine(), "o1", "Interview")], email=True)
+    else:
+        _again(client, session)
+    session.execute(update(Message).values(state="sending", claimed_at=datetime.now(UTC)))
+    session.commit()
+    _lock(client, [(_mine(), "o1", "Pending")], email=True)
+    told = [("correction", "sending")]
+    if first != "correction":
+        told = [("outcome-applicants", "sending"), ("correction", "waiting")]
+    assert _mine_only(session) == told
+
+
 def test_one_corrected_as_its_timed_release_opens_is_one_email(
     client: TestClient, session: Session
 ) -> None:

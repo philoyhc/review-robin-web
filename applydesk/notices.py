@@ -377,12 +377,14 @@ def changed(session: Session, exercise: Exercise, found: Iterable[Changed]) -> i
             continue
         application_id, person_id = row
         about = (Message.application_id == application_id, Message.item == c.outcome)
-        if c.showing:
-            waits = select(Message.id).where(*about, messages.unwritten())
-            if session.scalar(waits.limit(1)) is not None:
-                continue
-        else:
+        waits = select(Message.id).where(*about, messages.unwritten())
+        if not c.showing:
             messages.stop(session, "withdrawn", *about)
+            # A correction a server is about to write will say so; a notice
+            # of the result will find none, and not go.
+            waits = waits.where(Message.kind == "correction")
+        if session.scalar(waits.limit(1)) is not None:
+            continue
         if c.email:
             queued += messages.queue(
                 session,
