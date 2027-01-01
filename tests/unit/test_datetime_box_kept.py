@@ -12,7 +12,7 @@ from app.services.sessions import (
     datetime_box_unedited,
 )
 
-_STORED = datetime(2027, 3, 1, 2, 0, 45, tzinfo=UTC)
+_STORED = datetime(2127, 3, 1, 2, 0, 45, tzinfo=UTC)
 _SGT = format_datetime_local(_STORED, "Asia/Singapore")
 _NY = format_datetime_local(_STORED, "America/New_York")
 
@@ -41,7 +41,7 @@ def test_old_zone_text_in_a_re_rendered_box_is_an_edit() -> None:
 
 
 def test_other_text_is_an_edit() -> None:
-    assert not _kept("2027-03-01T09:00", converted=False)
+    assert not _kept("2127-03-01T09:00", converted=False)
 
 
 def test_converted_box_names_ignores_blanks_and_spaces() -> None:

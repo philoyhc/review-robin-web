@@ -33,13 +33,13 @@ def test_create_re_renders_every_box_and_stores_the_instants(page: Page) -> None
     page.locator("#name").fill(f"Zone {code}")
     page.locator("#code").fill(code)
     page.locator("#display_timezone").fill("UTC")
-    utc = ("2027-03-01T09:00", "2027-03-01T12:00", "2027-03-02T09:00", "2027-03-05T09:00")
+    utc = ("2127-03-01T09:00", "2127-03-01T12:00", "2127-03-02T09:00", "2127-03-05T09:00")
     for box, value in zip(_CREATE_BOXES, utc):
         page.locator(box).fill(value)
 
     page.locator("#display_timezone").fill("GMT+8 Asia/Singapore")
 
-    singapore = ("2027-03-01T17:00", "2027-03-01T20:00", "2027-03-02T17:00", "2027-03-05T17:00")
+    singapore = ("2127-03-01T17:00", "2127-03-01T20:00", "2127-03-02T17:00", "2127-03-05T17:00")
     for box, value in zip(_CREATE_BOXES, singapore):
         expect(page.locator(box)).to_have_value(_box(value))
     # The ordering script's bounds moved with the boxes: Start's picker
@@ -49,7 +49,7 @@ def test_create_re_renders_every_box_and_stores_the_instants(page: Page) -> None
         page.locator("[data-dt-field]", has=page.locator("#scheduled_activate_at")).locator(
             "[data-dt-picker]"
         )
-    ).to_have_attribute("max", "2027-03-01T20:00")
+    ).to_have_attribute("max", "2127-03-01T20:00")
     assert page.evaluate("document.querySelector('form:has(#deadline)').checkValidity()")
     with page.expect_navigation():
         page.locator("#create-session-submit").click()

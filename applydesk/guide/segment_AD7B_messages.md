@@ -2,7 +2,7 @@
 
 **Opened:** 2026-12-31 · **Theme:** the emails operators already write go out, each with a record of whether it went · **Related:** `applydesk/guide/archive/segment_AD7A_outcomes.md` (built first, closed 2027-01-01), `applydesk/guide/todo_master.md` (gates G2 and G5), `cordware/app_mail.py`, `guide/segment_24A_browser_checks.md` (Item 2)
 
-**Ruled.** The author accepted **R1** to **R9** as recommended (2026-12-31). The author split AD7 in two on 2026-12-31. One review sheet and one walk cover the whole of it.
+**Ruled.** The author accepted **R1** to **R9** as recommended (2026-12-31). The author split AD7 in two on 2026-12-31. One review sheet covers the whole of it.
 
 ## Opportunity
 
@@ -107,7 +107,7 @@ Taken 2026-12-31 at `3172e8c40`.
 5. **PR 5 — Evaluators' invitations and reminders** (ruling 55). Lands: the gate templates, real sends in place of the simulated ones. Must not touch: what is sent to Review Robin.
 6. **PR 6 — The timeline's entries** (R8), and the last build rung: the local scenario, the browser checks, and the `diff-reviewer` read. Past about 1,500 changed lines, an earlier read is taken after PR 3.
 
-Then the trial in 24A Item 2, on the whole segment: the agent's run and review sheet, the author reads the sheet, then walks the list. Real email is the author's check on Azure, after an import and with the clock switched on: one exercise, only the author's own address.
+Then the trial in 24A Item 2, on the whole segment: the agent's run and review sheet, which the author reads in place of walking the list (author, 2027-01-01). Real email is the author's check on Azure, after an import and with the clock switched on: one exercise, only the author's own address.
 
 ## Definition of done
 
@@ -117,7 +117,7 @@ Then the trial in 24A Item 2, on the whole segment: the agent's run and review s
 - No email is queued for anything that happened before the migration (test)
 - A release set for later queues its notices only once it has opened, and none if withdrawn first (test)
 - *Send (simulated)* and its log in the tab are gone
-- `Status` records what the author's walk found that the review sheet did not
+- `Status` records what the author found in the review sheet, and anything it could not settle
 - `## Doc impact` section present and current
 - `python3 tools/close_check.py AD7B` exits 0; any warning adjudicated
 - `spec-writer` run against the doc-impact specs; flags adjudicated

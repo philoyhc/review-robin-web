@@ -78,14 +78,14 @@ def test_create_persists_release_window_pair(client: TestClient, db: Session) ->
         db,
         code="rw-create",
         data={
-            "responses_release_at": "2027-01-01T12:00",
-            "responses_release_until": "2027-01-31T12:00",
+            "responses_release_at": "2127-01-01T12:00",
+            "responses_release_until": "2127-01-31T12:00",
             "display_timezone": "UTC",
         },
     )
     db.refresh(review_session)
-    assert _naive_utc(review_session.responses_release_at) == datetime(2027, 1, 1, 12, 0)
-    assert _naive_utc(review_session.responses_release_until) == datetime(2027, 1, 31, 12, 0)
+    assert _naive_utc(review_session.responses_release_at) == datetime(2127, 1, 1, 12, 0)
+    assert _naive_utc(review_session.responses_release_until) == datetime(2127, 1, 31, 12, 0)
 
 
 def test_create_allows_until_without_anchor(client: TestClient, db: Session) -> None:
@@ -98,13 +98,13 @@ def test_create_allows_until_without_anchor(client: TestClient, db: Session) -> 
         db,
         code="rw-until-only",
         data={
-            "responses_release_until": "2027-02-15T12:00",
+            "responses_release_until": "2127-02-15T12:00",
             "display_timezone": "UTC",
         },
     )
     db.refresh(review_session)
     assert review_session.responses_release_at is None
-    assert _naive_utc(review_session.responses_release_until) == datetime(2027, 2, 15, 12, 0)
+    assert _naive_utc(review_session.responses_release_until) == datetime(2127, 2, 15, 12, 0)
 
 
 def test_create_rejects_malformed_release_at(client: TestClient, db: Session) -> None:
@@ -146,8 +146,8 @@ def test_create_rejects_until_at_or_before_anchor(client: TestClient, db: Sessio
             "name": "S",
             "code": "rw-out-of-order",
             "description": "",
-            "responses_release_at": "2027-01-15T12:00",
-            "responses_release_until": "2027-01-15T12:00",
+            "responses_release_at": "2127-01-15T12:00",
+            "responses_release_until": "2127-01-15T12:00",
             "display_timezone": "UTC",
         },
         follow_redirects=False,
@@ -163,8 +163,8 @@ def test_create_rejects_until_exceeding_365d_from_anchor(client: TestClient, db:
             "name": "S",
             "code": "rw-too-far",
             "description": "",
-            "responses_release_at": "2027-01-01T00:00",
-            "responses_release_until": "2028-02-01T00:00",
+            "responses_release_at": "2127-01-01T00:00",
+            "responses_release_until": "2128-02-01T00:00",
             "display_timezone": "UTC",
         },
         follow_redirects=False,
@@ -181,14 +181,14 @@ def test_edit_persists_release_window_pair(client: TestClient, db: Session) -> N
     code = _submit_edit(
         client,
         review_session,
-        responses_release_at="2027-02-01T09:30",
-        responses_release_until="2027-02-08T09:30",
+        responses_release_at="2127-02-01T09:30",
+        responses_release_until="2127-02-08T09:30",
         display_timezone="UTC",
     )
     assert code == 303
     db.refresh(review_session)
-    assert _naive_utc(review_session.responses_release_at) == datetime(2027, 2, 1, 9, 30)
-    assert _naive_utc(review_session.responses_release_until) == datetime(2027, 2, 8, 9, 30)
+    assert _naive_utc(review_session.responses_release_at) == datetime(2127, 2, 1, 9, 30)
+    assert _naive_utc(review_session.responses_release_until) == datetime(2127, 2, 8, 9, 30)
 
 
 def test_edit_clears_release_window_on_blank_input(client: TestClient, db: Session) -> None:
@@ -197,8 +197,8 @@ def test_edit_clears_release_window_on_blank_input(client: TestClient, db: Sessi
         db,
         code="rw-clear",
         data={
-            "responses_release_at": "2027-01-01T12:00",
-            "responses_release_until": "2027-01-31T12:00",
+            "responses_release_at": "2127-01-01T12:00",
+            "responses_release_until": "2127-01-31T12:00",
             "display_timezone": "UTC",
         },
     )
@@ -221,15 +221,15 @@ def test_edit_form_prefills_saved_release_window_values(client: TestClient, db: 
         db,
         code="rw-prefill",
         data={
-            "responses_release_at": "2027-03-01T10:00",
-            "responses_release_until": "2027-03-15T10:00",
+            "responses_release_at": "2127-03-01T10:00",
+            "responses_release_until": "2127-03-15T10:00",
             "display_timezone": "UTC",
         },
     )
     body = client.get(f"/operator/sessions/{review_session.public_id}?editing=1").text
     # Both inputs prefilled in session zone (UTC), as 24-hour text.
-    assert 'value="2027-03-01 10:00"' in body
-    assert 'value="2027-03-15 10:00"' in body
+    assert 'value="2127-03-01 10:00"' in body
+    assert 'value="2127-03-15 10:00"' in body
 
 
 def test_edit_until_renders_as_a_date_time_field(client: TestClient, db: Session) -> None:
@@ -253,7 +253,7 @@ def test_home_boxes_are_date_time_fields_and_a_spaced_save_keeps_them(
         db,
         code="rw-field",
         data={
-            "responses_release_at": "2027-03-01T10:00",
+            "responses_release_at": "2127-03-01T10:00",
             "display_timezone": "UTC",
         },
     )
@@ -264,7 +264,7 @@ def test_home_boxes_are_date_time_fields_and_a_spaced_save_keeps_them(
     assert body.count("data-dt-pick hidden") == 4
     assert body.count("data-dt-clear hidden") == 4
     # The data-tz-utc seed keeps its `T` form for the zone script.
-    assert 'data-tz-utc="2027-03-01T10:00"' in body
+    assert 'data-tz-utc="2127-03-01T10:00"' in body
 
     # The box's own text saves as no change; a typed one reads either way.
     assert (
@@ -272,20 +272,20 @@ def test_home_boxes_are_date_time_fields_and_a_spaced_save_keeps_them(
             client,
             review_session,
             display_timezone="UTC",
-            responses_release_at="2027-03-01 10:00",
+            responses_release_at="2127-03-01 10:00",
         )
         == 303
     )
     db.refresh(review_session)
-    assert _naive_utc(review_session.responses_release_at) == datetime(2027, 3, 1, 10, 0)
+    assert _naive_utc(review_session.responses_release_at) == datetime(2127, 3, 1, 10, 0)
     assert (
         _submit_edit(
             client,
             review_session,
             display_timezone="UTC",
-            responses_release_at="2027-03-02 08:30",
+            responses_release_at="2127-03-02 08:30",
         )
         == 303
     )
     db.refresh(review_session)
-    assert _naive_utc(review_session.responses_release_at) == datetime(2027, 3, 2, 8, 30)
+    assert _naive_utc(review_session.responses_release_at) == datetime(2127, 3, 2, 8, 30)

@@ -34,14 +34,15 @@ A **fresh agent**, not the one that built the unit: whoever built it knows what 
    The tool gives the app new databases: its own Postgres 16, as production uses, deleted after the run, or SQLite where the machine has none (`--sqlite` asks for it). It gives the app no settings from the shell or a `.env`, and no way out to mail or the directory. `RRW_CHROMIUM` names a Chromium when Playwright's own is missing.
    Give `ok` a real True or False, with what was seen. A script error, or a request to another host, makes a step differ by itself.
 3. Read the browser prompts in the results: one that no step expects is a finding.
-   `--base` first runs the same steps on the code before the unit, for the pictures only, so that the sheet shows each page as it was beside how it is. Leave it out for a unit that is all new pages, or whose seed the earlier code does not have. It doubles the time.
+   `--base` first runs the same steps on the code before the unit, for the pictures only, so that the sheet shows each page as it was above how it is. Leave it out for a unit that is all new pages, or whose seed the earlier code does not have. It doubles the time.
 4. Look at every screenshot. The script finds what the list asked about; the picture shows what it did not.
 
 ## Writing a step
 
 - **Wait for the state the step expects**, never a fixed interval: Playwright's `expect(...)` and `wait_for`. A step about the clock waits for what the clock changes.
 - **Picture it before and after.** `s.before(...)` ahead of the action, and `s.shot(...)` after it. Before means before a control is ready: ahead of the tick, or of *Unlock*. Give either a row or a card as well when the page is long.
-- **Show each page the unit changed** with `s.views(name)`, from the step that leaves it in the state worth seeing, and again, under a name of its own, unlocked where it has a lock. Each picture is a fresh load, on a desktop and a phone, light and dark, so an *Unlock*, a tick or an opened panel is lost: pass `s.views(name, ready)` a function that does it again. The step goes on from a fresh load too.
+- **Say what to look for in every picture**: `look=`, one line or several, in words the author can judge the picture by (*The row reads Closed*, *A gap above the button*), never the name of the page. Left out, `s.shot` says what the step expects. `s.views` will not run without it.
+- **Show each page the unit changed** with `s.views(name, look)`, from the step that leaves it in the state worth seeing, and again, under a name of its own, unlocked where it has a lock. Each picture is a fresh load, on a desktop and a phone, light and dark, so an *Unlock*, a tick or an opened panel is lost: pass `s.views(name, look, ready)` a function that does it again. The step goes on from a fresh load too.
 - **Find things by role and accessible name first**, `data-` attributes second, class names last.
 
 ## The rules
@@ -66,19 +67,19 @@ On each page the unit changed, also check the conventions a list forgets to ask 
 After the run, start a second fresh agent. Give it the run's folder and `spec/ui_elements.md` (with the package's own design document, where it has one), and nothing about the unit or what you think of it. `results.md` says which picture is which page. Its task:
 
 - Look at every picture, the phone and dark ones too, and at each page beside its earlier self in `earlier/shots/`.
-- Report layout faults, breaks of the conventions above or of `spec/ui_elements.md`, every difference between a page and its earlier self (IDs differ between the two runs, and are not one), and anything a person using it would find odd. For each: the step number or page letter, where on the page, and what is wrong.
+- Report layout faults, breaks of the conventions above or of `spec/ui_elements.md`, every difference between a page and its earlier self (IDs differ between the two runs, and are not one), and anything a person using it would find odd. For each: the picture's number, where on the page, and what is wrong.
 - Say what is seen, not why, and change nothing. **Finding nothing is a valid result.**
 
 Check each finding against the picture, set aside the differences the unit meant to make, and give the author every other one that is there, including those you would not act on. One that is only the screenshot's doing is a fault in the tool: fix that.
 
 ## Handing over
 
-Send the author `sheet.html`, the **review sheet**: one file with every step, its pictures and each browser prompt, and what to look at first at the top. They answer by step number or page letter. It is on trial (segment 24A Item 2): for two units they read it first and then walk the list as before, and `Status` records what only the walk found. With it, give them:
+Send the author `sheet.html`, the **review sheet**: one file, with what to look at first at the top, and then always the same (author, 2027-01-01): **a number, what to look for, the whole picture, a rule**, straight down. They answer by number. It is on trial (segment 24A Item 2). For its second unit, AD7B, they read only the sheet, so each thing a step expects must be something they can see in a picture; say which steps cannot be judged that way. With it, give them:
 
 - the tally, the database and version the results name, and a row for each step that is not a plain pass, with what was seen;
 - the steps that need them, first;
-- what the conventions pass and the looking agent found, by step number or page letter;
-- the corrected list, with its Setup block, for their own sitting;
+- what the conventions pass and the looking agent found, by the picture's number;
+- the corrected list, with its Setup block, for their own sitting, or for AD7B only if they ask to walk it;
 - wording that was unclear, and anything guessed.
 
 **Do not tick a register row on the strength of this run.** The author ticks, or says to. Screenshots and results are not committed; at the close, `Status` says in a line what the run found.

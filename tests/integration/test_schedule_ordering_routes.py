@@ -18,6 +18,9 @@ The client-side ``min`` / ``max`` attributes on the four
 ``datetime-local`` inputs make the picker block invalid choices
 at the operator's keyboard / fingertip — but the server stays
 the load-bearing safety net, which is what these tests pin.
+
+The dates are a century out, so that none becomes a past date a route
+refuses, as 2027's did on 2027-01-01.
 """
 
 from __future__ import annotations
@@ -43,9 +46,9 @@ def _ts(year: int, month: int, day: int, hour: int = 0) -> _dt.datetime:
 
 def test_validate_schedule_ordering_accepts_chain_in_order() -> None:
     validate_schedule_ordering(
-        scheduled_activate_at=_ts(2027, 1, 1),
-        deadline=_ts(2027, 1, 10),
-        responses_release_at=_ts(2027, 1, 10),
+        scheduled_activate_at=_ts(2127, 1, 1),
+        deadline=_ts(2127, 1, 10),
+        responses_release_at=_ts(2127, 1, 10),
     )
 
 
@@ -56,28 +59,28 @@ def test_validate_schedule_ordering_skips_pairs_with_null() -> None:
     # checked and (in-order) passes.
     validate_schedule_ordering(
         scheduled_activate_at=None,
-        deadline=_ts(2027, 1, 1),
-        responses_release_at=_ts(2027, 1, 10),
+        deadline=_ts(2127, 1, 1),
+        responses_release_at=_ts(2127, 1, 10),
     )
     # End NULL: Start-End and End-Release-from skip; with no End the
     # release ends the review, so Release-from after Start passes
     # (segment 14E) and before it is refused.
     validate_schedule_ordering(
-        scheduled_activate_at=_ts(2027, 1, 5),
+        scheduled_activate_at=_ts(2127, 1, 5),
         deadline=None,
-        responses_release_at=_ts(2027, 1, 10),
+        responses_release_at=_ts(2127, 1, 10),
     )
     with pytest.raises(ScheduledActivateError, match="With no End"):
         validate_schedule_ordering(
-            scheduled_activate_at=_ts(2027, 1, 10),
+            scheduled_activate_at=_ts(2127, 1, 10),
             deadline=None,
-            responses_release_at=_ts(2027, 1, 5),
+            responses_release_at=_ts(2127, 1, 5),
         )
     # Release-from NULL: Start-End checked (in order, passes);
     # End-Release-from pair skipped.
     validate_schedule_ordering(
-        scheduled_activate_at=_ts(2027, 1, 1),
-        deadline=_ts(2027, 1, 10),
+        scheduled_activate_at=_ts(2127, 1, 1),
+        deadline=_ts(2127, 1, 10),
         responses_release_at=None,
     )
 
@@ -85,8 +88,8 @@ def test_validate_schedule_ordering_skips_pairs_with_null() -> None:
 def test_validate_schedule_ordering_rejects_end_before_start() -> None:
     with pytest.raises(ScheduledActivateError, match="End must be after Start"):
         validate_schedule_ordering(
-            scheduled_activate_at=_ts(2027, 1, 10),
-            deadline=_ts(2027, 1, 1),
+            scheduled_activate_at=_ts(2127, 1, 10),
+            deadline=_ts(2127, 1, 1),
             responses_release_at=None,
         )
 
@@ -98,8 +101,8 @@ def test_validate_schedule_ordering_rejects_release_before_end() -> None:
     ):
         validate_schedule_ordering(
             scheduled_activate_at=None,
-            deadline=_ts(2027, 1, 10),
-            responses_release_at=_ts(2027, 1, 5),
+            deadline=_ts(2127, 1, 10),
+            responses_release_at=_ts(2127, 1, 5),
         )
 
 
@@ -108,8 +111,8 @@ def test_validate_schedule_ordering_emits_start_end_first_when_both_violate() ->
     upstream-most error before any downstream one."""
     with pytest.raises(ScheduledActivateError, match="End must be after Start"):
         validate_schedule_ordering(
-            scheduled_activate_at=_ts(2027, 1, 10),
-            deadline=_ts(2027, 1, 1),
+            scheduled_activate_at=_ts(2127, 1, 10),
+            deadline=_ts(2127, 1, 1),
             responses_release_at=_ts(2026, 12, 1),
         )
 
@@ -159,8 +162,8 @@ def test_create_rejects_end_before_start(client: TestClient, db: Session) -> Non
             "name": "S",
             "code": "ord-end-before-start",
             "description": "",
-            "scheduled_activate_at": "2027-02-01T09:00",
-            "deadline": "2027-01-01T09:00",
+            "scheduled_activate_at": "2127-02-01T09:00",
+            "deadline": "2127-01-01T09:00",
             "display_timezone": "UTC",
         },
         follow_redirects=False,
@@ -176,8 +179,8 @@ def test_create_rejects_release_before_end(client: TestClient, db: Session) -> N
             "name": "S",
             "code": "ord-rel-before-end",
             "description": "",
-            "deadline": "2027-02-01T09:00",
-            "responses_release_at": "2027-01-15T09:00",
+            "deadline": "2127-02-01T09:00",
+            "responses_release_at": "2127-01-15T09:00",
             "display_timezone": "UTC",
         },
         follow_redirects=False,
@@ -191,8 +194,8 @@ def test_edit_rejects_end_before_start(client: TestClient, db: Session) -> None:
     status_code, body = _submit_edit(
         client,
         review_session,
-        scheduled_activate_at="2027-02-01T09:00",
-        deadline="2027-01-01T09:00",
+        scheduled_activate_at="2127-02-01T09:00",
+        deadline="2127-01-01T09:00",
     )
     assert status_code == 422
     assert "End must be after Start" in body
@@ -203,8 +206,8 @@ def test_edit_rejects_release_before_end(client: TestClient, db: Session) -> Non
     status_code, body = _submit_edit(
         client,
         review_session,
-        deadline="2027-02-01T09:00",
-        responses_release_at="2027-01-15T09:00",
+        deadline="2127-02-01T09:00",
+        responses_release_at="2127-01-15T09:00",
     )
     assert status_code == 422
     assert "Release responses from must be on or after End" in body
@@ -216,10 +219,10 @@ def test_edit_accepts_chain_in_order(client: TestClient, db: Session) -> None:
     status_code, _body = _submit_edit(
         client,
         review_session,
-        scheduled_activate_at="2027-01-01T09:00",
-        deadline="2027-01-15T09:00",
-        responses_release_at="2027-01-20T09:00",
-        responses_release_until="2027-01-30T09:00",
+        scheduled_activate_at="2127-01-01T09:00",
+        deadline="2127-01-15T09:00",
+        responses_release_at="2127-01-20T09:00",
+        responses_release_until="2127-01-30T09:00",
     )
     assert status_code == 303
 
@@ -240,10 +243,10 @@ def test_edit_form_renders_ordered_chain_prefills(client: TestClient, db: Sessio
         db,
         code="ord-bounds",
         data={
-            "scheduled_activate_at": "2027-01-01T09:00",
-            "deadline": "2027-01-15T09:00",
-            "responses_release_at": "2027-01-20T09:00",
-            "responses_release_until": "2027-01-30T09:00",
+            "scheduled_activate_at": "2127-01-01T09:00",
+            "deadline": "2127-01-15T09:00",
+            "responses_release_at": "2127-01-20T09:00",
+            "responses_release_until": "2127-01-30T09:00",
             "display_timezone": "UTC",
         },
     )
@@ -251,13 +254,13 @@ def test_edit_form_renders_ordered_chain_prefills(client: TestClient, db: Sessio
     # All four datetime inputs render, each prefilled with its saved
     # value as the box's 24-hour text (19X Item 6).
     assert 'name="scheduled_activate_at"' in body
-    assert 'value="2027-01-01 09:00"' in body
+    assert 'value="2127-01-01 09:00"' in body
     assert 'name="deadline"' in body
-    assert 'value="2027-01-15 09:00"' in body
+    assert 'value="2127-01-15 09:00"' in body
     assert 'name="responses_release_at"' in body
-    assert 'value="2027-01-20 09:00"' in body
+    assert 'value="2127-01-20 09:00"' in body
     assert 'name="responses_release_until"' in body
-    assert 'value="2027-01-30 09:00"' in body
+    assert 'value="2127-01-30 09:00"' in body
 
 
 def test_new_session_form_includes_live_update_script(client: TestClient, db: Session) -> None:
@@ -282,9 +285,9 @@ def test_edit_does_not_check_a_pair_neither_box_changed(client: TestClient, db: 
     from app.services import date_formatting, sessions
 
     review_session = _make_session(client, db, code="ord-l6-stored")
-    review_session.deadline = _ts(2027, 2, 1, 9)
+    review_session.deadline = _ts(2127, 2, 1, 9)
     # What **Release responses** leaves on a session closed before End.
-    review_session.responses_release_at = _ts(2027, 1, 15, 9)
+    review_session.responses_release_at = _ts(2127, 1, 15, 9)
     db.commit()
     zone = sessions.resolve_session_timezone(review_session)
 
@@ -308,7 +311,7 @@ def test_edit_does_not_check_a_pair_neither_box_changed(client: TestClient, db: 
         review_session,
         display_timezone=zone,
         deadline=_box(review_session.deadline),
-        responses_release_at=_box(_ts(2027, 1, 20, 9)),
+        responses_release_at=_box(_ts(2127, 1, 20, 9)),
     )
     assert status_code == 422
     assert "Release responses from must be on or after End" in body
@@ -324,8 +327,8 @@ def test_edit_does_not_check_a_release_window_neither_box_changed(
     from app.services import date_formatting, sessions
 
     review_session = _make_session(client, db, code="ord-l1-window")
-    review_session.responses_release_at = _ts(2027, 1, 1, 9)
-    review_session.responses_release_until = _ts(2028, 3, 1, 9)
+    review_session.responses_release_at = _ts(2127, 1, 1, 9)
+    review_session.responses_release_until = _ts(2128, 3, 1, 9)
     db.commit()
     zone = sessions.resolve_session_timezone(review_session)
 
@@ -352,13 +355,13 @@ def test_edit_does_not_check_a_release_window_neither_box_changed(
     assert review_session.name == "Renamed"
     release_until = review_session.responses_release_until
     assert release_until is not None
-    assert release_until.replace(tzinfo=_dt.UTC) == _ts(2028, 3, 1, 9)
+    assert release_until.replace(tzinfo=_dt.UTC) == _ts(2128, 3, 1, 9)
 
-    status_code, body = _save(responses_release_until=_ts(2028, 3, 2, 9))
+    status_code, body = _save(responses_release_until=_ts(2128, 3, 2, 9))
     assert status_code == 422
     assert "within 365 days of Release responses from" in body
 
-    status_code, body = _save(responses_release_at=_ts(2027, 1, 2, 9))
+    status_code, body = _save(responses_release_at=_ts(2127, 1, 2, 9))
     assert status_code == 422
     assert "within 365 days of Release responses from" in body
 
@@ -371,8 +374,8 @@ def test_edit_does_not_check_an_inverted_release_window_neither_box_changed(
     from app.services import date_formatting, sessions
 
     review_session = _make_session(client, db, code="ord-l1-inverted")
-    review_session.responses_release_at = _ts(2027, 3, 1, 9)
-    review_session.responses_release_until = _ts(2027, 2, 1, 9)
+    review_session.responses_release_at = _ts(2127, 3, 1, 9)
+    review_session.responses_release_until = _ts(2127, 2, 1, 9)
     db.commit()
     zone = sessions.resolve_session_timezone(review_session)
 
@@ -394,7 +397,7 @@ def test_edit_does_not_check_an_inverted_release_window_neither_box_changed(
         review_session,
         display_timezone=zone,
         responses_release_at=_box(review_session.responses_release_at),
-        responses_release_until=_box(_ts(2027, 2, 2, 9)),
+        responses_release_until=_box(_ts(2127, 2, 2, 9)),
     )
     assert status_code == 422
     assert "must be after Release responses from" in body
@@ -406,21 +409,21 @@ def test_an_end_equal_to_start_is_refused() -> None:
     `session.end_passed` refuses it."""
     with pytest.raises(ScheduledActivateError, match="End must be after Start"):
         validate_schedule_ordering(
-            scheduled_activate_at=_ts(2027, 1, 10),
-            deadline=_ts(2027, 1, 10),
+            scheduled_activate_at=_ts(2127, 1, 10),
+            deadline=_ts(2127, 1, 10),
             responses_release_at=None,
         )
     with pytest.raises(ScheduledActivateError, match="With no End"):
         validate_schedule_ordering(
-            scheduled_activate_at=_ts(2027, 1, 10),
+            scheduled_activate_at=_ts(2127, 1, 10),
             deadline=None,
-            responses_release_at=_ts(2027, 1, 10),
+            responses_release_at=_ts(2127, 1, 10),
         )
     # Release from at End stays allowed: results open as the review closes.
     validate_schedule_ordering(
-        scheduled_activate_at=_ts(2027, 1, 1),
-        deadline=_ts(2027, 1, 10),
-        responses_release_at=_ts(2027, 1, 10),
+        scheduled_activate_at=_ts(2127, 1, 1),
+        deadline=_ts(2127, 1, 10),
+        responses_release_at=_ts(2127, 1, 10),
     )
 
 
@@ -430,13 +433,13 @@ def test_edit_with_no_end_refuses_release_from_equal_to_start(
     """Findings L3, the cold read: with no End, Start and Release-from
     are a pair of their own, checked when either box is edited alone."""
     review_session = _make_session(client, db, code="ord-noend-rel")
-    status_code, _ = _submit_edit(client, review_session, scheduled_activate_at="2027-02-01T09:00")
+    status_code, _ = _submit_edit(client, review_session, scheduled_activate_at="2127-02-01T09:00")
     assert status_code == 303
     status_code, body = _submit_edit(
         client,
         review_session,
-        scheduled_activate_at="2027-02-01T09:00",
-        responses_release_at="2027-02-01T09:00",
+        scheduled_activate_at="2127-02-01T09:00",
+        responses_release_at="2127-02-01T09:00",
     )
     assert status_code == 422
     assert "With no End" in body

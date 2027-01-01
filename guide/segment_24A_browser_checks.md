@@ -98,18 +98,18 @@ After the agent's run, the author walks the whole list again. On AD3 both runs p
 
 ### Decision
 
-The run also writes a **review sheet**: one self-contained HTML file the author scrolls through instead of walking the list. The author answers by step number. The walk stays available, and stops being required for what the sheet can show.
+The run also writes a **review sheet**: one self-contained HTML file the author scrolls through instead of walking the list. The author answers by step number *(by the picture's number since 2027-01-01)*. The walk stays available, and stops being required for what the sheet can show.
 
-- **At the top:** each step that differs, is blocked or needs a person, and any page that scrolls sideways.
+- **At the top:** each step that did not plainly pass, in the list's order, each with no picture before or after, and any page that scrolls sideways.
 - **Each step:** what was done, what was expected, pictures before and after, and the wording of each browser prompt.
 - **Each page the unit changed:** desktop (1280px) and phone (390px), light and dark, and locked and unlocked where it has a lock.
-- **Each of those pages as it was before the unit**, beside how it is, so that a change nobody meant is visible. *(Added 2026-12-31, the author's ruling on the brief's item 5.)*
+- **Each of those pages as it was before the unit**, beside how it is, so that a change nobody meant is visible. *(Added 2026-12-31, the author's ruling on the brief's item 5; above it, not beside it, since 2027-01-01.)*
 
 **A second agent only looks.** After the run, a fresh agent reads the pictures against `spec/ui_elements.md` and says what a person would find wrong or odd. AD3's missing gap was in the run's own pictures, and nobody looked. What it reports is evidence for the author, not a verdict. *(Added with the same ruling.)*
 
 **Still walked in a browser:** real sign-in, mail and anything on Azure, always; a new page or flow, once, since a picture does not show that something is awkward or slow; and whatever the author chooses.
 
-**The switch is earned.** For the next two units the author reads the sheet first, then walks the list as now, and `Status` records what only the walk found. Then the author rules. The agent never makes the switch itself.
+**The switch is earned.** For the next two units the author reads the sheet first, then walks the list as now, and `Status` records what only the walk found. Then the author rules. *(For AD7B, the author reads only the sheet: ladder item 2.)* The agent never makes the switch itself.
 
 Rejected:
 
@@ -119,7 +119,7 @@ Rejected:
 
 ### Semantics
 
-- **A step with no before or no after picture** is listed at the top, so it is not taken for a complete one.
+- **A step with no before picture, or with neither an after picture nor a page,** is listed at the top, so it is not taken for a complete one.
 - **A page that does not load again**, or goes elsewhere, blocks its step rather than being pictured.
 - **A step that differs** keeps its pictures and shows what was seen.
 - **Before means before the control is ready**: ahead of the tick, or of *Unlock*.
@@ -129,9 +129,10 @@ Rejected:
 ### Judgment calls — decided
 
 - **The earlier pictures come from running the same steps on the earlier code**, not from opening an address: a page's state is what the steps made it. A step that fails there is not a finding, and a page it never reached is said to have no earlier picture.
-- **What the conventions pass and the looking agent found comes with the sheet, not inside it**, apart from sideways scrolling, which the tool sees. They cite its step numbers and page letters.
+- **What the conventions pass and the looking agent found comes with the sheet, not inside it**, apart from sideways scrolling, which the tool sees. They cite its picture numbers.
 - **No before picture is listed, not failed.** Some steps only look at a page.
 - **Sideways scrolling is listed at the top, and does not make a step differ.** Whether a convention should is the brief's item 3.
+- **The sheet reads straight down** (author, 2027-01-01, after AD7A): always a number, what to look for (one thing or several), the whole picture, and a rule. Before comes ahead of now, desktop ahead of phone, and dark mode is folded. Side by side, pictures were small and confusing on a laptop.
 - **A phone is 390px**, not the 700px `tools/css_parity_check.py` samples, which is there to sit below one breakpoint.
 
 ### Blast radius (measured)
@@ -147,13 +148,13 @@ Taken 2026-12-31 at `7221416a7`.
 ### PR ladder
 
 1. **PR 1 — The sheet, and the looking agent.** Lands: before and after pictures, the changed pages' views, `--base` and the HTML file in `tools/browser_check.py`; the looking agent's rules and the hand-over in the `browser-check` skill. Must not touch: who walks what.
-2. **Two units on both.** No PR. They are Apply Desk's AD7A, then AD7B, which has the new page (author, 2026-12-31). Each unit's `Status` records what only the walk found. *AD7A, closed 2027-01-01: nothing (`applydesk/guide/archive/segment_AD7A_outcomes.md`).*
+2. **Two units on both.** No PR. They are Apply Desk's AD7A, then AD7B, which has the new page (author, 2026-12-31). Each unit's `Status` records what only the walk found. *AD7A, closed 2027-01-01: nothing (`applydesk/guide/archive/segment_AD7A_outcomes.md`).* **For AD7B the author reads only the sheet** (author, 2027-01-01): a walk of it is the author's to choose, and `Status` records what the sheet could not settle. Real email is still checked on Azure.
 3. **PR 2 — The walk becomes optional**, only on the author's ruling. Lands, in this order: the practice document, an annotation to Article IV, `CLAUDE.md` and its twin, the two skills. The author approves the wording before it merges.
 
 ### Definition of done
 
-- `tests/unit/test_browser_check.py` holds that the sheet lists every step, puts those that differ first, and names a step with no before picture; and that a page is shown beside how it was, or said to have no earlier picture.
-- Two units' `Status` say what the walk found that the sheet did not.
+- `tests/unit/test_browser_check.py` holds that the sheet gives every picture its number, what to look for and a rule; lists every step, names at the top those that did not pass, and names a step with no before picture; and that a page is shown under how it was, or said to have no earlier picture.
+- AD7A's `Status` says what the walk found that the sheet did not, and AD7B's what the sheet could not settle.
 - The author's ruling is recorded here, with its date.
 - `### Doc impact` section present and current
 - `python3 tools/close_check.py 24A.2` exits 0; any warning adjudicated
@@ -167,7 +168,7 @@ Answered by the author, 2026-12-31:
 
 - The sample's format is right.
 - The trial is two units, one of them with a new page.
-- The walk becomes optional if neither walk finds something the sheet should have shown and did not.
+- The walk becomes optional if neither walk finds something the sheet should have shown and did not. AD7B now has no walk planned, so how it counts is the author's to say when it closes.
 
 ### Out of scope
 

@@ -106,7 +106,9 @@ def test_the_sheet_has_every_step_and_puts_what_needs_the_author_first(tmp_path:
     fine.expected = "It is <listed>"
     fine.pictures.append(browser_check.Picture("Before", tmp_path / "x.jpg", before=True))
     fine.pages.append(
-        browser_check.View("The Lobby", sideways=["Phone, dark: scrolls sideways by 9px"])
+        browser_check.View(
+            "The Lobby", 1, [browser_check.Picture("Phone, dark", tmp_path / "x.jpg")]
+        )
     )
     wrong.ok("closed", False, "still open")
     wrong.dialogs.append("Close it?")
@@ -114,15 +116,16 @@ def test_the_sheet_has_every_step_and_puts_what_needs_the_author_first(tmp_path:
     sheet = (tmp_path / "sheet.html").read_text()
     first, *steps = sheet.split("<section>")
     assert "Step 2 differs: closed (saw: still open)" in first and "Step 3 not run" in first
-    assert "Page A, The Lobby. Phone, dark: scrolls sideways by 9px" in first
     assert "No before picture: step 2<" in first and "Step 1" not in first
     assert "No after picture: step 2<" in first  # step 1 has a page of its own
-    assert [re.sub(r"^<h2>(\w+)\..*", r"\1", part, flags=re.S) for part in steps] == [
-        *("1", "2", "3"),
-        "A",
+    assert [_headings(part) for part in steps] == [
+        ["1. Before"],
+        ["2. The Lobby. Phone, dark"],
+        ["3. No picture"],
+        ["4. Not run"],
     ]
     assert "It is &lt;listed&gt;" in steps[0] and "data:image/jpeg;base64," in steps[0]
-    assert "<blockquote>Close it?</blockquote>" in steps[1]
+    assert "<blockquote>Close it?</blockquote>" in steps[2]
 
 
 class _Page:
@@ -157,7 +160,7 @@ def test_a_page_that_does_not_load_again_is_not_pictured_as_fine(tmp_path: Path)
     page = _Page(404)
     one = Step(1, "A step", cast("browser_check.Page", page), "", tmp_path)
     with pytest.raises(RuntimeError, match="answered 404"):
-        one.views("The Lobby")
+        one.views("The Lobby", "The row")
     assert not one.pages[0].pictures
 
 
@@ -170,12 +173,12 @@ def test_a_view_that_fails_is_pictured_as_it_failed_and_the_page_put_back(tmp_pa
             raise ValueError("no Unlock here")
 
     with pytest.raises(ValueError, match="no Unlock here"):
-        one.views("The Lobby", ready)
+        one.views("The Lobby", "The row", ready)
     one.stopped()  # as `drive` does: already pictured
     assert [picture.caption for picture in one.pictures] == ["When it stopped"]
     assert page.widths_pictured == [1280, 390] and page.width == 1280
     with pytest.raises(ValueError, match="two views called The Lobby"):
-        one.views("The Lobby")
+        one.views("The Lobby", "The row")
 
 
 def test_the_same_note_is_given_once_with_its_count(tmp_path: Path) -> None:
@@ -188,25 +191,105 @@ def test_the_same_note_is_given_once_with_its_count(tmp_path: Path) -> None:
     assert "browser prompt: shown" in (tmp_path / "sheet.html").read_text().split("<section>")[1]
 
 
-def test_a_page_is_shown_beside_how_it_was(tmp_path: Path) -> None:
-    def view(step: int, name: str, picture: bytes) -> browser_check.View:
-        file = tmp_path / f"{step}-{name}-{picture.decode()}.jpg"
-        file.write_bytes(picture)
-        return browser_check.View(name, step, [browser_check.Picture("Phone, dark", file)])
+def _sections(folder: Path) -> list[str]:
+    return (folder / "sheet.html").read_text().split("<section>")[1:]
+
+
+def _headings(html: str) -> list[str]:
+    return re.findall(r"<h2>(\d.*?)</h2>", html)
+
+
+def test_each_picture_is_its_number_what_to_look_for_the_picture_and_a_rule(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "x.jpg").write_bytes(b"picture")
+    one = _step(1)
+    one.expected = "It is closed"
+    one.ok("closed", True)
+    one.pictures += [
+        browser_check.Picture("Before", tmp_path / "x.jpg", True, look=["The button is off"]),
+        browser_check.Picture("After", tmp_path / "x.jpg", look=["The row", "The count"]),
+        browser_check.Picture("After: nothing said", tmp_path / "x.jpg"),
+    ]
+    browser_check.report([one], 1, tmp_path, "SQLite 3")
+    parts = _sections(tmp_path)
+    assert [_headings(part) for part in parts] == [
+        ["1. Before"],
+        ["2. After"],
+        ["3. After: nothing said"],
+    ]
+    for part, look in zip(
+        parts, (["The button is off"], ["The row", "The count"], ["It is closed"]), strict=True
+    ):
+        assert re.findall(r"<li>(.*?)</li>", part) == look
+        order = [part.index(tag) for tag in ("<h2>", "Look for:", "<img", "<hr>")]
+        assert order == sorted(order) and part.count("<img") == 1
+    # The list's own words, once, whatever each picture says to look for.
+    said = "<b>The step expects:</b> It is closed<"
+    assert said in parts[0] and (tmp_path / "sheet.html").read_text().count(said) == 1
+    assert "- 2. Step 1. After: x.jpg" in (tmp_path / "results.md").read_text()
+
+
+def test_a_picture_with_nothing_said_of_it_is_not_left_bare(tmp_path: Path) -> None:
+    (tmp_path / "x.jpg").write_bytes(b"picture")
+    one, two = _step(1), _step(2)
+    one.needs_person("the spacing")
+    for step in (one, two):
+        step.pictures.append(browser_check.Picture("After", tmp_path / "x.jpg"))
+    browser_check.report([one, two], 2, tmp_path, "SQLite 3")
+    looks = [re.findall(r"<li>(.*?)</li>", part) for part in _sections(tmp_path)]
+    assert looks == [["the spacing"], ["A step"]]
+
+
+def test_a_page_says_what_to_look_for() -> None:
+    with pytest.raises(ValueError, match="say what to look for"):
+        _step().views("The Lobby", "")
+
+
+def test_a_page_is_shown_under_how_it_was(tmp_path: Path) -> None:
+    def view(name: str, picture: bytes) -> browser_check.View:
+        pictures: list[browser_check.Picture] = []
+        for caption in ("Desktop, light", "Phone, light", "Desktop, dark", "Phone, dark"):
+            file = tmp_path / f"{name}-{caption}-{picture.decode()}.jpg"
+            file.write_bytes(picture)
+            pictures.append(browser_check.Picture(caption, file))
+        return browser_check.View(name, 1, pictures, {"Phone, dark": 9}, ["The new card"])
 
     one = _step(1)
-    one.pages += [view(1, "Lobby", b"new"), view(1, "Fresh", b"new")]
+    one.pages += [view("Lobby", b"new"), view("Fresh", b"new")]
     was = _step(1)
-    was.pages.append(view(1, "Lobby", b"old"))
+    was.pages.append(view("Lobby", b"old"))
     was.error = "no such button"
     browser_check.report([one], 1, tmp_path, "SQLite 3", browser_check.Earlier("abc123", [was]))
-    lobby, fresh = (tmp_path / "sheet.html").read_text().split("<section>")[2:]
-    assert lobby.index("dark: before") < lobby.index("dark: now") and "Not every" not in lobby
-    assert "dark: before" not in fresh and "Not every picture" in fresh
+    sheet = (tmp_path / "sheet.html").read_text()
+    # Straight down, each theme together, and every dark picture folded.
+    shown = "".join(re.sub(r"<details>.*?</details>", "", sheet, flags=re.S))
+    folded = "".join(re.findall(r"<details>.*?</details>", sheet, flags=re.S))
+    assert _headings(shown) == [
+        "1. Lobby. Desktop, light: before",
+        "2. Lobby. Desktop, light: now",
+        "3. Lobby. Phone, light: before",
+        "4. Lobby. Phone, light: now",
+        "9. Fresh. Desktop, light: now",
+        "10. Fresh. Phone, light: now",
+    ]
+    assert _headings(folded) == [
+        "5. Lobby. Desktop, dark: before",
+        "6. Lobby. Desktop, dark: now",
+        "7. Lobby. Phone, dark: before",
+        "8. Lobby. Phone, dark: now",
+        "11. Fresh. Desktop, dark: now",
+        "12. Fresh. Phone, dark: now",
+    ]
+    assert sheet.count("<details>") == sheet.count("</details>") == 2
+    parts = _sections(tmp_path)
+    assert "How it was before the change" in parts[0] and "The new card" not in parts[0]
+    assert "The new card" in parts[1] and "Nothing else has changed" in parts[1]
+    assert "there is no earlier picture" in parts[8]
+    # How far the page scrolls now, not how far it did.
+    assert re.findall(r"Picture (\d+), [^<]*scrolls sideways by 9px", sheet) == ["8", "12"]
     # A page there after a step that stopped may be in another state.
-    said = "Before is the code at abc123, where step 1 did not finish"
-    assert said in (tmp_path / "sheet.html").read_text()
-    assert "- B. Fresh: 1-Fresh-new.jpg" in (tmp_path / "results.md").read_text()
+    assert "Before is the code at abc123, where step 1 did not finish" in sheet
 
 
 def test_the_earlier_code_is_the_commits_and_is_deleted(tmp_path: Path) -> None:
