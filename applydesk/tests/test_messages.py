@@ -395,6 +395,8 @@ def test_try_ticked_again_queues_only_this_exercise_s_unsent(
     _copies(session, exercise, 1)
     _pass(session, Refusing(AppMailError("forbidden", step="send")))
     session.rollback()
+    exercise.closed_at = datetime.now(UTC)  # which still takes it (Codex on #4580)
+    session.commit()
     home = client.get(f"/applydesk/operator/exercises/{exercise.public_id}").text
     assert re.search(r"data-mail-trouble>2 emails were", home)
     first, second = (row.id for row in _rows(session))
