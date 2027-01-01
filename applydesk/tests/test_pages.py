@@ -47,6 +47,7 @@ PAGES = (
             "emails",
             "dossiers",
             "evaluations",
+            "messages",
             "extract",
         )
     ),
@@ -74,6 +75,7 @@ PAGES = (
             "emails",
             "dossiers",
             "evaluations",
+            "messages",
             "extract",
         )
     ),
@@ -456,7 +458,9 @@ def test_the_chrome_follows_the_operator_s_workflow(client: TestClient) -> None:
     assert home == ["Exercise Home"]
     # Ruling 20; Visibility after Process (segment AD2V).
     assert re.findall(tab, setup) == ["Process", "Visibility", "Form", "Panels", "Emails"]
-    assert re.findall(tab, ops) == ["Dossiers", "Evaluations", "Extract data"]  # ruling 25
+    assert re.findall(tab, ops) == [
+        *("Dossiers", "Evaluations", "Messages", "Extract data")  # ruling 25; segment AD7B
+    ]
     assert '<nav class="crumbs" aria-label="Breadcrumb">' in text
     assert "<h1>Recruitment and Selection of Residential Assistants</h1>" in text
 
@@ -2413,7 +2417,16 @@ def test_a_dossier_has_an_operator_page_under_dossiers(client: TestClient) -> No
 def test_every_operator_section_has_one_intro_under_its_h1(client: TestClient) -> None:
     """F1, AD-85: a `pc-intro` line under the h1 on every section page,
     Dossiers', Evaluations' and Extract's included."""
-    for section in ("process", "form", "panels", "emails", "dossiers", "evaluations", "extract"):
+    for section in (
+        "process",
+        "form",
+        "panels",
+        "emails",
+        "dossiers",
+        "evaluations",
+        "messages",
+        "extract",
+    ):
         text = client.get(f"/applydesk/operator/exercises/{EX}/{section}").text
         assert text.count('class="muted pc-intro"') == 1, section
         assert text.index("</h1>") < text.index('class="muted pc-intro"'), section
@@ -2496,7 +2509,16 @@ def _swept_pages(client: TestClient) -> list[str]:
     pages = list(PAGES)
     for e in sample_data.EXERCISES:
         base = f"/applydesk/operator/exercises/{e.public_id}"
-        sections = ("process", "form", "panels", "emails", "dossiers", "evaluations", "extract")
+        sections = (
+            "process",
+            "form",
+            "panels",
+            "emails",
+            "dossiers",
+            "evaluations",
+            "messages",
+            "extract",
+        )
         pages += [base, f"{base}/form/preview", *(f"{base}/{s}" for s in sections)]
         pages += sorted(
             set(re.findall(rf"{base}/evaluations/gate_\d+", client.get(f"{base}/evaluations").text))

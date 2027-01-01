@@ -1,0 +1,65 @@
+{# Messages (segment AD7B, R5 and R8): every email the exercise sends, by
+   person, and the announcements and milestones added to its timeline.
+   Scaffold: the rows are examples and every control is off. #}
+{% set off = ' disabled title="Sending is not built yet"' | safe %}
+{% set off_tl = ' disabled title="Adding to the timeline is not built yet"' | safe %}
+{% set base = '/operator/exercises/' ~ exercise.public_id %}
+<p class="muted pc-intro">Every email this exercise sends, one row for each person, and what you add to its timeline. The wording comes from <a href="{{ url(base ~ '/emails') }}">Emails</a>.</p>
+<p class="placeholder"><strong>Placeholder.</strong> Every row and entry here is an example, and nothing can be pressed yet.</p>
+<div class="fb-split" data-messages>
+<div class="fb-main">
+<section class="card" aria-labelledby="ms-h">
+  <div class="cardhead"><h2 id="ms-h">Emails</h2></div>
+  <p class="ap-ask-warn" data-ms-off>Sending is off on this server, so emails wait here.</p>
+  <div class="ap-tool-in">
+    <label class="ap-f">Search<input type="search" class="ap-search" placeholder="Name, email or subject"{{ off }}></label>
+    <label class="ap-f">Status<select class="ap-sel"{{ off }}><option>All statuses</option><option>Waiting</option><option>Sent</option><option>May have gone</option><option>Not sent</option><option>Canceled</option></select></label>
+    <label class="ap-f">Kind<select class="ap-sel"{{ off }}><option>All kinds</option><option>Receipt</option><option>Reminder</option><option>Result</option><option>Correction</option><option>Change</option><option>Evaluators</option><option>Announcement</option></select></label>
+    <span class="muted ap-shown">Showing 5 of 5 emails</span>
+  </div>
+  <div class="btnrow ms-acts"><button class="btn btn-secondary" type="button"{{ off }}>Try ticked again</button></div>
+  <div class="ap-wrap">
+  <table class="ap-table ms-table">
+    <thead><tr class="ap-heads"><th class="ap-id"><input type="checkbox" aria-label="Tick every email shown"{{ off }}></th><th>To</th><th>Email</th><th>Status</th><th>When</th></tr></thead>
+    <tbody>
+    {% for who, mail, kind, subject, body, chip, tone, note, when in [
+      ("Example Applicant", "applicant@example.edu", "Receipt", "We have your application", "Dear Example Applicant,\n\nWe have received your application.", "Sent", "info", "", "2027-01-04 09:12"),
+      ("Second Applicant", "second@example.edu", "Result", "Your result", "Dear Second Applicant,\n\nYour result: Shortlisted.", "Waiting", "warn", "About 2 minutes", "2027-01-04 09:00"),
+      ("Third Applicant", "third@example.edu", "Result", "Your result", "Dear Third Applicant,\n\nYour result: Not shortlisted.", "May have gone", "warn", "The connection broke while it was being handed over. Ask them before trying again.", "2027-01-04 09:00"),
+      ("Fourth Applicant", "", "Reminder", "Your draft is not submitted", "Dear Fourth Applicant,\n\nApplications close in 7 days.", "Not sent", "bad", "No address on record", "2027-01-03 08:00"),
+      ("Fifth Applicant", "fifth@example.edu", "Result", "Your result", "Dear Fifth Applicant,\n\nYour result: Shortlisted.", "Canceled", "mute", "The release was withdrawn first", "2027-01-02 17:40"),
+    ] %}
+    <tr data-ms-row>
+      <td class="ap-id"><input type="checkbox" aria-label="Tick the email to {{ who }}"{{ off }}></td>
+      <td class="ap-who">{{ who }}<span class="ap-mail">{{ mail or "—" }}</span></td>
+      <td class="ms-mail"><details><summary>{{ kind }} <span class="muted">· {{ subject }}</span></summary><div class="em-preview"><p class="em-preview-s">{{ subject }}</p><div class="em-preview-b"><p class="em-para">{{ body }}</p></div></div></details></td>
+      <td><span class="chip chip-{{ tone }}">{{ chip }}</span>{% if note %}<span class="ms-note">{{ note }}</span>{% endif %}</td>
+      <td class="ms-when">{{ when }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted ap-help ms-sent"><em>Sent</em> means the mail service took the email. It does not prove that it arrived.</p>
+</section>
+</div>
+<aside class="fb-side">
+  <section class="card" aria-labelledby="ms-add-h" data-ms-add>
+    <div class="cardhead"><h2 id="ms-add-h">Add to the timeline</h2></div>
+    <p class="muted">With a date it shows as a milestone; without one, as an announcement on the day you post it.</p>
+    <label class="fc-l">Title<input class="fc-in" type="text" maxlength="200"{{ off_tl }}></label>
+    <label class="fc-l">Text<textarea class="fc-in" rows="4" maxlength="2000"{{ off_tl }}></textarea></label>
+    <label class="fc-l">Date <span class="dt-why">· if it is for a coming day</span><input class="fc-in" type="date"{{ off_tl }}></label>
+    <label class="fc-l">Who sees it<select class="fc-in"{{ off_tl }}><option>Everyone applying, invited or named</option><option>Only those who have submitted</option></select></label>
+    <p class="ms-also"><label><input type="checkbox"{{ off_tl }}> Also email it</label></p>
+    <div class="btnrow"><button class="btn btn-primary" type="button"{{ off_tl }}>Post</button></div>
+  </section>
+  <section class="card" aria-labelledby="ms-posted-h">
+    <div class="cardhead"><h2 id="ms-posted-h">Posted</h2></div>
+    <p class="muted">A posted entry is not edited: take it down and post it again. The one below is an example.</p>
+    <ul class="ms-posted">
+      <li><strong>Interviews</strong> <span class="muted">· 9 March 2027</span><span class="ms-text">Interviews will be held in the week of 9 March.</span><span class="muted ms-by">Posted 2027-01-04 10:00 by Example Operator · everyone · emailed</span><button class="btn btn-alert btn-short" type="button"{{ off_tl }}>Take down</button></li>
+    </ul>
+  </section>
+</aside>
+</div>

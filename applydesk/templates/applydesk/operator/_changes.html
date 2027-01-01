@@ -1,9 +1,10 @@
 {# What changed since applicants were last told (segment AD3, R6): shown on
-   their exercise page as it happens; AD7 emails it. #}
+   their exercise page as it happens; AD7B emails it. #}
 <section class="card" id="changes" aria-labelledby="ch-h" data-changes>
   <div class="cardhead"><h2 id="ch-h">Changes for applicants</h2></div>
   <p class="muted">Those concerned see these on their exercise page. Nothing is emailed yet.</p>
   <ul class="ap-newer-list">
     {% for c in untold %}<li data-change>{{ c.text }} <span class="muted">· {{ c.when }}{% if c.by %}, by {{ c.by }}{% endif %} · concerns {{ c.people }} {{ "person" if c.people == 1 else "people" }}</span></li>{% endfor %}
   </ul>
+  <div class="btnrow"><button class="btn btn-primary" type="button" disabled title="Emailing these is not built yet" data-changes-send>Email everyone concerned</button><button class="btn btn-secondary" type="button" disabled title="Dismissing these is not built yet" data-changes-none>Nothing to send</button></div>
 </section>
