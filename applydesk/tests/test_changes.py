@@ -4,6 +4,7 @@ takes it off the list again."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import asdict, replace
@@ -201,6 +202,9 @@ def test_results_expected_concerns_those_who_submitted(grant: str) -> None:
     assert changes.concerning(grant, draft) == () == changes.concerning(grant, None)
     home = _client().get(f"{LOBBY}/{grant}").text
     assert "Changes for applicants" in home and "concerns 4 people" in home
+    # Scaffold (segment AD7B): both are off, and say why.
+    for name in ("send", "none"):
+        assert re.search(rf"<button[^>]* disabled title=[^>]* data-changes-{name}>", home)
 
 
 def test_a_change_moved_back_leaves_the_list_and_the_audit_keeps_both(grant: str) -> None:

@@ -80,6 +80,7 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/evaluations/<gate>/rr/answer` | Post (JSON): Review Robin's answer to a step the browser sent, recorded ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>` | A gate's pairs, a row each, read-only for a Draft exercise; 404 for no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
 | `…/<id>/evaluations/<gate>/<kind>.csv` | One of the files a gate is sent with: `reviewers`, `reviewees`, `relationships` or `settings`; 404 for any other kind, a Draft exercise, or where the gate's page is |
+| `…/<id>/messages` | Messages: a scaffold, its rows examples and its controls off |
 | `…/<id>/extract` | Extract data: the download cards |
 | `…/<id>/extract/<file>` | One download (see Extract data, "The route") |
 | `/admin/exercises` | Admin → Exercises Diagnostics: the exercises, a scaffold (Admins and the super-admin) |
@@ -159,7 +160,7 @@ exercise and application pages only to the people named there.
   under a breadcrumb (ruling 14, segment AD1D): *Exercise Home*
   double-height on the left; a Setup row (Process, Visibility, Invitees while shown (segment AD2N), Form, Panels,
   Emails)
-  and an Operations row (Dossiers, Evaluations, Extract data); and a
+  and an Operations row (Dossiers, Evaluations, Messages, Extract data); and a
   status row of the exercise, its form, gates, outcomes, emails and
   applications.
 - **Layout**: the operator's pages, `/operator/…`, take Review Robin's: a

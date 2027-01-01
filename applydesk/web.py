@@ -174,6 +174,7 @@ SETUP_PAGES: tuple[tuple[str, str], ...] = (
 OPERATIONS_PAGES: tuple[tuple[str, str], ...] = (
     ("dossiers", "Dossiers"),
     ("evaluations", "Evaluations"),
+    ("messages", "Messages"),
     ("extract", "Extract data"),
 )
 
