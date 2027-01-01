@@ -25,6 +25,7 @@ from applydesk import (
     db,
     exercise_lock,
     locks,
+    messages,
     operators,
     photos,
     sample_data,
@@ -738,6 +739,7 @@ def archive(
         _ready(session, exercise, actor.person)
         exercise.archived_at = at
         exercise.revision += 1
+        messages.cancel(session, exercise, "archived")
         gone = photos.delete_in(session, exercise, at)
         session.flush()
         audit.write_event(
@@ -864,6 +866,7 @@ def delete(
     for exercise in found:
         exercise.deleted_at = at
         exercise.revision += 1
+        messages.cancel(session, exercise, "deleted")
         gone = photos.delete_in(session, exercise, at)
         session.flush()
         audit.write_event(

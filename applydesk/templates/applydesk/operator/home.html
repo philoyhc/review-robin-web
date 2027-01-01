@@ -3,6 +3,7 @@
 {% block content %}
 <div class="ptitle"><h1>{{ exercise.name }}</h1></div>
 {% if archived %}<p class="nx-said" role="status" data-archived>Archived: read-only. <a href="{{ url('/operator/exercises/archived') }}">Restore it from the Archive</a> to change it.</p>{% endif %}
+{% if mail_trouble %}<p class="ap-ask-warn" data-mail-trouble>{{ mail_trouble }} {{ "email was" if mail_trouble == 1 else "emails were" }} not sent, or may not have been. <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/messages') }}">See Messages →</a></p>{% endif %}
 {# Segment AD1I: the timeline two-thirds wide, Details one-third; the old
    fact cards fold into the status row and the line under the timeline. #}
 <div class="hm-grid">

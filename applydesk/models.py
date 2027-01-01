@@ -1211,6 +1211,48 @@ class EmailTemplate(Base):
     saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class Message(Base):
+    """One email to one person (segment AD7B), queued in the transaction of
+    what caused it and sent by the clock (`mail_clock`). ``occasion`` names
+    that cause and person, once ever, so nothing is queued twice. ``subject``,
+    ``body`` and ``address`` are as sent, blank until the clock writes them;
+    ``why`` is a key of `messages.WHY`. ``item`` and ``audience`` find its
+    template."""
+
+    __tablename__ = "message"
+    __table_args__ = (
+        UniqueConstraint("occasion", name="uq_message_occasion"),
+        Index("ix_message_state_due", "state", "due_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("exercise.id", name="fk_message_exercise"), nullable=False, index=True
+    )
+    person_id: Mapped[int] = mapped_column(
+        ForeignKey("person.id", name="fk_message_person"), nullable=False
+    )
+    application_id: Mapped[int | None] = mapped_column(
+        ForeignKey("application.id", name="fk_message_application")
+    )
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    item: Mapped[str] = mapped_column(String(40), nullable=False)
+    audience: Mapped[str] = mapped_column(String(16), nullable=False)
+    occasion: Mapped[str] = mapped_column(String(160), nullable=False)
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="waiting")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    queued_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_now
+    )
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    why: Mapped[str] = mapped_column(String(24), nullable=False, default="")
+    address: Mapped[str] = mapped_column(String(320), nullable=False, default="")
+    subject: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
 class AuditEvent(Base):
     """One audited change, in Review Robin's envelope (ruling 74): its type,
     who, on which exercise, and `detail`, validated against the event

@@ -1,8 +1,8 @@
 # Apply Desk as the host sees it
 
 > **Built:** every page below, on the database, behind a real check of who may
-> reach it. Exercises Diagnostics and System Status are scaffolds, and no
-> email is sent yet (AD7). What is still sample data is listed at the top of
+> reach it. Exercises Diagnostics and System Status are scaffolds. The only
+> email sent is a receipt, where a server's mail clock is on ("The Messages page"). What is still sample data is listed at the top of
 > `applydesk/spec/architecture.md`. A made exercise ("Ordinary exercises") is a row in the database like
 > any other, and its gates reach the real Review Robin; a sample's are simulated
 > ("The Evaluations page").
@@ -80,7 +80,8 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/evaluations/<gate>/rr/answer` | Post (JSON): Review Robin's answer to a step the browser sent, recorded ("The Evaluations page") |
 | `…/<id>/evaluations/<gate>` | A gate's pairs, a row each, read-only for a Draft exercise; 404 for no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
 | `…/<id>/evaluations/<gate>/<kind>.csv` | One of the files a gate is sent with: `reviewers`, `reviewees`, `relationships` or `settings`; 404 for any other kind, a Draft exercise, or where the gate's page is |
-| `…/<id>/messages` | Messages: a scaffold, its rows examples and its controls off |
+| `…/<id>/messages` | Messages: the exercise's emails ("The Messages page"); its timeline cards are a scaffold, inert |
+| `…/<id>/messages/again` | Post: *Try ticked again* |
 | `…/<id>/extract` | Extract data: the download cards |
 | `…/<id>/extract/<file>` | One download (see Extract data, "The route") |
 | `/admin/exercises` | Admin → Exercises Diagnostics: the exercises, a scaffold (Admins and the super-admin) |
@@ -1182,7 +1183,8 @@ archived exercise has no such card.
 - **A closed exercise is read-only for its operators**: every page still opens
   and every download still works, under a line saying *Exercise closed*, and any
   change is refused (`applydesk/standing.py`, asked by each operator's store under its lock,
-  and by the pages' own check). *Duplicate settings only* still copies it.
+  and by the pages' own check). *Duplicate settings only* still copies it, and Messages'
+  *Try ticked again* still works.
 - Its application form is *Closed* with it and cannot be opened; nobody can start,
   save, submit or withdraw an application; evaluators of a gate whose results are
   not in lose its dossiers, keeping what a released outcome opened to them.
@@ -2149,8 +2151,8 @@ but the lobby's *Stage* column reads:
   outcome with an owed email, or one that reaches nobody, is not ready to
   release. `workflow.steps` records which audiences' emails are not written, but no page shows it
   until a Workflow card returns; meanwhile the *Owed* chips and the status
-  row's Emails pill do. Template text is written on Emails; sending comes
-  later (AD7).
+  row's Emails pill do. Template text is written on Emails; a receipt is sent
+  ("The Messages page"), the other kinds are not yet.
 - **Preview** of the timeline the cards describe is not built.
 
 ## The Visibility page
@@ -3317,3 +3319,38 @@ linked gate come from Apply Desk (AD7; Review Robin sends none).
 - **Empty**: an exercise owing no template shows one card, *No emails yet*,
   saying each email ticked on Process is listed here as a template to
   write.
+
+## The Messages page
+
+`…/<id>/messages`, in the Operations row (segment AD7B): every email the
+exercise has queued, newest first, 50 a page. The server draws it
+(`messages.listing`); the filters are a GET, so a link keeps them.
+
+- **What is emailed.** A receipt, each time an application is submitted,
+  where Process ticks it. Nothing that happened before segment AD7B is
+  emailed.
+- **A row** names the person and address, the kind and subject (opened, the
+  email as it was sent), its status and when. One never
+  tried has no text: it is written each time it is tried, from the template and
+  the details as they then stand.
+- **The statuses.** *Waiting*; *Sent* (the mail service took it, which does
+  not prove it arrived, as the page says); *May have gone*; *Not sent*, with
+  why; *Canceled*, where the exercise was archived or deleted first, or is a
+  sample.
+- **Tried again by itself** only where nothing can have gone: the service was
+  busy, could not be reached, or turned Apply Desk away before taking the email.
+  Five tries in about an hour, then *Not sent*.
+- **Try ticked again** puts the ticked *May have gone* and *Not sent* rows
+  back to *Waiting*. It asks first where one may have gone, as that person
+  could get it twice. A closed exercise allows it; an archived one does not.
+- **Above the rows**: how many wait and about how long they take, at 25 a
+  minute for the whole of Apply Desk; or, where this server does not send,
+  that they wait.
+- **Replies** go to the exercise's help contact where that is an email
+  address; otherwise the email ends by saying nobody reads replies.
+- **A usual template's line** whose tag is empty (no help contact) is left
+  out. An edited template is sent as written.
+- **A sample exercise** emails nobody but through local fake auth's stand-in.
+
+Home says so, with a link here, while any email was not sent or may not have
+been.

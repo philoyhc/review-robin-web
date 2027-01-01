@@ -40,6 +40,8 @@ from applydesk import (
     invitees,
     lobby,
     locks,
+    mail_clock,
+    messages,
     operators,
     paging,
     panels_store,
@@ -2173,6 +2175,7 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
         ops=home_ops.of(exercise),
         closing=closing.of(exercise, rows),
         untold=changes.untold(exercise.public_id),
+        mail_trouble=messages.troubled(exercise.public_id),
         closing_reason=exercise_store.MAX_REASON,
         close_said=CLOSE_SAID.get(request.query_params.get("close_said", ""), ""),
         missing=sample_data.setup_missing(exercise),
@@ -3205,6 +3208,78 @@ def _email_sample(
     return values
 
 
+def _mail(request: Request, exercise_id: str) -> dict[str, Any]:
+    """The Messages page's emails (segment AD7B), as its filters ask."""
+    asked = request.query_params
+    at = {k: asked.get(k, "").replace("\0", "")[:200] for k in ("q", "state", "kind")}
+    raw = asked.get("offset", "")
+    offset = int(raw) if raw.isascii() and raw.isdigit() and len(raw) < 9 else 0
+
+    def link(offset: int) -> str:
+        return "?" + urlencode({**at, "offset": str(offset)})
+
+    found = messages.listing(exercise_id, at["q"], at["state"], at["kind"], offset)
+    return {
+        "found": found,
+        "at": at,
+        "holding": mail_clock.holding(request.app),
+        "states": {k: v for k, (v, _) in messages.STATES.items() if k != messages.SENDING},
+        "kinds": messages.KINDS,
+        "said": MAIL_SAID.get(asked.get("said", ""), ""),
+        "link": link,
+    }
+
+
+#: What Messages says after *Try ticked again*, by the key its redirect carries.
+MAIL_SAID: dict[str, str] = {
+    "again": "Waiting to be sent again.",
+    "none": "Nothing to try again: what you ticked has changed since this page opened.",
+    "archived": "Archived: restore the exercise to send its emails.",
+    "changed": "Not done: someone else changed this exercise at the same moment. Try again.",
+}
+
+
+@router.post("/exercises/{exercise_id}/messages/again", name="applydesk_messages_again")
+async def messages_again(request: Request, exercise_id: str) -> Response:
+    """Messages' *Try ticked again* (segment AD7B, R4)."""
+    gate.same_site(request)
+    body = await request.body()
+    if len(body) > MAX_BODY:
+        raise HTTPException(status_code=413)
+    sent = parse_qs(body.decode("utf-8", "replace")).get("email", [])
+    ids = {int(v) for v in sent if v.isascii() and v.isdigit() and len(v) < 10}
+    return await run_in_threadpool(_try_again, request, exercise_id, ids)
+
+
+def _try_again(request: Request, exercise_id: str, ids: set[int]) -> Response:
+    exercise = exercise_or_404(exercise_id)
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    session = db.new_session()
+    try:
+        actor = team.actor_for(session, identity)
+        session.commit()  # as `_ops_change`: no person row held while it waits
+        said = (
+            "again"
+            if messages.try_again(session, exercise.public_id, ids, actor.person)
+            else "none"
+        )
+        session.commit()
+    except email_store.Refused:
+        session.rollback()
+        said = "archived"
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        said = "changed"
+    finally:
+        session.close()
+    path = f"/operator/exercises/{exercise_id}/messages?{urlencode({'said': said})}"
+    return RedirectResponse(url_path(request, path), status_code=303)
+
+
 @router.get("/exercises/{exercise_id}/{section}", name="applydesk_exercise_section")
 def exercise_section(request: Request, exercise_id: str, section: str) -> Response:
     exercise = exercise_or_404(exercise_id)
@@ -3233,6 +3308,7 @@ def exercise_section(request: Request, exercise_id: str, section: str) -> Respon
         heading=SECTIONS[section],
         applications=sample_data.applications_of(exercise.public_id),
         extract=extract.of(exercise) if section == "extract" else None,
+        mail=_mail(request, exercise.public_id) if section == "messages" else None,
         dossiers_csv=extract.zip_name(exercise, "dossiers", ext="csv"),
         dossiers_revision=dossiers_revision,
         texts=cells.texts_of(exercise.public_id) if section == "dossiers" else {},

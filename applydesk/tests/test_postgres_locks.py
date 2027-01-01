@@ -5,7 +5,8 @@ short by a ``lock_timeout``, so the test sees the block rather than hangs.
 Two of one person's submits sent at once are run through to their end
 instead (segment AD4D): the second waits, then finds the maximum reached.
 So is an application written, or a people list rechecked, while its
-exercise is being closed (AD3).
+exercise is being closed (AD3), and an email two servers' clocks claim at
+once is sent by one (AD7B).
 Skipped on SQLite, where the whole file is the lock."""
 
 from __future__ import annotations
@@ -29,13 +30,14 @@ from applydesk import (
     directory_check,
     ids,
     invitees,
+    mail_clock,
     operators,
     people,
     routes_operator,
     standing,
     submissions,
 )
-from applydesk.models import Application, Exercise, Person
+from applydesk.models import Application, Exercise, Message, Person
 from applydesk.operators import Actor
 from applydesk.tests.test_submissions import _anyone, _applicant, _exercise, _keys, _valid
 from applydesk.tests.test_submissions import open_form as open_form  # the fixture
@@ -331,3 +333,37 @@ def test_a_directory_recheck_during_a_close_is_refused(
             assert sending.result(timeout=10) == standing.CLOSED.message
     finally:
         other.close()
+
+
+def test_two_clocks_at_once_send_each_email_once(session: Session, open_form: str) -> None:
+    """Segment AD7B: the second server's claim of an email waits on the
+    first's, then finds it taken and takes the next."""
+    exercise = _exercise(session, open_form)
+    person = _applicant(session)
+    session.add_all(
+        Message(
+            exercise_id=exercise.id,
+            person_id=person.id,
+            kind="receipt",
+            item="receipt",
+            audience="Applicants",
+            occasion=f"test:{n}",
+        )
+        for n in range(20)
+    )
+    session.commit()
+
+    def claims() -> list[int]:
+        own = db.new_session()
+        try:
+            found: list[int] = []
+            while (row := mail_clock._claim(own, datetime.now(UTC))) is not None:
+                found.append(row.id)
+            return found
+        finally:
+            own.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        one, two = (pool.submit(claims) for _ in range(2))
+        taken = one.result(timeout=30) + two.result(timeout=30)
+    assert len(taken) == len(set(taken)) == 20

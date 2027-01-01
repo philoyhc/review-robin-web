@@ -10,6 +10,7 @@ exercise, the states are fixed per sample exercise; nothing is saved."""
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -446,10 +447,40 @@ def sends(exercise_id: str, item: str, audience: str) -> bool:
     """Whether Process has the item ("receipt", "reminder" or an outcome's
     key) email the audience: as Process last recorded its ticks (segment
     AD2L), else the sample's."""
-    saved = _stored_sends(exercise_id)
+    return ticked(_stored_sends(exercise_id), exercise_id, item, audience)
+
+
+def ticked(
+    saved: frozenset[tuple[str, str]] | None, exercise_id: str, item: str, audience: str
+) -> bool:
+    """`sends`, from ticks already read: a caller inside a transaction reads
+    them in it."""
     if saved is not None:
         return (item, audience) in saved
     return (item, audience) in _SENDS.get(exercise_id, _DEFAULT_SENDS)
+
+
+def fill(text: str, values: Mapping[str, str], *, default: bool = False) -> str:
+    """A template's text with its tags filled, as the Emails card's Preview
+    fills it: ``$$`` is a ``$``, and a tag nobody knows stays as typed. A
+    ``default`` body drops each line whose tag comes out empty."""
+
+    def put(m: re.Match[str]) -> str:
+        tag = m.group(1) or m.group(2)
+        return "$" if tag is None else values.get(tag, m.group(0))
+
+    lines = text.split("\n")
+    if default:
+        empty = [
+            any(
+                (m.group(1) or m.group(2)) in values and not values[m.group(1) or m.group(2)]
+                for m in _TAG.finditer(line)
+            )
+            for line in lines
+        ]
+        lines = [line for line, gone in zip(lines, empty, strict=True) if not gone]
+        lines = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).split("\n")
+    return _TAG.sub(put, "\n".join(lines)).strip()
 
 
 _TAG = re.compile(r"\$\$|\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})")
@@ -510,6 +541,12 @@ def template_text(exercise_id: str, email: Email) -> tuple[str, str, int]:
         return own.subject, own.body, own.version
     subject, body = DEFAULT_TEMPLATES[email.kind] if email.ok else ("", "")
     return subject, body, 0
+
+
+def sample_wrote(exercise_id: str, pair: tuple[str, str]) -> bool:
+    """Whether a template never saved counts as written: as the sample has
+    it; an ordinary exercise's is owed."""
+    return not _blank_emails(exercise_id) and pair in _WRITTEN.get(exercise_id, frozenset())
 
 
 def emails(exercise_id: str) -> tuple[Email, ...]:

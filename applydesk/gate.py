@@ -117,6 +117,10 @@ def owns(request: Request, public_id: str) -> bool:
     return public_id in viewer(request).owns
 
 
+#: The posts a closed exercise takes.
+WHILE_CLOSED = frozenset({"applydesk_close", "applydesk_reopen", "applydesk_messages_again"})
+
+
 def require_exercise_operator(request: Request) -> None:
     """The operator router's check: 404 unless the viewer may operate and,
     on an exercise's pages (an `exercise_id` in the path), operates it."""
@@ -129,13 +133,11 @@ def require_exercise_operator(request: Request) -> None:
     # 2026-11-22; as Review Robin's archived sessions): its pages open,
     # but nothing posted to them changes it. A closed one likewise until an
     # Owner reopens it (segment AD3, R8): that move, and a close sent twice,
-    # are `exercises`' own to answer.
+    # are `exercises`' own to answer. Its emails still go (segment AD7B).
     if isinstance(exercise_id, str) and request.method not in ("GET", "HEAD"):
         route = getattr(request.scope.get("route"), "name", "")
         no = exercises.read_only(exercise_id)
-        if no is not None and not (
-            no.key == "exercise_closed" and route in ("applydesk_close", "applydesk_reopen")
-        ):
+        if no is not None and not (no.key == "exercise_closed" and route in WHILE_CLOSED):
             raise HTTPException(status_code=409, detail=no.message)
 
 

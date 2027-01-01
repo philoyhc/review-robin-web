@@ -63,6 +63,7 @@ TABLES = {
     "exercise_change",
     # AD2I: a Form's invitees.
     "invitee",
+    "message",
     # AD2E: panels, the Panels roster and memberships.
     "panel",
     "roster_entry",
