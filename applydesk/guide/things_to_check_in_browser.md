@@ -84,15 +84,18 @@ The author reads this section's review sheet and does not walk it (author,
 local run they are written and marked *Sent*, and go nowhere:
 
 ```
-APPLYDESK_MAIL_CLOCK_SECONDS=1 uvicorn cordware.main:app
+APPLYDESK_MAIL_CLOCK_SECONDS=1 CORDWARE_PUBLIC_ORIGIN=http://127.0.0.1:8000 uvicorn cordware.main:app
 ```
+
+The second setting gives the links in the emails their address, as it does on Azure.
 
 On *Study Trip Bursary 2027*, as Local Operator:
 
 - [ ] **The table.** *Messages* lists six *Added to the timeline* and two
   *Reminder* emails, each *Sent*, its person and address above one another.
   A *Reminder* opened shows its text: the closing date, a link, and who to ask.
-- [ ] **A receipt.** Apply at `/applydesk/me` and submit. *Messages* then has a
+- [ ] **A receipt.** Open the exercise's own page for applicants,
+  `/applydesk/me/exercises/<its ID>`, apply and submit. *Messages* then has a
   *Receipt* to Local Operator at the top, *Sent*, naming the application's ID.
 - [ ] **The milestone.** *Briefing for everyone travelling* is on Home's timeline and on the
   applicant's page, under *Selection*, with its day, title and text apart.
@@ -109,7 +112,7 @@ On *Study Trip Bursary 2027*, as Local Operator:
   applicants. *Lock*. *Messages* has two *Outcome · Applicants*, *Sent*, whose text
   gives the result.
 - [ ] **A correction.** *Unlock*, change one of the two to *Not awarded*, *Lock*: the
-  question has an *Email the 1 applicant affected* tick, and asks for a reason.
+  question has an *Email the applicant affected* tick, and asks for a reason.
   *Messages* has a *Result changed* to them: *corrected*, and the new result.
 - [ ] **A change to the exercise.** On Process, move *Applications*' end a day
   later and *Save*. Home's *Changes for applicants* lists it and how many it concerns.
@@ -184,11 +187,13 @@ On *Study Trip Bursary 2027*, as Local Operator:
 
 With `APPLYDESK_MAIL_CLOCK_SECONDS=1`, as above; also read from the sheet.
 
-- [ ] On RA-2027's *Evaluations*, the open gate's page: *Invite evaluators*
-  shows, under the buttons, whom it goes to and the email, with a link to Review
-  Robin. *Send*: *Invited* says how many and when. *Remind those not done* does
-  the same for those with reviews left. *Messages* has an *Invitation ·
-  Evaluators* for each person paired, *Sent*.
+- [ ] On RA-2027's Gate 3, *Interviews*: *Approve all*, then *Send rosters*.
+  *Invite evaluators* shows, under the buttons, whom it goes to, by name, and
+  the email, with a link to Review Robin. *Send*: *Invited* says how many and
+  when. *Messages* has an *Invitation · Evaluators* for each person paired,
+  *Sent*.
+- [ ] On TEA-2026's Gate 1, which is open, *Remind those not done* does the same
+  for those with reviews left.
 
 ### Dossiers' grid and past evaluators (AD2H, AD4D, #4480)
 

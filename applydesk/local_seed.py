@@ -169,8 +169,8 @@ def _ok(reply: _Reply, what: str) -> _Reply:
     return reply
 
 
-def _revision(page: str) -> int:
-    found = re.search(r'data-revision="(\d+)"', page)
+def _revision(page: str, name: str = "data-revision") -> int:
+    found = re.search(rf'{name}="(\d+)"', page)
     return int(found.group(1)) if found else 0
 
 
@@ -809,6 +809,17 @@ def emails(client: TestClient, owner: Person, settings: IdentitySettings) -> Mad
         return Made(EMAILS, found, made=False)
     public_id = _make(client, EMAILS)
     base = f"/operator/exercises/{public_id}"
+    details: dict[str, object] = {
+        "revision": _revision(client.get(base).text, "data-dt-revision"),
+        "name": EMAILS,
+        "code": "",
+        "description": "",
+        "blind": False,
+        "contact": "study.trips@example.edu",
+        "timezone": sample_data.DEFAULT_TIMEZONE,
+        "expected": "",
+    }
+    _ok(client.post(f"{base}/details", json=details), "Details' Lock")
     form: dict[str, object] = {
         "revision": form_store.revision(public_id),
         "title": "Apply for a study trip bursary",

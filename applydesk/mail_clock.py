@@ -234,7 +234,7 @@ def _values(
         stage = notices.stage_name(session, exercise, plan, row.item)
     return {
         "applicant_name": person.label,
-        "evaluator_name": person.label,
+        "evaluator_name": messages.names(session, exercise, [person])[person.id],
         "closes": stages.closes_text(public_id) if kind == "reminder" else "",
         "stage_name": stage,
         "outcome": outcome,

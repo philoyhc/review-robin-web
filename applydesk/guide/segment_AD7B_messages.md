@@ -114,6 +114,8 @@ Taken 2026-12-31 at `3172e8c40`.
 
 - **First `diff-reviewer` read, at rung 3's boundary** (2027-01-01; base `198da9b1a`): six defects, all reproduced and fixed in rung 3, and two notes. The worst: an email written while a *Lock* was still open said the old result, and no correction followed; and a result withdrawn then given again before the clock ran was two emails. The next read's base is the `main` SHA after rung 3 merges.
 - **Second read, of rungs 4 to 6** (2027-01-01; base rung 3's last commit, the same tree as merged): no email to the wrong person, sent twice or leaking anything. One fault: after a refused *Post*, Messages' filters and pager led to a 405. Fixed in rung 6 with five smaller ones: a second press on Home's buttons now says nothing is left to tell, a post as the exercise is deleted is a 404, and stale words on a sample's gate and in two specs. Left as they are, and said in the spec: *Invite* goes to those paired when it is sent, not when it was shown, and an entry whose applicant went back to draft before its email was written is not emailed.
+- **The agent's browser run, before rung 6 went up** (2027-01-01): ten steps, six as listed. Fixed in rung 6: evaluators who never signed in were called by their address; *Last send* read in another format and zone than *Invited*; text touching the button above it in four places; an address breaking over two lines; and, on a local copy only, links with no site and no help contact in the practice emails. Three steps were badly worded.
+- **Third read, of those fixes**: four small ones, fixed: Messages' search missed some names it showed, and accents and *ß* in them; a spacing rule reached the release question's two choices; a naming step missing from the spec.
 
 ## PR ladder
 

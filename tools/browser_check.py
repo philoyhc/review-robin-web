@@ -453,6 +453,8 @@ def serving(out: Path, seeds: list[str], urls: dict[str, str], tree: Path = REPO
         _run(shlex.split(seed), env, out)
     port = free_port()
     base = f"http://127.0.0.1:{port}"
+    # An email written with no request names its links by this.
+    env["CORDWARE_PUBLIC_ORIGIN"] = base
     command = [sys.executable, "-m", "uvicorn", "cordware.main:app", "--port", str(port)]
     with (out / "server.log").open("w") as log:
         server = subprocess.Popen(command, env=env, cwd=out, stdout=log, stderr=log)

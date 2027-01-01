@@ -3438,6 +3438,11 @@ the timeline. The server draws it
   address; otherwise the email ends by saying nobody reads replies. The
   default that pages show for an unset one is a placeholder
   (`sample_data.DEFAULT_HELP_CONTACT`) and goes in no email.
+- **An evaluator is called** by their own name, else by the one the Panels
+  table has for them (or had, once removed), as they may never have signed in
+  to Apply Desk; else by the one a gate's page shows for their address; else by
+  the address. Messages names everyone the same way, and its search finds
+  them by it.
 - **A default template's line** whose tag is empty (no help contact) is left
   out. An edited template is sent as written.
 - **A sample exercise** emails nobody but through local fake auth's stand-in.
