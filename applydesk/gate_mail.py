@@ -51,6 +51,7 @@ class Draft:
 @dataclass(frozen=True)
 class _To:
     person: Person
+    name: str
     pairs: int
     done: int
 
@@ -71,8 +72,9 @@ def _paired(session: Session, gate: Gate) -> list[_To]:
         p.person_id: p.done
         for p in session.scalars(select(GateProgress).where(GateProgress.gate_id == gate.id))
     }
-    found = session.scalars(select(Person).where(Person.id.in_(held)).order_by(Person.id))
-    return [_To(p, held[p.id], min(held[p.id], done.get(p.id, 0))) for p in found]
+    found = session.scalars(select(Person).where(Person.id.in_(held)).order_by(Person.id)).all()
+    called = messages.names(session, session.get_one(Exercise, gate.exercise_id), found)
+    return [_To(p, called[p.id], held[p.id], min(held[p.id], done.get(p.id, 0))) for p in found]
 
 
 def _occasion(gate: Gate, kind: str) -> str:
@@ -128,7 +130,7 @@ def _values(
     exercise: Exercise, gate: Gate, number: int, to: _To, review_robin: str
 ) -> dict[str, str]:
     return {
-        "evaluator_name": to.person.label,
+        "evaluator_name": to.name,
         "exercise_name": exercise.name or exercise.public_id,
         "gate_name": gate.label or f"Gate {number}",
         **workflow.reviews(to.pairs, to.done),
@@ -151,7 +153,7 @@ def draft(
     subject, body = template(session, public_id, kind, key)
     values = _values(exercise, gate, number, to[0], review_robin)
     return Draft(
-        tuple(t.person.label for t in to),
+        tuple(t.name for t in to),
         workflow.fill(subject, values),
         workflow.fill(body, values, default=body == workflow.DEFAULT_TEMPLATES[kind][1]),
         _mark(session, gate, kind),

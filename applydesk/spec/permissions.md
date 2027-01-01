@@ -76,6 +76,9 @@ pending Owners keep their rows but do not count.
 | Set it up: Details, Form, Process, Visibility, Panels, Emails | ✓ | ✓ |
 | Run it: open, close and reopen the form, send gates, decide outcomes, release, correct or withdraw released results, extract | ✓ | ✓ |
 | Read the emails it sent, and try again one that did not go (Messages) | ✓ | ✓ |
+| Email the changes that concern applicants, or clear them (Home) | ✓ | ✓ |
+| Invite and remind a gate's evaluators | ✓ | ✓ |
+| Post to the timeline, and take an entry down (Messages) | ✓ | ✓ |
 | See every dossier item, whatever the views show (ruling 79) | ✓ | ✓ |
 | In the Lobby: rename, tag | ✓ | ✓ |
 | Duplicate its settings (the copy's Owner is whoever duplicates it) | ✓ | ✓ |
@@ -319,6 +322,7 @@ events about people and what they reach; the full list is in
 | `exercise.file_downloaded` | an operator downloads one of Extract data's files or a gate's four (who, which, how many rows; never contents) | Yes |
 | `exercise.change_noted` | a change applicants are told about is made (the closing date, the form's questions, *Results expected*, an early close), beside the event of the save that made it | Yes |
 | `gate.evaluators_emailed` | an operator invites a gate's evaluators or reminds those not done (which gate, how many; no address) | Yes |
+| `exercise.timeline_posted`, `exercise.timeline_taken_down` | an operator adds an announcement or milestone to the timeline (which, for whom, how many emails; no text), or takes it down | Yes |
 | `exercise.changes_told`, `exercise.changes_dismissed` | an operator emails those the listed changes concern, or clears the list with *Nothing to send* (how many; no address) | Yes |
 | `exercise.archived`, `exercise.restored`, `exercise.deleted` | an Owner archives (*Purge and archive* too, which deletes its pictures), restores, or deletes (*Delete* on the Lobby's panel, which deletes its pictures too); deleting is Owner-only, with no exception | Yes |
 | `candidate.added`, `candidate.removed` | an entry added to an exercise's Create dossiers (`context.via`: `search` or `csv`) or taken off | Yes |

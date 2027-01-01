@@ -135,6 +135,15 @@ EMAIL_FIELDS: dict[str, tuple[str, ...]] = {
         "help_contact",
     ),
     "change": ("applicant_name", "exercise_name", "changes", "exercise_url", "help_contact"),
+    "timeline": (
+        "applicant_name",
+        "exercise_name",
+        "title",
+        "text",
+        "date",
+        "exercise_url",
+        "help_contact",
+    ),
     INVITE: (
         "evaluator_name",
         "exercise_name",
@@ -161,6 +170,7 @@ KIND_LABELS: dict[str, str] = {
     "outcome-evaluators": "Outcome · Evaluators",
     "correction": "Result changed",
     "change": "Exercise changed",
+    "timeline": "Added to the timeline",
     INVITE: "Invitation · Evaluators",
     REMIND: "Reminder · Evaluators",
 }
@@ -177,6 +187,9 @@ TAG_HELP: dict[str, str] = {
     "stage_name": "the stage's name",
     "change": "“corrected” or “withdrawn”",
     "changes": "what changed, one to a line",
+    "title": "the entry's title",
+    "text": "the entry's text",
+    "date": "the entry's date, if it has one",
     "outcome": "the outcome (to evaluators, its tally; “none” once withdrawn)",
     "exercise_url": "the link to the exercise's page",
     "gate_name": "the gate's name",
@@ -224,6 +237,11 @@ DEFAULT_TEMPLATES: dict[str, tuple[str, str]] = {
         "Dear $applicant_name,\n\nThis has changed in $exercise_name:\n\n$changes\n\nMore at"
         " $exercise_url\n\nQuestions? Contact $help_contact.",
     ),
+    "timeline": (
+        "$exercise_name: $title",
+        "Dear $applicant_name,\n\n$text\n\nDate: $date\n\nMore at $exercise_url"
+        "\n\nQuestions? Contact $help_contact.",
+    ),
     INVITE: (
         "$exercise_name: your review in Review Robin",
         "Dear $evaluator_name,\n\nYou are asked to review $dossiers for $exercise_name,"
@@ -253,6 +271,10 @@ USUAL: dict[str, tuple[str, str]] = {
         "When you correct or withdraw a released result and tick its email",
     ),
     "change": ("Exercise: Something changed", "When you press Email everyone concerned on Home"),
+    "timeline": (
+        "Exercise: Added to the timeline",
+        "When you post to the timeline on Messages and tick Also email it",
+    ),
 }
 
 #: As ``USUAL``, each gate's own: what it is, and when it goes.
@@ -782,6 +804,9 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
         "change": "corrected",
         "changes": "- Results expected set to “March 2027”\n"
         "- The application form's questions changed",
+        "title": "Interviews",
+        "text": "Interviews will be held in the week of 9 March.",
+        "date": "9 Mar 2027",
         "outcome": (
             stages.counts(plan, outcome)
             if isinstance(outcome, stages.Outcome) and email.audience == EVALUATORS

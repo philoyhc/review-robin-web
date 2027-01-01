@@ -191,25 +191,31 @@ def concerned(session: Session, exercise: Exercise, change: ExerciseChange) -> s
             who = who.where(Application.started_at > change.since)
     found = set(session.scalars(who))
     if change.kind == CLOSING_DATE and not _is_back(change):
-        named: type[Candidate] | type[Invitee] | None = None
-        if eligibility.from_dossiers(session, exercise):
-            named = Candidate
-        elif exercise.eligibility == "invitation":
-            named = Invitee
-        if named is not None:
-            live = held.where(Application.state.in_(("submitted", "draft")))
-            found |= set(
-                session.scalars(
-                    select(named.person_id).where(
-                        named.exercise_id == exercise.id,
-                        named.removed_at.is_(None),
-                        named.added_at <= at,
-                        # Beginning after it keeps it (Codex on #4554).
-                        or_(named.person_id.not_in(held), named.person_id.in_(live)),
-                    )
-                )
-            )
+        found |= named(session, exercise, at)
     return found
+
+
+def named(session: Session, exercise: Exercise, by: datetime | None = None) -> set[int]:
+    """Those invited or named to apply, by then where ``by`` is given, but
+    not one whose applications are all withdrawn."""
+    kind: type[Candidate] | type[Invitee]
+    if eligibility.from_dossiers(session, exercise):
+        kind = Candidate
+    elif exercise.eligibility == "invitation":
+        kind = Invitee
+    else:
+        return set()
+    held = select(Application.person_id).where(Application.exercise_id == exercise.id)
+    live = held.where(Application.state.in_(("submitted", "draft")))
+    who = select(kind.person_id).where(
+        kind.exercise_id == exercise.id,
+        kind.removed_at.is_(None),
+        # Beginning after it keeps it (Codex on #4554).
+        or_(kind.person_id.not_in(held), kind.person_id.in_(live)),
+    )
+    if by is not None:
+        who = who.where(kind.added_at <= by)
+    return set(session.scalars(who))
 
 
 def text(change: ExerciseChange, zone: str | None) -> str:

@@ -7,13 +7,14 @@ the series' later segments (`applydesk/guide/ad2_series.md`)."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import (
     JSON,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -1254,6 +1255,33 @@ class Message(Base):
     address: Mapped[str] = mapped_column(String(320), nullable=False, default="")
     subject: Mapped[str] = mapped_column(Text, nullable=False, default="")
     body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class TimelineEntry(Base):
+    """What an operator added to the timeline (segment AD7B, R8; `entries`):
+    a milestone ``on_day``, else an announcement. ``audience`` is a key of
+    `entries.AUDIENCES`, ``emailed`` how many emails were queued as it was
+    posted. Never edited; taken down, its row stays."""
+
+    __tablename__ = "timeline_entry"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("exercise.id", name="fk_timeline_entry_exercise"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    on_day: Mapped[date | None] = mapped_column(Date)
+    audience: Mapped[str] = mapped_column(String(16), nullable=False)
+    emailed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    posted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    posted_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id", name="fk_timeline_entry_posted_by")
+    )
+    taken_down_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    taken_down_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id", name="fk_timeline_entry_taken_down_by")
+    )
 
 
 class AuditEvent(Base):

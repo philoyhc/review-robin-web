@@ -77,6 +77,51 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   *Your result · Shortlisting* heads its result in the style of *Note*, and a
   line parts it from *Applications closed on …*.
 
+### Messages and its emails (AD7B)
+
+The author reads this section's review sheet and does not walk it (author,
+2027-01-01). To walk it, start the server with the emails switched on; on a
+local run they are written and marked *Sent*, and go nowhere:
+
+```
+APPLYDESK_MAIL_CLOCK_SECONDS=1 CORDWARE_PUBLIC_ORIGIN=http://127.0.0.1:8000 uvicorn cordware.main:app
+```
+
+The second setting gives the links in the emails their address, as it does on Azure.
+
+On *Study Trip Bursary 2027*, as Local Operator:
+
+- [ ] **The table.** *Messages* lists six *Added to the timeline* and two
+  *Reminder* emails, each *Sent*, its person and address above one another.
+  A *Reminder* opened shows its text: the closing date, a link, and who to ask.
+- [ ] **A receipt.** Open the exercise's own page for applicants,
+  `/applydesk/me/exercises/<its ID>`, apply and submit. *Messages* then has a
+  *Receipt* to Local Operator at the top, *Sent*, naming the application's ID.
+- [ ] **The milestone.** *Briefing for everyone travelling* is on Home's timeline and on the
+  applicant's page, under *Selection*, with its day, title and text apart.
+- [ ] **Adding to the timeline.** Under *Add to the timeline*, a title and a
+  text of two lines, no date, *Only those who have submitted*, and *Also email
+  it*: the line beside it says how many people. *Post*. *Posted* lists it first, as
+  an *Announcement*, with how many emails; it is on the applicant's page with
+  today's date.
+- [ ] **Taking it down.** *Take down* asks beneath the entry, in words; *Take
+  it down*. Its row stays, saying who took it down and when, and it is gone from
+  the applicant's page.
+- [ ] **Results that email.** On Dossiers, *Unlock*, set two dossiers'
+  *Selection* to *Awarded*, and tick *Released*: the question says it emails 2
+  applicants. *Lock*. *Messages* has two *Outcome · Applicants*, *Sent*, whose text
+  gives the result.
+- [ ] **A correction.** *Unlock*, change one of the two to *Not awarded*, *Lock*: the
+  question has an *Email the applicant affected* tick, and asks for a reason.
+  *Messages* has a *Result changed* to them: *corrected*, and the new result.
+- [ ] **A change to the exercise.** On Process, move *Applications*' end a day
+  later and *Save*. Home's *Changes for applicants* lists it and how many it concerns.
+  *Email everyone concerned*: the card says they are queued, and *Messages* has an
+  *Exercise changed* for each, giving both dates.
+- [ ] **Their wording.** *Emails* ends with *Results: Corrected or withdrawn*,
+  *Exercise: Something changed* and *Exercise: Added to the timeline*, each
+  *Written*, saying when it goes, its default text in it.
+
 ### Buttons that wait for their tick (AD3, after its checks)
 
 - [ ] *Close exercise* on Home, with something outstanding, is off until *Close
@@ -137,6 +182,18 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   and a move on *Owners and operators* is refused.
 
 ## Sitting 2: the samples
+
+### A gate's emails (AD7B)
+
+With `APPLYDESK_MAIL_CLOCK_SECONDS=1`, as above; also read from the sheet.
+
+- [ ] On RA-2027's Gate 3, *Interviews*: *Approve all*, then *Send rosters*.
+  *Invite evaluators* shows, under the buttons, whom it goes to, by name, and
+  the email, with a link to Review Robin. *Send*: *Invited* says how many and
+  when. *Messages* has an *Invitation · Evaluators* for each person paired,
+  *Sent*.
+- [ ] On TEA-2026's Gate 1, which is open, *Remind those not done* does the same
+  for those with reviews left.
 
 ### Dossiers' grid and past evaluators (AD2H, AD4D, #4480)
 
@@ -230,3 +287,12 @@ At 1300px and 390px, light and dark. Tweaks land as their own PRs.
   sitting 1, the application page with *Withdraw* open.
 - [ ] **The copy.** Read the same pages for a line that is missed; the cut
   ones are in `applydesk/guide/removed_help_lines.md`.
+
+## On Azure, after an import: real email (AD7B)
+
+Needs the mail settings and `APPLYDESK_MAIL_CLOCK_SECONDS=30`
+(`docs/deployment.md`). One exercise, and only your own address in it.
+
+- [ ] Apply and submit. The receipt arrives within a minute or so, from the
+  notifications mailbox, once. Its link opens the exercise, and a reply goes to
+  the exercise's help contact. *Messages* says *Sent*.

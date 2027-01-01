@@ -10,7 +10,7 @@ person something they may already have.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -18,8 +18,18 @@ from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from applydesk import audit, clock, db, email_store, paging, panels_store, standing, workflow
-from applydesk.models import Application, Exercise, Message, Person
+from applydesk import (
+    audit,
+    clock,
+    db,
+    email_store,
+    paging,
+    panels_store,
+    sample_data,
+    standing,
+    workflow,
+)
+from applydesk.models import Application, Exercise, Message, Person, RosterEntry
 
 WAITING, SENDING, SENT, MAYBE, NOT_SENT, CANCELED = (
     "waiting",
@@ -60,6 +70,7 @@ WHY: dict[str, str] = {
     "late": "Its time had passed by over a day before it could go",
     "unconcerned": "It no longer concerned them: withdrawn, taken off or back in draft",
     "gate": "The gate's session had closed, or they were done or no longer paired",
+    "taken_down": "It was taken down from the timeline first",
     "archived": "The exercise was archived first",
     "deleted": "The exercise was deleted first",
 }
@@ -227,11 +238,53 @@ def _like(text: str) -> str:
     return f"%{escaped}%"
 
 
-def _filtered(exercise_id: int, q: str, state: str, kind: str) -> Select[Message, Person]:
+def names(session: Session, exercise: Exercise, people: Collection[Person]) -> dict[int, str]:
+    """What to call each person, by ID: their own name, else the one the
+    exercise's Panels table has for them, who may never have signed in, else
+    the one a gate's page shows for their address, else the address."""
+    unnamed = [p for p in people if not p.display_name]
+    if not unnamed:
+        return {p.id: p.label for p in people}
+    typed = {
+        person_id: name
+        for person_id, name in session.execute(
+            select(RosterEntry.person_id, RosterEntry.name).where(
+                RosterEntry.exercise_id == exercise.id,
+                RosterEntry.person_id.in_([p.id for p in unnamed]),
+            )
+        )
+    }
+    known = sample_data.people_pools(exercise.public_id)["institution"]["members"]
+    by_address = {email.casefold(): name for name, email in known}
+    return {
+        p.id: p.display_name
+        or typed.get(p.id)
+        or by_address.get((p.email or "").casefold())
+        or p.label
+        for p in people
+    }
+
+
+def _called(session: Session, exercise: Exercise, q: str) -> list[int]:
+    """Those emailed who have no name of their own and whom the page calls
+    something holding ``q``, casefolded."""
+    unnamed = session.scalars(
+        select(Person).where(
+            Person.display_name.is_(None),
+            Person.id.in_(select(Message.person_id).where(Message.exercise_id == exercise.id)),
+        )
+    ).all()
+    found = names(session, exercise, unnamed)
+    return [person_id for person_id, name in found.items() if q in name.casefold()]
+
+
+def _filtered(
+    session: Session, exercise: Exercise, q: str, state: str, kind: str
+) -> Select[Message, Person]:
     asked = (
         select(Message, Person)
         .join(Person, Person.id == Message.person_id)
-        .where(Message.exercise_id == exercise_id)
+        .where(Message.exercise_id == exercise.id)
     )
     if state in STATES:
         asked = asked.where(
@@ -244,6 +297,7 @@ def _filtered(exercise_id: int, q: str, state: str, kind: str) -> Select[Message
         found: list[ColumnElement[bool]] = [
             Person.display_name_key.like(like, escape="\\"),
             Person.email_key.like(like, escape="\\"),
+            Person.id.in_(_called(session, exercise, q.casefold())),
             func.lower(Message.address).like(like, escape="\\"),
             func.lower(Message.subject).like(like, escape="\\"),
         ]
@@ -251,7 +305,7 @@ def _filtered(exercise_id: int, q: str, state: str, kind: str) -> Select[Message
     return asked
 
 
-def _row(message: Message, person: Person, zone: str) -> Row:
+def _row(message: Message, person: Person, name: str, zone: str) -> Row:
     state, tone = STATES[message.state]
     why = WHY[message.why]
     if message.state == WAITING and message.attempts:
@@ -259,7 +313,7 @@ def _row(message: Message, person: Person, zone: str) -> Row:
         why += clock.stamp(message.due_at, zone)
     return Row(
         id=message.id,
-        name=person.label,
+        name=name,
         address=message.address or person.email or "",
         kind=KINDS[message.kind],
         subject=message.subject,
@@ -283,12 +337,13 @@ def listing(
         exercise = session.scalar(select(Exercise).where(Exercise.public_id == public_id))
         if exercise is None:
             return Listing((), paging.page(0, 0, PAGE), 0, 0, 0)
-        asked = _filtered(exercise.id, q, state, kind)
+        asked = _filtered(session, exercise, q, state, kind)
         matching = session.scalar(select(func.count()).select_from(asked.subquery())) or 0
         where = paging.page(matching, offset, PAGE)
         rows = session.execute(
             asked.order_by(Message.id.desc()).offset(where.offset).limit(PAGE)
         ).all()
+        called = names(session, exercise, [p for _, p in rows])
         mine = Message.exercise_id == exercise.id
         total = session.scalar(select(func.count()).select_from(Message).where(mine)) or 0
         ahead = Message.state.in_((WAITING, SENDING))
@@ -303,7 +358,9 @@ def listing(
             else 0
         )
         return Listing(
-            tuple(_row(m, p, exercise.timezone or clock.DEFAULT_ZONE) for m, p in rows),
+            tuple(
+                _row(m, p, called[p.id], exercise.timezone or clock.DEFAULT_ZONE) for m, p in rows
+            ),
             where,
             total,
             waiting,

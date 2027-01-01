@@ -178,7 +178,7 @@ def _saves(path: str) -> bool:
     # Evaluations, Extract and a dossier's own page read what is stored
     # (their banners gone at the author's recheck, 2026-12-15).
     saving = (
-        r"/[a-z0-9]{10}(/form|/process|/panels|/emails|/dossiers|/evaluations|/extract"
+        r"/[a-z0-9]{10}(/form|/process|/panels|/emails|/messages|/dossiers|/evaluations|/extract"
         r"|/dossiers/[a-z0-9]{10})?"
     )
     return tail == "" or re.fullmatch(saving, tail) is not None
@@ -2373,7 +2373,7 @@ def test_every_merge_tag_has_its_description_and_every_default_its_own_tags() ->
     tags = {t for fields in workflow.EMAIL_FIELDS.values() for t in fields}
     assert tags == set(workflow.TAG_HELP)
     for kind, (subject, body) in workflow.DEFAULT_TEMPLATES.items():
-        named = set(re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", subject + body))
+        named = set(re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", f"{subject}\n{body}"))
         assert named <= set(workflow.EMAIL_FIELDS[kind]), kind
 
 

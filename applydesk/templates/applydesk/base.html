@@ -261,6 +261,8 @@
     .tl[data-layout="h"] .tl-dot { grid-area: dot; align-self: center; }
     .tl[data-layout="h"] .tl-name { grid-area: name; align-self: center; }
     .tl[data-layout="h"] .tl-when { grid-area: when; }
+    .tl-i-t, .tl-i-x { display: block; overflow-wrap: anywhere; }
+    .tl-i-x, .ms-text { white-space: pre-line; }
     .tl[data-layout="h"] .tl-items { grid-area: items; }
     .tl[data-layout="h"] .tl-today { top: -9px; bottom: -9px; left: var(--p, 0%); width: 2px; }
     .tl[data-layout="h"] .tl-today span { bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 2px; }
@@ -584,7 +586,7 @@
     }
     .pc-tpl { font-size: 13px; margin-right: 8px; }
     .em-none { color: var(--text-subtle); font-style: italic; }
-    .em-preview { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--border-default); border-radius: 6px; background: var(--surface-muted); }
+    .em-preview { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--border-default); border-radius: 6px; background: var(--surface-muted); font-variant-ligatures: no-contextual; }  /* an ID's 8x4, never 8×4 */
     .em-preview[hidden] { display: none; }
     .em-preview-k { margin: 0 0 6px; font-size: 12px; color: var(--text-subtle); }
     .em-preview-s { margin: 0 0 8px; font-weight: 600; }
@@ -655,6 +657,7 @@
     .ap-table tr[hidden] { display: none; }
     .ms-acts { margin: 10px 0; }
     .ms-table td { vertical-align: top; }
+    .ms-table td.ap-who { min-width: 200px; }
     .ms-mail { min-width: 200px; overflow-wrap: anywhere; }
     .ms-note { display: block; margin-top: 4px; font-size: 12px; color: var(--text-subtle); max-width: 220px; }
     .ms-when { white-space: nowrap; }
@@ -663,6 +666,8 @@
     .ms-posted { list-style: none; margin: 0; padding: 0; }
     .ms-text, .ms-by { display: block; margin: 4px 0; overflow-wrap: anywhere; }
     .ms-by { font-size: 13px; }
+    .ms-posted [data-ms-sure] { margin-top: 10px; }
+    .ms-posted li + li { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-default); }
     @media (max-width: 700px) {
       /* Each email a block of its own: a row's status would be off the side. */
       .ms-table .ap-heads th:not(.ap-id) { display: none; }
@@ -670,6 +675,7 @@
       .ms-table tbody td { grid-column: 2; border: 0; padding: 3px 7px; }
       .ms-table tbody td.ap-id { grid-column: 1; grid-row: 1 / span 4; }
       .ms-note { max-width: none; }
+      .ms-table td.ap-who { min-width: 0; }
     }
     .ap-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 13px; }
     .ap-help { font-size: 13px; }
@@ -677,6 +683,7 @@
     .ap-panel h3 { margin: 0 0 8px; font-size: 15px; }
     /* What a release, a withdrawal and a correction ask first (AD7A). */
     .ap-ask .fc-l { max-width: 640px; }
+    .ap-ask [data-ap-ask-mail]:not([hidden]) { display: block; margin-top: 10px; }
     .ap-ask-warn { color: var(--chip-warn-fg); font-weight: 600; }
     .ap-prop-wrap + .ap-ask-warn { margin-top: 10px; }
     .ap-ask-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; padding: 0; border: 0; font-size: 13px; }
@@ -1153,7 +1160,8 @@
     @media (max-width: 700px) { .rr-top, .rr-files { grid-template-columns: minmax(0, 1fr); } }
     .rr-acts { justify-content: flex-start; margin-top: 12px; }
     .rr-acts [hidden] { display: none; }  /* Mark concluded, on a detached gate only */
-    .rr-said { margin: 8px 0 0; min-height: 1.2em; }
+    .card .rr-said { margin: 10px 0; min-height: 1.2em; }
+    .card .rr-sim { margin: 12px 0 0; }
     .nx-form { margin-bottom: 16px; max-width: 560px; }
     .nx-said { margin: 0 0 12px; }
     .adm-inline { display: inline; margin: 0; }
@@ -1210,6 +1218,7 @@
     .lb-btns[hidden], .lb-fields[hidden] { display: none; }
     .rr-mail { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
     .rr-mail .facts { margin-bottom: 8px; }
+    .rr-mail .rr-acts { align-items: center; margin-bottom: 12px; }
     .ev-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
     .ev-pager[data-ev-pager-foot] { margin: 8px 0 0; }
     .ev-pager > .muted { margin-right: auto; }

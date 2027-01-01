@@ -54,10 +54,12 @@ OWNER = operators.Actor(None, platform=True)
 
 
 @pytest.fixture
-def grant() -> str:
+def grant(monkeypatch: pytest.MonkeyPatch) -> str:
     """The local seed's exercise with an open form: four submitted
-    applications, two drafts."""
-    return next(m for m in local_seed.seed_local() if m.name == local_seed.OPEN_FORM).public_id
+    applications, two drafts. It alone, as another's emails would go too."""
+    monkeypatch.setattr(local_seed, "SCENARIOS", (local_seed.open_form,))
+    (made,) = local_seed.seed_local()
+    return made.public_id
 
 
 @contextmanager
@@ -621,7 +623,7 @@ def test_a_page_that_listed_something_else_tells_nobody(grant: str, act: str) ->
     assert _press(grant, act, listed) == "stale"  # the same again, changed since
     assert len(_texts(grant)) == 1 and _sent() == {}
     assert _press(grant, act, _marks(grant)) != "stale"
-    assert _press(grant, act, listed) == "stale"  # told once
+    assert _press(grant, act, listed) == "already"  # told once
 
 
 def test_someone_who_withdraws_first_is_not_emailed(grant: str) -> None:

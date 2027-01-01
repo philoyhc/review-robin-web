@@ -65,7 +65,8 @@
   }
   function at(iso) {
     var d = new Date(iso);
-    return isNaN(d) ? "" : d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    // "2026-08-04 09:12" in the exercise's zone, as *Invited* beside it reads.
+    return isNaN(d) ? "" : d.toLocaleString("sv-SE", { timeZone: {{ timezone(exercise) | tojson }}, dateStyle: "short", timeStyle: "short" });
   }
   function draw() {
     var head = document.querySelector(".ev-head [data-gate-state]"), why = document.querySelector(".ev-head [data-gate-why]");
@@ -161,8 +162,8 @@
     });
   }
 
-  // An invitation or a reminder: asked for, shown, then sent as shown
-  // unless another was sent meanwhile (``mark``).
+  // An invitation or a reminder: asked for, shown, then sent
+  // unless another was sent meanwhile (``mark``), to those it concerns by then.
   function ask(kind, mark, then) {
     if (busy) return;
     busy = true;

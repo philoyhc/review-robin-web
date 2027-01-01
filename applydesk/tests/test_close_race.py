@@ -273,6 +273,8 @@ NOT_REFUSED = {
     "applydesk_panels_recheck": "raced in test_postgres_locks.py",
     "applydesk_reopen": "what follows a close",
     "applydesk_changes": "a close is itself a change people are told of (AD7B)",
+    "applydesk_timeline_post": "there may be more to say after a close (AD7B)",
+    "applydesk_timeline_down": "what is posted may still be taken down (AD7B)",
     "applydesk_messages_again": "a closed exercise's emails still go (AD7B)",
     "applydesk_exercises_restore": "of an archived exercise, which nobody closes",
     "applydesk_exercise_new": "makes another exercise",

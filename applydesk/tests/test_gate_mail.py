@@ -8,11 +8,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from applydesk import db, mail_clock, messages, stages, workflow
-from applydesk.models import Exercise, Gate, GateProgress, Message, Pair
+from applydesk.models import Exercise, Gate, GateProgress, Message, Pair, Person, RosterEntry
 from applydesk.tests._host import host_with
 from cordware.app_mail import FakeAppMailer
 
@@ -111,6 +111,29 @@ def test_an_invitation_goes_once_to_each_person_paired(
     (one, *_) = _pass(session).sent
     assert "https://desk.example.edu/reviewrobin/me" in one.body
     assert "You are asked to review" in one.body and "$" not in one.subject + one.body
+
+
+def test_an_evaluator_never_signed_in_is_called_as_panels_names_them(
+    client: TestClient, session: Session
+) -> None:
+    key, who = _gate(session, "sent")
+    exercise = session.scalars(select(Exercise).where(Exercise.public_id == MODEL)).one()
+    found = session.get_one(Person, who[0])
+    found.display_name = found.display_name_key = None
+    session.execute(delete(RosterEntry).where(RosterEntry.person_id == found.id))
+    typed = RosterEntry(exercise_id=exercise.id, person_id=found.id, name="Jörg Weiß", position=900)
+    session.add(typed)
+    session.commit()
+    shown = _ask(client, key, "gate-invite").json()
+    assert "Jörg Weiß" in shown["names"]
+    assert not [n for n in shown["names"] if "@" in n]  # as the gate's page names them
+    _ask(client, key, "gate-invite", shown["mark"])
+    assert [m.body for m in _pass(session).sent if m.body.startswith("Dear Jörg Weiß,")]
+    page = client.get(f"{URL}/messages", params={"q": "JÖRG WEISS"}).text
+    assert page.count("<tr data-ms-row") == 1 and ">Jörg Weiß<" in page
+    other = next(n for n in shown["names"] if n != "Jörg Weiß")  # not on the Panels table
+    page = client.get(f"{URL}/messages", params={"q": other}).text
+    assert page.count("<tr data-ms-row") == 1 and f">{other}<" in page
 
 
 def test_someone_paired_since_is_invited_by_pressing_again(

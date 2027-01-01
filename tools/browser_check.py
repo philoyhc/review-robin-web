@@ -301,10 +301,13 @@ def prepare(out: Path) -> Path:
 
 def environment(urls: dict[str, str], tree: Path = REPO) -> dict[str, str]:
     """The app's whole environment: none of this shell's own settings, the
-    run's new databases, and proxies nothing answers."""
+    run's new databases, and proxies nothing answers. Apply Desk's mail clock
+    is on, so an email is written and marked sent; a local run's mailer is a
+    stand-in, from which nothing leaves."""
     env = {name: os.environ[name] for name in KEPT if name in os.environ}
     env |= urls
     env |= {"APP_ENV": "local", "ALLOW_FAKE_AUTH": "true", "PYTHONPATH": str(tree)}
+    env["APPLYDESK_MAIL_CLOCK_SECONDS"] = "1"
     for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
         env[name] = env[name.lower()] = CLOSED
     env["NO_PROXY"] = env["no_proxy"] = "127.0.0.1,localhost"
@@ -450,6 +453,8 @@ def serving(out: Path, seeds: list[str], urls: dict[str, str], tree: Path = REPO
         _run(shlex.split(seed), env, out)
     port = free_port()
     base = f"http://127.0.0.1:{port}"
+    # An email written with no request names its links by this.
+    env["CORDWARE_PUBLIC_ORIGIN"] = base
     command = [sys.executable, "-m", "uvicorn", "cordware.main:app", "--port", str(port)]
     with (out / "server.log").open("w") as log:
         server = subprocess.Popen(command, env=env, cwd=out, stdout=log, stderr=log)
