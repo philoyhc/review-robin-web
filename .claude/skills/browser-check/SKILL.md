@@ -79,7 +79,7 @@ Send the author `sheet.html`, the **review sheet**: one file, with what to look 
 - the tally, the database and version the results name, and a row for each step that is not a plain pass, with what was seen;
 - the steps that need them, first;
 - what the conventions pass and the looking agent found, by the picture's number;
-- the corrected list, with its Setup block, for their own sitting;
+- the corrected list, with its Setup block, for their own sitting, or for AD7B only if they ask to walk it;
 - wording that was unclear, and anything guessed.
 
 **Do not tick a register row on the strength of this run.** The author ticks, or says to. Screenshots and results are not committed; at the close, `Status` says in a line what the run found.
