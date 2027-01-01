@@ -27,6 +27,7 @@ from applydesk import (
     db,
     email_store,
     exercise_lock,
+    gate_mail,
     messages,
     notices,
     sample_data,
@@ -144,8 +145,8 @@ def _written(session: Session, row: Message, base: str, now: datetime) -> AppMes
         raise _Stop("no_address")
     if not looks_like_address(row.address):
         raise _Stop("bad_address")
-    usual_one = row.kind in workflow.USUAL
-    pair = (row.kind if usual_one else row.item, row.audience)
+    usual_one = row.kind in workflow.USUAL or row.kind in workflow.GATE_MAIL
+    pair = (row.kind if row.kind in workflow.USUAL else row.item, row.audience)
     kept = email_store.templates(session, exercise.public_id).get(pair)
     usual = workflow.DEFAULT_TEMPLATES[row.kind]
     if kept is not None:
@@ -167,6 +168,18 @@ def _written(session: Session, row: Message, base: str, now: datetime) -> AppMes
     return AppMessage((row.address,), row.subject, row.body, reply_to=reply or None)
 
 
+def _number(public_id: str) -> Callable[[str], int]:
+    """A gate's number on the pages, by its key."""
+    plan = stages.plan_of(public_id)
+    return lambda key: gate.number if (gate := stages.gate_keyed(plan, key)) else 0
+
+
+def _review_robin(base: str) -> str:
+    """Review Robin's ``/me``, beside Apply Desk on the host (as
+    `routes_operator._rr_me`)."""
+    return f"{base.removesuffix('/applydesk')}/reviewrobin/me"
+
+
 def _values(
     session: Session, row: Message, exercise: Exercise, person: Person, base: str, now: datetime
 ) -> dict[str, str]:
@@ -174,6 +187,11 @@ def _values(
     there is no longer anything to say."""
     application = session.get(Application, row.application_id) if row.application_id else None
     public_id, kind = exercise.public_id, row.kind
+    if kind in workflow.GATE_MAIL:
+        found = gate_mail.values(session, row, _number(public_id), _review_robin(base))
+        if found is None:
+            raise _Stop("gate", messages.CANCELED)
+        return dict(found)
     outcome = change = stage = lines = ""
     if kind == "reminder":
         if (

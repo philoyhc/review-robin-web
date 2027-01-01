@@ -240,6 +240,9 @@ RACED: dict[str, Callable[[TestClient, Session], Post]] = {
     ),
     "applydesk_gate_rr": _rr,
     "applydesk_gate_rr_answer": _rr_answer,
+    "applydesk_gate_mail": lambda c, s: _json(
+        "evaluations/g3/mail", {"kind": "gate-invite", "mark": 0}
+    ),
     "applydesk_exercises_panel:save": lambda c, s: Post(
         f"{LOBBY}/panel",
         data={

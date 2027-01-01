@@ -23,6 +23,21 @@ if TYPE_CHECKING:
     from applydesk.email_store import Template
 
 APPLICANTS, EVALUATORS = "Applicants", "Evaluators"
+#: A gate's two emails to its evaluators (segment AD7B, rung 5).
+INVITE, REMIND = "gate-invite", "gate-remind"
+
+
+def gate_item(kind: str, key: str) -> str:
+    """A gate's email as its template and its messages name it."""
+    return f"{kind}-{key}"
+
+
+def reviews(pairs: int, done: int) -> dict[str, str]:
+    """What a gate's emails say of one evaluator's work."""
+    return {
+        "dossiers": f"{pairs} {'dossier' if pairs == 1 else 'dossiers'}",
+        "remaining": f"{pairs - done} of {pairs} {'review' if pairs == 1 else 'reviews'}",
+    }
 
 
 def email_anchor(item: str, audience: str) -> str:
@@ -54,12 +69,12 @@ class Email:
     def usual(self) -> bool:
         """Whether Process does not tick it: it starts from its default, so
         it is never owed (segment AD7B, R7)."""
-        return self.item in USUAL
+        return self.kind in USUAL or self.kind in GATE_MAIL
 
     @property
     def process_anchor(self) -> str:
         """The id Process opens for what ticks it (ruling 65): the form's
-        card, or its outcome's."""
+        card, or its outcome's. No usual email has one."""
         return "form" if self.item in _FORM_MAIL else f"outcome-{self.item}"
 
     @property
@@ -71,9 +86,12 @@ class Email:
     def kind(self) -> str:
         """Its kind, which sets its fields and its default (segment AD1L):
         "receipt", "reminder", "outcome-applicants" or "outcome-evaluators",
-        or one of ``USUAL``."""
+        or one of ``USUAL`` or ``GATE_MAIL``."""
         if self.item in _FORM_MAIL or self.item in USUAL:
             return self.item
+        for kind in GATE_MAIL:
+            if self.item.startswith(f"{kind}-"):
+                return kind
         return "outcome-applicants" if self.audience == APPLICANTS else "outcome-evaluators"
 
 
@@ -117,6 +135,22 @@ EMAIL_FIELDS: dict[str, tuple[str, ...]] = {
         "help_contact",
     ),
     "change": ("applicant_name", "exercise_name", "changes", "exercise_url", "help_contact"),
+    INVITE: (
+        "evaluator_name",
+        "exercise_name",
+        "gate_name",
+        "dossiers",
+        "review_robin_url",
+        "help_contact",
+    ),
+    REMIND: (
+        "evaluator_name",
+        "exercise_name",
+        "gate_name",
+        "remaining",
+        "review_robin_url",
+        "help_contact",
+    ),
 }
 
 #: Each kind's name, as the Emails side card lists a tag's kinds.
@@ -127,6 +161,8 @@ KIND_LABELS: dict[str, str] = {
     "outcome-evaluators": "Outcome · Evaluators",
     "correction": "Result changed",
     "change": "Exercise changed",
+    INVITE: "Invitation · Evaluators",
+    REMIND: "Reminder · Evaluators",
 }
 
 
@@ -143,6 +179,10 @@ TAG_HELP: dict[str, str] = {
     "changes": "what changed, one to a line",
     "outcome": "the outcome (to evaluators, its tally; “none” once withdrawn)",
     "exercise_url": "the link to the exercise's page",
+    "gate_name": "the gate's name",
+    "dossiers": "how many they review, “12 dossiers”",
+    "remaining": "how many are not done, “3 of 12 reviews”",
+    "review_robin_url": "the link to Review Robin",
     "help_contact": "the exercise's help contact",
 }
 
@@ -184,6 +224,18 @@ DEFAULT_TEMPLATES: dict[str, tuple[str, str]] = {
         "Dear $applicant_name,\n\nThis has changed in $exercise_name:\n\n$changes\n\nMore at"
         " $exercise_url\n\nQuestions? Contact $help_contact.",
     ),
+    INVITE: (
+        "$exercise_name: your review in Review Robin",
+        "Dear $evaluator_name,\n\nYou are asked to review $dossiers for $exercise_name,"
+        " $gate_name. Sign in to Review Robin at $review_robin_url with this email address to"
+        " start.\n\nQuestions? Contact $help_contact.",
+    ),
+    REMIND: (
+        "Reminder: $exercise_name, your review in Review Robin",
+        "Dear $evaluator_name,\n\nYou have $remaining still to finish for $exercise_name,"
+        " $gate_name. Sign in to Review Robin at $review_robin_url to finish."
+        "\n\nQuestions? Contact $help_contact.",
+    ),
 }
 
 
@@ -201,6 +253,12 @@ USUAL: dict[str, tuple[str, str]] = {
         "When you correct or withdraw a released result and tick its email",
     ),
     "change": ("Exercise: Something changed", "When you press Email everyone concerned on Home"),
+}
+
+#: As ``USUAL``, each gate's own: what it is, and when it goes.
+GATE_MAIL: dict[str, tuple[str, str]] = {
+    INVITE: ("Invitation", "When you press Invite evaluators on the gate's page"),
+    REMIND: ("Reminder", "When you press Remind those not done on the gate's page"),
 }
 
 #: What each sample exercise's Process says emails whom: (item, audience).
@@ -633,10 +691,24 @@ def emails(exercise_id: str) -> tuple[Email, ...]:
 
 
 def usual_emails(exercise_id: str) -> tuple[Email, ...]:
-    """The templates Process does not tick (``USUAL``): always written, as
-    the default until saved. A corrected result's needs an outcome."""
-    outcomes = any(isinstance(c, stages.Outcome) for c in stages.plan_of(exercise_id).columns)
-    return tuple(
+    """The templates Process does not tick (``GATE_MAIL``, each gate's, and
+    ``USUAL``): always written, as the default until saved. A corrected
+    result's needs an outcome."""
+    columns = stages.plan_of(exercise_id).columns
+    outcomes = any(isinstance(c, stages.Outcome) for c in columns)
+    gates = tuple(
+        Email(
+            f"Gate {c.number}{f', {c.label}' if c.label else ''}: {what} · {EVALUATORS}",
+            when,
+            True,
+            gate_item(kind, c.key),
+            EVALUATORS,
+        )
+        for c in columns
+        if isinstance(c, stages.Gate)
+        for kind, (what, when) in GATE_MAIL.items()
+    )
+    return gates + tuple(
         Email(f"{name} · {APPLICANTS}", when, True, item, APPLICANTS)
         for item, (name, when) in USUAL.items()
         if outcomes or item != "correction"
@@ -666,8 +738,11 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
     Only the email's kind's fields."""
     plan = stages.plan_of(exercise.public_id)
     # A usual email is about no one outcome: the first stands for it.
+    # A gate's reads its own gate.
     item = email.item
-    if email.usual:
+    if email.kind in GATE_MAIL:
+        item = item.removeprefix(f"{email.kind}-")
+    elif email.usual:
         item = next((c.key for c in plan.columns if isinstance(c, stages.Outcome)), "")
     held = next(
         (
@@ -686,6 +761,8 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
     gates = (
         stages.scope(plan, outcome)
         if isinstance(outcome, stages.Outcome)
+        else (outcome,)
+        if isinstance(outcome, stages.Gate)
         else tuple(c for c in (stage.columns if stage else ()) if isinstance(c, stages.Gate))
     )
     refs = [
@@ -707,11 +784,16 @@ def sample_values(exercise: Exercise, email: Email) -> dict[str, str]:
         "- The application form's questions changed",
         "outcome": (
             stages.counts(plan, outcome)
-            if outcome and email.audience == EVALUATORS
+            if isinstance(outcome, stages.Outcome) and email.audience == EVALUATORS
             else value or "Pending"
         ),
         "evaluator_name": member.name if member else "",
         "exercise_url": f"/me/exercises/{exercise.public_id}",
+        "gate_name": (outcome.label or f"Gate {outcome.number}")
+        if isinstance(outcome, stages.Gate)
+        else "",
+        **reviews(12, 9),
+        "review_robin_url": "",  # the route's, beside Apply Desk on the host
         "help_contact": sample_data.help_contact(exercise),
     }
     return {f: every[f] for f in EMAIL_FIELDS[email.kind]}

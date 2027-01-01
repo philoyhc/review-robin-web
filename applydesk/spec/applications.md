@@ -2,7 +2,7 @@
 
 > **Built:** every page below, on the database, behind a real check of who may
 > reach it. Exercises Diagnostics and System Status are scaffolds. Emails
-> go where a server's mail clock is on, those to invite evaluators aside ("The Messages page"). What is still sample data is listed at the top of
+> go where a server's mail clock is on ("The Messages page"). What is still sample data is listed at the top of
 > `applydesk/spec/architecture.md`. A made exercise ("Ordinary exercises") is a row in the database like
 > any other, and its gates reach the real Review Robin; a sample's are simulated
 > ("The Evaluations page").
@@ -81,6 +81,7 @@ participant's `applydesk/routes_me.py`, the Admins' (and the super-admin's)
 | `…/<id>/evaluations/<gate>` | A gate's pairs, a row each, read-only for a Draft exercise; 404 for no such gate or a removed gate's key. An old `gate_<n>` path redirects (302) to the gate it numbers now |
 | `…/<id>/evaluations/<gate>/<kind>.csv` | One of the files a gate is sent with: `reviewers`, `reviewees`, `relationships` or `settings`; 404 for any other kind, a Draft exercise, or where the gate's page is |
 | `…/<id>/messages` | Messages: the exercise's emails ("The Messages page"); its timeline cards are a scaffold, inert |
+| `…/<id>/evaluations/<key>/mail` | Post: *Invite evaluators* and *Remind those not done*, shown and then sent |
 | `…/<id>/messages/again` | Post: *Try ticked again* |
 | `…/<id>/changes/email`, `…/<id>/changes/dismiss` | Posts: Home's *Email everyone concerned* and *Nothing to send* ("Changes for applicants") |
 | `…/<id>/extract` | Extract data: the download cards |
@@ -2779,7 +2780,7 @@ keeps all of them.
   send. Each is audited (`gate.set_up`, `gate.sent`, `gate.pulled`,
   `gate.concluded`). The page reloads after a pull or a conclusion, since a
   pull can open the gate and so lock its pairs, and says what was saved once it
-  has. Only *Invite* and *Remind* remain in the tab (below).
+  has.
 - **A made exercise's steps reach the real Review Robin**, from the
   operator's own browser, one origin and no server-to-server call
   (`spec/handoffs.md` §1). Its URLs are the host's: the request's mount with
@@ -2823,8 +2824,7 @@ keeps all of them.
     saved step says *(simulated)*. Only a sample's gate page carries the
     *Placeholder* line under its heading and the card's closing *Simulated:
     nothing reaches Review Robin, and no email is sent.*; a made exercise's
-    carries neither. Invitations and reminders say *(simulated)* for every
-    exercise.
+    carries neither.
 - **Refusals** (`409`, `key`): `gone` (exercise or gate no longer on
   record), `archived`, `stale`, `bad_step`; `opened` (the session has
   opened: it is Review Robin's now); `made` (*Set up* on a gate already in
@@ -2984,13 +2984,25 @@ keeps all of them.
   evaluators paired, its session neither closed nor detached, its results
   not in)
   and **Remind those not done** (an open session, someone not done) show
-  the email first, under the buttons: whom it goes to, its subject and
-  body, fixed until AD7 puts these templates on Emails, linking Review
-  Robin's `/me`, where an evaluator signs in. *Send (simulated)* records
-  when and how many in the card's *Invited* or *Reminded* line; *Cancel*
-  or Escape closes it. Invitations and reminders alone stay in the tab
-  (`sessionStorage`, `applydesk-rr-log:<exercise>`) until AD7 sends them:
-  they send no email, so no record of one is stored.
+  the email first, under the buttons, as it would go to the first person, but
+  for a closing line that nobody reads replies:
+  whom it goes to, its subject and body, and *Change its wording →* to Emails.
+  The server writes it from the gate's own template (`applydesk/gate_mail.py`,
+  `POST …/evaluations/<key>/mail`), linking Review Robin's `/me`, where an
+  evaluator signs in. *Send* queues it ("The Messages page"); *Cancel* or
+  Escape closes it. The card's *Invited* and *Reminded* say how many and when
+  last, for the gate's current session.
+  - **An invitation goes once to each person paired**, for each session the
+    gate has. Pressed again, it goes only to those paired since, or whose own was
+    canceled before it went; with none, it
+    says everyone has been invited.
+  - **A reminder goes to those not done** as last pulled, each time it is
+    pressed, but not to anyone whose last still waits.
+  - Refused where someone else sent the same since the email was shown, and on
+    a closed or archived exercise.
+  - One waiting is canceled if, as it is written, the session has closed or
+    been unlinked, or the person is no longer paired; a reminder also if the
+    session is not open or the person is done.
 - **What is sent** (`applydesk/handoff.py`, built from the gate's stored pairs
   and its card): **reviewers**, each paired
   evaluator once by name and email, no tags; **reviewees**, each dossier
@@ -3231,10 +3243,11 @@ not: Dossiers' CSV and a panels CSV.
 Every template the exercise owes (see Process, "Emails"), a card each in
 timeline order (`workflow.emails`). A line above them says Process ticks
 which items email whom, that evaluators' invitations and reminders for a
-linked gate come from Apply Desk (AD7; Review Robin sends none).
+linked gate come from Apply Desk (Review Robin sends none).
 
 After them come those Process does not tick (`workflow.usual_emails`, segment
-AD7B): *Results: Corrected or withdrawn · Applicants*, where the exercise has
+AD7B): each gate's *Gate 1, Peer review: Invitation · Evaluators* and its
+*Reminder*; *Results: Corrected or withdrawn · Applicants*, where the exercise has
 an outcome, and *Exercise: Something changed · Applicants*. Each starts from
 its default, so it is always *Written* and never holds anything back; its card
 says the text shown is sent until another is saved, and a save with no subject
@@ -3260,12 +3273,13 @@ or no body is refused (400).
   *Owed* chip; when it goes (*When an application is submitted*, *To
   drafts, 7 days before the form closes*, *When <outcome> is released*, *When
   you correct or withdraw a released result and tick its email*, *When you
-  press Email everyone concerned on Home*);
+  press Email everyone concerned on Home*, *When you press Invite evaluators
+  on the gate's page*, *When you press Remind those not done on the gate's page*);
   then *Subject* and *Body*, both editable. A template written in the
   sample shows its kind's default; an owed one starts empty.
 - **Its kind** (`Email.kind`): *receipt*, *reminder*, an outcome to
-  applicants, an outcome to evaluators, *Result changed* or *Exercise
-  changed*. The kind sets the template's
+  applicants, an outcome to evaluators, *Result changed*, *Exercise
+  changed*, or a gate's *Invitation* or *Reminder* to evaluators. The kind sets the template's
   default (`workflow.DEFAULT_TEMPLATES`).
 - **Save**, each card's own (ruling 23; the page has none): on while the
   card differs from what it last saved, an *Unsaved changes* marker beside
@@ -3315,7 +3329,10 @@ or no body is refused (400).
   *Result changed*: an outcome to applicants' with `$application_id` and
   `$change`, *corrected* or *withdrawn*; once withdrawn, `$outcome` is *none*.
   *Exercise changed*: `$applicant_name`, `$exercise_name`, `$changes` (one to a
-  line), `$exercise_url`, `$help_contact`.
+  line), `$exercise_url`, `$help_contact`. *A gate's*: `$evaluator_name`,
+  `$exercise_name`, `$gate_name`, `$review_robin_url`, `$help_contact`, and
+  `$dossiers` (*12 dossiers*) in the invitation or `$remaining` (*3 of 12
+  reviews*) in the reminder; no applicant tag.
   *Insert field*, on each card, is a menu of the kind's tags, each with
   what it stands for (`workflow.TAG_HELP`), and an *Insert* button, as tall
   as the menu and in line with it, which
@@ -3335,7 +3352,7 @@ or no body is refused (400).
   `$help_contact` the exercise's; `$outcome` the outcome's value in that
   row (*Pending* when undecided) or, to evaluators, its tally;
   `$evaluator_name` the first member of the first panel at the gates the
-  outcome reads, or at a gate email's own stage; `$exercise_url` the participant page, under the mount (the route
+  outcome reads, or at a gate email's own gate; `$exercise_url` the participant page, under the mount (the route
   adds it, `_email_sample`). As Review Robin's, a default body drops each
   line whose tag comes out empty; here a body is a default when it equals
   its kind's default, saved or not. Elsewhere, in a subject or a body of one's own, a tag with no
@@ -3365,7 +3382,8 @@ exercise has queued, newest first, 50 a page. The server draws it
   And *Result changed*, when a result an applicant could read is corrected or
   withdrawn and the prompt's *Email* is ticked; and *Exercise changed*, when an
   operator presses *Email everyone concerned* on Home ("Changes for
-  applicants"). A release made before these
+  applicants"); and a gate's invitations and reminders, when an operator sends
+  them from its page. A release made before these
   notices existed, or set before them for a later time, sends none to those
   already decided in it, unless its time is set again.
 - **An email says how things stand when it is written**, except that *Exercise

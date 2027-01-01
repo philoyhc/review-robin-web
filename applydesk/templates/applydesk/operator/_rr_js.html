@@ -6,9 +6,8 @@
    Review Robin answers with (`spec/handoffs.md`). *Pull results*, *Pull
    final results* and *Mark concluded* are saved too (rung 5), and the
    page reloads after each, since a pull can open the gate and lock its
-   pairs. An invitation and a reminder stay in the tab (ruling 55) under
-   ``applydesk-rr-log:<exercise>`` until AD7, which sends them. Nothing
-   reaches Review Robin until AD6. #}
+   pairs. An invitation and a reminder are written and queued by the
+   server (segment AD7B, `gate_mail`). #}
 <script>
 (function () {
   var DATA = JSON.parse(document.getElementById("rr-data").textContent);
@@ -27,9 +26,9 @@
   var nameIn = card.querySelector("[data-rr-name]"), codeIn = card.querySelector("[data-rr-code]");
   var sendBtn = card.querySelector('[data-rr-act="send"]'), resendBtn = card.querySelector('[data-rr-act="resend"]');
   var said = card.querySelector("[data-rr-said]");
-  var LOG = "applydesk-rr-log:" + DATA.ex;
+  var MAIL = {{ url('/operator/exercises/' ~ exercise.public_id ~ '/evaluations/' ~ gate.key ~ '/mail') | tojson }};
   var pullBtn = card.querySelector('[data-rr-act="pull"]'), concludeBtn = card.querySelector('[data-rr-act="conclude"]'), inviteBtn = card.querySelector('[data-rr-act="invite"]'), remindBtn = card.querySelector('[data-rr-act="remind"]');
-  var mail = card.querySelector("[data-rr-mail]"), mailKind = "";
+  var mail = card.querySelector("[data-rr-mail]"), mailKind = "", mailMark = 0;
   var setupBtn = card.querySelector('[data-rr-act="setup"]'), openAt = card.querySelector("[data-rr-open]");
   var openOff = openAt.innerHTML;
 
@@ -54,21 +53,6 @@
   // -3, and may be changed.
   if (DATA.again) codeIn.value = DATA.nextCode;
 
-  // The gate's invitations and reminders in this tab.
-  function logs() {
-    var all;
-    try { all = JSON.parse(sessionStorage.getItem(LOG) || "null"); } catch (e) { all = null; }
-    return all && typeof all === "object" && !Array.isArray(all) ? all : {};
-  }
-  function log() { var l = logs()[DATA.key]; return l && typeof l === "object" ? l : {}; }
-  function note(field, value) {
-    var all = logs(), mine = log();
-    mine[field] = value;
-    all[DATA.key] = mine;
-    try { sessionStorage.setItem(LOG, JSON.stringify(all)); } catch (e) { /* kept for the page only */ }
-  }
-  var nameOf = {};
-  card.querySelectorAll("tr[data-rr-person]").forEach(function (tr) { nameOf[tr.dataset.rrPerson] = tr.cells[0].textContent; });
   function notDone() { return DATA.progress.filter(function (p) { return p[2] < p[1]; }); }
   function off(btn, why) {
     btn.removeAttribute("data-rr-wait");
@@ -145,7 +129,7 @@
   // Pull results, Pull final results (ruling 57), Mark concluded (ruling
   // 58), Invite, Remind.
   function drawLater() {
-    var st = DATA.state, l = log(), detached = "Detached: unlinked in Review Robin";
+    var st = DATA.state, detached = "Detached: unlinked in Review Robin";
     pullBtn.textContent = st === "Closed" ? "Pull final results" : "Pull results";
     // A pull is offered from *Sent* on (segment AD2T): it is how a sent
     // gate learns its session has opened.
@@ -175,44 +159,44 @@
       cell.textContent = DATA.pulled ? p[2] + " of " + p[1] : "—";
       cell.classList.toggle("muted", !DATA.pulled);
     });
-    [["invited", "[data-rr-invited]"], ["reminded", "[data-rr-reminded]"]].forEach(function (f) {
-      var v = l[f[0]];
-      if (v && typeof v.at === "string") card.querySelector(f[1]).textContent = at(v.at) + " in this tab, " + v.n + (v.n === 1 ? " evaluator" : " evaluators");
-    });
   }
 
-  // An invitation or a reminder, fixed text until AD7 (Emails).
-  function letter(kind, who) {
-    var first = who[0], name = nameOf[first[0]] || "evaluator";
-    if (kind === "invite") return {
-      what: "Invite " + who.length + (who.length === 1 ? " evaluator" : " evaluators") + " to review in Review Robin",
-      subject: DATA.exercise + ": your review in Review Robin",
-      body: ["Dear " + name + ",",
-        "You are asked to review " + first[1] + (first[1] === 1 ? " dossier" : " dossiers") + " for " + DATA.exercise + ", " + DATA.gate + ". Sign in to Review Robin at " + DATA.rrMe + " with this email address to start.",
-        "Questions? Contact " + DATA.help + "."]
-    };
-    return {
-      what: "Remind " + who.length + (who.length === 1 ? " evaluator" : " evaluators") + " not yet done",
-      subject: "Reminder: " + DATA.exercise + ", your review in Review Robin",
-      body: ["Dear " + name + ",",
-        "You have " + (first[1] - first[2]) + " of " + first[1] + " reviews still to finish for " + DATA.exercise + ", " + DATA.gate + ". Sign in to Review Robin at " + DATA.rrMe + " to finish them.",
-        "Questions? Contact " + DATA.help + "."]
-    };
+  // An invitation or a reminder: asked for, shown, then sent as shown
+  // unless another was sent meanwhile (``mark``).
+  function ask(kind, mark, then) {
+    if (busy) return;
+    busy = true;
+    fetch(MAIL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ kind: "gate-" + kind, mark: mark })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (got) { return { ok: res.ok, got: got }; });
+    }).then(function (r) {
+      busy = false;
+      if (r.ok) then(r.got);
+      else { closeMail(); said.textContent = r.got.error || r.got.detail || "Not sent: reload and try again."; }
+    }, function () {
+      busy = false;
+      said.textContent = "Not sent: Apply Desk could not be reached. Try again.";
+    });
   }
   function openMail(kind) {
-    var who = kind === "invite" ? DATA.progress : notDone();
-    var l = letter(kind, who);
-    mailKind = kind;
-    card.querySelector("[data-rr-mail-what]").textContent = l.what;
-    var names = who.map(function (p) { return nameOf[p[0]] || p[0]; });
-    card.querySelector("[data-rr-mail-to]").textContent = names.slice(0, 5).join(", ") + (names.length > 5 ? " and " + (names.length - 5) + " more" : "") + " (shown as " + names[0] + "'s; each gets their own)";
-    card.querySelector("[data-rr-mail-subject]").textContent = l.subject;
-    var body = card.querySelector("[data-rr-mail-body]");
-    body.textContent = "";
-    l.body.forEach(function (t) { var para = document.createElement("p"); para.className = "em-para"; para.textContent = t; body.appendChild(para); });
-    mail.hidden = false;
-    [inviteBtn, remindBtn].forEach(function (b) { b.setAttribute("aria-expanded", String(b.dataset.rrAct === kind)); });
-    card.querySelector('[data-rr-act="mail-send"]').focus();
+    said.textContent = "";
+    ask(kind, null, function (got) {
+      var names = got.names, n = names.length, body = card.querySelector("[data-rr-mail-body]");
+      mailKind = kind;
+      mailMark = got.mark;
+      card.querySelector("[data-rr-mail-what]").textContent = (kind === "invite" ? "Invite " : "Remind ") + n + (n === 1 ? " evaluator" : " evaluators") + (kind === "invite" ? " to review in Review Robin" : " not yet done");
+      card.querySelector("[data-rr-mail-to]").textContent = names.slice(0, 5).join(", ") + (n > 5 ? " and " + (n - 5) + " more" : "") + (n > 1 ? " (shown as " + names[0] + "'s; each gets their own)" : "");
+      card.querySelector("[data-rr-mail-subject]").textContent = got.subject;
+      body.textContent = "";
+      got.body.split(/\n\s*\n/).forEach(function (t) { var para = document.createElement("p"); para.className = "em-para"; para.textContent = t; body.appendChild(para); });
+      mail.hidden = false;
+      [inviteBtn, remindBtn].forEach(function (b) { b.setAttribute("aria-expanded", String(b.dataset.rrAct === kind)); });
+      card.querySelector('[data-rr-act="mail-send"]').focus();
+    });
   }
   function closeMail() {
     mail.hidden = true;
@@ -472,11 +456,12 @@
     } else if (b.dataset.rrAct === "invite" || b.dataset.rrAct === "remind") {
       openMail(b.dataset.rrAct);
     } else if (b.dataset.rrAct === "mail-send") {
-      var n = (mailKind === "invite" ? DATA.progress : notDone()).length;
-      note(mailKind === "invite" ? "invited" : "reminded", { at: new Date().toISOString(), n: n });
-      said.textContent = (mailKind === "invite" ? "Invited " : "Reminded ") + n + (n === 1 ? " evaluator" : " evaluators") + " (simulated): no email is sent.";
-      closeMail();
-      draw();
+      var kind = mailKind;
+      ask(kind, mailMark, function (got) {
+        card.querySelector(kind === "invite" ? "[data-rr-invited]" : "[data-rr-reminded]").textContent = got.line;
+        said.textContent = got.said;
+        closeMail();
+      });
     } else if (b.dataset.rrAct === "mail-cancel") {
       closeMail();
     }

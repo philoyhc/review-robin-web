@@ -76,6 +76,7 @@ Its contract with the host is `applydesk/spec/applications.md`.
 | `applydesk/email_store.py` | An exercise's emails in the database (segment AD2L): `sends`, `stored_sends` and `save_sends` (Process's ticks, in its transaction); `templates`, `stored_templates` and `save_template` (one card, under `panels_store.lock`, the owed check made under the lock, guarded by the template's `version`; "Emails") |
 | `applydesk/messages.py` | The emails an exercise sends (segment AD7B, "Emails"): `queue` and `receipt` queue one, `cancel`, `stop` and `try_again` move them, `listing` is the Messages page's rows and `troubled` Home's count. Flushes, never commits |
 | `applydesk/notices.py` | The emails an exercise's own events cause (segment AD7B, "Emails"): `opened`, `decided`, `changed` and `withdrawn` in a Lock's transaction; `due`, what the clock finds, committing each exercise's; `tell` and `dismiss`, Home's *Email everyone concerned* and *Nothing to send*, and `changes_for`, what one person's says; `told`, whom a release would email; `showing` and `open_to_evaluators`, asked again as one is written |
+| `applydesk/gate_mail.py` | A gate's emails to its evaluators (segment AD7B, "Emails"): `draft`, what a press would send; `send`, which queues it; `lines`, the card's *Invited* and *Reminded*; `values`, asked again as one is written. Flushes, never commits |
 | `applydesk/mail_clock.py` | The loop that writes and sends them (segment AD7B, "Emails"): `run_pass` is one pass, `holding` why this server does not send. Commits its own work |
 | `applydesk/panels_store.py` | An exercise's panels and the Panels roster in the database (segment AD2E): `load`, `stored`, `revision`, `lock`, `save` (guarded by `exercise.panels_revision`) and `adopt` for the panels Form and Process make; `unbound_addresses`, the members no bound person holds (what a save asks the directory); `bound_among`, which addresses a bound person holds (the table's pills); `person_ids`, the people *Recheck* looks at (`applydesk/spec/applications.md`, "The Panels page") |
 | `applydesk/tones.py` | Each state's chip tone, one map for every page |
@@ -719,7 +720,9 @@ records and each card's template. Nothing is deleted.
   `occasion` is unique, so one cause queues one email:
   `receipt:<application>:<version>`, `reminder:<application>`,
   `outcome:<release>:<application>:<times changed>`,
-  `outcome:<release>:person:<person>`, `correction:<result_change>`.
+  `outcome:<release>:person:<person>`, `correction:<result_change>`,
+  `change:<last change>:<person>`, `gate-invite:<gate>:<session round>:<person>`,
+  and `gate-remind:` likewise, ending in the press.
 - **Releases.** `notices.opened` queues a release's emails once it is open and
   sets `notified_at`, under the exercise's lock: in the Lock that opens it, or
   in the clock's pass (`notices.due`) for one set for later. `cells.save` also
@@ -992,7 +995,7 @@ envelope: `added`, `already`, `bad` and the directory's `directory_*` counts;
 `exercise.directory_rechecked` (the directory's counts, `directory_held`
 when any; `context.list`: `candidates`, `invitees` or `panels`),
 `gate.seeded`, `gate.set_up`, `gate.sent`, `gate.refused`, `gate.pulled` and
-`gate.concluded` ("Review Robin"), `application.seeded` ("The seed"),
+`gate.concluded` ("Review Robin"), `gate.evaluators_emailed` (`counts.emails`; `refs.gate_id`; `context`: `gate`, `kind`), `application.seeded` ("The seed"),
 `dossier.seeded`, `dossier.created`, `dossier.minted` and `dossier.retired`
 ("Dossiers"), `cell.seeded` and `cell.saved` ("Cells"), and `pair.seeded`,
 `pair.reconciled` and `pair.edited` ("Pairs"). A directory find is audited to the searcher, not the

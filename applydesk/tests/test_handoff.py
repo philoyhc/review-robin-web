@@ -257,10 +257,10 @@ def test_progress_is_what_the_last_pull_stored() -> None:
     assert [p[3] for p in workflow.progress_of(k7, "g1", people)] == [0, 0]
 
 
-def test_the_card_s_data_links_review_robin_s_me(client: TestClient) -> None:
+def test_the_card_s_data_names_review_robin_s_handoffs(client: TestClient) -> None:
     page = client.get("/applydesk/operator/exercises/k7mfr3pq8z/evaluations/g1").text
     data = page.split('<script type="application/json" id="rr-data">')[1].split("</script>")[0]
-    assert '"rrMe": "http://testserver/reviewrobin/me"' in data
+    assert '"rrHandoffs": "/reviewrobin/operator/handoffs/"' in data
     assert '"opened": true' in data and '"state": "Sent"' in data
 
 
