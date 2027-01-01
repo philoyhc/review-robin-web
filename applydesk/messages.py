@@ -168,7 +168,7 @@ def try_again(session: Session, public_id: str, ids: Iterable[int], actor: Perso
             Message.id.in_(set(ids)),
             Message.state.in_(AGAIN),
         )
-        .values(state=WAITING, why="", attempts=0, due_at=at, finished_at=None)
+        .values(state=WAITING, why="", attempts=0, queued_at=at, due_at=at, finished_at=None)
         .returning(Message.id)
         .execution_options(synchronize_session=False)
     ).all()

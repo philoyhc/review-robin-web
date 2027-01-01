@@ -536,11 +536,11 @@ def _remind_at(session: Session, public_id: str) -> datetime | None:
     return clock.at_wall(form.ends_at - BEFORE, zone or clock.DEFAULT_ZONE)
 
 
-def too_late(session: Session, public_id: str, due: datetime, now: datetime) -> bool:
-    """Whether a reminder ``due`` in its time has waited past it. One an
-    operator tries again after that is due later, and goes."""
+def too_late(session: Session, public_id: str, queued: datetime, now: datetime) -> bool:
+    """Whether a reminder ``queued`` in its time has waited past it. One an
+    operator tries again after that is queued later, and goes."""
     at = _remind_at(session, public_id)
-    return at is not None and clock.aware(due) <= at + LATE < now
+    return at is not None and clock.aware(queued) <= at + LATE < now
 
 
 def _remind(session: Session, public_id: str, now: datetime) -> int:

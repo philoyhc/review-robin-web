@@ -20,6 +20,7 @@ from applydesk import (
     exercises,
     locks,
     mail_clock,
+    messages,
     notices,
     operators,
     process_store,
@@ -504,15 +505,19 @@ def test_a_draft_is_reminded_a_week_before_or_not_at_all(
 
 @pytest.mark.parametrize("again", [False, True])
 def test_a_reminder_held_up_past_its_time_goes_only_if_tried_again(
-    session: Session, closing: Exercise, again: bool
+    session: Session, closing: Exercise, again: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A busy service's own retry, due after its time, is no reason to go."""
     now = datetime.now(UTC)
     _closes(session, closing, now + WEEK - timedelta(hours=2))
     assert notices.due(session, now) == 1
-    if again:
-        later = now + timedelta(days=2) - timedelta(minutes=1)
-        session.execute(update(Message).values(due_at=later))
+    later = now + timedelta(days=2) - timedelta(minutes=1)
+    session.execute(update(Message).values(due_at=later, state="not_sent" if again else "waiting"))
     session.commit()
+    if again:
+        monkeypatch.setattr(messages, "_now", lambda: later)
+        assert messages.try_again(session, closing.public_id, [_rows(session)[0].id], None) == 1
+        session.commit()
     assert len(_pass(session, timedelta(days=2)).sent) == again
     (row,) = _rows(session)
     assert (row.state, row.why) == (("sent", "") if again else ("canceled", "late"))
