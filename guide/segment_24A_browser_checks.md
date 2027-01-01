@@ -129,10 +129,10 @@ Rejected:
 ### Judgment calls — decided
 
 - **The earlier pictures come from running the same steps on the earlier code**, not from opening an address: a page's state is what the steps made it. A step that fails there is not a finding, and a page it never reached is said to have no earlier picture.
-- **What the conventions pass and the looking agent found comes with the sheet, not inside it**, apart from sideways scrolling, which the tool sees. They cite its step numbers and page letters.
+- **What the conventions pass and the looking agent found comes with the sheet, not inside it**, apart from sideways scrolling, which the tool sees. They cite its picture numbers.
 - **No before picture is listed, not failed.** Some steps only look at a page.
 - **Sideways scrolling is listed at the top, and does not make a step differ.** Whether a convention should is the brief's item 3.
-- **The sheet reads straight down** (author, 2027-01-01, after AD7A): one whole picture under another, before then now, desktop then phone, dark mode folded. Side by side, they were small and confusing on a laptop.
+- **The sheet reads straight down** (author, 2027-01-01, after AD7A): always a number, what to look for (one thing or several), the whole picture, and a rule. Before comes ahead of now, desktop ahead of phone, and dark mode is folded. Side by side, pictures were small and confusing on a laptop.
 - **A phone is 390px**, not the 700px `tools/css_parity_check.py` samples, which is there to sit below one breakpoint.
 
 ### Blast radius (measured)
@@ -148,13 +148,13 @@ Taken 2026-12-31 at `7221416a7`.
 ### PR ladder
 
 1. **PR 1 — The sheet, and the looking agent.** Lands: before and after pictures, the changed pages' views, `--base` and the HTML file in `tools/browser_check.py`; the looking agent's rules and the hand-over in the `browser-check` skill. Must not touch: who walks what.
-2. **Two units on both.** No PR. They are Apply Desk's AD7A, then AD7B, which has the new page (author, 2026-12-31). Each unit's `Status` records what only the walk found. *AD7A, closed 2027-01-01: nothing (`applydesk/guide/archive/segment_AD7A_outcomes.md`).*
+2. **Two units on both.** No PR. They are Apply Desk's AD7A, then AD7B, which has the new page (author, 2026-12-31). Each unit's `Status` records what only the walk found. *AD7A, closed 2027-01-01: nothing (`applydesk/guide/archive/segment_AD7A_outcomes.md`).* **For AD7B the author reads only the sheet** (author, 2027-01-01): a walk of it is the author's to choose, and `Status` records what the sheet could not settle. Real email is still checked on Azure.
 3. **PR 2 — The walk becomes optional**, only on the author's ruling. Lands, in this order: the practice document, an annotation to Article IV, `CLAUDE.md` and its twin, the two skills. The author approves the wording before it merges.
 
 ### Definition of done
 
-- `tests/unit/test_browser_check.py` holds that the sheet lists every step, puts those that differ first, and names a step with no before picture; and that a page is shown under how it was, or said to have no earlier picture.
-- Two units' `Status` say what the walk found that the sheet did not.
+- `tests/unit/test_browser_check.py` holds that the sheet gives every picture its number, what to look for and a rule; lists every step, puts those that differ first, and names a step with no before picture; and that a page is shown under how it was, or said to have no earlier picture.
+- AD7A's `Status` says what the walk found that the sheet did not, and AD7B's what the sheet could not settle.
 - The author's ruling is recorded here, with its date.
 - `### Doc impact` section present and current
 - `python3 tools/close_check.py 24A.2` exits 0; any warning adjudicated
