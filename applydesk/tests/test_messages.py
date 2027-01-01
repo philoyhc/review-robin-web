@@ -249,6 +249,20 @@ def test_a_busy_service_ends_the_pass(session: Session, exercise: Exercise) -> N
     assert mailer.asked == 1
 
 
+def test_one_put_back_once_its_exercise_is_archived_does_not_go(
+    session: Session, exercise: Exercise
+) -> None:
+    """Held by a server as it was archived, so not canceled then (cold read)."""
+    _submit(session, exercise)
+    _pass(session, Refusing(AppMailError("throttled", step="send")))
+    exercise.archived_at = datetime.now(UTC)
+    session.commit()
+    assert _pass(session, FakeAppMailer(), datetime.now(UTC) + timedelta(hours=1)) == {
+        "canceled": 1
+    }
+    assert [r.why for r in _rows(session)] == ["archived"]
+
+
 def test_twenty_five_go_in_a_minute_and_the_rest_wait(session: Session, exercise: Exercise) -> None:
     _submit(session, exercise)
     _copies(session, exercise, 29)

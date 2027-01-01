@@ -42,11 +42,12 @@ NO_REPLY = "Please do not reply to this email: nobody reads replies to it."
 
 
 class _Stop(Exception):
-    """The email cannot be written; ``why`` is its key in `messages.WHY`."""
+    """The email is not to go: it cannot be written, or what it says no
+    longer holds. ``why`` is its key in `messages.WHY`."""
 
-    def __init__(self, why: str) -> None:
+    def __init__(self, why: str, state: str = messages.NOT_SENT) -> None:
         super().__init__(why)
-        self.why = why
+        self.why, self.state = why, state
 
 
 def interval() -> float:
@@ -112,8 +113,13 @@ def _claim(session: Session, now: datetime) -> Message | None:
 
 def _written(session: Session, row: Message, base: str) -> AppMessage:
     """The email, its tags filled from how things stand now, and kept on its
-    row as it goes out; `_Stop` where it cannot be."""
+    row as it goes out; `_Stop` where it cannot be. Read afresh: one put back
+    after its exercise was archived was not canceled then."""
+    session.expire_all()
     exercise = session.get_one(Exercise, row.exercise_id)
+    for at, why in ((exercise.deleted_at, "deleted"), (exercise.archived_at, "archived")):
+        if at is not None:
+            raise _Stop(why, messages.CANCELED)
     person = session.get_one(Person, row.person_id)
     row.address = (person.email or "").strip()
     if not row.address:
@@ -178,7 +184,7 @@ def _send(session: Session, row: Message, mailer: AppSender, base: str, now: dat
         message = _written(session, row, base)
         session.commit()  # what is about to go, before it goes
     except _Stop as stop:
-        return _end(session, row, messages.NOT_SENT, stop.why)
+        return _end(session, row, stop.state, stop.why)
     except Exception:
         log.exception("an email could not be written", extra={"event": "applydesk.mail_unwritten"})
         session.rollback()
