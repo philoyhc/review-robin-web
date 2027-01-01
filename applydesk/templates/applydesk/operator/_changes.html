@@ -1,10 +1,25 @@
 {# What changed since applicants were last told (segment AD3, R6): shown on
-   their exercise page as it happens; AD7B emails it. #}
+   their exercise page as it happens, and emailed from here when the operator
+   chooses (segment AD7B, `notices.tell`). Each form names what it lists. #}
+{% set base = '/operator/exercises/' ~ exercise.public_id %}
+{% set off = ' disabled title="Archived: restore the exercise first"' | safe if archived else '' %}
 <section class="card" id="changes" aria-labelledby="ch-h" data-changes>
   <div class="cardhead"><h2 id="ch-h">Changes for applicants</h2></div>
-  <p class="muted">Those concerned see these on their exercise page. Nothing is emailed yet.</p>
+  {% if changes_said %}<p class="nx-said" role="status" data-changes-said>{{ changes_said }}{% if changes_said.startswith("Told:") %} <a href="{{ url(base ~ '/messages') }}">See Messages →</a>{% endif %}</p>{% endif %}
+  {% if untold %}
+  <p class="muted">Those concerned see these on their exercise page. <em>Email everyone concerned</em> sends each person one email, listing only what concerns them.</p>
   <ul class="ap-newer-list">
     {% for c in untold %}<li data-change>{{ c.text }} <span class="muted">· {{ c.when }}{% if c.by %}, by {{ c.by }}{% endif %} · concerns {{ c.people }} {{ "person" if c.people == 1 else "people" }}</span></li>{% endfor %}
   </ul>
-  <div class="btnrow"><button class="btn btn-primary" type="button" disabled title="Emailing these is not built yet" data-changes-send>Email everyone concerned</button><button class="btn btn-secondary" type="button" disabled title="Dismissing these is not built yet" data-changes-none>Nothing to send</button></div>
+  <form class="btnrow" method="post" action="{{ url(base ~ '/changes/email') }}">
+    {% for c in untold %}<input type="hidden" name="change" value="{{ c.mark }}">{% endfor %}
+    <button class="btn btn-primary" type="submit"{{ off }} data-changes-send>Email everyone concerned</button>
+    <button class="btn btn-secondary" type="submit" formaction="{{ url(base ~ '/changes/dismiss') }}"{{ off }} data-changes-none>Nothing to send</button>
+  </form>
+  <script>
+    document.querySelector("[data-changes-none]").addEventListener("click", function (e) {
+      if (!window.confirm("Clear this list without emailing anyone? Those concerned still see the changes on their exercise page.")) e.preventDefault();
+    });
+  </script>
+  {% endif %}
 </section>

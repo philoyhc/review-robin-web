@@ -174,7 +174,7 @@ def _values(
     there is no longer anything to say."""
     application = session.get(Application, row.application_id) if row.application_id else None
     public_id, kind = exercise.public_id, row.kind
-    outcome = change = stage = ""
+    outcome = change = stage = lines = ""
     if kind == "reminder":
         if (
             application is None
@@ -184,6 +184,10 @@ def _values(
             raise _Stop("moot", messages.CANCELED)
         if notices.too_late(session, public_id, row.queued_at, now):
             raise _Stop("late", messages.CANCELED)
+    elif kind == "change":
+        lines = notices.changes_for(session, exercise, int(row.item), row.person_id)
+        if not lines:
+            raise _Stop("unconcerned", messages.CANCELED)
     elif kind != "receipt":
         plan = stages.plan_of(public_id)
         column = next((c for c in plan.columns if c.key == row.item), None)
@@ -210,6 +214,7 @@ def _values(
         "stage_name": stage,
         "outcome": outcome,
         "change": change,
+        "changes": lines,
         "exercise_name": exercise.name or exercise.public_id,
         "application_id": application.public_id if application is not None else "",
         "exercise_url": f"{base}/me/exercises/{exercise.public_id}",

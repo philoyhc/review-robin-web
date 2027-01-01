@@ -50,7 +50,7 @@ has ruled.
 
 | Gate | Left to rule | Stage |
 |---|---|---|
-| G2 | **Ruled 2026-12-30**, and recorded and shown since AD3 (`applydesk/spec/applications.md` "Changes for applicants"). Left to build: the operator sends everything not yet told as **one** email, when they choose, and *Nothing to send* clears the list; a failed send never undoes the change, and Home lists it as not sent, by person, with *Try again* (R6 and R7, `applydesk/guide/archive/segment_AD3_exercise_lifecycle.md`) | AD7B |
+| G2 | **Ruled 2026-12-30**, and recorded and shown since AD3 (`applydesk/spec/applications.md` "Changes for applicants"). *Email everyone concerned* and *Nothing to send* are built; the segment's close strikes this row (R6 and R7, `applydesk/guide/archive/segment_AD3_exercise_lifecycle.md`) | AD7B |
 | G5 | **Ruled 2026-12-31** (`applydesk/guide/segment_AD7B_messages.md`, R1 to R4); left to build: Which mail goes from the operator and which from the notifications mailbox; retries; reminders. IT's half is answered: the mailbox was granted on 2026-12-04 and the host has a sender (`cordware/app_mail.py`) | AD7B |
 | G8 | Blob storage and scanning, with IT; how long anything but a photo is kept. What revoking an invitation does to an application already begun is built (`applydesk/spec/permissions.md` §4), not ruled | Later |
 

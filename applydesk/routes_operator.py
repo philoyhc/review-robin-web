@@ -8,7 +8,7 @@ import json
 import re
 from collections.abc import Callable, Iterable
 from datetime import datetime
-from typing import Any, cast
+from typing import Any, Literal, cast
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -2195,6 +2195,7 @@ def exercise_home(request: Request, exercise_id: str) -> Response:
         ops=home_ops.of(exercise),
         closing=closing.of(exercise, rows),
         untold=changes.untold(exercise.public_id),
+        changes_said=CHANGES_SAID.get(request.query_params.get("changes_said", ""), ""),
         mail_trouble=messages.troubled(exercise.public_id),
         closing_reason=exercise_store.MAX_REASON,
         close_said=CLOSE_SAID.get(request.query_params.get("close_said", ""), ""),
@@ -3297,6 +3298,65 @@ def _try_again(request: Request, exercise_id: str, ids: set[int]) -> Response:
     finally:
         session.close()
     path = f"/operator/exercises/{exercise_id}/messages?{urlencode({'said': said})}"
+    return RedirectResponse(url_path(request, path), status_code=303)
+
+
+#: Home's line after *Changes for applicants*' two buttons (segment AD7B),
+#: by the key its redirect carries.
+CHANGES_SAID: dict[str, str] = {
+    "told": "Told: the emails are queued.",
+    "nobody": "Told. There was nobody to email.",
+    "dismissed": "Cleared. Nobody was emailed.",
+    "stale": "Not done: these changed since the page opened. Look again and retry.",
+    "archived": standing.ARCHIVED.message,
+    "changed": "Not done: someone else changed this exercise at the same moment. Try again.",
+}
+
+
+@router.post("/exercises/{exercise_id}/changes/{act}", name="applydesk_changes")
+async def changes_post(
+    request: Request, exercise_id: str, act: Literal["email", "dismiss"]
+) -> Response:
+    """*Email everyone concerned* or *Nothing to send*, on Home (segment
+    AD7B), for the changes the page listed."""
+    gate.same_site(request)
+    body = await request.body()
+    if len(body) > MAX_BODY:
+        raise HTTPException(status_code=413)
+    marks = parse_qs(body.decode("utf-8", "replace")).get("change", [])
+    return await run_in_threadpool(_changes, request, exercise_id, act, marks)
+
+
+def _changes(request: Request, exercise_id: str, act: str, marks: list[str]) -> Response:
+    exercise = exercise_or_404(exercise_id)
+    identity = current_identity(request)
+    if identity is None:
+        raise HTTPException(status_code=404)
+    session = db.new_session()
+    try:
+        actor = team.actor_for(session, identity)
+        session.commit()  # as `_ops_change`: no person row held while it waits
+        if act == "email":
+            told = notices.tell(session, exercise.public_id, marks, actor.person)
+            said = "told" if told else "nobody"
+        else:
+            notices.dismiss(session, exercise.public_id, marks, actor.person)
+            said = "dismissed"
+        session.commit()
+    except notices.Stale:
+        session.rollback()
+        said = "stale"
+    except email_store.Refused:
+        session.rollback()
+        said = "archived"
+    except (IntegrityError, OperationalError) as error:
+        session.rollback()
+        if not db.lost_a_race(error):
+            raise
+        said = "changed"
+    finally:
+        session.close()
+    path = f"/operator/exercises/{exercise_id}?{urlencode({'changes_said': said})}#changes"
     return RedirectResponse(url_path(request, path), status_code=303)
 
 

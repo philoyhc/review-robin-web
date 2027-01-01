@@ -12,7 +12,7 @@
   <div class="hm-side">
     {% include "applydesk/operator/_details.html" %}
     {% include "applydesk/operator/_operators.html" %}
-    {% if untold %}{% include "applydesk/operator/_changes.html" %}{% endif %}
+    {% if untold or changes_said %}{% include "applydesk/operator/_changes.html" %}{% endif %}
     {% if closing and not archived %}{% include "applydesk/operator/_closing.html" %}{% endif %}
   </div>
 </div>
