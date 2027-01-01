@@ -138,7 +138,7 @@ def put_back(session: Session, occasion: str) -> bool:
     found = session.execute(
         update(Message)
         .where(Message.occasion == occasion, Message.state == CANCELED)
-        .values(state=WAITING, why="", attempts=0, due_at=at, finished_at=None)
+        .values(state=WAITING, why="", attempts=0, queued_at=at, due_at=at, finished_at=None)
         .returning(Message.id)
         .execution_options(synchronize_session=False)
     ).all()

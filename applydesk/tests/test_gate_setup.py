@@ -7,6 +7,7 @@ import re
 
 from fastapi.testclient import TestClient
 
+from applydesk import workflow
 from applydesk.tests._host import host_with
 
 LOBBY = "/applydesk/operator/exercises"
@@ -236,7 +237,9 @@ def test_each_link_between_process_a_gate_and_its_emails_lands() -> None:
     assert f'data-item="gate" data-key="{back[0].split("#gate-")[1]}"' in process
     # Process: Template → for each email Emails lists, each landing.
     to_emails = re.findall(r'class="pc-tpl" href="([^"]+)">Template →</a>', process)
-    ids = re.findall(r'<section class="card em-card" id="([^"]+)"', emails)
+    shown = re.findall(r'<section class="card em-card" id="([^"]+)"', emails)
+    usual = {e.anchor for e in workflow.usual_emails("wa9juxbc2t")}  # not ticked there
+    ids = [i for i in shown if i not in usual]
     assert to_emails and sorted(h.split("#")[1] for h in to_emails) == sorted(ids)
     assert all(h.startswith(f"{base}/emails#") for h in to_emails)
     # Emails: Set on Process → the form's card or the outcome's.

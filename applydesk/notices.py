@@ -362,9 +362,8 @@ def changed(session: Session, exercise: Exercise, found: Iterable[Changed]) -> i
         application_id, person_id = row
         about = (Message.application_id == application_id, Message.item == c.outcome)
         if c.showing:
-            # Held, so none is taken up between this answer and the save.
-            waits = select(Message.id).where(*about, messages.unwritten()).with_for_update()
-            if session.scalars(waits).first() is not None:
+            waits = select(Message.id).where(*about, messages.unwritten())
+            if session.scalar(waits.limit(1)) is not None:
                 continue
         else:
             messages.stop(session, "withdrawn", *about)
