@@ -34,7 +34,7 @@ A **fresh agent**, not the one that built the unit: whoever built it knows what 
    The tool gives the app new databases: its own Postgres 16, as production uses, deleted after the run, or SQLite where the machine has none (`--sqlite` asks for it). It gives the app no settings from the shell or a `.env`, and no way out to mail or the directory. `RRW_CHROMIUM` names a Chromium when Playwright's own is missing.
    Give `ok` a real True or False, with what was seen. A script error, or a request to another host, makes a step differ by itself.
 3. Read the browser prompts in the results: one that no step expects is a finding.
-   `--base` first runs the same steps on the code before the unit, for the pictures only, so that the sheet shows each page as it was beside how it is. Leave it out for a unit that is all new pages, or whose seed the earlier code does not have. It doubles the time.
+   `--base` first runs the same steps on the code before the unit, for the pictures only, so that the sheet shows each page as it was above how it is. Leave it out for a unit that is all new pages, or whose seed the earlier code does not have. It doubles the time.
 4. Look at every screenshot. The script finds what the list asked about; the picture shows what it did not.
 
 ## Writing a step
@@ -73,7 +73,7 @@ Check each finding against the picture, set aside the differences the unit meant
 
 ## Handing over
 
-Send the author `sheet.html`, the **review sheet**: one file with every step, its pictures and each browser prompt, and what to look at first at the top. They answer by step number or page letter. It is on trial (segment 24A Item 2): for two units they read it first and then walk the list as before, and `Status` records what only the walk found. With it, give them:
+Send the author `sheet.html`, the **review sheet**: one file with every step, its pictures and each browser prompt, and what to look at first at the top. It reads straight down, one whole picture under another. They answer by step number or page letter. It is on trial (segment 24A Item 2): for two units they read it first and then walk the list as before, and `Status` records what only the walk found. With it, give them:
 
 - the tally, the database and version the results name, and a row for each step that is not a plain pass, with what was seen;
 - the steps that need them, first;

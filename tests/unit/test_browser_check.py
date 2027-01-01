@@ -188,7 +188,7 @@ def test_the_same_note_is_given_once_with_its_count(tmp_path: Path) -> None:
     assert "browser prompt: shown" in (tmp_path / "sheet.html").read_text().split("<section>")[1]
 
 
-def test_a_page_is_shown_beside_how_it_was(tmp_path: Path) -> None:
+def test_a_page_is_shown_under_how_it_was(tmp_path: Path) -> None:
     def view(step: int, name: str, picture: bytes) -> browser_check.View:
         file = tmp_path / f"{step}-{name}-{picture.decode()}.jpg"
         file.write_bytes(picture)
@@ -201,12 +201,35 @@ def test_a_page_is_shown_beside_how_it_was(tmp_path: Path) -> None:
     was.error = "no such button"
     browser_check.report([one], 1, tmp_path, "SQLite 3", browser_check.Earlier("abc123", [was]))
     lobby, fresh = (tmp_path / "sheet.html").read_text().split("<section>")[2:]
+    assert lobby.index("in dark mode, 2 pictures") < lobby.index("<figure")  # folded
+    assert "A. Lobby. Phone, dark: before<" in lobby  # the caption says which page
     assert lobby.index("dark: before") < lobby.index("dark: now") and "Not every" not in lobby
     assert "dark: before" not in fresh and "Not every picture" in fresh
     # A page there after a step that stopped may be in another state.
     said = "Before is the code at abc123, where step 1 did not finish"
     assert said in (tmp_path / "sheet.html").read_text()
     assert "- B. Fresh: 1-Fresh-new.jpg" in (tmp_path / "results.md").read_text()
+
+
+def test_a_page_reads_straight_down_with_dark_mode_folded(tmp_path: Path) -> None:
+    (tmp_path / "x.jpg").write_bytes(b"picture")
+
+    def run() -> Step:
+        one = _step(1)
+        names = ("Desktop, light", "Phone, light", "Desktop, dark", "Phone, dark")
+        pictures = [browser_check.Picture(name, tmp_path / "x.jpg") for name in names]
+        one.pages.append(browser_check.View("Lobby", 1, pictures))
+        return one
+
+    browser_check.report([run()], 1, tmp_path, "SQLite 3", browser_check.Earlier("abc", [run()]))
+    lobby = (tmp_path / "sheet.html").read_text().split("<section>")[2]
+    shown, folded = lobby.split("<details>")
+    for part, theme in ((shown, "light"), (folded, "dark")):
+        assert re.findall(r"<figcaption>A\. Lobby\. (.*?)</figcaption>", part) == [
+            f"{device}, {theme}: {when}"
+            for device in ("Desktop", "Phone")
+            for when in ("before", "now")
+        ]
 
 
 def test_the_earlier_code_is_the_commits_and_is_deleted(tmp_path: Path) -> None:

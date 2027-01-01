@@ -103,7 +103,7 @@ The run also writes a **review sheet**: one self-contained HTML file the author 
 - **At the top:** each step that differs, is blocked or needs a person, and any page that scrolls sideways.
 - **Each step:** what was done, what was expected, pictures before and after, and the wording of each browser prompt.
 - **Each page the unit changed:** desktop (1280px) and phone (390px), light and dark, and locked and unlocked where it has a lock.
-- **Each of those pages as it was before the unit**, beside how it is, so that a change nobody meant is visible. *(Added 2026-12-31, the author's ruling on the brief's item 5.)*
+- **Each of those pages as it was before the unit**, beside how it is, so that a change nobody meant is visible. *(Added 2026-12-31, the author's ruling on the brief's item 5; above it, not beside it, since 2027-01-01.)*
 
 **A second agent only looks.** After the run, a fresh agent reads the pictures against `spec/ui_elements.md` and says what a person would find wrong or odd. AD3's missing gap was in the run's own pictures, and nobody looked. What it reports is evidence for the author, not a verdict. *(Added with the same ruling.)*
 
@@ -132,6 +132,7 @@ Rejected:
 - **What the conventions pass and the looking agent found comes with the sheet, not inside it**, apart from sideways scrolling, which the tool sees. They cite its step numbers and page letters.
 - **No before picture is listed, not failed.** Some steps only look at a page.
 - **Sideways scrolling is listed at the top, and does not make a step differ.** Whether a convention should is the brief's item 3.
+- **The sheet reads straight down** (author, 2027-01-01, after AD7A): one whole picture under another, before then now, desktop then phone, dark mode folded. Side by side, they were small and confusing on a laptop.
 - **A phone is 390px**, not the 700px `tools/css_parity_check.py` samples, which is there to sit below one breakpoint.
 
 ### Blast radius (measured)
@@ -152,7 +153,7 @@ Taken 2026-12-31 at `7221416a7`.
 
 ### Definition of done
 
-- `tests/unit/test_browser_check.py` holds that the sheet lists every step, puts those that differ first, and names a step with no before picture; and that a page is shown beside how it was, or said to have no earlier picture.
+- `tests/unit/test_browser_check.py` holds that the sheet lists every step, puts those that differ first, and names a step with no before picture; and that a page is shown under how it was, or said to have no earlier picture.
 - Two units' `Status` say what the walk found that the sheet did not.
 - The author's ruling is recorded here, with its date.
 - `### Doc impact` section present and current

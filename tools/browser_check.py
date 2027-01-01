@@ -32,7 +32,7 @@ Writes DIR/results.md, DIR/results.json, DIR/shots/ and DIR/sheet.html, one
 file for the author to read: what to look at first, each step with its pictures
 before and after, then each page `views` was asked for. With `--base COMMIT`,
 the code before the unit, the same steps run first on that code, and each page
-is shown as it was beside how it is; those steps are not checked. A step is *pass* or
+is shown as it was above how it is; those steps are not checked. A step is *pass* or
 *differs* by its `ok` checks, and *differs* too when its page had a script
 error or asked another host for something; *needs a person* when it says so;
 *blocked* when it raised or checked nothing; and *not run* when STEPS.py has no function for
@@ -628,57 +628,40 @@ def report(
 
 SHEET_STYLE = """
 :root{color-scheme:light dark;--line:light-dark(#ccc,#555)}
-body{font:16px/1.5 system-ui,sans-serif;max-width:1200px;margin:0 auto;padding:24px 16px}
+body{font:16px/1.5 system-ui,sans-serif;max-width:1280px;margin:0 auto;padding:24px 16px}
 h1{font-size:26px;margin:0}h2{font-size:19px;margin:0 0 8px}p{margin:0 0 8px}
 section{border-top:1px solid var(--line);padding:24px 0}
 blockquote{margin:0 0 8px;padding:8px 12px;border:1px solid var(--line)}
 .result{font-size:14px;padding:2px 8px;border-radius:4px;white-space:nowrap;
 background:#991b1b;color:#fff}.result.pass{background:#166534}
-.pictures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));
-gap:16px;margin-top:16px}.pictures.view{grid-template-columns:3fr 1fr}
-.pictures.pairs{grid-template-columns:repeat(4,1fr)}
-.pairs figure{grid-column:span 2}.pairs figure.phone{grid-column:span 1}
-figure{margin:0;min-width:0}figure.part{grid-column:1/-1}figcaption{font-size:14px}
-figure button{all:unset;display:block;width:100%;box-sizing:border-box;
-border:1px solid var(--line);cursor:zoom-in}
-figure button:focus-visible{outline:3px solid #2563eb}
-img{display:block;width:100%;max-height:560px;object-fit:cover;object-position:top}
-.part img{max-height:none;width:auto;max-width:100%}
-dialog{max-width:none;max-height:none;width:100vw;height:100vh;padding:0;border:0;overflow:auto}
-dialog img{max-height:none;width:auto;max-width:100%;margin:0 auto}
-@media(max-width:600px){.pictures.view{grid-template-columns:1fr}}
-"""
-SHEET_SCRIPT = """
-const box = document.querySelector("dialog"), large = box.querySelector("img");
-for (const button of document.querySelectorAll("figure button")) button.onclick = () => {
-  const small = button.querySelector("img");
-  large.src = small.src; large.alt = small.alt; box.showModal(); box.scrollTop = 0;
-};
-box.onclick = () => box.close();
+figure{margin:24px 0 0}summary{margin-top:24px;font-weight:600;cursor:pointer}
+figcaption{position:sticky;top:0;background:Canvas;padding:4px 0;font-weight:600}
+img{display:block;width:100%;box-sizing:border-box;border:1px solid var(--line)}
+.phone img{width:520px;max-width:100%}.part img{width:auto;max-width:100%}
 """
 
 
-def _figures(pictures: list[Picture], kind: str = "") -> str:
+def _figures(pictures: list[Picture], of: str = "") -> str:
+    """One under another and whole: side by side they were small and confusing
+    on a laptop (author, 2027-01-01)."""
     shown: list[str] = []
     for picture in pictures:
-        caption = html.escape(picture.caption)
+        caption = html.escape(f"{of}{picture.caption}")
         data = base64.b64encode(picture.file.read_bytes()).decode()
         shape = "part" if picture.part else "phone" if picture.caption.startswith("Phone") else ""
         shown.append(
             f'<figure class="{shape}"><figcaption>{caption}</figcaption>'
-            f'<button aria-label="Enlarge: {caption}">'
-            f'<img alt="{caption}" src="data:image/jpeg;base64,{data}"></button></figure>'
+            f'<img alt="{caption}" src="data:image/jpeg;base64,{data}"></figure>'
         )
-    return f'<div class="pictures{kind}">{"".join(shown)}</div>' if shown else ""
+    return "".join(shown)
 
 
 def _paired(view: View, earlier: list[View]) -> list[Picture]:
-    """Each picture of a page after the same one from before the change, the
-    phones last: they are narrow, so all of them share a row."""
+    """Each picture of a page after the same one from before the change."""
     was = [old for old in earlier if (old.step, old.name) == (view.step, view.name)]
     old = {picture.caption: picture for picture in was[0].pictures} if was else {}
     shown: list[Picture] = []
-    for picture in sorted(view.pictures, key=lambda one: one.caption.startswith("Phone")):
+    for picture in view.pictures:
         if picture.caption in old:
             shown.append(Picture(f"{picture.caption}: before", old[picture.caption].file))
         shown.append(Picture(f"{picture.caption}: now", picture.file))
@@ -723,26 +706,32 @@ def _sheet(
             body += "".join(f"<p><b>Note:</b> {text(note)}</p>" for note in notes)
             body += "<p><b>The browser asked:</b></p>" if item.dialogs else ""
             body += "".join(f"<blockquote>{text(asked)}</blockquote>" for asked in prompts)
-            body += _figures(item.pictures)
+            body += _figures(item.pictures, f"{row['step']}. ")
         body += "</section>"
     for letter, view in _lettered(pages):
         body += f"<section><h2>{letter}. {text(view.name)}</h2>"
         if earlier is None:
-            body += _figures(view.pictures, " view")
+            pictures = view.pictures
         else:
             pictures = _paired(view, earlier.views)
             if len(pictures) < 2 * len(view.pictures):
                 body += "<p>Not every picture has one from before the change: the page is new, "
                 body += "or the steps do not reach it there.</p>"
-            body += _figures(pictures, " pairs")
+        of = f"{letter}. {view.name}. "
+        dark = [picture for picture in pictures if ", dark" in picture.caption]
+        body += _figures([picture for picture in pictures if picture not in dark], of)
+        if dark:
+            body += f"<details><summary>The same in dark mode, {len(dark)} pictures</summary>"
+            body += f"{_figures(dark, of)}</details>"
         body += "</section>"
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width"><title>Review sheet</title>'
         f"<style>{SHEET_STYLE}</style><h1>Review sheet</h1><p>{text(summary)}</p>"
-        "<p>Reply with a step number or page letter and what is wrong. Tall pages are cut short "
-        "here: click a picture to see all of it, and again to close.</p>"
-        f'{body}<dialog><img alt=""></dialog><script>{SHEET_SCRIPT}</script></html>'
+        "<p>Reply with a step number or page letter and what is wrong. Read down: each "
+        "picture is whole, and its caption stays in view as you scroll. Dark mode is folded "
+        "under each page.</p>"
+        f"{body}</html>"
     )
 
 
