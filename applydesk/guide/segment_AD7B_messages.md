@@ -1,6 +1,6 @@
 # Segment AD7B — Messages: Apply Desk sends its email, and says what was sent
 
-**Opened:** 2026-12-31 · **Theme:** the emails operators already write go out, each with a record of whether it went · **Related:** `applydesk/guide/segment_AD7A_outcomes.md` (built first), `applydesk/guide/todo_master.md` (gates G2 and G5), `cordware/app_mail.py`, `guide/segment_24A_browser_checks.md` (Item 2)
+**Opened:** 2026-12-31 · **Theme:** the emails operators already write go out, each with a record of whether it went · **Related:** `applydesk/guide/archive/segment_AD7A_outcomes.md` (built first, closed 2027-01-01), `applydesk/guide/todo_master.md` (gates G2 and G5), `cordware/app_mail.py`, `guide/segment_24A_browser_checks.md` (Item 2)
 
 **Ruled.** The author accepted **R1** to **R9** as recommended (2026-12-31). The author split AD7 in two on 2026-12-31. One review sheet and one walk cover the whole of it.
 
@@ -127,6 +127,7 @@ Then the trial in 24A Item 2, on the whole segment: the agent's run and review s
 ## Open questions
 
 - R1 to R9: ruled 2026-12-31, as recommended.
+- A release waiting for its time, to which Process then adds an email nobody has written: it opens today with that email unwritten, as only *Lock* checks. Hold it, or send without that email? The author, before the rung that sends outcome emails.
 - When to switch the clock on for a server: the author, after the check on Azure.
 
 ## Out of scope

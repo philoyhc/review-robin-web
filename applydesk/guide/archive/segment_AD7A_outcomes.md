@@ -85,11 +85,21 @@ Taken 2026-12-31 at `3172e8c40`.
 
 ## Status
 
-Open.
+**Closed 2027-01-01**, on the author's word. Built as planned, one PR a rung (#4570 to #4574), then two after the browser checks: #4575, five fixes, and #4576, the applicant's results ruled off.
 
-- **R7 storage (rung 4).** The note and next steps are in a table of their own, `outcome_text`, not in columns on `outcome_decision`: a *Pending* result has no decision row, and its note is kept.
-- **Read at a rung boundary.** Rungs 1 to 3 passed 1,500 changed lines, so `diff-reviewer` read them at rung 3. It found a browser test left failing, the default help contact missing from a withdrawn result, and a downgrade that lost when a timed release opened; all fixed there.
-- **R8 at the build (rung 5).** The ticks are two columns on `outcome`; existing outcomes keep the audiences their emails named, so one that emailed evaluators alone keeps reaching evaluators alone. They are fixed with a published stage's settings, and a change is read at the next release. One still to open follows the ticks as Process saves them (R3), after the cold read of rungs 4 and 5.
+Where it differs from the plan:
+
+- **R7's storage.** The note and next steps are in a table of their own, `outcome_text`: a *Pending* result has no decision row, and its note is kept.
+- **R8's ticks** are two columns on `outcome`. Existing outcomes keep the audiences their emails named, so one that emailed evaluators alone still reaches evaluators alone. A change is read at the next release; one still to open follows the ticks as Process saves them (R3).
+- **A correction lists what stays** (#4575). The panel names the note and next steps an applicant will go on reading under a changed result.
+
+**Reads.** `diff-reviewer` read three times. Rungs 1 to 3, past 1,500 lines: a browser test left failing, the help contact missing from a withdrawn result, a downgrade that lost when a timed release opened. Rungs 4 and 5: a release still to open did not follow changed ticks. #4575: a label still over a date that wraps to three lines. All fixed.
+
+**The agent's run** passed seven of nine steps; the two that differed were the list's wording. Two agents looking at its pictures, with the run, gave 27 findings. Five were fixed in #4575; the rest went to the author.
+
+**The author's walk** (24A Item 2's first unit). The author read the review sheet, then walked all nine steps in the app by hand; they passed. **The walk found nothing that the sheet should have shown and did not.** The author's one finding, that an applicant's results ran together, came from a picture in the sheet; the run and both looking agents had passed over it. The author called the trial a success, noting that what a manual check catches is usually something visual, and asked that the sheet be larger and read strictly top to bottom: on a laptop, pictures side by side were small and confusing.
+
+**`spec-writer` at the close** made six small corrections and raised two points. A release that reaches evaluators alone also asks for a reason when changed: kept, and the spec says so. An email Process adds to a release already waiting is not checked, so it can open with that email unwritten: nothing is sent yet, so it goes to AD7B's open questions.
 
 ## PR ladder
 

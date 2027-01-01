@@ -51,7 +51,7 @@ mailbox.
    sent, when it turns the setting on.
 2. **24A — The agent's browser checks.** Item 1, the harness on
    Postgres, is built and owed its close. Item 2, a review sheet that
-   makes the author's walk optional, is being built; its two-unit trial follows. **Plan:**
+   makes the author's walk optional, is built and on trial: its first unit, AD7A, is done, and AD7B is next. **Plan:**
    `guide/segment_24A_browser_checks.md`.
 
 ### Stubs
