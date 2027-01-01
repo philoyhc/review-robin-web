@@ -791,9 +791,11 @@ def results_out(client: TestClient, owner: Person, settings: IdentitySettings) -
     return Made(RESULTS, public_id, made=True)
 
 
-#: When scenario 5's form closes: the reminder, a week before, was due half a
-#: day before the run, which the mail clock still sends.
-CLOSES_IN = timedelta(days=6, hours=12)
+#: When scenario 5's form closes: its reminder, a week before, was due three
+#: hours before the run, which the mail clock still sends. Any earlier and, in
+#: the small hours, it would come before the last draft, begun at 20:00 the day
+#: before, and miss it.
+CLOSES_IN = timedelta(days=6, hours=21)
 
 
 def emails(client: TestClient, owner: Person, settings: IdentitySettings) -> Made:

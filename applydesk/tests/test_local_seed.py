@@ -3,11 +3,24 @@ pages post, as Local Operator; a second run changes nothing."""
 
 from __future__ import annotations
 
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from applydesk import db, local_seed, mail_clock, panels_store, stages, workflow
+from applydesk import (
+    clock,
+    db,
+    local_seed,
+    mail_clock,
+    notices,
+    panels_store,
+    sample_data,
+    stages,
+    workflow,
+)
 from applydesk.lookups import exercise_or_404
 from applydesk.models import Application, Exercise, Message
 from applydesk.tests._host import host_with
@@ -378,6 +391,26 @@ def test_the_emails_scenario_s_go_on_the_first_pass() -> None:
     finally:
         session.close()
     assert {tuple(r) for r in rows} == {("timeline", "sent", 6), ("reminder", "sent", 2)}
+
+
+def test_the_emails_scenario_s_drafts_are_reminded_at_any_hour() -> None:
+    """Made just after midnight, its reminder is still due after each draft
+    was begun (failed in CI at 00:00 Singapore time)."""
+    made = next(m for m in local_seed.seed_local() if m.name == local_seed.EMAILS)
+    zone = ZoneInfo(sample_data.DEFAULT_TIMEZONE)
+    session = db.new_session()
+    try:
+        begun = session.scalars(
+            select(Application.started_at)
+            .join(Exercise)
+            .where(Exercise.public_id == made.public_id, Application.state == "draft")
+        ).all()
+    finally:
+        session.close()
+    assert len(begun) == 2
+    for at in (clock.aware(b).astimezone(zone) for b in begun):
+        midnight = datetime.combine(at.date() + timedelta(days=1), time(), zone)
+        assert at <= midnight + local_seed.CLOSES_IN - notices.BEFORE
     client = TestClient(host_with(("applydesk",))[0])
     client.cookies.set("cordware_fake_as", "alt")
     page = client.get(f"/applydesk/me/exercises/{made.public_id}").text
