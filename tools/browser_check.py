@@ -33,7 +33,10 @@ Writes DIR/results.md, DIR/results.json, DIR/shots/ and DIR/sheet.html, one
 file for the author to read: what to look at first, then each picture in walking
 order, always as its number, what to look for in it, the picture, a rule. With `--base COMMIT`,
 the code before the unit, the same steps run first on that code, and each page
-is shown as it was, then as it is; those steps are not checked. A step is *pass* or
+is shown as it was, then as it is; those steps are not checked. With `--pages START`
+as well, the pages that links reach from START are measured on both, before the
+steps, and every difference is listed and shown (`tools/page_survey.py`): the pages
+the unit did not mean to change should have none. A step is *pass* or
 *differs* by its `ok` checks, and *differs* too when its page had a script
 error, asked another host for something or broke a convention
 (`tools/page_conventions.py`: its buttons, on every page that loads, at each
@@ -53,6 +56,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -69,12 +73,14 @@ from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
+from textwrap import shorten
 from typing import TYPE_CHECKING, Any
 
 import page_conventions
+import page_survey
 
 if TYPE_CHECKING:
-    from playwright.sync_api import Dialog, Locator, Page, Route, ViewportSize
+    from playwright.sync_api import Browser, Dialog, Locator, Page, Route, ViewportSize
 
 REPO = Path(__file__).resolve().parents[1]
 CLOSED = "http://127.0.0.1:9"
@@ -128,6 +134,7 @@ class View:
     #: By caption, how far the page scrolls sideways.
     sideways: dict[str, int] = field(default_factory=dict[str, int])
     look: list[str] = field(default_factory=list[str])
+    address: str = ""
 
 
 def _listed(look: str | Sequence[str]) -> list[str]:
@@ -231,9 +238,9 @@ class Step:
             raise ValueError(f"two views called {name}: each needs a name of its own")
         if not _listed(look):
             raise ValueError(f"{name}: say what to look for")
-        view = View(name, self.number, look=_listed(look))
-        self.pages.append(view)
         address = self.page.url
+        view = View(name, self.number, look=_listed(look), address=address)
+        self.pages.append(view)
         self.viewing = True
         try:
             for theme in ("light", "dark"):
@@ -467,6 +474,19 @@ def _run(args: list[str], env: dict[str, str], cwd: Path) -> None:
         raise CannotRun(f"{shlex.join(args)} failed:\n{(done.stderr or done.stdout)[-2000:]}")
 
 
+def seeding(env: dict[str, str], out: Path) -> dict[str, str]:
+    """The environment a seed runs in: the public IDs it draws are the same each
+    time, and the sample answers that hang on them, so that two runs compare.
+    The app itself still draws its own."""
+    folder = out / "seeding"
+    folder.mkdir(exist_ok=True)
+    (folder / "sitecustomize.py").write_text(
+        "import random, secrets, sys\n"
+        "secrets.choice = random.Random(' '.join(sys.orig_argv[1:])).choice\n"
+    )
+    return env | {"PYTHONPATH": os.pathsep.join((str(folder), env["PYTHONPATH"]))}
+
+
 @contextmanager
 def serving(out: Path, seeds: list[str], urls: dict[str, str], tree: Path = REPO) -> Generator[str]:
     """The app, migrated and seeded, on a free port. It runs from ``out``, so
@@ -476,7 +496,7 @@ def serving(out: Path, seeds: list[str], urls: dict[str, str], tree: Path = REPO
     for chain in CHAINS:
         _run(["-m", "alembic", "-c", chain, "upgrade", "head"], env, tree)
     for seed in seeds:
-        _run(shlex.split(seed), env, out)
+        _run(shlex.split(seed), seeding(env, out), out)
     port = free_port()
     base = f"http://127.0.0.1:{port}"
     # An email written with no request names its links by this.
@@ -508,9 +528,48 @@ def _answers(base: str) -> bool:
     return True
 
 
+@contextmanager
+def chromium() -> Generator[Browser]:
+    from playwright.sync_api import Error, sync_playwright
+
+    with sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch(
+                executable_path=os.environ.get("RRW_CHROMIUM") or None,
+                # Not `proxy=`, which would send this machine's own address there too.
+                args=[f"--proxy-server={CLOSED}"],
+            )
+        except Error as exc:
+            why = exc.message.splitlines()[0]
+            raise CannotRun(f"no Chromium; set RRW_CHROMIUM to one. {why}") from exc
+        yield browser
+        browser.close()
+
+
+def survey(base: str, out: Path, starts: list[str]) -> page_survey.Survey:
+    """The pages links reach from ``starts``, as they are before any step."""
+    if not starts:
+        return page_survey.Survey()
+    with chromium() as browser:
+        context = browser.new_context()
+        context.set_default_timeout(15000)
+        context.route(
+            "http*://**/*",
+            lambda route: (
+                route.continue_() if route.request.url.startswith(base + "/") else route.abort()
+            ),
+        )
+        try:
+            found = page_survey.survey(context.new_page(), base, starts, out / "pages")
+        except page_survey.NotReached as exc:
+            raise CannotRun(f"--pages: {exc}") from exc
+    print(f"     {len(found.pages)} pages measured", flush=True)
+    return found
+
+
 def drive(base: str, out: Path) -> list[Step]:
     """Every registered step in order, in one signed-in browser window."""
-    from playwright.sync_api import Error, sync_playwright
+    from playwright.sync_api import Error
 
     done: list[Step] = []
 
@@ -538,16 +597,7 @@ def drive(base: str, out: Path) -> list[Step]:
         page.on("dialog", answer)
         page.on("pageerror", lambda error: done[-1].script_errors.append(str(error)))
 
-    with sync_playwright() as playwright:
-        try:
-            browser = playwright.chromium.launch(
-                executable_path=os.environ.get("RRW_CHROMIUM") or None,
-                # Not `proxy=`, which would send this machine's own address there too.
-                args=[f"--proxy-server={CLOSED}"],
-            )
-        except Error as exc:
-            why = exc.message.splitlines()[0]
-            raise CannotRun(f"no Chromium; set RRW_CHROMIUM to one. {why}") from exc
+    with chromium() as browser:
         context = browser.new_context(viewport=DESKTOP, device_scale_factor=2)
         context.set_default_timeout(8000)
         context.route("http*://**/*", refuse)
@@ -570,7 +620,6 @@ def drive(base: str, out: Path) -> list[Step]:
                 with suppress(Error):
                     current.stopped()
             print(f"{number:>3}  {current.result}  {title}", flush=True)
-        browser.close()
     return done
 
 
@@ -607,6 +656,7 @@ class Earlier:
 
     commit: str
     done: list[Step]
+    survey: page_survey.Survey = field(default_factory=page_survey.Survey)
 
     @property
     def views(self) -> list[View]:
@@ -625,20 +675,94 @@ def earlier_run(given: argparse.Namespace, out: Path) -> Earlier:
     on databases of their own. A step that fails there is not a finding."""
     folder = out / "earlier"
     (folder / "shots").mkdir(parents=True)
-    print(f"on the code at {given.base}, for the pictures only:")
+    print(f"on the code at {given.base}, to compare with:")
     try:
         with (
             code_at(given.base, folder / "code") as tree,
             databases(folder, sqlite=given.sqlite) as (urls, _),
             serving(folder, given.seed, urls, tree) as base,
         ):
-            return Earlier(given.base, drive(base, folder))
+            surveyed = survey(base, folder, given.pages)
+            return Earlier(given.base, drive(base, folder), surveyed)
     except CannotRun as exc:
         raise CannotRun(f"on the earlier code (leave --base out to go without it): {exc}") from exc
 
 
+class Others:
+    """Every page reached by links, against itself on the code before the unit."""
+
+    def __init__(self, was: page_survey.Survey, now: page_survey.Survey, done: list[Step]) -> None:
+        self.was, self.now = was, now
+        self.same, self.differences, self.alone = page_survey.compare(was, now)
+        #: The pages a step showed, by their own address: the run's data is one.
+        self.shown = {
+            re.sub(r"^https?://[^/]+|#.*", "", view.address): view.name
+            for item in done
+            for view in item.pages
+        }
+        self.left = now.left + [f"{why} (before)" for why in was.left if why not in now.left]
+
+    def _on(self, one: page_survey.Difference) -> str:
+        """Each page a difference is on, the elements there, and its step's name."""
+        said: list[str] = []
+        for name, elements in one.pages.items():
+            some = f" at {', '.join(elements)}" if any("“" in e for e in elements) else ""
+            meant = self.shown.get(self.now.pages[name].address)
+            said.append(name + some + (f", shown above as {meant}" if meant else ""))
+        return "; ".join(said)
+
+    def __str__(self) -> str:
+        differ = len({name for one in self.differences for name in one.pages})
+        return (
+            f"Of {len(self.now.pages)} pages reached by links, {len(self.same)} are as they were, "
+            f"{differ} differ and {len(self.alone)} are on one side only. "
+            f"{len(self.left)} kinds of link were not measured, or not all: see results.md."
+        )
+
+    @property
+    def lines(self) -> list[str]:
+        return [
+            "",
+            "## Every page, against the code before",
+            "",
+            str(self),
+            "",
+            *(f"- Differs. {one}. On {self._on(one)}" for one in self.differences),
+            *(f"- {name}" for name in self.alone),
+            *(f"- Not measured: {why}" for why in self.left),
+            *(f"- Same: {name}" for name in self.same),
+        ]
+
+    def entries(self) -> list[Entry]:
+        """Pages that between them show every difference, each as it was and as
+        it is, under all that differs on it."""
+        shown: dict[tuple[str, int], None] = {}
+        for one in self.differences:
+            if not any((name, one.width) in shown for name in one.pages):
+                shown[next(iter(one.pages)), one.width] = None
+        entries: list[Entry] = []
+        for name, width in shown:
+            here = [str(one) for one in self.differences if name in one.pages]
+            meant = [
+                "Whether this was meant: " + shorten(one, 400, placeholder=" … (all in results.md)")
+                for one in here
+            ]
+            for side, pages, look in (
+                ("before", self.was.pages, ["How it was, to compare with the next picture"]),
+                ("now", self.now.pages, meant),
+            ):
+                picture = Picture(f"{name}: {side}", pages[name].pictures[width], look=look)
+                entries.append(Entry(0, picture.caption, picture.look, picture))
+        return entries
+
+
 def report(
-    done: list[Step], of: int, out: Path, database: str, earlier: Earlier | None = None
+    done: list[Step],
+    of: int,
+    out: Path,
+    database: str,
+    earlier: Earlier | None = None,
+    others: Others | None = None,
 ) -> bool:
     """Writes the results; true when nothing differs, blocks or is missing."""
     found = {item.number: item for item in done}
@@ -672,18 +796,20 @@ def report(
         lines.append(
             "| " + " | ".join(str(c).replace("|", "\\|").replace("\n", " ") for c in cells) + " |"
         )
-    entries = _entries(rows, found, earlier)
+    entries = _entries(rows, found, earlier) + (others.entries() if others else [])
     if any(entry.picture for entry in entries):
         lines += ["", "Pictures, by their number in the sheet:", ""]
     lines += [
-        f"- {n}. Step {entry.step}. {entry.caption}: {os.path.relpath(entry.picture.file, out)}"
+        f"- {n}. {f'Step {entry.step}. ' if entry.step else ''}{entry.caption}: "
+        f"{os.path.relpath(entry.picture.file, out)}"
         for n, entry in enumerate(entries, 1)
         if entry.picture
     ]
+    lines += others.lines if others else []
     (out / "results.md").write_text("\n".join(lines) + "\n")
     (out / "results.json").write_text(json.dumps(rows, indent=1))
     sheet = out / "sheet.html"
-    sheet.write_text(_sheet(rows, found, summary, entries))
+    sheet.write_text(_sheet(rows, found, summary, entries, others))
     size = sheet.stat().st_size / 1_000_000
     print(f"{summary} {out / 'results.md'}")
     print(f"For the author: {sheet} ({size:.1f} MB)")
@@ -767,7 +893,11 @@ def _page_entries(view: View, earlier: Earlier | None) -> list[Entry]:
 
 
 def _sheet(
-    rows: list[dict[str, Any]], found: dict[int, Step], summary: str, entries: list[Entry]
+    rows: list[dict[str, Any]],
+    found: dict[int, Step],
+    summary: str,
+    entries: list[Entry],
+    others: Others | None = None,
 ) -> str:
     """The run as one file with its pictures inside, for the author to read.
     Always the same: a number, what to look for, the picture, a rule (author,
@@ -791,6 +921,8 @@ def _sheet(
             and not (which == "after" and item.pages)
         ]
         first += [f"No {which} picture: step {', '.join(bare)}"] if bare else []
+    if others:
+        first += [str(others), *others.alone]
     body = "".join(f"<li>{text(line)}</li>" for line in first) or "<li>Nothing.</li>"
     body = f"<h2>To look at first</h2><ul>{body}</ul><hr>"
     by_step = {row["step"]: row for row in rows}
@@ -804,6 +936,12 @@ def _sheet(
             body += f"<details><summary>{text(entry.page.name if entry.page else '')}, in dark mode"
             body += "</summary>"
             folding = True
+        if not entry.step:  # a page no step is about
+            body += f"<section><h2>{number}. {text(entry.caption)}</h2><p><b>Look for:</b></p><ul>"
+            body += "".join(f"<li>{text(look)}</li>" for look in entry.look) + "</ul>"
+            body += _image(entry.picture, entry.caption) if entry.picture else ""
+            body += "</section><hr>"
+            continue
         row = by_step[entry.step]
         mark = "result pass" if row["result"] == PASS else "result"
         body += f"<section><h2>{number}. {text(entry.caption)}</h2>"
@@ -870,8 +1008,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True, help="an empty folder for the run")
     parser.add_argument("--seed", action="append", default=[], help="arguments to python")
     parser.add_argument("--base", help="the commit before the unit, for its pages as they were")
+    parser.add_argument(
+        "--pages",
+        action="append",
+        default=[],
+        metavar="START",
+        help="with --base: compare the pages links reach from this address",
+    )
     parser.add_argument("--sqlite", action="store_true", help="even where Postgres 16 is there")
     given = parser.parse_args(argv)
+    if given.pages and given.base is None:
+        parser.error("--pages compares with the code at --base: give that too")
     # A stopped run still stops its servers and deletes its Postgres.
     signal.signal(signal.SIGTERM, _stopped)
     try:
@@ -887,11 +1034,13 @@ def main(argv: list[str] | None = None) -> int:
             databases(out, sqlite=given.sqlite) as (urls, database),
             serving(out, given.seed, urls) as base,
         ):
+            surveyed = survey(base, out, given.pages)
             done = drive(base, out)
+            others = Others(earlier.survey, surveyed, done) if earlier and given.pages else None
     except CannotRun as exc:
         print(f"could not run: {exc}", file=sys.stderr)
         return 2
-    return 0 if report(done, given.of, out, database, earlier) else 1
+    return 0 if report(done, given.of, out, database, earlier, others) else 1
 
 
 if __name__ == "__main__":

@@ -309,11 +309,12 @@ reject it.
   test, lint and type gates are owed on every push.
 - **The agent runs the browser checklist first** (the `browser-check`
   skill): once per closing unit that changes what a person sees, after its
-  last build rung and before the author is handed the list, headless and on a
-  throwaway local copy (`tools/browser_check.py`). It hands over the review
-  sheet, what differed and what needs a person, and ticks no register row.
-- **The author reads the sheet; walking the list is their choice** (ruled
-  2027-01-02). Still done by hand: anything on Azure, a new page or flow
+  last build rung, headless and on a throwaway local copy
+  (`tools/browser_check.py`). It hands over the review sheet, what differed
+  and what needs a person, and ticks no register row. The skill says how
+  much is checked for each kind of unit.
+- **The author reads the sheet before the unit closes; walking the list is
+  their choice** (ruled 2027-01-02). Still done by hand: anything on Azure, a new page or flow
   once, and any step the sheet could not show. Name those when handing over.
 - End-to-end verification is the author's: layout, in-browser behavior and
   redirects from the sheet or locally; real Easy Auth, deployed
