@@ -116,8 +116,10 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   Local Operator, which asks first, and are left an operator. *Leave* then
   lands them on the Lobby without it.
 - [ ] **Archived.** Back as Local Operator, *Purge and archive* it and open
-  it from *Go to Archive*: Home says it is read-only, *Unlock* is disabled,
-  and a move on *Owners and operators* is refused.
+  it from *Go to Archive* (one published is closed or reverted first): Home
+  says it is read-only, and *Unlock* and every button on *Owners and
+  operators* are disabled. *Add* in a tab opened before the archive gets a
+  *Not saved* page saying why.
 
 ## Sitting 2: the samples
 

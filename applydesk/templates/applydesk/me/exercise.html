@@ -68,7 +68,7 @@
   {% for r in reviewing %}
   <h3 class="me-review-gate">{{ r.gate.label or "Gate " ~ r.gate.number }}</h3>
   <ul class="me-review-list">
-    {% for d in r.dossiers %}<li><a href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}" data-me-review-dossier>{{ d.public_id }}</a>{% if not exercise.blind %} <span class="muted">{{ d.name }}</span>{% endif %}</li>{% endfor %}
+    {% for d in r.dossiers %}<li><a href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}" data-me-review-dossier><code>{{ d.public_id }}</code></a>{% if not exercise.blind %} <span class="muted">{{ d.name }}</span>{% endif %}</li>{% endfor %}
   </ul>
   {% endfor %}
   {# A past evaluator's dossiers, opened again by a released outcome
@@ -77,7 +77,7 @@
   {% for r in reopened %}
   <h3 class="me-review-gate">{{ r.gate.label or "Gate " ~ r.gate.number }}</h3>
   <ul class="me-review-list">
-    {% for d in r.dossiers %}<li><a href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}" data-me-review-dossier>{{ d.public_id }}</a>{% if not exercise.blind %} <span class="muted">{{ d.name }}</span>{% endif %}</li>{% endfor %}
+    {% for d in r.dossiers %}<li><a href="{{ url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) }}" data-me-review-dossier><code>{{ d.public_id }}</code></a>{% if not exercise.blind %} <span class="muted">{{ d.name }}</span>{% endif %}</li>{% endfor %}
   </ul>
   {% endfor %}
 </section>

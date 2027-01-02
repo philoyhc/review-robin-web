@@ -581,8 +581,9 @@ stated here.
   - **An archived exercise is read-only** until restored (the author,
     2026-11-22), as Review Robin's archived sessions are. Its pages open, and
     Home says it is archived, linking to the Archive, with Details' *Unlock*
-    and the *Owners and operators* buttons disabled. Every post to its pages is refused with a 409 by the operator
-    router's gate (`gate.require_exercise_operator`). The Lobby panel's
+    and the *Owners and operators* buttons disabled, *Add operator* included. Every post to its pages is refused with a 409 by the operator
+    router's gate (`gate.require_exercise_operator`); a form sent from a page
+    left open gets a *Not saved* page saying why, linking Exercise Home. The Lobby panel's
     *Save* and tag actions refuse it too. Review Robin also offers *Delete*
     on its archived page; Apply Desk deletes only from the Lobby, so an
     archived exercise is restored before it is deleted.
@@ -1186,7 +1187,8 @@ archived exercise has no such card.
 - **A closed exercise is read-only for its operators**: every page still opens
   and every download still works, under a line saying *Exercise closed*, and any
   change is refused (`applydesk/standing.py`, asked by each operator's store under its lock,
-  and by the pages' own check). *Duplicate settings only* still copies it, and Messages'
+  and by the pages' own check, which answers a form from a page left open as for
+  an archived one, above, with *Owners and operators* disabled alike). *Duplicate settings only* still copies it, and Messages'
   *Try ticked again*, *Post* and *Take down* and Home's two buttons for *Changes for
   applicants* still work.
 - Its application form is *Closed* with it and cannot be opened; nobody can start,
@@ -1280,7 +1282,8 @@ include.
   as an evaluator. With no stage *Shown to candidates* its timeline is the
   entries alone, in day order.
 - **Layouts**: *Horizontal*, a bar of equal-width segments each heading its
-  stage's column, the current one filled to today; *Vertical*, a date gutter
+  stage's column, the current one filled to today, the marker's label kept
+  within the bars; *Vertical*, a date gutter
   and a spine through each stage's node, items beside it, the marker's label
   clear of the dates. The switch is per
   viewer, operator or applicant, in `localStorage` `applydesk-timeline`

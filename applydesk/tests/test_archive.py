@@ -76,6 +76,21 @@ def test_an_archived_exercise_opens_but_cannot_be_changed() -> None:
     assert details.status_code == 409 and "restore it" in details.json()["detail"]
     operators = client.post(f"{LOBBY}/wa9juxbc2t/operators/add", data={"person_id": "1"})
     assert operators.status_code == 409
+    # *Add operator* is disabled with the other moves, its search not offered.
+    assert "data-ops-add-off" in home.text and "data-ops-add>" not in home.text
+
+
+def test_a_form_sent_from_a_page_left_open_gets_a_page() -> None:
+    """A browser's form is answered by a page saying why and leading back, a
+    script's fetch by the same words as JSON."""
+    _archive("wa9juxbc2t", datetime(2026, 11, 20, 1, 0, tzinfo=UTC))
+    path = f"{LOBBY}/wa9juxbc2t/operators/add"
+    page = _client().post(path, data={"person_id": "1"}, headers={"accept": "text/html,*/*"})
+    assert page.status_code == 409 and "<h1>Not saved</h1>" in page.text
+    assert "Archived: restore it to change it." in page.text
+    assert f'href="{LOBBY}/wa9juxbc2t">Back to Exercise Home' in page.text
+    fetched = _client().post(path, data={"person_id": "1"})
+    assert fetched.json() == {"detail": "Archived: restore it to change it."}
 
 
 def test_the_panel_refuses_an_archived_exercise_too() -> None:
