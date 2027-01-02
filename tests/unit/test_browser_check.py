@@ -153,11 +153,14 @@ class _Page:
         self.status, self.ok = status, status < 400
         self.width = 1280
         self.widths_pictured: list[int] = []
+        self.breaks: list[str] = []
 
     def set_viewport_size(self, size: dict[str, int]) -> None:
         self.width = size["width"]
 
     def evaluate(self, script: str, _given: object = None) -> object:
+        if script == browser_check.page_conventions.CONVENTIONS:
+            return list(self.breaks)
         return 0 if "scrollWidth" in script else [0, 0]
 
     def goto(self, _address: str) -> None: ...
@@ -178,6 +181,19 @@ def test_a_page_that_does_not_load_again_is_not_pictured_as_fine(tmp_path: Path)
     with pytest.raises(RuntimeError, match="answered 404"):
         one.views("The Lobby", "The row")
     assert not one.pages[0].pictures
+
+
+def test_what_only_a_view_opens_is_asked_what_it_breaks(tmp_path: Path) -> None:
+    page = _Page(200)
+    one = Step(1, "A step", cast("browser_check.Page", page), "http://app", tmp_path)
+    one.ok("shown", True)
+
+    def ready() -> None:
+        page.breaks = ["Delete is live before its tick"]
+
+    one.views("The Lobby", "The row", ready)
+    assert one.conventions == ["Delete is live before its tick (/x)"]
+    assert one.result == DIFFERS
 
 
 def test_a_view_that_fails_is_pictured_as_it_failed_and_the_page_put_back(tmp_path: Path) -> None:

@@ -243,6 +243,7 @@ class Step:
                     self._load(address)
                     if ready:
                         ready()
+                    self.broke(page_conventions.broken(self.page))
                     caption = f"{device}, {theme}"
                     file = self.shots / (
                         f"view-{self.number:02d}-{len(self.pages)}-{device}-{theme}.jpg".lower()
