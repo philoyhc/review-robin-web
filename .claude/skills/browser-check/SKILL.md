@@ -55,12 +55,14 @@ A **fresh agent**, not the one that built the unit: whoever built it knows what 
 
 ## Beside the list
 
-The run asks every page what a list forgets to: whether a red or amber button is live before its tick or before *Unlock*, and whether the page scrolls sideways at 1280 or 700 px (`tools/page_conventions.py`). The results list each as *breaks a convention*. Where the page is right, because the design keeps that button outside its lock, the page says so with `data-outside-lock` (`spec/ui_elements.md` §4); never work round it in the steps file.
+The run asks every page what a list forgets to: whether a red or amber button is live before its tick or before *Unlock*, and, on the page each step ends on, whether it scrolls sideways at 1280 or 700 px (`tools/page_conventions.py`). The results list each as *breaks a convention*. Where the page is right, because the design keeps that button outside its lock, the page says so with `data-outside-lock` (`spec/ui_elements.md` §4); never work round it in the steps file.
 
 What a program cannot read is still yours to check, on each page the unit changed:
 
 - there is a gap between a list or card and what follows it;
-- an ordinary button that belongs to a lock is off until *Unlock*.
+- an ordinary button that belongs to a lock is off until *Unlock*;
+- a button that waits for a tick the program does not pair with it is off until the tick (the head of `tools/page_conventions.py` says which pairs it reads);
+- a page that no step ends on does not scroll sideways.
 
 ## The agent that only looks
 

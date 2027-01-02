@@ -49,10 +49,9 @@ mailbox.
    reminder already past due on every open session in one pass, after
    operators may have reminded by hand: 14G marks those skipped, not
    sent, when it turns the setting on.
-2. **24B — Conventions as code, and keeping what a run learns.** Items 3
-   and 4 of the practice update. **Plan:**
-   `guide/segment_24B_conventions_and_learnings.md`; what follows it:
-   `guide/practice_update_dec2026.md`.
+2. **The practice update of December 2026.** Items 1 to 4 are done; 5c to
+   5e and 8 wait for the author's rulings, and 6 and 7 are not started.
+   **Plan:** `guide/practice_update_dec2026.md`.
 
 ### Stubs
 

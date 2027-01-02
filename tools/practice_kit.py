@@ -107,7 +107,8 @@ MANIFEST: tuple[tuple[str, str, str, str], ...] = (
         "tests/browser/test_page_conventions.py",
         "adapt",
         "",
-        "each of those rules on a fault and on its fix; drop the test of RRW's own page",
+        "each of those rules on a fault and on its fix; drop the test of RRW's own page"
+        " with its imports, and supply a `browser` fixture",
     ),
     (
         ".claude/hooks/session-start.sh",

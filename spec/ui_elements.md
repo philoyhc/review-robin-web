@@ -291,7 +291,7 @@ to CSS classes.
 > card covers the page outside its cards. A button the design keeps
 > usable while its lock is shut carries `data-outside-lock`. It changes
 > nothing on the page; it tells a browser run that this is meant
-> (`tools/page_conventions.py`, which reads this rule and the tick above).
+> (`tools/page_conventions.py`, which checks this rule and the tick above).
 >
 > **`data-exclusive-tick="{group}"`** makes ticks mutually exclusive:
 > ticking a box unticks the others of its group within the same form, and

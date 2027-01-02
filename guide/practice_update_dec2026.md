@@ -12,8 +12,8 @@ The overall plan. Each row is built through a plan or a PR of its own; this file
 |---|---|---|
 | 1 | The agent runs the browser checklist first, in a fresh agent | **Done** 2026-12-31 (#4563) |
 | 2 | The run uses Postgres 16, as production does | **Done** 2026-12-31 (#4565; 24A Item 1) |
-| 3 | Conventions as code | **Next**: segment 24B |
-| 4 | Keep what a run learns | **Next**: segment 24B |
+| 3 | Conventions as code | **Done** 2027-01-02 (#4589; 24B) |
+| 4 | Keep what a run learns | **Done** 2027-01-02 (#4590; 24B) |
 | 5a | A review sheet the author reads | **Done** (#4566, #4578; 24A Item 2) |
 | 5b | A second agent that only looks at the pictures | **Done** (#4566; 24A Item 2) |
 | 5 | The author's walk is optional | **Ruled and done** 2027-01-02 (#4586; 24A Item 2) |
@@ -29,8 +29,6 @@ The overall plan. Each row is built through a plan or a PR of its own; this file
 
 ## What is left, and when each is done
 
-- **3. Conventions as code.** The run checks, on every page a step visits, the conventions of `spec/ui_elements.md` that can be read by a program: a button that needs a tick is off until the tick, a control that belongs to a lock is off until *Unlock*, and a narrow page does not scroll sideways. What breaks one makes the step differ, listed apart from the step's own checks. The gap between a list and what follows stays with whoever looks (Article VI). *Done when* the check fails on a known past fault and passes on the fixed page, and the skill lists only the conventions left to a person.
-- **4. Keep what a run learns.** Shared helpers for the moves every list repeats, committed, while steps files stay uncommitted; a journey that matters again becomes a browser test; and guidance on writing a checklist, in the register's header. *Done when* a list has been run with the helpers, and one journey from AD3 is a browser test.
 - **5c to 5e.** The agent's recommendation: 5c with `tools/css_parity_check.py`, 5d as the brief has it, and for 5e, keep the look before each unit closes, because a layout mistake on `main` is built on.
 
   | Kind of unit (5d) | The agent | The author |

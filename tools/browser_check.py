@@ -36,8 +36,8 @@ the code before the unit, the same steps run first on that code, and each page
 is shown as it was, then as it is; those steps are not checked. A step is *pass* or
 *differs* by its `ok` checks, and *differs* too when its page had a script
 error, asked another host for something or broke a convention
-(`tools/page_conventions.py`, asked of every page that loads, at each picture and
-at the step's end); *needs a person* when it says so;
+(`tools/page_conventions.py`: its buttons, on every page that loads, at each
+picture and at the step's end; its width, at the step's end); *needs a person* when it says so;
 *blocked* when it raised or checked nothing; and *not run* when STEPS.py has no function for
 it. Exit 0: all pass or need a person. 1: any other result. 2: could not run.
 

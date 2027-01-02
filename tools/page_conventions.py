@@ -1,6 +1,7 @@
 """The layout conventions a program can read off a page (`spec/ui_elements.md`
 §4, "Delete-confirm standard" and "A lock's own buttons"), for
-`tools/browser_check.py`, which asks at every page and picture of a run.
+`tools/browser_check.py`, which asks about buttons at every page and picture of
+a run, and about width on the page each step ends on.
 
 A rule names only what the page itself shows: a button's role by its class, a
 confirming tick by its key, its `required` or its *Yes, delete* label (which
