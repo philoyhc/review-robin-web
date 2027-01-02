@@ -84,7 +84,7 @@ When stopping: park that PR (leave it open), say exactly what the ruling is with
 ## Finishing — do not close out
 
 Merging is delegated; the close is not. When the queue is empty:
-- Do NOT run the `segment-plan` close (no `tools/close_check.py`, no closing `spec-writer` pass, no `Status`/`Doc impact` close edits), close the tracking issue, or declare the work complete.
+- Do NOT run the `segment-plan` close (no `tools/close_check.py <id>`, no closing `spec-writer` pass, no `Status`/`Doc impact` close edits), close the tracking issue, or declare the work complete.
 - If the unit changed what a person sees, run the `browser-check` skill first. A difference that is plainly a bug goes back through the loop as a new PR; anything else waits for the author.
 - Post a hand-off report:
   - each PR: number, title, class, merged SHA, fix rounds taken
@@ -92,6 +92,7 @@ Merging is delegated; the close is not. When the queue is empty:
   - Codex comments declined, with the reason; PRs merged under the stall rule
   - out-of-scope items noted for later
   - parked PRs and the ruling each needs
+  - **whether a sweep is due**, as printed by `python3 tools/close_check.py --stale 2>&1 | tail -4`. When it is, say so and leave it: the user decides when it runs
   - **review sheet**, with what the `browser-check` skill's "Handing over" lists, the steps still to do by hand first
   - **browser checklist**, for those steps and for a walk if the user chooses one: the pages, flows and roles to exercise at `http://127.0.0.1:8000/reviewrobin/`, the unit's rows in the package's `things_to_check_in_browser.md`, numbered as the `browser-check` skill numbered them (or, with no register, derived from what the merged PRs touched), with that run's results: what differed, and which steps need a person
 - Then wait for the user's answers to the sheet, and any steps they do by hand. Fix anything they find as a new PR through the same loop. Run the close only when they say so.

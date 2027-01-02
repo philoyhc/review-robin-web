@@ -133,7 +133,7 @@ Asked to "update the plan" after a build, do the six things above. Do not regene
 4. **Compact `Status` into the intended-versus-done account, and collapse every answered open question to its answer.** Open, `Status` was a running log and that is what it was for; closed, it is a record, and a record needs the decisions and the divergences rather than the day-by-day path to them. Keep what the ladder became and why, how many `diff-reviewer` reads the closing unit took and what they found, what the `browser-check` run found, decisions confirmed at build, scope that moved, and anything a later reader needs to read the diff. Drop superseded entries, intermediate states, and anything the code or the spec now says better. *Nothing about intent is touched — only the log of getting there.*
 5. **Delete what the close finished from `guide/todo_master.md`**: the segment's queue entry, any stub it shipped or absorbed, any sequencing note that named it. That file holds open work only, so nothing moves to a Done list — the archived plan is the record. An item close deletes only the stubs the item finished. For a segment close, or the last item of one, move the file to `guide/archive/` and add its row to `guide/archive/README.md`. An item close leaves the file in `guide/`.
 
-Do not run the whole-folder sweep at close; that is a separate cadence with a separate reader.
+Do not run the whole-folder sweep at close; that is a separate cadence with a separate reader. Do tell the author whether one is due, as printed by `python3 tools/close_check.py --stale 2>&1 | tail -4`.
 
 ## Style
 
