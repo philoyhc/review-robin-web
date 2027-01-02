@@ -17,19 +17,19 @@ The overall plan. Each row is built through a plan or a PR of its own; this file
 | 5a | A review sheet the author reads | **Done** (#4566, #4578; 24A Item 2) |
 | 5b | A second agent that only looks at the pictures | **Done** (#4566; 24A Item 2) |
 | 5 | The author's walk is optional | **Ruled and done** 2027-01-02 (#4586; 24A Item 2) |
-| 5c | Show that pages a unit did not mean to change are unchanged | Waits for a ruling |
-| 5d | How much is checked, by kind of unit | Waits for a ruling |
-| 5e | When the author looks: at each unit's close, or before a release | Waits for a ruling |
+| 5c | Show that pages a unit did not mean to change are unchanged | Ruled 2027-01-02: accepted; being built |
+| 5d | How much is checked, by kind of unit | Ruled 2027-01-02: accepted; being built |
+| 5e | When the author looks: at each unit's close, or before a release | Ruled 2027-01-02: before each unit closes; being written |
 | 6 | A gate on suppressions that suppress nothing | **Done** 2027-01-02 (#4593) |
 | 7 | Say in each hand-off whether a sweep is due | Not started |
-| 8 | A word budget for `CLAUDE.md` | Not started: needs the author's number |
+| 8 | A word budget for `CLAUDE.md` | Ruled 2027-01-02: 3,000 words; not started |
 | 9 | Count again which defects get through | About the end of January 2027 |
-| 10 | Optional: prove the safety fact of a risky change | Not started; changes `diff-reviewer`'s charter, so it needs a ruling |
-| 11 | Optional: try [Bombadil](https://github.com/antithesishq/bombadil), which explores pages by itself | Not started; only if the author wants it |
+| 10 | Optional: prove the safety fact of a risky change | Not now (2027-01-02) |
+| 11 | Optional: try [Bombadil](https://github.com/antithesishq/bombadil), which explores pages by itself | Not now (2027-01-02) |
 
 ## What is left, and when each is done
 
-- **5c to 5e.** The agent's recommendation: 5c with `tools/css_parity_check.py`, 5d as the brief has it, and for 5e, keep the look before each unit closes, because a layout mistake on `main` is built on.
+- **5c to 5e.** 5c goes into `tools/browser_check.py --base`, because `tools/css_parity_check.py` reads only Review Robin's filter bars. 5d is the table below. 5e keeps the look before each unit closes, because a layout mistake on `main` is built on.
 
   | Kind of unit (5d) | The agent | The author |
   |---|---|---|
