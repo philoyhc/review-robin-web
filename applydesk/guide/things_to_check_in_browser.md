@@ -5,7 +5,7 @@ settle: layout, in-browser behavior and what a page shows. Every PR that
 owes one adds a section here, as Review Robin's register does
 (`guide/things_to_check_in_browser.md`). Tick a row when it is checked;
 once every row in a section is ticked, delete the section, so this file
-lists only what is owed.
+lists only what is owed. That register's header says how to write a check.
 
 Run them locally at `http://127.0.0.1:8000/applydesk/` (`uvicorn`, fake
 auth), as Local Operator, the super-admin. A second person needs no

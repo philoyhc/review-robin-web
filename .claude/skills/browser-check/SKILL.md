@@ -23,7 +23,7 @@ A **fresh agent**, not the one that built the unit: whoever built it knows what 
 
 ## Running it
 
-1. Write a steps file in a scratch folder: one `@step(n, title, expected)` function per numbered step, both in the list's own words. `tools/browser_check.py`'s docstring shows the shape. The file is not committed.
+1. Write a steps file in a scratch folder: one `@step(n, title, expected)` function per numbered step, both in the list's own words. `tools/browser_check.py`'s docstring shows the shape. The file is not committed. Apply Desk's repeated moves (open an exercise, switch person, *Unlock*, move a stage's end) are ready in `applydesk/tests/_pages.py`: `from applydesk.tests import _pages`, and run with `PYTHONPATH=.`. Add a move there when a second list needs it.
 2. Run it:
 
    ```bash
@@ -83,5 +83,7 @@ Send the author `sheet.html`, the **review sheet**: one file, with what to look 
 - wording that was unclear, and anything guessed.
 
 **Do not tick a register row on the strength of this run.** The author ticks, or says to, after reading the sheet or walking; the unit's `Status` says which. Screenshots and results are not committed; at the close, `Status` says in a line what the run found.
+
+**Keep a journey that will matter again.** When the list proves one whose break would hurt, such as an applicant submitting and the operator closing the exercise, offer to add it as a browser test in the form of those already there (`tests/browser/`, or a package's `*_browser.py`), on the shared moves. Not every step: most are about one change, once.
 
 _The fresh agent and the rules for writing a step draw on [pstack](https://github.com/PickleBoxer/pstack) (MIT)._

@@ -11,6 +11,15 @@ delete them once no remaining section points to them.
 **The agent runs a unit's rows first** (the `browser-check` skill), but only
 the author's look ticks one.
 
+**Writing a check**, so that anyone can follow it without the code:
+
+- Name the exact thing to act on: the exercise or session, the row, the
+  button by its label. Not *a submitted row*, if only some will do.
+- Say which control opens what is being checked, if it starts closed.
+- Say when it shows: at once, after a reload, or after how many minutes.
+- Say what must already be true, where a later step is refused without it.
+- Say what should be seen, as something a picture can show.
+
 **Some rows need more than a local run:** an Azure deployment (P5, the
 landing page's gated cards) or the Rehydrate round trip (D28).
 
