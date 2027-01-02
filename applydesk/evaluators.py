@@ -151,6 +151,94 @@ def listed(
     )
 
 
+#: Past this many dossiers, a gate's table has a search and filters.
+LONG = 10
+
+
+@dataclass(frozen=True)
+class Shown:
+    """A dossier's result at an outcome: its value, "" for none;
+    whether it takes the dossier on; and its place among the outcome's
+    values, which a sort goes by."""
+
+    value: str
+    on: bool
+    place: int
+
+
+@dataclass(frozen=True)
+class Listed:
+    """A row of `Table`. Blind, its name and email are empty."""
+
+    public_id: str
+    name: str
+    email: str
+    results: tuple[Shown, ...]
+
+
+@dataclass(frozen=True)
+class Table:
+    """One gate's dossiers on the evaluator's card (author, 2027-01-02),
+    by name, or by Dossier ID in a blind exercise."""
+
+    title: str
+    blind: bool
+    outcomes: tuple[stages.Outcome, ...]
+    rows: tuple[Listed, ...]
+
+    @property
+    def long(self) -> bool:
+        return len(self.rows) > LONG
+
+
+def tables(
+    exercise: sample_data.Exercise, found: Iterable[Reviewing], *, results: bool = False
+) -> tuple[Table, ...]:
+    """``found`` (`listed`) as the card's tables. With ``results``, for the
+    gates reopened, each outcome released to evaluators after the gate is
+    a column: the value each dossier was given there, "" where it has none
+    (not decided, or never reached). Its note and next steps are the
+    applicant's alone."""
+    from applydesk import visibility, visibility_grid
+
+    found = tuple(found)
+    if not found:
+        return ()
+    plan = stages.plan_of(exercise.public_id)
+    cells = {r.dossier.key: r.cells for r in plan.rows}
+    columns = plan.columns
+    released = visibility_grid.released_to(exercise.public_id, visibility.EVALUATORS)
+
+    def result(dossier: stages.Dossier, outcome: stages.Outcome) -> Shown:
+        cell = cells.get(dossier.key, {}).get(outcome.key) if dossier.enterable else None
+        if cell is None or cell.value not in outcome.values:
+            return Shown("", False, len(outcome.values))
+        value = cell.value
+        return Shown(value, value in stages.going_on(outcome), outcome.values.index(value))
+
+    out: list[Table] = []
+    for r in found:
+        after = visibility_grid.gate_at(exercise.public_id, r.gate.key)
+        outcomes = tuple(
+            c
+            for _, at in (released if results else ())
+            if at > after and isinstance(c := columns[at], stages.Outcome)
+        )
+        rows = [
+            Listed(
+                d.public_id,
+                "" if exercise.blind else d.name,
+                "" if exercise.blind else d.email,
+                tuple(result(d, o) for o in outcomes),
+            )
+            for d in r.dossiers
+        ]
+        rows.sort(key=lambda d: (d.name.casefold(), d.public_id))
+        title = r.gate.label or f"Gate {r.gate.number}"
+        out.append(Table(title, exercise.blind, outcomes, tuple(rows)))
+    return tuple(out)
+
+
 @dataclass(frozen=True)
 class Access:
     """Why a viewer opens a dossier: an operator (neither), the gates in
