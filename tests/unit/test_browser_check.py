@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -335,6 +336,47 @@ def test_the_earlier_code_is_the_commits_and_is_deleted(tmp_path: Path) -> None:
         browser_check.code_at("no-such-commit", tmp_path / "code"),
     ):
         pytest.fail("the run went on")
+
+
+def test_pages_no_step_is_about_are_told_and_shown_as_they_were(tmp_path: Path) -> None:
+    shot = tmp_path / "x.jpg"
+    shot.write_bytes(b"picture")
+
+    def surveyed(text: str) -> browser_check.page_survey.Survey:
+        shape = [{"depth": 0, "name": "p", "text": text, "box": [0] * 4, "style": {}}]
+        page = browser_check.page_survey.Surveyed(
+            "/a", {1280: shape, 700: shape}, {1280: shot, 700: shot}
+        )
+        return browser_check.page_survey.Survey({"/a (A)": page})
+
+    one = _step()
+    one.ok("shown", True)
+    one.pages.append(browser_check.View("The A page", 1, address="http://127.0.0.1:1/a"))
+    others = browser_check.Others(surveyed("old"), surveyed("new"), [one])
+    earlier = browser_check.Earlier("abc", [])
+    # A difference is the author's to judge, so it fails nothing.
+    assert browser_check.report([one], 1, tmp_path, "SQLite 3", earlier, others)
+    told = (tmp_path / "results.md").read_text()
+    assert "0 are as they were, 1 differ" in told
+    assert "p “old” became “new”. On /a (A), shown above as The A page" in told
+    sheet = (tmp_path / "sheet.html").read_text()
+    assert sheet.index("/a (A): before") < sheet.index("/a (A): now")
+
+
+def test_a_seed_draws_the_same_ids_each_time(tmp_path: Path) -> None:
+    script = tmp_path / "seed.py"
+    script.write_text("import secrets\nprint([secrets.choice('abcdefgh') for _ in range(30)])")
+    env = browser_check.seeding({"PYTHONPATH": ""}, tmp_path)
+    drawn = [
+        subprocess.run([sys.executable, script], env=env, capture_output=True, text=True).stdout
+        for _ in range(2)
+    ]
+    assert drawn[0] == drawn[1] and "a" in drawn[0]
+
+
+def test_the_pages_are_compared_only_with_an_earlier_commit() -> None:
+    with pytest.raises(SystemExit):
+        browser_check.main(["steps.py", "--of", "1", "--out", "x", "--pages", "/"])
 
 
 def test_the_sheet_reaches_nothing_outside_itself(tmp_path: Path) -> None:

@@ -17,9 +17,9 @@ The overall plan. Each row is built through a plan or a PR of its own; this file
 | 5a | A review sheet the author reads | **Done** (#4566, #4578; 24A Item 2) |
 | 5b | A second agent that only looks at the pictures | **Done** (#4566; 24A Item 2) |
 | 5 | The author's walk is optional | **Ruled and done** 2027-01-02 (#4586; 24A Item 2) |
-| 5c | Show that pages a unit did not mean to change are unchanged | Ruled 2027-01-02: accepted; being built |
-| 5d | How much is checked, by kind of unit | Ruled 2027-01-02: accepted; being built |
-| 5e | When the author looks: at each unit's close, or before a release | Ruled 2027-01-02: before each unit closes; being written |
+| 5c | Show that pages a unit did not mean to change are unchanged | **Done** 2027-01-02 (#4595) |
+| 5d | How much is checked, by kind of unit | **Done** 2027-01-02 (#4595) |
+| 5e | When the author looks: at each unit's close, or before a release | **Done** 2027-01-02 (#4595): before each unit closes |
 | 6 | A gate on suppressions that suppress nothing | **Done** 2027-01-02 (#4593) |
 | 7 | Say in each hand-off whether a sweep is due | **Done** 2027-01-02 (#4594) |
 | 8 | A word budget for `CLAUDE.md` | Ruled 2027-01-02: 3,000 words; not started |
@@ -28,15 +28,6 @@ The overall plan. Each row is built through a plan or a PR of its own; this file
 | 11 | Optional: try [Bombadil](https://github.com/antithesishq/bombadil), which explores pages by itself | Not now (2027-01-02) |
 
 ## What is left, and when each is done
-
-- **5c to 5e.** 5c goes into `tools/browser_check.py --base`, because `tools/css_parity_check.py` reads only Review Robin's filter bars. 5d is the table below. 5e keeps the look before each unit closes, because a layout mistake on `main` is built on.
-
-  | Kind of unit (5d) | The agent | The author |
-  |---|---|---|
-  | Nothing a person sees changed | No browser check | Nothing |
-  | Behavior wired behind an agreed scaffold, no new template or style | Runs the list, sends the sheet | Reads what stands out |
-  | A new or changed surface | Runs, sends the sheet, and a second agent looks | Reads the sheet; walks a new page once |
-  | Something only a deployment shows | Nothing | Checks on Azure |
 
 - **8. The budget.** The number is stated in `CLAUDE.md` and held by a test; procedure moves into skills. About 3,100 words on 2027-01-02.
 - **9. The census.** The 30 most recent fix commits, classified as in September, when 15 were ones only a browser shows; the result goes in `rrw_sdd_in_practice.md` §8.

@@ -104,6 +104,18 @@ MANIFEST: tuple[tuple[str, str, str, str], ...] = (
         "the page rules that run asks; re-point its button classes, tick and lock names",
     ),
     (
+        "tools/page_survey.py",
+        "adapt",
+        "",
+        "the measure that run compares two versions' pages by; re-point what an ID looks like",
+    ),
+    (
+        "tests/browser/test_page_survey.py",
+        "adapt",
+        "",
+        "what that measure calls a difference; supply a `browser` fixture",
+    ),
+    (
         "tests/browser/test_page_conventions.py",
         "adapt",
         "",

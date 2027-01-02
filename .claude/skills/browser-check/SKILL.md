@@ -10,7 +10,16 @@ The agent runs the unit's browser checklist and hands the author a review sheet 
 ## When
 
 - **Once per closing unit** (the same unit `diff-reviewer` reads), after its last build rung merges and before the list is handed over.
-- **Skip it** when the unit changed nothing a person sees, or when every row needs Azure. Say so in `Status`.
+- **How much, by kind of unit** (ruled 2027-01-02). Say in `Status` which kind it was; when in doubt, take the lower row.
+
+  | Kind of unit | The agent | The author |
+  |---|---|---|
+  | Nothing a person sees changed | No browser check | Nothing |
+  | Behavior wired behind an agreed scaffold, with no new template or style | Runs the list and sends the sheet | Reads what the sheet puts first |
+  | A new or changed surface | Runs the list, a second agent looks, and sends the sheet | Reads the whole sheet; walks a brand-new page or flow once |
+  | Something only a deployment shows | Nothing | Checks on Azure |
+
+- **Before the unit closes, not before a release** (ruled 2027-01-02): a layout mistake on `main` is built on.
 - **After a fix that came out of it**, run the steps the fix touched, not the whole list.
 
 ## The list
@@ -28,12 +37,14 @@ A **fresh agent**, not the one that built the unit: whoever built it knows what 
 
    ```bash
    python3 tools/browser_check.py <steps.py> --of <count> --out <empty scratch folder> \
-       --base <commit before the unit> --seed "-m applydesk.seed --reset"
+       --base <commit before the unit> --seed "-m applydesk.seed --reset" \
+       --pages /applydesk/operator/exercises --pages /applydesk/me
    ```
 
    The tool gives the app new databases: its own Postgres 16, as production uses, deleted after the run, or SQLite where the machine has none (`--sqlite` asks for it). It gives the app no settings from the shell or a `.env`, and no way out to mail or the directory. `RRW_CHROMIUM` names a Chromium when Playwright's own is missing.
    Give `ok` a real True or False, with what was seen. A script error, a request to another host, or a page that breaks a convention makes a step differ by itself.
    `--base` first runs the same steps on the code before the unit, for the pictures only, so that the sheet shows each page as it was above how it is. Leave it out for a unit that is all new pages, or whose seed the earlier code does not have. It doubles the time.
+   `--pages START` with it, once per address, shows whether the pages the unit did not mean to change have changed: before the steps, the pages links reach from there, three of a kind (one where the address has a query), are measured on both, at 1280 and 700 px. Every difference is in `results.md` with each page and element it is on, and on the sheet on one of those pages, before and now. Start from the unit's own application and, when a shared file changed (`cordware/`), from each application's front page. A difference the unit meant is fine; **any other is a finding**, so read the whole list: one page can have both. "The same things in another order" may only be the seed, whose times fall differently each run: check before setting it aside. Review Robin's *System Status* says how long the app has run, so it may always differ. What was not measured is listed too, and the head of `tools/page_survey.py` says what it cannot see. The measuring opens pages, so a step about a person's *first* visit needs a run without it.
 3. Read the browser prompts in the results: one that no step expects is a finding.
 4. Look at every screenshot. The script finds what the list asked about; the picture shows what it did not.
 
@@ -66,7 +77,7 @@ What a program cannot read is still yours to check, on each page the unit change
 
 ## The agent that only looks
 
-After the run, start a second fresh agent. Give it the run's folder and `spec/ui_elements.md` (with the package's own design document, where it has one), and nothing about the unit or what you think of it. `results.md` says which picture is which page. Its task:
+After the run of a new or changed surface, start a second fresh agent. Give it the run's folder and `spec/ui_elements.md` (with the package's own design document, where it has one), and nothing about the unit or what you think of it. `results.md` says which picture is which page. Its task:
 
 - Look at every picture, the phone and dark ones too, and at each page beside its earlier self in `earlier/shots/`.
 - Report layout faults, breaks of the conventions above or of `spec/ui_elements.md`, every difference between a page and its earlier self (IDs differ between the two runs, and are not one), and anything a person using it would find odd. For each: the picture's number, where on the page, and what is wrong.
@@ -78,6 +89,7 @@ Check each finding against the picture, set aside the differences the unit meant
 
 Send the author `sheet.html`, the **review sheet**: one file, with what to look at first at the top, and then always the same (author, 2027-01-01): **a number, what to look for, the whole picture, a rule**, straight down. They answer by number. Since 2027-01-02 they need not walk the list, so each thing a step expects must be something they can see in a picture. With it, give them:
 
+- how many pages `--pages` compared, and every difference the unit did not mean;
 - the tally, the database and version the results name, and a row for each step that is not a plain pass, with what was seen;
 - what they still do by hand, first: anything on Azure, a page or flow that is new, once, and any step the sheet could not show;
 - what the conventions pass and the looking agent found, by the picture's number;
