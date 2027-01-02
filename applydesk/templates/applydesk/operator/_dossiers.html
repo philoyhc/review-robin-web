@@ -62,7 +62,7 @@
     <button class="btn btn-alert" type="button" data-ap-redraft="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/dossiers/redraft') }}" data-ap-locks data-ap-needs-tick disabled{% if not form_taking %} data-ap-form-closed{% endif %}>Return ticked to draft</button>
     {# Dossiers created by hand are removed here, kept at once; a minted
        one is retired (ruling 83). Not under the table's lock. #}
-    {% if by_hand or hand_minted or hand_pending %}<button class="btn btn-destructive" type="button" data-ap-remove="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/candidates') }}" data-ap-needs-tick disabled>Remove ticked</button>{% endif %}
+    {% if by_hand or hand_minted or hand_pending %}<button class="btn btn-destructive" type="button" data-outside-lock data-ap-remove="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/candidates') }}" data-ap-needs-tick disabled>Remove ticked</button>{% endif %}
     {% if cols %}
     <button class="btn btn-secondary" type="button" data-ap-rule-open data-ap-locks disabled aria-expanded="false" aria-controls="ap-rule">Apply rules…</button>
     <button class="btn btn-secondary" type="button" data-ap-csv-open data-ap-locks disabled>Upload CSV</button>

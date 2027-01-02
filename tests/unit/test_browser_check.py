@@ -80,11 +80,27 @@ def test_a_locator_or_an_uncalled_method_is_not_a_check() -> None:
 
 
 def test_a_script_error_or_another_host_is_a_difference() -> None:
-    for name in ("script_errors", "outside"):
+    for name in ("script_errors", "outside", "conventions"):
         one = _step()
         one.ok("shown", True)
         getattr(one, name).append("x")
         assert one.result == DIFFERS
+
+
+def test_a_broken_convention_is_told_apart_from_the_steps_own_checks(tmp_path: Path) -> None:
+    one = _step()
+    one.base = "http://127.0.0.1:1"
+    one.ok("shown", True)
+    for address in ("/grants#top", "/grants", "/awards"):
+        one.broke(["Close is live before Unlock"], one.base + address)
+    assert one.conventions == [
+        "Close is live before Unlock (/grants)",
+        "Close is live before Unlock (/awards)",
+    ]
+    assert not browser_check.report([one], 1, tmp_path, "SQLite 3")
+    (row,) = json.loads((tmp_path / "results.json").read_text())
+    assert row["result"] == DIFFERS
+    assert row["notes"] == [f"breaks a convention: {one}" for one in one.conventions]
 
 
 def test_a_step_with_no_function_is_reported_and_fails_the_run(tmp_path: Path) -> None:
@@ -137,11 +153,14 @@ class _Page:
         self.status, self.ok = status, status < 400
         self.width = 1280
         self.widths_pictured: list[int] = []
+        self.breaks: list[str] = []
 
     def set_viewport_size(self, size: dict[str, int]) -> None:
         self.width = size["width"]
 
     def evaluate(self, script: str, _given: object = None) -> object:
+        if script == browser_check.page_conventions.CONVENTIONS:
+            return list(self.breaks)
         return 0 if "scrollWidth" in script else [0, 0]
 
     def goto(self, _address: str) -> None: ...
@@ -162,6 +181,19 @@ def test_a_page_that_does_not_load_again_is_not_pictured_as_fine(tmp_path: Path)
     with pytest.raises(RuntimeError, match="answered 404"):
         one.views("The Lobby", "The row")
     assert not one.pages[0].pictures
+
+
+def test_what_only_a_view_opens_is_asked_what_it_breaks(tmp_path: Path) -> None:
+    page = _Page(200)
+    one = Step(1, "A step", cast("browser_check.Page", page), "http://app", tmp_path)
+    one.ok("shown", True)
+
+    def ready() -> None:
+        page.breaks = ["Delete is live before its tick"]
+
+    one.views("The Lobby", "The row", ready)
+    assert one.conventions == ["Delete is live before its tick (/x)"]
+    assert one.result == DIFFERS
 
 
 def test_a_view_that_fails_is_pictured_as_it_failed_and_the_page_put_back(tmp_path: Path) -> None:

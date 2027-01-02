@@ -35,7 +35,9 @@ order, always as its number, what to look for in it, the picture, a rule. With `
 the code before the unit, the same steps run first on that code, and each page
 is shown as it was, then as it is; those steps are not checked. A step is *pass* or
 *differs* by its `ok` checks, and *differs* too when its page had a script
-error or asked another host for something; *needs a person* when it says so;
+error, asked another host for something or broke a convention
+(`tools/page_conventions.py`, asked of every page that loads, at each picture and
+at the step's end); *needs a person* when it says so;
 *blocked* when it raised or checked nothing; and *not run* when STEPS.py has no function for
 it. Exit 0: all pass or need a person. 1: any other result. 2: could not run.
 
@@ -69,6 +71,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import page_conventions
+
 if TYPE_CHECKING:
     from playwright.sync_api import Dialog, Locator, Page, Route, ViewportSize
 
@@ -90,6 +94,12 @@ PASS, DIFFERS, PERSON, BLOCKED, NOT_RUN = (
     "needs a person",
     "blocked",
     "not run",
+)
+#: Asks a page what it breaks once its own scripts have run.
+ON_LOAD = (
+    "window.addEventListener('load', () => setTimeout(() => {"
+    f"const broke = ({page_conventions.CONVENTIONS})();"
+    "if (broke.length) window.rrwBroke(broke);}, 50));"
 )
 
 
@@ -137,6 +147,8 @@ class Step:
     #: results list them, since a prompt nobody expected is a finding.
     dialogs: list[str] = field(default_factory=list[str])
     outside: list[str] = field(default_factory=list[str])
+    #: What a page broke of `tools/page_conventions.py`, with the page's address.
+    conventions: list[str] = field(default_factory=list[str])
     script_errors: list[str] = field(default_factory=list[str])
     accept: bool = True
     checks: list[tuple[str, bool, str]] = field(default_factory=list[tuple[str, bool, str]])
@@ -174,9 +186,17 @@ class Step:
         """The same, after it; ``look`` is what the step expects, if not given."""
         self._take(f"After: {what}" if what else "After", of, _listed(look))
 
+    def broke(self, what: list[str], address: str = "") -> None:
+        """Each convention the page at ``address`` breaks, once a step."""
+        path = (address or self.page.url).removeprefix(self.base).split("#")[0]
+        self.conventions += [
+            said for one in what if (said := f"{one} ({path})") not in self.conventions
+        ]
+
     def _take(
         self, caption: str, of: Locator | None, look: list[str], *, before: bool = False
     ) -> None:
+        self.broke(page_conventions.broken(self.page))
         suffix = f"-{len(self.pictures) + 1}" if self.pictures else ""
         file = self.shots / f"step-{self.number:02d}{suffix}.jpg"
         if of is None:
@@ -223,6 +243,7 @@ class Step:
                     self._load(address)
                     if ready:
                         ready()
+                    self.broke(page_conventions.broken(self.page))
                     caption = f"{device}, {theme}"
                     file = self.shots / (
                         f"view-{self.number:02d}-{len(self.pages)}-{device}-{theme}.jpg".lower()
@@ -262,7 +283,12 @@ class Step:
 
     @property
     def result(self) -> str:
-        if self.outside or self.script_errors or any(not held for _, held, _ in self.checks):
+        if (
+            self.outside
+            or self.conventions
+            or self.script_errors
+            or any(not held for _, held, _ in self.checks)
+        ):
             return DIFFERS
         if self.error:
             return BLOCKED
@@ -526,6 +552,11 @@ def drive(base: str, out: Path) -> list[Step]:
         context.set_default_timeout(8000)
         context.route("http*://**/*", refuse)
         context.on("page", watch)
+        # Each page is asked as it loads, and again at a picture and a step's end.
+        context.expose_binding(
+            "rrwBroke", lambda source, what: done[-1].broke(what, source["page"].url)
+        )
+        context.add_init_script(ON_LOAD)
         page = context.new_page()
         for number, (title, expected, function) in sorted(STEPS.items()):
             current = Step(number, title, page, base, out / "shots", expected=expected)
@@ -533,6 +564,7 @@ def drive(base: str, out: Path) -> list[Step]:
             try:
                 function(current)
                 page.wait_for_timeout(100)  # a late script error is this step's
+                current.broke(page_conventions.broken(page) + page_conventions.sideways(page))
             except Exception as exc:  # noqa: BLE001  -- one step's fault must not end the run
                 current.error = f"{type(exc).__name__}: {(str(exc).splitlines() or [''])[0]}"
                 with suppress(Error):
@@ -618,6 +650,7 @@ def report(
             continue
         notes = [f"{what} (saw: {saw})" for what, held, saw in item.checks if not held]
         notes += [f"script error: {error}" for error in _counted(item.script_errors)]
+        notes += [f"breaks a convention: {what}" for what in item.conventions]
         notes += [f"asked another host: {url}" for url in _counted(item.outside)]
         notes += [f"for a person: {what}" for what in item.person]
         notes += [f"browser prompt: {message}" for message in _counted(item.dialogs)]
