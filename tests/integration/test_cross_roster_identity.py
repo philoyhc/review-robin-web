@@ -200,7 +200,7 @@ def test_an_unknown_kind_is_loud() -> None:
             None,  # pyright: ignore[reportArgumentType]  -- the kind guard fires before db is read
             session_id=1,
             rows=[],
-            kind="relationships",  # pyright: ignore[reportArgumentType]  -- an unknown kind, the point of the test
+            kind="relationships",
         )
 
 

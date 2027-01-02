@@ -118,7 +118,7 @@ alembic revision --autogenerate -m "..." # after editing models — ALWAYS hand-
 uvicorn cordware.main:app --reload       # local dev server; RRW at http://127.0.0.1:8000/reviewrobin/
 ```
 
-Pyright honours no `# type: ignore` (`enableTypeIgnoreComments = false`, segment 22F): to silence a rule on one line, write `# pyright: ignore[<rule>]  -- <reason>`, and prefer fixing the type.
+Pyright honours no `# type: ignore`: to silence a rule on one line, write `# pyright: ignore[<rule>]  -- <reason>`, and prefer fixing the type. An ignore or a `# noqa` that silences nothing is an error.
 
 `pytest` collection imports `app/`; outside the venv, prefix `PYTHONPATH=.`. Tests use an in-memory SQLite built from the ORM metadata (`tests/conftest.py`), so they never run the migrations: CI's `ci-postgres` job round-trips RRW's chain on every PR in the `rrw` or `full` lane, and a package's own chain in its lane.
 

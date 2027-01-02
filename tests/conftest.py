@@ -37,16 +37,16 @@ os.environ.setdefault("SCHEDULER_INTERVAL_SECONDS", "0")
 # ``.env`` in pydantic-settings, so this holds whatever the file says.
 os.environ["ALLOW_FAKE_AUTH"] = "false"
 
-from collections.abc import Iterator  # noqa: E402
-from pathlib import Path  # noqa: E402
+from collections.abc import Iterator
+from pathlib import Path
 
-import pytest  # noqa: E402
-from _sqlite_schema import build_sqlite_schema  # noqa: E402
-from alembic import command  # noqa: E402
-from alembic.config import Config  # noqa: E402
-from sqlalchemy import Engine, create_engine, make_url, text  # noqa: E402
-from sqlalchemy.exc import ProgrammingError  # noqa: E402
-from sqlalchemy.orm import Session  # noqa: E402
+import pytest
+from _sqlite_schema import build_sqlite_schema
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine, create_engine, make_url, text
+from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.orm import Session
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

@@ -130,7 +130,7 @@ def test_an_id_the_directory_did_not_give_binds_its_own_account(client: TestClie
     from utilityapps import db
     from utilityapps.models import UtilityUser
 
-    with db._sessions()() as session:  # pyright: ignore[reportPrivateUsage]  -- test read
+    with db._sessions()() as session:
         assert session.query(UtilityUser).one().object_id == "11111111-1111-4111-8111-111111111111"
 
 

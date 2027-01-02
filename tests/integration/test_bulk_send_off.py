@@ -212,7 +212,7 @@ def test_a_regenerate_between_queue_and_send_stops_the_dead_link(
     invitation = _invitation(db, session.id)
     operator = db.get(User, session.created_by_user_id)
     assert operator is not None
-    real_send_queued = _operations._send_queued_row  # pyright: ignore[reportPrivateUsage]  -- the seam under test
+    real_send_queued = _operations._send_queued_row
 
     def regenerate_first(*args: object, **kwargs: object) -> object:
         invitations_service.regenerate_token(db, invitation=invitation, user=operator)

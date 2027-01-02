@@ -29,9 +29,9 @@ def utility_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None
 
     monkeypatch.setenv("UTILITYAPPS_DATABASE_URL", f"sqlite:///{tmp_path / 'utilityapps.db'}")
     db.engine.cache_clear()
-    db._sessions.cache_clear()  # pyright: ignore[reportPrivateUsage]  -- reset between tests
+    db._sessions.cache_clear()
     models.Base.metadata.create_all(db.engine())
     yield
     db.engine().dispose()
     db.engine.cache_clear()
-    db._sessions.cache_clear()  # pyright: ignore[reportPrivateUsage]  -- reset between tests
+    db._sessions.cache_clear()

@@ -75,6 +75,8 @@ reportPrivateUsage = "none"
 # A `# type: ignore` hides nothing (segment 22F); a reasoned
 # `# pyright: ignore[rule]` is the only way to silence a rule on a line.
 enableTypeIgnoreComments = false
+# And one that hides nothing is an error itself.
+reportUnnecessaryTypeIgnoreComment = "error"
 # Basic list/dict/set inference everywhere: strict inference is not a
 # diagnostic, and it applies to installed libraries too, wherever they sit
 # (Jinja's `globals` would infer strictly and 37 calls fail).
@@ -150,8 +152,9 @@ root = "."
 [tool.ruff.lint]
 # Segment 22C rung 2: import order and modern syntax (2a), then bugbear
 # and simplify (2b), on top of ruff's defaults (E4, E7, E9, F). E501 from
-# segment 22H, once ruff format had wrapped what it could.
-extend-select = ["I", "UP", "B", "SIM", "E501"]
+# segment 22H, once ruff format had wrapped what it could. RUF100: a
+# `# noqa` that silences nothing, or names a rule not on here, is an error.
+extend-select = ["I", "UP", "B", "SIM", "E501", "RUF100"]
 ignore = [
     # StrEnum changes what str() and format() give for a member, which
     # templates and audit details render.

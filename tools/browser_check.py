@@ -565,7 +565,7 @@ def drive(base: str, out: Path) -> list[Step]:
                 function(current)
                 page.wait_for_timeout(100)  # a late script error is this step's
                 current.broke(page_conventions.broken(page) + page_conventions.sideways(page))
-            except Exception as exc:  # noqa: BLE001  -- one step's fault must not end the run
+            except Exception as exc:  # one step's fault must not end the run
                 current.error = f"{type(exc).__name__}: {(str(exc).splitlines() or [''])[0]}"
                 with suppress(Error):
                     current.stopped()

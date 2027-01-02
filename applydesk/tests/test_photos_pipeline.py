@@ -146,7 +146,7 @@ def test_a_color_profile_is_converted_to_srgb_and_not_kept(monkeypatch: pytest.M
 
     def watched(image: Image.Image, *args: object, **kwargs: object) -> Image.Image | None:
         calls.append(image.mode)
-        return real(image, *args, **kwargs)  # pyright: ignore[reportArgumentType, reportCallIssue]  -- passed through
+        return real(image, *args, **kwargs)  # pyright: ignore[reportArgumentType]  -- passed through
 
     monkeypatch.setattr(ImageCms, "profileToProfile", watched)
     saved = _open(_process(buffer.getvalue(), FULL))

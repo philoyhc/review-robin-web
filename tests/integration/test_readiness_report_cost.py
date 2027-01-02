@@ -266,7 +266,7 @@ def _capture(db: Session, review_session: ReviewSession) -> list[tuple[tuple[str
     captured: list[tuple[tuple[str, str], str, bool]] = []
     recording = {"on": False}
 
-    def before(conn, cursor, statement, parameters, context, many):  # noqa: ANN001
+    def before(conn, cursor, statement, parameters, context, many):
         if recording["on"]:
             key = (re.sub(r"\s+", " ", statement).strip(), repr(parameters))
             captured.append((key, _issuing_module(), _under_staleness()))

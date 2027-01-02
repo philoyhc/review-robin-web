@@ -242,7 +242,7 @@ def _post_process(client: TestClient, made: str, body: object) -> Any:
     if isinstance(body, dict) and "revision" not in body:
         page = client.get(f"{LOBBY}/{made}/process").text
         found = re.search(r'data-revision="(\d+)"', page)
-        body = {**body, "revision": int(found.group(1)) if found else 0}  # pyright: ignore[reportUnknownVariableType]  -- a test's dict
+        body = {**body, "revision": int(found.group(1)) if found else 0}
     return client.post(f"{LOBBY}/{made}/process", json=body)
 
 
@@ -252,7 +252,7 @@ def _post_panels(client: TestClient, made: str, body: object) -> Any:
     if isinstance(body, dict) and "revision" not in body:
         page = client.get(f"{LOBBY}/{made}/panels").text
         found = re.search(r'data-revision="(\d+)"', page)
-        body = {**body, "revision": int(found.group(1)) if found else 0}  # pyright: ignore[reportUnknownVariableType]  -- a test's dict
+        body = {**body, "revision": int(found.group(1)) if found else 0}
     return client.post(f"{LOBBY}/{made}/panels", json=body)
 
 
@@ -555,7 +555,7 @@ def test_a_sample_exercise_s_process_saves_into_the_database() -> None:
     assert f'data-stage-key="{stored.stages[0].key}"' in page
     # A gate added on the page: a key past all the sample's, never gnew1.
     top = max(int(k[1:]) for k in gate_keys)
-    keyed = [{**st, "key": s.key} for st, s in zip(two["stages"], stored.stages, strict=True)]  # pyright: ignore[reportGeneralTypeIssues, reportUnknownVariableType]  -- a test's dict
+    keyed = [{**st, "key": s.key} for st, s in zip(two["stages"], stored.stages, strict=True)]
     keyed[1]["gates"] = [_gate("gnew1", "Second read")]  # the first gate removed
     for st in keyed:  # published now, so the new gate's page opens
         st["published"] = True
@@ -680,7 +680,7 @@ def test_a_panels_save_says_its_new_revision() -> None:
     first = _post_panels(client, made, _panels())
     assert first.status_code == 200 and first.json()["revision"] == 1
     again = _panels(panels=[{"key": "panel-1", "name": "Readers"}])
-    again["people"] = [{**p, "panels": ["panel-1"] if p["panels"] else []} for p in again["people"]]  # pyright: ignore[reportGeneralTypeIssues, reportUnknownVariableType]  -- a test's dict
+    again["people"] = [{**p, "panels": ["panel-1"] if p["panels"] else []} for p in again["people"]]  # pyright: ignore[reportGeneralTypeIssues]  -- a test's dict
     second = client.post(f"{LOBBY}/{made}/panels", json={**again, "revision": 1})
     assert second.status_code == 200 and second.json()["revision"] == 2
 
@@ -691,7 +691,7 @@ def test_process_save_is_checked() -> None:
     two_forms = _process()
     stages_ = two_forms["stages"]
     assert isinstance(stages_, list)
-    stages_[1]["form"] = {"from": "", "to": "", "receipt": False, "reminder": False}  # pyright: ignore[reportIndexIssue]  -- a test's dict
+    stages_[1]["form"] = {"from": "", "to": "", "receipt": False, "reminder": False}
     for bad, reason in (
         ({"stages": []}, "at least one stage"),
         ({"stages": "x"}, "malformed"),
@@ -884,7 +884,7 @@ def test_panels_save_into_a_new_exercise() -> None:
     assert "Readers" in client.get(f"{LOBBY}/{made}/process").text
     # Saved again, the panel keeps its key; renamed, it keeps it too.
     again = _panels(panels=[{"key": "panel-1", "name": "Peer readers"}])
-    again["people"] = [{**p, "panels": ["panel-1"] if p["panels"] else []} for p in again["people"]]  # pyright: ignore[reportGeneralTypeIssues, reportUnknownVariableType]  -- a test's dict
+    again["people"] = [{**p, "panels": ["panel-1"] if p["panels"] else []} for p in again["people"]]  # pyright: ignore[reportGeneralTypeIssues]  -- a test's dict
     assert _post_panels(client, made, again).status_code == 200
     page = client.get(f"{LOBBY}/{made}/panels").text
     assert 'data-panel="panel-1"' in page and "Peer readers" in page

@@ -173,9 +173,9 @@ def test_two_passes_racing_send_a_row_once() -> None:
     session_a, session_b = db.new_session(), db.new_session()
     try:
         at = NOW + timedelta(minutes=5)
-        (due,) = service._due(session_a, at)  # pyright: ignore[reportPrivateUsage]  -- the race itself
-        first = service._claim_one(session_a, due, at)  # pyright: ignore[reportPrivateUsage]  -- the race itself
-        second = service._claim_one(session_b, due, at)  # pyright: ignore[reportPrivateUsage]  -- the race itself
+        (due,) = service._due(session_a, at)
+        first = service._claim_one(session_a, due, at)
+        second = service._claim_one(session_b, due, at)
     finally:
         session_a.close()
         session_b.close()

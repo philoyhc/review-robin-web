@@ -63,13 +63,13 @@ def _real_sqlite_transactions(made: Engine) -> None:
     when its transaction starts, as Postgres does."""
 
     @event.listens_for(made, "connect")
-    def _no_driver_transactions(  # pyright: ignore[reportUnusedFunction]  -- an event hook
+    def _no_driver_transactions(  # an event hook
         dbapi_connection: Any, _record: object
     ) -> None:
         dbapi_connection.isolation_level = None
 
     @event.listens_for(made, "begin")
-    def _begin(conn: Connection) -> None:  # pyright: ignore[reportUnusedFunction]  -- an event hook
+    def _begin(conn: Connection) -> None:  # an event hook
         conn.exec_driver_sql("BEGIN")
 
 

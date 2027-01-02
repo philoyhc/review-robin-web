@@ -1395,7 +1395,7 @@ def _sent(client: TestClient, db: Session, code: str) -> tuple[ReviewSession, Re
     return session, reviewer, invitation
 
 
-def _resend(client: TestClient, session: ReviewSession, reviewer: Reviewer):  # noqa: ANN202
+def _resend(client: TestClient, session: ReviewSession, reviewer: Reviewer):
     return client.post(
         f"/operator/sessions/{session.public_id}/invitations/reviewers/{reviewer.id}/resend",
         follow_redirects=False,

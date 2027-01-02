@@ -149,7 +149,7 @@ def test_no_own_workload_figures_below_three_students(client: TestClient) -> Non
 
 
 def test_half_up_rounding() -> None:
-    assert sample._half_up(22.5) == "23" and sample._half_up(4 / 3, 1) == "1.3"  # pyright: ignore[reportPrivateUsage]  -- the helper is the sample's own
+    assert sample._half_up(22.5) == "23" and sample._half_up(4 / 3, 1) == "1.3"
 
 
 def test_students_across_staff_shows_staff_never_content(client: TestClient) -> None:

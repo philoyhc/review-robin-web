@@ -157,7 +157,7 @@ def test_spread_never_shrinks_and_order_is_kept(ref: dict[str, Any], smoothing: 
     ],
 )
 def test_invalid_settings_are_named(field: str, value: float) -> None:
-    s = Settings(**{field: value})  # pyright: ignore[reportArgumentType]  -- one field at a time
+    s = Settings(**{field: value})
     assert s.problems()
     with pytest.raises(ValueError):
         calibrate([[70]], [1], s)

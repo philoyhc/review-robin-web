@@ -236,7 +236,7 @@ def applydesk_db(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[Non
     monkeypatch.setenv("APPLYDESK_DATABASE_URL", f"sqlite:///{tmp_path / 'applydesk.db'}")
     monkeypatch.setattr(identity_settings, "app_env", "local")  # the seed is localhost's
     db.engine.cache_clear()
-    db._sessions.cache_clear()  # pyright: ignore[reportPrivateUsage]  -- reset for this test
+    db._sessions.cache_clear()
     models.Base.metadata.create_all(db.engine())
     session = db.new_session()
     seed.seed(session, owner_email="owner@example.edu", record_settings=False)
@@ -244,7 +244,7 @@ def applydesk_db(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[Non
     yield
     db.engine().dispose()
     db.engine.cache_clear()
-    db._sessions.cache_clear()  # pyright: ignore[reportPrivateUsage]  -- as above
+    db._sessions.cache_clear()
 
 
 @pytest.mark.parametrize(

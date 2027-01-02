@@ -26,7 +26,7 @@ ALEX = Person(
 
 @pytest.fixture
 def session(utility_db: None) -> Iterator[Session]:
-    with db._sessions()() as s:  # pyright: ignore[reportPrivateUsage]  -- the test's own session
+    with db._sessions()() as s:
         yield s
 
 

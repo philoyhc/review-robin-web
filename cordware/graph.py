@@ -148,7 +148,7 @@ _OPENER = urllib.request.build_opener(_NoRedirect)
 def urllib_transport(url: str, headers: Mapping[str, str], timeout: float) -> Response:
     request = urllib.request.Request(url, headers=dict(headers), method="GET")
     try:
-        with _OPENER.open(request, timeout=timeout) as reply:  # noqa: S310 - fixed https root
+        with _OPENER.open(request, timeout=timeout) as reply:  # fixed https root
             return Response(reply.status, dict(reply.headers), reply.read())
     except urllib.error.HTTPError as exc:
         return Response(exc.code, dict(exc.headers or {}), exc.read() or b"")
@@ -525,7 +525,7 @@ PostTransport = Callable[[str, Mapping[str, str], bytes, float], Response]
 def urllib_post(url: str, headers: Mapping[str, str], body: bytes, timeout: float) -> Response:
     request = urllib.request.Request(url, data=body, headers=dict(headers), method="POST")
     try:
-        with _OPENER.open(request, timeout=timeout) as reply:  # noqa: S310 - fixed https root
+        with _OPENER.open(request, timeout=timeout) as reply:  # fixed https root
             return Response(reply.status, dict(reply.headers), reply.read())
     except urllib.error.HTTPError as exc:
         return Response(exc.code, dict(exc.headers or {}), exc.read() or b"")
