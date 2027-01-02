@@ -38,8 +38,10 @@ local Apply Desk database first.
 
 ### Telling one's applications apart
 
-- [ ] On *Community Project Grant 2027* at `/applydesk/me`, submit an
-  application, withdraw it and start another. The *Apply* card lists two
+- [ ] Open *Community Project Grant 2027* by its address (its Home's, with
+  `/operator/` changed to `/me/`): an open call is on the User Lobby only
+  once you start an application there. Submit one, withdraw it and start
+  another. The *Apply* card lists two
   links, *Application 1* and *Application 2*, each with its state and when
   (a draft: *started* and when) on the line below, at phone width too. A double
   line parts the two, and them from what follows. Each page's
@@ -62,13 +64,15 @@ application there naming `vera.sato@example.edu` as *Mentor*.
 ### The real day (#4496)
 
 - [ ] **Home and Process.** *Community Project Grant 2027*'s timeline puts
-  *Now* on today, and each stage's chip (*Published*, *Overdue*,
-  *Completed*, *Draft*) fits its dates.
+  *Now* on today, and each stage's chip fits its dates. (*Overdue* and
+  *Completed* show on *Residence Arts Fund 2027*'s Process.)
 - [ ] **Emails, for the release.** On Emails, *Start from the default* and
   *Save* each card *Award* owes: *Saved.*, and a reload keeps it. With a
-  card open in two tabs, the second tab's *Save* is refused, once. (#4183)
+  card open in two tabs, the second tab's *Save* is refused; after a reload
+  it saves. (#4183)
 - [ ] **Dates recorded.** On Dossiers, *Unlock*, set every *Award* to
-  *Awarded*, tick its *Released*, *Lock*: both are dated today. *Download
+  *Awarded*, tick its *Released*, *Release* in the panel that asks, *Lock*:
+  both are dated today. *Download
   all (ZIP)* on Extract data has today's date in its name.
 
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
@@ -91,9 +95,9 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   then back, so both have signed in. On Admin → Accounts Management, *Add
   an operator* suggests each as you type; *Add*. The chips and *Exercise
   role* filter the list, and *Revoke* then *Admit* works on one of them.
-- [ ] **Admins.** Tick both, *Promote to Admin*. *Revoke* on an Admin counts
-  them as skipped. *Demote from Admin* on Priya asks first, and they stay an
-  operator. (The last Admin cannot be demoted.)
+- [ ] **Admins.** Tick both, *Promote to Admin*. *Revoke* on an Admin asks
+  first, then counts them as skipped. *Demote from Admin* on Priya asks
+  first, and they stay an operator. (The last Admin cannot be demoted.)
 - [ ] **An Admin's view.** *Switch to Divya Petrova*: the account menu reads
   *admin*, the Admin pages open, and the bulk bar has no *Promote to Admin*
   or *Demote from Admin*.
@@ -106,35 +110,24 @@ application there naming `vera.sato@example.edu` as *Mentor*.
 *Switch to Local Operator* first, who made the new exercise.
 
 - [ ] **Several at once.** On the Lobby, tick two exercises, type tags, *All
-  tags to all*, then *Remove from all*. Enter in the *Tags* box does not
-  save the panel.
+  tags to all*, then *Remove from all*. Enter in that panel's *Tags* box
+  saves nothing. (With one exercise ticked, Enter does save.)
 - [ ] **Owners and operators.** On the new exercise's Home, *Add operator*
   finds Divya Petrova; *Make Owner*, then *Step down to operator* on your
   own row: your row now offers only *Leave*. On the Lobby, tick it: *Purge
   and archive* and *Delete* are disabled and the note names it.
 - [ ] **Transfer.** *Switch to Divya Petrova*: they *Transfer ownership* to
-  Local Operator, which asks first, and are left an operator. *Leave* then
-  lands them on the Lobby without it.
-- [ ] **Archived.** Back as Local Operator, *Purge and archive* it and open
-  it from *Go to Archive* (one published is closed or reverted first): Home
-  says it is read-only, and *Unlock* and every button on *Owners and
-  operators* are disabled. *Add* in a tab opened before the archive gets a
-  *Not saved* page saying why.
+  Local Operator, which asks first, and are left an operator. *Leave* asks
+  first, then lands them on the Lobby without it.
 
 ## Sitting 2: the samples
 
 ### Dossiers' grid and past evaluators (AD2H, AD4D, #4480)
 
 - [ ] **The grid.** On RA-2027's Dossiers, Shortlisting reads *Decided*, its
-  cells dated, one *Set by hand: panel request*; each gate's column shows
-  its result line. No row offers *Return to draft*.
-- [ ] **Dossiers you reviewed.** *Switch to Divya Petrova*: the User Lobby
-  shows *Dossiers reviewed* on RA-2027, and its page a *Dossiers you
-  reviewed* card that opens one read-only.
-- [ ] **Release and Decided.** *Unlock*, set one Shortlisting cell to
-  *Pending* and untick the column's *Released*: a panel above the table
-  asks for a reason; *Withdraw*, *Lock*: it says what was saved; *Decided* is
-  gone and *Released* reads *Not yet*. Put both back.
+  cells dated, one *Set by hand: panel request*; the column of each
+  gate with results in shows its result line (Gate 3 has none yet). *Return
+  ticked to draft*, above the table, is off until *Unlock*.
 - [x] **A release at a set time (AD7A).** *Unlock*, tick Selection's
   *Released* and choose *At a set time*: a past time is refused, a later one
   reads *Opens …* under the column, and *Lock* keeps it. Home says *opens* and
@@ -167,9 +160,9 @@ application there naming `vera.sato@example.edu` as *Mentor*.
 
 *Switch to Local Operator* first. On RA-2027's Gate 3, from Evaluations.
 
-- [ ] **Saves keep your place.** Scroll down, *Approve* one row, then add a
-  pair with *+Pair* and *Remove* one: the page reloads each time and comes
-  back where you were.
+- [ ] **Saves keep your place.** Scroll down, *Approve* one row, then *Remove*
+  a pair and add one with *+Pair* (a full dossier takes no more): the page
+  reloads each time and comes back where you were.
 - [ ] **No longer entered.** On Dossiers, take one you approved: *Unlock*,
   tick its row, set *Gate 3 · Interviews* to *Not entered*, *Set ticked
   rows*, *Lock*. The gate's page lists it under *No longer entered*;
@@ -177,25 +170,24 @@ application there naming `vera.sato@example.edu` as *Mentor*.
 
 ### States the pages say (#4527)
 
-- [ ] **Panels.** On localhost there is no directory: select a row, change
-  its email and press Enter. The line says it was not checked, and the row
-  reads *Not checked in the directory*, not *Not found*.
+- [ ] **Panels.** Localhost has a small directory of its own: select a row,
+  change its email to an address that is not in it and press Enter. The row
+  reads *Not found in the directory*.
 - [ ] **Dossiers.** *Unlock*, tick a draft and a submitted row, set *Gate 1*
   and *Set ticked rows*: the line names the rows it skipped, once per reason.
-- [ ] **An archived exercise's Home.** *Owners and operators*' buttons are
-  disabled, the reason in each title.
 
 ### An opened gate stays (#4525)
 
-On RA-2027's Process, unlocked.
+On RA-2027's Process (it has no *Unlock*).
 
-- [ ] **Its stage's *Delete*.** Revert the stage holding Gate 1 to draft: its
-  *Delete* stays disabled, the reason in its title. Home's Details says
+- [ ] **Its stage's *Delete*.** Revert the stage holding Gate 1 to draft, the
+  later stages first: its *Delete* stays disabled, the reason in its title.
+  Home's Details, unlocked, says
   *Blind review* is fixed because a gate's Review Robin session has opened.
 
 ### A published stage keeps its settings (#4532)
 
-On a copy of the sample data, unlocked.
+On a copy of the sample data.
 
 - [ ] **Revert, edit, publish.** On RA-2027's Process, change only an end and
   *Save*: it saves. Revert a published stage to draft, change a setting in it
