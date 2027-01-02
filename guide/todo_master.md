@@ -52,6 +52,7 @@ mailbox.
 2. **The practice update of December 2026.** Items 1 to 8 are
    done. Item 9, the count of which defects get through, is due about the end of
    January 2027; 10 and 11 are not wanted now.
+   Items 12 to 17, its second round, wait on the author's rulings.
    **Plan:** `guide/practice_update_dec2026.md`.
 
 ### Stubs
