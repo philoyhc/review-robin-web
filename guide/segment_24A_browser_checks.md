@@ -168,7 +168,7 @@ Answered by the author, 2026-12-31:
 
 - The sample's format is right.
 - The trial is two units, one of them with a new page.
-- The walk becomes optional if neither walk finds something the sheet should have shown and did not. AD7B now has no walk planned, so how it counts is the author's to say when it closes.
+- The walk becomes optional if neither walk finds something the sheet should have shown and did not. **Ruled 2027-01-02: the walk is optional.** AD7B had no walk, so it shows that the sheet can be used alone, not that it missed nothing; the author ruled knowing that. Still walked: as the Decision says.
 
 ### Out of scope
 

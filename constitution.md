@@ -124,6 +124,13 @@ for the author. The principle stands: a person still verifies what only a
 browser shows, and still starts, closes and releases the work.
 `rrw_sdd_in_practice.md` §6.6 has the reasons.*)
 
+*(Annotated 2027-01-02, by the author's ruling.* The person may look at the
+agent's review sheet, numbered pictures of the running page, instead of
+walking the list on a local run. Walking it is the author's choice, except
+for what a picture cannot settle: a deployment, a new page or flow once, and
+any step the sheet could not show. The principle stands: a person still
+looks, and the agent's own pass verifies nothing.*)
+
 *Trade-off.* Throughput is bounded by one person's attention, and the
 largest measured class of real defects is the one only that person
 catches. Scaffold-first (a placeholder surface agreed before wiring) is
