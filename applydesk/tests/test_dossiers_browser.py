@@ -198,6 +198,28 @@ def _emails() -> list[str]:
         session.close()
 
 
+def test_a_release_ticked_again_before_lock_says_nothing_changes(page: Page) -> None:
+    """Open at Unlock, Shortlisting unticked and ticked again is as it was:
+    *Lock* sends nothing for it, so the panel promises nothing."""
+    page.goto(PAGE)
+    _unlock(page)
+    switch = page.locator('[data-ap-release="Shortlisting"]')
+    switch.click()
+    withdraw = page.locator('[data-ap-ask="withdraw"]')
+    withdraw.locator("[data-ap-ask-reason]").fill("A slip")
+    withdraw.locator("[data-ap-ask-yes]").click()
+    switch.click()
+    ask = page.locator('[data-ap-ask="release"]')
+    same, reach = ask.locator("[data-ap-ask-same]"), ask.locator("[data-ap-ask-reach]")
+    assert same.is_visible() and reach.is_hidden()
+    assert ask.locator("[data-ap-ask-told]").is_hidden()
+    assert ask.locator("[data-ap-ask-set]").is_hidden()
+    # A time of its own is a new release, so it says whom that one reaches.
+    ask.locator('[data-ap-opens][value="at"]').check()
+    assert same.is_hidden()
+    assert reach.inner_text() == "It reaches applicants, not evaluators."
+
+
 def test_a_release_asks_first(page: Page) -> None:
     page.goto(PAGE)
     _unlock(page)
@@ -206,6 +228,8 @@ def test_a_release_asks_first(page: Page) -> None:
     switch.click()
     assert ask.locator("h2").inner_text() == "Release Selection?"
     assert "set on Process" in ask.inner_text()
+    reach = ask.locator("[data-ap-ask-reach]")
+    assert reach.inner_text() == "It reaches applicants and evaluators."
     # The box moves once the prompt says so, not before (segment AD7A).
     assert not switch.is_checked()
     # Its reached cells still undecided are named first (AD-21): the 55
@@ -219,7 +243,10 @@ def test_a_release_asks_first(page: Page) -> None:
     )
     page.keyboard.press("Escape")
     assert ask.is_hidden() and not switch.is_checked()
+    # One that reaches applicants alone on Process says whom it leaves out.
+    switch.evaluate("(el) => { el.dataset.reaches = 'applicants'; }")
     switch.click()
+    assert reach.inner_text() == "It reaches applicants, not evaluators."
     ask.locator("[data-ap-ask-no]").click()
     assert ask.is_hidden() and not switch.is_checked()
     switch.click()

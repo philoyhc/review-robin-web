@@ -78,6 +78,7 @@
      dossiers' list is: people are invited, or taken off, while it is open,
      each change kept as it is made (cold read). #}
   <div class="pi-sec" data-invitees-row{% if from_dossiers or who_may_apply != "invitation" %} hidden{% endif %}>
+    <p class="pc-line muted">Only the people listed may apply, even with the link.</p>
     {{ people_list("invitees", invitee_list, url('/operator/exercises/' ~ exercise.public_id ~ '/invitees'), "invitee", "invitees", "A CSV has an <em>Email</em> column; each row is one person.", false, manage=("Invitees", url('/operator/exercises/' ~ exercise.public_id ~ '/invitees'), new or not invitees_tab)) }}
   </div>
   {{ lock_open(form_lock) }}

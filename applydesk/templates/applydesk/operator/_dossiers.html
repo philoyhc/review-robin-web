@@ -83,7 +83,9 @@
   <section class="card ap-panel ap-ask" data-ap-ask="release" hidden aria-labelledby="ap-rel-h" tabindex="-1">
     <h2 id="ap-rel-h" data-ap-ask-title></h2>
     <p class="ap-ask-warn" data-ap-ask-open hidden></p>
-    <p class="muted">Who it reaches, and any email, are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>. <em>Lock</em> saves it.</p>
+    <p data-ap-ask-same hidden>Its release was not saved as withdrawn, so nothing changes: whoever can read it still can, and nobody is emailed.</p>
+    <p data-ap-ask-reach></p>
+    <p class="muted" data-ap-ask-set>That, and any email, are set on <a href="{{ url('/operator/exercises/' ~ exercise.public_id ~ '/process') }}">Process</a>. <em>Lock</em> saves it.</p>
     <p data-ap-ask-told></p>
     <fieldset class="ap-ask-when"><legend>Opens</legend>
       <label class="ap-check"><input type="radio" name="ap-opens" value="now" data-ap-opens checked> Now, when you <em>Lock</em></label>
@@ -173,7 +175,7 @@
             {% if c.weights %}<span class="ap-weights">{% for k, w in c.weights if w %}{{ result_label(k) }} {{ (w * 100) | round | int }}%{{ " · " if not loop.last }}{% endfor %}</span>{% endif %}
             {% set rt = rule_text(plan, c) %}<span class="ap-rule-line" tabindex="0" title="{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}">{{ ("Rule: " ~ rt) if rt else "Decided by hand" }}</span>
             {% set rl = release_lock(c) %}
-            <label class="ap-rel"{% if rl.fixed %} title="{{ rl.reason }}"{% endif %}><input type="checkbox" data-ap-release="{{ c.label }}" data-ap-locks disabled{% if rl.fixed %} data-ap-fixed="{{ rl.reason }}"{% endif %}{% if rl.owed %} data-ap-owed="{{ rl.owed }}"{% endif %} aria-label="Released: {{ c.label }}"{% if "applicants" in c.released %} data-to-applicants{% endif %}{% if c.opens_at %} data-opens="{{ local_value(c.opens_at) }}"{% endif %}{% if mails[c.key].applicants %} data-mail-applicants{% endif %} data-mail-evaluators="{{ mails[c.key].evaluators }}"{% if c.released or c.opens %} checked{% endif %}> Released</label>
+            <label class="ap-rel"{% if rl.fixed %} title="{{ rl.reason }}"{% endif %}><input type="checkbox" data-ap-release="{{ c.label }}" data-ap-locks disabled{% if rl.fixed %} data-ap-fixed="{{ rl.reason }}"{% endif %}{% if rl.owed %} data-ap-owed="{{ rl.owed }}"{% endif %} aria-label="Released: {{ c.label }}"{% if "applicants" in c.released %} data-to-applicants{% endif %} data-reaches="{{ c.reaches | join("|") | lower }}"{% if c.opens_at %} data-opens="{{ local_value(c.opens_at) }}"{% endif %}{% if mails[c.key].applicants %} data-mail-applicants{% endif %} data-mail-evaluators="{{ mails[c.key].evaluators }}"{% if c.released or c.opens %} checked{% endif %}> Released</label>
             <span class="ap-relnote{{ ' ap-relnote-on' if c.released or c.opens }}" data-ap-relnote>{{ c.released or ("Opens " ~ c.opens if c.opens else "Not yet") }}</span>
           </th>
           {% endif %}
@@ -511,6 +513,9 @@
   function drawOpens() {
     var at = root.querySelector("[data-ap-opens-at]");
     at.disabled = !root.querySelector('[data-ap-opens][value="at"]').checked;
+    var same = at.disabled && at.closest("[data-ap-ask]").hasAttribute("data-ap-ask-was-open");
+    root.querySelector("[data-ap-ask-same]").hidden = !same;
+    root.querySelectorAll("[data-ap-ask-reach], [data-ap-ask-set], [data-ap-ask-told]").forEach(function (p) { p.hidden = same; });
   }
   // The results people can already read that this Lock would change: an
   // outcome released when unlocked and still so, a cell that held a value.
@@ -742,12 +747,20 @@
         var warnEl = panel.querySelector("[data-ap-ask-open]");
         warnEl.hidden = !warn;
         warnEl.textContent = warn;
+        // Whom it reaches, as Process sets now: maybe fewer than it did when
+        // it was released before (author, 2027-01-02). One open at Unlock
+        // and not yet withdrawn is unchanged, unless given a time.
+        var reach = rel.dataset.reaches.split("|"), not = ["applicants", "evaluators"].filter(function (a) { return reach.indexOf(a) < 0; });
+        var open = base.rels.some(function (c) { return c.box === rel && c.on && !c.opens; });
+        panel.querySelector("[data-ap-ask-reach]").textContent = "It reaches " + reach.join(" and ") + (not.length ? ", not " + not.join(" or ") : "") + ".";
         var to = [], toA = rel.hasAttribute("data-mail-applicants"), toE = Number(rel.dataset.mailEvaluators);
         if (toA) to.push(many(readersOf(col), "applicant"));
         if (toE) to.push(many(toE, "evaluator"));
         panel.querySelector("[data-ap-ask-told]").textContent = to.length
           ? "As the table stands, it emails " + to.join(" and ") + " once it opens." + (toA ? " An applicant decided later is emailed then." : "")
           : "It emails nobody.";
+        panel.toggleAttribute("data-ap-ask-was-open", open);
+        drawOpens();
       } else {
         // Those who could read it: as the table was when unlocked.
         var held = {};

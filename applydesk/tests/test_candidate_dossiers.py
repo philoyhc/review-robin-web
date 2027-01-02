@@ -228,6 +228,20 @@ def test_extract_offers_a_candidates_only_exercise_s_data() -> None:
     assert [r[0] for r in rows] == _live(ex) and rows[0][1] == ""
 
 
+def test_home_says_an_exercise_of_create_dossiers_alone_has_no_stages_to_show() -> None:
+    """Its one stage is on no timeline: said so, not "0 stages" all done."""
+    from fastapi.testclient import TestClient
+
+    from applydesk.tests._host import host_with
+
+    ex = _exercise(form=False, published=True)
+    _add(ex, "ann@example.edu")
+    client = TestClient(host_with(("applydesk",))[0])
+    home = client.get(f"/applydesk/operator/exercises/{ex}").text
+    assert "data-tl-none>No stages for participants yet.</p>" in home
+    assert "0 stages" not in home and "Every stage is done" not in home
+
+
 def test_a_sample_s_saved_timeline_lists_its_candidates_dossiers() -> None:
     """Codex on #4246: a sample exercise saved with Create dossiers and no form
     lists the minted dossiers after its applications, cells kept."""

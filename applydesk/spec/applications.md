@@ -466,8 +466,8 @@ stated here.
   recorded goes last. The rows come from the database: an archived or deleted
   exercise is not in the Lobby.
   - **Cards.** *Exercises*: a chip for the total, then one per status in
-    `locks.STATUS_ORDER` (`locks.status_counts`, empty ones kept, so the chips
-    add up to the total), then *Show exercises tagged with:* the tags shown
+    `locks.STATUS_ORDER` but Archived, whose count is the Archive's
+    (`locks.status_counts`, empty ones kept, so the chips add up to the total), then *Show exercises tagged with:* the tags shown
     (`sample_data.all_tags`), *OR* and *Clear*. *Filter*: a box (name, code
     or tag), *Clear*, *New exercise* (Primary; opens the name form, "Ordinary exercises")
     and *Go to Archive* (the Archive, below).
@@ -1288,8 +1288,12 @@ include.
   clear of the dates. The switch is per
   viewer, operator or applicant, in `localStorage` `applydesk-timeline`
   (`h` / `v`), one choice for every exercise. With no stored choice it starts
-  Vertical on a phone (max-width 639px) or past four stages, Horizontal
-  otherwise; storage blocked, that rule applies.
+  Vertical past four stages, Horizontal otherwise; storage blocked, that rule
+  applies. A phone (max-width 639px) is always Vertical and has no switch,
+  whatever is stored, which a wider window still follows.
+- **No stage to show** (an exercise of Create dossiers alone): the card says
+  *No stages for participants yet.* (*No stages to show yet.* to an applicant) in place of its count, and no *Every stage
+  is done.* line. Where something was posted, its entries stand alone.
 - **The operator's part** (`applydesk/home_ops.py`), only where the page
   passes `ops`, which is Home alone. Below a rule (Horizontal, aligned across
   stages, under one visible *Operator only* label: every stage keeps its
@@ -1411,7 +1415,8 @@ Unlocked, each is a field with a line saying where it is used.
   item holds it ("The Process page").
 - **Blind review** is fixed, with its reason, once the first stage holding a
   gate is published, and by a gate whose Review Robin session has opened, a
-  revert to draft notwithstanding (`locks.blind_lock`).
+  revert to draft notwithstanding (`locks.blind_lock`). A line under it says
+  what it hides from evaluators.
 - **The server refuses what the page locks**: a changed Exercise code on a
   published exercise, and a changed Blind review once it is fixed, are
   refused whatever the post says. A post's `eligibility` is not read.
@@ -1616,7 +1621,7 @@ but the lobby's *Stage* column reads:
     returns the menu to the stored value. Under the Form's lock, a changed
     value is refused by the server while its stage is published.
   - **Invitees** (`applydesk/invitees.py`): while *Invitees* is chosen the
-    item shows *Add invitees* and *Upload CSV…* and a count line, *4
+    item says only those listed may apply, even with the link, and shows *Add invitees* and *Upload CSV…* and a count line, *4
     invitees · Manage on Invitees →*; the list itself is the Invitees tab's
     (segment AD2N). *Add invitees* takes names or emails separated by
     commas, as a panel's members box (author, 2026-11-27): each that names
@@ -2657,8 +2662,10 @@ verified one (author, 2026-11-28).
   nothing.
 - **Released** asks first, in a panel above the table (Esc is its
   *Cancel*). Turning it on asks *Release <outcome>?*, naming how many
-  dossiers it reaches are still undecided or *Pending*, and says Process sets
-  who it reaches and any email. It says whom it emails as the table stands
+  dossiers it reaches are still undecided or *Pending*, saying whom it reaches as Process
+  has it now (*It reaches applicants, not evaluators.*), and that Process sets
+  that and any email. One open at *Unlock*, unticked and ticked again to open
+  now, says instead that nothing changes. It says whom it emails as the table stands
   (*it emails 12 applicants and 3 evaluators once it opens*, or *It emails
   nobody*) and, where it emails applicants, that one decided later is emailed
   then. It opens *Now, when you Lock* or

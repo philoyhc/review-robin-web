@@ -5,8 +5,8 @@
    One list of stages, drawn two ways (Decision, Decision amended):
    Horizontal, a bar of equal segments heading a column per stage;
    Vertical, a date gutter and a spine through each stage's dot. Each
-   viewer flips it, kept in their browser; it starts Vertical on a phone
-   or past four stages. #}
+   viewer flips it, kept in their browser; it starts Vertical past four
+   stages. A phone is always Vertical, with no switch (author, 2027-01-02). #}
 {% macro items(of) %}{% for i in of %}<li class="tl-i-{{ i.kind }}"><b>{{ i.kicker }}</b>{% if i.title %}<strong class="tl-i-t">{{ i.title }}</strong><span class="tl-i-x">{{ i.text }}</span>{% else %}{{ i.text }}{% endif %}</li>{% endfor %}{% endmacro %}
 <section class="card tl{{ ' tl-ops' if ops }}" data-timeline data-layout="{{ 'v' if tl.stages | length > 4 else 'h' }}" data-tl-count="{{ tl.stages | length }}">
   <div class="cardhead"><h2>Timeline</h2>
@@ -15,7 +15,8 @@
       <button type="button" data-tl-layout="v" aria-pressed="false">Vertical</button>
     </div>
   </div>
-  {% if not tl.posted %}<p class="tl-sub">{{ tl.stages | length }} {{ "stage" if tl.stages | length == 1 else "stages" }}{% if tl.dates %}, {{ tl.dates }}{% endif %}, in {{ timezone(exercise) }} time.{% if tl.today_text %} {{ tl.today_text }}{% endif %}</p>{% endif %}
+  {% if not tl.stages and not tl.posted %}<p class="tl-sub" data-tl-none>{{ "No stages for participants yet." if lead is defined else "No stages to show yet." }}</p>
+  {% elif not tl.posted %}<p class="tl-sub">{{ tl.stages | length }} {{ "stage" if tl.stages | length == 1 else "stages" }}{% if tl.dates %}, {{ tl.dates }}{% endif %}, in {{ timezone(exercise) }} time.{% if tl.today_text %} {{ tl.today_text }}{% endif %}</p>{% endif %}
   {# Create dossiers, a setup stage on no timeline (segment AD2Z): Home's
      operator part leads with it, before the first stage. #}
   {% if lead is defined and lead %}<div class="tl-op tl-lead" data-tl-lead>
@@ -80,21 +81,26 @@
 <script>
 document.querySelectorAll("[data-timeline]:not([data-tl-on])").forEach(function (t) {
   t.setAttribute("data-tl-on", "");  // once each, however many timelines include this
-  var KEY = "applydesk-timeline", phone = window.matchMedia("(max-width: 639px)").matches;
+  var KEY = "applydesk-timeline", phone = window.matchMedia("(max-width: 639px)");
   var stored = null;
   try { stored = localStorage.getItem(KEY); } catch (e) { /* storage blocked: the starting rule */ }
   function show(layout) {
     t.dataset.layout = layout;
     t.querySelectorAll("[data-tl-layout]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.tlLayout === layout)); });
   }
-  show(stored === "h" || stored === "v" ? stored : (phone || Number(t.dataset.tlCount) > 4 ? "v" : "h"));
+  function start() {
+    show(phone.matches ? "v" : stored === "h" || stored === "v" ? stored : (Number(t.dataset.tlCount) > 4 ? "v" : "h"));
+    t.querySelector(".tl-switch").hidden = phone.matches || !Number(t.dataset.tlCount);
+  }
+  start();
+  phone.addEventListener("change", start);  // turned on its side, or a window resized
   t.querySelectorAll("[data-tl-p]").forEach(function (e) { e.style.setProperty("--p", e.dataset.tlP + "%"); e.style.setProperty("--pn", e.dataset.tlP / 100); e.style.setProperty("--pa", (Array.prototype.indexOf.call(e.parentNode.children, e) + e.dataset.tlP / 100) / e.parentNode.children.length); });
-  t.querySelector(".tl-switch").hidden = !Number(t.dataset.tlCount);
   t.addEventListener("click", function (e) {
     var b = e.target.closest("[data-tl-layout]");
     if (!b) return;
-    show(b.dataset.tlLayout);
-    try { localStorage.setItem(KEY, b.dataset.tlLayout); } catch (err) { /* this page only */ }
+    stored = b.dataset.tlLayout;
+    show(stored);
+    try { localStorage.setItem(KEY, stored); } catch (err) { /* this page only */ }
   });
   t.classList.add("tl-ready");
 });

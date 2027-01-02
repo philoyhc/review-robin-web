@@ -56,7 +56,8 @@ def test_the_timeline_flips_and_the_choice_is_kept(page: Page) -> None:
     assert _layout(page) == "h"
 
 
-def test_a_phone_starts_vertical_unless_the_viewer_chose(page: Page) -> None:
+def test_a_phone_is_vertical_whatever_was_chosen(page: Page) -> None:
+    page.add_init_script(CHOSE_H)
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(HOME)
     assert _layout(page) == "v"
@@ -64,9 +65,10 @@ def test_a_phone_starts_vertical_unless_the_viewer_chose(page: Page) -> None:
     dot = page.locator(".tl-now .tl-dot").bounding_box()
     bar = page.locator(".tl-now .tl-bar").bounding_box()
     assert dot and bar and abs((dot["x"] + dot["width"] / 2) - (bar["x"] + bar["width"] / 2)) < 3
-    page.get_by_role("button", name="Horizontal").click()
-    page.reload()
-    assert _layout(page) == "h"  # the viewer's own choice holds
+    assert page.locator(".tl-switch").is_hidden()
+    page.set_viewport_size({"width": 1280, "height": 900})
+    expect(page.locator("[data-timeline]")).to_have_attribute("data-layout", "h")
+    assert page.locator(".tl-switch").is_visible()  # wider, the choice made holds
 
 
 def test_without_storage_the_starting_rule_holds(page: Page) -> None:

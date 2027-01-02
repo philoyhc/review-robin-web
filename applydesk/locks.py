@@ -331,9 +331,10 @@ def status_counts(
     exercises: Iterable[Exercise], now: datetime | None = None
 ) -> list[tuple[str, int]]:
     """How many of `exercises` stand in each status, in `STATUS_ORDER`,
-    keeping the empty ones (the Operator Lobby's Exercises card, AD1T)."""
+    keeping the empty ones (the Operator Lobby's Exercises card, AD1T).
+    Archived has no count: the Archive holds those (author, 2027-01-02)."""
     counts = Counter(exercise_status(e, now) for e in exercises)
-    return [(s, counts[s]) for s in STATUS_ORDER]
+    return [(s, counts[s]) for s in STATUS_ORDER if s != "Archived"]
 
 
 def status_tally(

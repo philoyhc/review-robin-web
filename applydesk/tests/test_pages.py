@@ -527,7 +527,7 @@ def test_the_lobby_is_laid_out_as_review_robin_s(client: TestClient) -> None:
     assert "<h2>Exercises</h2>" in lobby and "<h2>Filter</h2>" in lobby
     assert '<span class="chip chip-info">5 exercises</span>' in lobby
     assert ">2 Draft</span>" in lobby and ">3 Published</span>" in lobby
-    assert ">0 Closed</span>" in lobby and ">0 Archived</span>" in lobby
+    assert ">0 Closed</span>" in lobby and " Archived</span>" not in lobby
     assert lobby.count("data-lb-chip>") == 4 and "data-lb-any>OR</a>" in lobby
     assert 'href="/applydesk/operator/exercises/archived">Go to Archive</a>' in lobby  # AD2B
     assert (
@@ -2558,6 +2558,7 @@ def test_details_says_only_what_the_operator_needs(client: TestClient) -> None:
         home = client.get(f"/applydesk/operator/exercises/{e}").text
         assert "Invitation only hides the exercise" not in home, e
         assert "On, evaluators' dossiers redact" not in home, e
+        assert home.count("When on, evaluators see a dossier's ID, not the") == 2, e
         assert "Blind review" in home, e
 
 
