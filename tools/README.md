@@ -302,7 +302,7 @@ JSONL of `number` / `created_at` / `merged_at` from the GitHub API,
 because PR timestamps are not in git.
 
 **Turn splits only where the stamp exists.** A slice whose first commit
-carries `Instruction-Received: <UTC>` (`CLAUDE.md` "Where work runs")
+carries `Instruction-Received: <UTC>` in its final trailer block (`rrw_sdd_in_practice.md` §6.4)
 has its turn split into *wait* (previous merge → instruction) and *build*
 (instruction → first commit); the line prints once three slices carry it.
 The stamp is matched on its own line **anywhere** in the message, not as

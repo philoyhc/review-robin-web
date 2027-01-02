@@ -49,8 +49,9 @@ mailbox.
    reminder already past due on every open session in one pass, after
    operators may have reminded by hand: 14G marks those skipped, not
    sent, when it turns the setting on.
-2. **The practice update of December 2026.** Items 1 to 7 are done;
-   8 is being built (ruled 2027-01-02).
+2. **The practice update of December 2026.** Items 1 to 8 are
+   done. Item 9, the count of which defects get through, is due about the end of
+   January 2027; 10 and 11 are not wanted now.
    **Plan:** `guide/practice_update_dec2026.md`.
 
 ### Stubs

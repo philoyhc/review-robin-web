@@ -1,15 +1,15 @@
 """Guard the references live prose makes into the tree — and the twins.
 
-Four checks that read nothing but the repository: `CLAUDE.md` and
-`AGENTS.md` are byte-identical; every backticked repo path in live prose
-resolves; every `§N` pointer names a section its target carries; and every
-cited pytest node id names a test that exists. They depend on no
-application constant, which is why they live apart from
-`test_doc_conventions.py` (whose checks derive from `app` constants and
-`base.html`) and why `tools/practice_kit.py` ships this file verbatim to a
-new repository. Split out 2026-09-20 for that reason; the checks and their
-escape markers are where they were written (19G.1, 19G.5, 19G.7, and the
-node-id check at 19S.8).
+Five checks that read nothing but the repository: `CLAUDE.md` and
+`AGENTS.md` are byte-identical; `CLAUDE.md` is inside its word budget;
+every backticked repo path in live prose resolves; every `§N` pointer
+names a section its target carries; and every cited pytest node id names
+a test that exists. They depend on no application constant, which is why
+they live apart from `test_doc_conventions.py` (whose checks derive from
+`app` constants and `base.html`) and why `tools/practice_kit.py` ships
+this file verbatim to a new repository. Split out 2026-09-20 for that
+reason; the checks and their escape markers are where they were written
+(19G.1, 19G.5, 19G.7, and the node-id check at 19S.8).
 
 **On export**, the node-id floor and the archive-exemption check skip
 rather than fail: both need a corpus a fresh repository does not have —
@@ -30,6 +30,20 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 APP_DIRS = app_dirs()
+
+
+#: The author's ruling, 2027-01-02: every session reads the file whole.
+AGENT_INSTRUCTION_WORDS = 3000
+
+
+def test_agent_instructions_stay_inside_their_budget() -> None:
+    text = (REPO / "CLAUDE.md").read_text(encoding="utf-8")
+    words = len(text.split())
+    assert f"**{AGENT_INSTRUCTION_WORDS:,} words**" in text, "CLAUDE.md no longer states its budget"
+    assert words <= AGENT_INSTRUCTION_WORDS, (
+        f"CLAUDE.md is {words} words, over its budget of {AGENT_INSTRUCTION_WORDS}. Move a "
+        "procedure to its skill or a reason to rrw_sdd_in_practice.md; do not raise the number"
+    )
 
 
 def test_agent_instruction_twins_are_identical() -> None:

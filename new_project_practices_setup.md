@@ -209,9 +209,10 @@ these are the details that matter.
   the new project has decided; delete the button-role, visibility-mode
   and Easy Auth bullets, which name this app's constants. Rewrite
   "Architecture at a glance" for the new app or reduce it to the
-  three-layer rule and a pointer. Regenerate "Where to look" from the
-  skeleton indexes. In "Where work runs", the install bullet, the stamp
-  bullet and the `diff-reviewer` and `spec-writer` bullets are the
+  three-layer rule and a pointer. Keep the word budget in the head note:
+  `tests/unit/test_doc_references.py` reads it. Regenerate "Where to look" from the
+  skeleton indexes. In "Where work runs", the install bullet and the
+  `diff-reviewer` and `spec-writer` bullets are the
   practice and stay; the gate bullets
   keep their shape but name this project's tests — of the tests they
   cite, only `tests/unit/test_doc_references.py` and
@@ -462,9 +463,8 @@ what did.
 
 - The first commit's first command was `date -u +%FT%TZ` (step 0 was the
   moment to run it; if you did not, run it now and say so). Carry the
-  value as the `Instruction-Received:` trailer, per `CLAUDE.md` "Where
-  work runs" — in the message's final block, beside `Co-Authored-By`,
-  so git's own trailer parser sees it (`tools/pace_audit.py` reads the
+  value as the `Instruction-Received:` trailer, in the message's final
+  block, beside `Co-Authored-By`, so git's own trailer parser sees it (`tools/pace_audit.py` reads the
   line anywhere in the message). Stamping is a campaign
   rather than a per-slice habit: this first slice is worth stamping so
   the new repository has a baseline, and after that only when a figure

@@ -1299,7 +1299,7 @@ instead on 2026-11-01.)
   code scanner. A noisy check that gets ignored is the failure
   mode this practice has now rejected twice (the British-spelling
   checker in the audit's §4, the `CLAUDE.md` line-count budget in
-  #2092). **What would move it on:** a first real security finding
+  #2092, before the author set one in words on 2027-01-02). **What would move it on:** a first real security finding
   in review, a dependency CVE reaching the pilot, or the move from
   pilot to a wider deployment — at which point "documented" and
   "checked every PR" stop being the same thing.

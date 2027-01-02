@@ -2,7 +2,7 @@
 """Pace audit: elapsed time per merged slice, from merge history.
 
 Read-only. Stdlib + ``git``. The method behind ``rrw_sdd_in_practice.md``
-§6.4 (2026-09-19) and the figure ``CLAUDE.md`` "Where work runs" points at.
+§6.4 (2026-09-19) and its figures.
 
     python3 tools/pace_audit.py --cut 2460 [--since 2026-09-04]
                                [--recent 2026-09-14] [--prs prs.jsonl]
@@ -38,8 +38,8 @@ Definitions, all in minutes:
                  (instruction, context load, the gate run), the slope what
                  scales with the build.
 * ``wait`` / ``build``  when a slice's first commit carries an
-                 ``Instruction-Received: <UTC ISO-8601>`` line (CLAUDE.md
-                 "Where work runs"), turn splits at it: ``wait`` is previous
+                 ``Instruction-Received: <UTC ISO-8601>`` line (the same
+                 §6.4), turn splits at it: ``wait`` is previous
                  merge -> instruction, ``build`` is instruction -> first
                  commit. Reported once at least three slices carry it.
 
