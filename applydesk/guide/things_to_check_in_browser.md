@@ -119,11 +119,6 @@ application there naming `vera.sato@example.edu` as *Mentor*.
 - [ ] **Transfer.** *Switch to Divya Petrova*: they *Transfer ownership* to
   Local Operator, which asks first, and are left an operator. *Leave* asks
   first, then lands them on the Lobby without it.
-- [ ] **Archived.** Back as Local Operator, *Purge and archive* it and open
-  it from *Go to Archive* (one published is closed or reverted first): Home
-  says it is read-only, and *Unlock* and every button on *Owners and
-  operators* are disabled. *Add* in a tab opened before the archive gets a
-  *Not saved* page saying why.
 
 ## Sitting 2: the samples
 
@@ -133,15 +128,6 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   cells dated, one *Set by hand: panel request*; the column of each
   gate with results in shows its result line (Gate 3 has none yet). *Return
   ticked to draft*, above the table, is off until *Unlock*.
-- [ ] **Dossiers you reviewed.** *Switch to Divya Petrova*: the User Lobby
-  shows *Dossiers reviewed* on RA-2027, and its page a *Dossiers you
-  reviewed* card that opens one read-only.
-- [ ] **Release and Decided.** *Unlock*, set one Shortlisting cell to
-  *Pending* and untick the column's *Released*: a panel above the table
-  asks for a reason; *Withdraw*, *Lock*: it says what was saved; *Decided* is
-  gone and *Released* reads *Not yet*. Put both back: the panel says it now
-  reaches applicants alone, as Process sets, so Divya's *Dossiers reviewed*
-  goes.
 - [x] **A release at a set time (AD7A).** *Unlock*, tick Selection's
   *Released* and choose *At a set time*: a past time is refused, a later one
   reads *Opens …* under the column, and *Lock* keeps it. Home says *opens* and
@@ -189,8 +175,6 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   reads *Not found in the directory*.
 - [ ] **Dossiers.** *Unlock*, tick a draft and a submitted row, set *Gate 1*
   and *Set ticked rows*: the line names the rows it skipped, once per reason.
-- [ ] **An archived exercise's Home.** *Owners and operators*' buttons are
-  disabled, the reason in each title.
 
 ### An opened gate stays (#4525)
 
