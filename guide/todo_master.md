@@ -49,11 +49,10 @@ mailbox.
    reminder already past due on every open session in one pass, after
    operators may have reminded by hand: 14G marks those skipped, not
    sent, when it turns the setting on.
-2. **24A — The agent's browser checks.** Item 1, the harness on
-   Postgres, is built and owed its close. Item 2, a review sheet that
-   makes the author's walk optional, is ruled and built (2027-01-02), and
-   owed its close. **Plan:**
-   `guide/segment_24A_browser_checks.md`.
+2. **24B — Conventions as code, and keeping what a run learns.** Items 3
+   and 4 of the practice update. **Plan:**
+   `guide/segment_24B_conventions_and_learnings.md`; what follows it:
+   `guide/practice_update_dec2026.md`.
 
 ### Stubs
 
