@@ -217,7 +217,7 @@
         {% else %}
           <button class="btn destructive" type="submit"
                   form="instrument-delete-{{ instrument.id }}"
-                  data-delete-btn="{{ instrument.id }}"
+                  data-delete-btn="{{ instrument.id }}" data-outside-lock
                   disabled aria-disabled="true">Delete</button>
         {% endif %}
         {# +Instrument (renamed from +New model). Spawns a new-model

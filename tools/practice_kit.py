@@ -98,6 +98,18 @@ MANIFEST: tuple[tuple[str, str, str, str], ...] = (
         "that run's harness; re-point its databases, migration chains and app",
     ),
     (
+        "tools/page_conventions.py",
+        "adapt",
+        "",
+        "the page rules that run asks; re-point its button classes, tick and lock names",
+    ),
+    (
+        "tests/browser/test_page_conventions.py",
+        "adapt",
+        "",
+        "each of those rules on a fault and on its fix; drop the test of RRW's own page",
+    ),
+    (
         ".claude/hooks/session-start.sh",
         "adapt",
         "",

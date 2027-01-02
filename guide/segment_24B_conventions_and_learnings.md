@@ -29,8 +29,8 @@ A broken convention makes the step *differ*, listed apart from the step's own ch
 
 ## Semantics
 
-- **What counts as off:** `disabled`, `aria-disabled="true"`, or not showing.
-- **Which box confirms a button:** one sharing its `data-delete-confirm` key; else, in the same form, a required box, or one whose label begins *Yes,*. Any ticked box with the key opens it (`spec/ui_elements.md` §4).
+- **What counts as off:** `disabled`, `aria-disabled="true"`, inside an `inert` part, or not showing.
+- **Which box confirms a button:** one sharing its `data-delete-confirm` key; else, in the same form, a required box, or one labelled *Yes, delete …* for a red button that begins *Delete*. Any other pairing is the page's own test to hold. Any ticked box with the key opens it (`spec/ui_elements.md` §4).
 - **Secondary buttons are never judged.** Whether one belongs to a lock can't be read off the page, so that stays in the page's own test.
 - **Measuring at 700 px** resizes the page the step ended on, then puts it back.
 
@@ -46,7 +46,7 @@ Taken 2027-01-02 at `b108ca058`.
 - Runner and its tests: `tools/browser_check.py` (868 lines), `tests/unit/test_browser_check.py`.
 - The rules on `75e2f4366^1` (before #4560): all three past faults reported, on 11 pages. On this commit: none, on 110 pages.
 - Past 700 px, 1 of 65 kinds of page scrolls sideways: `/utilities/interop-poc/`, a lab page, left alone.
-- Buttons outside a lock on purpose: one, *Remove ticked* on Dossiers.
+- Buttons outside a lock on purpose: two, *Remove ticked* on Dossiers and an instrument card's *Delete* (`spec/instruments.md`, *Leaving with a dirty card*).
 
 ## PR ladder
 

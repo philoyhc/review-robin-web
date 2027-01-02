@@ -3,8 +3,9 @@
 `tools/browser_check.py`, which asks at every page and picture of a run.
 
 A rule names only what the page itself shows: a button's role by its class, a
-confirming tick by its key, its `required` or its *Yes, …* label, a lock by its
-*Unlock*. What needs taste, such as the gap after a list, stays with a person
+confirming tick by its key, its `required` or its *Yes, delete* label (which
+confirms a red button that begins *Delete*), a lock by its *Unlock*. What needs
+taste, such as the gap after a list, stays with a person
 (`constitution.md` Article VI).
 """
 
@@ -21,7 +22,8 @@ CONVENTIONS = r"""() => {
   const SERIOUS = RED + ", .btn.alert, .btn-alert";
   const words = el => (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
   const live = el => el.checkVisibility({visibilityProperty: true})
-    && !el.matches(":disabled, .disabled") && el.getAttribute("aria-disabled") !== "true";
+    && !el.matches(":disabled, .disabled") && !el.closest("[inert]")
+    && el.getAttribute("aria-disabled") !== "true";
   const broken = [];
   for (const box of document.querySelectorAll("input[type=checkbox]:not(:checked)")) {
     const key = box.dataset.deleteConfirm;
@@ -33,15 +35,19 @@ CONVENTIONS = r"""() => {
         buttons = document.querySelectorAll('[data-delete-btn="' + CSS.escape(key) + '"]');
       }
     } else if (box.form) {
-      const role = box.required ? SERIOUS : label.startsWith("Yes, ") ? RED : "";
-      buttons = role ? [...box.form.elements].filter(el => el.matches(role)) : [];
+      const verb = (/^yes, (\w+)/i.exec(label) || [])[1];
+      const role = box.required ? SERIOUS : verb ? RED : "";
+      // A button with a key has a box of its own.
+      buttons = !role ? [] : [...box.form.elements].filter(el => el.matches(role)
+        && !el.dataset.deleteBtn
+        && (box.required || words(el).toLowerCase().startsWith(verb.toLowerCase())));
     }
     for (const button of buttons) {
       if (live(button)) broken.push(words(button) + " is live before its tick, " + (label || key));
     }
   }
   for (const lock of document.querySelectorAll("button, a")) {
-    if (words(lock) !== "Unlock" || !live(lock)) continue;
+    if (words(lock) !== "Unlock" || !lock.checkVisibility({visibilityProperty: true})) continue;
     const card = lock.closest(".card");
     for (const button of (card || document).querySelectorAll(SERIOUS)) {
       // A lock in no card is the page's own: another card's buttons are not under it.
