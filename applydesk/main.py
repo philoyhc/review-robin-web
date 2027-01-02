@@ -44,14 +44,28 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 async def _not_found(request: Request, exc: Exception) -> Response:
     """A page a browser asked for and may not have, as a page in Apply
-    Desk's chrome (author, 2026-12-11); anything else, a script's fetch or
-    an image, and every other error keep FastAPI's own answer."""
+    Desk's chrome (author, 2026-12-11), as is a form it sent to an exercise
+    since archived or closed (`gate.require_exercise_operator`'s 409), from a
+    page left open; anything else, a script's fetch or an image, and every
+    other error keep FastAPI's own answer."""
     assert isinstance(exc, HTTPException)
-    wants_page = request.method == "GET" and "text/html" in request.headers.get("accept", "")
-    if exc.status_code != 404 or not wants_page:
+    reads = request.method == "GET"
+    if "text/html" not in request.headers.get("accept", "") or (reads, exc.status_code) not in (
+        (True, 404),
+        (False, 409),
+    ):
         return await http_exception_handler(request, exc)
     from applydesk.web import OPERATOR_LOBBY, USER_LOBBY, app_path, render
 
+    if not reads:
+        return render(
+            request,
+            "applydesk/read_only.html",
+            area=OPERATOR_LOBBY,
+            status_code=409,
+            why=exc.detail,
+            exercise_id=request.path_params.get("exercise_id", ""),
+        )
     operator = app_path(request).startswith(("/operator", "/admin"))
     return render(
         request,

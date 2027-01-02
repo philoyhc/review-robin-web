@@ -202,7 +202,7 @@
     .adm-nowrap { white-space: nowrap; }
     .adm-actions .btn + .btn { margin-left: 6px; }
     /* The Operators card (segment AD2A). */
-    .ops-act { display: inline; }
+    .ops-acts { display: flex; flex-wrap: wrap; gap: 6px; }
     .ops-add { margin-top: 12px; }
     .ops-add > summary { list-style: none; display: inline-flex; }
     .ops-add > summary::-webkit-details-marker { display: none; }
@@ -265,7 +265,7 @@
     .tl-i-x, .ms-text { white-space: pre-line; }
     .tl[data-layout="h"] .tl-items { grid-area: items; }
     .tl[data-layout="h"] .tl-today { top: -9px; bottom: -9px; left: var(--p, 0%); width: 2px; }
-    .tl[data-layout="h"] .tl-today span { bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 2px; }
+    .tl[data-layout="h"] .tl-today span { bottom: 100%; left: 50%; transform: translateX(calc(-100% * var(--pa, 0.5))); margin-bottom: 2px; }  /* as far along itself as today is along the bars, so it stays within them */
     /* Vertical: a date gutter, then the spine through each stage's dot,
        then its name and items. */
     .tl[data-layout="v"] .tl-stage { display: grid; grid-template-columns: 96px 24px minmax(0, 1fr); column-gap: 12px; grid-template-areas: "when dot name" "when bar items"; }
@@ -1249,6 +1249,7 @@
     .ev-ranges ul { position: absolute; z-index: 5; margin: 4px 0 0; padding: 6px 0; list-style: none; background: var(--surface-card); border: 1px solid var(--border-default); border-radius: 6px; max-height: 280px; overflow: auto; }
     .ev-ranges li > * { display: block; padding: 4px 14px; white-space: nowrap; }
     .pc-sent-note { margin: 0 0 4px; }
+    .pc-sent-note.lock-note { margin-top: 8px; }
     .pc-empty { display: none; }
     .pc-body-empty .pc-empty { display: block; }
     .fc-dragging { opacity: 0.6; outline: 2px dashed var(--accent); }

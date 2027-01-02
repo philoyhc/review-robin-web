@@ -581,8 +581,9 @@ stated here.
   - **An archived exercise is read-only** until restored (the author,
     2026-11-22), as Review Robin's archived sessions are. Its pages open, and
     Home says it is archived, linking to the Archive, with Details' *Unlock*
-    and the *Owners and operators* buttons disabled. Every post to its pages is refused with a 409 by the operator
-    router's gate (`gate.require_exercise_operator`). The Lobby panel's
+    and the *Owners and operators* buttons disabled, *Add operator* included. Every post to its pages is refused with a 409 by the operator
+    router's gate (`gate.require_exercise_operator`); a form sent from a page
+    left open gets a *Not saved* page saying why, linking Exercise Home. The Lobby panel's
     *Save* and tag actions refuse it too. Review Robin also offers *Delete*
     on its archived page; Apply Desk deletes only from the Lobby, so an
     archived exercise is restored before it is deleted.
@@ -1282,7 +1283,7 @@ include.
 - **Layouts**: *Horizontal*, a bar of equal-width segments each heading its
   stage's column, the current one filled to today; *Vertical*, a date gutter
   and a spine through each stage's node, items beside it, the marker's label
-  clear of the dates. The switch is per
+  clear of the dates, and Horizontal within the bars. The switch is per
   viewer, operator or applicant, in `localStorage` `applydesk-timeline`
   (`h` / `v`), one choice for every exercise. With no stored choice it starts
   Vertical on a phone (max-width 639px) or past four stages, Horizontal

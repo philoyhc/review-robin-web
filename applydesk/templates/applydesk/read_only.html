@@ -1,0 +1,9 @@
+{% extends "applydesk/base.html" %}
+{# A form sent from a page left open to an exercise since archived or closed
+   (`gate.require_exercise_operator`): nothing was saved, and why. #}
+{% block title %}Not saved{% endblock %}
+{% block content %}
+<div class="ptitle"><h1>Not saved</h1></div>
+<p class="lede">{{ why }}</p>
+<p><a href="{{ url('/operator/exercises/' ~ exercise_id) }}">Back to Exercise Home →</a></p>
+{% endblock %}

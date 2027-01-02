@@ -318,6 +318,31 @@ def test_close_exercise_waits_for_its_tick(page: Page) -> None:
     assert listed.evaluate("u => getComputedStyle(u).marginBottom") == "8px"
 
 
+@pytest.mark.parametrize("stage", ["first", "last"])
+def test_the_horizontal_marker_stays_within_the_bars(page: Page, stage: str) -> None:
+    """Early in the first stage its *Now · until …* ran over the card's left
+    border, and late in the last it would over the right."""
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.add_init_script(CHOSE_H)
+    # Today is put in that stage before the page's script places it.
+    page.add_init_script(
+        """new MutationObserver((_, seen) => {
+          const list = document.querySelector('.tl-stages');
+          const now = list && list.querySelector('.tl-now');
+          if (!now || !document.querySelector('.tl-stages ~ *')) return;
+          seen.disconnect();
+          if ('WHERE' === 'first') { now.dataset.tlP = '1'; list.prepend(now); }
+          else { now.dataset.tlP = '99'; list.append(now); }
+        }).observe(document, { childList: true, subtree: true });""".replace("WHERE", stage)
+    )
+    page.goto(HOME)
+    bars = page.locator(".tl-stages").bounding_box()
+    label = page.locator(".tl-now .tl-today span").bounding_box()
+    assert bars and label
+    assert bars["x"] - 1 <= label["x"]
+    assert label["x"] + label["width"] <= bars["x"] + bars["width"] + 1
+
+
 @pytest.mark.parametrize("width", [390, 1280])
 @pytest.mark.parametrize("place", [0, 10, 25, 50, 100])
 @pytest.mark.parametrize(
