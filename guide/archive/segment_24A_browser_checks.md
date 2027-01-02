@@ -153,6 +153,7 @@ Built as planned: #4566, then #4578, which set the sheet's format after the auth
 - **The two units.** AD7A: the walk found nothing that the sheet should have shown. AD7B: the author read only the sheet and accepted all 57 pictures, so there was no walk to compare with (the two plans in `applydesk/guide/archive/`).
 - **What the trial changed:** pictures run straight down, each under what to look for, because side by side they were small and confusing on a laptop.
 - **Ruled 2027-01-02: the walk is optional**, with three things still done by hand: anything on Azure, a new page or flow once, and any step the sheet could not show.
+- **`diff-reviewer`:** four reads of the tool, all acted on. #4566: nine points, then six; the main ones were that a page that failed to reload was pictured as if it were fine, and that two views of one name were paired with the wrong earlier picture. Two low ones were left: a second stop signal can leave the earlier code's files in the run's own folder, and a steps file edited mid-run is saved as it was before. #4578: a gap in the tests, then a step's expected result that had dropped off the sheet and a picture that could have nothing to look for. #4586 was prose, so no read.
 - **`spec-writer` at the close**, over both items: four small corrections, in the skill and the practice kit's guide, and no contradiction found.
 
 ### PR ladder
