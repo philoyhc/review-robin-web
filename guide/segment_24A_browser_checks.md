@@ -148,7 +148,7 @@ Taken 2026-12-31 at `7221416a7`.
 ### PR ladder
 
 1. **PR 1 — The sheet, and the looking agent.** Lands: before and after pictures, the changed pages' views, `--base` and the HTML file in `tools/browser_check.py`; the looking agent's rules and the hand-over in the `browser-check` skill. Must not touch: who walks what.
-2. **Two units on both.** No PR. They are Apply Desk's AD7A, then AD7B, which has the new page (author, 2026-12-31). Each unit's `Status` records what only the walk found. *AD7A, closed 2027-01-01: nothing (`applydesk/guide/archive/segment_AD7A_outcomes.md`).* **For AD7B the author reads only the sheet** (author, 2027-01-01): a walk of it is the author's to choose, and `Status` records what the sheet could not settle. Real email is still checked on Azure.
+2. **Two units on both.** No PR. They are Apply Desk's AD7A, then AD7B, which has the new page (author, 2026-12-31). Each unit's `Status` records what only the walk found. *AD7A, closed 2027-01-01: nothing (`applydesk/guide/archive/segment_AD7A_outcomes.md`).* **For AD7B the author reads only the sheet** (author, 2027-01-01): a walk of it is the author's to choose, and `Status` records what the sheet could not settle. Real email is still checked on Azure. *AD7B, closed 2027-01-02: the author accepted every picture without a walk; only real email was left to check (`applydesk/guide/archive/segment_AD7B_messages.md`).*
 3. **PR 2 — The walk becomes optional**, only on the author's ruling. Lands, in this order: the practice document, an annotation to Article IV, `CLAUDE.md` and its twin, the two skills. The author approves the wording before it merges.
 
 ### Definition of done

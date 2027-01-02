@@ -112,10 +112,26 @@ Taken 2026-12-31 at `3172e8c40`.
 
 ## Status
 
-- **First `diff-reviewer` read, at rung 3's boundary** (2027-01-01; base `198da9b1a`): six defects, all reproduced and fixed in rung 3, and two notes. The worst: an email written while a *Lock* was still open said the old result, and no correction followed; and a result withdrawn then given again before the clock ran was two emails. The next read's base is the `main` SHA after rung 3 merges.
-- **Second read, of rungs 4 to 6** (2027-01-01; base rung 3's last commit, the same tree as merged): no email to the wrong person, sent twice or leaking anything. One fault: after a refused *Post*, Messages' filters and pager led to a 405. Fixed in rung 6 with five smaller ones: a second press on Home's buttons now says nothing is left to tell, a post as the exercise is deleted is a 404, and stale words on a sample's gate and in two specs. Left as they are, and said in the spec: *Invite* goes to those paired when it is sent, not when it was shown, and an entry whose applicant went back to draft before its email was written is not emailed.
-- **The agent's browser run, before rung 6 went up** (2027-01-01): ten steps, six as listed. Fixed in rung 6: evaluators who never signed in were called by their address; *Last send* read in another format and zone than *Invited*; text touching the button above it in four places; an address breaking over two lines; and, on a local copy only, links with no site and no help contact in the practice emails. Three steps were badly worded.
-- **Third read, of those fixes**: four small ones, fixed: Messages' search missed some names it showed, and accents and *ß* in them; a spacing rule reached the release question's two choices; a naming step missing from the spec.
+**Closed 2027-01-02**, on the author's word. Built as planned, one PR a rung (#4579 to #4584).
+
+Where it differs from the plan:
+
+- **A mailbox or sign-in the mail service refuses** is retried like a busy service, not listed as a refusal.
+- **Evaluators are called as Panels names them** on a gate's page, on Messages and in the email, not by address, when they have never signed in.
+- **With every stage hidden from applicants**, what was posted is their timeline on its own (Codex on #4584).
+
+**Reads.** `diff-reviewer` read three times. Rungs 1 to 3: six defects; the worst were an email written while a *Lock* was still open giving the old result with no correction after it, and two emails for a result withdrawn and given again before the clock ran. Rungs 4 to 6: nobody emailed wrongly or twice; after a refused *Post*, Messages' filters led to an error, and five smaller ones. The browser run's fixes: four small ones. All fixed, but for two behaviors the spec states: *Invite* goes to those paired when it is sent, and an entry's email is not sent to someone who went back to draft before it was written.
+
+**The agent's run** passed all eleven steps, after its first runs found faults that were fixed in rung 6: evaluators called by address, two clocks in different formats, text tight under buttons, and the practice data's links and contact. An agent looked at its pictures; older faults it saw on other pages went to the author.
+
+**The author's look** (24A Item 2's second unit). The author read the review sheet, 57 pictures, and did not walk the list: **every picture was accepted, and nothing was asked for.** What the sheet could not settle:
+
+- real email, the author's check on Azure (`applydesk/guide/things_to_check_in_browser.md`);
+- the timeline with every stage hidden, built after the sheet was made: the agent looked at a picture of it, and a test holds it.
+
+**Ruled at the sheet** (2027-01-02): evaluators may be invited once the rosters are sent, before the Review Robin session opens, and see the exercise while they wait. A waiting release still opens on time when Process adds an email nobody has written.
+
+**`spec-writer` at the close** made four small corrections and left nothing to decide.
 
 ## PR ladder
 
@@ -146,7 +162,7 @@ Then the trial in 24A Item 2, on the whole segment: the agent's run and review s
 ## Open questions
 
 - R1 to R9: ruled 2026-12-31, as recommended.
-- A release waiting for its time, to which Process then adds an email nobody has written. Built as recommended, unless the author says otherwise: the release opens on time, the email is *Not sent: its wording is not written*, and the operator writes it and presses *Try ticked again*.
+- A release waiting for its time, to which Process then adds an email nobody has written: kept as built (author, 2027-01-02). The release opens on time, the email is *Not sent: its wording is not written*, and the operator writes it and presses *Try ticked again*.
 - When to switch the clock on for a server: the author, after the check on Azure.
 
 ## Out of scope

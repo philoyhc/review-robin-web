@@ -1276,8 +1276,8 @@ include.
   *Announcement · <day posted>*, with its title and text, after the items of
   the last stage begun by its day (of the first, before any has begun). Home
   shows every one, and says where only those who have submitted see it; the
-  applicant's page shows those for the person, and none to an evaluator who
-  has not applied. With no stage *Shown to candidates* its timeline is the
+  applicant's page shows those for the person, and none to someone there only
+  as an evaluator. With no stage *Shown to candidates* its timeline is the
   entries alone, in day order.
 - **Layouts**: *Horizontal*, a bar of equal-width segments each heading its
   stage's column, the current one filled to today; *Vertical*, a date gutter
@@ -3002,6 +3002,9 @@ keeps all of them.
   evaluator signs in. *Send* queues it ("The Messages page"); *Cancel* or
   Escape closes it. The card's *Invited* and *Reminded* say how many and when
   last, for the gate's current session.
+  - **An invitation may go once the rosters are sent, before the session
+    opens.** Its evaluators may sign in and see the exercise meanwhile
+    (`applydesk/spec/permissions.md`, "Who reads which dossier item").
   - **An invitation goes once to each person paired**, for each session the
     gate has. Pressed again, it goes only to those paired since, or whose own was
     canceled before it went; with none, it

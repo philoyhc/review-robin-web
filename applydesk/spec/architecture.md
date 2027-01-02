@@ -1031,7 +1031,7 @@ through the pages' own requests as Local Operator:
   the second waits to open at 09:00 a week from the run and reaches
   evaluators too.
 - **Scenario 5, emails** (`emails`, segment AD7B): an open Form with scenario
-  1's six people that emails a receipt, a reminder (due half a day before the
+  1's six people that emails a receipt, a reminder (due three hours before the
   run) and its *Selection*; and one milestone, emailed to the six. They go
   once `APPLYDESK_MAIL_CLOCK_SECONDS` is set, to the local stand-in.
 
