@@ -71,23 +71,6 @@ application there naming `vera.sato@example.edu` as *Mentor*.
   *Awarded*, tick its *Released*, *Lock*: both are dated today. *Download
   all (ZIP)* on Extract data has today's date in its name.
 
-### An applicant's results, ruled off (AD7A)
-
-- [ ] On *Residence Arts Fund 2027*, as Divya Petrova at `/applydesk/me`:
-  *Your result · Shortlisting* heads its result in the style of *Note*, and a
-  line parts it from *Applications closed on …*.
-
-### Buttons that wait for their tick (AD3, after its checks)
-
-- [ ] *Close exercise* on Home, with something outstanding, is off until *Close
-  it with these outstanding* is ticked.
-- [ ] The Lobby panel's *Delete* and *Delete all* are off until *Yes, delete* is
-  ticked; ticking or unticking a row clears it.
-- [ ] On Dossiers, *Return to draft* and *Return ticked to draft* are off until
-  *Unlock*; with a cell changed, pressing one says to lock or discard it first.
-- [ ] A clear gap follows the bulleted list under *What has changed* (an
-  applicant's exercise page) and *Still outstanding* (Home).
-
 ### A new exercise and Process (AD2C, AD2G, AD1R: #4161, #4186, #4187, #4235, #4332)
 
 - [ ] **New exercise.** On the Lobby, *New exercise*, name it, *Create*: its
