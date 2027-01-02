@@ -22,14 +22,13 @@ The overall plan. Each row is built through a plan or a PR of its own; this file
 | 5e | When the author looks: at each unit's close, or before a release | **Done** 2027-01-02 (#4595): before each unit closes |
 | 6 | A gate on suppressions that suppress nothing | **Done** 2027-01-02 (#4593) |
 | 7 | Say in each hand-off whether a sweep is due | **Done** 2027-01-02 (#4594) |
-| 8 | A word budget for `CLAUDE.md` | Ruled 2027-01-02: 3,000 words; not started |
+| 8 | A word budget for `CLAUDE.md` | **Done** 2027-01-02 (#4596): 3,000 words |
 | 9 | Count again which defects get through | About the end of January 2027 |
 | 10 | Optional: prove the safety fact of a risky change | Not now (2027-01-02) |
 | 11 | Optional: try [Bombadil](https://github.com/antithesishq/bombadil), which explores pages by itself | Not now (2027-01-02) |
 
 ## What is left, and when each is done
 
-- **8. The budget.** The number is stated in `CLAUDE.md` and held by a test; procedure moves into skills. About 3,100 words on 2027-01-02.
 - **9. The census.** The 30 most recent fix commits, classified as in September, when 15 were ones only a browser shows; the result goes in `rrw_sdd_in_practice.md` §8.
 
 ## Considered and not taken

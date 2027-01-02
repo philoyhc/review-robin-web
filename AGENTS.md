@@ -5,7 +5,9 @@ other AI coding agent working in this repository.
 
 > **`AGENTS.md` and `CLAUDE.md` are byte-identical twins.** Edit one,
 > then run `cp CLAUDE.md AGENTS.md` (or the reverse) before committing.
-> `tests/unit/test_doc_references.py` fails if they diverge.
+> `tests/unit/test_doc_references.py` fails if they diverge, or if this
+> file passes its budget of **3,000 words**. To add a rule, move
+> a procedure to its skill, or a reason to `rrw_sdd_in_practice.md`.
 
 ## Project conventions
 
@@ -39,15 +41,11 @@ other AI coding agent working in this repository.
 
 ## Working approach
 
-Land changes as small, reviewable slices. The natural unit is one
-coherent feature step — a migration + its seed code, a service helper
-set + the routes that call it, a template refactor + its tests — sized
-so a reviewer can model the full contract in one sitting.
-
-When a segment plan in `guide/` calls out internal slices, land them in
-order across multiple PRs rather than collapsing them; use the plan's
-"land X first as a self-contained Y" risk notes as the cut points. Don't
-bundle independent changes (e.g. an unrelated bug fix) into the same PR.
+Land changes as small, reviewable slices: one coherent feature step each,
+such as a migration and its seed code, or a service and the routes that
+call it, which a reviewer can take in at one sitting. Land a segment
+plan's slices in order, across PRs, and never bundle independent changes
+(an unrelated bug fix) into one.
 
 **Do what was asked, and check it once.** List other work worth doing at
 the end and leave it alone. Don't re-run tests that already passed on the
@@ -81,21 +79,16 @@ follow the run; the other kinds above still do.
 "Don't merge" or "wait" wins. This covers merging only: a segment close, a
 release or an import is still the author's call.
 
-**Consequential UI lands scaffold-first.** When a change adds a new
-page, a new card, or a new navigation affordance, land the scaffold as
-its own reviewable slice before wiring any behavior: the nav / button
-plus the page with every card as a static placeholder — real copy and
-layout, inert controls. Iterate the page shape on that placeholder, then
-wire each card / action in follow-up slices.
+**Consequential UI lands scaffold-first.** A new page, card or navigation
+affordance lands first as a slice of its own, with every card a static
+placeholder: real copy and layout, inert controls. Iterate the shape on
+that, then wire each card or action in follow-up slices.
 
-**Write the `guide/` artefact shorter than feels complete.** A plan, a
-sweep record or a findings register is read under pressure by someone
-checking one thing. Budgets: a segment plan under ~250 lines, an item
-under ~120, one line per file in a sweep record. `## Status` and
-answered open questions **compact at close** rather than accumulating
-(the `segment-plan` skill, "Revising a plan" and "Closing a segment"
-step 4). Say it once, in the section that owns it; keep the conclusion
-and the command that proves it, not the search that found it; cite a
+**Write the `guide/` artefact shorter than feels complete.** Budgets: a
+segment plan under ~250 lines, an item under ~120, one line per file in a
+sweep record. `## Status` and answered open questions **compact at close**
+(the `segment-plan` skill). Say it once, in the section that owns it; keep
+the conclusion and the command that proves it, not the search; cite a
 section rather than reproducing it.
 
 ## Common commands
@@ -179,12 +172,12 @@ reject it.
 - Cordware interprets identity (segment 21C): `cordware/identity.py` parses Azure Easy Auth headers (`X-MS-CLIENT-PRINCIPAL` and friends), injects the fake user when `ALLOW_FAKE_AUTH=true`, and decides the platform super-admin. `app/auth/identity.py` re-exports it under RRW's names (`AuthenticatedUser`, `get_current_user`). The host refuses to start with fake auth on outside `APP_ENV=local`.
 - `get_current_user` (re-exported by `app/auth/identity.py`) and `get_or_create_user` (in `app/web/deps.py`, which ensures the auth principal has a row in `users`) are the dependencies routes use, not the headers directly.
 - **Operator authorization** goes through `require_session_operator` (in `deps.py`), which combines `get_or_create_user` with a per-session permission check from `app/services/permissions.py`.
-- **Participant authorization** goes through `require_reviewee_with_current_grant` (19F) or `require_observer_in_session` (W3) for the reviewee `/me/sessions/{id}/results` and observer `/me/sessions/{id}/collation` surfaces. Both match the signed-in user's email (case-insensitive) against the session's roster + gate on `Reviewee.status` / `Observer.status` being `"active"`; the reviewee gate does that through `require_reviewee_in_session` (W2), then 404s unless a visibility grant currently resolves (`visibility_policies.reviewee_has_current_grant`). Reviewees with non-email identifiers (anonymous IDs for analysis-only sessions) fail the reachability check — flagged on the Validate page by the `reviewees.unreachable_for_results` soft warning (W8).
+- **Participant authorization** goes through `require_reviewee_with_current_grant` (19F) or `require_observer_in_session` (W3) for the reviewee `/me/sessions/{id}/results` and observer `/me/sessions/{id}/collation` surfaces. Both match the signed-in email (case-insensitive) against the session's roster and need an `"active"` row; the reviewee one also 404s unless a visibility grant currently resolves (`spec/participant_model.md`).
 
 ### Templating conventions
 
 - Templates extend `app/web/templates/base.html`. The base owns inline CSS for the entire app (no separate stylesheet, no JS build step beyond targeted progressive-enhancement scripts inline in templates). When adding new visual primitives, add a class to `base.html` rather than inline styles on individual templates.
-- **Static assets** live in `app/web/static/`, served by the single `StaticFiles` mount at `/static` in `app/main.py`. It exists for the Guide's screencaps (`app/web/static/guide/`) — the first assets too large to inline — and is deliberately not a general asset pipeline; CSS stays inline in `base.html`. `app/` ships wholesale in the deploy artefact, so anything added here is shipped: `tests/integration/test_guide_screencaps.py` fails on a referenced-but-missing file *and* on a committed-but-unreferenced one.
+- **Static assets** live in `app/web/static/`, served by the single `StaticFiles` mount at `/static` in `app/main.py`. It is for the Guide's screencaps and is deliberately not a general asset pipeline; CSS stays inline in `base.html`. `tests/integration/test_guide_screencaps.py` fails on a missing file and on an unreferenced one.
 - The canonical `.btn` roles and the `.page-grid` / `.bottom-grid` layout patterns live in `spec/ui_elements.md` — buttons in §6, layout primitives in §10. Refer to those roles when editing UI; see also `spec/operator_ui_concept.md` for page-level chrome.
 - Operator pages render breadcrumbs via `app/web/breadcrumbs.py` helpers (`operator_root`, `operator_session_child`). Don't hand-roll breadcrumb HTML — call these.
 - **Never write a root-path URL.** RRW is served under a prefix (`/reviewrobin`, segments 21B and 21D), so an app path stays app-relative until it is emitted, and it is emitted through `app/web/urls.py`:
@@ -217,11 +210,11 @@ reject it.
 - **`spec/lifecycle.md`** — the five-state session machine and its transitions.
 - **`guide/todo_master.md`** — open work only: queued segments, stubs, sequencing. A segment's close deletes its entries.
 - **`guide/segment_*.md`** — current and upcoming segment plans; shipped ones in `guide/archive/`.
-- **`guide/codebase_assessment_*.md`** — latest code-vs-spec snapshot, with its `guide/findings_<date>_assessment.md` register: the checklist fixes strike off, one row per defect or drift, filed with every snapshot (standard practice).
+- **`guide/codebase_assessment_*.md`** — latest code-vs-spec snapshot, filed with its `guide/findings_<date>_assessment.md` register, whose rows fixes strike off.
 - **`guide/deferred_consolidated.md`** — everything scoped but not scheduled.
 - **`CONTRIBUTING.md`** — what gates a merge here (the merge policy, and why it is not branch protection).
-- **`docs/unenforced_conventions.md`** — the conventions deliberately left as guidance rather than a check, each with its reason, plus the queue of ones that could be derived now.
-- **`constitution.md`** — the six rules every change is held to (plan in / spec out; gates derived only from what the repository states; maker ≠ checker; human verifier, no autonomous loop; reasoning travels with the change; retire rather than mechanise badly). Derived from `rrw_sdd_in_practice.md` §6.
+- **`docs/unenforced_conventions.md`** — the conventions left as guidance rather than a check, and why.
+- **`constitution.md`** — the six rules every change is held to, derived from `rrw_sdd_in_practice.md` §6.
 - **`docs/security_posture.md`** / **`docs/database.md`** — deeper dives on those subsystems.
 - **`docs/local_setup.md`** / **`docs/deployment.md`** — developer setup, and what RRW needs from the host that serves it.
 
@@ -267,36 +260,28 @@ reject it.
   `tests/unit/test_generated_tools_are_current.py` and
   `tests/unit/test_contrast_audit.py`.
 - **Deleting a file can fail a doc gate in the rung that deletes it**: a
-  backticked path to it in live prose dangles at once, so plan that edit
-  into the same rung. Deleting a whole routing module trips
-  `tests/unit/test_spec_coverage.py` (a package's,
-  `tests/unit/test_package_spec_coverage.py`) the same way.
+  backticked path to it in live prose dangles, and a routing module's spec
+  coverage fails. Plan that edit into the same rung.
 - **If the suite could not run at all, say so in the PR body** and name
   what did.
 - **The install belongs in whatever step has network**: `pip install -e
   .[dev]`, not `requirements.txt`, which is the Azure deploy manifest and
   has no `pytest`. In a web session `.claude/hooks/session-start.sh` has
   already built `.venv/` and put it on PATH.
-- **Don't stamp commits with `Instruction-Received`** unless a pace figure
-  is being re-taken; then put it on the slice's first commit, in the final
-  trailer block (`rrw_sdd_in_practice.md` §6.4, `tools/README.md`).
 - **`diff-reviewer` reads once per closing unit**: a segment with no items,
   or each item of one whose items close independently. The reasons are in
   `rrw_sdd_in_practice.md` §6.4.
-  - **Prose-only slices take no read** (nothing under `app/`, `tests/` or
-    `alembic/`).
   - **Code slices inside a ladder** share one read at the unit's last build
-    rung, before it is marked ready for review, on the cumulative diff:
+    rung, before it is marked ready, on the cumulative diff:
     `git diff <main SHA before the unit's rung 1 merged>..HEAD`. Record that
     SHA in the rung-1 PR body, and act on the findings in the last rung's
     PR. Past about 1,500 changed lines, read at a rung boundary and start a
-    new base. A later rung that reopens `app/` or `tests/` takes its own
-    read.
-  - **A rung that only adjusts layout or copy** after the author's browser
-    check takes no read; one that changes logic or tests counts toward the
-    unit's.
-  - **A code slice outside any ladder** (a one-off fix, a CI repair, a
-    scaffold) takes a read on its own diff before it is marked ready.
+    new base. A later rung that reopens `app/` or `tests/` takes its own.
+  - **A code slice outside any ladder** takes a read on its own diff before
+    it is marked ready.
+  - **No read** for a prose-only slice (nothing under `app/`, `tests/` or
+    `alembic/`), or a rung that only adjusts layout or copy after the
+    author's browser check.
   - **At each close**, the unit's `Status` records how many reads it took
     and what they found.
 - **`spec-writer` runs at the close** (`segment-plan`, "Closing a segment"
@@ -304,9 +289,9 @@ reject it.
   plan's `Doc impact` names. Outside a close it reports divergence and does
   not re-align the spec. A package's plan (`<pkg>/guide/`) closes the same
   way, into `<pkg>/spec/`.
-- **Pushing early is fine; the readers come before ready, not before
-  push.** An unpushed commit in an ephemeral container can be lost. The
-  test, lint and type gates are owed on every push.
+- **Pushing early is fine**: an unpushed commit in an ephemeral container
+  can be lost. The readers come before ready; the test, lint and type gates
+  are owed on every push.
 - **The agent runs the browser checklist first** (the `browser-check`
   skill): once per closing unit that changes what a person sees, after its
   last build rung, headless and on a throwaway local copy
