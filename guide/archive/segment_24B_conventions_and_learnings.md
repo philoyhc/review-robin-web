@@ -1,6 +1,6 @@
 # Segment 24B — Conventions as code, and keeping what a run learns
 
-**Opened:** 2027-01-02 · **Theme:** a browser run checks by itself what a program can read, and leaves something for the next run · **Related:** `guide/practice_update_dec2026.md` (items 3 and 4), `guide/archive/segment_24A_browser_checks.md`, `spec/ui_elements.md` §4
+**Opened:** 2027-01-02 · **Closed:** 2027-01-02 · **Theme:** a browser run checks by itself what a program can read, and leaves something for the next run · **Related:** `guide/practice_update_dec2026.md` (items 3 and 4), `guide/archive/segment_24A_browser_checks.md`, `spec/ui_elements.md` §4
 
 Asked for by the author on 2027-01-02. The segment closes as a whole.
 
@@ -47,6 +47,15 @@ Taken 2027-01-02 at `b108ca058`.
 - The rules on `75e2f4366^1` (before #4560): all three past faults reported, on 11 pages. On this commit: none, on 110 pages.
 - Past 700 px, 1 of 65 kinds of page scrolls sideways: `/utilities/interop-poc/`, a lab page, left alone.
 - Buttons outside a lock on purpose: two, *Remove ticked* on Dossiers and an instrument card's *Delete* (`spec/instruments.md`, *Leaving with a dirty card*).
+
+## Status
+
+**Closed 2027-01-02.** Built as planned, in #4589 and #4590.
+
+- **The rules, on the past faults:** on the code before #4560 the run reports all three controls that were live too early. On today's code a crawl reports none.
+- **A list run with the helpers:** the two owed Apply Desk sections *An applicant's results, ruled off (AD7A)* and *Buttons that wait for their tick (AD3, after its checks)*, on PostgreSQL 16.16. Five steps, all pass. No row was ticked: that is the author's.
+- **`diff-reviewer`:** one read of rungs 1 and 2, six findings. Five fixed in rung 1: the kit's manifest lacked the new file; an `inert` control and an instrument's *Delete* were misreported; a form with two confirmations blamed the wrong box; and a disabled *Unlock* silenced the rule. The sixth asked for the list's run to be recorded, which is the line above. Codex then found that pictures taken by `views()` were not asked what they broke; fixed in #4589.
+- **`spec-writer` at the close:** the specs match the code. Five wording corrections, made in the close: four places said the width rule is asked on every page, where it is asked only on the page a step ends on; the skill now names the tick pairings the program does not read; and the kit says its copy of the rules' test needs a `browser` fixture.
 
 ## PR ladder
 

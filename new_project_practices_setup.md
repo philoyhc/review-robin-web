@@ -146,7 +146,7 @@ commit.
 | `.claude/skills/browser-check/SKILL.md` | adapt | — | the agent's run of a browser checklist; re-point its seed command and conventions |
 | `tools/browser_check.py` | adapt | — | that run's harness; re-point its databases, migration chains and app |
 | `tools/page_conventions.py` | adapt | — | the page rules that run asks; re-point its button classes, tick and lock names |
-| `tests/browser/test_page_conventions.py` | adapt | — | each of those rules on a fault and on its fix; drop the test of RRW's own page |
+| `tests/browser/test_page_conventions.py` | adapt | — | each of those rules on a fault and on its fix; drop the test of RRW's own page with its imports, and supply a `browser` fixture |
 | `.claude/hooks/session-start.sh` | adapt | — | builds the 3.12 venv the pre-PR gate needs; retarget the node-warning comment at your own JS-parsing test |
 | `.claude/settings.json` | verbatim | — | registers the SessionStart hook; project-relative, so it needs no edit |
 | `guide/segment_plan_template.md` | verbatim | — | the shape every plan copies |
