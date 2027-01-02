@@ -22,9 +22,6 @@ The sender is built (AD6, closed 2026-12-15,
 `applydesk/guide/archive/segment_AD6_review_robin_handoff.md`), and
 evaluators reach their dossiers (AD5, closed 2026-12-15). The list of
 2026-11-16 is done but for these:
-- **Invite and remind (AD7B)**: Review Robin emails no one on a linked
-  session; Apply Desk emails reviewers a link to Review Robin's `/me`,
-  with the gate invitation and reminder templates (ruling 55).
 - **The version frozen at send** (ruling 25): deferred (author,
   2026-12-09); the live test runs its gates after the form closes.
 - **A pair on a blind gate** cannot leave out the candidate themself
@@ -38,20 +35,17 @@ Segments in order; each gets a plan in this folder when it starts.
 | Segment | Lands | Gates and dependencies |
 |---|---|---|
 | AD2 — Database (a series) | The `applydesk` database, checkable on localhost, area by area: AD2A foundations (people, operators, audit; closed 2026-11-21, `applydesk/guide/archive/segment_AD2A_foundations.md`); AD2W, Accounts Management's table as Review Robin's Workspace users (closed 2026-11-21, `applydesk/guide/archive/segment_AD2W_workspace_users.md`); then exercises, Process (AD2C closed 2026-11-23, `applydesk/guide/archive/segment_AD2C_process.md`); next, in order (author, 2026-11-23): AD2E panels (closed 2026-11-23, `applydesk/guide/archive/segment_AD2E_panels.md`), AD2D version 1, the form's questions (closed 2026-11-23, `applydesk/guide/archive/segment_AD2D_form.md`), AD2L email templates (closed 2026-11-23, `applydesk/guide/archive/segment_AD2L_emails.md`), AD2G Item 1, the browser store removed and test exercises seeded (closed 2026-11-23; plan `applydesk/guide/archive/segment_AD2G_retire_simulation.md`, retired 2026-12-01 with its Item 2 a follow-up); then applications (AD2J, closed 2026-11-26, `applydesk/guide/archive/segment_AD2J_applications.md`), and, split four ways (author, 2026-11-26), dossiers (AD2F, closed 2026-11-27, with AD2K's *Create dossiers* and AD2N's lists off Process, `applydesk/guide/archive/`), gate entries and outcomes (AD2H, closed 2026-12-01, `applydesk/guide/archive/segment_AD2H_gate_entries.md`), pairs (AD2P, closed 2026-12-03, `applydesk/guide/archive/segment_AD2P_pairs.md`) and the gate lifecycle (AD2T, closed 2026-12-03, `applydesk/guide/archive/segment_AD2T_gate_lifecycle.md`), visibility (AD2V, closed 2026-12-11, `applydesk/guide/archive/segment_AD2V_dossier_visibility.md`) and the rest of the simulation's retirement (`applydesk/guide/ad2_series.md`) | Cordware: the database and its runtime principal (private), before AD2's first release |
-| AD7B — Messages | Every email sent and recorded, a *Messages* page, announcements and milestones. Planned (`applydesk/guide/segment_AD7B_messages.md`) | G5 (sender): ruled 2026-12-31, R1 to R4 there |
 | AD8 — Dashboard | Counts by state, late reviews, submissions by date, export history; the export bundle is Extract data, built in AD1J (ruling 14) | — |
 | Later | Blob storage, then uploads and referees | G8, with IT |
 
 ## Open gates
 
 The functional baseline's gates (its §15.2) still open; G1, G4 and G6 are
-settled, G3 closed with AD3, G7 with AD7A, and G2's sending half waits for AD7B. A stage does not start on what its gate covers until the author
-has ruled.
+settled, G3 closed with AD3, G7 with AD7A, and G2 and G5 with AD7B. A stage does
+not start on what its gate covers until the author has ruled.
 
 | Gate | Left to rule | Stage |
 |---|---|---|
-| G2 | **Ruled 2026-12-30**, and recorded and shown since AD3 (`applydesk/spec/applications.md` "Changes for applicants"). *Email everyone concerned* and *Nothing to send* are built; the segment's close strikes this row (R6 and R7, `applydesk/guide/archive/segment_AD3_exercise_lifecycle.md`) | AD7B |
-| G5 | **Ruled 2026-12-31** (`applydesk/guide/segment_AD7B_messages.md`, R1 to R4); left to build: Which mail goes from the operator and which from the notifications mailbox; retries; reminders. IT's half is answered: the mailbox was granted on 2026-12-04 and the host has a sender (`cordware/app_mail.py`) | AD7B |
 | G8 | Blob storage and scanning, with IT; how long anything but a photo is kept. What revoking an invitation does to an application already begun is built (`applydesk/spec/permissions.md` §4), not ruled | Later |
 
 ## Kept, by stage
@@ -59,10 +53,6 @@ has ruled.
 Ruled or kept, and not built (author, 2026-12-23; AD2R). Each goes into its
 stage's plan when that starts.
 
-- **AD7B:**
-  - invitations, reminders, receipts and outcome notices sent, each attempt
-    recorded and retried safely, in the email's own layout (rulings 53, 55);
-  - operator-written milestones and announcements.
 - **After AD7:** how long applicants' data is kept, and its purge (ruling 74),
   with the Lobby's *Purge and archive* and its three boxes, disabled until then.
 - **Its own small segment, any time:** the Lobby's *Duplicate*, copying an
@@ -97,6 +87,9 @@ stage's plan when that starts.
 
 ## Follow-ups from closed plans (AD-124)
 
+- **Switching email on (AD7B):** nothing is sent until
+  `APPLYDESK_MAIL_CLOCK_SECONDS` is set on a server. The author sets it, after
+  the check on Azure in `applydesk/guide/things_to_check_in_browser.md`.
 - **Help that came off the pages:** decide how to show the lines in
   `applydesk/guide/removed_help_lines.md` (a help panel, tooltips, an
   *About this page*, or the Guide). Any PR that removes help text adds its
