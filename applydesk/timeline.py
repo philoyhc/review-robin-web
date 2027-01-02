@@ -189,7 +189,7 @@ def next_step(e: Exercise, t: Timeline) -> str:
     is under way the timeline itself carries *Now* and *Next*, so none."""
     if locks.is_draft(e):  # by its state and its stages (Codex on cordware#230)
         return "A draft: the timeline is what participants will see once it is published."
-    if t.now is not None:
+    if t.now is not None or not t.stages:  # none to call done
         return ""
     ahead = next((s for s in t.stages if s.state == "Next"), None)
     if ahead is None:

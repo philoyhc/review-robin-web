@@ -51,6 +51,8 @@ def test_a_stage_s_state_follows_today() -> None:
     e = sample_data.exercise(EX)
     assert e is not None
     assert timeline.next_step(e, after) == "Every stage is done."
+    # Create dossiers alone is on no timeline: nothing to call done.
+    assert timeline.next_step(e, dataclasses.replace(after, stages=())) == ""
     assert timeline.next_step(e, before) == "Next: Applications, from 1 Sep."
 
 

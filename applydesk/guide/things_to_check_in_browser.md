@@ -207,7 +207,7 @@ On a copy of the sample data, unlocked.
 At 1300px and 390px, light and dark. Tweaks land as their own PRs.
 
 - [ ] **Operator pages.** On RA-2027: Home, with its timeline both
-  *Horizontal* and *Vertical*, Process, Form, Panels, Emails, Dossiers,
+  *Horizontal* and *Vertical* (a phone has only Vertical, and no switch), Process, Form, Panels, Emails, Dossiers,
   Extract data and Gate 3's page with *Review Robin* open. Then Admin's
   pages. Hover rows and buttons as you go. At 390px a wide table scrolls
   inside its card, not the page.

@@ -45,7 +45,7 @@
   </table>
   </div>
   {% if ops.manage and read_only %}
-  <p class="ops-add"><button{{ off }} class="btn btn-secondary btn-short" type="button" data-ops-add-off>Add operator</button></p>
+  <div class="ops-add"><button{{ off }} class="btn btn-secondary btn-short" type="button" data-ops-add-off>Add operator</button></div>
   {% elif ops.manage %}
   <details class="ops-add" data-ops-add{% if op_q %} open{% endif %}>
     <summary class="btn btn-secondary btn-short">Add operator</summary>
