@@ -721,13 +721,21 @@ stated here.
   evaluator so admitted reaches the page and its card below, not the Form's
   start or the people search, which stay the Form's own checks.
   - **The *Dossiers to review* card**, on that page and the evaluator's alone: a
-    list per gate (headed by its label, *Gate N* when it has none) of the dossiers the
-    person may open now, each a link to its dossier page named by its Dossier ID
-    and, outside a blind exercise, the applicant's name. A gate out of its window
+    table per gate (headed by its label, *Gate N* when it has none, and how
+    many; `evaluators.tables`) of the dossiers the person may open now: *Name*,
+    the link to the dossier's page, *Email* and *Dossier ID*; in a blind
+    exercise the ID alone, as the link. It opens by name, or by ID where
+    blind; each header sorts, and again reverses. Past ten dossiers it has a
+    *Search* over those columns, and about a dozen rows show at a time. On a
+    phone the email and ID go under the name. A gate out of its window
     drops off, unless a released outcome reopens its dossiers to them (the
     past evaluator, "The Visibility page"): those gates follow, after a line
     saying they open again read-only, and with none in its window the card is
-    headed *Dossiers you reviewed*. The application page answers only its own applicant
+    headed *Dossiers you reviewed*. Such a gate's table has a column for each
+    outcome after it that is released to evaluators, by the outcome's name:
+    the value decided, or *—* where there is none; a long table filters by
+    it. An outcome released to applicants alone, or still to open, has no
+    column (author, 2027-01-02). The application page answers only its own applicant
   (`participant.owns`); anyone else, the super-admin included, has a 404.
 - **The applicant's application**
   (`applydesk/templates/applydesk/me/application.html`): the crumb *User
@@ -2236,16 +2244,19 @@ nowhere else: neither a Form question nor a dossier field carries a switch.
   - **A past evaluator** (their gate's results are in, `evaluators.past_gates_for`)
     reads the dossier again, read-only, once the views are saved and an outcome
     released to evaluators comes after their gate and the current *Past
-    evaluators* view names something. They see that view alone, resolved over the
+    evaluators* view names something. On the dossier they see that view alone, resolved over the
     outcomes released to evaluators in Process order, not what their gate showed
-    them. The read is recorded as *opened again*.
+    them; the value each such outcome gave it is on the exercise page's table
+    (the *Dossiers to review* card), by its release, not by a view. The read is
+    recorded as *opened again*.
   - **A candidate** reads their own submitted form always, and *From the
     evaluation* (see "The applicant's application"): the current *Candidates*
     view over the outcomes released to applicants and decided for them. A line
     naming no audience releases to both. *Never to candidates* binds what an
     outcome may open, not the candidate's own answers.
   - **Operators** read everything.
-  - Blind and Confidential are unchanged: a view governs answers, not the name.
+  - Blind and Confidential are unchanged: a view governs answers, not the name
+    or the email.
 
 ## The Panels page
 

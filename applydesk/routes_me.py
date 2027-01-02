@@ -137,8 +137,8 @@ def exercise(request: Request, exercise_id: str) -> Response:
         free=picking.free_of(found.public_id, _person(request)),
         said=START_SAID.get(request.query_params.get("said", ""), ""),
         # Segment AD5: the Dossiers to review card, the evaluator's alone.
-        reviewing=reviewing,
-        reopened=reopened,
+        reviewing=evaluators.tables(found, reviewing),
+        reopened=evaluators.tables(found, reopened, results=True),
     )
 
 

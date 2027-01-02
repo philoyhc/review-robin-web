@@ -194,6 +194,14 @@ On a copy of the sample data.
   and *Publish* it again before saving: *Save* is refused, naming the stage.
   Revert it, *Save*, then edit and publish: both saves go through.
 
+### An evaluator's dossiers, as a table
+
+- [ ] **Dossiers you reviewed.** On sitting 2's seed, *Switch to Divya Petrova*
+  and open RA-2027 from the User Lobby. The card is a table of 99: name,
+  email, *Shortlisting* and dossier ID. Each header's chip sorts it and, pressed
+  again, reverses it; *Search* finds a name, an email or an ID; the filter
+  shows one result. At phone width the email and ID sit under the name.
+
 ### Every page, once (AD1U Item 2, AD1S, AD1R, AD2T, AD4D)
 
 At 1300px and 390px, light and dark. Tweaks land as their own PRs.

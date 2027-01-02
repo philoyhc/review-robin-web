@@ -1,0 +1,31 @@
+{# One gate's dossiers on the evaluator's card (author, 2027-01-02): ``t``,
+   an evaluators.Table. Each header sorts; past ten dossiers, a search and
+   a filter per result. A blind exercise's rows are their Dossier IDs
+   alone. On a phone the email and the ID go under the name. #}
+{% macro sorter(label, on=false) %}<button type="button" class="ap-sort" data-rv-sort>{{ label }}<span class="ap-sort-h" aria-hidden="true">{{ "1↑" if on else "↕" }}</span></button>{% endmacro %}
+<div data-rv>
+<h3 class="me-review-gate">{{ t.title }} <span class="muted">· {{ t.rows | length }} dossier{{ "" if t.rows | length == 1 else "s" }}</span></h3>
+{% if t.long %}
+<div class="me-rv-bar">
+  <label class="ap-f">Search<input type="search" class="ap-search" data-rv-search autocomplete="off" placeholder="{{ "Dossier ID" if t.blind else "Name, email or ID" }}"></label>
+  {% for o in t.outcomes %}<label class="ap-f">{{ o.label }}<select class="ap-sel" data-rv-filter="{{ loop.index0 }}" autocomplete="off"><option value="">All results</option>{% for v in o.values %}<option value="{{ v }}">{{ v }}</option>{% endfor %}<option value="—">No result</option></select></label>{% endfor %}
+  <span class="muted" role="status" data-rv-shown>Showing {{ t.rows | length }} of {{ t.rows | length }}</span>
+</div>
+{% endif %}
+<div class="me-rv-wrap"{% if t.long %} tabindex="0" role="region" aria-label="{{ t.title }}: dossiers"{% endif %}>
+<table class="ap-table">
+  <thead><tr class="ap-heads">
+    {% if not t.blind %}<th aria-sort="ascending">{{ sorter("Name", true) }}</th><th class="me-rv-wide" aria-sort="none">{{ sorter("Email") }}</th>{% endif %}
+    {% for o in t.outcomes %}<th aria-sort="none">{{ sorter(o.label) }}</th>{% endfor %}
+    <th{% if not t.blind %} class="me-rv-wide"{% endif %} aria-sort="{{ "ascending" if t.blind else "none" }}">{{ sorter("Dossier ID", t.blind) }}</th>
+  </tr></thead>
+  <tbody>
+  {% for d in t.rows %}{% set href = url('/me/exercises/' ~ exercise.public_id ~ '/dossiers/' ~ d.public_id) %}<tr data-rv-row data-find="{{ (d.name ~ " " ~ d.email ~ " " ~ d.public_id) | lower | trim }}">
+    {% if not t.blind %}<td data-v="{{ d.name }}"><a href="{{ href }}" aria-label="{{ (d.name ~ ", ") if d.name }}{{ d.public_id }}" data-me-review-dossier>{{ d.name or d.public_id }}</a><span class="me-rv-under muted">{{ d.email | escape | replace("@", "<wbr>@" | safe) }}<br><code>{{ d.public_id }}</code></span></td><td class="me-rv-wide" data-v="{{ d.email }}">{{ d.email }}</td>{% endif %}
+    {% for r in d.results %}<td data-result="{{ r.value or "—" }}" data-n="{{ r.place }}">{% if r.value %}<span class="chip {{ "chip-ok" if r.on else "chip-mute" }}">{{ r.value }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}
+    <td{% if not t.blind %} class="me-rv-wide"{% endif %} data-v="{{ d.public_id }}">{% if t.blind %}<a href="{{ href }}" data-me-review-dossier><code>{{ d.public_id }}</code></a>{% else %}<code>{{ d.public_id }}</code>{% endif %}</td>
+  </tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+</div>

@@ -44,7 +44,7 @@ What a gate was sent is the exception: each transfer keeps its files as sent, an
 
 - **Who sees what is decided in Apply Desk alone.** Review Robin is sent no visibility setting, observer or release, and being a reviewer there opens no dossier here.
 - **It is set where people read,** on the Visibility page: a view for each gate's evaluators, and two for each outcome, its candidates and its past evaluators. An item carries no audience or start date of its own.
-- **An item is one of:** a form question, a dossier field, a gate's result, a gate's entry with its reason, an outcome's reason. An outcome's value is not an item: a release that reaches applicants shows it to the candidate, and a past evaluator is not shown it.
+- **An item is one of:** a form question, a dossier field, a gate's result, a gate's entry with its reason, an outcome's reason. An outcome's value is not an item: a release that reaches applicants shows it to the candidate, and one that reaches evaluators shows it to the past evaluators its *Past evaluators* view readmits, in their table of dossiers (author, 2027-01-02).
 - **A new item starts in no view,** and the page flags any item no view shows. There is no separate setting for whether a field is in the dossier.
 - **A ceiling,** on a form question or a dossier field, bars an audience whatever the views say.
 - **A photo is an item like any other,** in a blind exercise too: a photo or screenshot asked for need not identify anyone. An operator who wants a face kept from evaluators leaves it out of their views or sets its ceiling.
@@ -60,6 +60,7 @@ Hiding a name is separate from the views, which govern items.
 | Where | Blind exercise | Confidential gate |
 |---|---|---|
 | The dossier, to an evaluator | Name redacted in its heading and *Applicant* line; an answer that names the person still shows if a view names it | No effect: it still names the applicant |
+| The evaluator's table of their dossiers | Dossier ID alone: no name, no email | No effect: name and email |
 | The gate's own page, to operators | Dossier ID | Dossier ID |
 | What Review Robin receives | Dossier ID | Dossier ID |
 
