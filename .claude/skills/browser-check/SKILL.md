@@ -1,11 +1,11 @@
 ---
 name: browser-check
-description: Run a segment's or item's browser checklist yourself, headless, on a throwaway local copy of the app, before the author is handed the list. Use once the last build rung of a closing unit that changes what a person sees has merged, when the user says "run the browser checks" or "do the browser check list yourself", and before walking the author through one.
+description: Run a segment's or item's browser checklist yourself, headless, on a throwaway local copy of the app, before the author is handed the review sheet. Use once the last build rung of a closing unit that changes what a person sees has merged, when the user says "run the browser checks" or "do the browser check list yourself", and before walking the author through one.
 ---
 
 # Browser check
 
-The agent runs the unit's browser checklist before the author does, so that the author's sitting is not spent on steps that plainly fail or cannot be followed. It does not replace that sitting: `rrw_sdd_in_practice.md` §6.6 says why. `CLAUDE.md` "Where work runs" is the authority if this skill disagrees with it.
+The agent runs the unit's browser checklist and hands the author a review sheet of pictures. Reading the sheet is the author's look; walking the list is their choice, except for what a picture cannot settle ("Handing over"). The run itself verifies nothing: `rrw_sdd_in_practice.md` §6.6 says why. `CLAUDE.md` "Where work runs" is the authority if this skill disagrees with it.
 
 ## When
 
@@ -74,14 +74,14 @@ Check each finding against the picture, set aside the differences the unit meant
 
 ## Handing over
 
-Send the author `sheet.html`, the **review sheet**: one file, with what to look at first at the top, and then always the same (author, 2027-01-01): **a number, what to look for, the whole picture, a rule**, straight down. They answer by number. It is on trial (segment 24A Item 2). For its second unit, AD7B, they read only the sheet, so each thing a step expects must be something they can see in a picture; say which steps cannot be judged that way. With it, give them:
+Send the author `sheet.html`, the **review sheet**: one file, with what to look at first at the top, and then always the same (author, 2027-01-01): **a number, what to look for, the whole picture, a rule**, straight down. They answer by number. Since 2027-01-02 they need not walk the list, so each thing a step expects must be something they can see in a picture. With it, give them:
 
 - the tally, the database and version the results name, and a row for each step that is not a plain pass, with what was seen;
-- the steps that need them, first;
+- what they still do by hand, first: anything on Azure, a page or flow that is new, once, and any step the sheet could not show;
 - what the conventions pass and the looking agent found, by the picture's number;
-- the corrected list, with its Setup block, for their own sitting, or for AD7B only if they ask to walk it;
+- the corrected list, with its Setup block, for the steps above, and for the rest if they choose to walk it;
 - wording that was unclear, and anything guessed.
 
-**Do not tick a register row on the strength of this run.** The author ticks, or says to. Screenshots and results are not committed; at the close, `Status` says in a line what the run found.
+**Do not tick a register row on the strength of this run.** The author ticks, or says to, after reading the sheet or walking; the unit's `Status` says which. Screenshots and results are not committed; at the close, `Status` says in a line what the run found.
 
 _The fresh agent and the rules for writing a step draw on [pstack](https://github.com/PickleBoxer/pstack) (MIT)._
