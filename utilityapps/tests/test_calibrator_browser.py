@@ -330,18 +330,26 @@ def test_a_held_arrow_steps_and_recalculates_as_it_goes(page: Page) -> None:
     page.wait_for_function(f"window.calibratorState().result.figures.mean[1] === {value}")
 
 
+def _stop_the_clock(page: Page) -> None:
+    """The page's timers then move only by ``page.clock.run_for``. On a busy
+    machine a real wait of 450 ms overran the next repeat, 40 ms on."""
+    page.clock.install()
+    page.goto(PAGE)
+    page.clock.pause_at(page.evaluate("Date.now()") / 1000 + 60)
+
+
 @pytest.mark.parametrize(("press_ms", "expected"), [(50, "76"), (450, "76")])
 def test_a_press_steps_once_however_long_short_of_a_hold(
     page: Page, press_ms: int, expected: str
 ) -> None:
     """A quick click steps once; so does a slow one that only just becomes a
     hold (its first step comes at 400 ms), and the release adds nothing."""
-    page.goto(PAGE)
+    _stop_the_clock(page)
     page.get_by_role("button", name="Raise Mean by 1").hover()
     page.mouse.down()
-    page.wait_for_timeout(press_ms)
+    page.clock.run_for(press_ms)
     page.mouse.up()
-    page.wait_for_timeout(300)
+    page.clock.run_for(500)  # past the 400 ms of a hold the release did not cancel
     expect(page.locator("#cal-mean")).to_have_value(expected)
 
 
@@ -362,16 +370,17 @@ def test_a_hold_ended_off_the_button_leaves_the_keyboard_working(page: Page) -> 
 def test_a_hold_that_leaves_and_comes_back_adds_no_step_on_release(page: Page) -> None:
     """A touch release fires pointerleave before its click; leaving and coming
     back with a mouse does the same. That click still belongs to the hold."""
-    page.goto(PAGE)
+    _stop_the_clock(page)
     raise_mean = page.get_by_role("button", name="Raise Mean by 1")
     box = raise_mean.bounding_box()
     assert box is not None
     cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     page.mouse.move(cx, cy)
     page.mouse.down()
-    page.wait_for_timeout(450)  # one step, at 400 ms
+    page.clock.run_for(450)  # one step, at 400 ms
     page.mouse.move(5, 5)  # leave: the repeat stops
+    page.clock.run_for(300)
     page.mouse.move(cx, cy)  # come back, then release on the button
     page.mouse.up()
-    page.wait_for_timeout(300)
+    page.clock.run_for(300)
     expect(page.locator("#cal-mean")).to_have_value("76")
