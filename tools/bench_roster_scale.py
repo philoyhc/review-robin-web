@@ -510,15 +510,15 @@ class _SqlMeter:
         self.count = 0
         self.seconds = 0.0
 
-    def _before(self, conn, cursor, statement, params, context, many) -> None:  # noqa: ANN001
+    def _before(self, conn, cursor, statement, params, context, many) -> None:
         conn.info.setdefault("_bench_t0", []).append(time.perf_counter())
 
-    def _after(self, conn, cursor, statement, params, context, many) -> None:  # noqa: ANN001
+    def _after(self, conn, cursor, statement, params, context, many) -> None:
         self.count += 1
         self.seconds += time.perf_counter() - conn.info["_bench_t0"].pop()
 
 
-def _client(engine: Engine, email: str):  # noqa: ANN202 — TestClient, imported late
+def _client(engine: Engine, email: str):  # TestClient, imported late
     from fastapi.testclient import TestClient
 
     from app.auth.identity import AuthenticatedUser, get_current_user

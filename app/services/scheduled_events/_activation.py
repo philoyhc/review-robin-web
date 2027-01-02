@@ -134,7 +134,7 @@ def _observe_scheduled_activation(
             scheduled_at_iso=scheduled_at_iso,
             correlation_id=correlation_id,
         )
-    except Exception as exc:  # noqa: BLE001 — observer must keep page rendering
+    except Exception as exc:  # observer must keep page rendering
         db.rollback()
         _emit_activation_retry_or_failed(
             db,

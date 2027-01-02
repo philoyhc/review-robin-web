@@ -14,10 +14,10 @@ from playwright.sync_api import Browser, Page, expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
-from page_conventions import broken, sideways  # noqa: E402
+from page_conventions import broken, sideways
 
-from ._builder import add_instrument  # noqa: E402
-from .conftest import app_url  # noqa: E402
+from ._builder import add_instrument
+from .conftest import app_url
 
 CLOSE = """<form><label><input type="checkbox" required> Close it with these outstanding</label>
 <button class="btn btn-alert"{off}>Close exercise</button></form>"""

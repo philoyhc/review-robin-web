@@ -83,7 +83,7 @@ def test_no_block_in_other_phases(client: TestClient, db: Session) -> None:
 # --- rung 4: the actions ------------------------------------------------------
 
 
-def _bulk(client: TestClient, review_session: ReviewSession, action: str, **data):  # noqa: ANN003, ANN202
+def _bulk(client: TestClient, review_session: ReviewSession, action: str, **data):
     return client.post(
         f"/operator/sessions/{review_session.public_id}/invitations/bulk/{action}",
         data=data,

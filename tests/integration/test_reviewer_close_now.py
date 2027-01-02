@@ -37,7 +37,7 @@ def _card(client: TestClient, review_session: ReviewSession, rae: Reviewer) -> s
     ).text
 
 
-def _post(client: TestClient, review_session: ReviewSession, rae: Reviewer, tail: str):  # noqa: ANN202
+def _post(client: TestClient, review_session: ReviewSession, rae: Reviewer, tail: str):
     return client.post(
         f"/operator/sessions/{review_session.public_id}/invitations/reviewers/{rae.id}/{tail}",
         follow_redirects=False,
@@ -163,10 +163,10 @@ def test_the_surface_and_me_say_closed(client: TestClient, db: Session, make_cli
 
 def test_reminders_skip_a_reviewer_closed_early(client: TestClient, db: Session) -> None:
     review_session = _ready_session(client, db, code="close-now-remind")
-    before = due_actions._left_to_act_on(db, review_session, "remind")  # pyright: ignore[reportPrivateUsage]  -- the count the bulk send uses
+    before = due_actions._left_to_act_on(db, review_session, "remind")
     _post(client, review_session, _rae(db, review_session), "close-now")
     db.refresh(review_session)
-    after = due_actions._left_to_act_on(db, review_session, "remind")  # pyright: ignore[reportPrivateUsage]  -- as above
+    after = due_actions._left_to_act_on(db, review_session, "remind")
     assert after == before - 1
 
 
@@ -181,7 +181,7 @@ def test_the_invitations_table_notes_a_close(client: TestClient, db: Session) ->
 # --- rung 4: revert's reopen checkbox -----------------------------------------
 
 
-def _revert(client: TestClient, review_session: ReviewSession, *, reopen: bool):  # noqa: ANN202
+def _revert(client: TestClient, review_session: ReviewSession, *, reopen: bool):
     data = {"confirm": "true"}
     if reopen:
         data["reopen_closed_early"] = "true"

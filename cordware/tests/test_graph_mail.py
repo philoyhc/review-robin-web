@@ -181,7 +181,7 @@ def test_the_mailer_post_does_not_follow_a_redirect_with_the_token(code: int) ->
     seen: list[str | None] = []
 
     class _Handler(BaseHTTPRequestHandler):
-        def do_POST(self) -> None:  # noqa: N802
+        def do_POST(self) -> None:
             length = int(self.headers.get("Content-Length") or 0)
             self.rfile.read(length)
             if self.path == "/start":
@@ -193,7 +193,7 @@ def test_the_mailer_post_does_not_follow_a_redirect_with_the_token(code: int) ->
                 self.send_response(202)
                 self.end_headers()
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             seen.append(self.headers.get("Authorization"))
             self.send_response(200)
             self.end_headers()
@@ -248,4 +248,4 @@ def test_the_request_mailer_uses_the_short_wait() -> None:
         IdentitySettings(app_env="production", allow_fake_auth=False, _env_file=None),  # pyright: ignore[reportCallIssue]  -- a pydantic-settings init option
     )
     assert isinstance(mailer_built, GraphMailer)
-    assert mailer_built._max_wait == graph.REQUEST_MAX_WAIT  # pyright: ignore[reportPrivateUsage]  -- the setting under test
+    assert mailer_built._max_wait == graph.REQUEST_MAX_WAIT

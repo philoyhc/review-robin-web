@@ -242,7 +242,7 @@ def test_a_color_profile_is_converted_to_srgb_and_not_kept(monkeypatch: pytest.M
 
     def watched(image: Image.Image, *args: object, **kwargs: object) -> Image.Image | None:
         calls.append(image.mode)
-        return real(image, *args, **kwargs)  # pyright: ignore[reportArgumentType, reportCallIssue]  -- passed through
+        return real(image, *args, **kwargs)  # pyright: ignore[reportArgumentType]  -- passed through
 
     monkeypatch.setattr(ImageCms, "profileToProfile", watched)
     saved = _open(service.process(buffer.getvalue(), FULL))
@@ -268,7 +268,7 @@ def test_the_window_is_cut_at_its_own_size_and_matches_the_turned_photo(angle: f
     the window is the same size and the same picture at every angle."""
     image = _pattern()
     frame = Frame(500, 500, 400, angle=angle)
-    window = service._window(image, frame)  # pyright: ignore[reportPrivateUsage]  -- the step under test
+    window = service._window(image, frame)
     assert window.size == (400, 500)
     whole = image.rotate(-angle, resample=Image.Resampling.BICUBIC, center=(500, 500))
     expected = whole.crop((300, 250, 700, 750))

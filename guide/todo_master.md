@@ -50,7 +50,7 @@ mailbox.
    operators may have reminded by hand: 14G marks those skipped, not
    sent, when it turns the setting on.
 2. **The practice update of December 2026.** Items 1 to 4 are done; 5c to
-   5e and 8 wait for the author's rulings, and 6 and 7 are not started.
+   5e, 7 and 8 are being built (ruled 2027-01-02).
    **Plan:** `guide/practice_update_dec2026.md`.
 
 ### Stubs

@@ -335,7 +335,7 @@ def test_the_transport_does_not_follow_a_redirect_with_the_token() -> None:
     seen: list[str | None] = []
 
     class _Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             if self.path == "/start":
                 self.send_response(302)
                 self.send_header("Location", "/elsewhere")

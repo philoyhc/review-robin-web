@@ -44,7 +44,7 @@ def upgrade() -> None:
     # for forward-chain replay compat (write nothing; the table
     # exists but stays empty).
     return
-    from app.services.rules.seeds import SEEDS  # noqa: F401  (unreachable)
+    from app.services.rules.seeds import SEEDS
 
     bind = op.get_bind()
     now = datetime.now(UTC)

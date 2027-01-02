@@ -40,7 +40,7 @@ def _closed_with_rae_extended(
     return review_session
 
 
-def _save(make_client, who: AuthenticatedUser, db: Session, review_session: ReviewSession):  # noqa: ANN001, ANN202
+def _save(make_client, who: AuthenticatedUser, db: Session, review_session: ReviewSession):
     aid = _assignment_of(db, review_session, who.email or "").id
     return make_client(who).post(
         f"/me/sessions/{review_session.public_id}/1/save",
@@ -54,7 +54,7 @@ def _saved(db: Session, review_session: ReviewSession, email: str) -> bool:
     return db.execute(select(Response).where(Response.assignment_id == aid)).first() is not None
 
 
-def _submit_rae(make_client, db: Session, review_session: ReviewSession, comments: str = "fine"):  # noqa: ANN001, ANN202
+def _submit_rae(make_client, db: Session, review_session: ReviewSession, comments: str = "fine"):
     """Save a complete answer, then submit it, as Rae; returns her client."""
     rae = make_client(RAE)
     aid = _assignment_of(db, review_session, "rae@example.edu").id

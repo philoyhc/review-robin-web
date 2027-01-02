@@ -144,7 +144,7 @@ def test_a_failed_run_logs_the_wrapped_error_and_never_its_message(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level("INFO", logger="utilityapps.diagnostics.routes")
-    monkeypatch.setattr(routes, "gate", routes._Gate())  # pyright: ignore[reportPrivateUsage]  -- a fresh gate
+    monkeypatch.setattr(routes, "gate", routes._Gate())
     reset = urllib.error.URLError(ConnectionResetError(104, "Connection reset by 10.1.2.3"))
     monkeypatch.setattr(routes, "probe", lambda: telegram_egress.run(_raising(reset)))
     page = client.post(RUN)
@@ -284,7 +284,7 @@ def test_a_trickling_body_stops_at_the_deadline() -> None:
             return b"x"
 
     with pytest.raises(TimeoutError):
-        telegram_egress._read(Trickle(), time.monotonic() + 0.05)  # pyright: ignore[reportPrivateUsage]  -- the reader under test
+        telegram_egress._read(Trickle(), time.monotonic() + 0.05)
     reply = telegram_egress.run(_raising(TimeoutError("probe deadline")))
     assert reply.outcome is Outcome.READ_TIMEOUT
 
@@ -293,19 +293,19 @@ def test_certificates_and_host_names_are_verified() -> None:
     context = telegram_egress.tls_context()
     assert context.verify_mode is ssl.CERT_REQUIRED
     assert context.check_hostname is True
-    handlers = telegram_egress._opener().handlers  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]  -- urllib leaves the attribute untyped
+    handlers = telegram_egress._opener().handlers  # pyright: ignore[reportAttributeAccessIssue]  -- urllib leaves the attribute untyped
     https = next(h for h in handlers if isinstance(h, urllib.request.HTTPSHandler))
-    assert https._context.verify_mode is ssl.CERT_REQUIRED  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  -- urllib keeps it private
+    assert https._context.verify_mode is ssl.CERT_REQUIRED  # pyright: ignore[reportAttributeAccessIssue]  -- urllib keeps it private
 
 
 def test_the_opener_has_no_redirect_handler_but_its_own() -> None:
-    handlers = telegram_egress._opener().handlers  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]  -- urllib leaves the attribute untyped
+    handlers = telegram_egress._opener().handlers  # pyright: ignore[reportAttributeAccessIssue]  -- urllib leaves the attribute untyped
     redirects = [h for h in handlers if isinstance(h, urllib.request.HTTPRedirectHandler)]
-    assert [type(h) for h in redirects] == [telegram_egress._NoRedirect]  # pyright: ignore[reportPrivateUsage]  -- the handler under test
+    assert [type(h) for h in redirects] == [telegram_egress._NoRedirect]
 
 
 def test_redirects_are_not_followed() -> None:
-    handler = telegram_egress._NoRedirect()  # pyright: ignore[reportPrivateUsage]  -- the handler under test
+    handler = telegram_egress._NoRedirect()
     request = urllib.request.Request(telegram_egress.URL)
     follow = handler.redirect_request(request, BytesIO(), 302, "Found", Message(), "https://x/")
     assert follow is None
@@ -323,7 +323,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[int]]:
         return telegram_egress.run(_replying(Reply(401, JSON, _envelope(401))))
 
     monkeypatch.setattr(routes, "probe", fake)
-    monkeypatch.setattr(routes, "gate", routes._Gate())  # pyright: ignore[reportPrivateUsage]  -- a fresh gate per test
+    monkeypatch.setattr(routes, "gate", routes._Gate())
     yield made
 
 
@@ -371,7 +371,7 @@ def test_a_second_run_within_30_s_is_refused(client: TestClient, calls: list[int
 
 
 def test_the_gate_opens_again_after_the_interval() -> None:
-    gate = routes._Gate()  # pyright: ignore[reportPrivateUsage]  -- the gate under test
+    gate = routes._Gate()
     assert gate.wait_left(100.0) == 0
     gate.release()
     assert gate.wait_left(110.0) == 20
@@ -379,7 +379,7 @@ def test_the_gate_opens_again_after_the_interval() -> None:
 
 
 def test_one_run_at_a_time_however_long_it_takes() -> None:
-    gate = routes._Gate()  # pyright: ignore[reportPrivateUsage]  -- the gate under test
+    gate = routes._Gate()
     assert gate.wait_left(100.0) == 0
     assert gate.wait_left(100.0 + 10 * routes.MIN_INTERVAL) > 0  # still running
     gate.release()
@@ -389,7 +389,7 @@ def test_one_run_at_a_time_however_long_it_takes() -> None:
 def test_a_probe_that_raises_still_releases_the_gate(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    gate = routes._Gate()  # pyright: ignore[reportPrivateUsage]  -- a fresh gate
+    gate = routes._Gate()
     monkeypatch.setattr(routes, "gate", gate)
 
     def broken() -> telegram_egress.Result:
@@ -442,7 +442,7 @@ def test_the_index_lists_it(client: TestClient) -> None:
 def test_a_failed_probe_leaves_health_alone(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(routes, "gate", routes._Gate())  # pyright: ignore[reportPrivateUsage]  -- a fresh gate
+    monkeypatch.setattr(routes, "gate", routes._Gate())
     monkeypatch.setattr(
         routes, "probe", lambda: telegram_egress.run(_raising(ConnectionResetError()))
     )

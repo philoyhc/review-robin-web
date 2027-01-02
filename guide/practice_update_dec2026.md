@@ -20,7 +20,7 @@ The overall plan. Each row is built through a plan or a PR of its own; this file
 | 5c | Show that pages a unit did not mean to change are unchanged | Waits for a ruling |
 | 5d | How much is checked, by kind of unit | Waits for a ruling |
 | 5e | When the author looks: at each unit's close, or before a release | Waits for a ruling |
-| 6 | A gate on suppressions that suppress nothing | Not started |
+| 6 | A gate on suppressions that suppress nothing | **Done** 2027-01-02 (#4593) |
 | 7 | Say in each hand-off whether a sweep is due | Not started |
 | 8 | A word budget for `CLAUDE.md` | Not started: needs the author's number |
 | 9 | Count again which defects get through | About the end of January 2027 |
@@ -38,7 +38,6 @@ The overall plan. Each row is built through a plan or a PR of its own; this file
   | A new or changed surface | Runs, sends the sheet, and a second agent looks | Reads the sheet; walks a new page once |
   | Something only a deployment shows | Nothing | Checks on Azure |
 
-- **6. Dead suppressions.** `rrw_sdd_in_practice.md` §6.3 counts the suppressions that name a rule already off. *Done when* they are cleared, and CI fails on a new one.
 - **7. Staleness.** `tools/close_check.py --stale` is shown in the `babysit-merge` hand-off and at a segment's close. Nothing scheduled (Article IV). *Done when* a hand-off shows the line.
 - **8. The budget.** The number is stated in `CLAUDE.md` and held by a test; procedure moves into skills. About 3,100 words on 2027-01-02.
 - **9. The census.** The 30 most recent fix commits, classified as in September, when 15 were ones only a browser shows; the result goes in `rrw_sdd_in_practice.md` §8.

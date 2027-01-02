@@ -54,9 +54,10 @@ from app.config import settings
 from app.db.models import AuditEvent, ReviewSession
 from app.json_shapes import json_object
 from app.services import audit
-from app.services import (
-    session_lifecycle as lifecycle,  # noqa: F401 — re-export for legacy ``monkeypatch.setattr("app.services.scheduled_events.lifecycle.activate_session", …)`` paths
-)
+
+# Re-exported for legacy ``monkeypatch.setattr`` paths, which reach
+# ``app.services.scheduled_events.lifecycle.activate_session``.
+from app.services import session_lifecycle as lifecycle
 from app.services.session_guard import SessionBusy
 
 # Private names (single underscore) are part of the byte-stable
@@ -402,7 +403,7 @@ def _run_guarded(
             extra={"event": "scheduled_event.session_busy", "trigger": trigger},
         )
         raise _SessionBusyPass() from None
-    except Exception as exc:  # noqa: BLE001 — observer must keep page rendering
+    except Exception as exc:  # observer must keep page rendering
         db.rollback()
         log.exception("Scheduled %s trigger failed for session %s", trigger, session_id)
         _record_failure(
@@ -466,7 +467,7 @@ def _record_failure(
         db.commit()
     except audit.AuditDetailValidationError:
         raise
-    except Exception:  # noqa: BLE001 — recording the failure must not fail the page
+    except Exception:  # recording the failure must not fail the page
         db.rollback()
         log.exception(
             "Could not record the scheduled %s failure for session %s",

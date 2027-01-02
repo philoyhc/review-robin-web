@@ -21,7 +21,7 @@ from .test_reviewer_refused_writes import _ready_session
 def _reverted_after_close(
     client: TestClient,
     db: Session,
-    make_client,  # noqa: ANN001
+    make_client,
     alice: AuthenticatedUser,
     code: str,
 ) -> ReviewSession:
@@ -44,7 +44,7 @@ def _reverted_after_close(
     return review_session
 
 
-def _close_again(client: TestClient, review_session: ReviewSession):  # noqa: ANN202
+def _close_again(client: TestClient, review_session: ReviewSession):
     return client.post(
         f"/operator/sessions/{review_session.public_id}/workflow/close-again",
         follow_redirects=False,
@@ -153,7 +153,7 @@ def test_not_offered_once_closed(
 def test_warns_first_when_closing_starts_a_release(
     client: TestClient,
     db: Session,
-    make_client,  # noqa: ANN001
+    make_client,
     alice: AuthenticatedUser,
 ) -> None:
     """Author, 2026-12-05: a past *Release responses from* means closing
@@ -171,7 +171,7 @@ def test_warns_first_when_closing_starts_a_release(
 def test_not_offered_while_the_end_is_ahead(
     client: TestClient,
     db: Session,
-    make_client,  # noqa: ANN001
+    make_client,
     alice: AuthenticatedUser,
 ) -> None:
     """Author, 2026-12-05: with the End ahead, Prepare and Activate run

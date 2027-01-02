@@ -287,7 +287,7 @@ def test_one_left_by_a_stopped_server_may_have_gone_and_is_not_sent_again(
 ) -> None:
     _submit(session, exercise)
     now = datetime.now(UTC)
-    assert mail_clock._claim(session, now) is not None  # pyright: ignore[reportPrivateUsage]  -- a claim whose server then stops
+    assert mail_clock._claim(session, now) is not None
     mailer = FakeAppMailer()
     assert _pass(session, mailer, now + timedelta(minutes=9)) == {}
     assert _rows(session)[0].state == "sending"

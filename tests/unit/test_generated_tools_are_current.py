@@ -54,7 +54,7 @@ def test_the_generated_page_matches_its_generator(page: str, generator: str) -> 
         for src in REPO.glob("tools/*.py"):
             shutil.copy2(src, work / "tools" / src.name)
 
-        result = subprocess.run(  # noqa: S603
+        result = subprocess.run(
             [sys.executable, str(work / generator)],
             capture_output=True,
             text=True,

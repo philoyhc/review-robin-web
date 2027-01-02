@@ -216,7 +216,7 @@ def test_process_save_keeps_all() -> None:
     sources, total = stages.sources_of(made, saved)
     assert (sources[0].max, total.min, total.max) == (1, 1, 1)
     assert not stages.total_problem(sources, total)
-    bad = {**gate, "sources": [{**gate["sources"][0], "all_members": "yes"}]}  # pyright: ignore[reportIndexIssue]  -- a test's dict
+    bad = {**gate, "sources": [{**gate["sources"][0], "all_members": "yes"}]}
     stage_bad = {**stage, "gates": [bad]}
     refused = client.post(f"{LOBBY}/{made}/process", json={"stages": [stage_bad], "revision": 1})
     assert refused.status_code == 400 and "malformed" in refused.json()["error"]

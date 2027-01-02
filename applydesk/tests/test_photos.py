@@ -92,7 +92,7 @@ def test_a_document_is_kept_large_enough_to_read_an_a4_page() -> None:
 def test_the_frame_decides_what_is_kept() -> None:
     # The left half only: red, no blue.
     jpeg, *_ = photos.process(_picture(), Frame(cx=200, cy=500, width=400, ratio=(2, 5)), "photo")
-    r, _, b = Image.open(io.BytesIO(jpeg)).convert("RGB").getpixel((100, 300))  # pyright: ignore[reportGeneralTypeIssues, reportAssignmentType]  -- an RGB pixel
+    r, _, b = Image.open(io.BytesIO(jpeg)).convert("RGB").getpixel((100, 300))  # pyright: ignore[reportGeneralTypeIssues]  -- an RGB pixel
     assert r > 150 and b < 100
 
 

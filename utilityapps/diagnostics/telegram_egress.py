@@ -166,7 +166,7 @@ def urllib_fetch(deadline: float, answered: threading.Event) -> Reply:
         URL, headers={"Accept": "application/json", "User-Agent": "cordware-egress-probe"}
     )
     try:
-        with _opener().open(request, timeout=TIMEOUT) as answer:  # noqa: S310 - fixed https URL
+        with _opener().open(request, timeout=TIMEOUT) as answer:  # fixed https URL
             answered.set()
             return _reply(answer.status, answer.headers, answer, deadline)
     except urllib.error.HTTPError as exc:

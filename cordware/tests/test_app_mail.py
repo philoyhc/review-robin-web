@@ -410,7 +410,7 @@ def test_deployed_with_settings_gets_the_real_mailer_sharing_one_source() -> Non
     second = app_mail.app_mailer(deployed(), mail_settings(**values), environ={})
     assert isinstance(first, AppMailer) and isinstance(second, AppMailer)
     assert first.mailbox == MAILBOX
-    assert first._source is second._source  # pyright: ignore[reportPrivateUsage]  -- one cached token per configuration
+    assert first._source is second._source
     assert SECRET not in repr(app_mail.config_from(mail_settings(**values), {}))
 
 

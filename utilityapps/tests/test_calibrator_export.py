@@ -144,4 +144,4 @@ def test_every_file_the_loader_takes_fits_the_export_s_cap() -> None:
     from utilityapps.calibrator import routes
 
     marks = 2 * fileio.MAX_ROWS * fileio.MAX_MARK_COLUMNS * len("100,")
-    assert 4 * fileio.MAX_TEXT + 2 * fileio.MAX_TEXT + marks < routes._JSON_LIMIT  # pyright: ignore[reportPrivateUsage]  -- the cap under test
+    assert 4 * fileio.MAX_TEXT + 2 * fileio.MAX_TEXT + marks < routes._JSON_LIMIT

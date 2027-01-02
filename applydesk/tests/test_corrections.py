@@ -16,7 +16,7 @@ from applydesk import cells, clock, db, locks, process_store, results, sample_da
 from applydesk.models import Exercise, Outcome, OutcomeRelease
 from applydesk.tests._host import host_with
 from applydesk.tests.test_pages import (
-    _sign_in_as_the_applicant,  # pyright: ignore[reportPrivateUsage]  -- the sample's applicant
+    _sign_in_as_the_applicant,
 )
 
 pytestmark = pytest.mark.usefixtures("applydesk_db")

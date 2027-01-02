@@ -88,7 +88,7 @@ from ._base_css import BASE_HTML, css, rules, token_maps
 # ``tools/`` is not a package on the default path; ``test_close_check.py``
 # reaches into it the same way.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-import _harness_common as harness  # noqa: E402
+import _harness_common as harness
 
 #: WCAG 2.1 SC 1.4.3. Normal text is 4.5:1; large text (>=18.66px, or
 #: >=14pt bold) is 3:1. Muted labels render at ``--fs-tiny`` (0.75rem)

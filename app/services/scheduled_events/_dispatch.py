@@ -365,7 +365,7 @@ def dispatch_scheduled(
                 _stamp(db, row, now=current)
         except audit.AuditDetailValidationError:
             raise
-        except Exception:  # noqa: BLE001 — one row never stops the batch
+        except Exception:  # one row never stops the batch
             db.rollback()
             _log.exception(
                 "scheduled dispatch: outbox row %s failed",
