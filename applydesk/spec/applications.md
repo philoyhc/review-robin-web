@@ -1187,7 +1187,8 @@ archived exercise has no such card.
 - **A closed exercise is read-only for its operators**: every page still opens
   and every download still works, under a line saying *Exercise closed*, and any
   change is refused (`applydesk/standing.py`, asked by each operator's store under its lock,
-  and by the pages' own check). *Duplicate settings only* still copies it, and Messages'
+  and by the pages' own check, which answers a form from a page left open as for
+  an archived one, above, with *Owners and operators* disabled alike). *Duplicate settings only* still copies it, and Messages'
   *Try ticked again*, *Post* and *Take down* and Home's two buttons for *Changes for
   applicants* still work.
 - Its application form is *Closed* with it and cannot be opened; nobody can start,
@@ -1281,9 +1282,10 @@ include.
   as an evaluator. With no stage *Shown to candidates* its timeline is the
   entries alone, in day order.
 - **Layouts**: *Horizontal*, a bar of equal-width segments each heading its
-  stage's column, the current one filled to today; *Vertical*, a date gutter
+  stage's column, the current one filled to today, the marker's label kept
+  within the bars; *Vertical*, a date gutter
   and a spine through each stage's node, items beside it, the marker's label
-  clear of the dates, and Horizontal within the bars. The switch is per
+  clear of the dates. The switch is per
   viewer, operator or applicant, in `localStorage` `applydesk-timeline`
   (`h` / `v`), one choice for every exercise. With no stored choice it starts
   Vertical on a phone (max-width 639px) or past four stages, Horizontal
