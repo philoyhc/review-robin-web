@@ -32,7 +32,7 @@ A **fresh agent**, not the one that built the unit: whoever built it knows what 
    ```
 
    The tool gives the app new databases: its own Postgres 16, as production uses, deleted after the run, or SQLite where the machine has none (`--sqlite` asks for it). It gives the app no settings from the shell or a `.env`, and no way out to mail or the directory. `RRW_CHROMIUM` names a Chromium when Playwright's own is missing.
-   Give `ok` a real True or False, with what was seen. A script error, or a request to another host, makes a step differ by itself.
+   Give `ok` a real True or False, with what was seen. A script error, a request to another host, or a page that breaks a convention makes a step differ by itself.
    `--base` first runs the same steps on the code before the unit, for the pictures only, so that the sheet shows each page as it was above how it is. Leave it out for a unit that is all new pages, or whose seed the earlier code does not have. It doubles the time.
 3. Read the browser prompts in the results: one that no step expects is a finding.
 4. Look at every screenshot. The script finds what the list asked about; the picture shows what it did not.
@@ -55,12 +55,12 @@ A **fresh agent**, not the one that built the unit: whoever built it knows what 
 
 ## Beside the list
 
-On each page the unit changed, also check the conventions a list forgets to ask about. On AD3 the author found the first three, which no step had asked about, after this run had passed:
+The run asks every page what a list forgets to: whether a red or amber button is live before its tick or before *Unlock*, and whether the page scrolls sideways at 1280 or 700 px (`tools/page_conventions.py`). The results list each as *breaks a convention*. Where the page is right, because the design keeps that button outside its lock, the page says so with `data-outside-lock` (`spec/ui_elements.md` §4); never work round it in the steps file.
 
-- a button that needs a tick is off until the tick (`spec/ui_elements.md`, the delete-confirm standard);
-- a control that belongs to a lock is off until *Unlock*;
+What a program cannot read is still yours to check, on each page the unit changed:
+
 - there is a gap between a list or card and what follows it;
-- the page at a narrow width does not scroll sideways.
+- an ordinary button that belongs to a lock is off until *Unlock*.
 
 ## The agent that only looks
 

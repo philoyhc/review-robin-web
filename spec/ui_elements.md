@@ -286,6 +286,13 @@ to CSS classes.
 > danger-zone card; compact "Yes, delete" in the expander toolbar) —
 > never a permissive "Allow delete".
 >
+> **A lock's own buttons.** In a card with an *Unlock*, a Destructive or
+> Outline-amber button is off until *Unlock* is pressed. A lock in no
+> card covers the page outside its cards. A button the design keeps
+> usable while its lock is shut carries `data-outside-lock`. It changes
+> nothing on the page; it tells a browser run that this is meant
+> (`tools/page_conventions.py`, which reads this rule and the tick above).
+>
 > **`data-exclusive-tick="{group}"`** makes ticks mutually exclusive:
 > ticking a box unticks the others of its group within the same form, and
 > unticking leaves all unticked. It only unticks; it does not gate a button

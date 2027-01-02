@@ -145,6 +145,7 @@ commit.
 | `.claude/skills/babysit-merge/SKILL.md` | adapt | — | the merge-as-you-go procedure; re-point its gates, app folders and local URL |
 | `.claude/skills/browser-check/SKILL.md` | adapt | — | the agent's run of a browser checklist; re-point its seed command and conventions |
 | `tools/browser_check.py` | adapt | — | that run's harness; re-point its databases, migration chains and app |
+| `tools/page_conventions.py` | adapt | — | the page rules that run asks; re-point its button classes, tick and lock names, with `tests/browser/test_page_conventions.py` |
 | `.claude/hooks/session-start.sh` | adapt | — | builds the 3.12 venv the pre-PR gate needs; retarget the node-warning comment at your own JS-parsing test |
 | `.claude/settings.json` | verbatim | — | registers the SessionStart hook; project-relative, so it needs no edit |
 | `guide/segment_plan_template.md` | verbatim | — | the shape every plan copies |

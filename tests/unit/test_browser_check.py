@@ -80,11 +80,27 @@ def test_a_locator_or_an_uncalled_method_is_not_a_check() -> None:
 
 
 def test_a_script_error_or_another_host_is_a_difference() -> None:
-    for name in ("script_errors", "outside"):
+    for name in ("script_errors", "outside", "conventions"):
         one = _step()
         one.ok("shown", True)
         getattr(one, name).append("x")
         assert one.result == DIFFERS
+
+
+def test_a_broken_convention_is_told_apart_from_the_steps_own_checks(tmp_path: Path) -> None:
+    one = _step()
+    one.base = "http://127.0.0.1:1"
+    one.ok("shown", True)
+    for address in ("/grants#top", "/grants", "/awards"):
+        one.broke(["Close is live before Unlock"], one.base + address)
+    assert one.conventions == [
+        "Close is live before Unlock (/grants)",
+        "Close is live before Unlock (/awards)",
+    ]
+    assert not browser_check.report([one], 1, tmp_path, "SQLite 3")
+    (row,) = json.loads((tmp_path / "results.json").read_text())
+    assert row["result"] == DIFFERS
+    assert row["notes"] == [f"breaks a convention: {one}" for one in one.conventions]
 
 
 def test_a_step_with_no_function_is_reported_and_fails_the_run(tmp_path: Path) -> None:
