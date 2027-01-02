@@ -21,7 +21,7 @@ The overall plan. Each row is built through a plan or a PR of its own; this file
 | 5d | How much is checked, by kind of unit | Ruled 2027-01-02: accepted; being built |
 | 5e | When the author looks: at each unit's close, or before a release | Ruled 2027-01-02: before each unit closes; being written |
 | 6 | A gate on suppressions that suppress nothing | **Done** 2027-01-02 (#4593) |
-| 7 | Say in each hand-off whether a sweep is due | Not started |
+| 7 | Say in each hand-off whether a sweep is due | **Done** 2027-01-02 (#4594) |
 | 8 | A word budget for `CLAUDE.md` | Ruled 2027-01-02: 3,000 words; not started |
 | 9 | Count again which defects get through | About the end of January 2027 |
 | 10 | Optional: prove the safety fact of a risky change | Not now (2027-01-02) |
@@ -38,7 +38,6 @@ The overall plan. Each row is built through a plan or a PR of its own; this file
   | A new or changed surface | Runs, sends the sheet, and a second agent looks | Reads the sheet; walks a new page once |
   | Something only a deployment shows | Nothing | Checks on Azure |
 
-- **7. Staleness.** `tools/close_check.py --stale` is shown in the `babysit-merge` hand-off and at a segment's close. Nothing scheduled (Article IV). *Done when* a hand-off shows the line.
 - **8. The budget.** The number is stated in `CLAUDE.md` and held by a test; procedure moves into skills. About 3,100 words on 2027-01-02.
 - **9. The census.** The 30 most recent fix commits, classified as in September, when 15 were ones only a browser shows; the result goes in `rrw_sdd_in_practice.md` §8.
 

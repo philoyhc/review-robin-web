@@ -247,7 +247,7 @@ The snapshots have paid. One fixed two real logic bugs with regression tests. Th
 
 **Trade-off.** This is the mechanism that missed a one-word, three-place contradiction for three months. A sweep is only as good as the reader's attention on the day, and a reader re-reading a familiar file is the weakest reader there is. That is why 6.3 exists: the sweep finds what a person can find, and the gate finds what a person cannot. Neither replaces the other. A snapshot also finds a defect only after it has shipped.
 
-**And a sweep runs only when someone asks whether it is due.** The last one was due at 500 merges and ran at 670. As this is written the tool reads 704 merges since 2026-11-20, so the next is overdue too, and with it the assessment that goes alongside. Twice in a row is a trigger nobody is watching, not bad luck. At the pace since then, 500 merges is little more than three weeks, well inside the eight the calendar half allows, so the merge count is the half to watch.
+**And a sweep runs only when someone asks whether it is due.** The last one was due at 500 merges and ran at 670. On 2026-12-23 the tool read 704 merges since 2026-11-20, so the next was overdue too, and with it the assessment that goes alongside. Twice in a row is a trigger nobody is watching, not bad luck. At the pace since then, 500 merges is little more than three weeks, well inside the eight the calendar half allows, so the merge count is the half to watch. Since 2027-01-02 the agent shows the tool's answer in every hand-off and at every segment close. Nothing is scheduled: the author still decides when a sweep runs.
 
 ### 6.6 The human is the verifier of last resort — and there is no autonomous loop
 

@@ -134,6 +134,9 @@ root practice doc by days since last edit, marks the ones untouched since the
 last sweep, and with `--since <date>` reports whether a sweep is due — **8
 weeks or 500 merges, whichever comes first**. Report-only, exits 0.
 
+Every `babysit-merge` hand-off and segment close shows its last lines
+(`2>&1 | tail -4`). Nothing runs it on a schedule.
+
 Its file set is deliberately wider than the manifest regex: that regex bounds
 what a plan may *commit* to, this bounds what a reader must *read*.
 
