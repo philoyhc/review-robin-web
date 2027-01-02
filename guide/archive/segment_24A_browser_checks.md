@@ -2,7 +2,7 @@
 
 **Opened:** 2026-12-31 · **Theme:** the agent's run of a browser checklist gets closer to what production does · **Related:** `.claude/skills/browser-check/SKILL.md`, `tools/browser_check.py`, `rrw_sdd_in_practice.md` §6
 
-Items close independently. Item 1 is built. Item 2 is being built.
+**Closed 2027-01-02**, both items, at the author's ask. What follows it is in `guide/practice_update_dec2026.md`.
 
 ## Item 1 — Run on Postgres
 
@@ -56,6 +56,7 @@ Taken 2026-12-31 at `378ea10d5`.
 
 - **Real run (2026-12-31).** The six resubmission steps from #4561 pass on PostgreSQL 16.16 and on SQLite 3.45.1; no server and no `browser-check-pg-` folder remained.
 - **`diff-reviewer`:** one read, five findings, all fixed. The main one: a second Ctrl-C during the cleanup could leave the server or its folder, so signals are now ignored until the cleanup ends.
+- Built as planned, in one PR (#4565).
 
 ### PR ladder
 
@@ -144,6 +145,16 @@ Taken 2026-12-31 at `7221416a7`.
 | Rule documents that say who verifies | 4 | `constitution.md` Article IV, `rrw_sdd_in_practice.md` §6.6, `CLAUDE.md` and its twin |
 | Skills that hand the author a list | 2 | `browser-check`, `babysit-merge` |
 | Changes under `app/`, a package or `alembic/` | 0 | — |
+
+### Status
+
+Built as planned: #4566, then #4578, which set the sheet's format after the author read the first one; the ruling's wording in #4586.
+
+- **The two units.** AD7A: the walk found nothing that the sheet should have shown. AD7B: the author read only the sheet and accepted all 57 pictures, so there was no walk to compare with (the two plans in `applydesk/guide/archive/`).
+- **What the trial changed:** pictures run straight down, each under what to look for, because side by side they were small and confusing on a laptop.
+- **Ruled 2027-01-02: the walk is optional**, with three things still done by hand: anything on Azure, a new page or flow once, and any step the sheet could not show.
+- **`diff-reviewer`:** four reads of the tool, all acted on. #4566: nine points, then six; the main ones were that a page that failed to reload was pictured as if it were fine, and that two views of one name were paired with the wrong earlier picture. Two low ones were left: a second stop signal can leave the earlier code's files in the run's own folder, and a steps file edited mid-run is saved as it was before. #4578: a gap in the tests, then a step's expected result that had dropped off the sheet and a picture that could have nothing to look for. #4586 was prose, so no read.
+- **`spec-writer` at the close**, over both items: four small corrections, in the skill and the practice kit's guide, and no contradiction found.
 
 ### PR ladder
 

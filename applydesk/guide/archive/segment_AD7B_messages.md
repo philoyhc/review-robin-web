@@ -1,6 +1,6 @@
 # Segment AD7B — Messages: Apply Desk sends its email, and says what was sent
 
-**Opened:** 2026-12-31 · **Theme:** the emails operators already write go out, each with a record of whether it went · **Related:** `applydesk/guide/archive/segment_AD7A_outcomes.md` (built first, closed 2027-01-01), `applydesk/guide/todo_master.md` (gates G2 and G5), `cordware/app_mail.py`, `guide/segment_24A_browser_checks.md` (Item 2)
+**Opened:** 2026-12-31 · **Theme:** the emails operators already write go out, each with a record of whether it went · **Related:** `applydesk/guide/archive/segment_AD7A_outcomes.md` (built first, closed 2027-01-01), `applydesk/guide/todo_master.md` (gates G2 and G5), `cordware/app_mail.py`, `guide/archive/segment_24A_browser_checks.md` (Item 2)
 
 **Ruled.** The author accepted **R1** to **R9** as recommended (2026-12-31). The author split AD7 in two on 2026-12-31. One review sheet covers the whole of it.
 

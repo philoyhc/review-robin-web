@@ -1,6 +1,6 @@
 # Segment AD7A — Outcomes: a set release time, corrections, and notes to applicants
 
-**Opened:** 2026-12-31 · **Theme:** an outcome opens to people when the operator says, and changing one afterwards leaves a record · **Related:** `applydesk/guide/archive/segment_AD7B_messages.md` (built after this one), `applydesk/guide/todo_master.md` (gate G7), `guide/segment_24A_browser_checks.md` (Item 2)
+**Opened:** 2026-12-31 · **Theme:** an outcome opens to people when the operator says, and changing one afterwards leaves a record · **Related:** `applydesk/guide/archive/segment_AD7B_messages.md` (built after this one), `applydesk/guide/todo_master.md` (gate G7), `guide/archive/segment_24A_browser_checks.md` (Item 2)
 
 **Ruled.** The author accepted **R1** to **R8** as recommended (2026-12-31). The author split AD7 in two on 2026-12-31. This half sends no email.
 

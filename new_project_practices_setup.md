@@ -76,7 +76,8 @@ Project conventions.
   the policy and leaves the gate to you.
 - **You verify what the suite cannot see** — layout, rendering,
   in-browser behavior, real authentication — on an environment you can
-  open. A change that touches any of those says so in its description
+  open, or, for what a picture can settle, in the agent's review sheet
+  (the `browser-check` skill). A change that touches any of those says so in its description
   instead of claiming it was verified.
 
 **The one task in step 7 that is only yours**
@@ -217,8 +218,8 @@ these are the details that matter.
   edit below removes. Then `cp CLAUDE.md AGENTS.md` —
   the twins test is in the kit.
 - **`constitution.md`.** The six articles are the practice. Delete the
-  dated annotations under III, and fold the one under IV into its article,
-  since it states when an agent may merge; change "derived from
+  dated annotations under III, and fold the two under IV into its article,
+  since they state when an agent may merge and what a person looks at; change "derived from
   `rrw_sdd_in_practice.md` §6" to say the derivation is owed, so the
   first practice audit writes it.
 - **`CONTRIBUTING.md`.** The merge-policy paragraph is the point of the
@@ -242,7 +243,8 @@ these are the details that matter.
   without Codex installed, drop Stage 3 and its merge conditions.
 - **`.claude/skills/browser-check/SKILL.md` and `tools/browser_check.py`.**
   The rules stay. Re-point the seed command and the conventions the skill
-  names, and in the tool `DATABASES`, `CHAINS` and the `uvicorn` app. Set
+  names, and in the tool `DATABASES`, `CHAINS`, the `uvicorn` app and the
+  theme's storage key (`rrw-theme`). Set
   `POSTGRES_BIN` and the version to production's, or drop `databases` to its
   SQLite half if production is not on Postgres. The
   tool needs `playwright` in the `dev` extra; until the project has pages,
